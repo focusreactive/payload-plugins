@@ -42,8 +42,8 @@ const pending = new Map<string, RevalidatedTag>();
 const send = async () => {
   const tags = [...pending.values()];
   pending.clear();
-  const website = new URL(process.env.WEBSITE_URL ?? "");
   try {
+    const website = new URL(process.env.WEBSITE_URL ?? "");
     for (let start = 0; start < tags.length; start += MAX_REVALIDATED_TAGS) {
       const response = await safeFetch(new URL(WEBSITE_REVALIDATE_PATH, website.origin).href, {
         allowedHosts: [website.hostname],

@@ -15,6 +15,10 @@ export const POST = async (request: Request): Promise<Response> => {
   if (request.headers.get("content-type") !== "application/json") {
     return answer(415);
   }
+  const declared = Number(request.headers.get("content-length") ?? Number.NaN);
+  if (!Number.isInteger(declared) || declared > MAX_BODY_BYTES) {
+    return answer(413);
+  }
   const body = await request.text();
   if (Buffer.byteLength(body) > MAX_BODY_BYTES) {
     return answer(413);

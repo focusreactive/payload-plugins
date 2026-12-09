@@ -1,7 +1,7 @@
 import config from "@payload-config";
 import { GuardError, route } from "@focus-reactive/payload-plugin-guard";
 
-import { siteReads } from "@/access.policy";
+import { siteReader } from "@/access.policy";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { ALL_LOCALES } from "@/lib/config/i18n";
 import { capSearchQuery } from "@/lib/search/searchLimits";
@@ -52,7 +52,7 @@ const parse = (raw: unknown) => {
 // The site on another deployment asks here for what Payload's REST cannot express.
 export const GET = route({
   config,
-  gate: siteReads,
+  gate: siteReader,
   handler: async ({ caller, input: { kind, ...ranking } }) => {
     if (kind === "posts") {
       return await rankPostsInDatabase(ranking);

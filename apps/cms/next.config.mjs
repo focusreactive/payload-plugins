@@ -37,10 +37,18 @@ const nextConfig = {
   },
   ...(isWebsite && {
     rewrites: async () => ({
-      beforeFiles: CMS_ONLY_ROUTES.flatMap((source) => [
-        { destination: "/closed", source },
-        { destination: "/closed", source: `${source}/:path*` },
-      ]),
+      beforeFiles: [
+        ...CMS_ONLY_ROUTES.flatMap((source) => [
+          { destination: "/closed", source },
+          { destination: "/closed", source: `${source}/:path*` },
+        ]),
+        // Every server action of the app starts Payload, and the public site calls none.
+        ...["/", "/:path*"].map((source) => ({
+          destination: "/closed",
+          has: [{ key: "next-action", type: "header" }],
+          source,
+        })),
+      ],
     }),
   }),
   reactCompiler: true,

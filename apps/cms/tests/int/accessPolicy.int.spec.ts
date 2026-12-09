@@ -584,6 +584,10 @@ describe("the API key of a site client", () => {
     for (const refused of [undefined, "site-clients API-Key wrong-key", `users API-Key ${key}`]) {
       expect((await siteSearch("kind=documents&locale=en&q=key", refused)).status).toBe(401);
     }
+    for (const role of ["admin", "editor"] as const) {
+      const staff = await siteSearch("kind=documents&locale=en&q=key", `JWT ${tokens[role]}`);
+      expect(staff.status, role).toBe(403);
+    }
   });
 
   it("refuses a search that is malformed or asks for too much", async () => {
