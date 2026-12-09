@@ -2,6 +2,7 @@
 
 import { clsx as cn } from "clsx";
 import { CheckboxInput, SelectInput, TextareaInput } from "@payloadcms/ui";
+import { JsonColor } from "./JsonColor.js";
 import { JsonInput } from "./JsonInput.js";
 import { JsonMediaInput } from "./JsonMediaInput.js";
 import { JsonRadio } from "./JsonRadio.js";
@@ -62,6 +63,16 @@ export const JsonLeaf = ({
       required={node.required}
       time={node.time}
       value={value}
+    />
+  ) : node.type === "color" ? (
+    <JsonColor
+      fault={fault}
+      id={id}
+      label={own}
+      onChange={set}
+      readOnly={readOnly}
+      required={node.required}
+      value={String(value)}
     />
   ) : node.type === "checkbox" ? (
     <div className={cn("field-type checkbox", fault && "error")}>

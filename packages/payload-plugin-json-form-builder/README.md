@@ -38,7 +38,7 @@ There is one difference, and it is in your favour: a new section needs no migrat
 ]
 ```
 
-The form is built in the builder: sections on the left, the palette of kinds on the right. Thirteen kinds — text, number, date, select, checkbox, upload, rich text, list, group, accordion, tabs — nested as deep as you like.
+The form is built in the builder: sections on the left, the palette of kinds on the right. Thirteen kinds — text, number, date, color, select, checkbox, upload, rich text, list, group, accordion, tabs — nested as deep as you like.
 
 ![The builder](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-json-form-builder/docs/builder.png)
 
