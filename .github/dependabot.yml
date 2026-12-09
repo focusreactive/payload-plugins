@@ -1,5 +1,7 @@
 version: 2
 
+# npm packages get security updates only (enabled in the repo settings); bump the rest by hand,
+# as CLAUDE.md describes.
 updates:
   - package-ecosystem: github-actions
     directories:
@@ -11,45 +13,3 @@ updates:
       github-actions:
         patterns:
           - "*"
-
-  - package-ecosystem: bun
-    directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    ignore:
-      # Pinned to one version each by the root package.json overrides, which Dependabot does not
-      # edit. Bump them together there by hand, as CLAUDE.md describes.
-      - dependency-name: payload
-      - dependency-name: "@payloadcms/*"
-      - dependency-name: next
-      - dependency-name: react
-      - dependency-name: react-dom
-      - dependency-name: "@types/react"
-      - dependency-name: "@types/react-dom"
-      - dependency-name: "@modelcontextprotocol/sdk"
-      # Nightly builds that no group can catch. Bump by hand.
-      - dependency-name: "@typescript/native-preview"
-      # Majors follow Payload, the Node version or the lint toolchain. Bump them by hand with those.
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
-      - dependency-name: graphql
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: ultracite
-        update-types: ["version-update:semver-major"]
-    groups:
-      dev-dependencies:
-        dependency-type: development
-        update-types:
-          - minor
-          - patch
-      production-dependencies:
-        dependency-type: production
-        update-types:
-          - minor
-          - patch
-      major-updates:
-        update-types:
-          - major
