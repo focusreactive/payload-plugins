@@ -6,26 +6,19 @@ export type PanelStatus =
   | { kind: "fresh" }
   | { kind: "none" };
 
-/** The marker tones — every panel state except `none` (which shows no marker). */
-export type MarkerTone = Exclude<PanelStatus["kind"], "none">;
+export type MarkerTone = Exclude<PanelStatus["kind"], "fresh" | "none">;
 
-type DotColor = "red" | "green" | "blue" | "amber";
+type DotColor = "red" | "blue" | "amber";
 
-/** Dot colour + motion per marker tone; only work in flight pulses. */
 export const MARKER_DOT: Record<MarkerTone, { color: DotColor; animated?: boolean }> = {
   failed: { color: "red" },
   running: { color: "blue", animated: true },
   stale: { color: "amber" },
-  fresh: { color: "green" },
 };
 
-/**
- * Map an aggregate {@link PanelStatus} to the trigger marker's tone + hover/AT text. `fallbackTitle`
- * is the "nothing to signal" label.
- */
 export function describePanelStatus(
   status: PanelStatus | undefined,
-  fallbackTitle: string
+  noStatusTitle: string
 ): { tone?: MarkerTone; title: string } {
   switch (status?.kind) {
     case "failed":
@@ -38,8 +31,8 @@ export function describePanelStatus(
         title: `Out of date: ${status.staleLocales.map((l) => l.toLowerCase()).join(", ")}`,
       };
     case "fresh":
-      return { tone: "fresh", title: "Translations up to date" };
+      return { title: "Translations up to date" };
     default:
-      return { title: fallbackTitle };
+      return { title: noStatusTitle };
   }
 }

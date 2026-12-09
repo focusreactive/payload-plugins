@@ -20,13 +20,13 @@ export type Picking = {
   disabled: boolean;
   locked: ReadonlySet<LeafAddress>;
   addedWhole: ReadonlySet<LeafAddress>;
+  takenWhole: ReadonlySet<LeafAddress>;
   lists: ListAnswering;
 };
 
 export type Hints = {
   localeLabel: string;
+  sourceLabel: string;
   list: string;
   addedWhole: string;
-  unlinked: string;
-  answered: (answer: ListAnswer, list: UnlinkedList) => string;
 };

@@ -9,13 +9,21 @@ type EnqueueCommon = {
   collection_slug: string;
   publish_on_translation?: boolean;
   rebuild?: boolean;
-  unlinked_lists?: "skip" | "append" | "rebuild";
+  unlinked_lists?: "skip" | "append" | "replace" | "rebuild";
+};
+
+type ListAnswersBody = Record<LeafAddress, "append" | "replace">;
+
+export type LocaleScopeBody = {
+  filters?: TranslationFilterBody[];
+  unlinked_list_answers?: ListAnswersBody;
 };
 
 export type EnqueueDocumentRequest = EnqueueCommon & {
   collection_id: [DocumentId];
   filters?: TranslationFilterBody[];
-  unlinked_list_answers?: Record<LeafAddress, "append" | "replace">;
+  unlinked_list_answers?: ListAnswersBody;
+  locale_scopes?: Record<LocaleCode, LocaleScopeBody>;
 };
 
 export type EnqueueListRequest = EnqueueCommon & {

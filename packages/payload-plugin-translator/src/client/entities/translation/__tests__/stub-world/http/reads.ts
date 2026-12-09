@@ -5,6 +5,7 @@ import { fetchDocumentLocale } from "../../../../../../server/shared/payload/doc
 import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
 import { GetDocumentStatusInputSchema } from "../../../../../../server/features/get-document-status/model.js";
 import { GetCollectionStatusInputSchema } from "../../../../../../server/features/get-collection-status/model.js";
+import type { CollectionStatus } from "../../../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../../../types/wire/DocumentTranslationState.js";
 import type { ListTranslationState } from "../../../../../../types/wire/ListTranslationState.js";
 import type { DocumentId } from "../../../../../../types/wire/primitives.js";
@@ -52,6 +53,27 @@ export function readDocumentState({ world, managed }: StubDeps): RouteHandler {
       locales
     );
     return ServerResponse.success(state);
+  };
+}
+
+const NO_DOCUMENT_LIST: readonly DocumentId[] = [];
+
+export function readCollectionStatus({ world, managed }: StubDeps): RouteHandler {
+  return async (req) => {
+    const parsed = GetCollectionStatusInputSchema.safeParse(req.routeParams);
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
+
+    const { collection_slug } = parsed.data;
+    if (!managed.has(collection_slug)) return ServerResponse.badRequest(NOT_MANAGED);
+    const locales = localesOf(req);
+    if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
+
+    const status: CollectionStatus = world.collectionStatus(
+      collection_slug,
+      NO_DOCUMENT_LIST,
+      locales
+    );
+    return ServerResponse.success(status);
   };
 }
 

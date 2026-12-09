@@ -1,16 +1,29 @@
 import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies.js";
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import { plural } from "../../../shared/lib/text/plural.js";
+import type {
+  ListDocumentState,
+  ListTranslationState,
+} from "../../../../types/wire/ListTranslationState.js";
+import type { CollectionSlug, DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
 import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types.js";
 import { hasLiveRun } from "./documentPanelStatus.js";
-import type { CollectionSlug } from "./TranslationRepository.js";
 
 type Batch = { queue: readonly DocumentId[]; skipped: readonly DocumentId[] };
 
-export function liveDocumentsOf(state: ListTranslationState | undefined): ReadonlySet<DocumentId> {
+export type LiveKind = "translating" | "queued";
+
+function liveKindOf(locales: ListDocumentState["locales"]): LiveKind {
+  return locales.some(({ run }) => run?.status === "running") ? "translating" : "queued";
+}
+
+export function liveKindsOf(
+  state: ListTranslationState | undefined
+): ReadonlyMap<DocumentId, LiveKind> {
   const live = (state?.docs ?? []).filter(({ locales }) => hasLiveRun(locales));
-  return new Set(live.map(({ id }) => id));
+  return new Map(live.map(({ id, locales }) => [id, liveKindOf(locales)]));
+}
+
+export function liveDocumentsOf(state: ListTranslationState | undefined): ReadonlySet<DocumentId> {
+  return new Set(liveKindsOf(state).keys());
 }
 
 export function batchOf(
@@ -23,17 +36,6 @@ export function batchOf(
     queue: kept.filter((id) => !live.has(id)),
     skipped: kept.filter((id) => live.has(id)),
   };
-}
-
-export function batchSummary(documents: number, locales: number): string {
-  if (documents === 0 || locales === 0) {
-    return "Nothing will be queued — choose a document and a locale.";
-  }
-  const translations = documents * locales;
-  return (
-    `${plural(translations, "translation", "translations")} will be queued — ` +
-    `${plural(documents, "document", "documents")} into ${plural(locales, "locale", "locales")}.`
-  );
 }
 
 type CollectionEnqueue = {

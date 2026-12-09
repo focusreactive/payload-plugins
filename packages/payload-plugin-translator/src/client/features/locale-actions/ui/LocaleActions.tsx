@@ -1,65 +1,36 @@
 "use client";
 
-import { useState } from "react";
-
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import {
-  type DocumentAddress,
-  type LocaleRow,
-  anewConsequences,
-} from "../../../entities/translation/index.js";
-import { Confirm } from "../../../shared/ui/Confirm/index.js";
+import type { RunState } from "../../../../types/wire/RunState.js";
+import { type LocaleRow, isLiveRun } from "../../../entities/translation/index.js";
+import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
-import { RowControls } from "./RowControls.js";
-import { useLocaleCommands } from "./useLocaleCommands.js";
+import { MoreMenu } from "../../../shared/ui/MoreMenu/index.js";
+import type { LocaleCommands } from "./LocaleActions.types.js";
+import { menuItemsOf } from "./menuItems.js";
 
 import styles from "./styles.module.scss";
 
 type LocaleActionsProps = {
-  document: DocumentAddress;
-  locale: LocaleCode;
   localeLabel: string;
   row: LocaleRow;
-  startBlocked: boolean;
+  run: Pick<RunState, "status"> | null;
+  blocked: boolean;
+  commands: LocaleCommands;
 };
 
-export function LocaleActions({
-  document,
-  locale,
-  localeLabel,
-  row,
-  startBlocked,
-}: LocaleActionsProps) {
-  const commands = useLocaleCommands(document, locale);
-  const [confirmingAnew, setConfirmingAnew] = useState(false);
-  const startDisabled = startBlocked || commands.pending;
+export function LocaleActions({ localeLabel, row, run, blocked, commands }: LocaleActionsProps) {
+  const { abilities } = useTranslateKitConfig();
+  const items = menuItemsOf({ row, abilities, keep: commands.keep });
+  const showsMore = items.length > 0 || commands.pending || isLiveRun(run);
 
   return (
     <div className={styles.actions}>
-      {confirmingAnew ? (
-        <Confirm
-          className={styles.confirm}
-          warning={`The whole ${localeLabel} version is translated again from the original: ${anewConsequences(localeLabel)}`}
-          confirm="Translate anew"
-          confirmAriaLabel={`Confirm: translate ${localeLabel} anew`}
-          backVariant="outlined-light"
-          disabled={startDisabled}
-          onBack={() => setConfirmingAnew(false)}
-          onConfirm={() => {
-            setConfirmingAnew(false);
-            commands.translate({ kind: "anew" });
-          }}
+      {showsMore && (
+        <MoreMenu
+          label={`More actions for ${localeLabel}`}
+          disabled={blocked || commands.pending || items.length === 0}
+          items={items}
         />
-      ) : (
-        <div className={styles.buttons}>
-          <RowControls
-            row={row}
-            localeLabel={localeLabel}
-            startDisabled={startDisabled}
-            commands={commands}
-            onAskAnew={() => setConfirmingAnew(true)}
-          />
-        </div>
       )}
       <ErrorLine error={commands.error} className={styles.error} />
     </div>

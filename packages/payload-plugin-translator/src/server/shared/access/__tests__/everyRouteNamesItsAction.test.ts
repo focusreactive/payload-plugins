@@ -9,6 +9,7 @@ import {
 import { createGetCollectionStatusRoute } from "../../../features/get-collection-status/route.js";
 import { createGetDocumentStateRoute } from "../../../features/get-document-state/route.js";
 import { createGetListStateRoute } from "../../../features/get-list-state/route.js";
+import { createGetViewDocumentsRoute } from "../../../features/get-view-documents/route.js";
 import { createGetDocumentStatusRoute } from "../../../features/get-document-status/route.js";
 import { createRunRoute } from "../../../features/run-translation/route.js";
 import {
@@ -216,10 +217,20 @@ describe("a read that answers better does not add an action", () => {
 
     await callIt(
       createGetListStateRoute(
-        { availableCollections, failedWindowMs: 0, holdsText: () => false },
+        { availableCollections, schemaMap: new Map(), failedWindowMs: 0, holdsText: () => false },
         runRecordStoreFactory,
         access
       )
+    );
+
+    expect(asked(access)).toEqual([capabilityOf("collection-status")]);
+  });
+
+  it("guards the view-documents route with the action the list already asks about", async () => {
+    const access = refusingGuard();
+
+    await callIt(
+      createGetViewDocumentsRoute({ availableCollections, maxDocumentsPerRequest: 500 }, access)
     );
 
     expect(asked(access)).toEqual([capabilityOf("collection-status")]);

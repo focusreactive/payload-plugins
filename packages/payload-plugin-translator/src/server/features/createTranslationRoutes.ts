@@ -12,6 +12,7 @@ import { createGetDocumentStatusRoute } from "./get-document-status/index.js";
 import { createGetCollectionStatusRoute } from "./get-collection-status/index.js";
 import { createGetDocumentStateRoute } from "./get-document-state/index.js";
 import { createGetListStateRoute } from "./get-list-state/index.js";
+import { createGetViewDocumentsRoute } from "./get-view-documents/index.js";
 
 export type TranslationRoutesDeps = Pick<
   ConfigTimeContext,
@@ -85,10 +86,11 @@ export function createTranslationRoutes({
       basePath
     ),
     createGetListStateRoute(
-      { ...collectionConfig, failedWindowMs, holdsText, ...state },
+      { ...collectionConfig, schemaMap, failedWindowMs, holdsText, ...state },
       runRecordStoreFactory,
       access,
       basePath
     ),
+    createGetViewDocumentsRoute({ ...collectionConfig, maxDocumentsPerRequest }, access, basePath),
   ];
 }

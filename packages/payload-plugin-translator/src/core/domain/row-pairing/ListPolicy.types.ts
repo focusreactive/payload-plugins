@@ -1,4 +1,4 @@
-export type UnlinkedListsAnswer = "skip" | "append" | "rebuild";
+export type UnlinkedListsAnswer = "skip" | "append" | "replace" | "rebuild";
 type ListAnswer = "append" | "replace";
 type ListAddress = string;
 

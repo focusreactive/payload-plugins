@@ -87,6 +87,7 @@ describe("a route that reads a body says so before anything reads it", () => {
       "post /translator/enqueue-list",
       "post /translator/field",
       "post /translator/stale/dismiss",
+      "post /translator/view-documents/:collection_slug",
     ]);
   });
 
@@ -101,6 +102,7 @@ describe("a route that reads a body says so before anything reads it", () => {
       "post /translator/enqueue-list",
       "post /translator/field",
       "post /translator/stale/dismiss",
+      "post /translator/view-documents/:collection_slug",
     ]);
   });
 });

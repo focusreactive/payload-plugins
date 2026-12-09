@@ -1,4 +1,5 @@
 import type { LocaleCode } from "../../../types/wire/primitives.js";
+import type { DocumentRunState } from "../../../types/wire/DocumentRunState.js";
 import type { RunState } from "../../../types/wire/RunState.js";
 import { toClientErrorMessage } from "../../shared/http/index.js";
 
@@ -71,4 +72,47 @@ export function runStateOf({ runs, locale, configuredLocales }: RunStateQuestion
   const blamed = firstToFail(siblings);
   if (!blamed) return { status: "failed", ...covers, ...failureOf(mine) };
   return { status: "not-started", ...covers, failedLocale: blamed.row.targetLng };
+}
+
+export function documentRunStatusOf(
+  rows: readonly ReportedRun[]
+): DocumentRunState["status"] | null {
+  if (rows.some((run) => run.status === "running")) return "running";
+  if (rows.some((run) => run.status === "pending")) return "queued";
+  if (rows.some((run) => run.status !== "completed")) return "failed";
+  return null;
+}
+
+type DocumentRunQuestion = {
+  newestRun: readonly ReportedRun[];
+  runsInWindow: readonly ReportedRun[];
+  configuredLocales: readonly LocaleCode[];
+};
+
+export function documentRunStateOf({
+  newestRun: rows,
+  runsInWindow,
+  configuredLocales,
+}: DocumentRunQuestion): DocumentRunState | null {
+  const [first] = rows;
+  if (!first || !runsInWindow.some((run) => run.row.handle === first.row.handle)) return null;
+
+  const locales = inProjectOrder(
+    rows.map((run) => run.row.targetLng),
+    configuredLocales
+  );
+  const owed = rows.filter((run) => run.status !== "completed");
+  const undelivered = locales.filter((locale) => owed.some((run) => run.row.targetLng === locale));
+  const covers = { locales, queuedAt: first.row.queuedAt, undelivered };
+
+  const status = documentRunStatusOf(rows);
+  if (status === "running") {
+    const running = rows.find((run) => run.status === "running");
+    if (running) return { status, ...covers, current: running.row.targetLng };
+  }
+  if (status === "queued") return { status, ...covers };
+
+  const blamed = firstToFail(rows) ?? owed.find((run) => run.row.targetLng === undelivered[0]);
+  if (!blamed) return null;
+  return { status: "failed", ...covers, failedLocale: blamed.row.targetLng, ...failureOf(blamed) };
 }

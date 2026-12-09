@@ -46,7 +46,14 @@ const AskedOfEveryRoute = z.object({
 
 export type EnqueueAsk = z.infer<typeof AskedOfEveryRoute>;
 
-const NARROWS_A_RUN = ["filters", "unlinked_lists", "unlinked_list_answers"] as const;
+const NARROWS_A_RUN = [
+  "filters",
+  "unlinked_lists",
+  "unlinked_list_answers",
+  "locale_scopes",
+] as const;
+
+const SHARED_BY_EVERY_LOCALE = ["filters", "unlinked_list_answers"] as const;
 
 const rebuildStandsAlone = (body: unknown, ctx: z.RefinementCtx): unknown => {
   if (!isObject(body) || body.rebuild !== true) return body;
@@ -62,15 +69,58 @@ const rebuildStandsAlone = (body: unknown, ctx: z.RefinementCtx): unknown => {
   return body;
 };
 
+const targetsOf = (targetLng: string | readonly string[]): readonly string[] => {
+  return typeof targetLng === "string" ? [targetLng] : targetLng;
+};
+
+const scopedPerLocaleOnly = (
+  body: { target_lng: string | readonly string[]; locale_scopes?: Record<string, unknown> },
+  ctx: z.RefinementCtx
+): void => {
+  if (body.locale_scopes === undefined) return;
+  const targets = targetsOf(body.target_lng);
+  for (const locale of Object.keys(body.locale_scopes)) {
+    if (!targets.includes(locale)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["locale_scopes", locale],
+        message: `\`locale_scopes\` names ${locale}, which is not one of \`target_lng\`.`,
+      });
+    }
+  }
+};
+
+const sharedOrPerLocale = (body: unknown, ctx: z.RefinementCtx): unknown => {
+  if (!isObject(body) || !("locale_scopes" in body)) return body;
+  for (const member of SHARED_BY_EVERY_LOCALE) {
+    if (member in body) {
+      ctx.addIssue({
+        code: "custom",
+        path: [member],
+        message: `\`${member}\` cannot be sent with \`locale_scopes\`: give each locale its own in \`locale_scopes\`.`,
+      });
+    }
+  }
+  return body;
+};
+
+const LocaleScopeSchema = z
+  .object({
+    filters: z.array(TranslationFilterSchema).optional(),
+    unlinked_list_answers: ListAnswersSchema.optional(),
+  })
+  .strict();
+
 export const EnqueueDocumentInputSchema = z.preprocess(
-  rebuildStandsAlone,
+  (body, ctx) => sharedOrPerLocale(rebuildStandsAlone(body, ctx), ctx),
   AskedOfEveryRoute.extend({
     collection_id: z.array(z.coerce.string().nonempty()).length(1, { message: ONE_DOCUMENT }),
     unlinked_list_answers: ListAnswersSchema.default({}),
+    locale_scopes: z.record(z.string().nonempty(), LocaleScopeSchema).optional(),
     select_all: declaredToBeRefused(
       `\`select_all\` is not accepted here, at any value. ${ONE_DOCUMENT}`
     ),
-  })
+  }).superRefine(scopedPerLocaleOnly)
 );
 
 export const EnqueueListInputSchema = z.preprocess(
@@ -81,6 +131,9 @@ export const EnqueueListInputSchema = z.preprocess(
     filters: z.array(DocumentIndependentFilterSchema).optional(),
     unlinked_list_answers: declaredToBeRefused(
       "`unlinked_list_answers` names lists of one document; answer for a batch with `unlinked_lists`."
+    ),
+    locale_scopes: declaredToBeRefused(
+      "`locale_scopes` narrows each locale of one document; a batch takes one scope in `filters`."
     ),
   })
 );

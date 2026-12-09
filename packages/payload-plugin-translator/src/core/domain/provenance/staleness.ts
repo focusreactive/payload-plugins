@@ -1,13 +1,15 @@
-import type { FieldFingerprints } from "../content-projection/computeFieldFingerprints.js";
+import type {
+  FieldFingerprints,
+  SourceHash,
+} from "../content-projection/computeFieldFingerprints.js";
 import type { LeafAddress } from "../content-projection/idPath.js";
 
-import { isOwed, leafVerdicts } from "./leafVerdicts.js";
+import { type LeafVerdict, isOwed, leafVerdicts } from "./leafVerdicts.js";
 import type { ProvenanceReceipt } from "./ProvenanceStore.interface.js";
 
-import type { RecordedFingerprints } from "./SourceFingerprint.js";
+import { type RecordedClaim, type RecordedFingerprints, UNANSWERED } from "./SourceFingerprint.js";
 
-/** One entry per translatable leaf the source has now. */
-type ChangedLeaves = Readonly<Record<LeafAddress, boolean>>;
+type OwedByLeaf = Readonly<Record<LeafAddress, boolean>>;
 
 const sameFields = (stored: RecordedFingerprints, current: FieldFingerprints): boolean => {
   const addresses = Object.keys(stored);
@@ -28,7 +30,7 @@ export function isRecordStale(
 export function changedLeaves(
   recorded: RecordedFingerprints,
   currentFields: FieldFingerprints
-): ChangedLeaves {
+): OwedByLeaf {
   const verdicts = leafVerdicts(recorded, currentFields);
   return Object.fromEntries(
     Object.entries(verdicts).map(([address, verdict]) => [address, isOwed(verdict)])
@@ -42,4 +44,25 @@ export function driftedAddresses(
   return Object.entries(leafVerdicts(recorded, currentFields))
     .filter(([, verdict]) => isOwed(verdict))
     .map(([address]) => address);
+}
+
+function keptClaim(verdict: LeafVerdict, current: SourceHash): RecordedClaim | undefined {
+  if (verdict === "unrecorded") return undefined;
+  if (verdict === "unanswered") return UNANSWERED;
+  return current;
+}
+
+export function keptFingerprint(
+  recorded: RecordedFingerprints | null,
+  currentFields: FieldFingerprints
+): RecordedFingerprints {
+  if (recorded === null) return currentFields;
+
+  const verdicts = leafVerdicts(recorded, currentFields);
+  const kept: Record<LeafAddress, RecordedClaim> = {};
+  for (const [address, current] of Object.entries(currentFields)) {
+    const claim = keptClaim(verdicts[address], current);
+    if (claim !== undefined) kept[address] = claim;
+  }
+  return kept;
 }

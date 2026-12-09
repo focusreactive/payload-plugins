@@ -7,10 +7,10 @@ const notImplemented = (): never => {
 export class ThrowingTranslationRepository implements TranslationRepository {
   getDocumentState = notImplemented;
   getListState = notImplemented;
+  getCollectionStatus = notImplemented;
   enqueueDocument = notImplemented;
   enqueueList = notImplemented;
   cancel = notImplemented;
-  cancelByCollection = notImplemented;
   runNow = notImplemented;
   dismissStaleness = notImplemented;
   translateField = notImplemented;

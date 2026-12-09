@@ -19,6 +19,7 @@ export type CollectionFacts = {
 
 export type TranslateKitConfig = {
   basePath: string;
+  maxDocumentsPerRequest: number;
   abilities: Abilities;
   collections: Readonly<Record<string, CollectionFacts>>;
 };

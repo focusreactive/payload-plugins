@@ -6,6 +6,7 @@ import type {
   ProvenanceStore,
 } from "../../../../core/domain/provenance/index.js";
 import { UNANSWERED } from "../../../../core/domain/provenance/index.js";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import { driftedLeaves } from "../Provenance.criterion.js";
@@ -17,6 +18,7 @@ const COLLECTION = "posts";
 const schema: Field[] = [
   { name: "title", type: "text", localized: true },
   { name: "body", type: "text", localized: true },
+  { name: "subtitle", type: "text", localized: true },
 ];
 const schemaMap = new Map([[COLLECTION, schema]]) as CollectionSchemaMap;
 
@@ -95,7 +97,7 @@ const dismissedAgainst = async (
   return kept;
 };
 
-describe("hiding the out-of-date mark", () => {
+describe("keeping the current translation", () => {
   it("leaves the locale reading as current, naming no moved leaves", async () => {
     const kept = await dismissedAgainst(sourceNow);
 
@@ -118,14 +120,44 @@ describe("hiding the out-of-date mark", () => {
     ).resolves.toEqual([]);
   });
 
-  it("claims a leaf the receipt never answered", async () => {
+  it("leaves a leaf the receipt never answered owed, so the locale stays behind", async () => {
     const neverAnswered = receiptFrom(sourceWas, {
-      sourceFingerprint: { ...hashesOf(sourceWas), body: UNANSWERED },
+      sourceFingerprint: { title: asHash("1111"), body: UNANSWERED },
+    });
+    const bothMoved = { id: "1", title: "Hi", body: "Moved on" };
+
+    const kept = await dismissedAgainst(bothMoved, neverAnswered);
+    const [locale] = await panelOver(kept.store, bothMoved).getStaleness(COLLECTION, "1", "en");
+
+    expect(kept.row().sourceFingerprint).toEqual({
+      title: hashesOf(bothMoved)?.title,
+      body: UNANSWERED,
+    });
+    expect(locale?.isStale).toBe(true);
+    expect(locale?.changedLeaves).toEqual(["body"]);
+  });
+
+  it("gives a leaf no run translated no record, so it still reads as new", async () => {
+    const withSubtitle = { ...sourceNow, subtitle: "Added later" };
+
+    const kept = await dismissedAgainst(withSubtitle);
+    const [locale] = await panelOver(kept.store, withSubtitle).getStaleness(COLLECTION, "1", "en");
+
+    expect(kept.row().sourceFingerprint).not.toHaveProperty("subtitle");
+    expect(locale?.isStale).toBe(true);
+    expect(locale?.changedLeaves).toEqual(["subtitle"]);
+  });
+
+  it("drops a leaf the source no longer has", async () => {
+    const withGone = receiptFrom(sourceNow, {
+      sourceFingerprint: { ...hashesOf(sourceNow), gone: asHash("5555") },
     });
 
-    const kept = await dismissedAgainst(sourceNow, neverAnswered);
+    const kept = await dismissedAgainst(sourceNow, withGone);
+    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(COLLECTION, "1", "en");
 
     expect(kept.row().sourceFingerprint).toEqual(hashesOf(sourceNow));
+    expect(locale?.isStale).toBe(false);
   });
 
   it("upgrades a receipt nothing could be read from", async () => {
@@ -145,22 +177,24 @@ describe("hiding the out-of-date mark", () => {
     expect(kept.row().translatedAt).toBe(TRANSLATED_AT);
   });
 
-  it("writes nothing when the source is not readable by this caller", async () => {
+  it("says the source is unavailable, and writes nothing, when this caller cannot read it", async () => {
     const seed = receiptFrom(sourceWas);
+    const kept = storeHoldingOneRow(seed);
 
-    const kept = await dismissedAgainst(null, seed);
-
+    await expect(panelOver(kept.store, null).dismiss(KEY, "en")).resolves.toBe(
+      "source-unavailable"
+    );
     expect(kept.row()).toEqual(seed);
   });
 
-  it("writes nothing, and does not throw, for a collection this plugin does not translate", async () => {
+  it("says the source is unavailable, and writes nothing, for a collection this plugin does not translate", async () => {
     const foreign = "comments";
     const seed = receiptFrom(sourceWas, { collectionSlug: foreign });
     const kept = storeHoldingOneRow(seed);
 
     await expect(
       panelOver(kept.store, sourceNow).dismiss({ ...KEY, collectionSlug: foreign }, "en")
-    ).resolves.toBeUndefined();
+    ).resolves.toBe("source-unavailable");
     expect(kept.row()).toEqual(seed);
   });
 

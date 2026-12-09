@@ -104,4 +104,80 @@ describe("a run told to go again after it had already failed for good", () => {
       "a retry that worked must replace the failure it was started from"
     ).toStrictEqual({ outcome: "delivered", completed: ["de"] });
   });
+
+  it("runs each locale of a retried run again with the scope it was queued with", async () => {
+    providerIsDown = true;
+    onCompleted.mockClear();
+    onFailed.mockClear();
+    const editor = {
+      ...(await ctx.payload.create({
+        collection: "users",
+        data: { email: "scoped-go@test.dev", password: "pw123456" } as never,
+      })),
+      collection: "users",
+    };
+    const made = await ctx.payload.create({
+      collection: "docs",
+      locale: "en",
+      data: { _status: "published", title: "Scoped second go", note: "Scoped note" },
+    });
+    const id = String(made.id);
+    const drain = async () => {
+      for (let pass = 0; pass < DRAIN; pass++) {
+        await ctx.payload.jobs.run({ queue: "translations" });
+      }
+    };
+
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      user: editor as never,
+      body: {
+        target_lng: ["de", "fr"],
+        collection_slug: "docs",
+        collection_id: [id],
+        locale_scopes: { de: { filters: [{ kind: "leaves", addresses: ["title"] }] }, fr: {} },
+      },
+    });
+    await drain();
+    const rows = (
+      await ctx.payload.find({
+        collection: "translator-runs",
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+        where: { collectionId: { equals: id } },
+      })
+    ).docs as unknown as { handle: string; targetLng: string; filters: string | null }[];
+
+    expect(new Set(rows.map((row) => row.handle)).size, "one request is one run").toBe(1);
+    expect(
+      Object.fromEntries(rows.map((row) => [row.targetLng, row.filters])),
+      "each locale keeps its own scope"
+    ).toEqual({ de: JSON.stringify([{ kind: "leaves", addresses: ["title"] }]), fr: null });
+
+    providerIsDown = false;
+    await callEndpoint(ctx.payload, "post", "/translator/run/:collection_slug/:collection_id", {
+      user: editor as never,
+      routeParams: { collection_slug: "docs", collection_id: id },
+    });
+    await drain();
+    const read = async (locale: string) =>
+      (await ctx.payload.findByID({
+        collection: "docs",
+        id,
+        locale,
+        draft: true,
+        fallbackLocale: false,
+      })) as unknown as { title?: string; note?: string };
+
+    expect(onCompleted.mock.calls.map(([task]) => task.targetLng).sort()).toEqual(["de", "fr"]);
+    const german = await read("de");
+    expect(german.title).toBe("de:Scoped second go");
+    expect(german.note, "a field outside the German scope is not translated").not.toBe(
+      "de:Scoped note"
+    );
+    expect(await read("fr")).toMatchObject({
+      title: "fr:Scoped second go",
+      note: "fr:Scoped note",
+    });
+  });
 });

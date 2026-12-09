@@ -3,54 +3,13 @@
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 8px;
   margin-bottom: 0.375rem;
-  font-size: 0.75rem;
-}
-
-.translate {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  height: 24px;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  background: var(--theme-elevation-0);
-  color: var(--theme-elevation-800);
-  font-size: 0.75rem;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--theme-elevation-100);
-  }
-}
-
-.progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--theme-elevation-800);
-}
-
-.spinner {
-  width: 0.6875rem;
-  height: 0.6875rem;
-  border: 1.5px solid var(--theme-elevation-300);
-  border-top-color: var(--theme-elevation-800);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  font-size: 12px;
 }
 
 .error {
-  color: var(--theme-error-500);
+  color: var(--theme-error-600);
 
   & > span {
     font-weight: 700;

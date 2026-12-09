@@ -1,3 +1,4 @@
+import type { CollectionSlug } from "../../../../types/wire/primitives.js";
 import type {
   CancelRequest,
   CancelResponse,
@@ -8,6 +9,7 @@ import type {
   FieldTranslationRequest,
   WireEnvelope,
 } from "../../../../types/wire/ActionBodies.js";
+import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
 import type { EndpointName } from "../../../../types/wire/endpoints.js";
@@ -16,7 +18,7 @@ import type { ListTranslationState } from "../../../../types/wire/ListTranslatio
 import type { ApiRequest } from "../../../shared/api/createRequest.js";
 import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
 import type {
-  CollectionSlug,
+  CancelDocumentsRequest,
   DocumentAddress,
   ListStateRequest,
   TranslationRepository,
@@ -61,12 +63,22 @@ export class HttpTranslationRepository implements TranslationRepository {
     return answer.data;
   }
 
-  async getListState({ collection, ids }: ListStateRequest): Promise<ListTranslationState> {
+  async getListState({
+    collection,
+    ids,
+    countUnmatched,
+  }: ListStateRequest): Promise<ListTranslationState> {
     const { method, path } = route("listState", { collection_slug: collection });
     const answer = await this.request<WireEnvelope<ListTranslationState>>(path, {
       method,
-      query: { ids: ids.join(",") },
+      query: { ids: ids.join(","), ...(countUnmatched ? { unmatched: "1" } : {}) },
     });
+    return answer.data;
+  }
+
+  async getCollectionStatus(collection: CollectionSlug): Promise<CollectionStatus> {
+    const { method, path } = route("collectionStatus", { collection_slug: collection });
+    const answer = await this.request<WireEnvelope<CollectionStatus>>(path, { method });
     return answer.data;
   }
 
@@ -87,12 +99,14 @@ export class HttpTranslationRepository implements TranslationRepository {
     return rejectBusyEnqueue(answer.data);
   }
 
-  async cancel({ collection, id }: DocumentAddress): Promise<CancelResponse> {
-    return this.sendCancel({ collection_slug: collection, collection_id: [id] });
-  }
-
-  async cancelByCollection(collection: CollectionSlug): Promise<void> {
-    await this.sendCancel({ collection_slug: collection, select_all: true });
+  async cancel({ collection, ids }: CancelDocumentsRequest): Promise<CancelResponse> {
+    const { method, path } = route("cancel", {});
+    const body: CancelRequest = { collection_slug: collection, collection_id: [...ids] };
+    const answer = await this.request<WireEnvelope<CancelResponse> | undefined>(path, {
+      method,
+      body,
+    });
+    return answer?.data ?? { refused: [] };
   }
 
   async runNow({ collection, id }: DocumentAddress): Promise<void> {
@@ -103,15 +117,6 @@ export class HttpTranslationRepository implements TranslationRepository {
   async dismissStaleness(request: DismissStalenessRequest): Promise<void> {
     const { method, path } = route("dismissStaleness", {});
     await this.request(path, { method, body: request });
-  }
-
-  private async sendCancel(body: CancelRequest): Promise<CancelResponse> {
-    const { method, path } = route("cancel", {});
-    const answer = await this.request<WireEnvelope<CancelResponse> | undefined>(path, {
-      method,
-      body,
-    });
-    return answer?.data ?? { refused: [] };
   }
 
   async translateField(request: FieldTranslationRequest): Promise<FieldTranslationResult> {

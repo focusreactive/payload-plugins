@@ -1,13 +1,10 @@
-import { useState } from "react";
-
 import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LeafAddress } from "../../../../types/wire/primitives.js";
 import {
   type ListAnswer,
-  type ListAnswers,
-  initialSelection,
   listAnswersFor,
   lockedAddresses,
+  reachedNodes,
   selectedInTreeOrder,
   toggleNode,
   withWholeParts,
@@ -19,36 +16,32 @@ export function useFieldPick({
   verdicts,
   missingRows,
   unlinkedLists,
-  startBlocked,
+  pick,
+  onPick,
 }: PickingFields) {
   const lists = unlinkedLists.map(({ address }) => address);
   const wholes = [...missingRows, ...lists];
-  const withWholes = (picked: ReadonlySet<LeafAddress>) => {
-    return withWholeParts(picked, tree, wholes);
-  };
-  const [selection, setSelection] = useState(() => withWholes(initialSelection(tree, verdicts)));
-  const [answers, setAnswers] = useState<Readonly<ListAnswers>>({});
+  const { selection, answers } = pick;
 
-  const { toSend, unanswered } = listAnswersFor(selection, tree, lists, answers);
   return {
-    answersToSend: toSend,
     picked: selectedInTreeOrder(tree, selection),
-    unanswered,
+    unanswered: listAnswersFor(selection, tree, lists, answers).unanswered,
     picking: {
       selection,
       verdicts,
-      disabled: startBlocked,
+      disabled: onPick === null,
       locked: lockedAddresses(selection, tree, wholes),
-      addedWhole: lockedAddresses(selection, tree, missingRows),
+      addedWhole: new Set(reachedNodes(selection, tree, missingRows)),
+      takenWhole: new Set(reachedNodes(selection, tree, wholes)),
       lists: {
         unlinked: unlinkedLists,
         answers,
         onAnswer: (list: LeafAddress, answer: ListAnswer) => {
-          setAnswers((current) => ({ ...current, [list]: answer }));
+          onPick?.({ selection, answers: { ...answers, [list]: answer } });
         },
       },
       onToggle: (node: TreeNode) => {
-        setSelection((current) => withWholes(toggleNode(node, current)));
+        onPick?.({ selection: withWholeParts(toggleNode(node, selection), tree, wholes), answers });
       },
     },
   };

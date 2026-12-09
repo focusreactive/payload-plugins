@@ -1,13 +1,16 @@
 "use client";
 
+import { useListDrawerContext } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
 import { useMemo } from "react";
 
+import { useSelectedIds } from "../../../entities/bulk-selection/index.js";
 import type { ListChip } from "../../../entities/translation/index.js";
 import { listChipOf, useListTranslationState } from "../../../entities/translation/index.js";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
 import { timeAgo } from "../../../shared/lib/time/timeAgo.js";
 
+import { SelectedMark } from "./SelectedMark.js";
 import styles from "./styles.module.scss";
 
 type ChipLook = { className: string; mark: string; says: string };
@@ -39,29 +42,37 @@ export default function TranslationStatusCell({ rowData }: DefaultCellComponentP
   const { collection, rows } = useListView();
   const ids = useMemo(() => rows.map(({ id }) => id), [rows]);
   const read = useListTranslationState({ collection, ids });
+  const { isInDrawer } = useListDrawerContext();
+  const selectedIds = useSelectedIds(collection);
 
   const id = String(rowData.id);
   const document = read.data?.docs.find((doc) => doc.id === id);
-  if (!document) return null;
+  const selected = !isInDrawer && selectedIds?.has(id) === true;
+  if (!document && !selected) return null;
 
   const now = new Date();
   return (
-    <ul className={styles.chips} aria-label="Translations">
-      {document.locales.map((state) => {
-        const chip = listChipOf(state);
-        const { className, mark, says } = lookOf(chip, now);
-        return (
-          <li
-            key={chip.locale}
-            className={`${styles.chip} ${className}`}
-            title={`${chip.locale} — ${says}`}
-          >
-            {mark && <span aria-hidden="true">{mark}</span>}
-            {chip.locale}
-            <span className={styles.hidden}>: {says}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className={styles.cell}>
+      {selected && <SelectedMark />}
+      {document && (
+        <ul className={styles.chips} aria-label="Translations">
+          {document.locales.map((state) => {
+            const chip = listChipOf(state);
+            const { className, mark, says } = lookOf(chip, now);
+            return (
+              <li
+                key={chip.locale}
+                className={`${styles.chip} ${className}`}
+                title={`${chip.locale} — ${says}`}
+              >
+                {mark && <span aria-hidden="true">{mark}</span>}
+                {chip.locale}
+                <span className={styles.hidden}>: {says}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

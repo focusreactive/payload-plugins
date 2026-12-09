@@ -2,15 +2,28 @@
 
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
+import type {
+  DocumentTranslationState,
+  LocaleState,
+} from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "../../../entities/translation/index.js";
-import { hasLiveRun } from "../../../entities/translation/index.js";
-import { TranslateAllLocales } from "../../../features/translate-all-locales/index.js";
+import {
+  type DocumentAddress,
+  type LocaleChoice,
+  type RunPlan,
+  TagLegend,
+  barStateOf,
+  localeRowOf,
+  runPlanOf,
+} from "../../../entities/translation/index.js";
+import { RunBar, useRunCommands } from "../../../features/run-bar/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
+import hit from "../../../shared/ui/HitArea/styles.module.scss";
+import IconButton from "../../../shared/ui/IconButton/index.js";
+import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 import { LocaleRowView } from "./LocaleRowView.js";
+import type { RunDrafting } from "./RunDraft.types.js";
+import { useRunDraft } from "./useRunDraft.js";
 
 import styles from "./styles.module.scss";
 
@@ -23,46 +36,54 @@ type TranslationsPanelProps = {
   onClose: () => void;
 };
 
-function Rows({
-  document,
-  state,
-  source,
-  labelOf,
-}: {
+function drawsATag(locale: Pick<LocaleState, "content" | "run" | "rows">): boolean {
+  return localeRowOf(locale).kind === "behind" || (locale.rows?.unlinkedLists.length ?? 0) > 0;
+}
+
+type RowsProps = {
   document: DocumentAddress;
   state: DocumentTranslationState;
   source: LocaleCode;
   labelOf: (locale: LocaleCode) => string;
-}) {
-  const startBlocked = hasLiveRun(state.locales);
+  plan: RunPlan;
+  runCommandPending: boolean;
+  drafting: RunDrafting;
+};
+
+function Rows({ document, state, source, labelOf, plan, runCommandPending, drafting }: RowsProps) {
   const now = new Date();
   return (
     <ul className={styles.rows}>
-      {state.locales.map((locale) => (
-        <LocaleRowView
-          key={locale.locale}
-          document={document}
-          state={locale}
-          tree={state.tree}
-          excluded={state.excluded}
-          source={source}
-          labelOf={labelOf}
-          startBlocked={startBlocked}
-          now={now}
-        />
-      ))}
+      {state.locales.map((locale, index) => {
+        const planned = plan.locales[index];
+        if (!planned) return null;
+        return (
+          <LocaleRowView
+            key={locale.locale}
+            document={document}
+            state={locale}
+            tree={state.tree}
+            excluded={state.excluded}
+            source={source}
+            labelOf={labelOf}
+            planned={planned}
+            documentRunLive={plan.live}
+            runCommandPending={runCommandPending}
+            drafting={drafting}
+            now={now}
+          />
+        );
+      })}
     </ul>
   );
 }
 
 function Body({
   read,
-  document,
-  source,
-  labelOf,
-}: Pick<TranslationsPanelProps, "read" | "document" | "source"> & {
-  labelOf: (locale: LocaleCode) => string;
-}) {
+  plan,
+  ...rows
+}: Pick<TranslationsPanelProps, "read"> &
+  Omit<RowsProps, "state" | "plan"> & { plan: RunPlan | null }) {
   if (read.isError) {
     return (
       <div className={styles.notice} role="alert">
@@ -70,13 +91,17 @@ function Body({
         <p className={styles.noticeText}>
           Nothing was changed. Translating still works — only what each locale holds is unknown.
         </p>
-        <button type="button" className={styles.action} onClick={() => void read.refetch()}>
+        <button
+          type="button"
+          className={`${styles.action} ${hit.hitArea}`}
+          onClick={() => void read.refetch()}
+        >
           Try again
         </button>
       </div>
     );
   }
-  if (!read.data) {
+  if (!read.data || !plan) {
     return (
       <div className={styles.loading} aria-busy="true" aria-label="Loading translations">
         {[0, 1, 2].map((bar) => (
@@ -90,16 +115,15 @@ function Body({
       <div className={styles.notice}>
         <p className={styles.noticeTitle}>This collection has nothing to translate into.</p>
         <p className={styles.noticeText}>
-          Only one locale is configured, or the source locale is the only one left. Add locales in
+          Only one locale is configured, or the original is the only one left. Add locales in
           Payload’s localization config to translate this document.
         </p>
       </div>
     );
   }
-  return <Rows document={document} state={read.data} source={source} labelOf={labelOf} />;
+  return <Rows {...rows} state={read.data} plan={plan} />;
 }
 
-/** The drawer's content: the source, one row per target locale, and the whole-document actions. */
 export function TranslationsPanel({
   headingId,
   document,
@@ -108,15 +132,17 @@ export function TranslationsPanel({
   source,
   onClose,
 }: TranslationsPanelProps) {
-  const { collections } = useTranslateKitConfig();
+  const { collections, abilities } = useTranslateKitConfig();
   const labelOf = (code: LocaleCode) =>
     locales.find((choice) => choice.code === code)?.label ?? code;
+  const drafting = useRunDraft(read.data);
+  const commands = useRunCommands(document, drafting.clear);
+  const plan = read.data ? runPlanOf({ state: read.data, abilities, draft: drafting.draft }) : null;
+  const bar = barStateOf({ read, abilities, plan });
 
-  const targets = (
-    read.data ? read.data.locales.map(({ locale }) => locale) : locales.map(({ code }) => code)
-  ).filter((code) => code !== source);
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
   const auto = collections[document.collection]?.autoTranslate ?? null;
+  const tagged = read.data?.locales.some(drawsATag) ?? false;
 
   return (
     <>
@@ -125,17 +151,38 @@ export function TranslationsPanel({
           Translations
         </h2>
         {source !== "" && <span className={styles.from}>From {labelOf(source)}</span>}
-        <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>
-          <CloseIcon />
-        </button>
+        {tagged && (
+          <span className={styles.tags}>
+            Tags
+            <InfoPopover label="What the tags mean" side="bottom" content={<TagLegend />} />
+          </span>
+        )}
+        <IconButton icon="close" aria-label="Close panel" onClick={onClose} />
       </header>
 
+      <RunBar
+        state={bar}
+        plan={plan}
+        commands={commands}
+        labelOf={labelOf}
+        original={labelOf(source)}
+        now={new Date()}
+      />
+
       <div className={styles.body}>
-        <Body read={read} document={document} source={source} labelOf={labelOf} />
+        <Body
+          read={read}
+          plan={plan}
+          document={document}
+          source={source}
+          labelOf={labelOf}
+          runCommandPending={commands.pending !== null}
+          drafting={drafting}
+        />
         {auto && read.data && (
           <p className={styles.auto}>
-            Auto-translates into {auto.targets.join(" · ")} when {labelOf(auto.source)} is published
-            — and publishes those translations.
+            Auto-translates into {auto.targets.map(labelOf).join(" · ")} when {labelOf(auto.source)}{" "}
+            is published — and publishes those translations.
           </p>
         )}
       </div>
@@ -143,11 +190,6 @@ export function TranslationsPanel({
       {hasTargets && (
         <footer className={styles.foot}>
           <span className={styles.drafts}>Saved as drafts — publish with Payload’s Publish.</span>
-          <TranslateAllLocales
-            document={document}
-            targets={targets}
-            startBlocked={read.data ? hasLiveRun(read.data.locales) : false}
-          />
         </footer>
       )}
     </>

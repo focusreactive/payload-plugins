@@ -1,5 +1,6 @@
 import type { PayloadRequest } from "payload";
 
+import type { CollectionStatus } from "../../../types/wire/CollectionStatus.js";
 import { ServerResponse } from "../../shared/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { reportedRuns } from "../../modules/runs/index.js";
@@ -49,7 +50,7 @@ export class GetCollectionStatusHandler {
       req.user
     );
 
-    return ServerResponse.success({
+    const answer: CollectionStatus = {
       failed_window_ms: failedWindowMs,
       docs: shown
         .filter(({ row }) => visible.has(row.collectionId))
@@ -58,6 +59,7 @@ export class GetCollectionStatusHandler {
           collection_id: row.collectionId,
           target_lng: row.targetLng,
         })),
-    });
+    };
+    return ServerResponse.success(answer);
   }
 }

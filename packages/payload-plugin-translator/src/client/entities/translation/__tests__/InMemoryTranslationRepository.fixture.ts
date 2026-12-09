@@ -1,3 +1,4 @@
+import type { CollectionSlug } from "../../../../types/wire/primitives.js";
 import { StubWorld } from "./stub-world/model/index.js";
 import type { WorldLocales, WorldRules } from "./stub-world/model/index.js";
 import { SCENARIOS } from "./stub-world/scenarios/index.js";
@@ -9,13 +10,14 @@ import type {
   EnqueueResponse,
   FieldTranslationRequest,
 } from "../../../../types/wire/ActionBodies.js";
+import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
 import type {
-  CollectionSlug,
+  CancelDocumentsRequest,
   DocumentAddress,
   ListStateRequest,
   TranslationRepository,
@@ -23,14 +25,12 @@ import type {
 
 const keyOf = ({ collection, id }: DocumentAddress): string => `${collection}:${id}`;
 
-/**
- * The stub's world behind the repository interface, for tests. Only the given documents exist;
- * by default every one starts with its target locales empty and no run.
- */
 export class InMemoryTranslationRepository implements TranslationRepository {
   private readonly world: StubWorld;
+  private readonly documents: readonly DocumentAddress[];
   private readonly known: ReadonlySet<string>;
   private readonly locales: WorldLocales;
+  unmatchedCountFails = false;
 
   constructor(
     documents: readonly DocumentAddress[],
@@ -38,6 +38,7 @@ export class InMemoryTranslationRepository implements TranslationRepository {
     rules: WorldRules = SCENARIOS.empty
   ) {
     this.world = new StubWorld(rules);
+    this.documents = documents;
     this.known = new Set(documents.map(keyOf));
     this.locales = locales;
   }
@@ -47,9 +48,25 @@ export class InMemoryTranslationRepository implements TranslationRepository {
     return this.world.documentState(document, this.locales);
   }
 
-  async getListState({ collection, ids }: ListStateRequest): Promise<ListTranslationState> {
+  async getListState({
+    collection,
+    ids,
+    countUnmatched = false,
+  }: ListStateRequest): Promise<ListTranslationState> {
     const knownIds = ids.filter((id) => this.known.has(keyOf({ collection, id })));
-    return this.world.listState(collection, knownIds, this.locales);
+    return this.world.listState(
+      collection,
+      knownIds,
+      this.locales,
+      countUnmatched && !this.unmatchedCountFails
+    );
+  }
+
+  async getCollectionStatus(collection: CollectionSlug): Promise<CollectionStatus> {
+    const ids = this.documents
+      .filter((document) => document.collection === collection)
+      .map(({ id }) => id);
+    return this.world.collectionStatus(collection, ids, this.locales);
   }
 
   async enqueueDocument(request: EnqueueDocumentRequest): Promise<EnqueueResponse> {
@@ -75,13 +92,9 @@ export class InMemoryTranslationRepository implements TranslationRepository {
     return rejectBusyEnqueue(answer);
   }
 
-  async cancel(document: DocumentAddress): Promise<CancelResponse> {
-    this.world.cancel([document]);
+  async cancel({ collection, ids }: CancelDocumentsRequest): Promise<CancelResponse> {
+    this.world.cancel(ids.map((id) => ({ collection, id })));
     return { refused: [] };
-  }
-
-  async cancelByCollection(collection: CollectionSlug): Promise<void> {
-    this.world.cancelCollection(collection);
   }
 
   async runNow(document: DocumentAddress): Promise<void> {

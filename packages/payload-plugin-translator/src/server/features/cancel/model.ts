@@ -8,12 +8,8 @@ const NAME_THE_DOCUMENTS =
   "Name the documents to cancel in `collection_id`, or raise `select_all` for the whole collection.";
 
 /**
- * What a cancel request names.
- *
- * `select_all` is how the admin says "everything queued here" without listing what it cannot see:
- * the list it holds was fetched before the click, so a run queued since would survive a sweep made
- * from it. It is also the only way to ask with no list at all, which is why `collection_id` is
- * demanded of every other request.
+ * `select_all` stops what the collection has live when the request arrives, so a run queued after
+ * the caller last read the list is stopped too.
  */
 export const CancelInputSchema = z
   .object({

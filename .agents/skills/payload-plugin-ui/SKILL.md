@@ -36,6 +36,7 @@ People open the panel with one question; answer it in the first line they see, t
    Passing items are still reachable but never push problems below the fold.
 4. **Say what happens.**
    Next to a control, say its consequence in the reader's words ("Applies to visitors after you publish"), not the mechanism.
+   A disabled control never explains itself behind a Help: say the next step where the person already looks, or do not show the control.
 5. **Empty states teach.**
    One sentence on what the feature does, one primary action.
    No illustration, no marketing.
@@ -56,7 +57,7 @@ They switch with the admin theme, so dark mode is free.
 |---|---|
 | Surfaces | `--theme-elevation-0` (field), `--theme-elevation-50` (raised row), `--theme-bg` |
 | Borders | `--theme-elevation-150`; hover `--theme-elevation-250` |
-| Text | `--theme-elevation-800` primary, `--theme-elevation-500` secondary, `--theme-elevation-400` hint |
+| Text | `--theme-elevation-800` primary, `--theme-elevation-600` secondary (500 fails contrast on white), `--theme-elevation-400` hint |
 | Status | `--theme-success-*`, `--theme-warning-*`, `--theme-error-*` (100 fill, 500 mark, 750 text) |
 | Series / accent | `--color-blue-*` |
 | Radius | `--style-radius-s` (3px) controls, `--style-radius-m` (4px) fields and cards, `--style-radius-l` (8px) floating panels |

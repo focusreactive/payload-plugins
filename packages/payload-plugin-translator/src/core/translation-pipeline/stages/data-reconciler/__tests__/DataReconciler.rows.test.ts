@@ -230,6 +230,39 @@ describe("DataReconciler — a list with rows and no links", () => {
     expect(result.unlinkedLists).toEqual([]);
   });
 
+  it("is replaced by the source's rows when the run's answer is replace, and not reported", () => {
+    const result = reconcile(source, target, { ...update(touched), unlinkedLists: "replace" });
+
+    expect(result.data.sections).toEqual([{ blockType: "hero", heading: "Alpha", [LINK]: "a1" }]);
+    expect(result.replacedLists).toEqual(["sections"]);
+    expect(result.unlinkedLists).toEqual([]);
+  });
+
+  it("replaces a list the run's selection does not touch, when the run's answer is replace", () => {
+    const result = reconcile(source, target, { ...update([]), unlinkedLists: "replace" });
+
+    expect(result.replacedLists).toEqual(["sections"]);
+  });
+
+  it("keeps a list that has links as it is when the run's answer is replace", () => {
+    const linked = [{ id: "x1", blockType: "hero", heading: "de:Alpha", [LINK]: "a1" }];
+    const result = reconcile(source, linked, { ...update(touched), unlinkedLists: "replace" });
+
+    expect(result.data.sections).toEqual(linked);
+    expect(result.replacedLists).toEqual([]);
+  });
+
+  it("lets a list's own append win over the run's replace", () => {
+    const result = reconcile(source, target, {
+      ...update(touched),
+      unlinkedLists: "replace",
+      answers: { sections: "append" },
+    });
+
+    expect(texts(result.data.sections)).toEqual(["Eigener Held", "Alpha"]);
+    expect(result.replacedLists).toEqual([]);
+  });
+
   it("ignores an answer given for a list that has links", () => {
     const linked = [{ id: "x1", blockType: "hero", heading: "de:Alpha", [LINK]: "a1" }];
     const result = reconcile(source, linked, {

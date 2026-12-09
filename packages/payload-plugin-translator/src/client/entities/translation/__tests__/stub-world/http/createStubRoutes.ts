@@ -10,7 +10,7 @@ import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpo
 import type { TranslatorAction } from "../../../../../../types/TranslatorAction.js";
 
 import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions.js";
-import { readDocumentState, readListState } from "./reads.js";
+import { readCollectionStatus, readDocumentState, readListState } from "./reads.js";
 import { translateField } from "./translateField.js";
 import { delayed } from "./delayed.js";
 import type { StubDeps } from "./StubDeps.js";
@@ -31,6 +31,7 @@ type StubRoute = {
 const ALWAYS: readonly StubRoute[] = [
   { name: "documentState", action: "document-status", handler: readDocumentState },
   { name: "listState", action: "collection-status", handler: readListState },
+  { name: "collectionStatus", action: "collection-status", handler: readCollectionStatus },
   { name: "enqueue", action: "enqueue", handler: enqueue },
   { name: "enqueueList", action: "enqueue-list", handler: enqueueList },
   { name: "dismissStaleness", action: "dismiss-staleness", handler: dismissStaleness },

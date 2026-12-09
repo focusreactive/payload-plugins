@@ -6,10 +6,8 @@ import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import type { GetCollectionStatusConfig } from "./model.js";
 import { GetCollectionStatusHandler } from "./handler.js";
 import { DEFAULT_BASE_PATH } from "../../../settings.js";
+import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
-/**
- * Creates the get collection status endpoint
- */
 export function createGetCollectionStatusRoute(
   config: GetCollectionStatusConfig,
   runRecordStoreFactory: RunRecordStoreFactory,
@@ -20,8 +18,8 @@ export function createGetCollectionStatusRoute(
 
   // security-allow raw-endpoint: withAccessCheck asks the host's "collection-status" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
-    path: `${basePath}/collection/:collection_slug`,
-    method: "get",
+    path: `${basePath}${ENDPOINTS.collectionStatus.path}`,
+    method: ENDPOINTS.collectionStatus.method,
     handler: withAccessCheck(
       withErrorHandler(handler.handle.bind(handler)),
       access,

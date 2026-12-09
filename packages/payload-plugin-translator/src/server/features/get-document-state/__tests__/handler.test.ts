@@ -6,8 +6,14 @@ import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index
 import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import { storeDouble, runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
 import { translationLanguages } from "../../_lib/index.js";
+import { RunTranslationHandler } from "../../run-translation/handler.js";
 import { GetDocumentStateHandler } from "../handler.js";
+
+vi.mock("../../../shared/access/refusedTargets.js", () => ({
+  refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
+}));
 
 const fields: FieldLike[] = [
   { name: "title", type: "text", localized: true },
@@ -99,6 +105,7 @@ const handlerFor = (world: World, keepsRecords = true) =>
     },
     () =>
       storeDouble({
+        findByDocument: vi.fn().mockResolvedValue(world.rows ?? []),
         findLiveOrUndeliveredSince: vi
           .fn()
           .mockResolvedValue((world.rows ?? []).filter((row) => row.outcome !== "delivered")),
@@ -318,5 +325,137 @@ describe("a locale translated from a former original is judged against the curre
     const reads = vi.mocked(request.payload.findByID).mock.calls.map(([query]) => query.locale);
     expect(reads).not.toContain("xx");
     expect(request.payload.logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("the document's run", () => {
+  const EARLIER = "2026-11-01T09:00:00.000Z";
+  const LATER = "2026-11-01T10:00:00.000Z";
+  const byAnna = { requesterId: "anna", requesterCollection: "users" };
+  const failedGerman = runRow({
+    ...byAnna,
+    handle: "first",
+    targetLng: "de",
+    outcome: "failed",
+    queuedAt: EARLIER,
+    settledAt: EARLIER,
+    error: "the first run's failure",
+  });
+  const failedFrench = runRow({
+    ...byAnna,
+    handle: "second",
+    targetLng: "fr",
+    outcome: "failed",
+    queuedAt: LATER,
+    settledAt: LATER,
+    error: "the second run's failure",
+  });
+
+  const handleRunNowRepeats = async (rows: ReturnType<typeof runRow>[]) => {
+    const runner: TaskRunner = {
+      enqueue: vi.fn(),
+      stop: vi.fn(),
+      run: vi.fn().mockResolvedValue({ success: true }),
+    };
+    const runners: TaskRunnerFactory = {
+      create: vi.fn().mockReturnValue(runner),
+      capabilities: { stop: true, run: true },
+      report: vi.fn(),
+    };
+    const handler = new RunTranslationHandler(
+      {
+        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
+      },
+      runners,
+      () => storeDouble({ findByDocument: vi.fn().mockResolvedValue(rows) })
+    );
+    await handler.handle({
+      payload: {},
+      user: { id: "anna", collection: "users" },
+      routeParams: { collection_slug: "posts", collection_id: "doc-1" },
+    } as unknown as PayloadRequest);
+    return vi.mocked(runner.run!).mock.calls[0]?.[0];
+  };
+
+  it("is the run run-now repeats, read from the same rows", async () => {
+    const rows = [failedGerman, failedFrench];
+
+    const { body } = await answer({ rows });
+    const repeatedHandle = await handleRunNowRepeats(rows);
+    const repeated = rows.find((row) => row.handle === repeatedHandle);
+
+    expect(repeated?.handle).toBe("second");
+    expect(body.run?.queuedAt).toBe(repeated?.queuedAt);
+  });
+
+  it("shows only the newest of two ended runs, never a mix of the two", async () => {
+    const { body } = await answer({ rows: [failedGerman, failedFrench] });
+
+    expect(body.run).toStrictEqual({
+      status: "failed",
+      locales: ["fr"],
+      queuedAt: LATER,
+      undelivered: ["fr"],
+      failedLocale: "fr",
+      message: "the second run's failure",
+    });
+    expect(body.locales[0]?.run).toMatchObject({ status: "failed" });
+  });
+
+  it("is none once a newer run was cancelled, though a locale still shows the older failure", async () => {
+    const cancelled = runRow({
+      handle: "second",
+      targetLng: "fr",
+      outcome: "cancelled",
+      queuedAt: LATER,
+      settledAt: LATER,
+    });
+
+    const { body } = await answer({ rows: [failedGerman, cancelled] });
+
+    expect(body.run).toBeNull();
+    expect(body.locales[0]?.run).toMatchObject({ status: "failed" });
+  });
+
+  it("is none once the newest run delivered", async () => {
+    const delivered = runRow({
+      handle: "second",
+      targetLng: "fr",
+      outcome: "delivered",
+      queuedAt: LATER,
+      settledAt: LATER,
+    });
+
+    const { body } = await answer({ rows: [failedGerman, delivered] });
+
+    expect(body.run).toBeNull();
+  });
+
+  it("is the run a locale is waiting on, while it is queued", async () => {
+    const { body } = await answer({ rows: [runRow({ targetLng: "de" })] });
+
+    expect(body.run).toMatchObject({ status: "queued", locales: ["de"], undelivered: ["de"] });
+  });
+
+  it("counts a locale the live run already delivered, which the windowed read leaves out", async () => {
+    const rows = [
+      runRow({ targetLng: "de", outcome: "delivered", startedAt: EARLIER, settledAt: EARLIER }),
+      runRow({ targetLng: "fr", startedAt: EARLIER }),
+    ];
+
+    const { body } = await answer({ rows });
+
+    expect(body.run).toMatchObject({
+      status: "running",
+      locales: ["de", "fr"],
+      undelivered: ["fr"],
+      current: "fr",
+    });
   });
 });

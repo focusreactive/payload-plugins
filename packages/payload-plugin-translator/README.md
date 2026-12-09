@@ -94,12 +94,12 @@ Open a `posts` document, open **Translations** beside the document controls and 
 
 ## What you can do
 
-- **Translate one document** — the Translations panel lists every target locale with its state (not translated, queued, translating, behind the source, failed) and translates one locale, all of them, or chosen fields.
-- **Translate a collection** — a dashboard above the list translates the selected documents, or everything the view shows, into the locales you pick.
+- **Translate one document** — the Translations panel lists every target locale with its state (not translated, queued, translating, behind the source, failed). Open a locale's field tree and tick the fields it gets; the locale's own checkbox ticks or unticks all of them, shows a dash when only some are ticked, and the locale joins the run when at least one field is ticked. A behind locale starts with its changed fields ticked and an untranslated one with the whole document. One bar under the panel's header starts the run and, while it is queued, translating or failed, offers Run now, Cancel or Retry for the whole run; after a failure it names the locale that failed, and that locale's row says why. The bar's Translate stays in place: when it cannot act it says why on its own face ("Up to date", "Tick a locale", "Answer for <locale>"), with the full next step on the line beside it. The arrow next to Translate rebuilds the ticked locales from the original: the whole document is translated anew, and a dialog over the panel names each locale and what it loses before anything starts; Escape closes the dialog before the panel. A locale row's menu only keeps the current translation of a behind locale. The header button shows a dot only when something needs attention: amber for out of date, red for failed, pulsing while a run is in progress.
+- **Translate a collection** — a dashboard above the list translates the selected documents, or everything the view shows, into the locales you pick. The bulk toolbar's Cancel stops the queued or running runs of the ticked documents. With nothing ticked, it first names how many runs the current view holds and stops them only after you confirm. A locale already being translated finishes.
 - **See status in the list** — `translationStatusColumn()` adds a Translations column showing each row's state per locale.
 - **Translate a single field** — a control on the field translates it in place, without a job.
 - **Auto-translate on publish** — `withAutoTranslate` queues translations whenever the default locale's content changes.
-- **Spot stale translations** — with `provenance` on, a locale whose source moved since it was translated is flagged, and can be refreshed or dismissed.
+- **Spot stale translations** — with `provenance` on, a locale whose source moved since it was translated is flagged, and can be updated or kept as it is.
 - **Steer the wording** — `systemPrompt` adds tone, register, a glossary or terms to keep.
 - **Bring any model** — an OpenAI-compatible adapter ships; anything else is one function.
 
@@ -156,7 +156,7 @@ export const Posts: CollectionConfig = {
 }
 ```
 
-The control translates the **saved** value of the default locale into the locale you are editing. Unsaved edits in the form are invisible to it. It needs a saved document, so it is disabled while you create one. The result lands in the form unsaved, and Undo restores the previous value. `withFieldTranslation` accepts `text`, `textarea` and `richText`; any other type is a compile error unless you pass `{ exclude: true }`. Fields inside blocks are supported.
+The control translates the **saved** value of the default locale into the locale you are editing. Unsaved edits in the form are invisible to it. It needs a saved collection document, so it does not appear while you create one, or on a global. The result lands in the form unsaved, and Undo restores the previous value. The control sits on its own row between the field's label and its input. It reads the direction as the two locale codes (`EN → ES`), and its tooltip names the field and both locales. When a block in the translation has no pair in the original, the control shows why in place of the button. A translation that finishes after you switch locale is dropped. `withFieldTranslation` accepts `text`, `textarea` and `richText`; any other type is a compile error unless you pass `{ exclude: true }`. Fields inside blocks are supported.
 
 > [!WARNING]
 > **A localized `blocks` or `array` container has no per-field translation.** Wrap the leaves, not the container. When the container itself is localized, each locale holds its own rows, so there is no single field to translate across them: translate the whole document instead.
@@ -305,7 +305,7 @@ Each `task` is `{ collection, id, sourceLng, targetLng, handle? }`; `handle` nam
 
 ## Provenance and staleness
 
-With `provenance: true` the plugin records, per document and locale, what the source looked like when that locale was translated. The admin flags a locale whose source has moved since; an editor can refresh it or dismiss the flag. The record type is `TranslationProvenanceRecord`. The `stale` rule — "Only what is behind the source" in the admin — translates only the leaves whose source moved, including over text someone corrected by hand. Use `{ exclude: true }` to keep a field out for good.
+With `provenance: true` the plugin records, per document and locale, what the source looked like when that locale was translated. The admin flags a locale whose source has moved since; an editor can update it, or keep the current translation of the fields whose source changed. Fields that came back empty, or were added to the source after the translation, stay flagged until a run translates them. The record type is `TranslationProvenanceRecord`. The `stale` rule — "Only what is behind the source" in the admin — translates only the leaves whose source moved, including over text someone corrected by hand. Use `{ exclude: true }` to keep a field out for good.
 
 ## HTTP routes
 
@@ -321,6 +321,8 @@ Mounted under your API route plus `basePath` (`/api/translator/...` by default),
 Both enqueue routes take `collection_slug`, `collection_id` (a list — exactly one on `/enqueue`), `target_lng` (a locale or a list), and optionally `publish_on_translation` (default `false`) and `filters`. `/enqueue-list` also takes `select_all`. Field names are snake_case.
 
 `filters` narrow what a run translates, and the run takes the leaves every filter accepts. `{ kind: 'leaves', addresses: ['title'] }` names leaves and is accepted on `/enqueue` only; `{ kind: 'rule', name: 'stale' }` names a rule and works on both. A rule nothing answers to fails the run rather than translating everything.
+
+`/enqueue` also takes `locale_scopes` (Since v1.0.0): an object keyed by target locale, each entry `{ filters?, unlinked_list_answers? }`, so one run gives each locale its own scope. A locale with no entry, or with `{}`, is translated whole. Every key must be one of `target_lng`. `locale_scopes` cannot be sent with the top-level `filters` or `unlinked_list_answers`, nor with `rebuild: true`, and `/enqueue-list` refuses it.
 
 A body must be JSON and must declare no more than 64 KB: another content type is refused with `415`, a larger declared length with `413`, and in both cases the route is never entered. A request that would queue more than `maxDocumentsPerRequest` documents is refused with `400` and nothing is queued — `select_all` is counted the same way as a named list, and the cancel route counts the documents it is asked to stop against the same limit.
 
