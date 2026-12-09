@@ -10,7 +10,11 @@ import {
   or,
   siteRender,
 } from "@focus-reactive/payload-plugin-guard";
-import type { TranslatorAccess, TranslatorGate } from "@focus-reactive/payload-plugin-translator";
+import type {
+  documentTranslation,
+  TranslatorAccess,
+  TranslatorGate,
+} from "@focus-reactive/payload-plugin-translator";
 import type { PayloadRequest } from "payload";
 
 import type { Config, User } from "./payload-types";
@@ -58,8 +62,9 @@ const fromThePanel = (holds: Gate): TranslatorGate => {
   return ({ req, channel }) => (channel === "session" ? holds({ req }) : false);
 };
 
-export const translatorAccess: TranslatorAccess = {
-  translate: fromThePanel(isStaff),
+export const translatorAccess: TranslatorAccess = { translate: fromThePanel(isStaff) };
+
+export const documentTranslationAccess: Parameters<typeof documentTranslation>[0]["access"] = {
   translateInBulk: fromThePanel(isSiteManager),
   publish: fromThePanel(isAdmin),
   manageJobs: fromThePanel(isAdmin),

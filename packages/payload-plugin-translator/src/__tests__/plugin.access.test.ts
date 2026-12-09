@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config } from "payload";
 
-import { translatorPlugin } from "../plugin.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
 import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index.js";
 import type { TranslationProvider } from "../core/domain/translation-providers/index.js";
+import { TranslatorConfigError } from "../core/errors/index.js";
+import { fromJavaScript } from "../server/modules/plugin-config/__tests__/bootWith.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -19,62 +21,60 @@ const baseConfig = () =>
   }) as unknown as Config;
 
 const build = (extra: Record<string, unknown>) =>
-  translatorPlugin({
-    collections: [posts],
-    translationProvider: provider,
-    runner: createSyncRunner(),
-    modules: [],
-    components: [],
-    ...extra,
-  } as never)(baseConfig());
+  translatorPlugin(
+    fromJavaScript<TranslatorPluginConfig>({
+      collections: [posts],
+      translationProvider: provider,
+      runner: createSyncRunner(),
+      modules: [],
+      components: [],
+      ...extra,
+    })
+  )(baseConfig());
 
-// The endpoints write to the host's documents and spend money at the provider. Leaving them open is a
-// decision a host may legitimately make, but it must be one they made — not one they inherited by not
-// reading a table in the README.
+const messageOf = async (extra: Record<string, unknown>): Promise<string> => {
+  const error = await build(extra).catch((caught: unknown) => caught);
+  expect(error).toBeInstanceOf(TranslatorConfigError);
+  return (error as Error).message;
+};
+
 describe("translatorPlugin — the endpoint access decision is not optional", () => {
-  it("refuses to build a config when no decision was made", async () => {
-    await expect(build({})).rejects.toThrow();
+  it.each([
+    ["no access", {}],
+    ["an empty access", { access: {} }],
+    ["a translate that is a string", { access: { translate: "yes" } }],
+    ["the shape this plugin used before the capabilities", { access: { check: () => true } }],
+  ])("refuses %s before any route is built", async (_name, extra) => {
+    const message = await messageOf(extra);
+
+    expect(message).toContain("translate");
   });
 
-  it("names every capability in the refusal", async () => {
-    const error = await build({}).catch((e: Error) => e);
+  it("says where the other three rights went", async () => {
+    const message = await messageOf({});
 
-    expect(error).toBeInstanceOf(Error);
-    const message = (error as Error).message;
-    expect(message).toContain("access");
-    // The refusal stops the process at startup, so it owes the reader the way out, not just the
-    // diagnosis. The four names are the way out and none of them can be guessed from the field.
-    for (const capability of ["translate", "translateInBulk", "publish", "manageJobs"]) {
-      expect(message).toContain(capability);
+    expect(message).toContain("documentTranslation({ access })");
+    for (const right of ["translateInBulk", "publish", "manageJobs"]) {
+      expect(message).toContain(right);
     }
   });
 
-  it("refuses a record that answers some capabilities but not others", async () => {
-    const half = { translate: () => true, publish: () => true };
+  it("keeps the existing refusal for missing modules and components", async () => {
+    const withoutModules = await messageOf({
+      access: { translate: () => true },
+      modules: undefined,
+    });
+    const withoutComponents = await messageOf({
+      access: { translate: () => true },
+      components: undefined,
+    });
 
-    const error = await build({ access: half as never }).catch((e: Error) => e);
-
-    expect(error).toBeInstanceOf(Error);
-    expect(
-      (error as Error).message,
-      "silent 403s on every route are a worse answer than a refusal at startup"
-    ).toContain("translateInBulk");
+    for (const message of [withoutModules, withoutComponents]) {
+      expect(message).toContain("`modules` and `components` are both required");
+    }
   });
 
-  it("refuses the shape this plugin used before the capabilities", async () => {
-    const old = { check: () => true };
-
-    await expect(build({ access: old as never })).rejects.toThrow();
-  });
-
-  it("builds when a guard is supplied", async () => {
-    const guard = {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    };
-
-    await expect(build({ access: guard })).resolves.toBeTruthy();
+  it("builds with translate alone and no modules", async () => {
+    await expect(build({ access: { translate: () => true } })).resolves.toBeTruthy();
   });
 });

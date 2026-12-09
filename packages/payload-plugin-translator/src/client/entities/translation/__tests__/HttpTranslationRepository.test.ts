@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
+import type { StubAccess } from "./stub-world/http/createStubRoutes.js";
 import { REQUEST_TIMEOUT_MS, createRequest } from "../../../shared/api/createRequest.js";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import {
@@ -17,11 +17,9 @@ const DOCUMENTS = [
 ];
 
 const overStub = (
-  access: TranslatorAccess = {
+  access: StubAccess = {
     translate: () => true,
     translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
   }
 ) => {
   const { fetch, baseURL } = inProcessFetch({ documents: DOCUMENTS, locales: LOCALES, access });
@@ -48,11 +46,9 @@ describe("HttpTranslationRepository", () => {
   });
 
   it("rejects a read as forbidden when the guard refuses", async () => {
-    const refusing: TranslatorAccess = {
+    const refusing: StubAccess = {
       translate: async () => false,
       translateInBulk: async () => false,
-      publish: async () => false,
-      manageJobs: async () => false,
     };
 
     const refusal = await refusalOf(
@@ -61,6 +57,43 @@ describe("HttpTranslationRepository", () => {
 
     expect(refusal).toBeInstanceOf(ApiRequestError);
     expect(refusal).toMatchObject({ reason: "forbidden", status: 403 });
+  });
+
+  it("refuses enqueue-list when translateInBulk refuses and nothing else because of it", async () => {
+    const onlyBulkRefused: StubAccess = { translate: () => true, translateInBulk: () => false };
+    const repository = overStub(onlyBulkRefused);
+
+    const bulk = await refusalOf(
+      repository.enqueueList({ target_lng: ["de"], collection_slug: "pages", collection_id: ["1"] })
+    );
+    const read = await refusalOf(repository.getDocumentState({ collection: "pages", id: "1" }));
+
+    expect(bulk).toMatchObject({ reason: "forbidden", status: 403 });
+    expect(read).toBeNull();
+  });
+
+  it("refuses every other route when translate refuses, and enqueue-list only by its own right", async () => {
+    const onlyTranslateRefused: StubAccess = {
+      translate: () => false,
+      translateInBulk: () => true,
+    };
+    const repository = overStub(onlyTranslateRefused);
+
+    const read = await refusalOf(repository.getDocumentState({ collection: "pages", id: "1" }));
+    const single = await refusalOf(
+      repository.enqueueDocument({
+        target_lng: ["de"],
+        collection_slug: "pages",
+        collection_id: ["1"],
+      })
+    );
+    const bulk = await refusalOf(
+      repository.enqueueList({ target_lng: ["de"], collection_slug: "pages", collection_id: ["1"] })
+    );
+
+    expect(read).toMatchObject({ reason: "forbidden", status: 403 });
+    expect(single).toMatchObject({ reason: "forbidden", status: 403 });
+    expect(bulk).not.toMatchObject({ reason: "forbidden" });
   });
 
   it("answers a cancel the server took whole as nothing refused", async () => {

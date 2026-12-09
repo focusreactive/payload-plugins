@@ -6,7 +6,7 @@ import { documentTranslation } from "../../../../composition/modules/index.js";
 import { CollectionFieldClashError } from "../errors/CollectionFieldClashError.js";
 import { translateDocumentControl } from "../../../../composition/components/index.js";
 import type { ComponentContext } from "../ComponentContext.interface.js";
-import { boot } from "./bootWith.js";
+import { boot, everyoneInDocuments } from "./bootWith.js";
 import {
   RIGHT,
   bootComponents,
@@ -95,7 +95,7 @@ describe("a slot", () => {
   it("resolves the gate at attach: the function the right table holds, not a copy", async () => {
     const mine = () => true;
     const { posts } = await bootComponents([slotOf()], {
-      access: { translate: mine, translateInBulk: mine, publish: mine, manageJobs: mine },
+      access: { translate: mine },
     });
 
     expect(listSlot(posts)[0]?.serverProps.gate).toBe(mine);
@@ -110,7 +110,7 @@ describe("a slot", () => {
 
   it("refuses a right of a module that is not listed", async () => {
     const attempt = bootComponents([slotOf({ right: { module: "audit", right: "export" } })], {
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
     });
 
     await expect(attempt).rejects.toThrow(/audit\.export/);

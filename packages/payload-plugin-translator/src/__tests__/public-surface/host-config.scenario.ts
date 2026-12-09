@@ -22,6 +22,7 @@ import {
 
 declare const provider: TranslationProvider;
 declare const access: TranslatorAccess;
+declare const documentAccess: Parameters<typeof documentTranslation>[0]["access"];
 declare const lifecycle: TranslationLifecycleCallbacks;
 declare const quote: Block;
 
@@ -57,7 +58,7 @@ export const config: TranslatorPluginConfig = {
   translationProvider: provider,
   runner,
   access,
-  modules: [documentTranslation(), fieldTranslation()],
+  modules: [documentTranslation({ access: documentAccess }), fieldTranslation()],
   components: [translateDocumentControl(), bulkTranslationDashboard(), translationStatusColumn()],
   embeds: [quote],
   provenance: { slug: "translation-provenance" },

@@ -50,7 +50,7 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { accessPolicy, translatorAccess } from "@/access.policy";
+import { accessPolicy, documentTranslationAccess, translatorAccess } from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
 
@@ -397,7 +397,7 @@ export const plugins: Plugin[] = [
     ),
     access: translatorAccess,
     runner: createSyncRunner(),
-    modules: [documentTranslation()],
+    modules: [documentTranslation({ access: documentTranslationAccess })],
     components: [translateDocumentControl(), bulkTranslationDashboard()],
     translationProvider: createTranslationProvider({
       askModel: askTranslationModel,

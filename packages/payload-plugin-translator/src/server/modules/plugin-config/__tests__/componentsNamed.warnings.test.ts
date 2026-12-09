@@ -4,7 +4,7 @@ import type { Config, Endpoint, Payload } from "payload";
 import { translateDocumentControl } from "../../../../composition/components/index.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
 import type { TranslationModule } from "../TranslationModule.interface.js";
-import { boot } from "./bootWith.js";
+import { boot, everyoneInDocuments } from "./bootWith.js";
 import { RIGHT, component } from "./componentFixtures.js";
 
 const NAMED = "beforeDocumentControls /components/ExportButton";
@@ -105,7 +105,7 @@ describe("the cut-off error names the components that need the owning module", (
 
   it("names none when no component needs the module that lost its routes", async () => {
     const config = await boot({
-      modules: [documentTranslation(), fieldTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments }), fieldTranslation()],
       components: [handWritten(["translator:field-translation"])],
     });
     const { payload, logger } = payloadWith(["posts", "enqueue"]);

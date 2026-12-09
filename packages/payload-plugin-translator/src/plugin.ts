@@ -26,11 +26,11 @@ import {
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
 import { setUpModules } from "./server/modules/plugin-config/setUpModule.js";
 import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames.js";
+import { withOneName } from "./server/modules/plugin-config/withOneName.js";
 import { toChainMember } from "./server/modules/plugin-config/toChainMember.js";
 import { configureRowLinks } from "./server/modules/row-links/index.js";
 import { configureStoredOnce } from "./server/modules/stored-once/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
-import { EVERY_CAPABILITY } from "./server/shared/access/capabilities.js";
 import {
   unsupportedWorldOf,
   type HostExperiments,
@@ -56,18 +56,22 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Who may do each of the four things the plugin does. Required — there is no default.
+   * Who may translate a document: the one right this plugin answers, `translate`. Required — there
+   * is no default.
    *
    * The routes write to your documents and spend money at your translation provider, so who may
    * reach them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
    * before any gate is asked. A gate answers yes or no and is told the request and the channel the
-   * caller arrived on; `() => true` is how you grant one to every signed-in user, in writing.
+   * caller arrived on; `() => true` is how you grant it to every signed-in user, in writing.
    *
-   * @since 1.0.0 — four named capabilities, replacing one guard answering about nine actions.
+   * The other three rights, `translateInBulk`, `publish` and `manageJobs`, are answered by the
+   * module that asks them: `documentTranslation({ access })`.
+   *
+   * @since 1.0.0 — a named right, replacing one guard answering about nine actions.
    */
   access: TranslatorAccess;
   /**
-   * Which server modules to enable, as factories — `documentTranslation()`, `fieldTranslation()`.
+   * Which server modules to enable, as factories — `documentTranslation({ access })`, `fieldTranslation()`.
    * Required, and `[]` is a real answer: auto-translate needs no route at all.
    *
    * @since 1.0.0 — replaces `levels`.
@@ -147,13 +151,11 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
 
 /** Each field is required by the type, so only a plain-JavaScript caller reaches these. */
 function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
-  const unanswered = EVERY_CAPABILITY.filter(
-    (capability) => typeof pluginConfig.access?.[capability] !== "function"
-  );
-  if (unanswered.length > 0) {
+  if (typeof pluginConfig.access?.translate !== "function") {
     throw new TranslatorConfigError(
-      "payload-plugin-translator: `access` answers every capability with a gate, and these are " +
-        `unanswered: ${unanswered.join(", ")}. Refusing here rather than at each request, which ` +
+      "payload-plugin-translator: `access` answers `translate` with a gate, and it is unanswered. " +
+        "The other three rights, `translateInBulk`, `publish` and `manageJobs`, are answered at " +
+        "`documentTranslation({ access })`. Refusing here rather than at each request, which " +
         "would answer 403 everywhere and say nothing about why."
     );
   }
@@ -162,7 +164,7 @@ function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
     throw new TranslatorConfigError(
       "payload-plugin-translator: `modules` and `components` are both required, and `[]` is a " +
         "valid answer for either. `levels` is gone: `documentLevel()` becomes " +
-        "`modules: [documentTranslation()]` plus `components: [translateDocumentControl()]`, " +
+        "`modules: [documentTranslation({ access })]` plus `components: [translateDocumentControl()]`, " +
         "`collectionLevel()` becomes the same module plus " +
         "`components: [bulkTranslationDashboard()]`, and `fieldLevel()` becomes " +
         "`modules: [fieldTranslation()]`."
@@ -203,7 +205,17 @@ function refuseAWorldWeCannotServe(
  *       }),
  *       runner: createPayloadJobsRunner(),
  *       // Each right is yours to decide; see Access control in the README.
- *       access: { translate: fromThePanel(isStaff), translateInBulk: fromThePanel(isEditor), publish: fromThePanel(isEditor), manageJobs: fromThePanel(isAdmin) },
+ *       access: { translate: fromThePanel(isStaff) },
+ *       modules: [
+ *         documentTranslation({
+ *           access: {
+ *             translateInBulk: fromThePanel(isEditor),
+ *             publish: fromThePanel(isEditor),
+ *             manageJobs: fromThePanel(isAdmin),
+ *           },
+ *         }),
+ *       ],
+ *       components: [translateDocumentControl(), bulkTranslationDashboard()],
  *     }),
  *   ],
  * })
@@ -246,9 +258,9 @@ export function translatorPlugin(
     const provenanceParts = configureProvenance(provenance, fingerprintOf);
     const runRecord = configureRunRecord(runs);
 
-    const chain: TranslationModule[] = provenanceParts
-      ? [provenanceParts.module, ...modules]
-      : modules;
+    const chain: TranslationModule[] = (
+      provenanceParts ? [provenanceParts.module, ...modules] : modules
+    ).map(withOneName);
     refuseDuplicateNames(chain);
 
     const { taskRunnerFactory, configModifier: runnerConfigModifier } = wireTranslateRunner({

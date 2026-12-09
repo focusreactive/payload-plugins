@@ -50,7 +50,7 @@ export function setUpModules(
     access.translate,
     chain.map((member) => ({
       name: member.name,
-      rights: builtInOf(member)?.rightsFromAccess?.(access) ?? member.rights ?? {},
+      rights: member.rights ?? {},
     }))
   );
   for (const member of chain) setUpModule(member, builder, rights);

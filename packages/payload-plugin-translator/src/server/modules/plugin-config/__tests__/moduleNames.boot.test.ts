@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import type { TranslationModule } from "../TranslationModule.interface.js";
 
-import { boot } from "./bootWith.js";
+import type { ModuleContext } from "../types.js";
+import { boot, endpointsOf, find, requestBy } from "./bootWith.js";
+import { component } from "./componentFixtures.js";
 
 const named = (name: string): TranslationModule => ({ name, setup: () => undefined });
 
@@ -35,5 +37,66 @@ describe("a hand-written module's name", () => {
     };
 
     await expect(boot({ modules: [asynchronous] })).rejects.toThrow(/promise/);
+  });
+});
+
+const alternating = (): TranslationModule => {
+  let reads = 0;
+  return {
+    get name() {
+      reads += 1;
+      return reads % 2 === 1 ? "audit" : "other";
+    },
+    rights: { read: () => true },
+    setup: (ctx) =>
+      ctx.addRoute({
+        method: "get",
+        path: "/export",
+        right: { module: "audit", right: "read" },
+        handler: async () => Response.json({}),
+      }),
+    beforeTranslation: async () => ({ moduleState: { seen: true } }),
+  };
+};
+
+describe("a module's name is read once as far as the result goes", () => {
+  it("boots with the route prefix, the right and the component's need all under the first name", async () => {
+    const config = await boot({
+      modules: [alternating()],
+      components: [component(() => undefined, ["audit"])],
+    });
+
+    const response = await find(config, "get", "/translator/audit/export")!.handler(
+      requestBy({ id: "ed", collection: "users" })
+    );
+
+    expect(response.status).toBe(200);
+    expect(endpointsOf(config).filter((endpoint) => endpoint.path.includes("other"))).toEqual([]);
+  });
+});
+
+describe("a hand-written module's methods keep the module as `this`", () => {
+  class Audit {
+    readonly name = "audit";
+    #routes = 0;
+    setup(ctx: ModuleContext): void {
+      this.#routes += 1;
+      ctx.addRoute({
+        method: "get",
+        path: "/export",
+        right: { module: "translator", right: "translate" },
+        handler: async () => Response.json({ routes: this.#routes }),
+      });
+    }
+  }
+
+  it("runs setup against the host's own instance", async () => {
+    const config = await boot({ modules: [new Audit()] });
+
+    const response = await find(config, "get", "/translator/audit/export")!.handler(
+      requestBy({ id: "ed", collection: "users" })
+    );
+
+    expect(await response.json()).toEqual({ routes: 1 });
   });
 });

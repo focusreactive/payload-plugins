@@ -5,6 +5,7 @@ import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.j
 import type { TaskRunnerProvider } from "../../modules/task-runner/index.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import { documentTranslation, fieldTranslation } from "../../../composition/modules/index.js";
+import { everyoneInDocuments } from "../../modules/plugin-config/__tests__/bootWith.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -13,12 +14,7 @@ const posts: CollectionConfig = {
   fields: [{ name: "title", type: "text", localized: true }],
 };
 
-const granting = {
-  translate: () => true,
-  translateInBulk: () => true,
-  publish: () => true,
-  manageJobs: () => true,
-};
+const granting = { translate: () => true };
 
 const runner: TaskRunnerProvider = {
   capabilities: { stop: true, run: true },
@@ -37,7 +33,7 @@ const registeredRoutes = async (): Promise<Endpoint[]> => {
     runner,
     access: granting,
     provenance: true,
-    modules: [documentTranslation(), fieldTranslation()],
+    modules: [documentTranslation({ access: everyoneInDocuments }), fieldTranslation()],
     components: [],
   };
 

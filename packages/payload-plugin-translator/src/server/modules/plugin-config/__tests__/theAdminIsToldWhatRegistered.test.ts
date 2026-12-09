@@ -15,6 +15,7 @@ import { documentTranslation, fieldTranslation } from "../../../../composition/m
 import { deriveAbilities } from "../../../../types/wire/deriveAbilities.js";
 import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints.js";
 import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
+import { everyoneInDocuments } from "./bootWith.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -39,14 +40,9 @@ const boot = async (options: Partial<TranslatorPluginConfig> = {}, host: Partial
     collections,
     translationProvider: provider,
     runner: canDoEverything,
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     provenance: true,
-    modules: [documentTranslation(), fieldTranslation()],
+    modules: [documentTranslation({ access: everyoneInDocuments }), fieldTranslation()],
     components: [],
     ...options,
   })({

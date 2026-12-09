@@ -28,12 +28,7 @@ let payload: Payload;
 beforeAll(async () => {
   ctx = await bootTestPayload({
     collections: [...usersLoggingOneRowPerRequest(), gateLogCollection],
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     components: [],
     fallback: true,
   });

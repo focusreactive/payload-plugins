@@ -1,4 +1,4 @@
-import type { TranslatorAccess, TranslatorGate } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
 
 import { TranslatorConfigError } from "../../../core/errors/index.js";
 
@@ -9,12 +9,12 @@ import type { ChainMember } from "../translation-run/index.js";
 
 type BuiltIn = {
   setup(ctx: ModuleContext, internals: BuiltInInternals): void;
-  rightsFromAccess?(access: TranslatorAccess): Readonly<Record<string, TranslatorGate>>;
   hooks: Pick<ChainMember, "beforeTranslation" | "afterSave">;
 };
 
 type BuiltInSpec = Omit<BuiltIn, "hooks"> & {
   name: string;
+  rights?: Readonly<Record<string, TranslatorGate>>;
   hooks?: BuiltIn["hooks"];
 };
 
@@ -28,12 +28,7 @@ const refuseACopy = (): never => {
   );
 };
 
-export function registerBuiltIn({
-  name,
-  hooks,
-  setup,
-  rightsFromAccess,
-}: BuiltInSpec): TranslationModule {
+export function registerBuiltIn({ name, hooks, setup, rights }: BuiltInSpec): TranslationModule {
   if (!MINTED_NAMES.includes(name)) {
     throw new TranslatorConfigError(
       `payload-plugin-translator: "${name}" is not a built-in module name.`
@@ -41,10 +36,10 @@ export function registerBuiltIn({
   }
   const minted: TranslationModule = Object.freeze({
     name,
-    ...(rightsFromAccess ? { rights: Object.freeze({}) } : {}),
+    ...(rights ? { rights } : {}),
     setup: refuseACopy,
   });
-  registry.set(minted, { setup, rightsFromAccess, hooks: hooks ?? {} });
+  registry.set(minted, { setup, hooks: hooks ?? {} });
   return minted;
 }
 

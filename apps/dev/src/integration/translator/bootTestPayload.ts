@@ -113,11 +113,15 @@ export type BootOptions = {
    */
   components?: TranslationComponent[];
   /**
-   * Defaults to all four gates open.
+   * Defaults to `translate` open.
    */
   access?: TranslatorAccess;
   /**
-   * Replaces `[documentTranslation()]`; `fieldSurface` is ignored when this is passed.
+   * Defaults to all three open; ignored when `modules` is passed.
+   */
+  documentAccess?: Parameters<typeof documentTranslation>[0]["access"];
+  /**
+   * Replaces `[documentTranslation({ access: documentAccess })]`; `fieldSurface` is ignored when this is passed.
    */
   modules?: TranslationModule[];
   logger?: NonNullable<Parameters<typeof buildConfig>[0]["logger"]>;
@@ -172,6 +176,12 @@ async function tearDown(
   rmSync(dir, { recursive: true, force: true });
 }
 
+export const everyDocumentRightOpen = {
+  translateInBulk: () => true,
+  publish: () => true,
+  manageJobs: () => true,
+};
+
 /**
  * Boot a real Payload for integration tests — translator-scoped (one caller today; the headless boot
  * mechanics are structured to lift into a shared helper if a second plugin ever needs them).
@@ -196,6 +206,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
 
   const collections = opts?.collections ?? buildTestCollections();
   const autoTranslate = opts?.autoTranslate;
+  const documentAccess = opts?.documentAccess ?? everyDocumentRightOpen;
   if (autoTranslate && !collections.some((c) => c.slug === "docs")) {
     throw new Error("bootTestPayload: autoTranslate needs a `docs` collection in the set");
   }
@@ -237,19 +248,14 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     plugins: [
       translatorPlugin({
         collections: managed,
-        access: opts?.access ?? {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        access: opts?.access ?? { translate: () => true },
         translationProvider: provider,
         runner: opts?.runner ?? createSyncRunner(),
         modules:
           opts?.modules ??
           (opts?.fieldSurface
-            ? [documentTranslation(), fieldTranslation()]
-            : [documentTranslation()]),
+            ? [documentTranslation({ access: documentAccess }), fieldTranslation()]
+            : [documentTranslation({ access: documentAccess })]),
         components: opts?.components ?? [translateDocumentControl()],
         provenance: true,
         ...(opts?.lifecycle ? { lifecycle: opts.lifecycle } : {}),

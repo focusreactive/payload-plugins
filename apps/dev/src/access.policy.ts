@@ -13,7 +13,11 @@ import {
   readableWorkflowEvents,
   readableWorkflowRuns,
 } from "@focus-reactive/payload-plugin-workflows";
-import type { TranslatorAccess, TranslatorGate } from "@focus-reactive/payload-plugin-translator";
+import type {
+  documentTranslation,
+  TranslatorAccess,
+  TranslatorGate,
+} from "@focus-reactive/payload-plugin-translator";
 import type { PayloadRequest } from "payload";
 
 import type { Config } from "./payload-types";
@@ -49,8 +53,9 @@ const fromThePanel = (holds: Gate): TranslatorGate => {
   return ({ req, channel }) => (channel === "session" ? holds({ req }) : false);
 };
 
-export const translatorAccess: TranslatorAccess = {
-  translate: fromThePanel(isStaff),
+export const translatorAccess: TranslatorAccess = { translate: fromThePanel(isStaff) };
+
+export const documentTranslationAccess: Parameters<typeof documentTranslation>[0]["access"] = {
   translateInBulk: fromThePanel(isEditor),
   publish: fromThePanel(isEditor),
   manageJobs: fromThePanel(isAdmin),

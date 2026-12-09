@@ -4,7 +4,7 @@ import type { Payload, PayloadRequest } from "payload";
 import type { TranslatorGate } from "@focus-reactive/payload-plugin-translator";
 import { documentTranslation } from "@focus-reactive/payload-plugin-translator";
 
-import { bootTestPayload } from "./bootTestPayload";
+import { bootTestPayload, everyDocumentRightOpen } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import {
   callRoute,
@@ -51,14 +51,9 @@ let staff: { id: string | number; token: string };
 beforeAll(async () => {
   ctx = await bootTestPayload({
     collections: usersWithHiddenField(),
-    access: {
-      translate: observe,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: observe },
     modules: [
-      documentTranslation(),
+      documentTranslation({ access: everyDocumentRightOpen }),
       {
         name: "probe",
         rights: { read: () => true },

@@ -5,6 +5,7 @@ import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugi
 import { createSyncRunner } from "../../../modules/task-runner/sync-runner/index.js";
 import type { TaskRunnerProvider } from "../../../modules/task-runner/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
 import type { TranslatorAccess } from "../types.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
 import type { TranslationModule } from "../../../modules/plugin-config/TranslationModule.interface.js";
@@ -16,11 +17,15 @@ const posts: CollectionConfig = {
   fields: [{ name: "title", type: "text", localized: true }],
 };
 
-const refusing = {
-  translate: vi.fn().mockReturnValue(false),
-  translateInBulk: vi.fn().mockReturnValue(false),
-  publish: vi.fn().mockReturnValue(false),
-  manageJobs: vi.fn().mockReturnValue(false),
+type Guards = { access: TranslatorAccess; documentAccess: DocumentTranslationAccess };
+
+const refusing: Guards = {
+  access: { translate: vi.fn().mockReturnValue(false) },
+  documentAccess: {
+    translateInBulk: vi.fn().mockReturnValue(false),
+    publish: vi.fn().mockReturnValue(false),
+    manageJobs: vi.fn().mockReturnValue(false),
+  },
 };
 
 const refusedByItsOwnRight = vi.fn().mockReturnValue(false);
@@ -47,7 +52,7 @@ const canDoEverything: TaskRunnerProvider = {
 };
 
 const registeredRoutes = async (
-  access: TranslatorAccess = refusing,
+  guards: Guards = refusing,
   runner: TaskRunnerProvider = canDoEverything,
   handWritten: TranslationModule = audit
 ): Promise<Endpoint[]> => {
@@ -55,9 +60,13 @@ const registeredRoutes = async (
     collections: [posts],
     translationProvider: provider,
     runner,
-    access,
+    access: guards.access,
     provenance: true,
-    modules: [documentTranslation(), fieldTranslation(), handWritten],
+    modules: [
+      documentTranslation({ access: guards.documentAccess }),
+      fieldTranslation(),
+      handWritten,
+    ],
     components: [],
   };
 
@@ -146,11 +155,13 @@ describe("a navigation a guard asks for is not swallowed", () => {
   const refuseByNavigating = () => {
     throw navigating;
   };
-  const navigatingGuard: TranslatorAccess = {
-    translate: refuseByNavigating,
-    translateInBulk: refuseByNavigating,
-    publish: refuseByNavigating,
-    manageJobs: refuseByNavigating,
+  const navigatingGuard: Guards = {
+    access: { translate: refuseByNavigating },
+    documentAccess: {
+      translateInBulk: refuseByNavigating,
+      publish: refuseByNavigating,
+      manageJobs: refuseByNavigating,
+    },
   };
   const navigatingAudit: TranslationModule = {
     ...audit,

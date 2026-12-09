@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { modulePathPrefix } from "../modulePathPrefix.js";
 import type { TranslationModule } from "../TranslationModule.interface.js";
 
-import { boot, endpointsOf } from "./bootWith.js";
+import { boot, endpointsOf, everyoneInDocuments } from "./bootWith.js";
 import { routesOverlap } from "../routeOverlap.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
 
@@ -45,7 +45,12 @@ describe("where a module's routes are served", () => {
       const config = await boot({
         basePath,
         provenance: true,
-        modules: [documentTranslation(), fieldTranslation(), audit, terms],
+        modules: [
+          documentTranslation({ access: everyoneInDocuments }),
+          fieldTranslation(),
+          audit,
+          terms,
+        ],
       });
       const paths = endpointsOf(config).map((endpoint) => `${endpoint.method} ${endpoint.path}`);
 
@@ -61,7 +66,12 @@ describe("where a module's routes are served", () => {
     const endpoints = endpointsOf(
       await boot({
         provenance: true,
-        modules: [documentTranslation(), fieldTranslation(), audit, terms],
+        modules: [
+          documentTranslation({ access: everyoneInDocuments }),
+          fieldTranslation(),
+          audit,
+          terms,
+        ],
       })
     );
 

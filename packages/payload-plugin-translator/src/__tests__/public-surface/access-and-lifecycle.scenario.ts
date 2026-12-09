@@ -21,9 +21,10 @@ function fromThePanel(holds: (req: PayloadRequest) => boolean): TranslatorGate {
   return ({ req, channel }) => isPerson(channel) && holds(req);
 }
 
-export const access: TranslatorAccess = {
-  translate: fromThePanel(isStaff),
-  translateInBulk: async ({ req }) => isEditor(req),
+export const access: TranslatorAccess = { translate: fromThePanel(isStaff) };
+
+export const documentAccess = {
+  translateInBulk: async ({ req }: { req: PayloadRequest }) => isEditor(req),
   publish: fromThePanel(isStaff),
   manageJobs: () => false,
 };

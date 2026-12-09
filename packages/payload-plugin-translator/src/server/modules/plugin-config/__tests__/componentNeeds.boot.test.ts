@@ -8,6 +8,7 @@ import {
 } from "../../../../composition/components/index.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
 import { RIGHT, bootComponents, component } from "./componentFixtures.js";
+import { everyoneInDocuments } from "./bootWith.js";
 
 const needing = (...names: string[]) =>
   component(
@@ -22,7 +23,9 @@ const needing = (...names: string[]) =>
 
 describe("a component's `needs` is checked after every module and component ran", () => {
   it("refuses a name that is not a listed module, naming the component and the module", async () => {
-    const attempt = bootComponents([needing("audit")], { modules: [documentTranslation()] });
+    const attempt = bootComponents([needing("audit")], {
+      modules: [documentTranslation({ access: everyoneInDocuments })],
+    });
 
     await expect(attempt).rejects.toThrow(TranslatorConfigError);
     await expect(attempt).rejects.toThrow(/beforeListTable \/components\/ExportButton/);
@@ -40,7 +43,10 @@ describe("a component's `needs` is checked after every module and component ran"
   it("is satisfied by listing the module", async () => {
     await expect(
       bootComponents([needing("audit")], {
-        modules: [documentTranslation(), { name: "audit", setup: () => undefined }],
+        modules: [
+          documentTranslation({ access: everyoneInDocuments }),
+          { name: "audit", setup: () => undefined },
+        ],
       })
     ).resolves.toBeDefined();
   });
@@ -81,7 +87,9 @@ describe("a component's `needs` is checked after every module and component ran"
         /translator:document-translation/
       );
       await expect(
-        bootComponents([make()], { modules: [documentTranslation()] })
+        bootComponents([make()], {
+          modules: [documentTranslation({ access: everyoneInDocuments })],
+        })
       ).resolves.toBeDefined();
     }
   );

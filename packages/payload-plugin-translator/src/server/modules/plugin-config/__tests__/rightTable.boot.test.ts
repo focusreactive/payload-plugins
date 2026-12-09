@@ -21,12 +21,7 @@ describe("a right named by a module and a right name", () => {
     const plugin = vi.fn().mockReturnValue(true);
     const own = vi.fn().mockReturnValue(false);
     const config = await boot({
-      access: {
-        translate: plugin,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      access: { translate: plugin },
       modules: [audit({ translate: own }, route({ module: "audit", right: "translate" }))],
     });
 
