@@ -115,7 +115,7 @@ Rich text keeps its structure and block types. Each paragraph travels as one str
 | `access` | `TranslatorAccess` | — | **Required.** Four named rights, all of them answered. See [Access control](#access-control). |
 | `modules` | `TranslationModule[]` | — | **Required.** Server features to enable. `[]` is allowed. |
 | `components` | `TranslationComponent[]` | — | **Required.** Admin controls to attach. `[]` is allowed. |
-| `embeds` | `Block[]` | — | Blocks declared inside a rich-text editor's own config, which the plugin cannot otherwise see. Blocks from `buildConfig({ blocks })` need not be repeated. |
+| `embeds` | `Block[]` | — | Blocks declared inside a rich-text editor's own config, which the plugin cannot otherwise see. Blocks from `buildConfig({ blocks })` need not be repeated. As everywhere, mark each leaf inside such a block `localized: true` for it to be translated. A block the plugin was not given is left untranslated and logged once as a warning. |
 | `provenance` | `boolean \| { slug?: string }` | `false` | Record what each locale was translated from, to flag stale ones. Adds a `translator-provenance` collection. |
 | `runs` | `{ slug?: string }` | `{ slug: 'translator-runs' }` | The plugin's record of runs. Always added; change the slug only to avoid a collision. |
 | `lifecycle` | `TranslationLifecycleCallbacks` | `{}` | Callbacks around each locale's translation. |

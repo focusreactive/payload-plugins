@@ -13,16 +13,13 @@ vi.mock("../core/translation-pipeline/index.js", async () => {
 });
 
 const wired = vi.fn();
-vi.mock("../server/features/translate-document/index.js", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("../server/features/translate-document/index.js")>();
+vi.mock("../server/features/_lib/index.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../server/features/_lib/index.js")>();
   return {
     ...original,
-    wireTranslateRunner: (params: { translation: { embeds?: readonly BlockLike[] } }) => {
-      wired(params.translation.embeds);
-      return original.wireTranslateRunner(
-        params as Parameters<typeof original.wireTranslateRunner>[0]
-      );
+    translationLanguages: (...args: Parameters<typeof original.translationLanguages>) => {
+      wired(args[0]);
+      return original.translationLanguages(...args);
     },
   };
 });

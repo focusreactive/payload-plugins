@@ -8,5 +8,7 @@ export type { ReadLocales } from "./readLocales.js";
 export { localeRowsOf } from "./localeRows.js";
 export { readState } from "./stateReads.js";
 export { requireReadableDocument } from "./requireReadableDocument.js";
+export { embedDefinitions } from "./embedDefinitions.js";
 export { translationLanguages } from "./translationLanguages.js";
+export { unknownEmbedWarning } from "./unknownEmbedWarning.js";
 export { tooManyDocuments } from "./tooManyDocuments.js";
