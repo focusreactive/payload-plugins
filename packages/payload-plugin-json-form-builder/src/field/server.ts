@@ -6,6 +6,8 @@ import { CONFIG_KEY } from "../config.js";
 import type { JsonFormClientConfig, JsonFormServer } from "../config.js";
 import { follows, reconcile } from "../library/reconcileSection.js";
 import { changesOnlyContent } from "./form.js";
+import { MARKER } from "./index.js";
+import type { Mark } from "./index.js";
 import { sanitizeRichText } from "./sanitize.js";
 import { isShaped, shaped } from "./shaped.js";
 import { flatten, uploadUrls } from "./typedJson.js";
@@ -93,6 +95,38 @@ const remember = ({ req, overrideAccess }: Args) => {
 
 const trusted = ({ req, overrideAccess }: Args) => overrideAccess ?? overrides.get(req) ?? false;
 
+const dig = (from: unknown, keys: string[]): unknown =>
+  keys.reduce<unknown>(
+    (at, key) => (at && typeof at === "object" ? (at as Record<string, unknown>)[key] : undefined),
+    from
+  );
+
+const otherRows = ({ data, field, originalDoc, path }: Args): unknown[] => {
+  if (!(field.custom?.[MARKER] as Mark | undefined)?.rows) return [];
+  const keys = path.map(String);
+  const at = keys.findLastIndex((key) => /^\d+$/u.test(key));
+  if (at < 0) return [];
+  let stored: unknown = originalDoc;
+  for (const [index, key] of keys.slice(0, at).entries()) {
+    if (!/^\d+$/u.test(key)) {
+      stored = dig(stored, [key]);
+      continue;
+    }
+    const id = dig(data, [...keys.slice(0, index + 1), "id"]);
+    stored = Array.isArray(stored)
+      ? stored.find((row) => id !== undefined && dig(row, ["id"]) === id)
+      : undefined;
+  }
+  const list = stored;
+  if (!Array.isArray(list)) return [];
+  const rest = keys.slice(at + 1);
+  const own = dig(data, [...keys.slice(0, at + 1), "id"]);
+  return list.flatMap((row) => {
+    const value = own !== undefined && dig(row, ["id"]) === own ? undefined : dig(row, rest);
+    return Array.isArray(value) ? value : [];
+  });
+};
+
 const change = (build: Gate) => async (args: Args) => {
   const { req, value, previousValue, field } = args;
   if (value === undefined) return value;
@@ -106,7 +140,7 @@ const change = (build: Gate) => async (args: Args) => {
             user: req.user,
           })
         : previousValue;
-    if (!changesOnlyContent(before, value)) {
+    if (!changesOnlyContent(before, value, otherRows(args))) {
       throw new GuardError(403, "Only a user who may build forms can change this form");
     }
   }

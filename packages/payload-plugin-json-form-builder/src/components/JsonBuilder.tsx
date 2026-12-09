@@ -49,12 +49,16 @@ export const JsonBuilder = ({
   library,
   root,
   onChange,
+  attachOnly,
+  rowSections,
   shares,
   slug,
 }: {
+  attachOnly?: boolean;
   library?: boolean;
   root: TypedRoot;
   onChange: (root: TypedRoot) => void;
+  rowSections?: (own: TypedRoot) => TypedNode[];
   shares?: boolean;
   slug: string;
 }) => {
@@ -125,6 +129,7 @@ export const JsonBuilder = ({
   };
 
   const free = shared.filter((node) => !draft.some((own) => own.name === node.name));
+  const near = showing && rowSections ? rowSections(draft) : [];
   const kept = draft.filter(followed);
   const faults = schemaErrors(draft);
   const section = draft.find((node) => node.name === current);
@@ -220,7 +225,9 @@ export const JsonBuilder = ({
       className="json-builder__shell"
       Header={
         <div className="drawer__header json-builder__bar">
-          <h2 className="drawer__header__title">Build the sections</h2>
+          <h2 className="drawer__header__title">
+            {attachOnly ? "Add a section" : "Build the sections"}
+          </h2>
           {dirty ? <span className="json-builder__unsaved">Unsaved</span> : null}
           <Button
             buttonStyle="primary"
@@ -243,12 +250,25 @@ export const JsonBuilder = ({
       }
       slug={slug}
     >
-      <div className="json-builder">
+      <div className={cn("json-builder", attachOnly && "json-builder--attach")}>
         <aside className="json-builder__sections">
           <h5 className="json-builder__group">Sections</h5>
           {sections.map((held, index) => {
             const entry = held.name || `#${index + 1}`;
             if (followed(held)) return null;
+            if (attachOnly)
+              return (
+                <div className="json-builder__row" key={entry}>
+                  <span
+                    className={cn(
+                      "json-builder__section-name",
+                      held.hidden && "json-builder__struck"
+                    )}
+                  >
+                    {held.label || entry}
+                  </span>
+                </div>
+              );
             return (
               <button
                 className={cn(
@@ -260,19 +280,28 @@ export const JsonBuilder = ({
                 onClick={() => walk(entry)}
                 type="button"
               >
-                <span className="json-builder__section-name">{held.label || entry}</span>
+                <span
+                  className={cn(
+                    "json-builder__section-name",
+                    held.hidden && "json-builder__struck"
+                  )}
+                >
+                  {held.label || entry}
+                </span>
               </button>
             );
           })}
-          <Button
-            buttonStyle="secondary"
-            onClick={() => start("section", "collapsible")}
-            size="large"
-          >
-            Add section
-          </Button>
+          {!attachOnly && (
+            <Button
+              buttonStyle="secondary"
+              onClick={() => start("section", "collapsible")}
+              size="large"
+            >
+              Add section
+            </Button>
+          )}
 
-          {shares && kept.length > 0 && (
+          {!attachOnly && shares && kept.length > 0 && (
             <>
               <h5 className="json-builder__group json-builder__group--shared">Attached sections</h5>
               {kept.map((node, index) => {
@@ -294,7 +323,7 @@ export const JsonBuilder = ({
             </>
           )}
 
-          {shares && free.length > 0 && (
+          {!attachOnly && shares && free.length > 0 && (
             <>
               <h5 className="json-builder__group json-builder__group--shared">Shared sections</h5>
               {free.map((node, index) => {
@@ -315,132 +344,159 @@ export const JsonBuilder = ({
               })}
             </>
           )}
+          {near.length > 0 && (
+            <>
+              <h5 className="json-builder__group json-builder__group--shared">
+                Other rows' sections
+              </h5>
+              {near.map((node, index) => {
+                const entry = node.name || `#${index + 1}`;
+                return (
+                  <div className="json-builder__row" key={entry}>
+                    <span className="json-builder__section-name">{node.label || entry}</span>
+                    <button
+                      aria-label={`Add ${entry}`}
+                      className="json-builder__mark"
+                      onClick={() => setDraft([...draft, node])}
+                      type="button"
+                    >
+                      +
+                    </button>
+                  </div>
+                );
+              })}
+            </>
+          )}
         </aside>
 
-        <section className="json-builder__canvas">
-          {faults.length ? <Banner type="error">{faults.join("; ")}</Banner> : null}
-          {section ? (
-            <>
-              <nav className="json-builder__trail">
-                <button className="json-builder__step" onClick={() => setAt([])} type="button">
-                  {section.label || current}
-                </button>
-                {trail.map((step) => (
-                  <span className="json-builder__crumb" key={step.at.join(",")}>
-                    <span className="json-builder__arrow">→</span>
-                    <button
-                      className="json-builder__step"
-                      onClick={() => setAt(step.at)}
-                      type="button"
-                    >
-                      {step.name}
+        {!attachOnly && (
+          <>
+            <section className="json-builder__canvas">
+              {faults.length ? <Banner type="error">{faults.join("; ")}</Banner> : null}
+              {section ? (
+                <>
+                  <nav className="json-builder__trail">
+                    <button className="json-builder__step" onClick={() => setAt([])} type="button">
+                      {section.label || current}
                     </button>
-                  </span>
-                ))}
-                <span className="json-builder__trail-actions">
-                  <IconButton
-                    label={at.length ? "Edit this field" : "Edit this section"}
-                    onClick={() => edit(here)}
-                  >
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton
-                    className="json-builder__drop"
-                    label={at.length ? "Remove this field" : "Remove this section"}
-                    onClick={() => {
-                      if (!at.length) return dropSection(here);
-                      remove(here);
-                      setAt(at.slice(0, -1));
+                    {trail.map((step) => (
+                      <span className="json-builder__crumb" key={step.at.join(",")}>
+                        <span className="json-builder__arrow">→</span>
+                        <button
+                          className="json-builder__step"
+                          onClick={() => setAt(step.at)}
+                          type="button"
+                        >
+                          {step.name}
+                        </button>
+                      </span>
+                    ))}
+                    <span className="json-builder__trail-actions">
+                      <IconButton
+                        label={at.length ? "Edit this field" : "Edit this section"}
+                        onClick={() => edit(here)}
+                      >
+                        <EditIcon />
+                      </IconButton>
+                      <IconButton
+                        className="json-builder__drop"
+                        label={at.length ? "Remove this field" : "Remove this section"}
+                        onClick={() => {
+                          if (!at.length) return dropSection(here);
+                          remove(here);
+                          setAt(at.slice(0, -1));
+                        }}
+                      >
+                        <XIcon />
+                      </IconButton>
+                    </span>
+                  </nav>
+                  <JsonBuilderLevel
+                    fields={fields}
+                    hands={{
+                      onEdit: (index) => edit({ section: current, at: [...at, index] }),
+                      onOrder: reorder,
+                      onOpen: (index) => setAt([...at, index]),
+                      onRemove: (index) => remove({ section: current, at: [...at, index] }),
+                      onRemoveShape: (from, upto) =>
+                        setDraft(
+                          editAt(draft, here, (node) =>
+                            withShape(node, shapeOf(node).toSpliced(from, upto - from))
+                          )
+                        ),
                     }}
-                  >
-                    <XIcon />
-                  </IconButton>
-                </span>
-              </nav>
-              <JsonBuilderLevel
-                fields={fields}
-                hands={{
-                  onEdit: (index) => edit({ section: current, at: [...at, index] }),
-                  onOrder: reorder,
-                  onOpen: (index) => setAt([...at, index]),
-                  onRemove: (index) => remove({ section: current, at: [...at, index] }),
-                  onRemoveShape: (from, upto) =>
-                    setDraft(
-                      editAt(draft, here, (node) =>
-                        withShape(node, shapeOf(node).toSpliced(from, upto - from))
-                      )
-                    ),
-                }}
-              />
-            </>
-          ) : (
-            <Banner type="info">Pick a section on the left, or add one.</Banner>
-          )}
-        </section>
+                  />
+                </>
+              ) : (
+                <Banner type="info">Pick a section on the left, or add one.</Banner>
+              )}
+            </section>
 
-        <aside className="json-builder__settings">
-          <div className="json-builder__head">
-            <h4>Add a field</h4>
-          </div>
-          <p className="json-builder__hint">
-            {!section
-              ? "Pick a section on the left first."
-              : holder?.type === "tabs"
-                ? "A strip of tabs holds tabs only."
-                : "It lands where you are standing."}
-          </p>
-          {section && Object.keys(shapes).length > 0 && holder?.type !== "tabs" && (
-            <div className="json-builder__palette">
-              <h5 className="json-builder__group">Custom</h5>
-              {Object.entries(shapes).map(([name, fields]) => (
-                <button
-                  className="json-builder__kind-card"
-                  key={name}
-                  onClick={() => addShape(name, fields)}
-                  type="button"
-                >
-                  <span className="json-builder__tile json-builder__tile--custom">◆</span>
-                  <span className="json-builder__kind-name">{name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {section &&
-            GROUPS.map((group) => {
-              const inGroup = offered.filter((type) => KINDS[type].group === group);
-              if (!inGroup.length) return null;
-              return (
-                <div className="json-builder__palette" key={group}>
-                  <h5 className="json-builder__group">{group}</h5>
-                  {inGroup.map((type) => (
+            <aside className="json-builder__settings">
+              <div className="json-builder__head">
+                <h4>Add a field</h4>
+              </div>
+              <p className="json-builder__hint">
+                {!section
+                  ? "Pick a section on the left first."
+                  : holder?.type === "tabs"
+                    ? "A strip of tabs holds tabs only."
+                    : "It lands where you are standing."}
+              </p>
+              {section && Object.keys(shapes).length > 0 && holder?.type !== "tabs" && (
+                <div className="json-builder__palette">
+                  <h5 className="json-builder__group">Custom</h5>
+                  {Object.entries(shapes).map(([name, fields]) => (
                     <button
                       className="json-builder__kind-card"
-                      key={type}
-                      onBlur={() => setHovered("")}
-                      onClick={() => start("field", type)}
-                      onFocus={() => setHovered(type)}
-                      onMouseEnter={() => setHovered(type)}
-                      onMouseLeave={() => setHovered("")}
+                      key={name}
+                      onClick={() => addShape(name, fields)}
                       type="button"
                     >
-                      <Tooltip delay={0} show={hovered === type}>
-                        {KINDS[type].draws}
-                      </Tooltip>
-                      <span
-                        className={cn(
-                          "json-builder__tile",
-                          `json-builder__tile--${group.toLowerCase()}`
-                        )}
-                      >
-                        {KINDS[type].glyph}
-                      </span>
-                      <span className="json-builder__kind-name">{type}</span>
+                      <span className="json-builder__tile json-builder__tile--custom">◆</span>
+                      <span className="json-builder__kind-name">{name}</span>
                     </button>
                   ))}
                 </div>
-              );
-            })}
-        </aside>
+              )}
+              {section &&
+                GROUPS.map((group) => {
+                  const inGroup = offered.filter((type) => KINDS[type].group === group);
+                  if (!inGroup.length) return null;
+                  return (
+                    <div className="json-builder__palette" key={group}>
+                      <h5 className="json-builder__group">{group}</h5>
+                      {inGroup.map((type) => (
+                        <button
+                          className="json-builder__kind-card"
+                          key={type}
+                          onBlur={() => setHovered("")}
+                          onClick={() => start("field", type)}
+                          onFocus={() => setHovered(type)}
+                          onMouseEnter={() => setHovered(type)}
+                          onMouseLeave={() => setHovered("")}
+                          type="button"
+                        >
+                          <Tooltip delay={0} show={hovered === type}>
+                            {KINDS[type].draws}
+                          </Tooltip>
+                          <span
+                            className={cn(
+                              "json-builder__tile",
+                              `json-builder__tile--${group.toLowerCase()}`
+                            )}
+                          >
+                            {KINDS[type].glyph}
+                          </span>
+                          <span className="json-builder__kind-name">{type}</span>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })}
+            </aside>
+          </>
+        )}
       </div>
 
       <Drawer

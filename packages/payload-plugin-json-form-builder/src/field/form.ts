@@ -81,14 +81,29 @@ const sectionsOf = (value: unknown): Node[] | undefined => {
 const named = (nodes: Node[], name: unknown) => nodes.filter((node) => node.name === name);
 
 // Content is what the form itself offers: values, hiding, reordering and deleting sections, and list rows also added.
-export const changesOnlyContent = (previous: unknown, next: unknown): boolean => {
+// `offered` holds the sections of the other rows of the same list, which the form lets anyone attach.
+export const changesOnlyContent = (
+  previous: unknown,
+  next: unknown,
+  offered: unknown[] = []
+): boolean => {
   const before = sectionsOf(previous);
   const after = sectionsOf(next);
   if (!before || !after) return same(previous, next);
+  const bare = (node: unknown): Node[] => {
+    if (!isObject(node)) return [];
+    const { hidden: _hidden, ...rest } = node;
+    return [rest];
+  };
+  const near = offered
+    .filter(isObject)
+    .flatMap((section) => [...bare(section), ...bare(blankOf([section])[0]?.[0])]);
   return (
     after.every((section) => {
       const own = named(before, section.name);
-      return named(after, section.name).length <= own.length && fits(own[0], section);
+      const count = named(after, section.name).length;
+      if (own.length) return count <= own.length && fits(own[0], section);
+      return count <= 1 && named(near, section.name).some((known) => fits(known, section));
     }) &&
     before.every((section) => section.readOnly !== true || named(after, section.name).length > 0)
   );
