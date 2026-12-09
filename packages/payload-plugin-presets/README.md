@@ -2,7 +2,7 @@
 
 `@focus-reactive/payload-plugin-presets`
 
-[presets demo](VIDEO_URL)
+[presets demo](https://github.com/user-attachments/assets/949530c8-8382-482f-af3e-77ee6490cc18)
 
 Editors save a configured block as a preset and insert it again from the blocks drawer in any document of a Payload CMS v3 admin.
 The plugin stores presets in a `presets` collection and finds blocks fields on its own, so your blocks and collections stay unchanged.

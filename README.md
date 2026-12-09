@@ -89,7 +89,7 @@ bun add @focus-reactive/payload-plugin-seo
 
 ## Presets Plugin for Payload CMS
 
-[presets demo](VIDEO_URL)
+[presets demo](https://github.com/user-attachments/assets/949530c8-8382-482f-af3e-77ee6490cc18)
 
 Multiple pre-configured block configurations you can use to build up your pages. It's like having multiple versions of default values — because content teams prefer editing over creating from scratch.
 
