@@ -22,6 +22,7 @@ import {
   type CollectionOperation,
   descriptorsOf,
   GUARD_KEY,
+  MCP_ALL,
   MCP_KEY,
   type GlobalOperation,
   type PluginDescriptor,
@@ -101,7 +102,7 @@ export interface GuardedPluginDefinition<TOptions, TCaps extends string> {
 }
 
 export type GuardedPluginOptions<TOptions, TCaps extends string> = TOptions & {
-  access: Record<TCaps, Gate> & { mcp?: Partial<Record<TCaps, Gate>> };
+  access: Record<TCaps, Gate> & { mcp?: Partial<Record<TCaps, Gate>> | typeof MCP_ALL };
 };
 
 const mergeHooks = (
@@ -277,9 +278,11 @@ const createGuard = <TCaps extends string>(
       }
     }),
     tool: during("tool", (definition) => {
-      const gate = descriptor.mcp[definition.capability];
-      if (gate) {
-        tools.push(buildTool(descriptor.name, definition, gate));
+      const { capability } = definition;
+      const mcp = descriptor.mcp[capability];
+      const panel = descriptor.access[capability];
+      if (mcp && panel) {
+        tools.push(buildTool(descriptor.name, definition, overMcp(panel, mcp)));
       }
     }),
     skill: during("skill", (definition) => {
@@ -340,6 +343,13 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
     throw new TypeError(`[guard] ${name}: the "access" option is required`);
   }
   const { [MCP_KEY]: mcp = {}, ...panel } = access as Record<string, unknown>;
+  if (mcp === MCP_ALL) {
+    const problems = grantProblems("access", capabilities, panel, true);
+    if (problems.length > 0) {
+      throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
+    }
+    return;
+  }
   const problems =
     typeof mcp === "object" && mcp !== null
       ? [
@@ -351,15 +361,21 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
             false
           ),
         ]
-      : [`access.${MCP_KEY} must be an object of gates`];
+      : [`access.${MCP_KEY} must be "${MCP_ALL}" or an object of gates`];
   if (problems.length > 0) {
     throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
   }
 };
 
+const overMcp = (panel: Gate, mcp: Gate): Gate =>
+  mcp === panel
+    ? panel
+    : gate(async (args) => (await panel(args)) === true && (await mcp(args)) === true);
+
 const byChannel = (panel: Gate, mcp: Gate | undefined): Gate =>
   gate(async ({ req }) => {
-    const via = (await principalOf(req)).channel === "mcp" ? mcp : panel;
+    const onMcp = (await principalOf(req)).channel === "mcp";
+    const via = onMcp ? mcp && overMcp(panel, mcp) : panel;
     return via ? (await via({ req })) === true : false;
   });
 
@@ -401,7 +417,7 @@ export const createGuardedPlugin =
       name,
       capabilities,
       access: access as Record<string, Gate>,
-      mcp: mcp as Record<string, Gate>,
+      mcp: (mcp === MCP_ALL ? access : mcp) as Record<string, Gate>,
       locked: { collections: {}, globals: {} },
     };
     const { guard, close } = createGuard<TCaps>(

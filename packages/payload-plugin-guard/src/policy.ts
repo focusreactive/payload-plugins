@@ -10,7 +10,7 @@ import {
   fieldsByPath,
 } from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
-import { descriptorsOf, MCP_KEY, type PluginDescriptor } from "./descriptor";
+import { descriptorsOf, MCP_ALL, MCP_KEY, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
 import type { RefusalListener } from "./log";
 import { type AppliedPolicy, registry } from "./registry";
@@ -70,7 +70,7 @@ type GlobalsPolicy<C extends GeneratedShape> = {
 };
 
 export interface PluginGrants {
-  readonly [capability: string]: Gate | Readonly<Record<string, Gate>>;
+  readonly [capability: string]: Gate | Readonly<Record<string, Gate>> | typeof MCP_ALL;
 }
 
 export type AccessPolicy<C extends GeneratedShape> = {
@@ -561,7 +561,7 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
       given: plugin.access,
       required: true,
     });
-    const mcp = entry[MCP_KEY];
+    const mcp = entry[MCP_KEY] === MCP_ALL ? plugin.access : entry[MCP_KEY];
     if (typeof mcp === "object" && mcp !== null) {
       check.unknownKeys(`${where}.${MCP_KEY}`, mcp, plugin.capabilities);
       checkGrants(check, `${where}.${MCP_KEY}`, {
@@ -571,7 +571,7 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
         required: false,
       });
     } else if (mcp !== undefined) {
-      check.problem(`${where}.${MCP_KEY}: must be an object of gates`);
+      check.problem(`${where}.${MCP_KEY}: must be "${MCP_ALL}" or an object of gates`);
     }
   }
   const names = new Set(descriptors.map((plugin) => plugin.name));

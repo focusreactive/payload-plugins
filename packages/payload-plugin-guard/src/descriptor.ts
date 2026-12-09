@@ -6,6 +6,7 @@ export type CollectionOperation = "create" | "read" | "update" | "delete";
 export type GlobalOperation = "read" | "update";
 
 export const MCP_KEY = "mcp";
+export const MCP_ALL = "all";
 
 export interface PluginDescriptor {
   name: string;

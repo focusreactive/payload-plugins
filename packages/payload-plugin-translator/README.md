@@ -670,11 +670,13 @@ plugins: {
 },
 ```
 
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
 With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds the tools below and the `translator` skill to its MCP server.
-Every tool acts as the user the MCP API key belongs to, whom the `mcp` gate of its capability must admit, and who needs the same document rights as in the admin panel.
+Every tool acts as the user the MCP API key belongs to, whom both the panel gate and the `mcp` gate of its capability must admit, and who needs the same document rights as in the admin panel.
 Every tool that queues a translation also needs the `mcp` grant for `translate`.
-The `mcp` gates also decide the extra rights inside a tool: `translateInBulk` for more than one document, `publish` for `translateAndPublish`, and `manageJobs` for jobs other users queued.
-The panel gates never cover MCP.
+The same pair of gates decides the extra rights inside a tool: `translateInBulk` for more than one document, `publish` for `translateAndPublish`, and `manageJobs` for jobs other users queued.
+A capability with no `mcp` gate is refused over MCP; `mcp: "all"` allows every capability with the panel gates alone.
 
 | Tool | Capability | What it does |
 | --- | --- | --- |
@@ -696,7 +698,7 @@ Bulk tools take `collection_ids`, a list capped at `maxDocumentsPerRequest`, and
 - The `translator` skill tells agents how to use the tools.
   It tells them to confirm the documents, locales and strategy with the user before a bulk job or a publishing job, because every run spends provider budget.
   The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
-- A queued job later runs as the user who queued it and checks their panel capabilities again, so a user whose `mcp` grant is wider than their panel grant gets a job that is refused when it runs.
+- A queued job later runs as the user who queued it and checks their panel capabilities again.
 - The tools are registered with the routes, so they exist only when `levels` includes `documentLevel()` or `collectionLevel()`.
 - Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
   Payload turns a new switch on for existing keys, so review the keys after you upgrade.

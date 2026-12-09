@@ -218,13 +218,17 @@ describe("contributeToMcp", () => {
     };
     expect(await toolsWith({ publish: isEditor })).toBeUndefined();
     expect(await toolsWith({ publish: isEditor, mcp: {} })).toEqual(["getSkill"]);
+    expect(await toolsWith({ publish: isEditor, mcp: "all" })).toEqual([
+      "notes_readPage",
+      "getSkill",
+    ]);
     expect(await toolsWith({ publish: isEditor, mcp: { publish: isEditor } })).toEqual([
       "notes_readPage",
       "getSkill",
     ]);
   });
 
-  it("gives the plugin gates that check the MCP grant for MCP callers", async () => {
+  it("never gives an MCP caller more than the panel grant, and only with an MCP grant", async () => {
     let publish: Gate | undefined;
     const plugin = createGuardedPlugin<object, "publish">({
       name: "notes",
@@ -235,16 +239,52 @@ describe("contributeToMcp", () => {
       },
     });
     const viewer = await createUser(booted.payload, "channel-viewer@test.local", ["viewer"]);
-    const grantedTo = async (mcp: Record<string, Gate> | undefined, req: PayloadRequest) => {
+    const grantedTo = async (
+      mcp: Record<string, Gate> | "all" | undefined,
+      req: PayloadRequest
+    ) => {
       await plugin({ access: { publish: isEditor, ...(mcp && { mcp }) } })({} as never);
       return await publish?.({ req });
     };
     const anyUser = gate(({ req }) => req.user !== null);
+    const nobodyAtAll = gate(() => false);
     expect(await grantedTo(undefined, await requestAs(editorUser))).toBe(true);
     expect(await grantedTo(undefined, await viaMcp(editorUser))).toBe(false);
-    expect(await grantedTo({ publish: isEditor }, await viaMcp(editorUser))).toBe(true);
-    expect(await grantedTo({ publish: anyUser }, await viaMcp(viewer))).toBe(true);
-    expect(await grantedTo({ publish: anyUser }, await requestAs(viewer))).toBe(false);
+    expect(await grantedTo("all", await viaMcp(editorUser))).toBe(true);
+    expect(await grantedTo("all", await viaMcp(viewer))).toBe(false);
+    expect(await grantedTo({ publish: anyUser }, await viaMcp(editorUser))).toBe(true);
+    expect(await grantedTo({ publish: anyUser }, await viaMcp(viewer))).toBe(false);
+    expect(await grantedTo({ publish: nobodyAtAll }, await viaMcp(editorUser))).toBe(false);
+    expect(await grantedTo({ publish: nobodyAtAll }, await requestAs(editorUser))).toBe(true);
+  });
+
+  it("refuses a registered tool for an MCP caller the panel gate does not admit", async () => {
+    const options = {} as {
+      mcp?: { tools?: { name: string; handler: typeof readPage.handler }[] };
+    };
+    const anyUser = gate(({ req }) => req.user !== null);
+    const plugin = createGuardedPlugin<object, "publish">({
+      name: "notes",
+      capabilities: ["publish"],
+      setup: ({ config, guard }) => {
+        guard.tool({
+          name: "ping",
+          capability: "publish",
+          description: "Pings.",
+          parameters: {},
+          input: () => ({}),
+          handler: async () => ({ ok: true }),
+        });
+        return config;
+      },
+    });
+    await plugin({ access: { publish: isEditor, mcp: { publish: anyUser } } })({
+      plugins: [mcpPlugin(options)],
+    } as never);
+    const ping = options.mcp?.tools?.find((tool) => tool.name === "notes_ping");
+    const viewer = await createUser(booted.payload, "tool-viewer@test.local", ["viewer"]);
+    expect((await ping?.handler({}, await viaMcp(viewer)))?.isError).toBe(true);
+    expect((await ping?.handler({}, await viaMcp(editorUser)))?.isError).toBeUndefined();
   });
 
   it("does nothing without the MCP plugin", () => {

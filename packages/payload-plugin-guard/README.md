@@ -431,8 +431,18 @@ plugins: {
 },
 ```
 
-`mcp` names the capabilities that MCP API keys may use, each with its own gate; the panel gates never cover MCP.
-The gates a plugin reads from `options.access` enforce this too: for a caller on the `mcp` channel each one checks the `mcp` gate of its capability and refuses when there is none.
+An agent acts for the user who owns the MCP API key and never gets more than that user has in the panel.
+`mcp` only narrows: a capability works over MCP when the panel gate admits the user and the `mcp` gate of that capability admits them too.
+A capability with no `mcp` gate is refused over MCP.
+Write `mcp: "all"` to allow every capability over MCP with the panel gates alone:
+
+```ts
+plugins: {
+  ab: { createVariant: isEditor, splitTraffic: isAdmin, mcp: "all" },
+},
+```
+
+The gates a plugin reads from `options.access` follow the same rule for a caller on the `mcp` channel.
 So a plugin hook that checks a capability also holds when an agent writes through Payload's own collection tools.
 When the project has `mcpPlugin` and the plugin's entry has `mcp`, the guard adds the plugin's skill and its granted tools to the MCP plugin's options before it runs.
 
@@ -457,7 +467,7 @@ setup: ({ config, guard }) => {
 ```
 
 - The tool is named `<plugin>_<name>` (`ab_createVariant`).
-  It runs only for a panel user on the `mcp` channel whom the `mcp` gate admits; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
+  It runs only for a panel user on the `mcp` channel whom both the panel gate and the `mcp` gate admit; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
 - A tool whose capability has no `mcp` grant is not registered.
   The skill is registered when the plugin's entry has `mcp`, even an empty `mcp: {}`, which suits a plugin that agents use only through collection tools.
 - `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.

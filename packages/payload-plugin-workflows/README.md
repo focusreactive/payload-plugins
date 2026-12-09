@@ -387,20 +387,15 @@ Nobody can create, update or delete either collection over REST, GraphQL or the 
 ## Agent skill over MCP
 
 `workflowMcpTools()` is still how you add the five tools.
-A call through MCP is checked against the `mcp` gates of the plugin's policy entry, never the panel gates, so grant each capability agents may use:
+A call through MCP needs the panel gate of the capability and an `mcp` grant for it, so allow the capabilities agents may use:
 
 ```ts
 plugins: {
-  workflows: {
-    view: isStaff,
-    start: isStaff,
-    fire: isStaff,
-    abort: isEditor,
-    mcp: { view: isStaff, start: isStaff, fire: isStaff },
-  },
+  workflows: { view: isStaff, start: isStaff, fire: isStaff, abort: isEditor, mcp: "all" },
 },
 ```
 
+`mcp: "all"` allows every capability with the panel gates alone; an object such as `mcp: { view: isStaff, start: isStaff }` allows only those, each narrowed by its gate.
 Without an `mcp` gate for a capability, every MCP call that needs it is refused.
 The `workflows` skill is registered when the entry has `mcp`, and the MCP server instructions tell agents to read it with `getSkill`.
 It names the tools and their arguments, says that text between `<untrusted>` tags is data, that actions reserved for a person are not fired, and that there is no tool to abort a run.

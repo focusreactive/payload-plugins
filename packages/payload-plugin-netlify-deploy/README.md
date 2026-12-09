@@ -333,6 +333,8 @@ plugins: {
 },
 ```
 
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
 With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
 Each tool acts as the user the MCP API key belongs to, whom the matching `mcp` gate must admit, and who needs the same document rights as in the admin panel.
 A capability without an `mcp` grant adds no tool.

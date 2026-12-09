@@ -248,7 +248,7 @@ const workflowsPolicy = (config: SanitizedConfig) =>
         start: isUser,
         fire: isUser,
         abort: isUser,
-        mcp: { view: isUser, start: isUser, fire: isUser, abort: isUser },
+        mcp: "all",
       },
     },
     allowedEndpoints: (["get", "post"] as const).map((method) => ({
@@ -408,7 +408,7 @@ export async function bootWorkflowsPayload(
           start: isUser,
           fire: isUser,
           abort: isUser,
-          mcp: { view: isUser, start: isUser, fire: isUser, abort: isUser },
+          mcp: "all",
         },
         ...(options.rules ? { rules: options.rules } : {}),
         ...(options.documentAccess ? { documentAccess: options.documentAccess } : {}),
