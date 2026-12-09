@@ -48,7 +48,6 @@ const PRUNE_PATHS = [
   "apps/cms/test.env",
 ] as const;
 
-// Restored after pruning: every project gets a Neon preview database branch per pull request.
 const KEEP_PATHS = [".github/workflows/cleanup-neon-preview-branch.yml"] as const;
 
 // When copying from a local source repo we skip these at any depth to avoid
