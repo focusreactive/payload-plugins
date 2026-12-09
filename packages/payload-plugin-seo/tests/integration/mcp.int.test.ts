@@ -12,8 +12,16 @@ const openAI = vi.fn(async (_input: string | URL | Request, _init?: RequestInit)
   Response.json({ choices: [{ message: { content: '"Generated title"' } }] })
 );
 
+const REFUSALS: [tool: string, args: Record<string, unknown>][] = [
+  ["getKeyphrases", { collection: "pages", docId: "1", locale: "en" }],
+  ["getKeyphraseUsage", { collection: "pages", docId: "1", locale: "en", phrase: "x" }],
+  ["setKeyphrases", { collection: "pages", docId: "1", locale: "en", keyphrases: [{ text: "x" }] }],
+  ["getAnalysis", { collection: "pages", id: "1", locale: "en" }],
+  ["generate", { kind: "title", collection: "pages", id: "1", locale: "en" }],
+];
+
 let booted: Booted;
-let users: Record<"admin" | "editor" | "viewer", object>;
+let users: Record<"admin" | "editor" | "viewer" | "none", object>;
 let ownPage: string;
 let sharedPage: string;
 let privatePage: string;
@@ -36,6 +44,7 @@ beforeAll(async () => {
     admin: await createUser(payload, "users", "admin@test.local", ["admin"]),
     editor: await createUser(payload, "users", "editor@test.local", ["editor"]),
     viewer: await createUser(payload, "users", "viewer@test.local", ["viewer"]),
+    none: await createUser(payload, "users", "none@test.local", []),
   };
   const editorId = (users.editor as { id: number }).id;
   const adminId = (users.admin as { id: number }).id;
@@ -60,6 +69,23 @@ describe("seo over MCP", () => {
       "seo_setKeyphrases",
     ]);
     expect(mcpOptions.mcp?.serverOptions?.instructions).toContain("- seo: SEO of documents");
+  });
+
+  it("covers every registered tool in the refusal table", () => {
+    const registered = (mcpOptions.mcp?.tools ?? [])
+      .map((tool) => tool.name)
+      .filter((name) => name !== "getSkill")
+      .sort();
+    expect(REFUSALS.map(([tool]) => `seo_${tool}`).sort()).toEqual(registered);
+  });
+
+  it.each(REFUSALS)("%s refuses a user without any SEO capability", async (tool, args) => {
+    openAI.mockClear();
+    expect(await call(tool, users.none, args)).toEqual({
+      isError: true,
+      value: { error: "Forbidden" },
+    });
+    expect(openAI).not.toHaveBeenCalled();
   });
 
   it("sets keyphrases, reads them back and finds the documents that share one", async () => {

@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { boot, type Booted, createUser, mcpOptions, siteUrls } from "../support/fixture";
 import { fakeSite } from "../support/site";
 
+const REFUSALS: [tool: string][] = [["getPreviewUrl"], ["getRenderedPage"]];
+
 const site = fakeSite();
 let booted: Booted;
 let users: Record<"editor" | "guest", object>;
@@ -50,6 +52,21 @@ describe("html-preview over MCP", () => {
       "html-preview_getRenderedPage",
     ]);
     expect(mcpOptions.mcp?.serverOptions?.instructions).toContain("- html-preview:");
+  });
+
+  it("covers every registered tool in the refusal table", () => {
+    const registered = (mcpOptions.mcp?.tools ?? [])
+      .map((tool) => tool.name)
+      .filter((name) => name !== "getSkill")
+      .sort();
+    expect(REFUSALS.map(([tool]) => `html-preview_${tool}`).sort()).toEqual(registered);
+  });
+
+  it.each(REFUSALS)("%s refuses a guest without the capability", async (tool) => {
+    expect(await call(tool, users.guest, { collection: "pages", id: ownPage })).toEqual({
+      isError: true,
+      value: { error: "Forbidden" },
+    });
   });
 
   it("returns the preview link of a readable document", async () => {

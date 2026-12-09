@@ -22,6 +22,16 @@ const fakeMcpPlugin = Object.assign((config: Config) => config, {
   slug: "@payloadcms/plugin-mcp",
 });
 
+const REFUSALS: [tool: string, args: Record<string, unknown>][] = [
+  ["getPreviewUrl", {}],
+  ["editField", { key: "title", value: "No" }],
+  ["getRows", { path: "layout" }],
+  [
+    "changeRows",
+    { base: ["a", "b"], operation: { by: 1, rowId: "a", type: "move" }, path: "layout" },
+  ],
+];
+
 const SITES = "sites";
 const DENIED = { email: "denied@example.com", password: "denied-password" };
 
@@ -190,6 +200,22 @@ describe("visual editing over MCP", () => {
       value: "Welcome",
     });
     expect(fresh.isError).toBe(false);
+  });
+
+  it("covers every registered tool in the refusal table", () => {
+    const registered = (mcpOptions.mcp?.tools ?? [])
+      .map(({ name }) => name)
+      .filter((name) => name !== "getSkill")
+      .sort();
+    expect(REFUSALS.map(([tool]) => `visual-editing_${tool}`).sort()).toEqual(registered);
+  });
+
+  it.each(REFUSALS)("%s refuses a user without the capability", async (tool, args) => {
+    expect(await call(tool, denied, { ...document(), ...args })).toEqual({
+      isError: true,
+      value: { error: "Forbidden" },
+    });
+    expect((await draft()).title).toBe("Welcome");
   });
 
   it("refuses a user without the capability", async () => {
