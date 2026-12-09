@@ -1,8 +1,8 @@
 import { BlocksFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
 import type { Block } from "payload";
 
-// Blocks an editor drops into rich text. They live inside the rich text's JSON, so they are
-// localized with the field that holds them and need no field-level `localized`.
+// Blocks an editor drops into rich text. Payload stores them in the rich text's JSON, localized with
+// the field that holds them; `localized: true` on a leaf is what tells the translator to translate it.
 
 const Callout: Block = {
   slug: "callout",
@@ -15,9 +15,9 @@ const Callout: Block = {
       options: ["info", "success", "warning"],
       required: true,
     },
-    { name: "title", type: "text", required: true },
+    { name: "title", type: "text", required: true, localized: true },
     // Rich text inside a block inside rich text.
-    { name: "body", type: "richText", editor: lexicalEditor() },
+    { name: "body", type: "richText", editor: lexicalEditor(), localized: true },
   ],
 };
 
@@ -25,9 +25,9 @@ const Testimonial: Block = {
   slug: "testimonial",
   labels: { plural: "Testimonials", singular: "Testimonial" },
   fields: [
-    { name: "quote", type: "textarea", required: true },
+    { name: "quote", type: "textarea", required: true, localized: true },
     { name: "author", type: "text", required: true },
-    { name: "role", type: "text" },
+    { name: "role", type: "text", localized: true },
   ],
 };
 
@@ -35,7 +35,7 @@ const CallToAction: Block = {
   slug: "callToAction",
   labels: { plural: "Calls to action", singular: "Call to action" },
   fields: [
-    { name: "label", type: "text", required: true },
+    { name: "label", type: "text", required: true, localized: true },
     { name: "url", type: "text", required: true },
     {
       name: "style",
@@ -50,10 +50,12 @@ const GlossaryTerm: Block = {
   slug: "glossaryTerm",
   labels: { plural: "Glossary terms", singular: "Glossary term" },
   fields: [
-    { name: "term", type: "text", required: true },
-    { name: "definition", type: "text" },
+    { name: "term", type: "text", required: true, localized: true },
+    { name: "definition", type: "text", localized: true },
   ],
 };
+
+export const richTextBlocks: Block[] = [Callout, Testimonial, CallToAction, GlossaryTerm];
 
 export const editorWithBlocks = lexicalEditor({
   features: ({ defaultFeatures }) => [

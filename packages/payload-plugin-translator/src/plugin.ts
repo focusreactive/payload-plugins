@@ -5,12 +5,16 @@ import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTar
 import { collectionFacts } from "./client/app/cache/collectionFacts.js";
 import { configureAutoTranslate } from "./server/modules/auto-translate/index.js";
 import { configureProvenance } from "./server/modules/provenance/index.js";
-import { translationLanguages } from "./server/features/_lib/index.js";
+import {
+  embedDefinitions,
+  translationLanguages,
+  unknownEmbedWarning,
+} from "./server/features/_lib/index.js";
 import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter.js";
 import { configureRunRecord } from "./server/modules/runs/index.js";
 import type { TranslatorAccess } from "./types/TranslatorAccess.types.js";
 import type { CollectionSchemaMap } from "./types/CollectionSchemaMap.js";
-import { type BlockLike, projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
+import { projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
 import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
 import type { TaskRunnerProvider } from "./server/modules/task-runner/index.js";
 import { wireTranslateRunner } from "./server/features/translate-document/index.js";
@@ -182,35 +186,6 @@ function refuseAWorldWeCannotServe(
 }
 
 /**
- * Both sources of block definitions, projected by value and keyed by slug.
- *
- * Projected here rather than read later because `sanitizeFields` deletes `localized` in place on
- * fields under a localized ancestor, and a rich-text field that embeds blocks is localized — by the
- * time a walk runs, the originals no longer say what is translatable.
- *
- * A slug in both sources resolves to the option's definition: passing one is the more deliberate
- * statement than having it in the config-wide list.
- */
-function embedDefinitions(
-  configBlocks: readonly BlockLike[] | undefined,
-  embeds: readonly BlockLike[] | undefined
-): BlockLike[] {
-  // Deduplicated before anything is projected, and projected against itself: a block that reaches
-  // another by slug must resolve it against the same table a top-level lookup would, or one slug
-  // ends up meaning two things and a block reached only through a reference is dropped in silence.
-  const merged = [
-    ...new Map(
-      [...(configBlocks ?? []), ...(embeds ?? [])].map((block) => [block.slug, block])
-    ).values(),
-  ];
-
-  return merged.map((block) => ({
-    slug: block.slug,
-    fields: projectFieldsToFieldLike(block.fields, merged),
-  }));
-}
-
-/**
  * Creates a translation plugin for Payload CMS collections.
  *
  * @example
@@ -265,7 +240,8 @@ export function translatorPlugin(
     const collectionSlugs = new Set(schemaMap.keys());
 
     const embeds = embedDefinitions(payloadConfig.blocks, pluginConfig.embeds);
-    const walk = translationLanguages(embeds);
+    const unknownEmbeds = unknownEmbedWarning();
+    const walk = translationLanguages(embeds, unknownEmbeds.report);
     const fingerprintOf = sourceFingerprinter(schemaMap, walk);
     const provenanceParts = configureProvenance(provenance, fingerprintOf);
     const runRecord = configureRunRecord(runs);
@@ -279,7 +255,7 @@ export function translatorPlugin(
       translation: {
         translationProvider,
         schemaMap,
-        embeds,
+        walk,
         modules: chain.map(toChainMember),
         criteria: provenanceParts?.criteria,
         providerCallConcurrency: settings.providerCallConcurrency,
@@ -308,6 +284,7 @@ export function translatorPlugin(
       guardedEntry: (source) => new GuardedTargetExport(source),
     });
     builder.addConfigModifier(configureStoredOnce(schemaMap));
+    builder.addConfigModifier(unknownEmbeds.configure);
     const rights = setUpModules(chain, builder);
     builder.addComponents(components, rights, new Set(chain.map((member) => member.name)));
 

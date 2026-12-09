@@ -29,6 +29,7 @@ import { BlocksLab } from "./collections/BlocksLab";
 import { Media } from "./collections/Media";
 import { Members } from "./collections/Members";
 import { Pages } from "./collections/Pages";
+import { richTextBlocks } from "./blocks/RichTextBlocks";
 import { Playground } from "./collections/Playground";
 import { Users } from "./collections/Users";
 import { Header } from "./globals/Header";
@@ -128,6 +129,7 @@ export default withAccessPolicy(
           translationStatusColumn(),
         ],
         lifecycle: loggingLifecycle,
+        embeds: richTextBlocks,
       }),
       analyticsPlugin({
         ga4: {

@@ -62,3 +62,13 @@ export function chain<A extends unknown[]>(
     await mine(...args);
   };
 }
+
+export function chainBefore<A extends unknown[]>(
+  existing: ((...args: A) => void | Promise<void>) | undefined,
+  mine: (...args: A) => void | Promise<void>
+): (...args: A) => Promise<void> {
+  return async (...args: A) => {
+    await mine(...args);
+    if (existing) await existing(...args);
+  };
+}
