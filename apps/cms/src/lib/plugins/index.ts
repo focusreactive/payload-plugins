@@ -28,6 +28,7 @@ import serverExtractPageContent from "@/collections/Page/serverExtractPageConten
 import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
@@ -256,7 +257,7 @@ export const plugins: Plugin[] = [
     ],
     site: {
       baseUrl: getServerSideURL(),
-      faviconUrl: "/favicon.ico",
+      faviconUrl: SITE_ICON_PATH,
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
     generation: { apiKey: process.env.OPENAI_API_KEY },

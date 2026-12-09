@@ -24,6 +24,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/constants/uploadLimits";
 import { createDatabaseAdapter } from "@/lib/database";
 import { SiteSettings } from "@/globals/SiteSettings/config";
 import { plugins } from "@/lib/plugins";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { getServerSideURL } from "@/lib/utils/getURL";
 
 import { accessPolicy } from "./access.policy";
@@ -56,6 +57,9 @@ export default withAccessPolicy(
       },
       importMap: {
         baseDir,
+      },
+      meta: {
+        icons: [{ rel: "icon", url: SITE_ICON_PATH }],
       },
       livePreview: {
         breakpoints: [

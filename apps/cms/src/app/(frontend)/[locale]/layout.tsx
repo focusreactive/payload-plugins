@@ -1,4 +1,4 @@
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter } from "next/font/google";
 import { getMessages } from "next-intl/server";
 import { draftMode } from "next/headers";
@@ -7,6 +7,7 @@ import React from "react";
 import { VisualEditing } from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { isEditingTheDraft } from "@/dal";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { Providers } from "@/lib/context";
 import { AnalyticsProviderClient } from "@/lib/plugins/analytics/AnalyticsProviderClient";
 import type { Locale } from "@/lib/types";
@@ -29,6 +30,10 @@ const ibmPlexMono = IBM_Plex_Mono({
   variable: "--font-ibm-plex-mono",
   weight: ["400", "500"],
 });
+
+export const metadata: Metadata = {
+  icons: { icon: SITE_ICON_PATH },
+};
 
 export const viewport: Viewport = {
   initialScale: 1,
