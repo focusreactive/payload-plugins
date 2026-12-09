@@ -696,6 +696,27 @@ describe("row operations on the page", () => {
       scrollBy.mockRestore();
     });
 
+    it("keep that row under the pointer after the page renders its rows again, until the pointer moves", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      moveOnto(layer() as Element);
+      const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+
+      await press(ROW_ACTIONS.up);
+      await vi.advanceTimersByTimeAsync(FORESEEN_MOVE_MS);
+      drawn(grid, 120);
+      main.append(element("p", "rendered again"));
+      await settle();
+      expect(scrollBy).toHaveBeenLastCalledWith({ behavior: "instant", top: -80 });
+
+      pointAt(grid, { x: FROM.x + 40, y: FROM.y });
+      drawn(grid, 60);
+      main.append(element("p", "rendered once more"));
+      await settle();
+      expect(scrollBy).toHaveBeenCalledTimes(1);
+      scrollBy.mockRestore();
+    });
+
     it("leave the scroll of the page alone after a move pressed by keyboard", async () => {
       start();
       await enterTheRowAt(FROM);

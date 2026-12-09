@@ -470,11 +470,9 @@ export function createRowEditing(
   let rowUnderThePointer: { address: string; top: number } | null = null;
 
   const keepTheMovedRowUnderThePointer = () => {
-    const kept = rowUnderThePointer;
-    rowUnderThePointer = null;
-    const row = kept && targets.rowAt(kept.address);
-    if (!kept || !row) return;
-    const shift = row.root.getBoundingClientRect().top - kept.top;
+    const row = rowUnderThePointer && targets.rowAt(rowUnderThePointer.address);
+    if (!rowUnderThePointer || !row) return;
+    const shift = row.root.getBoundingClientRect().top - rowUnderThePointer.top;
     if (Math.abs(shift) >= 1) window.scrollBy({ behavior: "instant", top: shift });
   };
 
@@ -791,7 +789,11 @@ export function createRowEditing(
   const followThePointer = (event: Event) => {
     const { target } = event;
     isPointerOnTheToolbar = toolbar.holds(target);
-    if (event instanceof MouseEvent) lastPointed = pointOf(event);
+    if (event instanceof MouseEvent) {
+      const pointed = pointOf(event);
+      if (lastPointed?.x !== pointed.x || lastPointed.y !== pointed.y) rowUnderThePointer = null;
+      lastPointed = pointed;
+    }
     if (isPointerOnTheToolbar) {
       if (whereThePointerIs !== ELSEWHERE) hasThePointerComeToTheToolbar = true;
       stopClearing();
@@ -819,6 +821,7 @@ export function createRowEditing(
       if (whereThePointerIs !== ELSEWHERE) hasThePointerComeToTheToolbar = true;
       return;
     }
+    rowUnderThePointer = null;
     const isOnTheActiveRow = target instanceof Node && activeRoot?.contains(target) === true;
     if (isOnTheActiveRow) return;
     whereThePointerIs = ELSEWHERE;
@@ -878,6 +881,7 @@ export function createRowEditing(
   };
 
   const keepActiveRow = () => {
+    keepTheMovedRowUnderThePointer();
     if (pointWhereThePointerIs()) return;
     if (showFollowedRow()) return;
     if (emptyRows) {
