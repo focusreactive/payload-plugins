@@ -52,7 +52,7 @@
     "@payloadcms/ui": "3.90.1",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
-    "next": "16.4.6",
+    "next": "16.5.1",
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1"
