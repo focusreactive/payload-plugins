@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-json-form-builder [1.7.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@1.7.0...@focus-reactive/payload-plugin-json-form-builder@1.7.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* an emptied list keeps its fields ([9b38d18](https://github.com/focusreactive/payload-plugins/commit/9b38d1820d2c4ba021ba2f4878fe5016b74d17d3))
+
 # @focus-reactive/payload-plugin-json-form-builder [1.7.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@1.6.0...@focus-reactive/payload-plugin-json-form-builder@1.7.0) (2026-12-09)
 
 
