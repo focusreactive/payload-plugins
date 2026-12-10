@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
+import type { Payload } from "payload";
 
 import { createSyncRunner } from "../SyncRunnerProvider.js";
 import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
@@ -12,7 +12,7 @@ const makeContext = (handler: TaskRunnerContext["handler"]): TaskRunnerContext =
   report: vi.fn().mockResolvedValue(undefined),
 });
 
-const sampleInput = aWork({ collectionSlug: "pages" as CollectionSlug, collectionId: "1" });
+const sampleInput = aWork({ document: { kind: "collection", collection: "pages", id: "1" } });
 
 describe("SyncRunnerProvider", () => {
   // The decoupling guarantee (translator plan, 0c): create() takes its handler

@@ -23,6 +23,7 @@ import {
   getPayload,
   type Block,
   type CollectionConfig,
+  type GlobalConfig,
   type Payload,
   type Plugin,
 } from "payload";
@@ -69,6 +70,10 @@ export type BootOptions = {
   collections?: CollectionConfig[];
   /** Registered with Payload, but not handed to the plugin. */
   unmanagedCollections?: CollectionConfig[];
+  /**
+   * Registered with Payload, but not handed to the plugin.
+   */
+  unmanagedGlobals?: GlobalConfig[];
   /** The config-level blocks a `blockReferences` slug points into. */
   blocks?: Block[];
   /**
@@ -238,6 +243,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
       ],
     },
     collections: [...collections, ...(opts?.unmanagedCollections ?? [])],
+    ...(opts?.unmanagedGlobals ? { globals: opts.unmanagedGlobals } : {}),
     ...(opts?.blocks ? { blocks: opts.blocks } : {}),
     jobs: {
       // Payload deletes completed jobs by default, leaving the status panels nothing to read.

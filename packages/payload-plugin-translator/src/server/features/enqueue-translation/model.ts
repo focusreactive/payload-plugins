@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
+import { collectionAddressOf } from "../../../core/domain/document-address/index.js";
 import { isObject } from "../../../core/kernel/utils/isObject.js";
 
 import type { EnqueueAssignment } from "../../modules/task-runner/types.js";
@@ -138,7 +139,7 @@ export const EnqueueListInputSchema = z.preprocess(
 );
 
 export type EnqueueConfig = {
-  availableCollections: Set<CollectionSlug>;
+  availableCollections: ReadonlySet<string>;
   maxDocumentsPerRequest: number;
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
@@ -153,9 +154,12 @@ export type EnqueueAssignmentOutput = {
 };
 
 export const toAssignmentOutputs = (assigned: EnqueueAssignment[]): EnqueueAssignmentOutput[] =>
-  assigned.map((entry) => ({
-    collection_slug: entry.work.collectionSlug,
-    collection_id: entry.work.collectionId,
-    target_lng: entry.work.targetLng,
-    handle: entry.handle,
-  }));
+  assigned.map((entry) => {
+    const { collection, id } = collectionAddressOf(entry.work.document);
+    return {
+      collection_slug: collection,
+      collection_id: id,
+      target_lng: entry.work.targetLng,
+      handle: entry.handle,
+    };
+  });

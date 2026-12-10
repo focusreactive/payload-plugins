@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import { buildSystemPrompt } from "../buildSystemPrompt.js";
 import { inlineMarksInstruction } from "../wire/index.js";
 
-const DOCUMENT = { collection: "docs", id: "1" };
+const DOCUMENT = { kind: "collection", collection: "docs", id: "1" } as const;
 
 // Pinned verbatim: consumers extend this exact string via `defaultPrompt`, so a reword is breaking.
 const EXPECTED_EN_DE = `Translate the values from the JSON that the user will send you from en into de. Keep all JSON keys exactly as they are, only translate the values.
@@ -73,19 +74,19 @@ describe("buildSystemPrompt", () => {
   });
 
   it("names the collection and the document the run is translating", async () => {
-    let seen: { collection: string; id: string } | undefined;
+    let seen: DocumentAddress | undefined;
 
     await buildSystemPrompt({
       sourceLng: "en",
       targetLng: "fr",
-      document: { collection: "machines", id: "7" },
+      document: { kind: "collection", collection: "machines", id: "7" },
       override: (context) => {
         seen = context.document;
         return "replaced";
       },
     });
 
-    expect(seen).toEqual({ collection: "machines", id: "7" });
+    expect(seen).toEqual({ kind: "collection", collection: "machines", id: "7" });
   });
 
   describe("always-appended blocks", () => {

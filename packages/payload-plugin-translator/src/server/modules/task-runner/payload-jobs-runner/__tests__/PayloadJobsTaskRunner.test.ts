@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
+import type { Payload } from "payload";
 import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner.js";
 import type { PayloadJobsRunnerConfig } from "../config.js";
 import type { PayloadJob } from "../store/types.js";
@@ -194,9 +194,18 @@ describe("PayloadJobsTaskRunner", () => {
 
     it("queues one workflow per document, not one per task", async () => {
       await runner.enqueue([
-        createInput({ collectionId: "doc-1", targetLng: "de" }),
-        createInput({ collectionId: "doc-1", targetLng: "fr" }),
-        createInput({ collectionId: "doc-2", targetLng: "de" }),
+        createInput({
+          document: { kind: "collection", collection: "posts", id: "doc-1" },
+          targetLng: "de",
+        }),
+        createInput({
+          document: { kind: "collection", collection: "posts", id: "doc-1" },
+          targetLng: "fr",
+        }),
+        createInput({
+          document: { kind: "collection", collection: "posts", id: "doc-2" },
+          targetLng: "de",
+        }),
       ]);
 
       expect(mockPayload.jobs.queue).toHaveBeenCalledTimes(2);
@@ -213,19 +222,23 @@ describe("PayloadJobsTaskRunner", () => {
 
     it("queues one run per document, however many the batch spans", async () => {
       await runner.enqueue([
-        createInput({ collectionSlug: "posts" as CollectionSlug, collectionId: "post-1" }),
-        createInput({ collectionSlug: "posts" as CollectionSlug, collectionId: "post-2" }),
-        createInput({ collectionSlug: "pages" as CollectionSlug, collectionId: "page-1" }),
+        createInput({ document: { kind: "collection", collection: "posts", id: "post-1" } }),
+        createInput({ document: { kind: "collection", collection: "posts", id: "post-2" } }),
+        createInput({ document: { kind: "collection", collection: "pages", id: "page-1" } }),
       ]);
 
       expect(mockPayload.jobs.queue).toHaveBeenCalledTimes(3);
     });
 
     it("names the document to the record as a string, whatever shape its id had", async () => {
-      await runner.enqueue([createInput({ collectionId: 5 as unknown as string })]);
+      await runner.enqueue([
+        createInput({
+          document: { kind: "collection", collection: "posts", id: 5 as unknown as string },
+        }),
+      ]);
 
       expect(
-        (context.report as ReturnType<typeof vi.fn>).mock.calls[0][2].work.collectionId,
+        (context.report as ReturnType<typeof vi.fn>).mock.calls[0][2].work.document.id,
         "the plugin is ID-agnostic: every document id is a string to it"
       ).toBe("5");
     });

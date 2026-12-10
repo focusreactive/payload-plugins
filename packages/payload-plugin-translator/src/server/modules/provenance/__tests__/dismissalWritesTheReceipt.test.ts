@@ -22,7 +22,7 @@ const schema: Field[] = [
 ];
 const schemaMap = new Map([[COLLECTION, schema]]) as CollectionSchemaMap;
 
-const KEY = { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" };
+const DOCUMENT = { kind: "collection", collection: COLLECTION, id: "1" } as const;
 const TRANSLATED_AT = "2026-07-15T00:00:00.000Z";
 
 /** `swallowOrThrow` reads `transactionID` alone, so an empty scope means no transaction to lose. */
@@ -32,7 +32,8 @@ const UNUSED_PAYLOAD = {} as Payload;
 const sourceWas = { id: "1", title: "Hello", body: "World" };
 const sourceNow = { id: "1", title: "Hello", body: "Moved on" };
 
-const hashesOf = (doc: Record<string, unknown>) => fingerprintsOf(schemaMap)(COLLECTION, doc);
+const hashesOf = (doc: Record<string, unknown>) =>
+  fingerprintsOf(schemaMap)({ kind: "collection", collection: COLLECTION, id: "1" }, doc);
 
 const receiptFrom = (
   doc: Record<string, unknown>,
@@ -80,8 +81,7 @@ const ask = (sourceData: Record<string, unknown>) => ({
   payload: UNUSED_PAYLOAD,
   scope: NO_TRANSACTION,
   target: {
-    collection: COLLECTION,
-    documentId: "1",
+    document: { kind: "collection", collection: COLLECTION, id: "1" } as const,
     sourceLocale: "en",
     targetLocale: "de",
   },
@@ -93,7 +93,7 @@ const dismissedAgainst = async (
   seed: ProvenanceReceipt = receiptFrom(sourceWas)
 ) => {
   const kept = storeHoldingOneRow(seed);
-  await panelOver(kept.store, source).dismiss(KEY, "en");
+  await panelOver(kept.store, source).dismiss(DOCUMENT, "de", "en");
   return kept;
 };
 
@@ -101,7 +101,10 @@ describe("keeping the current translation", () => {
   it("leaves the locale reading as current, naming no moved leaves", async () => {
     const kept = await dismissedAgainst(sourceNow);
 
-    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(COLLECTION, "1", "en");
+    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(locale?.isStale).toBe(false);
     expect(
@@ -127,7 +130,10 @@ describe("keeping the current translation", () => {
     const bothMoved = { id: "1", title: "Hi", body: "Moved on" };
 
     const kept = await dismissedAgainst(bothMoved, neverAnswered);
-    const [locale] = await panelOver(kept.store, bothMoved).getStaleness(COLLECTION, "1", "en");
+    const [locale] = await panelOver(kept.store, bothMoved).getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(kept.row().sourceFingerprint).toEqual({
       title: hashesOf(bothMoved)?.title,
@@ -141,7 +147,10 @@ describe("keeping the current translation", () => {
     const withSubtitle = { ...sourceNow, subtitle: "Added later" };
 
     const kept = await dismissedAgainst(withSubtitle);
-    const [locale] = await panelOver(kept.store, withSubtitle).getStaleness(COLLECTION, "1", "en");
+    const [locale] = await panelOver(kept.store, withSubtitle).getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(kept.row().sourceFingerprint).not.toHaveProperty("subtitle");
     expect(locale?.isStale).toBe(true);
@@ -154,7 +163,10 @@ describe("keeping the current translation", () => {
     });
 
     const kept = await dismissedAgainst(sourceNow, withGone);
-    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(COLLECTION, "1", "en");
+    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(kept.row().sourceFingerprint).toEqual(hashesOf(sourceNow));
     expect(locale?.isStale).toBe(false);
@@ -181,7 +193,7 @@ describe("keeping the current translation", () => {
     const seed = receiptFrom(sourceWas);
     const kept = storeHoldingOneRow(seed);
 
-    await expect(panelOver(kept.store, null).dismiss(KEY, "en")).resolves.toBe(
+    await expect(panelOver(kept.store, null).dismiss(DOCUMENT, "de", "en")).resolves.toBe(
       "source-unavailable"
     );
     expect(kept.row()).toEqual(seed);
@@ -193,7 +205,7 @@ describe("keeping the current translation", () => {
     const kept = storeHoldingOneRow(seed);
 
     await expect(
-      panelOver(kept.store, sourceNow).dismiss({ ...KEY, collectionSlug: foreign }, "en")
+      panelOver(kept.store, sourceNow).dismiss({ ...DOCUMENT, collection: foreign }, "de", "en")
     ).resolves.toBe("source-unavailable");
     expect(kept.row()).toEqual(seed);
   });
@@ -202,7 +214,10 @@ describe("keeping the current translation", () => {
     const kept = await dismissedAgainst(sourceNow);
     const movedTwice = { id: "1", title: "Hello", body: "Moved twice" };
 
-    const [locale] = await panelOver(kept.store, movedTwice).getStaleness(COLLECTION, "1", "en");
+    const [locale] = await panelOver(kept.store, movedTwice).getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(locale?.isStale).toBe(true);
     expect(locale?.changedLeaves).toEqual(["body"]);

@@ -1,5 +1,6 @@
 import type { CollectionSlug, Payload, Where } from "payload";
 
+import type { StoredDocumentKey } from "../../../core/domain/document-address/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
 import type {
@@ -19,9 +20,9 @@ interface ProvenanceDoc extends Record<string, unknown> {
   id: string | number;
 }
 
-function documentWhere(collectionSlug: string, documentId: string): Where {
+function documentWhere(document: StoredDocumentKey): Where {
   return {
-    and: [{ collectionSlug: { equals: collectionSlug } }, { documentId: { equals: documentId } }],
+    and: [{ collectionSlug: { equals: document.slug } }, { documentId: { equals: document.id } }],
   };
 }
 
@@ -31,12 +32,18 @@ function documentsWhere(collectionSlug: string, documentIds: readonly string[]):
   };
 }
 
-function keyWhere(key: ProvenanceKey): Where {
+type StoredKeyColumns = Pick<ProvenanceReceipt, "collectionSlug" | "documentId" | "targetLocale">;
+
+const columnsOf = ({ document, targetLocale }: ProvenanceKey): StoredKeyColumns => {
+  return { collectionSlug: document.slug, documentId: document.id, targetLocale };
+};
+
+function keyWhere(columns: StoredKeyColumns): Where {
   return {
     and: [
-      { collectionSlug: { equals: key.collectionSlug } },
-      { documentId: { equals: key.documentId } },
-      { targetLocale: { equals: key.targetLocale } },
+      { collectionSlug: { equals: columns.collectionSlug } },
+      { documentId: { equals: columns.documentId } },
+      { targetLocale: { equals: columns.targetLocale } },
     ],
   };
 }
@@ -118,16 +125,16 @@ export class PayloadProvenanceStore implements ProvenanceStore {
   }
 
   async find(key: ProvenanceKey): Promise<ProvenanceReceipt | null> {
-    const doc = await this.findDoc(key);
+    const doc = await this.findDoc(columnsOf(key));
     return doc === null ? null : toRecord(doc);
   }
 
-  async findByDocument(collectionSlug: string, documentId: string): Promise<ProvenanceReceipt[]> {
+  async findByDocument(document: StoredDocumentKey): Promise<ProvenanceReceipt[]> {
     // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,
-      where: documentWhere(collectionSlug, documentId),
+      where: documentWhere(document),
       depth: 0,
       pagination: false,
     });
@@ -154,7 +161,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
     key: ProvenanceKey,
     source: { sourceLocale: string; sourceFingerprint: RecordedFingerprints }
   ): Promise<void> {
-    const existing = await this.findDoc(key);
+    const existing = await this.findDoc(columnsOf(key));
     if (existing === null) return;
     // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     await this.payload.update({
@@ -172,20 +179,20 @@ export class PayloadProvenanceStore implements ProvenanceStore {
    * Deliberately outside the caller's transaction, unlike every other write here: a failed sidecar
    * delete must never roll back the document delete that triggered it.
    */
-  async deleteByDocument(collectionSlug: string, documentId: string): Promise<void> {
+  async deleteByDocument(document: StoredDocumentKey): Promise<void> {
     // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     await this.payload.delete({
       collection: this.collection,
-      where: documentWhere(collectionSlug, documentId),
+      where: documentWhere(document),
     });
   }
 
-  private async findDoc(key: ProvenanceKey): Promise<ProvenanceDoc | null> {
+  private async findDoc(columns: StoredKeyColumns): Promise<ProvenanceDoc | null> {
     // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,
-      where: keyWhere(key),
+      where: keyWhere(columns),
       limit: 1,
       depth: 0,
       pagination: false,

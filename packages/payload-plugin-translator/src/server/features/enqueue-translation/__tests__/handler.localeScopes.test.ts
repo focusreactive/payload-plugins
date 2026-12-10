@@ -150,7 +150,12 @@ describe("one document enqueue with a scope per locale", () => {
     expect(enqueued()).toEqual(
       ["doc-1", "doc-2"].flatMap((id) =>
         ["de", "fr"].map((targetLng) =>
-          expect.objectContaining({ collectionId: id, targetLng, filters: stale, lists: shared })
+          expect.objectContaining({
+            document: expect.objectContaining({ id }),
+            targetLng,
+            filters: stale,
+            lists: shared,
+          })
         )
       )
     );

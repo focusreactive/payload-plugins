@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
@@ -61,10 +62,9 @@ describe("GetDocumentStatusHandler", () => {
     it("asks the run record about that one document, and the runner about nothing", async () => {
       await answered(request({ collection_slug: "posts", collection_id: "doc-456" }));
 
-      expect(runs.findByDocument).toHaveBeenCalledWith({
-        collectionSlug: "posts",
-        collectionId: "doc-456",
-      });
+      expect(runs.findByDocument).toHaveBeenCalledWith(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-456" })
+      );
     });
 
     it("opens the record on the request's own payload", async () => {

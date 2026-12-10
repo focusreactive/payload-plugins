@@ -13,6 +13,8 @@ import type {
 } from "./Contribution.types.js";
 import { CollectionFieldClashError } from "./errors/CollectionFieldClashError.js";
 import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "./pluginField.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import { managedCollectionsOf } from "../../shared/payload/managedCollections.js";
 
 export type GuardedEntry = (source: GuardedTargetSource) => RawPayloadComponentExport;
 
@@ -107,14 +109,13 @@ function placeColumn(
 
 export function applyComponents(
   config: Config,
-  managed: ReadonlySet<string>,
+  managed: ManagedDocuments,
   attached: readonly AttachedComponent[],
   guardedEntry: GuardedEntry
 ): void {
   const contributions = attached.flatMap((one) => one.contributions);
   if (contributions.length === 0) return;
-  for (const collection of config.collections ?? []) {
-    if (!managed.has(collection.slug)) continue;
+  for (const collection of managedCollectionsOf(config, managed)) {
     const slots = new Set<string>();
     const columns = new Map<string, string>();
     const placement = { config, collection, guardedEntry };

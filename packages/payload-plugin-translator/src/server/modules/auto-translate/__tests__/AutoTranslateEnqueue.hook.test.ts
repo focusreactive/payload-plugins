@@ -289,11 +289,13 @@ describe("makeAutoTranslateHook", () => {
 
 describe("propagateAutoTranslateCustom", () => {
   const policies = new Map<string, NormalizedAutoTranslatePolicy>([["posts", policy]]);
-  type TestConfig = { collections: Array<{ slug: string; custom?: Record<string, unknown> }> };
+  type TestConfig = {
+    collections: Array<{ slug: string; fields: []; custom?: Record<string, unknown> }>;
+  };
 
   it("stamps the opt-in onto a registered collection that has no custom yet (the dev scenario, D2)", () => {
     // The REGISTERED collection is a different object than the wrapped one — starts with no custom.
-    const config: TestConfig = { collections: [{ slug: "posts" }] };
+    const config: TestConfig = { collections: [{ slug: "posts", fields: [] }] };
     propagateAutoTranslateCustom(config, new Set(["posts"]), policies);
     const read = getAutoTranslateConfig(config.collections[0]);
     expect(read).not.toBeNull();
@@ -301,7 +303,9 @@ describe("propagateAutoTranslateCustom", () => {
   });
 
   it("preserves other custom keys when stamping", () => {
-    const config: TestConfig = { collections: [{ slug: "posts", custom: { other: 1 } }] };
+    const config: TestConfig = {
+      collections: [{ slug: "posts", fields: [], custom: { other: 1 } }],
+    };
     propagateAutoTranslateCustom(config, new Set(["posts"]), policies);
     const stamped = config.collections[0].custom as Record<string, unknown>;
     expect(stamped.other).toBe(1);
@@ -309,7 +313,7 @@ describe("propagateAutoTranslateCustom", () => {
   });
 
   it("does not stamp a collection that is not in the enabled set", () => {
-    const config: TestConfig = { collections: [{ slug: "pages" }] };
+    const config: TestConfig = { collections: [{ slug: "pages", fields: [] }] };
     propagateAutoTranslateCustom(config, new Set(["posts"]), policies);
     expect(getAutoTranslateConfig(config.collections[0])).toBeNull();
   });

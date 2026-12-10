@@ -1,6 +1,7 @@
 export { configureRunRecord } from "./RunRecord.wiring.js";
 export type { RunRecordStoreFactory } from "./RunRecordStore.interface.js";
 export type { RunRecord } from "./RunRecord.types.js";
+export { addressOfRun } from "./addressOfRun.js";
 export { assignmentsFromRows } from "./runAssignments.js";
 export { newestRun } from "./newestRun.js";
 export {

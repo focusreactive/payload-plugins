@@ -1,6 +1,12 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
+
+import {
+  storedKeyOf,
+  type CollectionAddress,
+} from "../../../core/domain/document-address/index.js";
 
 import { ServerResponse } from "../../shared/index.js";
+import { CollectionAddressSchema } from "../../shared/validation/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
 import {
   assignmentsFromRows,
@@ -12,7 +18,7 @@ import {
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 
-import { RunInputSchema, type RunConfig } from "./model.js";
+import type { RunConfig } from "./model.js";
 
 const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
 const NO_RETRY = "This run can no longer be retried — start the translation again.";
@@ -33,21 +39,17 @@ export class RunTranslationHandler {
   }
 
   async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = RunInputSchema.safeParse(req.routeParams);
+    const validationResult = CollectionAddressSchema.safeParse(req.routeParams);
     if (validationResult.error)
       return ServerResponse.validationError(validationResult.error.issues);
 
-    const { collection_slug, collection_id } = validationResult.data;
+    const address = validationResult.data;
 
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
+    if (!isCollectionAvailable(address.collection, this.config.availableCollections)) {
       return ServerResponse.badRequest("Collection not available for translation");
     }
 
-    const rows = await this.runRecordStoreFactory(req.payload).findByDocument({
-      collectionSlug,
-      collectionId: collection_id,
-    });
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));
     const [run] = assignmentsFromRows(newestRun(rows));
     if (!run) return ServerResponse.notFound("No run found for this document");
     if (!run.startedBy) return ServerResponse.forbidden();
@@ -68,7 +70,7 @@ export class RunTranslationHandler {
     const result = await runner.run(handle);
     if (!result.success) {
       if (result.error === "not_found" || result.error === "already_completed") {
-        return this.answerForRunWithNoJob(req, collectionSlug, collection_id, handle);
+        return this.answerForRunWithNoJob(req, address, handle);
       }
       if (result.error === "already_running") {
         return ServerResponse.tooManyRequests("Translation task is already in progress");
@@ -80,14 +82,10 @@ export class RunTranslationHandler {
 
   private async answerForRunWithNoJob(
     req: PayloadRequest,
-    collectionSlug: CollectionSlug,
-    collectionId: string,
+    address: CollectionAddress,
     handle: string
   ): Promise<Response> {
-    const rows = await this.runRecordStoreFactory(req.payload).findByDocument({
-      collectionSlug,
-      collectionId,
-    });
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));
     const mine = rows.filter((row) => row.handle === handle);
     if (mine.length === 0) return ServerResponse.notFound("No run found for this document");
 

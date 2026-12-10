@@ -22,7 +22,7 @@ export const CancelInputSchema = z
   });
 
 export type CancelConfig = {
-  availableCollections: Set<CollectionSlug>;
+  availableCollections: ReadonlySet<string>;
   mayTranslateInBulk(req: PayloadRequest): Promise<boolean>;
   mayManageJobs(req: PayloadRequest): Promise<boolean>;
   maxDocumentsPerRequest: number;

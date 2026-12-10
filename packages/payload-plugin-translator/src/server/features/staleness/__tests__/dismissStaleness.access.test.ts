@@ -82,7 +82,10 @@ describe("POST /stale/dismiss — it asks before it re-bases", () => {
     await new DismissStalenessHandler(config()).handle(request());
 
     expect(await askedAbout()).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "posts", id: "1", user: ANNA })
+      expect.objectContaining({
+        document: { kind: "collection", collection: "posts", id: "1" },
+        user: ANNA,
+      })
     );
   });
 

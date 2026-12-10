@@ -3,7 +3,11 @@ import type { PayloadRequest } from "payload";
 import { ServerResponse } from "../../shared/index.js";
 import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf.js";
 import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { addressOfRun, type RunRecordStoreFactory } from "../../modules/runs/index.js";
+import {
+  collectionAddressOf,
+  type DocumentAddress,
+} from "../../../core/domain/document-address/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
 import type { ListAnswers } from "../../../core/domain/row-pairing/index.js";
 import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
@@ -29,8 +33,12 @@ import type { ScopesAsked } from "./ScopesByLocale.types.js";
 
 type AskedOfOneDocument = { answers: ListAnswers; perLocale: ScopesAsked["perLocale"] };
 
+const idOf = (document: DocumentAddress): string => {
+  return collectionAddressOf(document).id;
+};
+
 const documentsIn = (work: readonly AuthorisedWork[]): string[] => {
-  return [...new Set(work.map((item) => item.collectionId))];
+  return [...new Set(work.map((item) => idOf(item.document)))];
 };
 
 type WhichDocuments = { kind: "named"; ids: readonly string[] } | { kind: "every" };
@@ -108,8 +116,7 @@ export class EnqueueTranslationHandler {
     const workFor = (ids: readonly string[]): TaskInput[] => {
       return ids.flatMap((id) =>
         [...scopes].map(([targetLng, scope]) => ({
-          collectionSlug,
-          collectionId: id,
+          document: { kind: "collection" as const, collection: collectionSlug, id },
           sourceLng,
           targetLng,
           publishOnTranslation,
@@ -152,7 +159,11 @@ export class EnqueueTranslationHandler {
     const inFlight = everyDocument
       ? await runs.findLiveInCollection(collectionSlug)
       : await runs.findLiveForDocuments(collectionSlug, documentsIn(authorised));
-    const { admitted, busyDocumentIds: busy } = admitWork({ work: authorised, inFlight });
+    const { admitted, busyDocuments } = admitWork({
+      work: authorised,
+      inFlight: inFlight.map((row) => ({ document: addressOfRun(row) })),
+    });
+    const busy = busyDocuments.map(idOf);
 
     const runner = this.taskRunnerFactory.create(req.payload);
     const assigned = await runner.enqueue(admitted);
@@ -160,7 +171,7 @@ export class EnqueueTranslationHandler {
     return ServerResponse.success({
       success: true,
       queued: admitted.length,
-      ...(refused.length > 0 ? { refused } : {}),
+      ...(refused.length > 0 ? { refused: refused.map(idOf) } : {}),
       ...(busy.length > 0 ? { busy } : {}),
       ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
     });

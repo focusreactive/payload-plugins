@@ -1,12 +1,13 @@
-import type { CollectionConfig, CollectionSlug, Payload, Where } from "payload";
+import type { CollectionConfig, GlobalConfig, Payload } from "payload";
 import { hasAutosaveEnabled, hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
 import type { World } from "../../../core/domain/world/index.js";
 import { resolveWorld } from "../../../core/domain/world/index.js";
-import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
+import type { PreviousPublishedAsk } from "./PreviousPublished.types.js";
 
-import type { RequestScope } from "./RequestScope.shapes.js";
-import { freshReq } from "./RequestScope.shapes.js";
+import { previousPublished } from "./previousPublished.js";
+import type { RegisteredTarget } from "./RegisteredConfig.types.js";
+import { registeredConfigOf } from "./registeredConfigOf.js";
 
 declare const minted: unique symbol;
 
@@ -16,7 +17,7 @@ export type VersionRead = {
 } & { readonly [minted]: true };
 
 export type CollectionVersions = {
-  readonly versions?: CollectionConfig["versions"];
+  readonly versions?: CollectionConfig["versions"] | GlobalConfig["versions"];
 };
 
 /** Why this plugin cannot serve a collection, in the sentence the refusal shows. */
@@ -59,49 +60,6 @@ const READS = {
   published: mintedRead(false),
 } as const;
 
-type PreviousPublishedAsk = {
-  payload: Payload;
-  collection: CollectionSlug;
-  id: DocumentId;
-  locale: LocaleCode;
-  scope: RequestScope;
-};
-
-const publishedRowsOf = (id: DocumentId): Where => ({
-  and: [{ parent: { equals: id } }, { "version._status": { equals: "published" } }],
-});
-
-/**
- * The source text as the publish before this one left it, or `null` when there is none — a first
- * publish, or a history pruned past it.
- *
- * Two things the signature cannot say. Access control is overridden because the row is shown to
- * nobody: two fingerprints are compared inside the plugin, and the caller's right to the document
- * was settled by the save that is running. And `scope` must carry that save's transaction, because
- * the row for the save in flight is already written when the hook runs but is not yet committed —
- * it is the row this read skips to reach the one before it.
- */
-const previousPublished = async (
-  ask: PreviousPublishedAsk
-): Promise<Record<string, unknown> | null> => {
-  const { payload, collection, id, locale, scope } = ask;
-
-  // security-allow local-api: the version row is shown to nobody — two fingerprints are compared inside the plugin, and the caller's right to the document was settled by the save that is running
-  const history = await payload.findVersions({
-    req: freshReq(scope),
-    collection,
-    where: publishedRowsOf(id),
-    sort: "-updatedAt",
-    limit: 2,
-    locale,
-    depth: 0,
-    pagination: false,
-    overrideAccess: true,
-  });
-
-  return history.docs[1]?.version ?? null;
-};
-
 type LayeredOf<Read> = Extract<World<Read>, { kind: "layered" }>;
 type SingleLayerOf<Read> = Extract<World<Read>, { kind: "single-layer" }>;
 
@@ -125,8 +83,10 @@ export function worldOfCollection(collection: CollectionVersions): CollectionWor
 
 const NOT_REGISTERED: CollectionVersions = {};
 
-export const worldOfRegistered = (payload: Payload, slug: CollectionSlug): CollectionWorld =>
-  worldOfCollection(payload.collections[slug]?.config ?? NOT_REGISTERED);
+export const worldOfRegistered = (payload: Payload, target: RegisteredTarget): CollectionWorld => {
+  return worldOfCollection(registeredConfigOf(payload, target) ?? NOT_REGISTERED);
+};
 
-export const latestOf = (payload: Payload, slug: CollectionSlug): VersionRead =>
-  worldOfRegistered(payload, slug).read.latest;
+export const latestOf = (payload: Payload, target: RegisteredTarget): VersionRead => {
+  return worldOfRegistered(payload, target).read.latest;
+};

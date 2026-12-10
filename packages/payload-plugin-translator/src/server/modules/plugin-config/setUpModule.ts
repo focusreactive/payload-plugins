@@ -23,7 +23,7 @@ function setUpModule(
     moduleName: module.name,
     isBuiltIn: builtIn !== undefined,
     settings: builder.settings,
-    collections: builder.collections.map((collection) => collection.slug),
+    collections: [...builder.managed.collections],
     rights,
     register: (endpoint, owner) => builder.addGuardedEndpoint(endpoint, owner),
   });

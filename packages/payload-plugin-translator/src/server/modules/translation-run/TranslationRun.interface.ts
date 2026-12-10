@@ -1,7 +1,7 @@
-import type { CollectionSlug, Payload } from "payload";
+import type { Payload } from "payload";
 
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
-import type { ID } from "../task-runner/types.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 
 /**
@@ -11,8 +11,7 @@ import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 export type ModuleState = Readonly<Record<string, unknown>>;
 
 export type RunTarget = {
-  readonly collection: CollectionSlug;
-  readonly documentId: ID;
+  readonly document: DocumentAddress;
   readonly sourceLocale: string;
   readonly targetLocale: string;
 };

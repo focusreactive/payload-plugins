@@ -32,7 +32,7 @@ const receipt = (over: Partial<ProvenanceReceipt> = {}): ProvenanceReceipt => ({
   documentId: "doc-1",
   targetLocale: "de",
   sourceLocale: "en",
-  sourceFingerprint: fingerprintOf("posts", DOCUMENT),
+  sourceFingerprint: fingerprintOf({ kind: "collection", collection: "posts", id: "1" }, DOCUMENT),
   translatedAt: AT,
   ...over,
 });
@@ -255,7 +255,7 @@ describe("a locale translated from a former original is judged against the curre
   const fromEnglish = receipt({
     targetLocale: "fr",
     sourceLocale: "en",
-    sourceFingerprint: fingerprintOf("posts", ENGLISH),
+    sourceFingerprint: fingerprintOf({ kind: "collection", collection: "posts", id: "1" }, ENGLISH),
   });
 
   it("current original: a leaf whose text differs reads drifted, an identical one current", async () => {

@@ -36,8 +36,7 @@ export async function readState(question: StateReadQuestion): Promise<StateReadA
   const [holding, receipts, shown] = await Promise.all([
     localesHoldingContent({
       payload,
-      collection,
-      grantedIds: ids,
+      documents: { kind: "collection", collection, grantedIds: ids },
       locales: targets,
       holdsText,
     }),

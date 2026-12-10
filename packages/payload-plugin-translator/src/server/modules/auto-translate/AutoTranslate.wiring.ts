@@ -9,6 +9,7 @@ import type { SourceFingerprinter } from "../../../core/domain/content-projectio
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { RunRecordStoreFactory } from "../runs/index.js";
+import type { AutoTranslateModule } from "./AutoTranslate.shapes.js";
 
 import {
   filterPolicyToKnownLocales,
@@ -23,10 +24,6 @@ import {
 } from "./AutoTranslateEnqueue.hook.js";
 
 type ConfigurableCollection = { slug: string; custom?: Record<string, unknown> };
-
-type AutoTranslateModule = {
-  configure(managedSlugs: Set<string>): ConfigModifier;
-};
 
 const NOOP: ConfigModifier = (config) => config;
 
@@ -206,9 +203,9 @@ export function configureAutoTranslate(
 
   return {
     configure:
-      (managedSlugs: Set<string>): ConfigModifier =>
+      (managed: Parameters<AutoTranslateModule["configure"]>[0]): ConfigModifier =>
       (config) => {
-        const slugs = new Set([...enabledSlugs].filter((slug) => managedSlugs.has(slug)));
+        const slugs = new Set([...enabledSlugs].filter((slug) => managed.collections.has(slug)));
         const original = config.localization ? config.localization.defaultLocale : undefined;
         refuseCollectionsNamingAnotherSource(original, slugs, namedSources);
         dropLocalesTheProjectDoesNotHave(config, original, slugs, policies);

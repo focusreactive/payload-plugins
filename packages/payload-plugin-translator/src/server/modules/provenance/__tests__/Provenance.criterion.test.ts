@@ -52,8 +52,7 @@ const ask = (sourceData: Record<string, unknown> = { title: "Hello", body: "Worl
   payload: {} as Payload,
   scope: {},
   target: {
-    collection: COLLECTION,
-    documentId: "doc-1",
+    document: { kind: "collection", collection: COLLECTION, id: "doc-1" } as const,
     sourceLocale: "en",
     targetLocale: "de",
   },
@@ -72,7 +71,12 @@ const asTranslated = async () => {
     }
   );
   expect(everything).toEqual(["title", "body"]);
-  return recorder.captureFingerprint(COLLECTION, { title: "Hello", body: "World" }) ?? {};
+  return (
+    recorder.captureFingerprint(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      { title: "Hello", body: "World" }
+    ) ?? {}
+  );
 };
 
 describe("the leaves provenance answers", () => {

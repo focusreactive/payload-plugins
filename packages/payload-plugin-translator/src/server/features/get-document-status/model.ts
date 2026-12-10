@@ -1,21 +1,8 @@
-import { z } from "zod";
 import type { CollectionSlug } from "payload";
 
-import { DocumentIdSchema } from "../../shared/index.js";
 import type { TaskStatus } from "../../modules/task-runner/index.js";
 import { lastTouched } from "../../modules/runs/index.js";
 import type { ReportedRun } from "../../modules/runs/index.js";
-
-/**
- * Input validation schema.
- *
- * `collection_id` accepts any shape Payload allows as a document id — see
- * {@link DocumentIdSchema}.
- */
-export const GetDocumentStatusInputSchema = z.object({
-  collection_id: DocumentIdSchema,
-  collection_slug: z.string().nonempty(),
-});
 
 /** What one status item is about: the document and the pair of locales. */
 type DocumentStatusItemInput = {
@@ -42,7 +29,7 @@ type DocumentStatusItem = {
  * Handler configuration
  */
 export type GetDocumentStatusConfig = {
-  availableCollections: Set<CollectionSlug>;
+  availableCollections: ReadonlySet<string>;
 };
 
 /**

@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi } from "vitest";
 import type { Field } from "payload";
 import { APIError } from "payload";
@@ -53,7 +54,10 @@ describe("DocumentStaleness", () => {
         fingerprintOf: fingerprintsOf(schemaMap),
       }
     );
-    const whatTheRunClaimed = recorder.captureFingerprint(COLLECTION, sourceDoc);
+    const whatTheRunClaimed = recorder.captureFingerprint(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      sourceDoc
+    );
     expect(whatTheRunClaimed).toEqual(expect.objectContaining({ title: expect.any(String) }));
 
     const storeOf = () =>
@@ -67,7 +71,7 @@ describe("DocumentStaleness", () => {
       storeOf(),
       {},
       makeIo(async () => sourceDoc)
-    ).getStaleness(COLLECTION, "1", "en");
+    ).getStaleness({ kind: "collection", collection: COLLECTION, id: "1" }, "en");
     expect(unchanged).toEqual([
       {
         targetLocale: "de",
@@ -82,7 +86,7 @@ describe("DocumentStaleness", () => {
       storeOf(),
       {},
       makeIo(async () => ({ id: "1", title: "Changed" }))
-    ).getStaleness(COLLECTION, "1", "en");
+    ).getStaleness({ kind: "collection", collection: COLLECTION, id: "1" }, "en");
     expect(drifted[0].isStale).toBe(true);
   });
 
@@ -98,9 +102,11 @@ describe("DocumentStaleness", () => {
       makeIo(async () => ({ id: "1", title: "Moved on" }))
     );
 
-    expect((await staleness.getStaleness(COLLECTION, "1", "en"))[0].changedLeaves).toEqual([
-      "title",
-    ]);
+    expect(
+      (
+        await staleness.getStaleness({ kind: "collection", collection: COLLECTION, id: "1" }, "en")
+      )[0].changedLeaves
+    ).toEqual(["title"]);
   });
 
   it("names no leaves when nothing can be read from the receipt", async () => {
@@ -113,7 +119,10 @@ describe("DocumentStaleness", () => {
       makeIo(async () => sourceDoc)
     );
 
-    const [locale] = await staleness.getStaleness(COLLECTION, "1", "en");
+    const [locale] = await staleness.getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(locale.isStale, "a digest still says the document moved").toBe(true);
     expect(locale.changedLeaves, "but not where").toBeUndefined();
@@ -133,7 +142,10 @@ describe("DocumentStaleness", () => {
     );
     const staleness = new DocumentStaleness(store, {}, io);
 
-    const locales = await staleness.getStaleness(COLLECTION, "1", "en");
+    const locales = await staleness.getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "en"
+    );
 
     expect(locales, "every receipt is judged against the one original").toEqual([]);
     expect(io.readSource).toHaveBeenCalledOnce();
@@ -149,18 +161,27 @@ describe("DocumentStaleness", () => {
         record({
           targetLocale: "fr",
           sourceLocale: "en",
-          sourceFingerprint: hashes(COLLECTION, english)!,
+          sourceFingerprint: hashes(
+            { kind: "collection", collection: COLLECTION, id: "1" },
+            english
+          )!,
         }),
         record({
           targetLocale: "it",
           sourceLocale: "de",
-          sourceFingerprint: hashes(COLLECTION, german)!,
+          sourceFingerprint: hashes(
+            { kind: "collection", collection: COLLECTION, id: "1" },
+            german
+          )!,
         }),
       ]),
     });
     const io = makeIo(async ({ locale }) => (locale === "de" ? german : english));
 
-    const locales = await new DocumentStaleness(store, {}, io).getStaleness(COLLECTION, "1", "de");
+    const locales = await new DocumentStaleness(store, {}, io).getStaleness(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      "de"
+    );
 
     expect(io.readSource).toHaveBeenCalledOnce();
     expect(io.readSource).toHaveBeenCalledWith(expect.objectContaining({ locale: "de" }));
@@ -184,7 +205,10 @@ describe("DocumentStaleness", () => {
     const io = makeIo(async () => sourceDoc);
 
     await expect(
-      new DocumentStaleness(makeStore(), {}, io).getStaleness(COLLECTION, "1", "de")
+      new DocumentStaleness(makeStore(), {}, io).getStaleness(
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        "de"
+      )
     ).resolves.toEqual([]);
     expect(io.readSource).not.toHaveBeenCalled();
   });
@@ -198,7 +222,7 @@ describe("DocumentStaleness", () => {
     const staleness = new DocumentStaleness(store, { transactionID: "tx-1" }, io);
 
     await expect(
-      staleness.getStaleness(COLLECTION, "1", "en"),
+      staleness.getStaleness({ kind: "collection", collection: COLLECTION, id: "1" }, "en"),
       "the read ran inside the caller's transaction, which Payload has now rolled back"
     ).rejects.toBe(fromPayload);
   });
@@ -210,7 +234,9 @@ describe("DocumentStaleness", () => {
     });
     const staleness = new DocumentStaleness(store, { transactionID: "tx-1" }, io);
 
-    await expect(staleness.getStaleness(COLLECTION, "1", "en")).resolves.toEqual([]);
+    await expect(
+      staleness.getStaleness({ kind: "collection", collection: COLLECTION, id: "1" }, "en")
+    ).resolves.toEqual([]);
   });
 
   it("dismiss re-bases the receipt, touching nothing a run may have just written", async () => {
@@ -227,14 +253,20 @@ describe("DocumentStaleness", () => {
       makeIo(async () => sourceDoc)
     );
 
-    await staleness.dismiss(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
-      "en"
-    );
+    await staleness.dismiss({ kind: "collection", collection: COLLECTION, id: "1" }, "de", "en");
 
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
-      { sourceLocale: "en", sourceFingerprint: fingerprintsOf(schemaMap)(COLLECTION, sourceDoc) }
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
+      {
+        sourceLocale: "en",
+        sourceFingerprint: fingerprintsOf(schemaMap)(
+          { kind: "collection", collection: COLLECTION, id: "1" },
+          sourceDoc
+        ),
+      }
     );
     expect(
       upsert,
@@ -250,15 +282,19 @@ describe("DocumentStaleness", () => {
       rebaseSource,
     });
     const io = makeIo(async ({ locale }) => (locale === "de" ? german : sourceDoc));
-    const key = { collectionSlug: COLLECTION, documentId: "1", targetLocale: "fr" };
+    const document = { kind: "collection", collection: COLLECTION, id: "1" } as const;
+    const key = { document: storedKeyOf(document), targetLocale: "fr" };
 
-    await new DocumentStaleness(store, {}, io).dismiss(key, "de");
+    await new DocumentStaleness(store, {}, io).dismiss(document, "fr", "de");
 
     expect(io.readSource).toHaveBeenCalledOnce();
     expect(io.readSource).toHaveBeenCalledWith(expect.objectContaining({ locale: "de" }));
     expect(rebaseSource).toHaveBeenCalledWith(key, {
       sourceLocale: "de",
-      sourceFingerprint: fingerprintsOf(schemaMap)(COLLECTION, german),
+      sourceFingerprint: fingerprintsOf(schemaMap)(
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        german
+      ),
     });
   });
 });

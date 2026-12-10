@@ -1,4 +1,5 @@
 import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import type { ProvenanceKey } from "../../../core/domain/provenance/index.js";
 import {
   createDismissStalenessRoute,
@@ -19,18 +20,16 @@ const isFingerprints = (recorded: unknown): recorded is FieldFingerprints => {
   return Object.values(recorded).every((hash) => typeof hash === "string");
 };
 
-const receiptKey = (target: RunTarget): ProvenanceKey => ({
-  collectionSlug: target.collection,
-  documentId: String(target.documentId),
-  targetLocale: target.targetLocale,
-});
+const receiptKey = (target: RunTarget): ProvenanceKey => {
+  return { document: storedKeyOf(target.document), targetLocale: target.targetLocale };
+};
 
 type ProvenanceModuleDeps = {
   recorderFactory: ProvenanceRecorderFactory;
   stalenessFactory: DocumentStalenessFactory;
   refuseACollidingSlug: ConfigModifier;
   addTheCollection: ConfigModifier;
-  cleanUpOnDelete: (managedSlugs: Set<string>) => ConfigModifier;
+  cleanUpOnDelete: (managedSlugs: ReadonlySet<string>) => ConfigModifier;
 };
 
 /**
@@ -48,7 +47,7 @@ export function provenanceModule({
     name: PROVENANCE_MODULE,
 
     setup(ctx, internals) {
-      const managedSlugs = new Set(internals.collections.map((collection) => collection.slug));
+      const managedSlugs = internals.managed.collections;
       const config = {
         availableCollections: managedSlugs,
         stalenessFactory,
@@ -64,10 +63,7 @@ export function provenanceModule({
     hooks: {
       async beforeTranslation(state: BeforeTranslation) {
         const recorder = recorderFactory(state.payload, state.scope);
-        const currentFields = recorder.captureFingerprint(
-          state.target.collection,
-          state.sourceData
-        );
+        const currentFields = recorder.captureFingerprint(state.target.document, state.sourceData);
         if (currentFields === null) return {};
 
         return { moduleState: { [PROVENANCE_MODULE]: currentFields } };

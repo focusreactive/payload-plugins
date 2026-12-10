@@ -36,7 +36,7 @@ async function readLocale(
     pagination: false,
     where: { id: { in: [...ids] } },
     ...enforcedAtTheRead(user),
-    ...latestOf(payload, collection),
+    ...latestOf(payload, { kind: "collection", collection }),
   });
   return new Map(found.docs.map((doc) => [String(doc.id), doc as Record<string, unknown>]));
 }

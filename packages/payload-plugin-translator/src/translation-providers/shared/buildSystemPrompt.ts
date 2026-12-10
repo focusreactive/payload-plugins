@@ -1,4 +1,5 @@
-import type { DocumentRef, LanguageCode } from "../../core/domain/translation-providers/index.js";
+import type { DocumentAddress } from "../../core/domain/document-address/index.js";
+import type { LanguageCode } from "../../core/domain/translation-providers/index.js";
 
 type PromptAddition = string;
 
@@ -14,8 +15,9 @@ export type SystemPromptContext = {
   /**
    * @since 0.18.0
    * @since 1.0.0 always present.
+   * @since 2.0.0 a union: narrow on `kind` before reading `collection` and `id`.
    */
-  document: DocumentRef;
+  document: DocumentAddress;
 };
 
 /**
@@ -36,7 +38,7 @@ export async function buildSystemPrompt(args: {
   sourceLng: string;
   targetLng: string;
   override?: SystemPromptBuilder;
-  document: DocumentRef;
+  document: DocumentAddress;
   /**
    * Joined after the override's result, one blank line between: an override may ignore
    * `defaultPrompt`, so a rule the plugin must deliver cannot ride inside it.

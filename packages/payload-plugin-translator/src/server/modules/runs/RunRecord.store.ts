@@ -41,17 +41,18 @@ function keyWhere(key: RunRecordKey): Where {
 
 const isAbout = (row: RunRecordDoc, identity: RunIdentity): boolean => {
   return (
-    String(row.collectionSlug) === identity.collectionSlug &&
-    String(row.collectionId) === identity.collectionId
+    String(row.collectionSlug) === identity.document.slug &&
+    String(row.collectionId) === identity.document.id
   );
+};
+
+const rowOf = ({ document, ...details }: RunIdentity): Record<string, unknown> => {
+  return { ...details, collectionSlug: document.slug, collectionId: document.id };
 };
 
 function documentWhere(document: RunDocument): Where {
   return {
-    and: [
-      { collectionSlug: { equals: document.collectionSlug } },
-      { collectionId: { equals: document.collectionId } },
-    ],
+    and: [{ collectionSlug: { equals: document.slug } }, { collectionId: { equals: document.id } }],
   };
 }
 
@@ -115,7 +116,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
         req: this.req(),
         collection: this.collection,
         id: existing.id,
-        data: { ...identity, ...noProgressYet },
+        data: { ...rowOf(identity), ...noProgressYet },
       });
       return;
     }
@@ -125,7 +126,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
       await this.payload.create({
         req: this.req(),
         collection: this.collection,
-        data: { ...identity, ...noProgressYet },
+        data: { ...rowOf(identity), ...noProgressYet },
       });
     } catch (error) {
       await this.ignoreIfTheRowIsNowThere(error, identity);

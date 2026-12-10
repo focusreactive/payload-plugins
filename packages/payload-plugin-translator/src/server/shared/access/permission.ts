@@ -1,23 +1,18 @@
 import { PermissionCheckFailed } from "./PermissionCheckFailed.js";
 import { RequesterMissing } from "./RequesterMissing.js";
 import type { CollectionSlug, Payload } from "payload";
-import { createLocalReq, docAccessOperation, NotFound } from "payload";
+import { createLocalReq, NotFound } from "payload";
+
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import type { Grant } from "./DocPermissions.types.js";
+import { evaluateAccess } from "./docAccess.js";
 
 import type { ActingScope, RequestScope, Requester } from "../payload/RequestScope.shapes.js";
 import { freshReq } from "../payload/RequestScope.shapes.js";
 
 /**
- * Payload's sanitizer deletes the keys it set to `false` (`utilities/sanitizePermissions.js`, 3.90.1),
- * so a refusal arrives as an absent key and `update: false` is never emitted. `{ permission: true }`
- * carries a `where` already run against this document.
- */
-type Grant = boolean | { permission?: boolean };
-
-type DocPermissions = { read?: Grant; update?: Grant };
-
-/**
  * A user read back from storage. `collection` is required because Payload resolves the auth
- * collection from it, and `docAccessOperation` cannot evaluate a requester without one.
+ * collection from it, and Payload's access evaluator cannot evaluate a requester without one.
  */
 export type RebuiltRequester = Record<string, unknown> & { collection: string };
 
@@ -28,17 +23,6 @@ function isGranted(value: Grant | undefined): boolean {
 
 type LocalRequest = Awaited<ReturnType<typeof createLocalReq>>;
 
-/**
- * `docAccessOperation` is generic over the host's own slugs and wants Payload's sanitized
- * `Collection`, neither of which a plugin registered at config time can name.
- */
-type EvaluateDocAccess = (args: {
-  id: string;
-  collection: unknown;
-  data: Record<string, unknown>;
-  req: LocalRequest;
-}) => Promise<DocPermissions>;
-
 type BuildLocalRequest = (
   args: {
     user: Record<string, unknown>;
@@ -48,29 +32,18 @@ type BuildLocalRequest = (
   payload: Payload
 ) => Promise<LocalRequest>;
 
-const evaluateDocAccess = docAccessOperation as unknown as EvaluateDocAccess;
-/** Same constraint as above: `createLocalReq` is generic over the host's own slugs. */
+/**
+ * `createLocalReq` is generic over the host's own slugs, which a plugin cannot name.
+ */
 const buildLocalRequest = createLocalReq as unknown as BuildLocalRequest;
 
 type PermissionQuery = {
   payload: Payload;
-  collection: CollectionSlug;
-  id: string;
+  document: DocumentAddress;
   data: Record<string, unknown>;
   targetLocale: string;
   scope: RequestScope;
 };
-
-async function evaluate(args: Parameters<EvaluateDocAccess>[0]): Promise<DocPermissions> {
-  try {
-    return await evaluateDocAccess(args);
-  } catch (error) {
-    throw new PermissionCheckFailed(
-      error instanceof Error ? error.message : "the access rules could not be evaluated",
-      { cause: error }
-    );
-  }
-}
 
 /**
  * The one read that deliberately does **not** join the caller's transaction: the requester was
@@ -103,26 +76,20 @@ async function findRequester(
  */
 export async function mayWrite(query: {
   payload: Payload;
-  collection: CollectionSlug;
-  id: string;
+  document: DocumentAddress;
   data: Record<string, unknown>;
   targetLocale: string;
   scope: RequestScope;
   user: RebuiltRequester;
 }): Promise<boolean> {
-  const { payload, collection, id, data, targetLocale, scope, user } = query;
+  const { payload, document, data, targetLocale, scope, user } = query;
 
   const req = await buildLocalRequest(
     { user, req: freshReq(scope), locale: targetLocale },
     payload
   );
 
-  const permissions = await evaluate({
-    id,
-    collection: payload.collections[collection],
-    data,
-    req,
-  });
+  const permissions = await evaluateAccess({ payload, document, data, req });
   return isGranted(permissions.update);
 }
 
@@ -148,10 +115,10 @@ export async function rebuildRequester(
 export async function checkTranslationPermission(
   query: PermissionQuery & { user: RebuiltRequester | null }
 ): Promise<boolean> {
-  const { payload, collection, id, data, targetLocale, scope, user } = query;
+  const { payload, document, data, targetLocale, scope, user } = query;
   if (!user) return true;
 
-  return await mayWrite({ payload, collection, id, data, targetLocale, scope, user });
+  return await mayWrite({ payload, document, data, targetLocale, scope, user });
 }
 
 /**
@@ -185,11 +152,11 @@ export async function mayInitiate(
     ? query.payload.config.localization.defaultLocale
     : NOT_LOCALISED;
 
-  const { payload, collection, id, user } = query;
+  const { payload, document, user } = query;
   if (!user) return true;
 
   const req = await buildLocalRequest({ user, req: freshReq({}), locale: targetLocale }, payload);
-  return evaluate({ id, collection: payload.collections[collection], data: {}, req })
+  return evaluateAccess({ payload, document, data: {}, req })
     .then((permissions) => isGranted(permissions.read) && isGranted(permissions.update))
     .catch(absenceIsNotARefusal);
 }

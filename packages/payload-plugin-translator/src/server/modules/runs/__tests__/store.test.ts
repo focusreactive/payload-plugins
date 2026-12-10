@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi } from "vitest";
 import type { Payload } from "payload";
 
@@ -8,8 +9,7 @@ const SLUG = "translator-runs";
 
 const identity = (over: Partial<RunIdentity> = {}): RunIdentity => ({
   handle: "run-1",
-  collectionSlug: "posts" as RunRecord["collectionSlug"],
-  collectionId: "d1",
+  document: storedKeyOf({ kind: "collection", collection: "posts", id: "d1" }),
   sourceLng: "en",
   targetLng: "de",
   filters: null,
@@ -21,8 +21,12 @@ const identity = (over: Partial<RunIdentity> = {}): RunIdentity => ({
   ...over,
 });
 
+const { document: _stored, ...identityDetails } = identity();
+
 const record = (over: Partial<RunRecord> = {}): RunRecord => ({
-  ...identity(),
+  ...identityDetails,
+  collectionSlug: "posts" as RunRecord["collectionSlug"],
+  collectionId: "d1",
   startedAt: null,
   settledAt: null,
   outcome: null,
@@ -235,15 +239,33 @@ describe("the run record store", () => {
     it("asks about a document by collection and id together", async () => {
       const { payload, spies } = payloadWith({});
 
-      await new PayloadRunRecordStore(payload, SLUG).findByDocument({
-        collectionSlug: "posts" as RunRecord["collectionSlug"],
-        collectionId: "d1",
-      });
+      await new PayloadRunRecordStore(payload, SLUG).findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "d1" })
+      );
 
       expect(spies.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             and: [{ collectionSlug: { equals: "posts" } }, { collectionId: { equals: "d1" } }],
+          },
+        })
+      );
+    });
+
+    it("asks about a global by the key it is stored under", async () => {
+      const { payload, spies } = payloadWith({});
+
+      await new PayloadRunRecordStore(payload, SLUG).findByDocument(
+        storedKeyOf({ kind: "global", global: "header" })
+      );
+
+      expect(spies.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            and: [
+              { collectionSlug: { equals: "global:header" } },
+              { collectionId: { equals: "global" } },
+            ],
           },
         })
       );
@@ -255,10 +277,9 @@ describe("the run record store", () => {
         find: vi.fn().mockResolvedValue({ docs: [{ id: "row-1", ...stored }] }),
       });
 
-      const [found] = await new PayloadRunRecordStore(payload, SLUG).findByDocument({
-        collectionSlug: "posts" as RunRecord["collectionSlug"],
-        collectionId: "d1",
-      });
+      const [found] = await new PayloadRunRecordStore(payload, SLUG).findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "d1" })
+      );
 
       expect(found).toMatchObject({ handle: "run-1", targetLng: "de", outcome: "delivered" });
     });
@@ -441,10 +462,9 @@ describe("the run record store", () => {
       const store = new PayloadRunRecordStore(payload, SLUG);
 
       await store.findLiveInCollection("posts" as RunRecord["collectionSlug"]);
-      await store.findByDocument({
-        collectionSlug: "posts" as RunRecord["collectionSlug"],
-        collectionId: "d1",
-      });
+      await store.findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "d1" })
+      );
 
       for (const [asked] of find.mock.calls) {
         expect(asked.limit, "a read with no limit grows with the table").toBeGreaterThan(0);
@@ -458,10 +478,9 @@ describe("the run record store", () => {
       const store = new PayloadRunRecordStore(payload, SLUG);
 
       await store.findLiveInCollection("posts" as RunRecord["collectionSlug"]);
-      await store.findByDocument({
-        collectionSlug: "posts" as RunRecord["collectionSlug"],
-        collectionId: "d1",
-      });
+      await store.findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "d1" })
+      );
 
       for (const [asked] of find.mock.calls) {
         expect(
@@ -476,10 +495,9 @@ describe("the run record store", () => {
     it("stays outside the caller's transaction, so a failed cleanup cannot undo their delete", async () => {
       const { payload, spies } = payloadWith({});
 
-      await new PayloadRunRecordStore(payload, SLUG, { transactionID: "tx-1" }).deleteByDocument({
-        collectionSlug: "posts" as RunRecord["collectionSlug"],
-        collectionId: "d1",
-      });
+      await new PayloadRunRecordStore(payload, SLUG, { transactionID: "tx-1" }).deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "d1" })
+      );
 
       expect(spies.delete).toHaveBeenCalledWith(
         expect.not.objectContaining({ req: expect.anything() })

@@ -50,7 +50,7 @@ export function documentTranslation(options: {
         taskRunnerFactory: internals.taskRunnerFactory,
         runRecordStoreFactory: internals.runRecordStoreFactory,
         collectionConfig: {
-          availableCollections: new Set(internals.collections.map((collection) => collection.slug)),
+          availableCollections: internals.managed.collections,
         },
         schemaMap: internals.schemaMap,
         holdsText: translatableTextPresence(internals.schemaMap, internals.walk),

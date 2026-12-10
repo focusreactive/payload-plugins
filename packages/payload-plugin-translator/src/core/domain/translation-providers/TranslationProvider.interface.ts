@@ -1,3 +1,4 @@
+import type { DocumentAddress } from "../document-address/index.js";
 import type { ProviderCapabilities } from "./ProviderCapabilities.types.js";
 
 /**
@@ -82,17 +83,6 @@ export type TranslationFailureCode =
   | "config";
 
 /**
- * Which document is being translated. Identity, not a switch — the two halves never arrive apart,
- * and neither tells a provider *how* to translate.
- *
- * @since 0.18.0
- */
-export type DocumentRef = {
-  collection: string;
-  id: string;
-};
-
-/**
  * A language code, e.g. 'en'. Never empty.
  */
 export type LanguageCode = string;
@@ -105,7 +95,12 @@ export type LanguageCode = string;
 export type TranslationRequest = {
   sourceLng: LanguageCode;
   targetLng: LanguageCode;
-  document: DocumentRef;
+  /**
+   * Which document is being translated.
+   *
+   * @since 2.0.0 a union; it was `{ collection, id }`.
+   */
+  document: DocumentAddress;
 };
 
 /**

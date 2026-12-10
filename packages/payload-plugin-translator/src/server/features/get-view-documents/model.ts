@@ -21,6 +21,6 @@ export const ViewDocumentsQuerySchema = z.object({
 });
 
 export type GetViewDocumentsConfig = {
-  availableCollections: Set<CollectionSlug>;
+  availableCollections: ReadonlySet<string>;
   maxDocumentsPerRequest: number;
 };

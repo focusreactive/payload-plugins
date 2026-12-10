@@ -89,7 +89,7 @@ describe("one run per document, decided before the runner is asked", () => {
 
     const body = await answered(ask(["busy", "free"]));
 
-    expect(queuedWork().map((task: { collectionId: string }) => task.collectionId)).toEqual([
+    expect(queuedWork().map((task: { document: { id: string } }) => task.document.id)).toEqual([
       "free",
     ]);
     expect(body.data.busy).toEqual(["busy"]);

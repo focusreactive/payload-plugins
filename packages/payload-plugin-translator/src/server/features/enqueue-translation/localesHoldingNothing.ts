@@ -30,13 +30,13 @@ export const localesHoldingNothing = async ({
   if (!config.canHoldText(collectionSlug)) return [];
 
   const writeLandsInAnUnvalidatedDraft =
-    worldOfRegistered(payload, collectionSlug).kind === "layered";
+    worldOfRegistered(payload, { kind: "collection", collection: collectionSlug }).kind ===
+    "layered";
   if (writeLandsInAnUnvalidatedDraft) return [];
 
   const holding = await localesHoldingContent({
     payload,
-    collection: collectionSlug,
-    grantedIds: ids,
+    documents: { kind: "collection", collection: collectionSlug, grantedIds: ids },
     locales: namingAddresses,
     holdsText: config.holdsText,
   });

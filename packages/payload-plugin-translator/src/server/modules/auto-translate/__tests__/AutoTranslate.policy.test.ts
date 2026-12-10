@@ -56,8 +56,21 @@ describe("normalizeAutoTranslateConfig", () => {
 describe("makeCollectionPolicyResolver", () => {
   it("resolves a configured slug, null otherwise", () => {
     const resolve = makeCollectionPolicyResolver(new Map([["posts", policy()]]));
-    expect(resolve("posts")).toEqual(policy());
-    expect(resolve("pages")).toBeNull();
+    expect(resolve({ kind: "collection", collection: "posts", id: "1" })).toEqual(policy());
+    expect(resolve({ kind: "collection", collection: "pages", id: "1" })).toBeNull();
+  });
+
+  it("keeps a collection and a global of one slug apart", () => {
+    const resolve = makeCollectionPolicyResolver(
+      new Map([
+        ["header", policy({ targets: ["de"] })],
+        ["global:header", policy({ targets: ["fr"] })],
+      ])
+    );
+
+    expect(resolve({ kind: "collection", collection: "header", id: "1" })?.targets).toEqual(["de"]);
+    expect(resolve({ kind: "global", global: "header" })?.targets).toEqual(["fr"]);
+    expect(resolve({ kind: "global", global: "footer" })).toBeNull();
   });
 });
 
@@ -103,8 +116,7 @@ describe("buildAutoTranslateTasks", () => {
   it("builds one task per target, excluding the source locale", () => {
     const tasks = buildAutoTranslateTasks({
       policy: policy({ targets: ["en", "de", "fr"] }),
-      collectionSlug: "posts",
-      documentId: "1",
+      document: { kind: "collection", collection: "posts", id: "1" },
       sourceLocale: "en",
       doc: { _status: "published" },
       world: LAYERED,
@@ -112,8 +124,7 @@ describe("buildAutoTranslateTasks", () => {
     });
     expect(tasks.map((t) => t.targetLng)).toEqual(["de", "fr"]);
     expect(tasks[0]).toMatchObject({
-      collectionSlug: "posts",
-      collectionId: "1",
+      document: { kind: "collection", collection: "posts", id: "1" },
       sourceLng: "en",
       publishOnTranslation: true,
     });
@@ -123,8 +134,7 @@ describe("buildAutoTranslateTasks", () => {
   it("never asks for a rebuild or an answer for lists with no links: nobody is there to choose", () => {
     const tasks = buildAutoTranslateTasks({
       policy: policy(),
-      collectionSlug: "posts",
-      documentId: "1",
+      document: { kind: "collection", collection: "posts", id: "1" },
       sourceLocale: "en",
       doc: {},
       world: FLAT,
@@ -137,8 +147,7 @@ describe("buildAutoTranslateTasks", () => {
   it("sets waitUntil from debounceMs against the injected now", () => {
     const tasks = buildAutoTranslateTasks({
       policy: policy({ debounceMs: 5000 }),
-      collectionSlug: "posts",
-      documentId: "1",
+      document: { kind: "collection", collection: "posts", id: "1" },
       sourceLocale: "en",
       doc: { _status: "published" },
       world: LAYERED,

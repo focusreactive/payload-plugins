@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi } from "vitest";
 import type { Field } from "payload";
 import { APIError } from "payload";
@@ -56,7 +57,9 @@ const record = (over: Partial<ProvenanceReceipt> = {}): ProvenanceReceipt => ({
 describe("ProvenanceRecorder", () => {
   it("captureFingerprint returns null for a collection with no schema", () => {
     const recorder = new ProvenanceRecorder(makeStore(), {}, makeIo());
-    expect(recorder.captureFingerprint("unknown", sourceDoc)).toBeNull();
+    expect(
+      recorder.captureFingerprint({ kind: "collection", collection: "unknown", id: "1" }, sourceDoc)
+    ).toBeNull();
   });
 
   it("records a receipt built only from what it was handed", async () => {
@@ -66,9 +69,16 @@ describe("ProvenanceRecorder", () => {
     });
     const recorder = new ProvenanceRecorder(store, {}, makeIo());
 
-    const captured = recorder.captureFingerprint(COLLECTION, sourceDoc);
+    const captured = recorder.captureFingerprint(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      sourceDoc
+    );
     await recorder.record(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de", sourceLocale: "en" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+        sourceLocale: "en",
+      },
       captured!,
       [answered("title")]
     );
@@ -85,7 +95,11 @@ describe("ProvenanceRecorder", () => {
 
     await expect(
       recorder.record(
-        { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de", sourceLocale: "en" },
+        {
+          document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+          targetLocale: "de",
+          sourceLocale: "en",
+        },
         hashed({ title: "face" }),
         [answered("title")]
       )
@@ -100,7 +114,11 @@ describe("ProvenanceRecorder", () => {
 
     await expect(
       recorder.record(
-        { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de", sourceLocale: "en" },
+        {
+          document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+          targetLocale: "de",
+          sourceLocale: "en",
+        },
         hashed({ title: "face" }),
         [answered("title")]
       ),
@@ -115,7 +133,11 @@ describe("ProvenanceRecorder", () => {
 
     await expect(
       recorder.record(
-        { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de", sourceLocale: "en" },
+        {
+          document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+          targetLocale: "de",
+          sourceLocale: "en",
+        },
         hashed({ title: "face" }),
         [answered("title")]
       )
@@ -128,7 +150,11 @@ describe("ProvenanceRecorder", () => {
 
     await expect(
       recorder.record(
-        { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de", sourceLocale: "en" },
+        {
+          document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+          targetLocale: "de",
+          sourceLocale: "en",
+        },
         hashed({ title: "face" }),
         [answered("title")]
       )
@@ -137,8 +163,7 @@ describe("ProvenanceRecorder", () => {
 
   describe("record merges rather than replaces — a partial run must not claim the whole document", () => {
     const key = {
-      collectionSlug: COLLECTION,
-      documentId: "1",
+      document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
       targetLocale: "de",
       sourceLocale: "en",
     };
@@ -280,7 +305,10 @@ describe("ProvenanceRecorder", () => {
   });
 
   describe("lastTranslatedFrom — the receipt, read best-effort", () => {
-    const key = { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" };
+    const key = {
+      document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+      targetLocale: "de",
+    };
     const stored = hashed({ title: "abc" });
 
     it("hands back the receipt when it can be read", async () => {

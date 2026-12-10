@@ -23,6 +23,10 @@ import type { SanitizedPayload } from "../StoredOnce.shapes.js";
 import { configureStoredOnce } from "../StoredOnce.wiring.js";
 import { titleSharedByBlockAndLocalizedGroup } from "./fixtures/titleSharedByBlockAndLocalizedGroup.js";
 
+const managedByTheMap = (schemaMap: CollectionSchemaMap) => {
+  return { collections: new Set(schemaMap.keys()), globals: new Set<string>() };
+};
+
 type OnInit = NonNullable<Config["onInit"]>;
 
 type Options = {
@@ -101,7 +105,7 @@ const prepare = (collections: CollectionConfig[], options: Options = {}) => {
     blocks: options.blocks,
     onInit: options.onInit?.(schemaMap),
   } as unknown as Config;
-  const configured = configureStoredOnce(schemaMap)(host);
+  const configured = configureStoredOnce(schemaMap, managedByTheMap(schemaMap))(host);
   const config = options.after ? options.after(schemaMap)(configured) : configured;
   return { schemaMap, before, config };
 };
@@ -135,7 +139,10 @@ const boot = async (collections: CollectionConfig[], options: Options = {}) => {
 };
 
 const startHandBuilt = (schemaMap: CollectionSchemaMap, sanitized: SanitizedPayload["config"]) => {
-  const config = configureStoredOnce(schemaMap)({
+  const config = configureStoredOnce(
+    schemaMap,
+    managedByTheMap(schemaMap)
+  )({
     secret: "test-secret",
     collections: [],
   } as unknown as Config);

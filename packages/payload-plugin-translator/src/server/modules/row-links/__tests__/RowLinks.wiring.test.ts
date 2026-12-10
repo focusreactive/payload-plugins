@@ -12,7 +12,10 @@ const collection = (fields: Fields, slug = "pages"): CollectionConfig => {
 };
 
 const run = (collections: CollectionConfig[], blocks: Block[] = [], managed = ["pages"]) => {
-  return configureRowLinks(new Set(managed))({ collections, blocks } as unknown as Config);
+  return configureRowLinks({ collections: new Set(managed), globals: new Set() })({
+    collections,
+    blocks,
+  } as unknown as Config);
 };
 
 const names = (fields: readonly Field[] | undefined): string[] => {

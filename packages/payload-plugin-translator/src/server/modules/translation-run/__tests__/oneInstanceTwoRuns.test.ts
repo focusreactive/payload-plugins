@@ -28,7 +28,11 @@ class CountingModule implements TranslationModule {
 
 const targeted = (targetLocale: string) =>
   beforeTranslation({
-    target: { collection: "pages", documentId: "doc-1", sourceLocale: "en", targetLocale },
+    target: {
+      document: { kind: "collection", collection: "pages", id: "doc-1" },
+      sourceLocale: "en",
+      targetLocale,
+    },
   });
 
 describe("one class instance serving two overlapping runs", () => {

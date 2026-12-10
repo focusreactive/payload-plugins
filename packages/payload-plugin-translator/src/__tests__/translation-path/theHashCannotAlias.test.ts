@@ -33,7 +33,7 @@ const bodyOf = (...children: Node[]) => ({
 const hashes = sourceFingerprinter(new Map([[COLLECTION, schema]]), translationLanguages([cta]));
 
 const bodyHash = (doc: Record<string, unknown>) => {
-  const fingerprints = hashes(COLLECTION, doc);
+  const fingerprints = hashes({ kind: "collection", collection: COLLECTION, id: "1" }, doc);
   if (fingerprints === null) throw new Error("the collection must be translatable here");
   return fingerprints.body;
 };
@@ -130,9 +130,12 @@ describe("a field with nothing embedded in it hashes as it always did", () => {
     const fingerprintOf = sourceFingerprinter(new Map([[COLLECTION, embedFreeSchema]]), walk);
 
     it.each(Object.keys(baseline.baseline[run] ?? {}))("%s", (name) => {
-      expect(fingerprintOf(COLLECTION, baseline.documents[name] ?? {})).toEqual(
-        baseline.baseline[run]?.[name]
-      );
+      expect(
+        fingerprintOf(
+          { kind: "collection", collection: COLLECTION, id: "1" },
+          baseline.documents[name] ?? {}
+        )
+      ).toEqual(baseline.baseline[run]?.[name]);
     });
   });
 });

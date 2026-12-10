@@ -7,13 +7,14 @@ import type {
 } from "../server/modules/task-runner/TaskRunnerProvider.interface.js";
 import type { EnqueueAssignment, TaskEvent, RunRef } from "../server/modules/task-runner/types.js";
 import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
+import { documentKeyText } from "../core/domain/document-address/index.js";
 import { asHandle, input } from "./runnerWork.js";
 
 type Addressed = AuthorisedWork | EnqueueAssignment;
 
 const addressOf = (target: Addressed): string => {
   const work = "work" in target ? target.work : target;
-  return `${work.collectionSlug}/${work.collectionId}/${work.targetLng}`;
+  return `${documentKeyText(work.document)}/${work.targetLng}`;
 };
 
 const runKey = (run: RunRef): string => `${run.handle}@${run.targetLng}`;

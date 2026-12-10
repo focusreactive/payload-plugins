@@ -1,5 +1,9 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
+import {
+  type CollectionAddress,
+  storedKeyOf,
+} from "../../../core/domain/document-address/index.js";
 import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
 import type {
   DocumentTranslationState,
@@ -22,6 +26,7 @@ import {
   readLocales,
   readState,
   requireReadableDocument,
+  type ReadableDocument,
   type ReadLocales,
 } from "../_lib/index.js";
 
@@ -29,13 +34,13 @@ import { collectionPresentation } from "./collectionPresentation.js";
 import { documentTree } from "./documentTree.js";
 import { excludedLabels } from "./excludedLabels.js";
 import { localeContentOf } from "./localeContent.js";
-import { GetDocumentStateInputSchema, type GetDocumentStateConfig } from "./model.js";
+import { CollectionAddressSchema } from "../../shared/validation/index.js";
+
+import type { GetDocumentStateConfig } from "./model.js";
 
 type DocumentRead = {
   req: PayloadRequest;
-  collection: CollectionSlug;
-  id: string;
-  document: Record<string, unknown>;
+  readable: ReadableDocument<CollectionAddress>;
   locales: ReadLocales;
 };
 
@@ -57,37 +62,33 @@ export class GetDocumentStateHandler {
   }
 
   async handle(req: PayloadRequest): Promise<Response> {
-    const parsed = GetDocumentStateInputSchema.safeParse(req.routeParams);
+    const parsed = CollectionAddressSchema.safeParse(req.routeParams);
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_slug, collection_id } = parsed.data;
-    const collection = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collection) return ServerResponse.badRequest(NOT_MANAGED);
+    const address = parsed.data;
+    if (!isCollectionAvailable(address.collection, this.config.availableCollections)) {
+      return ServerResponse.badRequest(NOT_MANAGED);
+    }
 
     const locales = readLocales(req);
     if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
 
     const found = await requireReadableDocument({
       req,
-      collection,
-      id: collection_id,
+      document: address,
       sourceLocale: locales.source,
     });
     if (!found.readable) return found.refusal;
 
-    return ServerResponse.success(
-      await this.stateOf({ req, collection, id: collection_id, document: found.document, locales })
-    );
+    return ServerResponse.success(await this.stateOf({ req, readable: found.document, locales }));
   }
 
   private shapeOf({
     req,
-    collection,
-    document,
-  }: Pick<DocumentRead, "req" | "collection" | "document">): Pick<
-    DocumentTranslationState,
-    "tree" | "excluded"
-  > {
+    readable,
+  }: Pick<DocumentRead, "req" | "readable">): Pick<DocumentTranslationState, "tree" | "excluded"> {
+    const { address, content: document } = readable;
+    const collection = address.collection;
     const schema = this.config.schemaMap.get(collection) ?? [];
     const registered = req.payload.config.collections.find((one) => one.slug === collection);
     const presentation = collectionPresentation({
@@ -102,21 +103,22 @@ export class GetDocumentStateHandler {
   }
 
   private async rowsAsTheyStand(read: DocumentRead, locale: LocaleCode): Promise<LocaleRows> {
-    const { req, collection, id, document } = read;
+    const { req, readable } = read;
     const target = await fetchDocumentLocale({
       payload: req.payload,
-      collection,
-      id,
+      document: readable.address,
       locale,
       user: req.user,
     });
     if (!target) return NOTHING_ASKED;
-    const schema = this.config.schemaMap.get(collection) ?? [];
-    return localeRowsOf({ schema, source: document, target });
+    const schema = this.config.schemaMap.get(readable.address.collection) ?? [];
+    return localeRowsOf({ schema, source: readable.content, target });
   }
 
   private async stateOf(read: DocumentRead): Promise<DocumentTranslationState> {
-    const { req, collection, id, document, locales } = read;
+    const { req, readable, locales } = read;
+    const { address, content: document } = readable;
+    const { collection, id } = address;
     const [shown, everyRun] = await Promise.all([
       readState({
         payload: req.payload,
@@ -128,10 +130,7 @@ export class GetDocumentStateHandler {
         runRecordStoreFactory: this.runRecordStoreFactory,
         failedWindowMs: this.config.failedWindowMs,
       }),
-      this.runRecordStoreFactory(req.payload).findByDocument({
-        collectionSlug: collection,
-        collectionId: id,
-      }),
+      this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address)),
     ]);
     const holdsContent = (locale: LocaleCode) => {
       return shown.holding.get(locale)?.has(id) === true;
@@ -140,7 +139,7 @@ export class GetDocumentStateHandler {
     const receiptIfHeld = (locale: LocaleCode) => {
       return holdsContent(locale) ? receipts.get(locale) : undefined;
     };
-    const original = this.config.fingerprintOf(collection, document) ?? {};
+    const original = this.config.fingerprintOf(address, document) ?? {};
 
     return {
       collection,

@@ -10,6 +10,9 @@ import {
   translationLanguages,
   unknownEmbedWarning,
 } from "./server/features/_lib/index.js";
+import { managedCollectionsOf } from "./server/shared/payload/managedCollections.js";
+import { managedSetOf } from "./server/shared/payload/managedDocuments.js";
+import { refuseASlugReservedForGlobals } from "./server/shared/payload/refuseASlugReservedForGlobals.js";
 import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter.js";
 import { configureRunRecord } from "./server/modules/runs/index.js";
 import type { TranslatorAccess } from "./types/TranslatorAccess.types.js";
@@ -242,16 +245,17 @@ export function translatorPlugin(
   pluginConfig: TranslatorPluginConfig
 ): (config: Config) => Promise<Config> {
   return async (payloadConfig) => {
-    const { access, translationProvider, runner, collections, provenance, lifecycle, runs } =
-      pluginConfig;
+    const { access, translationProvider, runner, provenance, lifecycle, runs } = pluginConfig;
     const { modules, components } = pluginConfig;
     const settings = resolveSettings(pluginConfig);
 
     refuseAnUnusableConfig(pluginConfig);
+    const managed = managedSetOf(pluginConfig);
+    const collections = managedCollectionsOf(pluginConfig, managed);
     refuseAWorldWeCannotServe(collections, payloadConfig.experimental);
+    refuseASlugReservedForGlobals(collections);
 
     const schemaMap = schemaMapOf(collections, payloadConfig.blocks);
-    const collectionSlugs = new Set(schemaMap.keys());
 
     const embeds = embedDefinitions(payloadConfig.blocks, pluginConfig.embeds);
     const unknownEmbeds = unknownEmbedWarning();
@@ -286,7 +290,7 @@ export function translatorPlugin(
     );
 
     const builder = new PluginConfigBuilder({
-      collections,
+      managed,
       settings,
       access,
       taskRunnerFactory,
@@ -297,17 +301,17 @@ export function translatorPlugin(
       walk,
       guardedEntry: (source) => new GuardedTargetExport(source),
     });
-    builder.addConfigModifier(configureStoredOnce(schemaMap));
+    builder.addConfigModifier(configureStoredOnce(schemaMap, managed));
     builder.addConfigModifier(unknownEmbeds.configure);
     const rights = setUpModules(chain, builder);
     builder.addComponents(components, rights, new Set(chain.map((member) => member.name)));
 
     builder.addConfigModifier(runnerConfigModifier);
-    builder.addConfigModifier(autoTranslateModule.configure(collectionSlugs));
+    builder.addConfigModifier(autoTranslateModule.configure(managed));
     builder.addConfigModifier(runRecord.refuseACollidingSlug);
     builder.addConfigModifier(runRecord.addTheCollection);
-    builder.addConfigModifier(runRecord.cleanUpOnDelete(collectionSlugs));
-    builder.addConfigModifier(configureRowLinks(collectionSlugs));
+    builder.addConfigModifier(runRecord.cleanUpOnDelete(managed.collections));
+    builder.addConfigModifier(configureRowLinks(managed));
     builder.addAdminProvider(
       ({ config, endpoints, routeCutOff }) =>
         new CacheProviderExport({
@@ -316,7 +320,7 @@ export function translatorPlugin(
           registered: endpoints.map(({ method, path }) => ({ method, path })),
           routeCutOff,
           collections: collectionFacts(
-            (config.collections ?? []).filter((collection) => collectionSlugs.has(collection.slug)),
+            managedCollectionsOf(config, managed),
             config.localization ? config.localization.defaultLocale : undefined
           ),
         })

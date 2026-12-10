@@ -64,7 +64,7 @@ const run = (
     sourceData: data,
     sourceLng: "en",
     targetLng: "de",
-    document: { collection: "docs", id: "1" },
+    document: { kind: "collection", collection: "docs", id: "1" },
     translationProvider: provider,
     selection: everySelectableAddress(data, fields),
     ...translationLanguages(),

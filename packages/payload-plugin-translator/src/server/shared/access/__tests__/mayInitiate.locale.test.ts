@@ -39,7 +39,11 @@ const askAbout = async (localization: unknown): Promise<string | undefined> => {
     payload,
   }));
 
-  await mayInitiate({ payload, collection: "posts" as never, id: "d1", user: ANNA });
+  await mayInitiate({
+    payload,
+    document: { kind: "collection", collection: "posts", id: "d1" },
+    user: ANNA,
+  });
 
   return (createLocalReq.mock.calls[0]?.[0] as { locale?: string } | undefined)?.locale;
 };

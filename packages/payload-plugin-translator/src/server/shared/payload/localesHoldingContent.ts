@@ -1,6 +1,8 @@
-import type { CollectionSlug, Payload } from "payload";
+import type { CollectionSlug, GlobalSlug, Payload } from "payload";
 
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
+import type { GlobalAddress } from "../../../core/domain/document-address/DocumentAddress.types.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
 
 import type { RequestScope } from "./RequestScope.shapes.js";
@@ -14,10 +16,13 @@ import { latestOf } from "./worldOfCollection.js";
  */
 const ON_DOCUMENTS_ALREADY_GRANTED = { overrideAccess: true } as const;
 
+type DocumentsAsked =
+  | { kind: "collection"; collection: CollectionSlug; grantedIds: readonly DocumentId[] }
+  | GlobalAddress;
+
 type LocaleContentQuery = {
   payload: Payload;
-  collection: CollectionSlug;
-  grantedIds: readonly DocumentId[];
+  documents: DocumentsAsked;
   locales: readonly LocaleCode[];
   holdsText: TranslatableTextPresence;
   scope?: RequestScope;
@@ -25,8 +30,53 @@ type LocaleContentQuery = {
 
 export type DocumentsHoldingContent = ReadonlyMap<LocaleCode, ReadonlySet<DocumentId>>;
 
+async function documentsInLocale(
+  query: LocaleContentQuery,
+  locale: LocaleCode
+): Promise<Array<Record<string, unknown>>> {
+  const { payload, documents, scope } = query;
+  const read = {
+    req: freshReq(scope ?? {}),
+    locale,
+    depth: 0,
+    ...ON_DOCUMENTS_ALREADY_GRANTED,
+    ...latestOf(payload, documents),
+  } as const;
+
+  switch (documents.kind) {
+    case "collection": {
+      // security-allow local-api: asked only of ids a read has already granted, and what leaves is one yes or no per locale, never a field value — the reason the rights are overridden is on the constant above
+      const found = await payload.find({
+        ...read,
+        collection: documents.collection,
+        pagination: false,
+        where: { id: { in: [...documents.grantedIds] } },
+      });
+      return found.docs as Array<Record<string, unknown>>;
+    }
+    case "global": {
+      // security-allow local-api: the one global the caller's read already granted, and what leaves is one yes or no per locale, never a field value — the reason the rights are overridden is on the constant above
+      const found = await payload.findGlobal({ ...read, slug: documents.global as GlobalSlug });
+      return [found as Record<string, unknown>];
+    }
+    default:
+      return documents satisfies never;
+  }
+}
+
+type Identified = { slug: string; idOf(doc: Record<string, unknown>): DocumentId };
+
+function identify(documents: DocumentsAsked): Identified {
+  if (documents.kind === "collection") {
+    return { slug: documents.collection, idOf: (doc) => String(doc.id) };
+  }
+  const { slug, id } = storedKeyOf(documents);
+  return { slug, idOf: () => id };
+}
+
 /**
- * Which of these documents hold translatable text in each locale.
+ * Per locale, the ids of the documents holding translatable text; a global appears under its fixed
+ * stored id.
  *
  * Asked of the documents rather than of the database: there is no way to ask Payload whether a
  * locale holds anything, and assembling the question out of one condition per translatable field
@@ -36,26 +86,15 @@ export type DocumentsHoldingContent = ReadonlyMap<LocaleCode, ReadonlySet<Docume
 export async function localesHoldingContent(
   query: LocaleContentQuery
 ): Promise<DocumentsHoldingContent> {
-  const { payload, collection, grantedIds, locales, holdsText, scope } = query;
-  if (grantedIds.length === 0) return new Map();
+  const { documents, locales, holdsText } = query;
+  if (documents.kind === "collection" && documents.grantedIds.length === 0) return new Map();
 
+  const { slug, idOf } = identify(documents);
   const answers = await Promise.all(
     locales.map(async (locale) => {
-      // security-allow local-api: asked only of ids a read has already granted, and what leaves is one yes or no per locale, never a field value — the reason the rights are overridden is on the constant above
-      const found = await payload.find({
-        req: freshReq(scope ?? {}),
-        collection,
-        locale,
-        depth: 0,
-        pagination: false,
-        where: { id: { in: [...grantedIds] } },
-        ...ON_DOCUMENTS_ALREADY_GRANTED,
-        ...latestOf(payload, collection),
-      });
+      const found = await documentsInLocale(query, locale);
       const held: ReadonlySet<DocumentId> = new Set(
-        found.docs
-          .filter((doc) => holdsText(collection, doc as Record<string, unknown>))
-          .map((doc) => String(doc.id))
+        found.filter((doc) => holdsText(slug, doc)).map(idOf)
       );
       return [locale, held] as const;
     })

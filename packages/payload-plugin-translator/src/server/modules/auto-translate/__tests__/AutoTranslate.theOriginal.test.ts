@@ -21,7 +21,7 @@ const start = (rule: Record<string, unknown>) => {
     fingerprintsOf(new Map() as CollectionSchemaMap),
     (() => ({})) as unknown as TaskRunnerFactory,
     () => storeDouble()
-  ).configure(new Set(["posts"]))(config);
+  ).configure({ collections: new Set(["posts"]), globals: new Set<string>() })(config);
 
   return (config.collections?.[0] as { custom?: Record<string, { targets: string[] }> })?.custom?.[
     AUTO_TRANSLATE_CUSTOM_KEY

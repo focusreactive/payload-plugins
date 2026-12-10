@@ -1,5 +1,6 @@
 import type { Payload } from "payload";
 
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import { TranslatorConfigError } from "../../../core/errors/index.js";
 import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -23,24 +24,21 @@ export type Run = {
 
 export async function openRun(args: {
   payload: Payload;
-  taskInput: Pick<
-    TranslateDocumentInput,
-    "collection" | "collectionId" | "sourceLng" | "targetLng"
-  >;
+  taskInput: Pick<TranslateDocumentInput, "document" | "sourceLng" | "targetLng">;
   scope: ActingScope;
   schemaMap: CollectionSchemaMap;
 }): Promise<Run> {
   const { payload, taskInput, scope, schemaMap } = args;
 
-  const schema = schemaMap.get(taskInput.collection);
+  const { slug } = storedKeyOf(taskInput.document);
+  const schema = schemaMap.get(slug);
   if (!schema) {
-    throw new TranslatorConfigError(`Collection "${taskInput.collection}" not found in schemaMap`);
+    throw new TranslatorConfigError(`Collection "${slug}" not found in schemaMap`);
   }
 
-  const layer = layerOf(worldOfRegistered(payload, taskInput.collection), taskInput.targetLng);
+  const layer = layerOf(worldOfRegistered(payload, taskInput.document), taskInput.targetLng);
   const target = {
-    collection: taskInput.collection,
-    documentId: taskInput.collectionId,
+    document: taskInput.document,
     sourceLocale: taskInput.sourceLng,
     targetLocale: taskInput.targetLng,
   };

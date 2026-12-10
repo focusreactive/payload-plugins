@@ -1,5 +1,6 @@
 import type { PayloadRequest } from "payload";
 
+import type { CollectionAddress } from "../../../core/domain/document-address/index.js";
 import { ServerResponse } from "../../shared/index.js";
 import { mayInitiate } from "../../shared/access/permission.js";
 import { NOT_FOUND } from "../../shared/http/readRefusals.js";
@@ -23,8 +24,12 @@ export class DismissStalenessHandler {
     }
 
     const { collection_slug, collection_id, target_lng } = validationResult.data;
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
+    const document: CollectionAddress = {
+      kind: "collection",
+      collection: collection_slug,
+      id: collection_id,
+    };
+    if (!isCollectionAvailable(document.collection, this.config.availableCollections)) {
       return ServerResponse.badRequest("Collection not available for translation");
     }
 
@@ -37,22 +42,13 @@ export class DismissStalenessHandler {
 
     const mayDismiss = await mayInitiate({
       payload: req.payload,
-      collection: collectionSlug,
-      id: collection_id,
+      document,
       user: req.user,
     });
     if (!mayDismiss) return ServerResponse.forbidden();
 
     const staleness = this.config.stalenessFactory(req.payload);
-    const outcome = await staleness.dismiss(
-      {
-        collectionSlug: collectionSlug,
-        documentId: collection_id,
-        targetLocale: target_lng,
-      },
-      locales.source,
-      req.user
-    );
+    const outcome = await staleness.dismiss(document, target_lng, locales.source, req.user);
     if (outcome === "source-unavailable") return ServerResponse.notFound(NOT_FOUND);
     return ServerResponse.success({ success: true });
   }

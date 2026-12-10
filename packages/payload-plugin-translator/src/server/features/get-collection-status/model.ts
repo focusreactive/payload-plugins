@@ -12,6 +12,6 @@ export const GetCollectionStatusInputSchema = z.object({
  * Handler configuration
  */
 export type GetCollectionStatusConfig = {
-  availableCollections: Set<CollectionSlug>;
+  availableCollections: ReadonlySet<string>;
   failedWindowMs: number;
 };

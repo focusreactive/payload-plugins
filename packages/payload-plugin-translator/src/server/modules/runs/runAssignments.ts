@@ -1,5 +1,6 @@
 import type { RunAssignment } from "../task-runner/types.js";
 
+import { addressOfRun } from "./addressOfRun.js";
 import type { RunRecord } from "./RunRecord.types.js";
 
 function requesterOf(row: RunRecord): RunAssignment["startedBy"] {
@@ -16,8 +17,7 @@ export function assignmentsFromRows(rows: readonly RunRecord[]): RunAssignment[]
   for (const row of rows) {
     byHandle.set(row.handle, {
       handle: row.handle,
-      collectionSlug: row.collectionSlug,
-      collectionId: row.collectionId,
+      document: addressOfRun(row),
       startedBy: requesterOf(row),
     });
   }

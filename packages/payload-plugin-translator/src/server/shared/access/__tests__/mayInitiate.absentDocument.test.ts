@@ -36,8 +36,7 @@ async function askAbout(findByID: ReturnType<typeof vi.fn>): Promise<boolean> {
 
   return await mayInitiate({
     payload,
-    collection: "posts" as never,
-    id: "d1",
+    document: { kind: "collection", collection: "posts", id: "d1" },
     user: ANNA,
   });
 }

@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Field, Payload, PayloadRequest } from "payload";
@@ -21,7 +22,7 @@ const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const sourceDoc = { id: "1", title: "Hello" };
 const schemaMap = new Map([[COLLECTION, schema]]) as CollectionSchemaMap;
 const hashesOf = fingerprintsOf(schemaMap);
-const recordedFields = hashesOf(COLLECTION, sourceDoc);
+const recordedFields = hashesOf({ kind: "collection", collection: COLLECTION, id: "1" }, sourceDoc);
 const recordedFingerprint = recordedFields;
 
 function makeRecord(overrides: Partial<ProvenanceReceipt> = {}): ProvenanceReceipt {
@@ -187,7 +188,10 @@ describe("DismissStalenessHandler", () => {
   it("dismiss re-bases the receipt on the current original as it stands", async () => {
     const rebaseSource = vi.fn().mockResolvedValue(undefined);
     const drifted = makeRecord({
-      sourceFingerprint: hashesOf(COLLECTION, { title: "Gone" }),
+      sourceFingerprint: hashesOf(
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        { title: "Gone" }
+      ),
     });
     const store = makeStore({
       find: vi.fn().mockResolvedValue(drifted),
@@ -196,7 +200,10 @@ describe("DismissStalenessHandler", () => {
     const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
     expect(res.status).toBe(200);
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
       { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });
@@ -212,7 +219,10 @@ describe("DismissStalenessHandler", () => {
     expect(payload.findByID).toHaveBeenCalledOnce();
     expect(payload.findByID).toHaveBeenCalledWith(expect.objectContaining({ locale: "en" }));
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
       { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });
@@ -227,7 +237,10 @@ describe("DismissStalenessHandler", () => {
     expect(res.status).toBe(200);
     expect(payload.findByID).not.toHaveBeenCalledWith(expect.objectContaining({ locale: "xx" }));
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
       { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });

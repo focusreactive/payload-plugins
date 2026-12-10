@@ -55,8 +55,7 @@ const moduleReading = (stored: RecordedFingerprints | null) => {
 const run = (over: Partial<BeforeTranslation> = {}): BeforeTranslation => ({
   payload: {} as Payload,
   target: {
-    collection: COLLECTION,
-    documentId: "doc-1",
+    document: { kind: "collection", collection: COLLECTION, id: "doc-1" },
     sourceLocale: "en",
     targetLocale: "de",
   },

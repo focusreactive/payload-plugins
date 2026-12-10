@@ -53,7 +53,7 @@ describe("enqueue asks about every document it was named", () => {
 
   const queuedIds = () =>
     ((runner.enqueue as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] ?? []).map(
-      (task: { collectionId: string }) => task.collectionId
+      (task: { document: { id: string } }) => task.document.id
     );
 
   beforeEach(() => {

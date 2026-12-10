@@ -5,8 +5,7 @@ import type { AfterSave, BeforeTranslation, RunLogger } from "../../TranslationR
 const NOT_READ_BY_THE_CHAIN = {} as Payload;
 
 const TARGET = {
-  collection: "pages",
-  documentId: "doc-1",
+  document: { kind: "collection", collection: "pages", id: "doc-1" },
   sourceLocale: "en",
   targetLocale: "de",
 } as const;

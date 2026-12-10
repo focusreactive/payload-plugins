@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type Payload, type PayloadRequest, type CollectionSlug } from "payload";
 
@@ -136,10 +137,9 @@ describe("RunTranslationHandler", () => {
 
       await handler.handle(req);
 
-      expect(runs.findByDocument).toHaveBeenCalledWith({
-        collectionSlug: "posts",
-        collectionId: "42",
-      });
+      expect(runs.findByDocument).toHaveBeenCalledWith(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "42" })
+      );
       expect(mockTaskRunner.run).toHaveBeenCalledWith("task-456");
     });
 

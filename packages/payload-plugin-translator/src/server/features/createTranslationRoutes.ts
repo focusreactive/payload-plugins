@@ -24,7 +24,7 @@ export type TranslationRoutesDeps = Pick<
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
   collectionConfig: {
-    availableCollections: Set<CollectionSlug>;
+    availableCollections: ReadonlySet<string>;
   };
   checks: {
     mayPublish(req: PayloadRequest): Promise<boolean>;

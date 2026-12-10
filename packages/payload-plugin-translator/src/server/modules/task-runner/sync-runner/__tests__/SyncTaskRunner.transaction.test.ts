@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
+import type { Payload } from "payload";
 
 import { SyncTaskRunner } from "../SyncTaskRunner.js";
 import { aWork } from "../../__tests__/fixtures/aWork.js";
 
-const task = aWork({ collectionId: "doc-1" });
+const task = aWork({ document: { kind: "collection", collection: "posts", id: "doc-1" } });
 
 function makeRunner() {
   const handler = vi.fn().mockResolvedValue(undefined);

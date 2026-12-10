@@ -42,7 +42,7 @@ export const theQueueTakesWhatTheAskProduced = async (): Promise<void> => {
  * method parameters bivariantly, so declaring the wider type is not a break for an implementer.
  */
 export const aRunnerFromBefore: Pick<TaskRunner, "enqueue" | "stop" | "run"> = {
-  enqueue: async (tasks: Array<{ collectionId: string }>) => {
+  enqueue: async (tasks: Array<{ sourceLng: string }>) => {
     void tasks;
     return [];
   },

@@ -150,7 +150,7 @@ describe("what the translation is told about the request", () => {
     expect(
       translateContent.mock.calls[0]?.[0],
       "a prompt scoped to a collection must apply however the editor started the translation"
-    ).toMatchObject({ document: { collection: "posts", id: "p1" } });
+    ).toMatchObject({ document: { kind: "collection", collection: "posts", id: "p1" } });
   });
 
   it("forbids dividing the request, because this route answers inside one HTTP call", async () => {

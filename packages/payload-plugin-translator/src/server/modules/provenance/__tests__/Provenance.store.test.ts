@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload } from "payload";
@@ -124,8 +125,7 @@ describe("PayloadProvenanceStore", () => {
     it("returns the record for the key", async () => {
       setFound([{ id: 7, ...row }]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
         targetLocale: "de",
       });
       expect(result).toEqual(record);
@@ -134,8 +134,7 @@ describe("PayloadProvenanceStore", () => {
     it("returns null when no record exists", async () => {
       setFound([]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "missing",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "missing" }),
         targetLocale: "de",
       });
       expect(result).toBeNull();
@@ -146,8 +145,7 @@ describe("PayloadProvenanceStore", () => {
       // string, so toRecord must convert it.
       setFound([{ id: 7, ...row, translatedAt: new Date("2026-07-02T00:00:00.000Z") }]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
         targetLocale: "de",
       });
       expect(result?.translatedAt).toBe("2026-07-02T00:00:00.000Z");
@@ -159,8 +157,7 @@ describe("PayloadProvenanceStore", () => {
     ])("reads %s as a receipt claiming nothing, without throwing", async (_label, stored) => {
       setFound([{ id: 7, ...row, sourceFingerprint: stored }]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
         targetLocale: "de",
       });
       expect(result?.translatedAt, "the row is still read").toBe("2026-07-02T00:00:00.000Z");
@@ -169,7 +166,10 @@ describe("PayloadProvenanceStore", () => {
   });
 
   describe("rebaseSource", () => {
-    const key = { collectionSlug: "posts", documentId: "doc-1", targetLocale: "de" };
+    const key = {
+      document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
+      targetLocale: "de",
+    };
     const accepted = { sourceLocale: "de", sourceFingerprint: ACCEPTED_HASHES };
 
     it("writes the source locale and its fingerprint and nothing else", async () => {
@@ -216,7 +216,9 @@ describe("PayloadProvenanceStore", () => {
 
   describe("deleteByDocument", () => {
     it("deletes every record for the document", async () => {
-      await store.deleteByDocument("posts", "doc-1");
+      await store.deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
       expect(payload.delete).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: SLUG,
@@ -230,7 +232,9 @@ describe("PayloadProvenanceStore", () => {
     it("does not thread `req`, so cleanup runs in its own transaction (best-effort contract)", async () => {
       // The delete-cleanup guarantee (never roll back the user's delete) relies on this: joining the
       // primary delete's transaction would let a failed sidecar delete poison it. Lock it in.
-      await store.deleteByDocument("posts", "doc-1");
+      await store.deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
       expect(payload.delete).not.toHaveBeenCalledWith(
         expect.objectContaining({ req: expect.anything() })
       );
@@ -240,7 +244,9 @@ describe("PayloadProvenanceStore", () => {
   describe("findByDocument", () => {
     it("queries every locale for the document (no targetLocale in the where)", async () => {
       setFound([]);
-      await store.findByDocument("posts", "doc-1");
+      await store.findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
       expect(payload.find).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: SLUG,
@@ -262,7 +268,9 @@ describe("PayloadProvenanceStore", () => {
           translatedAt: new Date("2026-07-02T00:00:00.000Z"),
         },
       ]);
-      const result = await store.findByDocument("posts", "doc-1");
+      const result = await store.findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
       expect(result).toEqual([
         record,
         {
@@ -273,9 +281,28 @@ describe("PayloadProvenanceStore", () => {
       ]);
     });
 
+    it("asks about a global by the key it is stored under", async () => {
+      setFound([]);
+      await store.findByDocument(storedKeyOf({ kind: "global", global: "header" }));
+      expect(payload.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            and: [
+              { collectionSlug: { equals: "global:header" } },
+              { documentId: { equals: "global" } },
+            ],
+          },
+        })
+      );
+    });
+
     it("returns an empty array when the document has no records", async () => {
       setFound([]);
-      expect(await store.findByDocument("posts", "missing")).toEqual([]);
+      expect(
+        await store.findByDocument(
+          storedKeyOf({ kind: "collection", collection: "posts", id: "missing" })
+        )
+      ).toEqual([]);
     });
   });
 

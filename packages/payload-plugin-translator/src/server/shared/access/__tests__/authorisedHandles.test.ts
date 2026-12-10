@@ -22,8 +22,7 @@ const granting = (manageJobs: boolean) => vi.fn().mockResolvedValue(manageJobs);
 const run = (startedBy: RunAssignment["startedBy"]): RunAssignment => {
   return {
     handle: "h1" as RunAssignment["handle"],
-    collectionSlug: "posts" as RunAssignment["collectionSlug"],
-    collectionId: "p1",
+    document: { kind: "collection", collection: "posts", id: "p1" },
     startedBy,
   };
 };

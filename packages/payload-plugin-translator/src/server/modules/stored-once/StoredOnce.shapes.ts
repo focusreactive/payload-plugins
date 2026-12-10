@@ -3,6 +3,7 @@ import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/
 export type SanitizedPayload = {
   config: {
     collections: readonly { slug: string; fields: FieldLike[] }[];
+    globals?: readonly { slug: string; fields: FieldLike[] }[];
     blocks?: readonly BlockLike[];
   };
   logger: {

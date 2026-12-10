@@ -34,8 +34,7 @@ describe("what a run translates", () => {
 
   const input = (overrides: Partial<TranslateDocumentInput> = {}): TranslateDocumentInput => ({
     lists: DEFAULT_LIST_POLICY,
-    collection: "posts" as CollectionSlug,
-    collectionId: "doc-1",
+    document: { kind: "collection", collection: "posts", id: "doc-1" },
     sourceLng: "en",
     targetLng: "de",
     publishOnTranslation: false,

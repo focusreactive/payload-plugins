@@ -1,5 +1,6 @@
 import type { Payload } from "payload";
 
+import { documentKeyText } from "../../../../core/domain/document-address/index.js";
 import type { TaskRunner } from "../TaskRunner.interface.js";
 import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
 import type { EnqueueAssignment } from "../types.js";
@@ -26,7 +27,7 @@ export class SyncTaskRunner implements TaskRunner {
     const served = new Set<string>();
 
     for (const input of inputs) {
-      const key = `${input.collectionSlug}:${input.collectionId}:${input.targetLng}`;
+      const key = `${documentKeyText(input.document)}:${input.targetLng}`;
       if (served.has(key)) continue;
       served.add(key);
 

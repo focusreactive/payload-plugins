@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import { createTranslationProvider } from "../AskModel.provider.js";
 import {
   KeySetMismatchError,
@@ -18,7 +19,7 @@ describe("createTranslationProvider", () => {
 
   it("tells a systemPrompt builder which document the request is for", async () => {
     const { askModel } = recordingAsk(plainReply({ 0: "Startseite" }));
-    let seenDocument: { collection: string; id: string } | undefined;
+    let seenDocument: DocumentAddress | undefined;
 
     await createTranslationProvider({
       askModel,
@@ -26,9 +27,12 @@ describe("createTranslationProvider", () => {
         seenDocument = document;
         return defaultPrompt;
       },
-    }).translate(texts({ 0: "Home" }), aRequest({ document: { collection: "machines", id: "7" } }));
+    }).translate(
+      texts({ 0: "Home" }),
+      aRequest({ document: { kind: "collection", collection: "machines", id: "7" } })
+    );
 
-    expect(seenDocument).toEqual({ collection: "machines", id: "7" });
+    expect(seenDocument).toEqual({ kind: "collection", collection: "machines", id: "7" });
   });
 
   it("awaits a builder that reads something before it answers", async () => {

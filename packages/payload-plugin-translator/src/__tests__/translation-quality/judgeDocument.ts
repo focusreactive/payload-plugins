@@ -29,7 +29,11 @@ const translate = (document: CorpusDocument, targetLng: string, askModel: AskMod
     sourceData: document.data,
     sourceLng: "en",
     targetLng,
-    document: { collection: "translation-quality", id: String(document.number) },
+    document: {
+      kind: "collection",
+      collection: "translation-quality",
+      id: String(document.number),
+    },
     translationProvider: createTranslationProvider({ askModel }),
     selection: everySelectableAddress(document.data, CORPUS_SCHEMA),
     ...translationLanguages(),

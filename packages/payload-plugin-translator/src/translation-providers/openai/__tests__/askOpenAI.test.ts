@@ -56,7 +56,7 @@ function emptyChoicesClient(): OpenAIClientShape {
   return { chat: { completions: { create: async () => ({ choices: [] }) } } };
 }
 
-const DEFAULT_DOCUMENT = { collection: "docs", id: "1" };
+const DEFAULT_DOCUMENT = { kind: "collection", collection: "docs", id: "1" } as const;
 
 function aRequest(over: Partial<TranslationRequest> = {}): TranslationRequest {
   return {

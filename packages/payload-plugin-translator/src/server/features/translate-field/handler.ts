@@ -5,6 +5,7 @@ import { translateContent } from "../../../core/translation-pipeline/index.js";
 import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
 import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index.js";
 import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
+import type { CollectionAddress } from "../../../core/domain/document-address/index.js";
 
 import type { FieldTranslationResult } from "../../../types/wire/field-translation.js";
 import {
@@ -23,12 +24,15 @@ import { mayInitiate } from "../../shared/access/permission.js";
 
 async function sourcePathOf(
   req: PayloadRequest,
-  query: FieldTranslationInput & { fields: FieldLike[]; source: Record<string, unknown> }
+  query: FieldTranslationInput & {
+    document: CollectionAddress;
+    fields: FieldLike[];
+    source: Record<string, unknown>;
+  }
 ) {
   const target = await fetchDocumentLocale({
     payload: req.payload,
-    collection: query.collection_slug,
-    id: query.doc_id,
+    document: query.document,
     locale: query.target_lng,
     user: req.user,
   });
@@ -56,6 +60,11 @@ export class TranslateFieldHandler {
 
     const input = parsed.data;
     const { collection_slug, field_path, target_lng, doc_id } = input;
+    const document: CollectionAddress = {
+      kind: "collection",
+      collection: collection_slug,
+      id: doc_id,
+    };
 
     const setting = settingFor(input, this.config.schemaMap, req.payload?.config?.localization);
     if ("refusal" in setting) return ServerResponse.badRequest(setting.refusal);
@@ -63,16 +72,14 @@ export class TranslateFieldHandler {
 
     const mayTranslate = await mayInitiate({
       payload: req.payload,
-      collection: collection_slug,
-      id: doc_id,
+      document,
       user: req.user,
     });
     if (!mayTranslate) return ServerResponse.forbidden();
 
     const sourceDoc = await fetchDocumentLocale({
       payload: req.payload,
-      collection: collection_slug,
-      id: doc_id,
+      document,
       locale: original,
       user: req.user,
     });
@@ -80,7 +87,7 @@ export class TranslateFieldHandler {
     if (!sourceDoc) return ServerResponse.notFound();
     const source = sourceDoc as Record<string, unknown>;
 
-    const located = await sourcePathOf(req, { ...input, fields, source });
+    const located = await sourcePathOf(req, { ...input, document, fields, source });
     if (located.kind === "unpaired") {
       return ServerResponse.success(noop("warning", "unpaired-row", UNPAIRED[located.because]));
     }
@@ -115,7 +122,7 @@ export class TranslateFieldHandler {
       selection: content.map((field) => field.address),
       sourceLng: original,
       targetLng: target_lng,
-      document: { collection: collection_slug, id: doc_id },
+      document,
       translationProvider: this.config.translationProvider,
       lists: DEFAULT_LIST_POLICY,
       ...walk,
@@ -128,11 +135,7 @@ export class TranslateFieldHandler {
       );
     }
 
-    reportRunOutcome(
-      req.payload.logger,
-      { collection: collection_slug, documentId: doc_id, targetLocale: target_lng },
-      translated
-    );
+    reportRunOutcome(req.payload.logger, { document, targetLocale: target_lng }, translated);
 
     const result: FieldTranslationResult = {
       status: "translated",

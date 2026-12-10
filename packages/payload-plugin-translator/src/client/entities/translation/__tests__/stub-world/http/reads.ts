@@ -3,7 +3,7 @@ import type { PayloadRequest } from "payload";
 import { ServerResponse } from "../../../../../../server/shared/index.js";
 import { fetchDocumentLocale } from "../../../../../../server/shared/payload/documentLocale.js";
 import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
-import { GetDocumentStatusInputSchema } from "../../../../../../server/features/get-document-status/model.js";
+import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index.js";
 import { GetCollectionStatusInputSchema } from "../../../../../../server/features/get-collection-status/model.js";
 import type { CollectionStatus } from "../../../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../../../types/wire/DocumentTranslationState.js";
@@ -28,8 +28,7 @@ async function heldIds(
     ids.map((id) =>
       fetchDocumentLocale({
         payload: req.payload,
-        collection,
-        id,
+        document: { kind: "collection", collection, id },
         locale: source,
         user: req.user,
       })
@@ -40,10 +39,10 @@ async function heldIds(
 
 export function readDocumentState({ world, managed }: StubDeps): RouteHandler {
   return async (req) => {
-    const parsed = GetDocumentStatusInputSchema.safeParse(req.routeParams);
+    const parsed = CollectionAddressSchema.safeParse(req.routeParams);
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_slug, collection_id } = parsed.data;
+    const { collection: collection_slug, id: collection_id } = parsed.data;
     if (!managed.has(collection_slug)) return ServerResponse.badRequest(NOT_MANAGED);
     const locales = localesOf(req);
     if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);

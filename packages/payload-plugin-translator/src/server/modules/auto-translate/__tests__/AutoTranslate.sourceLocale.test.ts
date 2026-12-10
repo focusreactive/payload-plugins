@@ -44,7 +44,7 @@ const build = (
     fingerprintsOf(new Map()),
     unusedTaskRunnerFactory,
     () => storeDouble() as unknown as RunRecordStore
-  ).configure(new Set(managed))(config);
+  ).configure({ collections: new Set(managed), globals: new Set<string>() })(config);
 };
 
 const thrownBy = (run: () => unknown): unknown => {

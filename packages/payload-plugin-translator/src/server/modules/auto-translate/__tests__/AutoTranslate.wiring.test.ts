@@ -27,7 +27,7 @@ const buildConfig = (locales: string[] | false, targets: string[]) => {
     (() => ({})) as unknown as TaskRunnerFactory,
     () => storeDouble()
   );
-  autoTranslate.configure(new Set(["posts"]))(config);
+  autoTranslate.configure({ collections: new Set(["posts"]), globals: new Set<string>() })(config);
 
   const written = (config.collections?.[0] as { custom?: Record<string, { targets: string[] }> })
     ?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY];

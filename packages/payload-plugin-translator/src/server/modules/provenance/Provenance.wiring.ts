@@ -54,8 +54,7 @@ export const documentStalenessIo = (
   readSource: ({ collection, id, locale, user }: Parameters<SourceDocumentReader>[0]) =>
     fetchDocumentLocale({
       payload,
-      collection,
-      id,
+      document: { kind: "collection", collection, id },
       locale,
       user,
       scope: OUTSIDE_THE_CALLERS_TRANSACTION,
@@ -120,7 +119,7 @@ export function configureProvenance(
   };
 
   const cleanUpOnDelete =
-    (managedSlugs: Set<string>): ConfigModifier =>
+    (managedSlugs: ReadonlySet<string>): ConfigModifier =>
     (config) => {
       injectProvenanceCleanup(config, managedSlugs, storeFactory, slug);
       return config;

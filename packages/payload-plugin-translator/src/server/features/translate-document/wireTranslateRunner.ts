@@ -3,6 +3,7 @@ import type { TranslationLifecycleCallbacks } from "../../modules/lifecycle/inde
 import {
   filtersFromStore,
   listsFromStore,
+  addressOfRun,
   RunRecordMissing,
   type RunRecord,
   type RunRecordStoreFactory,
@@ -28,8 +29,7 @@ type WireTranslateRunnerParams = {
 
 const whatToTranslate = (row: RunRecord, previousAttempts: number): TranslateDocumentInput => {
   return {
-    collection: row.collectionSlug,
-    collectionId: row.collectionId,
+    document: addressOfRun(row),
     sourceLng: row.sourceLng,
     targetLng: row.targetLng,
     filters: filtersFromStore(row.filters),
