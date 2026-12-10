@@ -20,7 +20,6 @@ const stateOf = (rows: Rows, inWindow: Rows = rows) =>
     newestRun: reportedRuns(rows),
     runsInWindow: reportedRuns(inWindow),
     configuredLocales: LOCALES,
-    mayAct: true,
   });
 
 const delivered = {
@@ -48,7 +47,6 @@ describe("the document's run", () => {
       status: "running",
       locales: ["de", "fr"],
       undelivered: ["fr"],
-      mayAct: true,
     });
   });
 
@@ -60,7 +58,6 @@ describe("the document's run", () => {
       locales: ["de", "es"],
       queuedAt: QUEUED_AT,
       undelivered: ["de", "es"],
-      mayAct: true,
     });
   });
 
@@ -76,7 +73,6 @@ describe("the document's run", () => {
       locales: ["de", "fr", "es"],
       queuedAt: QUEUED_AT,
       undelivered: ["fr", "es"],
-      mayAct: true,
       current: "fr",
     });
   });
@@ -99,7 +95,6 @@ describe("the document's run", () => {
       locales: ["de", "fr", "es"],
       queuedAt: QUEUED_AT,
       undelivered: ["de", "fr", "es"],
-      mayAct: true,
       failedLocale: "fr",
       message: "early",
     });

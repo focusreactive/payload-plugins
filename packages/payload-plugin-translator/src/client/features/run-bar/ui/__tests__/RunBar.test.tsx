@@ -10,19 +10,23 @@ afterEach(cleanup);
 
 const REFUSAL = "The server did not run this translation: your rights changed.";
 
-const live = (kind: "queued" | "translating", mayAct: boolean): BarState => {
-  const run = { locales: ["de"], undelivered: ["de"], queuedAt: AT, mayAct };
+type May = { run: boolean; cancel: boolean };
+const BOTH: May = { run: true, cancel: true };
+const NEITHER: May = { run: false, cancel: false };
+
+const live = (kind: "queued" | "translating", may: May): BarState => {
+  const run = { locales: ["de"], undelivered: ["de"], queuedAt: AT, may };
   if (kind === "queued") return { kind, ...run };
   return { kind, ...run, current: "de", position: 1 };
 };
-const failed = (mayAct: boolean): BarState => {
+const failed = (may: May): BarState => {
   return {
     kind: "failed",
     failedLocale: "de",
     message: "no",
     retry: ["de"],
     queuedAt: AT,
-    mayAct,
+    may,
     idle: { kind: "nothing-ticked" },
   };
 };
@@ -58,12 +62,12 @@ const buttons = () => ({
   retry: screen.queryByRole("button", { name: /retry/iu }),
 });
 
-describe("the bar draws Run now, Retry and Cancel only where the user may act", () => {
+describe("the bar draws Run now and Retry where the user may run, Cancel where they may cancel", () => {
   it.each<[string, BarState, ("runNow" | "cancel" | "retry")[]]>([
-    ["queued", live("queued", true), ["runNow", "cancel"]],
-    ["translating", live("translating", true), ["cancel"]],
-    ["failed", failed(true), ["retry"]],
-  ])("draws the controls of a %s run the user may act on", (_name, state, drawn) => {
+    ["queued", live("queued", BOTH), ["runNow", "cancel"]],
+    ["translating", live("translating", BOTH), ["cancel"]],
+    ["failed", failed(BOTH), ["retry"]],
+  ])("draws the controls of a %s run the user may run and cancel", (_name, state, drawn) => {
     draw({ state });
 
     const found = buttons();
@@ -71,19 +75,56 @@ describe("the bar draws Run now, Retry and Cancel only where the user may act", 
   });
 
   it.each<[string, BarState]>([
-    ["queued", live("queued", false)],
-    ["translating", live("translating", false)],
-    ["failed", failed(false)],
-  ])("draws none of them on a %s run the user may not act on", (_name, state) => {
+    ["queued", live("queued", NEITHER)],
+    ["translating", live("translating", NEITHER)],
+    ["failed", failed(NEITHER)],
+  ])("draws none of them on a %s run the user may neither run nor cancel", (_name, state) => {
     draw({ state });
 
     expect(buttons()).toStrictEqual({ runNow: null, cancel: null, retry: null });
+  });
+
+  it.each<[string, BarState, { runNow: boolean; cancel: boolean; retry: boolean }]>([
+    [
+      "queued, cancel only",
+      live("queued", { run: false, cancel: true }),
+      { runNow: false, cancel: true, retry: false },
+    ],
+    [
+      "queued, run only",
+      live("queued", { run: true, cancel: false }),
+      { runNow: true, cancel: false, retry: false },
+    ],
+    [
+      "translating, cancel only",
+      live("translating", { run: false, cancel: true }),
+      { runNow: false, cancel: true, retry: false },
+    ],
+    [
+      "failed, run only",
+      failed({ run: true, cancel: false }),
+      { runNow: false, cancel: false, retry: true },
+    ],
+    [
+      "failed, cancel only",
+      failed({ run: false, cancel: true }),
+      { runNow: false, cancel: false, retry: false },
+    ],
+  ])("reads each key on its own: %s", (_name, state, expected) => {
+    draw({ state });
+
+    const found = buttons();
+    expect({
+      runNow: found.runNow !== null,
+      cancel: found.cancel !== null,
+      retry: found.retry !== null,
+    }).toStrictEqual(expected);
   });
 });
 
 describe("a refusal is its own line", () => {
   it("comes first, as an alert, above the state's line", () => {
-    draw({ state: live("queued", true), error: REFUSAL });
+    draw({ state: live("queued", BOTH), error: REFUSAL });
 
     const [refusal, status] = [screen.getByRole("alert"), screen.getByRole("status")];
     expect(refusal.textContent).toBe(REFUSAL);
@@ -111,10 +152,10 @@ describe("a refusal is its own line", () => {
   });
 
   it("takes focus from the pressed button when that button goes", () => {
-    const { redraw } = draw({ state: live("queued", true) });
+    const { redraw } = draw({ state: live("queued", BOTH) });
     screen.getByRole("button", { name: /cancel/iu }).focus();
 
-    redraw({ state: live("queued", false), error: REFUSAL });
+    redraw({ state: live("queued", NEITHER), error: REFUSAL });
 
     expect(document.activeElement).toBe(screen.getByRole("alert"));
   });

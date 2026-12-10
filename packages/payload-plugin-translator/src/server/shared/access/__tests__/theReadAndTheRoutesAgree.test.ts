@@ -7,6 +7,7 @@ import type { DocumentTranslationState } from "../../../../types/wire/DocumentTr
 import { createTranslationRoutes } from "../../../features/createTranslationRoutes.js";
 import {
   QUEUED_RUN_BY,
+  cancelRequestFor,
   readRequestFor,
   runsStoreOf,
 } from "../../../features/get-document-state/__tests__/documentReadDoubles.js";
@@ -58,7 +59,14 @@ const endpointAt = (endpoints: Endpoint[], method: string, pathStart: string): E
   return found;
 };
 
-describe("the document read and the run route answer the same about a run", () => {
+const cancelRefused = async (answer: Response): Promise<boolean> => {
+  if (answer.status === 403) return true;
+  if (answer.status === 204) return false;
+  const { data } = (await answer.json()) as { data: { refused: string[] } };
+  return data.refused.length > 0;
+};
+
+describe("the document read and the routes answer the same about a live run", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -73,9 +81,13 @@ describe("the document read and the run route answer the same about a run", () =
       readRequestFor(SIGNED_IN)
     );
     const run = await endpointAt(endpoints, "post", "/run/").handler(readRequestFor(SIGNED_IN));
+    const cancel = await endpointAt(endpoints, "delete", "/cancel").handler(
+      cancelRequestFor(SIGNED_IN)
+    );
     const state = ((await read.json()) as { data: DocumentTranslationState }).data;
 
-    expect(state.run?.mayAct).toBe(theCase.mayAct);
-    expect(run.status !== 403).toBe(theCase.mayAct);
+    expect(state.run?.may).toEqual(theCase.may);
+    expect(run.status !== 403).toBe(theCase.may.run);
+    expect(await cancelRefused(cancel)).toBe(!theCase.may.cancel);
   });
 });

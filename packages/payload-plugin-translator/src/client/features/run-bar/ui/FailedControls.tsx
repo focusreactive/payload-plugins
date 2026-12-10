@@ -38,7 +38,7 @@ export function FailedControls({
   return (
     <>
       <BarLine text={failedLine(state, labelOf)} tone="alert" />
-      {abilities.runNow && state.mayAct && (
+      {abilities.runNow && state.may.run && (
         <RunButton
           command="retry"
           pending={commands.pending}

@@ -21,7 +21,7 @@ export function LiveControls({ state, commands, labelOf, now }: LiveControlsProp
   return (
     <>
       <BarLine text={liveLine(state, labelOf, now)} tone="status" aside={<RunRules />} />
-      {state.kind === "queued" && abilities.runNow && state.mayAct && (
+      {state.kind === "queued" && abilities.runNow && state.may.run && (
         <RunButton
           command="run-now"
           pending={commands.pending}
@@ -30,7 +30,7 @@ export function LiveControls({ state, commands, labelOf, now }: LiveControlsProp
           onPress={commands.runNow}
         />
       )}
-      {abilities.cancel && state.mayAct && (
+      {abilities.cancel && state.may.cancel && (
         <RunButton
           command="cancel"
           pending={commands.pending}

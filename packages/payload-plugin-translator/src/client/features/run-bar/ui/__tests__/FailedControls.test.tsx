@@ -10,14 +10,14 @@ afterEach(cleanup);
 
 type Failed = Extract<BarState, { kind: "failed" }>;
 
-const failed = (mayAct: boolean): Failed => {
+const failed = (may: Failed["may"]): Failed => {
   return {
     kind: "failed",
     failedLocale: "de",
     message: "Quota exceeded",
     retry: ["de"],
     queuedAt: AT,
-    mayAct,
+    may,
     idle: { kind: "ready", locales: ["fr"], fields: 3 },
   };
 };
@@ -44,15 +44,21 @@ const drawn = (state: Failed) => {
 };
 
 describe("the controls of a failed run", () => {
-  it("draws Retry on a run the user may act on", () => {
-    expect(drawn(failed(true)).retry).not.toBeNull();
-  });
+  it.each([true, false])(
+    "draws Retry on a run the user may run, whatever cancel says: %s",
+    (cancel) => {
+      expect(drawn(failed({ run: true, cancel })).retry).not.toBeNull();
+    }
+  );
 
-  it("draws no Retry on a run the user may not act on, and still draws Start", () => {
-    const { retry, start } = drawn(failed(false));
+  it.each([true, false])(
+    "draws no Retry on a run the user may not run, and still draws Start (cancel %s)",
+    (cancel) => {
+      const { retry, start } = drawn(failed({ run: false, cancel }));
 
-    expect(retry).toBeNull();
-    expect(start.length).toBeGreaterThan(0);
-    expect(screen.getByRole("alert").textContent).toContain("DE");
-  });
+      expect(retry).toBeNull();
+      expect(start.length).toBeGreaterThan(0);
+      expect(screen.getByRole("alert").textContent).toContain("DE");
+    }
+  );
 });

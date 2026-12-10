@@ -115,15 +115,20 @@ function runStateFor(run: Run, locale: LocaleCode, message: string): RunState {
   return { status: "not-started", locales, queuedAt, failedLocale };
 }
 
-function mayActOn(run: Run, actor: Actor): boolean {
-  if (!actor.mayUpdate || run.requester === null) return false;
+function mayCancel(run: Run, actor: Actor): boolean {
+  if (!actor.mayUpdate) return false;
   return run.requester === actor.name || actor.manageJobs;
+}
+
+function mayRun(run: Run, actor: Actor): boolean {
+  return run.requester !== null && mayCancel(run, actor);
 }
 
 function documentRunFor(run: Run, actor: Actor, message: string): DocumentRunState {
   const { status, locales, queuedAt } = run;
   const [first] = locales;
-  const covers = { locales, queuedAt, undelivered: locales, mayAct: mayActOn(run, actor) };
+  const may = { run: mayRun(run, actor), cancel: isLive(run) && mayCancel(run, actor) };
+  const covers = { locales, queuedAt, undelivered: locales, may };
   if (status === "queued") return { status, ...covers };
   if (status === "running") return { status, ...covers, current: first };
   return { status, ...covers, failedLocale: first, message };
@@ -261,7 +266,7 @@ export class StubWorld {
     for (const document of documents) {
       for (const run of this.runsOf(keyOf(document))) {
         if (!isLive(run)) continue;
-        if (mayActOn(run, this.actor)) this.runs.delete(run.handle);
+        if (mayCancel(run, this.actor)) this.runs.delete(run.handle);
         else refused.push(document.id);
       }
     }
@@ -277,7 +282,7 @@ export class StubWorld {
   runNow(document: DocumentRef): RunNowOutcome {
     const run = this.runsOf(keyOf(document)).at(-1);
     if (!run) return "unknown";
-    if (run.requester === null || !mayActOn(run, this.actor)) return "refused";
+    if (!mayRun(run, this.actor)) return "refused";
     if (run.status === "running") return "already-running";
     run.status = "running";
     return "started";

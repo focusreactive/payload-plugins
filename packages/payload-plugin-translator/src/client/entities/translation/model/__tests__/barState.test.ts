@@ -17,14 +17,14 @@ const queuedRun: DocumentRunState = {
   locales: RUN,
   queuedAt: AT,
   undelivered: ["de", "it"],
-  mayAct: true,
+  may: { run: true, cancel: true },
 };
 const runningRun: DocumentRunState = {
   status: "running",
   locales: RUN,
   queuedAt: AT,
   undelivered: ["de", "it"],
-  mayAct: true,
+  may: { run: true, cancel: true },
   current: "de",
 };
 const failedRun: DocumentRunState = {
@@ -32,7 +32,7 @@ const failedRun: DocumentRunState = {
   locales: RUN,
   queuedAt: AT,
   undelivered: ["de", "it"],
-  mayAct: true,
+  may: { run: true, cancel: true },
   failedLocale: "de",
   message: "Quota exceeded",
 };
@@ -135,7 +135,7 @@ describe("a live run", () => {
       locales: ["fr", "de", "it"],
       undelivered: ["de", "it"],
       queuedAt: AT,
-      mayAct: true,
+      may: { run: true, cancel: true },
     });
   });
 
@@ -147,14 +147,15 @@ describe("a live run", () => {
       locales: ["fr", "de", "it"],
       undelivered: ["de", "it"],
       queuedAt: AT,
-      mayAct: true,
+      may: { run: true, cancel: true },
     });
   });
 
-  it.each([true, false])("carries whether the user may act on it: %s", (mayAct) => {
-    const run = { ...queuedRun, mayAct };
-
-    expect(barStateOf(inputOf(run))).toMatchObject({ kind: "queued", mayAct });
+  it.each([
+    { run: true, cancel: false },
+    { run: false, cancel: true },
+  ])("carries what the user may do with it: %o", (may) => {
+    expect(barStateOf(inputOf({ ...queuedRun, may }))).toMatchObject({ kind: "queued", may });
   });
 
   it("shows without the translate right", () => {
@@ -171,16 +172,16 @@ describe("a live run", () => {
 });
 
 describe("a failed run", () => {
-  it.each([true, false])(
-    "carries when it was queued and whether the user may act on it: %s",
-    (mayAct) => {
-      expect(barStateOf(inputOf({ ...failedRun, mayAct }))).toMatchObject({
-        kind: "failed",
-        queuedAt: AT,
-        mayAct,
-      });
-    }
-  );
+  it.each([
+    { run: true, cancel: false },
+    { run: false, cancel: true },
+  ])("carries when it was queued and what the user may do with it: %o", (may) => {
+    expect(barStateOf(inputOf({ ...failedRun, may }))).toMatchObject({
+      kind: "failed",
+      queuedAt: AT,
+      may,
+    });
+  });
 
   it("names the run's failed locale and message, and retries what the run did not deliver", () => {
     expect(barStateOf(inputOf(failedRun))).toEqual({
@@ -189,7 +190,7 @@ describe("a failed run", () => {
       message: "Quota exceeded",
       retry: ["de", "it"],
       queuedAt: AT,
-      mayAct: true,
+      may: { run: true, cancel: true },
       idle: { kind: "nothing-joinable" },
     });
   });
@@ -210,7 +211,7 @@ describe("a failed run", () => {
       message: "Quota exceeded",
       retry: ["de", "it"],
       queuedAt: AT,
-      mayAct: true,
+      may: { run: true, cancel: true },
     });
   });
 
@@ -238,7 +239,7 @@ describe("a failed run", () => {
       message: "Quota exceeded",
       retry: ["de", "it"],
       queuedAt: AT,
-      mayAct: true,
+      may: { run: true, cancel: true },
       idle,
     };
     expect(barStateOf({ ...inputOf(failedRun, plan), abilities: { translate } })).toEqual(expected);

@@ -28,7 +28,7 @@ const NOT_UPDATABLE = "You may not change this document, so nothing was queued."
 const NOTHING_QUEUED = "The server queued nothing for this document.";
 
 const live = (queuedAt: string, kind: "queued" | "translating" = "queued"): BarState => {
-  const run = { locales: ["de"], undelivered: ["de"], queuedAt, mayAct: true };
+  const run = { locales: ["de"], undelivered: ["de"], queuedAt, may: { run: true, cancel: true } };
   if (kind === "queued") return { kind, ...run };
   return { kind, ...run, current: "de", position: 1 };
 };
@@ -39,7 +39,7 @@ const failed = (queuedAt: string): BarState => {
     message: "no",
     retry: ["de"],
     queuedAt,
-    mayAct: true,
+    may: { run: true, cancel: true },
     idle: { kind: "nothing-ticked" },
   };
 };

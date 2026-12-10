@@ -147,6 +147,7 @@ All paths under `packages/payload-plugin-translator/src/`.
 ### Decisions (ADRs)
 
 #### D1. What `mayAct` means and where it is computed
+- **Superseded 2026-12-10 by the owner, after review:** the one boolean is replaced by `may: { run, cancel }`; `may.run` keeps this decision's rule (`authorisedToStart`), `may.cancel` takes the rule `/cancel` asks over the document's live runs, so a `manageJobs` holder sees Cancel on a run with no requester. The contract's owner decisions carry the reasons; the text below is the decision as first taken.
 - **Context:** the run route refuses a run with no requester before asking the rule (`run-translation/handler.ts:53`); cancel asks the bare rule (`cancel/handler.ts:92-96`). The owner decided on one `mayAct` boolean, computed by the route's rule, gating Run now, Retry and Cancel. A run has no requester only when it was queued by a save with no user (`recordThenNotify.ts:64`).
 - **Options considered:**
   - The bare rule (`authorisedHandles` alone). Draws Run now on a requester-less run for a `manageJobs` holder, which always answers 403; fails R2 and R5.

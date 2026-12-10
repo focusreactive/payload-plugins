@@ -399,7 +399,7 @@ describe("the document's run", () => {
       locales: ["fr"],
       queuedAt: LATER,
       undelivered: ["fr"],
-      mayAct: false,
+      may: { run: false, cancel: false },
       failedLocale: "fr",
       message: "the second run's failure",
     });

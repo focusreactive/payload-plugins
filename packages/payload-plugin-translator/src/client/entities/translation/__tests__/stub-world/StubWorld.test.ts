@@ -249,22 +249,45 @@ describe("what a document reports", () => {
 });
 
 const ANNA: Actor = { name: SIGNED_IN.id, manageJobs: false, mayUpdate: true };
-const mayActIn = (world: StubWorld): boolean | undefined =>
-  world.documentState(POST, LOCALES).run?.mayAct;
+const mayIn = (world: StubWorld) => world.documentState(POST, LOCALES).run?.may;
 
-describe("who may act on a run", () => {
-  it.each(RUN_CASES)("answers as the server's rule does for $name", (testCase) => {
-    const requester = testCase.requester === null ? null : testCase.requester.id;
-    const world = worldOf(
-      {
-        holdsRuns: true,
-        actor: { ...ANNA, manageJobs: testCase.manageJobs, mayUpdate: testCase.mayUpdateDocument },
-      },
-      { ...quiet, run: { status: "queued", locales: ["de"], requester } }
-    );
+const worldFor = (testCase: (typeof RUN_CASES)[number]) => {
+  const requester = testCase.requester === null ? null : testCase.requester.id;
+  const world = worldOf(
+    {
+      holdsRuns: true,
+      actor: { ...ANNA, manageJobs: testCase.manageJobs, mayUpdate: testCase.mayUpdateDocument },
+    },
+    { ...quiet, run: { status: "queued", locales: ["de"], requester } }
+  );
+  world.documentState(POST, LOCALES);
+  return world;
+};
 
-    expect(mayActIn(world)).toBe(testCase.mayAct);
+describe("what a user may do with a run", () => {
+  it.each(RUN_CASES)("reads $name as the server's rules do", (testCase) => {
+    expect(mayIn(worldFor(testCase))).toEqual(testCase.may);
   });
+
+  it.each(RUN_CASES)("refuses run now on $name as the run route does", (testCase) => {
+    expect(worldFor(testCase).runNow(POST) === "refused").toBe(!testCase.may.run);
+  });
+
+  it.each(RUN_CASES)("refuses a cancel of $name as the cancel route does", (testCase) => {
+    expect(worldFor(testCase).cancel([POST]).length > 0).toBe(!testCase.may.cancel);
+  });
+
+  it.each(["failed", "running"] as const)(
+    "may cancel only a live run, as the read says: %s",
+    (status) => {
+      const world = worldOf(
+        { holdsRuns: true, actor: { ...ANNA, manageJobs: true } },
+        { ...quiet, run: { status, locales: ["de"], requester: "bob" } }
+      );
+
+      expect(mayIn(world)).toEqual({ run: true, cancel: status === "running" });
+    }
+  );
 
   it("follows the acting user when the world switches users", () => {
     const world = worldOf(
@@ -274,7 +297,7 @@ describe("who may act on a run", () => {
 
     world.actAs({ ...ANNA, name: "bob" });
 
-    expect(mayActIn(world)).toBe(false);
+    expect(mayIn(world)).toEqual({ run: false, cancel: false });
   });
 });
 
