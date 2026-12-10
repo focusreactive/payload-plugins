@@ -97,7 +97,7 @@ export function Footer({
               className="flex flex-col gap-6"
               {...group.rowAttrs}
             >
-              <h5 className="text-overline text-subtle-foreground">{group.label}</h5>
+              <p className="text-overline text-subtle-foreground">{group.label}</p>
               <ul className="flex flex-col gap-3">
                 {group.links.map((link, linkIndex) => (
                   <li key={linkIndex} {...link.rowAttrs}>
