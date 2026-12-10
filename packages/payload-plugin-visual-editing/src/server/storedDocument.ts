@@ -48,7 +48,7 @@ export interface StoredDocument {
   drafts(): { autosave: boolean } | null;
   fields(): unknown[];
   schemaFields(): unknown[];
-  mayUpdate(req: PayloadRequest): Promise<boolean>;
+  mayUpdate(req: PayloadRequest, locale: string | undefined): Promise<boolean>;
   readAsTheEditor(read: DraftRead): Promise<unknown>;
   readAsStored(read: DraftRead): Promise<unknown>;
   anyLatestVersionHolds(
@@ -230,6 +230,13 @@ const readOptionsOf = ({
   ...(select && { select }),
 });
 
+const requestInEditLocale = (req: PayloadRequest, editLocale: string | undefined) => {
+  const { headers, method, url } = req;
+  const { localization } = req.payload.config;
+  const locale = localization ? (editLocale ?? localization.defaultLocale) : undefined;
+  return { ...req, headers, locale, method, query: { ...req.query, locale }, url };
+};
+
 export const storedDocumentOf = (payload: Payload, document: VeDocument): StoredDocument | null => {
   const kind = kindOf(payload, document);
   if (!kind) return null;
@@ -272,9 +279,10 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
         configured && ("labels" in configured ? configured.labels?.singular : configured.label);
       return textOfLabel(label, req) ?? document.collectionSlug;
     },
-    async mayUpdate(req) {
+    async mayUpdate(req, locale) {
       try {
-        return (await kind.mayUpdate(req)).update === true;
+        const { update } = await kind.mayUpdate(requestInEditLocale(req, locale));
+        return update === true || (isPlainObject(update) && update.permission === true);
       } catch {
         return false;
       }

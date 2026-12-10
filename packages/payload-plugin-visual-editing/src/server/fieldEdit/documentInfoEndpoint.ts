@@ -57,10 +57,11 @@ const readAsTheEditor = async (
 
 const opensInAdminBecause = async (
   req: SignedInRequest,
-  document: StoredDocument
+  document: StoredDocument,
+  locale: string | undefined
 ): Promise<VeOpensInAdminBecause | null> => {
   if (!document.drafts()) return "no-drafts";
-  return (await document.mayUpdate(req)) ? null : "read-only";
+  return (await document.mayUpdate(req, locale)) ? null : "read-only";
 };
 
 const infoOf = async (
@@ -74,7 +75,7 @@ const infoOf = async (
   const read = await readAsTheEditor(req, document, titleField, locale);
   if (!read) return null;
   const title = titleField ? read[titleField] : undefined;
-  const reason = await opensInAdminBecause(req, document);
+  const reason = await opensInAdminBecause(req, document, locale);
   return {
     ...veDocumentOf(asked),
     inline: reason ? "admin" : "inline",

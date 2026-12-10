@@ -80,7 +80,7 @@ const listMedia = async (
 export const mediaOptionsEndpoint = (imageDescriptionField: string) =>
   draftFieldEndpoint({
     answer: async ({ document, schema, shown }, request, req) => {
-      if (!(await document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
+      if (!(await document.mayUpdate(req, request.locale))) return DOCUMENT_NOT_UPDATABLE;
       const collection = shownUploadCollectionOf(shown, schema, request.key);
       if (collection === null) return FIELD_NOT_EDITABLE;
       return listMedia(req, collection, request, imageDescriptionField);

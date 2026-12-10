@@ -60,10 +60,22 @@ describe("a stored document", () => {
           labels: { plural: "Stories", singular: "Story" },
           versions: { drafts: { autosave: true } },
         },
+        {
+          slug: "notes",
+          access: { update: () => ({ headline: { equals: "Open" } }) },
+          fields: [{ name: "headline", type: "text", localized: true }],
+          versions: { drafts: true },
+        },
       ],
       globals: [
         {
           slug: "bulletin",
+          fields: [{ name: "headline", type: "text" }],
+          versions: { drafts: true },
+        },
+        {
+          slug: "announcement",
+          access: { update: () => ({ headline: { equals: "Open" } }) },
           fields: [{ name: "headline", type: "text" }],
           versions: { drafts: true },
         },
@@ -149,19 +161,65 @@ describe("a stored document", () => {
 
   describe("may be updated", () => {
     it("by a user the update access lets", async () => {
-      expect(await pageDocument().mayUpdate(await requestOf(editor))).toBe(true);
+      expect(await pageDocument().mayUpdate(await requestOf(editor), "en")).toBe(true);
     });
 
     it("by no user the update access refuses", async () => {
-      expect(await pageDocument().mayUpdate(await requestOf(reader))).toBe(false);
+      expect(await pageDocument().mayUpdate(await requestOf(reader), "en")).toBe(false);
     });
 
     it("by no user whose update access cannot be checked", async () => {
-      expect(await pageDocument().mayUpdate(await requestOf(writer))).toBe(false);
+      expect(await pageDocument().mayUpdate(await requestOf(writer), "en")).toBe(false);
+    });
+
+    it.each([
+      ["Open", true],
+      ["Closed", false],
+    ])("as a %s document its update query matches or not", async (headline, mayUpdate) => {
+      const note = await payload.create({ collection: "notes", data: { headline } });
+      const document = storedDocumentOf(payload, {
+        collectionSlug: "notes",
+        docId: String(note.id),
+        kind: "collection",
+      }) as StoredDocument;
+
+      expect(await document.mayUpdate(await requestOf(editor), "en")).toBe(mayUpdate);
     });
 
     it("as a global by a user its update access lets", async () => {
-      expect(await notice().mayUpdate(await requestOf(editor))).toBe(true);
+      expect(await notice().mayUpdate(await requestOf(editor), "en")).toBe(true);
+    });
+
+    it("checks a localized update query in the edit locale", async () => {
+      const { id } = await payload.create({
+        collection: "notes",
+        data: { headline: "Open" },
+        locale: "en",
+      });
+      await payload.update({ collection: "notes", id, data: { headline: "Closed" }, locale: "de" });
+      const document = storedDocumentOf(payload, {
+        collectionSlug: "notes",
+        docId: String(id),
+        kind: "collection",
+      }) as StoredDocument;
+      const req = await createLocalReq({ locale: "en", user: editor }, payload);
+
+      expect(await document.mayUpdate(req, "en")).toBe(true);
+      expect(await document.mayUpdate(req, "de")).toBe(false);
+      expect(req.locale).toBe("en");
+    });
+
+    it.each([
+      ["Open", true],
+      ["Closed", false],
+    ])("as a %s global its update query matches or not", async (headline, allowed) => {
+      await payload.updateGlobal({ slug: "announcement", data: { headline } });
+      const document = storedDocumentOf(payload, {
+        collectionSlug: "announcement",
+        kind: "global",
+      }) as StoredDocument;
+
+      expect(await document.mayUpdate(await requestOf(editor), "en")).toBe(allowed);
     });
   });
 

@@ -2140,6 +2140,7 @@ The plugin declares two capabilities, which the project grants in the `plugins["
 
 A capability is never enough on its own.
 Every read runs with `overrideAccess: false` and the user's own access, and every save also needs the user's update access to the document and the field, as in the admin.
+If a collection or global returns a query from its update access rule, the document must match that query in the edit's locale. Undo checks document update access for each translation it restores.
 A user of another auth collection, such as the customers of a shop, is refused by every endpoint, whatever the gates say.
 The plugin owns no collections, so it needs no collection entries of its own.
 

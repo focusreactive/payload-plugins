@@ -39,7 +39,7 @@ export const templatesFor = async (
 ): Promise<BlockTemplate[]> => {
   const provide = blockTemplatesOf(req.payload, ofThePlugin);
   const document = storedDocumentOf(req.payload, field);
-  if (!provide || !document || !(await document.mayUpdate(req))) return [];
+  if (!provide || !document || !(await document.mayUpdate(req, field.locale))) return [];
   const blockSlugs = blockSlugsAt(document.schemaFields(), field.path, referencedBlocksOf(req));
   if (blockSlugs.length === 0) return [];
   const provided: unknown = await provide({

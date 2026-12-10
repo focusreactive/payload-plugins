@@ -103,7 +103,7 @@ const MAX_EDIT_BYTES = 4 * 1024 * 1024;
 
 export const fieldEditEndpoint = draftFieldEndpoint({
   answer: async (field, edit, req) => {
-    if (!(await field.document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
+    if (!(await field.document.mayUpdate(req, edit.locale))) return DOCUMENT_NOT_UPDATABLE;
     const editedIn = await editedOf(field, edit, req);
     if (!editedIn) return FIELD_NOT_EDITABLE;
 
