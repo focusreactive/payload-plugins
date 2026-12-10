@@ -85,6 +85,8 @@ export interface Config {
     comments: Comment;
     'comment-reads': CommentRead;
     'ab-experiments': AbExperiment;
+    'workflow-instances': WorkflowInstance;
+    'workflow-events': WorkflowEvent;
     'audit-events': AuditEvent;
     'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-kv': PayloadKv;
@@ -117,6 +119,8 @@ export interface Config {
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
+    'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
+    'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
     'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -140,11 +144,14 @@ export interface Config {
   };
   locale: 'en' | 'es';
   widgets: {
+    'workflows-plugin': WorkflowsPluginWidget;
     collections: CollectionsWidget;
   };
   user: User | PayloadMcpApiKey;
   jobs: {
     tasks: {
+      workflowsPluginEffect: TaskWorkflowsPluginEffect;
+      workflowsPluginTick: TaskWorkflowsPluginTick;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -1983,6 +1990,116 @@ export interface AbExperiment {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances".
+ */
+export interface WorkflowInstance {
+  id: number;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage: string;
+  status: 'active' | 'completed' | 'aborted';
+  fields?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  activities?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  fired?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  visit: number;
+  visited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  nextSeq: number;
+  startedBy?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  schemaVersion: number;
+  definitionVersion?: string | null;
+  assignees?: string | null;
+  revision: number;
+  activeKey: string;
+  completedAt?: string | null;
+  publishedAt?: string | null;
+  approved?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events".
+ */
+export interface WorkflowEvent {
+  id: number;
+  run: number | WorkflowInstance;
+  seq: number;
+  type: string;
+  at: string;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage?: string | null;
+  actorId?: string | null;
+  via?: string | null;
+  cause?: string | null;
+  activity?: string | null;
+  action?: string | null;
+  transition?: string | null;
+  toStage?: string | null;
+  effect?: string | null;
+  status?: string | null;
+  detail?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
  * Read-only journal of who changed what and when.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2216,9 +2333,25 @@ export interface PayloadMcpApiKey {
      */
     uploadImage?: boolean | null;
     /**
-     * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
+     * List the editorial workflows configured in this CMS: their names, the collections they run on and their stages.
      */
-    seoGenerate?: boolean | null;
+    workflowsListDefinitions?: boolean | null;
+    /**
+     * List workflow runs. scope 'mine' returns runs waiting on the current user; 'all' returns every run. Filter by workflow name and status.
+     */
+    workflowsListInstances?: boolean | null;
+    /**
+     * Get the workflow runs on one document: current stage, activities, the actions you may fire (with reasons when you may not and the params they take), holding guards and history. Also lists workflows that can be started on it, and, when a workflow is required before publishing (`requiredToPublish`), whether the document may be published now (`publish.clear`, else `publish.reason`).
+     */
+    workflowsGetState?: boolean | null;
+    /**
+     * Start a workflow on a document. Fails if it is already running there. `fields` may only set the workflow's input fields (declared with `input: true`); any other field is refused with code invalid-patch.
+     */
+    workflowsStart?: boolean | null;
+    /**
+     * Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several. Pass `documentVersion` from workflows_get_state when it gave one: the action is then refused (code conflict) if the document changed since you read it.
+     */
+    workflowsFireAction?: boolean | null;
     /**
      * Runs the SEO analysis the editor panel shows on the saved or draft document: score, keyphrase, on-page, readability and inclusive checks with recommendations. Read the seo skill first.
      */
@@ -2315,42 +2448,6 @@ export interface PayloadMcpApiKey {
      * Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.
      */
     abSplitTraffic?: boolean | null;
-    /**
-     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
-     */
-    analyticsGetKpis?: boolean | null;
-    /**
-     * Lead actions (calls, emails, form submits) for a date range, by type and page.
-     */
-    analyticsGetLeadActions?: boolean | null;
-    /**
-     * The most common visitor paths through the site for a date range.
-     */
-    analyticsGetJourneys?: boolean | null;
-    /**
-     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
-     */
-    analyticsListSessions?: boolean | null;
-    /**
-     * Top pages, events, traffic sources, devices, countries or cities for a date range.
-     */
-    analyticsGetTop?: boolean | null;
-    /**
-     * One visitor session as a timeline of its pages and events.
-     */
-    analyticsGetSession?: boolean | null;
-    /**
-     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
-     */
-    analyticsGetAbKpis?: boolean | null;
-    /**
-     * Lists A/B experiments with their results for a date range.
-     */
-    analyticsListAbExperiments?: boolean | null;
-    /**
-     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
-     */
-    analyticsGetAbExperiment?: boolean | null;
     /**
      * Returns the admin link of a document and the link of its live preview, for a user signed in to the admin. Read the visual-editing skill first.
      */
@@ -2449,7 +2546,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'schedulePublish';
+        taskSlug: 'inline' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -2482,7 +2579,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2563,6 +2660,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'ab-experiments';
         value: number | AbExperiment;
+      } | null)
+    | ({
+        relationTo: 'workflow-instances';
+        value: number | WorkflowInstance;
+      } | null)
+    | ({
+        relationTo: 'workflow-events';
+        value: number | WorkflowEvent;
       } | null)
     | ({
         relationTo: 'payload-mcp-api-keys';
@@ -4080,6 +4185,58 @@ export interface AbExperimentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances_select".
+ */
+export interface WorkflowInstancesSelect<T extends boolean = true> {
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  status?: T;
+  fields?: T;
+  activities?: T;
+  fired?: T;
+  visit?: T;
+  visited?: T;
+  nextSeq?: T;
+  startedBy?: T;
+  schemaVersion?: T;
+  definitionVersion?: T;
+  assignees?: T;
+  revision?: T;
+  activeKey?: T;
+  completedAt?: T;
+  publishedAt?: T;
+  approved?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events_select".
+ */
+export interface WorkflowEventsSelect<T extends boolean = true> {
+  run?: T;
+  seq?: T;
+  type?: T;
+  at?: T;
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  actorId?: T;
+  via?: T;
+  cause?: T;
+  activity?: T;
+  action?: T;
+  transition?: T;
+  toStage?: T;
+  effect?: T;
+  status?: T;
+  detail?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-events_select".
  */
 export interface AuditEventsSelect<T extends boolean = true> {
@@ -4211,7 +4368,11 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         getGlobalDocument?: T;
         getField?: T;
         uploadImage?: T;
-        seoGenerate?: T;
+        workflowsListDefinitions?: T;
+        workflowsListInstances?: T;
+        workflowsGetState?: T;
+        workflowsStart?: T;
+        workflowsFireAction?: T;
         seoGetAnalysis?: T;
         seoGetKeyphrases?: T;
         seoSetKeyphrases?: T;
@@ -4236,15 +4397,6 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         abCreateVariant?: T;
         abGetTest?: T;
         abSplitTraffic?: T;
-        analyticsGetKpis?: T;
-        analyticsGetLeadActions?: T;
-        analyticsGetJourneys?: T;
-        analyticsListSessions?: T;
-        analyticsGetTop?: T;
-        analyticsGetSession?: T;
-        analyticsGetAbKpis?: T;
-        analyticsListAbExperiments?: T;
-        analyticsGetAbExperiment?: T;
         visualEditingGetPreviewUrl?: T;
         visualEditingEditField?: T;
         visualEditingGetRows?: T;
@@ -4507,6 +4659,16 @@ export interface _AbManifestSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflows-plugin_widget".
+ */
+export interface WorkflowsPluginWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -4514,6 +4676,29 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginEffect".
+ */
+export interface TaskWorkflowsPluginEffect {
+  input: {
+    instanceId: string;
+    effect: string;
+    activity: string;
+    action: string;
+    stage: string;
+    visit: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginTick".
+ */
+export interface TaskWorkflowsPluginTick {
+  input?: unknown;
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

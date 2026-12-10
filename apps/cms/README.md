@@ -9,6 +9,7 @@ Production-ready, open-source headless CMS built on [Payload CMS 3](https://payl
 - **Comments** — inline collaboration for content teams and developers, directly on the field.
 - **Multi-Language + AI Translation** — one-click AI translations on top of Payload's localization plugin.
 - **Scheduled Publishing on Serverless** — works on Vercel and other serverless platforms where Payload's native scheduling can't run.
+- **Editorial Review** - pages and posts go through Drafting, Review and Approved, with publishing on hold during review, for editors and AI agents alike.
 - **Locale-Scoped Semantic Search** — pgvector search that respects the visitor's active locale.
 - **SSO** — OIDC support for Auth0, Keycloak, Okta, and any OIDC-compliant identity provider.
 - **Modular Page Builder** — composable, localizable blocks with preset and A/B-experiment hooks.
@@ -99,6 +100,16 @@ Payload CMS natively supports scheduled publishing, but not for serverless platf
 - Package: [`@focus-reactive/payload-plugin-scheduling`](https://github.com/focusreactive/payload-plugins)
 - [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-scheduling)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-scheduling)
 
+### Workflows Plugin for Payload CMS
+
+Approval workflows defined in code.
+Pages and blog posts run the Editorial review workflow (`src/lib/plugins/workflows/editorialReview.ts`): the author submits, a site manager or admin takes the review, then approves or requests changes with a reason, and publishing is on hold while the review is open.
+Starting a review is optional, so a page without one publishes as before.
+Every step is recorded in a history, and AI agents take the same steps through MCP, except the final approval, which is reserved for a person.
+
+- Package: [`@focus-reactive/payload-plugin-workflows`](https://github.com/focusreactive/payload-plugins)
+- [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows)
+
 ### Roadmap
 
 Two more plugins we're actively working on — game changers, in our opinion:
@@ -188,6 +199,9 @@ The app does not boot when a collection, global, field rule or plugin capability
 - `user` (site manager) also manages header, footer, site settings, testimonials, redirects and bulk translation, but not users.
 - `author` creates, edits, publishes and deletes pages and global sections.
 - `editor` works on the blog: posts, categories, authors and media, and can preview, comment and translate.
+
+Every role sees and takes part in editorial reviews of the documents it may edit; only `admin` and `user` review, and an author never reviews their own work.
+Only `admin` and `user` stop a review.
 
 The first account, created on the create-first-user screen, is an admin; every other new account starts as `editor`.
 Only an admin can create accounts or change a role, and an admin cannot delete their own account.

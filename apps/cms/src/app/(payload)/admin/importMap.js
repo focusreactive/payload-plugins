@@ -38,6 +38,7 @@ import { default as default_5a9e6bfe3379b31c0258f532ec5399fb } from '@focus-reac
 import { PreserveAutosaveEdits as PreserveAutosaveEdits_39eb0920977e9164f764a165b8c797cc } from '../../../components/admin/PreserveAutosaveEdits'
 import { SeoButton as SeoButton_0275c4dc7702e5d88e7eb977a6a3d442 } from '@focus-reactive/payload-plugin-seo/components/SeoButton'
 import { default as default_587142b484744b5573788fdf4a68522a } from '@focus-reactive/payload-plugin-translator/client/widgets/translate-document/ui/TranslateDocument.server'
+import { WorkflowIndicator as WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8 } from '@focus-reactive/payload-plugin-workflows/client'
 import { PreviewPageBridge as PreviewPageBridge_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
 import { OpenFormAnnouncer as OpenFormAnnouncer_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
 import { FormFocusSync as FormFocusSync_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
@@ -54,12 +55,15 @@ import { RowLabelSocial as RowLabelSocial_7f4fa5fc68fb5a0a92393f6444a57fbd } fro
 import { BlockNameCell as BlockNameCell_cc45cff47f16a104c7146a801d6e52ae } from '../../../components/admin/BlockNameCell'
 import { PresetAdminComponentPreview as PresetAdminComponentPreview_f0a4a6f21f15d606fa328a5e35f17d11 } from '@focus-reactive/payload-plugin-presets/client'
 import { PresetAdminComponentCellWrapper as PresetAdminComponentCellWrapper_f0a4a6f21f15d606fa328a5e35f17d11 } from '@focus-reactive/payload-plugin-presets/client'
-import { ClaudeCodeMcpCommand as ClaudeCodeMcpCommand_cb6b983b3e2c93b0cc7563c80bb64354 } from '../../../components/admin/ClaudeCodeMcpCommand'
+import { RunCell as RunCell_63e386ba431515598c367cace1b00e26 } from '@focus-reactive/payload-plugin-workflows/rsc'
+import { SubjectCell as SubjectCell_c0254a23581be1e2c7ce6529fe39f8a8 } from '@focus-reactive/payload-plugin-workflows/client'
+import { WaitingOnCell as WaitingOnCell_c0254a23581be1e2c7ce6529fe39f8a8 } from '@focus-reactive/payload-plugin-workflows/client'
 import { AuditActionCell as AuditActionCell_ae17e35f4822061b0c53c889ebf392e3 } from '@focus-reactive/payload-plugin-audit-log/client'
 import { AuditActionField as AuditActionField_ae17e35f4822061b0c53c889ebf392e3 } from '@focus-reactive/payload-plugin-audit-log/client'
 import { AuditActorTypeCell as AuditActorTypeCell_ae17e35f4822061b0c53c889ebf392e3 } from '@focus-reactive/payload-plugin-audit-log/client'
 import { AuditActorTypeField as AuditActorTypeField_ae17e35f4822061b0c53c889ebf392e3 } from '@focus-reactive/payload-plugin-audit-log/client'
 import { AuditExportButton as AuditExportButton_ae17e35f4822061b0c53c889ebf392e3 } from '@focus-reactive/payload-plugin-audit-log/client'
+import { ClaudeCodeMcpCommand as ClaudeCodeMcpCommand_cb6b983b3e2c93b0cc7563c80bb64354 } from '../../../components/admin/ClaudeCodeMcpCommand'
 import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { default as default_dfe4008080d895d460898c3a6155e9ba } from '../../../components/admin/Icon'
 import { default as default_91a09b539d3c86b0aebf520e7564ce08 } from '../../../components/admin/Logo'
@@ -75,6 +79,7 @@ import { default as default_5668654bc04fc84f784cb30b290f6f3d } from '@focus-reac
 import { VisualEditingBridgeProvider as VisualEditingBridgeProvider_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
 import { ContentAgentProvider as ContentAgentProvider_ec75ba94fac4d8abef23c2f1b6d46b3b } from '@focus-reactive/payload-plugin-content-agent/client'
 import { default as default_7772b5ceb4db588e7e8d7d6ad669ce76 } from '@focus-reactive/payload-plugin-analytics/components/AnalyticsView'
+import { WorkflowsWidget as WorkflowsWidget_63e386ba431515598c367cace1b00e26 } from '@focus-reactive/payload-plugin-workflows/rsc'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { SectionVisibilityLabel as SectionVisibilityLabel_5f6b8b6dd39e89e57e0c331f9970bb73 } from '@/lib/fields/section/SectionVisibilityLabel'
 
@@ -120,6 +125,7 @@ export const importMap = {
   "/components/admin/PreserveAutosaveEdits#PreserveAutosaveEdits": PreserveAutosaveEdits_39eb0920977e9164f764a165b8c797cc,
   "@focus-reactive/payload-plugin-seo/components/SeoButton#SeoButton": SeoButton_0275c4dc7702e5d88e7eb977a6a3d442,
   "@focus-reactive/payload-plugin-translator/client/widgets/translate-document/ui/TranslateDocument.server#default": default_587142b484744b5573788fdf4a68522a,
+  "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator": WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8,
   "@focus-reactive/payload-plugin-visual-editing/admin#PreviewPageBridge": PreviewPageBridge_ec3bc0b0b5b9a6c0c60998da34f40f5d,
   "@focus-reactive/payload-plugin-visual-editing/admin#OpenFormAnnouncer": OpenFormAnnouncer_ec3bc0b0b5b9a6c0c60998da34f40f5d,
   "@focus-reactive/payload-plugin-visual-editing/admin#FormFocusSync": FormFocusSync_ec3bc0b0b5b9a6c0c60998da34f40f5d,
@@ -136,12 +142,15 @@ export const importMap = {
   "/components/admin/BlockNameCell#BlockNameCell": BlockNameCell_cc45cff47f16a104c7146a801d6e52ae,
   "@focus-reactive/payload-plugin-presets/client#PresetAdminComponentPreview": PresetAdminComponentPreview_f0a4a6f21f15d606fa328a5e35f17d11,
   "@focus-reactive/payload-plugin-presets/client#PresetAdminComponentCellWrapper": PresetAdminComponentCellWrapper_f0a4a6f21f15d606fa328a5e35f17d11,
-  "/components/admin/ClaudeCodeMcpCommand#ClaudeCodeMcpCommand": ClaudeCodeMcpCommand_cb6b983b3e2c93b0cc7563c80bb64354,
+  "@focus-reactive/payload-plugin-workflows/rsc#RunCell": RunCell_63e386ba431515598c367cace1b00e26,
+  "@focus-reactive/payload-plugin-workflows/client#SubjectCell": SubjectCell_c0254a23581be1e2c7ce6529fe39f8a8,
+  "@focus-reactive/payload-plugin-workflows/client#WaitingOnCell": WaitingOnCell_c0254a23581be1e2c7ce6529fe39f8a8,
   "@focus-reactive/payload-plugin-audit-log/client#AuditActionCell": AuditActionCell_ae17e35f4822061b0c53c889ebf392e3,
   "@focus-reactive/payload-plugin-audit-log/client#AuditActionField": AuditActionField_ae17e35f4822061b0c53c889ebf392e3,
   "@focus-reactive/payload-plugin-audit-log/client#AuditActorTypeCell": AuditActorTypeCell_ae17e35f4822061b0c53c889ebf392e3,
   "@focus-reactive/payload-plugin-audit-log/client#AuditActorTypeField": AuditActorTypeField_ae17e35f4822061b0c53c889ebf392e3,
   "@focus-reactive/payload-plugin-audit-log/client#AuditExportButton": AuditExportButton_ae17e35f4822061b0c53c889ebf392e3,
+  "/components/admin/ClaudeCodeMcpCommand#ClaudeCodeMcpCommand": ClaudeCodeMcpCommand_cb6b983b3e2c93b0cc7563c80bb64354,
   "@payloadcms/next/client#FolderTypeField": FolderTypeField_2b8867833a34864a02ddf429b0728a40,
   "/components/admin/Icon#default": default_dfe4008080d895d460898c3a6155e9ba,
   "/components/admin/Logo#default": default_91a09b539d3c86b0aebf520e7564ce08,
@@ -157,6 +166,7 @@ export const importMap = {
   "@focus-reactive/payload-plugin-visual-editing/admin#VisualEditingBridgeProvider": VisualEditingBridgeProvider_ec3bc0b0b5b9a6c0c60998da34f40f5d,
   "@focus-reactive/payload-plugin-content-agent/client#ContentAgentProvider": ContentAgentProvider_ec75ba94fac4d8abef23c2f1b6d46b3b,
   "@focus-reactive/payload-plugin-analytics/components/AnalyticsView#default": default_7772b5ceb4db588e7e8d7d6ad669ce76,
+  "@focus-reactive/payload-plugin-workflows/rsc#WorkflowsWidget": WorkflowsWidget_63e386ba431515598c367cace1b00e26,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@/lib/fields/section/SectionVisibilityLabel#SectionVisibilityLabel": SectionVisibilityLabel_5f6b8b6dd39e89e57e0c331f9970bb73
 }
