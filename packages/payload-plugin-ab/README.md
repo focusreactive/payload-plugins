@@ -238,6 +238,30 @@ For each original page with published variants, it holds the path of the page an
 These are published pages that visitors can already reach, so the manifest discloses nothing more, as long as a custom `generateVariantData` returns only routing data.
 Whatever `generateVariantData` returns is public.
 
+## SEO
+
+A variant is a separate published document that visitors reach through a rewrite of the original path.
+Left alone, search engines see it as a duplicate page, so keep variants out of everything a crawler or a visitor can browse.
+
+- Exclude variants from sitemaps and site search.
+  Variants are the documents whose `_abVariantOf` field is set:
+
+  ```ts
+  const pages = await payload.find({
+    collection: 'pages',
+    where: {
+      _status: { equals: 'published' },
+      _abVariantOf: { exists: false },
+    },
+  })
+  ```
+
+- Mark a variant `noindex, follow` in its page metadata.
+- Point its canonical URL (and its hreflang alternates) at the original page, in the same locale.
+  A visitor bucketed into the variant still sees the original as canonical, because the rewrite keeps the original URL.
+- Use the original's breadcrumbs and URL in JSON-LD.
+- Do not index variants for semantic search, and skip them when you render search results.
+
 ## Traffic percentages
 
 Each variant has its own `_abPassPercentage`, versioned together with the variant document.
