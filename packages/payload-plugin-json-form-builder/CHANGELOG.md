@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-json-form-builder [1.8.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@1.7.1...@focus-reactive/payload-plugin-json-form-builder@1.8.0) (2026-12-10)
+
+
+### Features
+
+* editors attach shared sections instead of other rows' ([8b1c516](https://github.com/focusreactive/payload-plugins/commit/8b1c516599e3282e90affa856f2ed8315376886c))
+
 ## @focus-reactive/payload-plugin-json-form-builder [1.7.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@1.7.0...@focus-reactive/payload-plugin-json-form-builder@1.7.1) (2026-12-10)
 
 
