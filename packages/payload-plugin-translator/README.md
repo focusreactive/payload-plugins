@@ -4,6 +4,8 @@
 
 [![npm version](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-translator)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-translator) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/LICENSE)
 
+[ai translation demo](https://github.com/user-attachments/assets/bb25cd10-7574-4ba6-9f3c-20844090bf0f)
+
 The plugin translates localized [Payload CMS](https://payloadcms.com/) content from one locale into others with an AI provider, from the admin panel.
 Pick a source locale and one or more targets, and a background job fills in every localized text, textarea and rich-text field, however deeply it sits inside groups, arrays, blocks and tabs.
 Your project's access policy decides who may translate, and every translation reads and writes with the requesting user's own Payload rights.
