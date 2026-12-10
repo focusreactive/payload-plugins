@@ -10,7 +10,7 @@ vi.mock("@/lib/utils/scopedCache", () => ({ scopedCache: <T>(callback: T) => cal
 vi.mock("@/dal", () => ({
   formatGlobalCacheTag: () => "site-settings_en",
   getAllDocuments: (collection: string) => getAllDocuments(collection),
-  getSiteSettings: async () => ({
+  getCachedGlobal: () => async () => ({
     general: { siteName: "Acme" },
     seo: { defaultDescription: "We build things." },
   }),
@@ -25,6 +25,7 @@ describe("GET /llms.txt", () => {
         ? [
             { title: "Home", breadcrumbs: [{ url: "/home" }], meta: { description: "Welcome." } },
             { title: "Pricing", breadcrumbs: [{ url: "/pricing" }], meta: {} },
+            { title: "Plans [new]\n2026", breadcrumbs: [{ url: "/plans" }], meta: {} },
             { title: "Hidden", breadcrumbs: [{ url: "/hidden" }], meta: { robots: "noindex" } },
             { title: "Variant", breadcrumbs: [{ url: "/pricing-b" }], _abVariantOf: 2 },
           ]
@@ -39,6 +40,7 @@ describe("GET /llms.txt", () => {
     expect(response.headers.get("content-type")).toContain("text/markdown");
     expect(body.startsWith("# Acme\n\n> We build things.\n")).toBe(true);
     expect(body).toContain("[Pricing](");
+    expect(body).toContain("[Plans \\[new\\] 2026](");
     expect(body).toContain("[First post](");
     expect(body).toContain(": The first.");
     expect(body).toContain("/es)");

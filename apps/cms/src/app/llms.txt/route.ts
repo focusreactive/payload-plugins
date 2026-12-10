@@ -1,7 +1,7 @@
 import config from "@payload-config";
 import { route } from "@focus-reactive/payload-plugin-guard";
 
-import { formatGlobalCacheTag, getAllDocuments, getSiteSettings } from "@/dal";
+import { formatGlobalCacheTag, getAllDocuments, getCachedGlobal } from "@/dal";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import type { Locale } from "@/lib/types";
@@ -17,8 +17,10 @@ interface Entry {
 
 const isIndexable = (robots?: string | null) => robots === "index" || robots === undefined;
 
+const inline = (text: string) => text.replace(/\s+/gu, " ").trim();
+
 const formatEntry = ({ url, title, description }: Entry) =>
-  `- [${title}](${url})${description ? `: ${description.replace(/\s+/gu, " ").trim()}` : ""}`;
+  `- [${inline(title).replace(/[[\]\\]/gu, "\\$&")}](${url})${description ? `: ${inline(description)}` : ""}`;
 
 const formatSection = (heading: string, entries: Entry[]) =>
   entries.length ? [`## ${heading}`, "", ...entries.map(formatEntry), ""] : [];
@@ -28,7 +30,7 @@ async function generateLlmsTxt(): Promise<string> {
   const locale = defaultLocale as Locale;
 
   const [settings, pages, posts] = await Promise.all([
-    getSiteSettings({ locale }),
+    getCachedGlobal("site-settings", 2, locale, { draft: false, user: null })(),
     getAllDocuments("page", {
       locale,
       select: { breadcrumbs: true, meta: true, title: true, _abVariantOf: true },
@@ -69,7 +71,7 @@ async function generateLlmsTxt(): Promise<string> {
   const lines = [
     `# ${settings.general?.siteName || new URL(homeUrl).hostname}`,
     "",
-    ...(description ? [`> ${description.replace(/\s+/gu, " ").trim()}`, ""] : []),
+    ...(description ? [`> ${inline(description)}`, ""] : []),
     ...formatSection("Pages", pageEntries),
     ...formatSection("Blog", [
       { title: "Blog", url: buildUrl({ collection: "posts", locale }) },
