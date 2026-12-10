@@ -1,3 +1,5 @@
+# @focus-reactive/payload-plugin-translator [2.0.0-next.5](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.4...@focus-reactive/payload-plugin-translator@2.0.0-next.5) (2026-12-10)
+
 # @focus-reactive/payload-plugin-translator [2.0.0-next.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.3...@focus-reactive/payload-plugin-translator@2.0.0-next.4) (2026-12-10)
 
 
