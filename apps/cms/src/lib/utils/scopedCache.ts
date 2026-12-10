@@ -14,7 +14,6 @@ const DATABASE_SCHEMA_VERSION = migrations.at(-1)?.name ?? "initial";
 const CACHE_SCOPE = `${DEPLOYMENT_SCOPE}:${DATABASE_SCHEMA_VERSION}`;
 
 type CacheOptions = NonNullable<Parameters<typeof unstable_cache>[2]>;
-type RevalidateProfile = Parameters<typeof revalidateTag>[1];
 
 export function scopeCacheTag(tag: string): string {
   return `${CACHE_SCOPE}:${tag}`;
@@ -31,6 +30,6 @@ export function scopedCache<Arguments extends unknown[], Result>(
   });
 }
 
-export function revalidateScopedTag(tag: string, profile: RevalidateProfile): void {
-  revalidateTag(scopeCacheTag(tag), profile);
+export function revalidateScopedTag(tag: string): void {
+  revalidateTag(scopeCacheTag(tag), { expire: 0 });
 }

@@ -91,6 +91,8 @@ Draft reads happen only in draft mode, for the signed-in admin user, with that u
   read another's entries.
 - Tag every cached read so collection/global hooks can invalidate it via
   `revalidateScopedTag`.
+  It expires the entry at once, so the next request reads fresh data, serves it
+  and caches it; a stale-while-revalidate profile left old content on Vercel.
 
 ## Future adapters
 

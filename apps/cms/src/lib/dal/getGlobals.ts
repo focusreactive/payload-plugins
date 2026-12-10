@@ -14,8 +14,8 @@ export function formatGlobalCacheTag(collection: GlobalSlug, locale?: Locale): s
 
 export function revalidateGlobalTags(params: { collection: GlobalSlug; locale: Locale }): void {
   const { collection, locale } = params;
-  revalidateScopedTag(formatGlobalCacheTag(collection), "max");
-  revalidateScopedTag(formatGlobalCacheTag(collection, locale), "max");
+  revalidateScopedTag(formatGlobalCacheTag(collection));
+  revalidateScopedTag(formatGlobalCacheTag(collection, locale));
 }
 
 async function getGlobal(
