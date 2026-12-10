@@ -24,11 +24,9 @@ const nameOf = (id: LoginProviderId): string => {
 export function getLoginProviders(): LoginProvider[] {
   const oidc = getOIDCConfig();
   const connectedId = oidc ? (ISSUER_HOSTS[new URL(oidc.issuer).host] ?? "oidc") : null;
-  const showPlaceholders = process.env.SSO_SHOW_UNCONNECTED_PROVIDERS === "true";
-
   const ids: LoginProviderId[] = [
     ...(connectedId ? [connectedId] : []),
-    ...(showPlaceholders ? PLACEHOLDER_IDS.filter((id) => id !== connectedId) : []),
+    ...PLACEHOLDER_IDS.filter((id) => id !== connectedId),
   ];
 
   return ids.map((id) => ({ connected: id === connectedId, id, name: nameOf(id) }));
