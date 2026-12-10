@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/types";
 import type { Page } from "@/payload-types";
 import { getSite } from "@/dal/payload-client";
 
-export type AbOriginalPage = Pick<Page, "breadcrumbs" | "slug">;
+export type AbOriginalPage = Pick<Page, "breadcrumbs" | "meta" | "slug">;
 
 const readOriginal = cache(async (id: number, locale: Locale): Promise<AbOriginalPage | null> => {
   const site = await getSite();
@@ -13,7 +13,7 @@ const readOriginal = cache(async (id: number, locale: Locale): Promise<AbOrigina
     depth: 0,
     id,
     locale,
-    select: { breadcrumbs: true, slug: true },
+    select: { breadcrumbs: true, meta: { robots: true }, slug: true },
   });
 });
 

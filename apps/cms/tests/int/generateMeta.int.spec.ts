@@ -113,11 +113,12 @@ describe("the metadata of an A/B variant page", () => {
     } as never);
     vi.mocked(getAbOriginalPage).mockResolvedValue({
       breadcrumbs: [{ url: "/pricing" }],
+      meta: { robots: "noindex" },
       slug: "pricing",
     } as never);
   });
 
-  it("is noindex, follow and names the original as canonical and alternate source", async () => {
+  it("takes robots from the original and names it as canonical and alternate source", async () => {
     const meta = await generateMeta({ collection: "page", doc: variant as never, locale: "es" });
 
     expect(meta.robots).toMatchObject({ follow: true, index: false });
@@ -128,7 +129,19 @@ describe("the metadata of an A/B variant page", () => {
     );
   });
 
-  it("stays noindex with a self canonical when the original is gone", async () => {
+  it("stays indexable when the original is, because it is served at the original URL", async () => {
+    vi.mocked(getAbOriginalPage).mockResolvedValue({
+      breadcrumbs: [{ url: "/pricing" }],
+      meta: { robots: "index" },
+      slug: "pricing",
+    } as never);
+
+    const meta = await generateMeta({ collection: "page", doc: variant as never, locale: "en" });
+
+    expect(meta.robots).toMatchObject({ index: true });
+  });
+
+  it("is noindex with a self canonical when the original is gone", async () => {
     vi.mocked(getAbOriginalPage).mockResolvedValue(null);
 
     const meta = await generateMeta({ collection: "page", doc: variant as never, locale: "en" });
