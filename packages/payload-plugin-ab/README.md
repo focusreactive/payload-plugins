@@ -248,12 +248,13 @@ Left alone, search engines see it as a duplicate page, so keep variants out of e
 
   ```ts
   const pages = await payload.find({
-    collection: 'pages',
+    collection: "pages",
+    overrideAccess: false,
     where: {
-      _status: { equals: 'published' },
+      _status: { equals: "published" },
       _abVariantOf: { exists: false },
     },
-  })
+  });
   ```
 
 - Mark a variant `noindex, follow` in its page metadata.
