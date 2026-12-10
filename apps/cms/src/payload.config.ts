@@ -113,6 +113,7 @@ export default withAccessPolicy(
         en: {
           sso: {
             dividerLabel: "SSO",
+            notConnected: "Sign-in with {{provider}} is not connected yet.",
             signInWith: "Sign in with {{provider}}",
           },
           // Payload's own list-length errors read "This field requires at least 1 Rows."
@@ -124,6 +125,7 @@ export default withAccessPolicy(
         es: {
           sso: {
             dividerLabel: "SSO",
+            notConnected: "El inicio de sesión con {{provider}} aún no está conectado.",
             signInWith: "Iniciar sesión con {{provider}}",
           },
           validation: {

@@ -147,7 +147,7 @@ cp .env.example .env
 | `OIDC_DEFAULT_ROLE`              | No         | Role of an account created on first SSO login: `user`, `author` or `editor` (default)       |
 | `OIDC_REDIRECT_URI`              | No         | Callback URL (defaults to `SERVER_URL/api/auth/oidc/callback`)                               |
 | `OIDC_USE_PKCE`                  | No         | PKCE is on by default; set `false` only for a provider that rejects it                       |
-| `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Label shown on the SSO login button                                                          |
+| `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Label of the SSO login button; Google and Microsoft issuers get their own name and logo      |
 | `MCP_UPLOAD_ALLOWED_HOSTS`       | No         | Hostnames the MCP `uploadImage` tool may download from; uploads by URL are off while empty  |
 | `PAYLOAD_MCP_LOCAL_AUTH_BYPASS`  | No         | Development only: `true` lets MCP calls to localhost act as a local admin without a key      |
 
@@ -155,6 +155,7 @@ Each environment needs its own `NEXT_PUBLIC_SERVER_URL`, a preview deployment in
 On Vercel the deployment's own URLs are trusted for CSRF without listing them.
 
 SSO stays off until the allow-list is set.
+The login screen always shows Google and Microsoft buttons; a provider that is not configured answers with a "not connected" message.
 It accepts only identities whose email the provider reports as verified and that match the allow-list, on every login.
 It never creates an admin: promote accounts in the admin.
 Each login carries a state, a nonce and, unless switched off, a PKCE challenge, and the ID token must return the nonce.
