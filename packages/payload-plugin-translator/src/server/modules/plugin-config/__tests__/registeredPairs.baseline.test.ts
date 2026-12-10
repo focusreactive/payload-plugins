@@ -26,12 +26,13 @@ const WITH_GLOBALS = [
   "get /translator/global/:global_slug/document-state",
   "get /translator/global/:global_slug/stale",
   "post /translator/global/:global_slug/enqueue",
+  "post /translator/global/:global_slug/field",
   "post /translator/global/:global_slug/run",
   "post /translator/global/:global_slug/stale/dismiss",
 ].sort();
 
 describe("the registered method and path pairs", () => {
-  it("add exactly the seven global routes when a global is listed", async () => {
+  it("add exactly the eight global routes when a global is listed", async () => {
     const header: GlobalConfig = { slug: "header", fields: [] };
     const config = await boot({ provenance: true, globals: [header], host: { globals: [header] } });
 

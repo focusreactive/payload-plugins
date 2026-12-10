@@ -23,13 +23,8 @@ const notice = (reason: FieldTranslationNotice["reason"]): FieldTranslationNotic
 
 const SPANISH = { code: "es", label: "Español" };
 
-const view = (
-  outcome: ControlOutcome,
-  overrides: { allowed?: boolean; saved?: boolean; target?: string } = {}
-) => {
+const view = (outcome: ControlOutcome, overrides: { target?: string } = {}) => {
   return fieldControlView({
-    allowed: overrides.allowed ?? true,
-    saved: overrides.saved ?? true,
     pair: { original: ENGLISH, target: { ...SPANISH, code: overrides.target ?? "es" } },
     outcome,
   });
@@ -56,28 +51,12 @@ describe("the locales a field is translated between", () => {
     expect(localePairOf({ locales: LOCALES, defaultLocale: "en", target: "en" })).toBeNull();
   });
 
-  it("is none without a default locale", () => {
-    expect(localePairOf({ locales: LOCALES, defaultLocale: undefined, target: "es" })).toBeNull();
+  it("is none when the default locale is not among the locales", () => {
+    expect(localePairOf({ locales: LOCALES, defaultLocale: "it", target: "es" })).toBeNull();
   });
 });
 
 describe("the field control's state", () => {
-  it("is hidden without the ability, whatever else holds", () => {
-    expect(view({ kind: "translated", previous: "x", target: "es" }, { allowed: false })).toEqual({
-      kind: "hidden",
-    });
-  });
-
-  it("is hidden with no original to pull from", () => {
-    expect(
-      fieldControlView({ allowed: true, saved: true, pair: null, outcome: { kind: "idle" } })
-    ).toEqual({ kind: "hidden" });
-  });
-
-  it("is hidden before the document is first saved", () => {
-    expect(view({ kind: "idle" }, { saved: false })).toEqual({ kind: "hidden" });
-  });
-
   it("has no view of its own for an unsaved document", () => {
     // @ts-expect-error a never-saved document hides the control
     const unsaved: FieldControlView = { kind: "unsaved" };

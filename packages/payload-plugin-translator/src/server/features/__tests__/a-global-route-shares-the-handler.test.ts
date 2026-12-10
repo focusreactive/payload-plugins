@@ -11,6 +11,9 @@ import { createTranslationRoutes } from "../createTranslationRoutes.js";
 import { EnqueueTranslationHandler } from "../enqueue-translation/handler.js";
 import { GetDocumentStateHandler } from "../get-document-state/handler.js";
 import { GetDocumentStatusHandler } from "../get-document-status/handler.js";
+import { TranslateFieldHandler } from "../translate-field/handler.js";
+import { createFieldRoute } from "../translate-field/route.js";
+import { translationLanguages } from "../_lib/index.js";
 import { RunTranslationHandler } from "../run-translation/handler.js";
 import {
   createDismissStalenessRoute,
@@ -53,6 +56,13 @@ const endpoints = (): Endpoint[] => {
     }),
     ...createGetDocumentStalenessRoute({ managed, stalenessFactory }),
     ...createDismissStalenessRoute({ managed, stalenessFactory }),
+    ...createFieldRoute({
+      managed,
+      schemaMap: new Map(),
+      translationProvider: { translate: vi.fn() },
+      walk: translationLanguages(),
+      fieldTextLimit: 100,
+    }),
   ]);
 };
 
@@ -72,6 +82,7 @@ const SERVED_BY = [
   ["post", "/translator/global/:global_slug/run", RunTranslationHandler],
   ["get", "/translator/global/:global_slug/stale", GetDocumentStalenessHandler],
   ["post", "/translator/global/:global_slug/stale/dismiss", DismissStalenessHandler],
+  ["post", "/translator/global/:global_slug/field", TranslateFieldHandler],
 ] as const;
 
 describe("a global route is served by the handler of the collection route", () => {

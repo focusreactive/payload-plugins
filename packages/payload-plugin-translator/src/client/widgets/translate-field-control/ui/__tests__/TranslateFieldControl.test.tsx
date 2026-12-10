@@ -4,14 +4,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FieldTranslationResult } from "../../../../../types/wire/field-translation.js";
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
+import type { Abilities, GlobalFacts } from "../../../../../types/wire/TranslateKitConfig.js";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
 import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
 import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
 import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
+import type { DocumentInfoSlice } from "../../model/DocumentInfo.shapes.js";
 
 const host = vi.hoisted(() => ({
   id: "1" as string | undefined,
+  info: undefined as DocumentInfoSlice | undefined,
   locale: "es",
   value: "Festival de verano" as unknown,
   dispatch: vi.fn<(action: { type: string; value: unknown }) => void>(),
@@ -24,7 +26,7 @@ vi.mock("@payloadcms/ui", () => ({
   useField: () => ({ value: host.value, path: "title" }),
   useLocale: () => ({ code: host.locale }),
   useTranslation: () => ({ i18n: { language: "en", fallbackLanguage: "en" } }),
-  useDocumentInfo: () => ({ collectionSlug: "pages", id: host.id }),
+  useDocumentInfo: () => host.info ?? { collectionSlug: "pages", id: host.id },
   useConfig: () => ({
     config: {
       localization: {
@@ -69,9 +71,17 @@ const AGAIN = "Translate Title again from English";
 const TRANSLATE = "Translate Title from English into Español";
 const TRANSLATING = "Translating Title into Español";
 
-function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
+const HEADER: GlobalFacts = { autoTranslate: null, label: "Header", drafts: false };
+
+function show({
+  abilities = EVERY_ABILITY,
+  globals = {},
+}: { abilities?: Abilities; globals?: Record<string, GlobalFacts> } = {}) {
   const repository = new InMemoryTranslationRepository(
-    [{ kind: "collection", collection: "pages", id: "1" }],
+    [
+      { kind: "collection", collection: "pages", id: "1" },
+      { kind: "global", global: "header" },
+    ],
     {
       source: "en",
       targets: ["de", "es"],
@@ -85,7 +95,7 @@ function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
         maxDocumentsPerRequest: 500,
         abilities,
         collections: {},
-        globals: {},
+        globals,
       }}
     >
       <TranslationRepositoryProvider repository={repository}>
@@ -139,6 +149,7 @@ const writes = () => {
 afterEach(() => {
   cleanup();
   host.id = "1";
+  host.info = undefined;
   host.locale = "es";
   host.value = "Festival de verano";
   vi.clearAllMocks();
@@ -153,12 +164,10 @@ describe("the field control", () => {
 
     await screen.findByRole("button", { name: UNDO });
     expect(hasIcon(screen.getByRole("button", { name: AGAIN }))).toBe(true);
-    expect(translate).toHaveBeenCalledWith({
-      collection_slug: "pages",
-      field_path: "title",
-      target_lng: "es",
-      doc_id: "1",
-    });
+    expect(translate).toHaveBeenCalledWith(
+      { kind: "collection", collection: "pages", id: "1" },
+      { field_path: "title", target_lng: "es" }
+    );
     expect(host.dispatch).toHaveBeenCalledWith({
       type: "UPDATE",
       path: "title",
@@ -171,7 +180,7 @@ describe("the field control", () => {
 
     fireEvent.click(screen.getByRole("button", { name: AGAIN }));
     await waitFor(() => expect(translate).toHaveBeenCalledTimes(2));
-    expect(translate.mock.calls[1]?.[0]).not.toHaveProperty("source_lng");
+    expect(translate.mock.calls[1]?.[1]).not.toHaveProperty("source_lng");
 
     fireEvent.click(await screen.findByRole("button", { name: UNDO }));
     expect(writes().at(-1)).toBe("Festival de verano");
@@ -276,7 +285,7 @@ describe("the field control", () => {
     fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
 
     await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
-    expect(translate.mock.calls[0]?.[0]).not.toHaveProperty("source_lng");
+    expect(translate.mock.calls[0]?.[1]).not.toHaveProperty("source_lng");
   });
 
   it("offers nothing on the original locale itself", () => {
@@ -405,5 +414,71 @@ describe("the field control's words", () => {
     expect(everyWord(container)).not.toMatch(FORBIDDEN);
     await act(async () => answer.resolve({ status: "translated", value: "[es] Summer" }));
     expect(everyWord(container)).not.toMatch(FORBIDDEN);
+  });
+});
+
+describe("the field control on a global", () => {
+  const SAVED_HEADER: DocumentInfoSlice = { globalSlug: "header", data: { id: 1 } };
+
+  it("writes the translation into the form only, asking the global's route, and Undo restores the value", async () => {
+    host.info = SAVED_HEADER;
+    const { repository } = show({ globals: { header: HEADER } });
+    const translate = answering(repository, { status: "translated", value: "[es] Summer" });
+
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
+
+    await screen.findByRole("button", { name: UNDO });
+    expect(translate).toHaveBeenCalledWith(
+      { kind: "global", global: "header" },
+      { field_path: "title", target_lng: "es" }
+    );
+    expect(host.dispatch).toHaveBeenCalledWith({
+      type: "UPDATE",
+      path: "title",
+      value: "[es] Summer",
+      initialValue: "[es] Summer",
+    });
+    expect(host.setModified).toHaveBeenCalledWith(true);
+
+    fireEvent.click(screen.getByRole("button", { name: UNDO }));
+    expect(writes().at(-1)).toBe("Festival de verano");
+  });
+
+  it.each([
+    ["a global never saved", { globalSlug: "header", data: {} }, { header: HEADER }],
+    ["a global without data", { globalSlug: "header" }, { header: HEADER }],
+    ["a global the plugin does not list", SAVED_HEADER, {}],
+  ] as const)("renders nothing for %s", (_, info, globals) => {
+    host.info = info;
+
+    const { container } = show({ globals });
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("renders nothing in the original locale", () => {
+    host.info = SAVED_HEADER;
+    host.locale = "en";
+
+    const { container } = show({ globals: { header: HEADER } });
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("renders nothing when the ability is off", () => {
+    host.info = SAVED_HEADER;
+
+    const { container } = show({
+      abilities: { ...EVERY_ABILITY, translateField: false },
+      globals: { header: HEADER },
+    });
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("does not look at the list of globals for a collection document", () => {
+    show({ globals: {} });
+
+    expect(screen.getByRole("button", { name: TRANSLATE })).toBeTruthy();
   });
 });

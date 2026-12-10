@@ -45,7 +45,8 @@ const buildEndpoints = () => {
     }),
     ...createGetDocumentStalenessRoute({ managed, stalenessFactory }),
     ...createDismissStalenessRoute({ managed, stalenessFactory }),
-    createFieldRoute({
+    ...createFieldRoute({
+      managed,
       schemaMap,
       translationProvider,
       walk: translationLanguages(),
@@ -94,7 +95,7 @@ const routeNames = buildEndpoints().endpoints.map(({ method, path }) => `${metho
 
 describe("every translator endpoint refuses a caller with no session", () => {
   it("builds every endpoint", () => {
-    expect(routeNames).toHaveLength(19);
+    expect(routeNames).toHaveLength(20);
   });
 
   it.each(routeNames.map((name, index) => [name, index] as const))(

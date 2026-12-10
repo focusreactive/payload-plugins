@@ -73,4 +73,5 @@ export type EnqueueGlobalResponse = Omit<EnqueueResponse, "refused" | "busy" | "
   assignments?: readonly Omit<EnqueueAssignmentBody, "collection_slug" | "collection_id">[];
 };
 export type CancelGlobalResponse = { refused: boolean };
+export type FieldToTranslate = Omit<FieldTranslationRequest, "collection_slug" | "doc_id">;
 export type DismissGlobalStalenessRequest = WithoutCollection<DismissStalenessRequest>;

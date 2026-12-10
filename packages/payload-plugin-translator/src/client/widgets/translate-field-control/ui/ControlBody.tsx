@@ -16,12 +16,10 @@ import {
 
 import styles from "./styles.module.scss";
 
-type ShownView = Exclude<FieldControlView, { kind: "hidden" }>;
-
-type ButtonView = Exclude<ShownView, { kind: "unpaired" }>;
+type ButtonView = Exclude<FieldControlView, { kind: "unpaired" }>;
 
 type ControlBodyProps = {
-  view: ShownView;
+  view: FieldControlView;
   fieldLabel: string;
   pair: LocalePair;
   onTranslate: () => void;

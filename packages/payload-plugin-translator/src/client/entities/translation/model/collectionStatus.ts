@@ -8,7 +8,7 @@ const isLive = ({ status }: CollectionStatusEntry): boolean => {
   return status === "pending" || status === "running";
 };
 
-export function liveIdsOf(status: CollectionStatus | undefined): ReadonlySet<DocumentId> {
-  const live = (status?.docs ?? []).filter(isLive);
+export function liveIdsOf(status: CollectionStatus): ReadonlySet<DocumentId> {
+  const live = status.docs.filter(isLive);
   return new Set(live.map(({ collection_id }) => collection_id));
 }

@@ -15,14 +15,12 @@ function liveKindOf(locales: ListDocumentState["locales"]): LiveKind {
   return locales.some(({ run }) => run?.status === "running") ? "translating" : "queued";
 }
 
-export function liveKindsOf(
-  state: ListTranslationState | undefined
-): ReadonlyMap<DocumentId, LiveKind> {
-  const live = (state?.docs ?? []).filter(({ locales }) => hasLiveRun(locales));
+export function liveKindsOf(state: ListTranslationState): ReadonlyMap<DocumentId, LiveKind> {
+  const live = state.docs.filter(({ locales }) => hasLiveRun(locales));
   return new Map(live.map(({ id, locales }) => [id, liveKindOf(locales)]));
 }
 
-export function liveDocumentsOf(state: ListTranslationState | undefined): ReadonlySet<DocumentId> {
+export function liveDocumentsOf(state: ListTranslationState): ReadonlySet<DocumentId> {
   return new Set(liveKindsOf(state).keys());
 }
 
@@ -40,8 +38,8 @@ export function batchOf(
 
 type CollectionEnqueue = {
   collection: CollectionSlug;
-  targets: readonly LocaleCode[];
-  documents: readonly DocumentId[];
+  targets: readonly [LocaleCode, ...LocaleCode[]];
+  documents: readonly [DocumentId, ...DocumentId[]];
   onlyBehind: boolean;
   rebuild: boolean;
   unlinkedListsAnswer: UnlinkedListsAnswer;
@@ -61,13 +59,11 @@ function scopeOf({
 
 export function collectionEnqueue(
   request: CollectionEnqueue
-): Omit<EnqueueListRequest, "publish_on_translation"> | null {
-  const [first, ...rest] = request.documents;
-  if (first === undefined || request.targets.length === 0) return null;
+): Omit<EnqueueListRequest, "publish_on_translation"> {
   return {
     target_lng: [...request.targets],
     collection_slug: request.collection,
-    collection_id: [first, ...rest],
+    collection_id: [...request.documents],
     ...scopeOf(request),
   };
 }

@@ -5,3 +5,5 @@ export type UnmatchedSummary = {
   unchecked: boolean;
   asks: boolean;
 };
+
+export type UnmatchedRead = { state: "unread" } | { state: "read"; summary: UnmatchedSummary };

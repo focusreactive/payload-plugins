@@ -40,6 +40,9 @@ const PROVENANCE_ON_GLOBALS: Pinned = {
   "post /translator/global/:global_slug/stale/dismiss": TRANSLATE,
 };
 const FIELD_TRANSLATION: Pinned = { "post /translator/field": TRANSLATE };
+const FIELD_TRANSLATION_ON_GLOBALS: Pinned = {
+  "post /translator/global/:global_slug/field": TRANSLATE,
+};
 const PROVENANCE: Pinned = {
   "get /translator/stale/:collection_slug/:collection_id": TRANSLATE,
   "post /translator/stale/dismiss": TRANSLATE,
@@ -98,6 +101,13 @@ describe("the routes each built-in module serves, and the right each one asks", 
     expect(await rightsAskedBy(() => [fieldTranslation()], false), WHEN_IT_FAILS).toEqual(
       FIELD_TRANSLATION
     );
+  });
+
+  it("fieldTranslation, on a project that lists a global, adds the global's field route under the same right", async () => {
+    expect(await rightsAskedBy(() => [fieldTranslation()], false, true), WHEN_IT_FAILS).toEqual({
+      ...FIELD_TRANSLATION,
+      ...FIELD_TRANSLATION_ON_GLOBALS,
+    });
   });
 
   it("provenance, which comes with the `provenance` option", async () => {

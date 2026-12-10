@@ -34,7 +34,11 @@ describe("liveIdsOf", () => {
     expect(live.size).toBe(1);
   });
 
-  it("holds nothing before the read has answered", () => {
-    expect(liveIdsOf(undefined).size).toBe(0);
+  it("is not asked before the read has answered", () => {
+    const unread = () => {
+      // @ts-expect-error a status not yet read says nothing about which runs are live
+      return liveIdsOf(undefined);
+    };
+    expect(unread).toBeTypeOf("function");
   });
 });

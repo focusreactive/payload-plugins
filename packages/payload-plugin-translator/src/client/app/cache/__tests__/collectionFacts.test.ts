@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
 import { collectionFacts } from "../collectionFacts.js";
 
 const header = { kind: "global", config: { slug: "site-header" } } as const;
@@ -27,6 +28,19 @@ describe("the facts the admin is given about what is managed", () => {
 
   it("gives a collection nothing but its auto-translate facts", () => {
     expect(collectionFacts([pages], "en").collections.pages).toEqual({ autoTranslate: null });
+  });
+
+  it("gives no auto-translate facts to a project without localization", () => {
+    const opted = {
+      kind: "collection",
+      config: { slug: "posts", custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { targets: ["de"] } } },
+    } as const;
+
+    expect(collectionFacts([opted], "en").collections.posts?.autoTranslate).toEqual({
+      source: "en",
+      targets: ["de"],
+    });
+    expect(collectionFacts([opted], undefined).collections.posts?.autoTranslate).toBeNull();
   });
 
   it("names a global by its own label, a string or the first of a per-language record, else by its slug", () => {

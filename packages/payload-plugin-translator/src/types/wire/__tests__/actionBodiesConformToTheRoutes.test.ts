@@ -12,7 +12,10 @@ import type {
   DismissGlobalStalenessInputSchema,
   DismissStalenessInputSchema,
 } from "../../../server/features/staleness/model.js";
-import type { FieldTranslationInputSchema } from "../../../server/features/translate-field/model.js";
+import type {
+  FieldTranslationGlobalInputSchema,
+  FieldTranslationInputSchema,
+} from "../../../server/features/translate-field/model.js";
 import type { UnlinkedListsAnswerSchema } from "../../../core/domain/row-pairing/listPolicy.js";
 import type { UnlinkedListsAnswer } from "../../../core/domain/row-pairing/ListPolicy.types.js";
 import type { DocumentId } from "../primitives.js";
@@ -31,6 +34,7 @@ import type {
   EnqueueListRequest,
   RuleFilterBody,
   TranslationFilterBody,
+  FieldToTranslate,
   FieldTranslationRequest,
 } from "../ActionBodies.js";
 
@@ -53,6 +57,15 @@ describe("the action bodies the admin sends are the ones the routes accept", () 
 
   it("field", () => {
     expectTypeOf<FieldTranslationRequest>().toExtend<z.input<typeof FieldTranslationInputSchema>>();
+  });
+
+  it("a global's field request is the collection's without the document it names", () => {
+    expectTypeOf<FieldToTranslate>().toEqualTypeOf<
+      Omit<FieldTranslationRequest, "collection_slug" | "doc_id">
+    >();
+    expectTypeOf<FieldToTranslate>().toExtend<z.input<typeof FieldTranslationGlobalInputSchema>>();
+    expectTypeOf<FieldToTranslate>().not.toHaveProperty("collection_slug");
+    expectTypeOf<FieldToTranslate>().not.toHaveProperty("doc_id");
   });
 
   it("a leaf address is not something a list of documents can be narrowed by", () => {
@@ -115,6 +128,7 @@ describe("the action bodies the admin sends are the ones the routes accept", () 
 
 describe("the paths of the global endpoints", () => {
   const GLOBAL = [
+    ["globalTranslateField", "post", "/global/:global_slug/field"],
     ["globalDocumentState", "get", "/global/:global_slug/document-state"],
     ["globalRunNow", "post", "/global/:global_slug/run"],
     ["globalEnqueue", "post", "/global/:global_slug/enqueue"],

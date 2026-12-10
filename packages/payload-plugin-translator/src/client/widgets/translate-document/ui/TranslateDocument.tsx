@@ -29,8 +29,10 @@ const TranslateDocument = ({ document, locales }: TranslateDocumentProps) => {
   const headingId = useId();
 
   const source = read.data?.sourceLocale ?? locales[0]?.code ?? "";
-  const status = read.data ? documentPanelStatus(read.data.locales) : undefined;
-  const { tone, title } = describePanelStatus(status, "Translate this document");
+  const { tone, title } = describePanelStatus(
+    read.data ? documentPanelStatus(read.data.locales) : { kind: "none" },
+    "Translate this document"
+  );
 
   return (
     <>

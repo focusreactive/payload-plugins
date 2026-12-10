@@ -66,7 +66,8 @@ function setup() {
       managed: { collections: availableCollections, globals: new Set<string>() },
       stalenessFactory,
     }),
-    createFieldRoute({
+    ...createFieldRoute({
+      managed: { collections: availableCollections, globals: new Set<string>() },
       schemaMap,
       translationProvider,
       walk: translationLanguages(),

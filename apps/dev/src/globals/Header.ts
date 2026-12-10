@@ -1,7 +1,13 @@
+import { withFieldTranslation } from "@focus-reactive/payload-plugin-translator";
 import type { Field, GlobalConfig } from "payload";
 
 const navLinkFields: Field[] = [
   { localized: true, name: "label", required: true, type: "text" },
+  { name: "link", required: true, type: "text" },
+];
+
+const navItemFields: Field[] = [
+  withFieldTranslation({ localized: true, name: "label", required: true, type: "text" }),
   { name: "link", required: true, type: "text" },
 ];
 
@@ -10,7 +16,7 @@ export const Header: GlobalConfig = {
     { name: "logo", relationTo: "media", type: "upload" },
     {
       fields: [
-        ...navLinkFields,
+        ...navItemFields,
         {
           fields: navLinkFields,
           labels: { plural: "Children", singular: "Child" },
@@ -32,7 +38,7 @@ export const Header: GlobalConfig = {
       name: "cta",
       type: "group",
     },
-    { localized: true, name: "announcement", type: "text" },
+    withFieldTranslation({ localized: true, name: "announcement", type: "text" }),
   ],
   label: "Header",
   slug: "header",

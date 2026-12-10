@@ -7,7 +7,7 @@ import type {
   EnqueueDocumentRequest,
   EnqueueListRequest,
   EnqueueResponse,
-  FieldTranslationRequest,
+  FieldToTranslate,
 } from "../../../../types/wire/ActionBodies.js";
 import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
@@ -152,8 +152,11 @@ export class InMemoryTranslationRepository implements TranslationRepository {
     this.world.dismiss(document, request.target_lng, this.locales);
   }
 
-  async translateField(request: FieldTranslationRequest): Promise<FieldTranslationResult> {
-    this.mustExist({ kind: "collection", collection: request.collection_slug, id: request.doc_id });
+  async translateField(
+    document: DocumentAddress,
+    _field: FieldToTranslate
+  ): Promise<FieldTranslationResult> {
+    this.mustExist(document);
     return {
       status: "noop",
       notice: {

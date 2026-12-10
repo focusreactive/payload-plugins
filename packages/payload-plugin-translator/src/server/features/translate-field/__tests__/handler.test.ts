@@ -121,6 +121,7 @@ beforeEach(() => {
     ],
   ]);
   const config: FieldTranslationConfig = {
+    managed: { collections: new Set(["posts"]), globals: new Set() },
     schemaMap,
     translationProvider: provider,
     walk: translationLanguages(),

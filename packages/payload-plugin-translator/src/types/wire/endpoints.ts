@@ -15,6 +15,7 @@ export const ENDPOINTS = {
   runNow: { method: "post", path: "/run/:collection_slug/:collection_id" },
   dismissStaleness: { method: "post", path: "/stale/dismiss" },
   translateField: { method: "post", path: "/field" },
+  globalTranslateField: { method: "post", path: "/global/:global_slug/field" },
   globalDocumentState: { method: "get", path: "/global/:global_slug/document-state" },
   globalRunNow: { method: "post", path: "/global/:global_slug/run" },
   globalEnqueue: { method: "post", path: "/global/:global_slug/enqueue" },

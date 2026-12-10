@@ -12,6 +12,8 @@ export function useCollectionLiveDocuments(collection: CollectionSlug) {
     queryKey: translationKeys.collection(collection),
     queryFn: () => repository.getCollectionStatus(collection),
     select: liveIdsOf,
-    refetchInterval: ({ state }) => (liveIdsOf(state.data).size > 0 ? POLL_INTERVAL_MS : false),
+    refetchInterval: ({ state }) => {
+      return state.data !== undefined && liveIdsOf(state.data).size > 0 ? POLL_INTERVAL_MS : false;
+    },
   });
 }

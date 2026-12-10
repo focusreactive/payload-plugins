@@ -39,7 +39,7 @@ export function collectionFacts(
   defaultLocale: LocaleCode | undefined
 ): ManagedFacts {
   const autoTranslate = (config: ManagedConfig) => {
-    return resolveAutoTranslateSummary(config, defaultLocale);
+    return defaultLocale === undefined ? null : resolveAutoTranslateSummary(config, defaultLocale);
   };
   const entries = documents.map((entry) =>
     entry.kind === "collection"

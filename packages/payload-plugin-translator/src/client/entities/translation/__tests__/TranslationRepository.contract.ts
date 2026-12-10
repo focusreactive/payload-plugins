@@ -253,12 +253,10 @@ export function describeTranslationRepositoryContract(
       const { repository, first } = await setUp();
 
       const refusal = await repository
-        .translateField({
-          collection_slug: COLLECTION,
-          field_path: "title",
-          target_lng: first,
-          doc_id: UNKNOWN,
-        })
+        .translateField(
+          { kind: "collection", collection: COLLECTION, id: UNKNOWN },
+          { field_path: "title", target_lng: first }
+        )
         .then(() => null)
         .catch((error: unknown) => error);
 

@@ -1,15 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
 
 import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { CollectionSlug, LocaleCode } from "../../../../types/wire/primitives.js";
+import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
+import type { DocumentAddress } from "../model/DocumentAddress.types.js";
 import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
 
 type Variables = {
-  collectionSlug: CollectionSlug;
+  document: DocumentAddress;
   fieldPath: string;
   targetLng: LocaleCode;
-  docId: string | number;
 };
 
 /**
@@ -21,13 +21,8 @@ export function useTranslateField() {
   const refresh = useRefreshTranslation();
 
   return useMutation({
-    mutationFn: (variables: Variables): Promise<FieldTranslationResult> =>
-      repository.translateField({
-        collection_slug: variables.collectionSlug,
-        field_path: variables.fieldPath,
-        target_lng: variables.targetLng,
-        doc_id: String(variables.docId),
-      }),
+    mutationFn: ({ document, fieldPath, targetLng }: Variables): Promise<FieldTranslationResult> =>
+      repository.translateField(document, { field_path: fieldPath, target_lng: targetLng }),
     onSettled: () => refresh(),
   });
 }

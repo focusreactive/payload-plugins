@@ -14,14 +14,15 @@ export function fieldTranslation(): TranslationModule {
   return registerBuiltIn({
     name: BUILT_IN_MODULE_NAMES.fieldTranslation,
     setup(ctx, internals) {
-      ctx.addRoute(
-        createFieldRoute({
-          schemaMap: internals.schemaMap,
-          translationProvider: internals.translationProvider,
-          walk: internals.walk,
-          fieldTextLimit: internals.settings.fieldTextLimit,
-        })
-      );
+      for (const route of createFieldRoute({
+        managed: internals.managed,
+        schemaMap: internals.schemaMap,
+        translationProvider: internals.translationProvider,
+        walk: internals.walk,
+        fieldTextLimit: internals.settings.fieldTextLimit,
+      })) {
+        ctx.addRoute(route);
+      }
     },
   });
 }

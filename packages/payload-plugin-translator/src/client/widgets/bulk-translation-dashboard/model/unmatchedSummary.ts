@@ -7,14 +7,14 @@ const largestOf = (found: readonly (number | null)[]) => Math.max(0, ...found.ma
 
 type UnmatchedScope = {
   documents: readonly DocumentId[];
-  list: ListTranslationState | undefined;
+  list: ListTranslationState;
   targets: readonly LocaleCode[];
 };
 
 export function unmatchedSummary({ documents, list, targets }: UnmatchedScope): UnmatchedSummary {
   const asked = new Set(documents);
   const ticked = new Set(targets);
-  const counts = (list?.docs ?? [])
+  const counts = list.docs
     .filter(({ id }) => asked.has(id))
     .map(({ locales }) =>
       locales.filter(({ locale }) => ticked.has(locale)).map((state) => unmatchedListsOf(state))

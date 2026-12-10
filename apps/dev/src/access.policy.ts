@@ -267,6 +267,12 @@ export const accessPolicy = defineAccessPolicy({
     },
     {
       method: "post",
+      path: "/translator/global/:global_slug/field",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
       path: "/translator/global/:global_slug/enqueue",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",

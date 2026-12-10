@@ -10,7 +10,7 @@ import {
 } from "../../../entities/translation/index.js";
 import { ChoiceGroup } from "../../../shared/ui/ChoiceGroup/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import type { UnmatchedSummary } from "../model/UnmatchedSummary.types.js";
+import type { UnmatchedRead } from "../model/UnmatchedSummary.types.js";
 
 import styles from "./styles.module.scss";
 
@@ -26,7 +26,7 @@ const CHOICES = [
 
 type UnmatchedAnswersSectionProps = {
   name: string;
-  summary: UnmatchedSummary;
+  unmatched: UnmatchedRead;
   checking: boolean;
   answer: UnlinkedListsAnswer;
   original: string;
@@ -36,14 +36,13 @@ type UnmatchedAnswersSectionProps = {
 
 export function UnmatchedAnswersSection({
   name,
-  summary,
+  unmatched,
   checking,
   answer,
   original,
   counted,
   onAnswer,
 }: UnmatchedAnswersSectionProps) {
-  const { documentsWithUnmatched, documentsRead, mostInOneDocument, unchecked, asks } = summary;
   if (checking) {
     return (
       <section className={styles.section}>
@@ -53,7 +52,8 @@ export function UnmatchedAnswersSection({
       </section>
     );
   }
-  if (!asks) return null;
+  if (unmatched.state === "unread" || !unmatched.summary.asks) return null;
+  const { documentsWithUnmatched, documentsRead, mostInOneDocument, unchecked } = unmatched.summary;
   return (
     <section className={styles.section}>
       <h3 className={`${styles.eyebrow} ${styles.eyebrowWithTag}`}>

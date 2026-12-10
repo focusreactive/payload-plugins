@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
 import {
+  type LiveKind,
   type LocaleChoice,
   type UnlinkedListsAnswer,
   batchOf,
@@ -12,6 +13,8 @@ import {
   liveKindsOf,
 } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
+import type { OpenTranslateGate } from "../model/TranslateGate.types.js";
+import type { UnmatchedRead } from "../model/UnmatchedSummary.types.js";
 import { unmatchedSummary } from "../model/unmatchedSummary.js";
 
 type BatchSource = {
@@ -22,6 +25,8 @@ type BatchSource = {
   unavailable: ReadonlySet<DocumentId>;
   list: ListTranslationState | undefined;
 };
+
+const NONE_KNOWN_LIVE: ReadonlyMap<DocumentId, LiveKind> = new Map();
 
 const toggled = <Item>(set: ReadonlySet<Item>, item: Item): Set<Item> => {
   const next = new Set(set);
@@ -42,20 +47,25 @@ export function useCollectionBatch({
   const [unticked, setUnticked] = useState<ReadonlySet<LocaleCode>>(new Set());
   const [chosen, setChosen] = useState<UnlinkedListsAnswer>("skip");
 
-  const live = liveKindsOf(list);
+  const live = list === undefined ? NONE_KNOWN_LIVE : liveKindsOf(list);
   const batch = batchOf(documents, unavailable, new Set(live.keys()));
   const candidates = locales.filter(({ code }) => code !== defaultLocale);
   const targets = candidates.map(({ code }) => code).filter((code) => !unticked.has(code));
-  const unmatched = unmatchedSummary({ documents: batch.queue, list, targets });
-  const enqueue = (rebuild: boolean) =>
-    collectionEnqueue({
+  const unmatched: UnmatchedRead =
+    list === undefined
+      ? { state: "unread" }
+      : { state: "read", summary: unmatchedSummary({ documents: batch.queue, list, targets }) };
+  const bodyFor = (gate: OpenTranslateGate, rebuild: boolean) => {
+    const { asks } = unmatchedSummary(gate);
+    return collectionEnqueue({
       collection,
-      targets,
-      documents: batch.queue,
+      targets: gate.targets,
+      documents: gate.documents,
       onlyBehind: abilities.staleness,
       rebuild,
-      unlinkedListsAnswer: unmatched.asks ? chosen : "skip",
+      unlinkedListsAnswer: asks ? chosen : "skip",
     });
+  };
   return {
     batch,
     live,
@@ -66,7 +76,6 @@ export function useCollectionBatch({
     answer: chosen,
     setAnswer: setChosen,
     toggleLocale: (code: LocaleCode) => setUnticked((current) => toggled(current, code)),
-    body: enqueue(false),
-    rebuildBody: enqueue(true),
+    bodyFor,
   };
 }

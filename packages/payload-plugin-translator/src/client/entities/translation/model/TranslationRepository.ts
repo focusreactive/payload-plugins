@@ -6,7 +6,7 @@ import type {
   EnqueueGlobalRequest,
   EnqueueListRequest,
   EnqueueResponse,
-  FieldTranslationRequest,
+  FieldToTranslate,
 } from "../../../../types/wire/ActionBodies.js";
 import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
@@ -53,5 +53,8 @@ export interface TranslationRepository {
 
   dismissStaleness(request: DismissOneRequest): Promise<void>;
 
-  translateField(request: FieldTranslationRequest): Promise<FieldTranslationResult>;
+  translateField(
+    document: DocumentAddress,
+    field: FieldToTranslate
+  ): Promise<FieldTranslationResult>;
 }

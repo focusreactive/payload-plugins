@@ -18,6 +18,7 @@ import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { ControlOutcome } from "../model/FieldControl.types.js";
 import type { LabelledField } from "../model/FieldLabel.shapes.js";
 import { fieldLabelOf } from "../model/fieldLabel.js";
+import { isListed, viewedDocument } from "../model/viewedDocument.js";
 import { ControlBody } from "./ControlBody.js";
 
 import styles from "./styles.module.scss";
@@ -39,16 +40,16 @@ const asError = (reason: unknown): Error => {
  *
  * @param props Payload's `beforeInput` props; only `field` is read, and its label names the field
  *   in the control's button names.
- * @returns The control, or `null` when field translation is not allowed, the document is not a saved
- *   collection document (a new document, or any global), the config has no localization, or the
- *   edited locale is the original.
+ * @returns The control, or `null` when field translation is not allowed, the document is not saved
+ *   (a new document, or a global never saved) or is a global the plugin does not list, the config
+ *   has no localization, or the edited locale is the original.
  */
 const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
-  const { abilities } = useTranslateKitConfig();
+  const { abilities, globals } = useTranslateKitConfig();
   const { i18n } = useTranslation();
   const { value, path } = useField<unknown>();
   const locale = useLocale();
-  const { collectionSlug, id } = useDocumentInfo();
+  const documentInfo = useDocumentInfo();
   const { config } = useConfig();
   const { setModified, setProcessing } = useForm();
   const dispatchFields = useFormFields(([, dispatch]) => dispatch);
@@ -67,8 +68,17 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
         target,
       })
     : null;
-  const saved = collectionSlug !== undefined && id !== undefined && id !== null;
-  const view = fieldControlView({ allowed: abilities.translateField, saved, pair, outcome });
+  const viewed = viewedDocument(documentInfo);
+  if (
+    !abilities.translateField ||
+    pair === null ||
+    viewed.state !== "saved" ||
+    !isListed(viewed.address, globals)
+  ) {
+    return null;
+  }
+  const { address } = viewed;
+  const view = fieldControlView({ pair, outcome });
 
   const writeFieldValue = (next: unknown) => {
     dispatchFields({ type: "UPDATE", path, value: next, initialValue: next });
@@ -76,18 +86,12 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
   };
 
   const translate = async (previous: unknown) => {
-    if (!saved) return;
     const request = { previous, target };
     setOutcome({ kind: "translating", ...request });
     inFlight.current += 1;
     setProcessing(true);
     try {
-      const answer = await mutateAsync({
-        collectionSlug,
-        fieldPath: path,
-        targetLng: target,
-        docId: id,
-      });
+      const answer = await mutateAsync({ document: address, fieldPath: path, targetLng: target });
       if (currentTarget.current !== target) {
         setOutcome(unlessMadeFor(target));
         return;
@@ -115,7 +119,6 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
     setOutcome(IDLE);
   };
 
-  if (view.kind === "hidden" || pair === null) return null;
   return (
     <div className={styles.control}>
       <ControlBody

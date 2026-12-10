@@ -13,7 +13,6 @@ export type ControlOutcome =
   | { kind: "noted"; notice: FieldTranslationNotice; target: LocaleCode };
 
 export type FieldControlView =
-  | { kind: "hidden" }
   | { kind: "unpaired"; hint: FieldTranslationNotice["message"] }
   | { kind: "ready"; notice: FieldTranslationNotice | null }
   | { kind: "translating" }

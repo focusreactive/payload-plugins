@@ -5,3 +5,4 @@ export { addressOfStoredKey, isReservedForGlobals, storedKeyOf } from "./documen
 export { logFieldsOf } from "./logFieldsOf.js";
 export { slugOf } from "./slugOf.js";
 export { documentKeyText } from "./documentKeyText.js";
+export { documentWords } from "./documentWords.js";

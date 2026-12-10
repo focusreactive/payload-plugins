@@ -21,8 +21,7 @@ export function useQueueSelection({ sent, leave, onAllQueued }: QueueSelection) 
   const { error, run } = useActionError();
   const [notQueued, setNotQueued] = useState(0);
 
-  const send = (body: EnqueueBody | null) => {
-    if (!body) return;
+  const send = (body: EnqueueBody) => {
     setNotQueued(0);
     run(async () => {
       const answer = await queue.mutateAsync(body);

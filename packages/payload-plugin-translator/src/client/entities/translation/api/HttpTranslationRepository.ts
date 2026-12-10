@@ -6,7 +6,7 @@ import type {
   EnqueueGlobalResponse,
   EnqueueListRequest,
   EnqueueResponse,
-  FieldTranslationRequest,
+  FieldToTranslate,
   WireEnvelope,
 } from "../../../../types/wire/ActionBodies.js";
 import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
@@ -160,11 +160,20 @@ export class HttpTranslationRepository implements TranslationRepository {
     await this.request(path, { method, body });
   }
 
-  async translateField(request: FieldTranslationRequest): Promise<FieldTranslationResult> {
-    const { method, path } = route("translateField", {});
+  async translateField(
+    document: DocumentAddress,
+    field: FieldToTranslate
+  ): Promise<FieldTranslationResult> {
+    const { method, path, body } =
+      document.kind === "global"
+        ? { ...route("globalTranslateField", { global_slug: document.global }), body: field }
+        : {
+            ...route("translateField", {}),
+            body: { collection_slug: document.collection, doc_id: document.id, ...field },
+          };
     const answer = await this.request<WireEnvelope<FieldTranslationResult>>(path, {
       method,
-      body: request,
+      body,
       timeout: FIELD_TRANSLATION_TIMEOUT_MS,
     });
     return answer.data;

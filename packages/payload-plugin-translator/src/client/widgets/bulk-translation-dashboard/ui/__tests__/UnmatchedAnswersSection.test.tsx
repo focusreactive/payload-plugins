@@ -8,12 +8,15 @@ const renderSection = (mostInOneDocument: number) =>
   render(
     <UnmatchedAnswersSection
       name="unmatched"
-      summary={{
-        documentsWithUnmatched: 1,
-        documentsRead: 1,
-        mostInOneDocument,
-        unchecked: false,
-        asks: true,
+      unmatched={{
+        state: "read",
+        summary: {
+          documentsWithUnmatched: 1,
+          documentsRead: 1,
+          mostInOneDocument,
+          unchecked: false,
+          asks: true,
+        },
       }}
       checking={false}
       answer="skip"

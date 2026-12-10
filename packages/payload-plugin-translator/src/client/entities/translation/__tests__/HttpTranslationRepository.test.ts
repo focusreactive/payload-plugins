@@ -148,12 +148,10 @@ describe("HttpTranslationRepository", () => {
     );
     let settled = false;
     const pending = refusalOf(
-      repository.translateField({
-        collection_slug: "pages",
-        field_path: "title",
-        target_lng: "de",
-        doc_id: "1",
-      })
+      repository.translateField(
+        { kind: "collection", collection: "pages", id: "1" },
+        { field_path: "title", target_lng: "de" }
+      )
     ).finally(() => {
       settled = true;
     });
@@ -218,5 +216,88 @@ describe("the two enqueue routes", () => {
     });
 
     expect(paths).toStrictEqual(["/api/translator/enqueue-list"]);
+  });
+});
+
+describe("the two field routes", () => {
+  const answer = { data: { status: "translated", value: "Hallo" } };
+
+  const recording = () => {
+    const calls: { path: string; method: string | undefined; body: unknown }[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      calls.push({
+        path: new URL(String(input)).pathname,
+        method: init?.method,
+        body: JSON.parse(String(init?.body)),
+      });
+      return Promise.resolve(Response.json(answer));
+    };
+    const repository = new HttpTranslationRepository(
+      createRequest({ baseURL: "http://host/api/translator", fetch })
+    );
+    return { calls, repository };
+  };
+
+  it("posts a collection document's field to /field with the body as it was", async () => {
+    const { calls, repository } = recording();
+    await expect(
+      repository.translateField(
+        { kind: "collection", collection: "pages", id: "1" },
+        { field_path: "title", target_lng: "de" }
+      )
+    ).resolves.toEqual(answer.data);
+
+    expect(calls).toEqual([
+      {
+        path: "/api/translator/field",
+        method: "POST",
+        body: { collection_slug: "pages", doc_id: "1", field_path: "title", target_lng: "de" },
+      },
+    ]);
+  });
+
+  it("posts a global's field to its own route, the slug encoded, with the slug out of the body", async () => {
+    const { calls, repository } = recording();
+
+    await expect(
+      repository.translateField(
+        { kind: "global", global: "site header" },
+        { field_path: "nav.0.label", target_lng: "de" }
+      )
+    ).resolves.toEqual(answer.data);
+
+    expect(calls).toEqual([
+      {
+        path: "/api/translator/global/site%20header/field",
+        method: "POST",
+        body: { field_path: "nav.0.label", target_lng: "de" },
+      },
+    ]);
+  });
+
+  it("waits as long for a global's field as for a collection document's", async () => {
+    vi.useFakeTimers();
+    try {
+      const repository = new HttpTranslationRepository(
+        createRequest({ baseURL: "/api/translator", fetch: hanging })
+      );
+      let settled = false;
+      const pending = refusalOf(
+        repository.translateField(
+          { kind: "global", global: "header" },
+          { field_path: "announcement", target_lng: "de" }
+        )
+      ).finally(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(FIELD_TRANSLATION_TIMEOUT_MS - REQUEST_TIMEOUT_MS);
+
+      expect(await pending).toMatchObject({ reason: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
