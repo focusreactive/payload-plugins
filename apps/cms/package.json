@@ -42,6 +42,7 @@
     "@focus-reactive/payload-plugin-stacked-editing": "workspace:*",
     "@focus-reactive/payload-plugin-translator": "workspace:*",
     "@focus-reactive/payload-plugin-visual-editing": "workspace:*",
+    "@focus-reactive/payload-plugin-workflows": "workspace:*",
     "@lexical/headless": "0.54.0",
     "@lexical/history": "0.54.0",
     "@lexical/list": "0.54.0",

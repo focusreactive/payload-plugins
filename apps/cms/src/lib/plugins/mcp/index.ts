@@ -1,3 +1,4 @@
+import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
 
 import { buildUrl } from "@/lib/utils/path/buildUrl";
@@ -191,6 +192,7 @@ export const mcpPluginConfig = mcpPlugin({
     tools: [
       ...createMcpTools(registry),
       uploadImage,
+      ...workflowMcpTools(),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ] as any,
   },
