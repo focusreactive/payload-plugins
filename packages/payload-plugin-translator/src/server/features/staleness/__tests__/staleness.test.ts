@@ -54,7 +54,7 @@ beforeEach(() => {
 
 function makeConfig(store: ProvenanceStore): StalenessConfig {
   return {
-    availableCollections: new Set(["posts"]) as StalenessConfig["availableCollections"],
+    managed: { collections: new Set(["posts"]), globals: new Set<string>() },
     stalenessFactory: (p) =>
       new DocumentStaleness(store, {}, documentStalenessIo(p, fingerprintsOf(schemaMap))),
   };
@@ -120,12 +120,12 @@ describe("GetDocumentStalenessHandler", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
-  it("fetches the current original once for multiple target locales", async () => {
+  it("fetches the current original once for the read check and once for all target locales", async () => {
     const store = makeStore({
       findByDocument: vi.fn().mockResolvedValue([makeRecord(), makeRecord({ targetLocale: "fr" })]),
     });
     await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    expect(payload.findByID).toHaveBeenCalledTimes(1);
+    expect(payload.findByID).toHaveBeenCalledTimes(2);
   });
 
   it("current original: judges a receipt from a former original against it, naming the receipt's locale", async () => {
@@ -143,7 +143,7 @@ describe("GetDocumentStalenessHandler", () => {
       expect.objectContaining({ target_lng: "de", source_lng: "en", is_stale: false }),
       expect.objectContaining({ target_lng: "it", source_lng: "fr", is_stale: false }),
     ]);
-    expect(payload.findByID).toHaveBeenCalledOnce();
+    expect(payload.findByID).toHaveBeenCalledTimes(2);
   });
 
   it("no longer configured: reports a receipt naming a removed locale without reading it", async () => {
@@ -281,5 +281,18 @@ describe("DismissStalenessHandler", () => {
       dismissReq({ ...body, collection_slug: "other" })
     );
     expect(res.status).toBe(400);
+  });
+});
+
+describe("the read of the document the staleness answer rests on", () => {
+  it("answers an empty list and a log line when that read throws, never 500", async () => {
+    (payload.findByID as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("db down"));
+    const handler = new GetDocumentStalenessHandler(makeConfig(makeStore()));
+
+    const response = await handler.handle(readReq());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { locales: [] } });
+    expect(logger.error).toHaveBeenCalled();
   });
 });

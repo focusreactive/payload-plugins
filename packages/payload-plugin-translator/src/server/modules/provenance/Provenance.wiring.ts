@@ -51,10 +51,10 @@ export const documentStalenessIo = (
 ): DocumentStalenessIo => ({
   fingerprintOf,
   logger: payload.logger,
-  readSource: ({ collection, id, locale, user }: Parameters<SourceDocumentReader>[0]) =>
+  readSource: ({ document, locale, user }: Parameters<SourceDocumentReader>[0]) =>
     fetchDocumentLocale({
       payload,
-      document: { kind: "collection", collection, id },
+      document,
       locale,
       user,
       scope: OUTSIDE_THE_CALLERS_TRANSACTION,

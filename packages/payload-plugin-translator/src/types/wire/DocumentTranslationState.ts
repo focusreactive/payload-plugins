@@ -47,9 +47,9 @@ export type LocaleState = {
   rows: LocaleRows;
 };
 
-export type DocumentTranslationState = {
-  collection: string;
-  id: DocumentId;
+export type StateOfDocument = { collection: string; id: DocumentId } | { global: string };
+
+export type DocumentTranslationState = StateOfDocument & {
   sourceLocale: LocaleCode;
   tree: readonly TreeNode[];
   excluded: readonly string[];

@@ -207,7 +207,7 @@ describe("the run bar", () => {
     fireEvent.click(retry);
 
     await waitFor(() => expect(runNow).toHaveBeenCalledTimes(1));
-    expect(runNow).toHaveBeenCalledWith({ collection: "pages", id: "1" });
+    expect(runNow).toHaveBeenCalledWith({ kind: "collection", collection: "pages", id: "1" });
   });
 
   it("warns that a new run beside a failed one leaves the failed locales untranslated", async () => {

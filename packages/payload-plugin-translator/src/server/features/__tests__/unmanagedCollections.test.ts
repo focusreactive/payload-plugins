@@ -50,7 +50,7 @@ function setup() {
     ...createTranslationRoutes({
       taskRunnerFactory,
       runRecordStoreFactory,
-      collectionConfig: { availableCollections },
+      managed: { collections: availableCollections, globals: new Set<string>() },
       schemaMap,
       state: { fingerprintOf: () => null },
       canHoldText: () => true,
@@ -58,8 +58,14 @@ function setup() {
       checks: checksGranted,
       settings: resolveSettings({}),
     }),
-    createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }),
-    createDismissStalenessRoute({ availableCollections, stalenessFactory }),
+    ...createGetDocumentStalenessRoute({
+      managed: { collections: availableCollections, globals: new Set<string>() },
+      stalenessFactory,
+    }),
+    ...createDismissStalenessRoute({
+      managed: { collections: availableCollections, globals: new Set<string>() },
+      stalenessFactory,
+    }),
     createFieldRoute({
       schemaMap,
       translationProvider,

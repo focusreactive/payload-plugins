@@ -15,6 +15,11 @@ export const ENDPOINTS = {
   runNow: { method: "post", path: "/run/:collection_slug/:collection_id" },
   dismissStaleness: { method: "post", path: "/stale/dismiss" },
   translateField: { method: "post", path: "/field" },
+  globalDocumentState: { method: "get", path: "/global/:global_slug/document-state" },
+  globalRunNow: { method: "post", path: "/global/:global_slug/run" },
+  globalEnqueue: { method: "post", path: "/global/:global_slug/enqueue" },
+  globalCancel: { method: "delete", path: "/global/:global_slug/cancel" },
+  globalDismissStaleness: { method: "post", path: "/global/:global_slug/stale/dismiss" },
 } as const;
 
 export type EndpointName = keyof typeof ENDPOINTS;

@@ -13,7 +13,7 @@ const idsOf = (count: number) => Array.from({ length: count }, (_, index) => Str
 
 function setup(count: number) {
   const repository = new InMemoryTranslationRepository(
-    idsOf(count).map((id) => ({ collection: "pages", id })),
+    idsOf(count).map((id) => ({ kind: "collection" as const, collection: "pages", id })),
     LOCALES
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

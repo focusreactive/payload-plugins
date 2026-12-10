@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
 import { collectionAddressOf } from "../../../core/domain/document-address/index.js";
 import { isObject } from "../../../core/kernel/utils/isObject.js";
 
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { EnqueueAssignment } from "../../modules/task-runner/types.js";
 import {
   DocumentIndependentFilterSchema,
@@ -44,7 +45,7 @@ const AskedOfEveryRoute = z.object({
   criteria: declaredToBeRefused(`\`criteria\` was merged into \`filters\`. ${SAY_IT_IN_FILTERS}`),
 });
 
-export type EnqueueAsk = z.infer<typeof AskedOfEveryRoute>;
+export type EnqueueAsk = Omit<z.infer<typeof AskedOfEveryRoute>, "collection_slug">;
 
 const NARROWS_A_RUN = [
   "filters",
@@ -123,6 +124,17 @@ export const EnqueueDocumentInputSchema = z.preprocess(
   }).superRefine(scopedPerLocaleOnly)
 );
 
+export const EnqueueGlobalInputSchema = z.preprocess(
+  (body, ctx) => sharedOrPerLocale(rebuildStandsAlone(body, ctx), ctx),
+  AskedOfEveryRoute.omit({ collection_slug: true })
+    .extend({
+      unlinked_list_answers: ListAnswersSchema.default({}),
+      locale_scopes: z.record(z.string().nonempty(), LocaleScopeSchema).optional(),
+    })
+    .strict()
+    .superRefine(scopedPerLocaleOnly)
+);
+
 export const EnqueueListInputSchema = z.preprocess(
   rebuildStandsAlone,
   AskedOfEveryRoute.extend({
@@ -139,7 +151,7 @@ export const EnqueueListInputSchema = z.preprocess(
 );
 
 export type EnqueueConfig = {
-  availableCollections: ReadonlySet<string>;
+  managed: ManagedDocuments;
   maxDocumentsPerRequest: number;
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
@@ -163,3 +175,8 @@ export const toAssignmentOutputs = (assigned: EnqueueAssignment[]): EnqueueAssig
       handle: entry.handle,
     };
   });
+
+export const toGlobalAssignmentOutputs = (
+  assigned: EnqueueAssignment[]
+): Omit<EnqueueAssignmentOutput, "collection_slug" | "collection_id">[] =>
+  assigned.map((entry) => ({ target_lng: entry.work.targetLng, handle: entry.handle }));

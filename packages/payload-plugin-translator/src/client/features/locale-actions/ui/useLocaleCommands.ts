@@ -9,6 +9,6 @@ export function useLocaleCommands(document: DocumentAddress, locale: LocaleCode)
   return {
     error,
     pending: dismiss.isPending,
-    keep: () => run(() => dismiss.mutateAsync({ ...document, target_lng: locale })),
+    keep: () => run(() => dismiss.mutateAsync({ document, target_lng: locale })),
   };
 }

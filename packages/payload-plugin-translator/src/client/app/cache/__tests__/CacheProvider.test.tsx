@@ -27,6 +27,7 @@ const config: TranslateKitConfig = {
     listState: true,
   },
   collections: {},
+  globals: {},
 };
 
 describe("the admin's composition root", () => {

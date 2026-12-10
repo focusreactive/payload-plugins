@@ -4,6 +4,7 @@ import type { DocumentAddress } from "../../../core/domain/document-address/inde
 import { ServerResponse } from "../../shared/http/ServerResponse.js";
 import { NOT_FOUND } from "../../shared/http/readRefusals.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
+import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
 
 import type { ReadableDocument } from "./ReadableDocument.types.js";
 
@@ -17,6 +18,9 @@ export async function requireReadableDocument<Address extends DocumentAddress>(q
   sourceLocale: string;
 }): Promise<Readable<Address>> {
   const { req, document: address, sourceLocale } = question;
+  if (address.kind === "global" && !registeredConfigOf(req.payload, address)) {
+    return { readable: false, refusal: ServerResponse.notFound(NOT_FOUND) };
+  }
   const content = await fetchDocumentLocale({
     payload: req.payload,
     document: address,

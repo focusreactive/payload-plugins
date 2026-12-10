@@ -15,7 +15,7 @@ const PAGE = ["1", "2", "3"];
 
 function setup() {
   const repository = new InMemoryTranslationRepository(
-    PAGE.map((id) => ({ collection: "pages", id })),
+    PAGE.map((id) => ({ kind: "collection", collection: "pages", id })),
     LOCALES
   );
   const wrapper = ({ children }: PropsWithChildren) => (
@@ -31,10 +31,14 @@ function setup() {
 describe("the document translation state", () => {
   it("is the state the repository in context answers", async () => {
     const { repository, wrapper } = setup();
-    const expected = await repository.getDocumentState({ collection: "pages", id: "1" });
+    const expected = await repository.getDocumentState({
+      kind: "collection",
+      collection: "pages",
+      id: "1",
+    });
 
     const { result } = renderHook(
-      () => useDocumentTranslationState({ collection: "pages", id: "1" }),
+      () => useDocumentTranslationState({ kind: "collection", collection: "pages", id: "1" }),
       { wrapper }
     );
 
@@ -45,7 +49,7 @@ describe("the document translation state", () => {
     const { repository, wrapper } = setup();
     const { result } = renderHook(
       () => ({
-        state: useDocumentTranslationState({ collection: "pages", id: "1" }),
+        state: useDocumentTranslationState({ kind: "collection", collection: "pages", id: "1" }),
         refresh: useRefreshTranslation(),
       }),
       { wrapper }
@@ -71,7 +75,7 @@ describe("the document translation state", () => {
     const read = vi.spyOn(repository, "getDocumentState");
 
     const { result } = renderHook(
-      () => useDocumentTranslationState({ collection: "pages", id: undefined }),
+      () => useDocumentTranslationState({ kind: "collection", collection: "pages", id: undefined }),
       { wrapper }
     );
 

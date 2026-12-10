@@ -39,7 +39,11 @@ const TranslationStatusCell = (await import("../TranslationStatusCell.js")).defa
 
 const AT = "2026-11-01T09:00:00.000Z";
 const LOCALES = { source: "en", targets: ["de", "fr", "es"] };
-const DOCUMENTS = ["1", "2", "3"].map((id) => ({ collection: "pages", id }));
+const DOCUMENTS = ["1", "2", "3"].map((id) => ({
+  kind: "collection" as const,
+  collection: "pages",
+  id,
+}));
 const ABILITIES: Abilities = {
   translate: true,
   cancel: true,
@@ -80,6 +84,7 @@ function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
         maxDocumentsPerRequest: 500,
         abilities,
         collections: {},
+        globals: {},
       }}
     >
       <TranslationRepositoryProvider repository={repository}>

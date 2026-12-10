@@ -60,4 +60,5 @@ export const Footer: GlobalConfig = {
   ],
   label: "Footer",
   slug: "footer",
+  versions: { drafts: true },
 };

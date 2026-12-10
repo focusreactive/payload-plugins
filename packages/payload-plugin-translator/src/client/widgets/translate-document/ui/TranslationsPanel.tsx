@@ -134,7 +134,7 @@ export function TranslationsPanel({
   source,
   onClose,
 }: TranslationsPanelProps) {
-  const { collections, abilities } = useTranslateKitConfig();
+  const { collections, globals, abilities } = useTranslateKitConfig();
   const labelOf = (code: LocaleCode) =>
     locales.find((choice) => choice.code === code)?.label ?? code;
   const drafting = useRunDraft(read.data);
@@ -143,7 +143,9 @@ export function TranslationsPanel({
   const bar = barStateOf({ read, abilities, plan });
 
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
-  const auto = collections[document.collection]?.autoTranslate ?? null;
+  const facts =
+    document.kind === "global" ? globals[document.global] : collections[document.collection];
+  const auto = facts?.autoTranslate ?? null;
   const tagged = read.data?.locales.some(drawsATag) ?? false;
 
   return (

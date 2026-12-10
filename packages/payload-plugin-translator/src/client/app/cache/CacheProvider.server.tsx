@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from "react";
 
-import type { CollectionFacts } from "../../../types/wire/TranslateKitConfig.js";
+import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig.js";
 import { deriveAbilities, routeKey } from "../../../types/wire/deriveAbilities.js";
 import type { RouteRef } from "../../../types/wire/RouteRef.types.js";
 
@@ -10,6 +10,7 @@ export type CacheProviderSource = {
   basePath: string;
   maxDocumentsPerRequest: number;
   collections: Readonly<Record<string, CollectionFacts>>;
+  globals: Readonly<Record<string, GlobalFacts>>;
   /**
    * The routes registered when the config was built, before the `onInit` cut-off.
    */
@@ -27,6 +28,7 @@ export default async function CacheProviderServer({
   basePath,
   maxDocumentsPerRequest,
   collections,
+  globals,
   registered,
   routeCutOff,
   children,
@@ -38,6 +40,7 @@ export default async function CacheProviderServer({
       basePath={basePath}
       maxDocumentsPerRequest={maxDocumentsPerRequest}
       collections={collections}
+      globals={globals}
       abilities={deriveAbilities(reachable, basePath)}
     >
       {children}

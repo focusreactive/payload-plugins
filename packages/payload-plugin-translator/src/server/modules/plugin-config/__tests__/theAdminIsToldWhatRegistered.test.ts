@@ -57,11 +57,13 @@ const adminConfigOf = (config: Config): TranslateKitConfig => {
     (entry): entry is CacheProviderExport => entry instanceof CacheProviderExport
   );
   expect(exports).toHaveLength(1);
-  const { basePath, maxDocumentsPerRequest, collections, registered } = exports[0].serverProps;
+  const { basePath, maxDocumentsPerRequest, collections, globals, registered } =
+    exports[0].serverProps;
   return {
     basePath,
     maxDocumentsPerRequest,
     collections,
+    globals,
     abilities: deriveAbilities(registered, basePath),
   };
 };

@@ -65,7 +65,10 @@ describe("EnqueueTranslationHandler", () => {
     };
 
     config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
+      managed: {
+        collections: new Set(["posts", "pages"] as CollectionSlug[]),
+        globals: new Set<string>(),
+      },
       maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,
@@ -430,7 +433,7 @@ describe("EnqueueTranslationHandler", () => {
     ) =>
       new EnqueueTranslationHandler(
         {
-          availableCollections: config.availableCollections,
+          managed: config.managed,
           maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => true,
           holdsText: () => true,
@@ -465,7 +468,7 @@ describe("EnqueueTranslationHandler", () => {
     it("takes a collection with nothing translatable, where no field could hold anything", async () => {
       const response = await new EnqueueTranslationHandler(
         {
-          availableCollections: config.availableCollections,
+          managed: config.managed,
           maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => false,
           holdsText: () => false,

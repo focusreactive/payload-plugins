@@ -7,8 +7,9 @@ import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordS
 
 describe("createGetDocumentStatusRoute (contract)", () => {
   it("is GET /document/:collection_slug/:collection_id, asked against translate", () => {
-    const route = createGetDocumentStatusRoute({ availableCollections: new Set() }, () =>
-      storeDouble()
+    const [route] = createGetDocumentStatusRoute(
+      { managed: { collections: new Set(), globals: new Set<string>() } },
+      () => storeDouble()
     );
 
     expect(route).toMatchObject({

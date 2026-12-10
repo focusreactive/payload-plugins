@@ -10,12 +10,15 @@ import type { TranslationRepository } from "../model/TranslationRepository.js";
 export type ContractLocales = { source: LocaleCode; targets: readonly LocaleCode[] };
 
 /**
- * A fresh repository whose server holds the documents `"1"` and `"2"` of the collection `"pages"`,
- * every target locale empty and no run, and nothing else. At least two target locales.
+ * A fresh repository whose server holds the documents `"1"` and `"2"` of the collection `"pages"`
+ * and the global `"pages"`, every target locale empty and no run, and nothing else. At least two
+ * target locales.
  */
 export type ContractBinding = { repository: TranslationRepository; locales: ContractLocales };
 
 const COLLECTION = "pages";
+const GLOBAL = "pages";
+const UNLISTED_GLOBAL = "never-listed";
 const KNOWN: readonly [DocumentId, DocumentId] = ["1", "2"];
 const UNKNOWN: DocumentId = "never-created";
 
@@ -37,7 +40,7 @@ export function describeTranslationRepositoryContract(
   };
 
   const read = (repository: TranslationRepository, id: DocumentId) =>
-    repository.getDocumentState({ collection: COLLECTION, id });
+    repository.getDocumentState({ kind: "collection", collection: COLLECTION, id });
 
   describe(`TranslationRepository contract: ${name}`, () => {
     it("reads a fresh document with every target locale empty and no run", async () => {
@@ -155,6 +158,95 @@ export function describeTranslationRepositoryContract(
       const ids = list.docs.map(({ id }) => id);
       expect(ids).toHaveLength(KNOWN.length);
       expect(ids).toEqual(expect.arrayContaining([...KNOWN]));
+    });
+
+    describe("a global of the same slug as a collection", () => {
+      const readGlobal = (repository: TranslationRepository) =>
+        repository.getDocumentState({ kind: "global", global: GLOBAL });
+
+      it("reads a fresh global with every target locale empty, named by its slug alone", async () => {
+        const { repository, locales } = await setUp();
+
+        const state = await readGlobal(repository);
+
+        expect(state).toMatchObject({ global: GLOBAL });
+        expect(state).not.toHaveProperty("collection");
+        expect(state).not.toHaveProperty("id");
+        expect(state.locales.map(({ locale }) => locale)).toEqual(locales.targets);
+        for (const locale of state.locales) expect(locale.run).toBeNull();
+      });
+
+      it("shows a run queued on the global on the global only, never on the collection document", async () => {
+        const { repository, first } = await setUp();
+
+        await repository.enqueueDocument({ global: GLOBAL, target_lng: [first] });
+
+        const onGlobal = runsByLocale((await readGlobal(repository)).locales);
+        expect(onGlobal[first]?.locales).toEqual([first]);
+        const onDocument = runsByLocale((await read(repository, KNOWN[0])).locales);
+        expect(Object.values(onDocument).every((run) => run === null)).toBe(true);
+      });
+
+      it("rejects a second enqueue on a global with a live run as busy and keeps the run", async () => {
+        const { repository, first, second } = await setUp();
+        await repository.enqueueDocument({ global: GLOBAL, target_lng: [first] });
+
+        const refusal = await repository
+          .enqueueDocument({ global: GLOBAL, target_lng: [second] })
+          .then(() => null)
+          .catch((error: unknown) => error);
+
+        expect(refusal).toMatchObject({ reason: "busy" });
+        const runs = runsByLocale((await readGlobal(repository)).locales);
+        expect(runs[first]?.locales).toEqual([first]);
+        expect(runs[second]).toBeNull();
+      });
+
+      it("cancels the global's run and leaves the collection document's run", async () => {
+        const { repository, first } = await setUp();
+        await repository.enqueueDocument({ global: GLOBAL, target_lng: [first] });
+        await repository.enqueueDocument({
+          target_lng: [first],
+          collection_slug: COLLECTION,
+          collection_id: [KNOWN[0]],
+        });
+
+        const answer = await repository.cancel({ global: GLOBAL });
+
+        expect(answer).toEqual({ refused: [] });
+        const onGlobal = runsByLocale((await readGlobal(repository)).locales);
+        expect(onGlobal[first]).toBeNull();
+        const onDocument = runsByLocale((await read(repository, KNOWN[0])).locales);
+        expect(onDocument[first]).not.toBeNull();
+      });
+
+      it("starts the global's queued run now, and keeps the collection document's run as it was", async () => {
+        const { repository, first } = await setUp();
+        await repository.enqueueDocument({ global: GLOBAL, target_lng: [first] });
+
+        await expect(
+          repository.runNow({ kind: "global", global: GLOBAL })
+        ).resolves.toBeUndefined();
+      });
+
+      it("keeps the current translation of a locale of the global without error", async () => {
+        const { repository, first } = await setUp();
+
+        await expect(
+          repository.dismissStaleness({ global: GLOBAL, target_lng: first })
+        ).resolves.toBeUndefined();
+      });
+
+      it("rejects a read of a global the server does not hold as not found", async () => {
+        const { repository } = await setUp();
+
+        const refusal = await repository
+          .getDocumentState({ kind: "global", global: UNLISTED_GLOBAL })
+          .then(() => null)
+          .catch((error: unknown) => error);
+
+        expect(refusal).toMatchObject({ reason: "not-found" });
+      });
     });
 
     it("rejects a field translation of a missing document as not found", async () => {

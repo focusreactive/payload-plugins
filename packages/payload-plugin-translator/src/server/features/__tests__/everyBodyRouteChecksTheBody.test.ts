@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
+import type { CollectionConfig, Config, Endpoint, GlobalConfig, PayloadRequest } from "payload";
 
 import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.js";
 import type { TaskRunnerProvider } from "../../modules/task-runner/index.js";
@@ -13,6 +13,8 @@ const posts: CollectionConfig = {
   slug: "posts",
   fields: [{ name: "title", type: "text", localized: true }],
 };
+
+const header: GlobalConfig = { slug: "header", fields: [] };
 
 const granting = { translate: () => true };
 
@@ -29,6 +31,7 @@ const runner: TaskRunnerProvider = {
 const registeredRoutes = async (): Promise<Endpoint[]> => {
   const options: TranslatorPluginConfig = {
     collections: [posts],
+    globals: [header],
     translationProvider: provider,
     runner,
     access: granting,
@@ -39,6 +42,7 @@ const registeredRoutes = async (): Promise<Endpoint[]> => {
 
   const config = await translatorPlugin(options)({
     collections: [posts],
+    globals: [header],
     localization: { defaultLocale: "en", locales: ["en", "de"] },
   } as unknown as Config);
 
@@ -48,7 +52,7 @@ const registeredRoutes = async (): Promise<Endpoint[]> => {
 const withHeaders = async (endpoint: Endpoint, headers: Record<string, string>) =>
   await endpoint.handler({
     headers: new Headers(headers),
-    routeParams: { collection_slug: "posts", collection_id: "1" },
+    routeParams: { collection_slug: "posts", collection_id: "1", global_slug: "header" },
     searchParams: new URLSearchParams(),
     user: { id: "anna", collection: "users" },
     payload: {
@@ -82,6 +86,8 @@ describe("a route that reads a body says so before anything reads it", () => {
       "post /translator/enqueue",
       "post /translator/enqueue-list",
       "post /translator/field",
+      "post /translator/global/:global_slug/enqueue",
+      "post /translator/global/:global_slug/stale/dismiss",
       "post /translator/stale/dismiss",
       "post /translator/view-documents/:collection_slug",
     ]);
@@ -97,6 +103,8 @@ describe("a route that reads a body says so before anything reads it", () => {
       "post /translator/enqueue",
       "post /translator/enqueue-list",
       "post /translator/field",
+      "post /translator/global/:global_slug/enqueue",
+      "post /translator/global/:global_slug/stale/dismiss",
       "post /translator/stale/dismiss",
       "post /translator/view-documents/:collection_slug",
     ]);

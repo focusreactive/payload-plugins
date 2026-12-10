@@ -70,14 +70,23 @@ const TRANSLATE = "Translate Title from English into Español";
 const TRANSLATING = "Translating Title into Español";
 
 function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
-  const repository = new InMemoryTranslationRepository([{ collection: "pages", id: "1" }], {
-    source: "en",
-    targets: ["de", "es"],
-  });
+  const repository = new InMemoryTranslationRepository(
+    [{ kind: "collection", collection: "pages", id: "1" }],
+    {
+      source: "en",
+      targets: ["de", "es"],
+    }
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
     <TranslateKitConfigProvider
-      config={{ basePath: "/translator", maxDocumentsPerRequest: 500, abilities, collections: {} }}
+      config={{
+        basePath: "/translator",
+        maxDocumentsPerRequest: 500,
+        abilities,
+        collections: {},
+        globals: {},
+      }}
     >
       <TranslationRepositoryProvider repository={repository}>
         <QueryClientProvider client={client}>

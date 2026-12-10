@@ -56,6 +56,8 @@ export type EnqueueOutcome = {
 
 export type RunNowOutcome = "started" | "already-running" | "unknown";
 
+export type CollectionDocumentState = Extract<DocumentTranslationState, { collection: string }>;
+
 type DocumentKey = string;
 
 type RunHandle = string;
@@ -130,8 +132,8 @@ export class StubWorld {
     this.now = now;
   }
 
-  documentState(document: DocumentRef, locales: WorldLocales): DocumentTranslationState {
-    const state: DocumentTranslationState = {
+  documentState(document: DocumentRef, locales: WorldLocales): CollectionDocumentState {
+    const state: CollectionDocumentState = {
       collection: document.collection,
       id: document.id,
       sourceLocale: locales.source,

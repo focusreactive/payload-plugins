@@ -16,6 +16,7 @@ const PINNED = [
   "enqueue",
   "enqueue-list",
   "field",
+  "global",
   "list-state",
   "run",
   "stale",
@@ -67,10 +68,10 @@ describe("the names the plugin owns", () => {
     }
   });
 
-  it("pins the set: 11 in use, 29 spare, and translator", () => {
-    expect(FIRST_SEGMENTS_IN_USE).toHaveLength(11);
+  it("pins the set: 12 in use, 29 spare, and translator", () => {
+    expect(FIRST_SEGMENTS_IN_USE).toHaveLength(12);
     expect(FIRST_SEGMENTS_HELD_BACK).toHaveLength(29);
     expect([...RESERVED_MODULE_NAMES]).toEqual(PINNED);
-    expect(RESERVED_MODULE_NAMES).toHaveLength(41);
+    expect(RESERVED_MODULE_NAMES).toHaveLength(42);
   });
 });

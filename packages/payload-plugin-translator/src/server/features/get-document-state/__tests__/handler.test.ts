@@ -86,7 +86,7 @@ const requestFor = (world: World): PayloadRequest => {
 const handlerFor = (world: World, keepsRecords = true) =>
   new GetDocumentStateHandler(
     {
-      availableCollections: new Set(["posts"] as CollectionSlug[]),
+      managed: { collections: new Set(["posts"] as CollectionSlug[]), globals: new Set<string>() },
       schemaMap,
       fingerprintOf,
       holdsText: () => true,
@@ -125,7 +125,7 @@ describe("refusing to answer", () => {
   it("refuses a collection it does not manage", async () => {
     const handler = new GetDocumentStateHandler(
       {
-        availableCollections: new Set(),
+        managed: { collections: new Set(), globals: new Set<string>() },
         schemaMap,
         fingerprintOf,
         holdsText: () => true,
@@ -160,7 +160,7 @@ describe("what the answer carries about the document", () => {
 
     expect(status).toBe(200);
     expect(body.sourceLocale).toBe("en");
-    expect(body.collection).toBe("posts");
+    expect(body).toMatchObject({ collection: "posts", id: "doc-1" });
     expect(body.tree).toStrictEqual([
       { kind: "leaf", label: "Title", address: "title", required: true },
       { kind: "leaf", label: "Summary", address: "summary", required: false },
@@ -364,14 +364,21 @@ describe("the document's run", () => {
     };
     const handler = new RunTranslationHandler(
       {
-        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        managed: {
+          collections: new Set(["posts"] as CollectionSlug[]),
+          globals: new Set<string>(),
+        },
         mayManageJobs: async () => true,
       },
       runners,
       () => storeDouble({ findByDocument: vi.fn().mockResolvedValue(rows) })
     );
     await handler.handle({
-      payload: {},
+      payload: {
+        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        collections: {},
+        findByID: async () => ({ id: "d1" }),
+      },
       user: { id: "anna", collection: "users" },
       routeParams: { collection_slug: "posts", collection_id: "doc-1" },
     } as unknown as PayloadRequest);

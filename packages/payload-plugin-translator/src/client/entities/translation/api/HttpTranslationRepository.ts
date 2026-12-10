@@ -1,9 +1,9 @@
 import type { CollectionSlug } from "../../../../types/wire/primitives.js";
 import type {
+  CancelGlobalResponse,
   CancelRequest,
   CancelResponse,
-  DismissStalenessRequest,
-  EnqueueDocumentRequest,
+  EnqueueGlobalResponse,
   EnqueueListRequest,
   EnqueueResponse,
   FieldTranslationRequest,
@@ -17,9 +17,11 @@ import type { FieldTranslationResult } from "../../../../types/wire/field-transl
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { ApiRequest } from "../../../shared/api/createRequest.js";
 import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
+import type { DocumentAddress } from "../model/DocumentAddress.types.js";
 import type {
-  CancelDocumentsRequest,
-  DocumentAddress,
+  CancelRunsRequest,
+  DismissOneRequest,
+  EnqueueOneRequest,
   ListStateRequest,
   TranslationRepository,
 } from "../model/TranslationRepository.js";
@@ -47,6 +49,15 @@ function route<Name extends EndpointName>(name: Name, params: RouteParams<Name>)
   return { method, path: filled };
 }
 
+function namedByGlobal(global: string, answer: EnqueueGlobalResponse): EnqueueResponse {
+  const { refused, busy, assignments: _assignments, ...rest } = answer;
+  return {
+    ...rest,
+    ...(refused ? { refused: [global] } : {}),
+    ...(busy ? { busy: [global] } : {}),
+  };
+}
+
 export class HttpTranslationRepository implements TranslationRepository {
   private readonly request: ApiRequest;
 
@@ -54,11 +65,14 @@ export class HttpTranslationRepository implements TranslationRepository {
     this.request = request;
   }
 
-  async getDocumentState({ collection, id }: DocumentAddress): Promise<DocumentTranslationState> {
-    const { method, path } = route("documentState", {
-      collection_slug: collection,
-      collection_id: id,
-    });
+  async getDocumentState(document: DocumentAddress): Promise<DocumentTranslationState> {
+    const { method, path } =
+      document.kind === "global"
+        ? route("globalDocumentState", { global_slug: document.global })
+        : route("documentState", {
+            collection_slug: document.collection,
+            collection_id: document.id,
+          });
     const answer = await this.request<WireEnvelope<DocumentTranslationState>>(path, { method });
     return answer.data;
   }
@@ -82,8 +96,13 @@ export class HttpTranslationRepository implements TranslationRepository {
     return answer.data;
   }
 
-  async enqueueDocument(request: EnqueueDocumentRequest): Promise<EnqueueResponse> {
-    return await this.queue("enqueue", request);
+  async enqueueDocument(request: EnqueueOneRequest): Promise<EnqueueResponse> {
+    if (!("global" in request)) return await this.queue("enqueue", request);
+
+    const { global, ...body } = request;
+    const { method, path } = route("globalEnqueue", { global_slug: global });
+    const answer = await this.request<WireEnvelope<EnqueueGlobalResponse>>(path, { method, body });
+    return rejectBusyEnqueue(namedByGlobal(global, answer.data));
   }
 
   async enqueueList(request: EnqueueListRequest): Promise<EnqueueResponse> {
@@ -92,16 +111,21 @@ export class HttpTranslationRepository implements TranslationRepository {
 
   private async queue(
     endpoint: "enqueue" | "enqueueList",
-    body: EnqueueDocumentRequest | EnqueueListRequest
+    body: Exclude<EnqueueOneRequest, { global: string }> | EnqueueListRequest
   ): Promise<EnqueueResponse> {
     const { method, path } = route(endpoint, {});
     const answer = await this.request<WireEnvelope<EnqueueResponse>>(path, { method, body });
     return rejectBusyEnqueue(answer.data);
   }
 
-  async cancel({ collection, ids }: CancelDocumentsRequest): Promise<CancelResponse> {
+  async cancel(request: CancelRunsRequest): Promise<CancelResponse> {
+    if ("global" in request) return await this.cancelGlobal(request.global);
+
     const { method, path } = route("cancel", {});
-    const body: CancelRequest = { collection_slug: collection, collection_id: [...ids] };
+    const body: CancelRequest = {
+      collection_slug: request.collection,
+      collection_id: [...request.ids],
+    };
     const answer = await this.request<WireEnvelope<CancelResponse> | undefined>(path, {
       method,
       body,
@@ -109,14 +133,31 @@ export class HttpTranslationRepository implements TranslationRepository {
     return answer?.data ?? { refused: [] };
   }
 
-  async runNow({ collection, id }: DocumentAddress): Promise<void> {
-    const { method, path } = route("runNow", { collection_slug: collection, collection_id: id });
+  private async cancelGlobal(global: string): Promise<CancelResponse> {
+    const { method, path } = route("globalCancel", { global_slug: global });
+    const answer = await this.request<WireEnvelope<CancelGlobalResponse> | undefined>(path, {
+      method,
+    });
+    return { refused: answer?.data.refused ? [global] : [] };
+  }
+
+  async runNow(document: DocumentAddress): Promise<void> {
+    const { method, path } =
+      document.kind === "global"
+        ? route("globalRunNow", { global_slug: document.global })
+        : route("runNow", { collection_slug: document.collection, collection_id: document.id });
     await this.request(path, { method });
   }
 
-  async dismissStaleness(request: DismissStalenessRequest): Promise<void> {
-    const { method, path } = route("dismissStaleness", {});
-    await this.request(path, { method, body: request });
+  async dismissStaleness(request: DismissOneRequest): Promise<void> {
+    if (!("global" in request)) {
+      const { method, path } = route("dismissStaleness", {});
+      await this.request(path, { method, body: request });
+      return;
+    }
+    const { global, ...body } = request;
+    const { method, path } = route("globalDismissStaleness", { global_slug: global });
+    await this.request(path, { method, body });
   }
 
   async translateField(request: FieldTranslationRequest): Promise<FieldTranslationResult> {

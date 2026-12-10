@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
+import type { CollectionConfig, Config, Endpoint, GlobalConfig, PayloadRequest } from "payload";
 
 import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
 import { createSyncRunner } from "../../../modules/task-runner/sync-runner/index.js";
@@ -16,6 +16,8 @@ const posts: CollectionConfig = {
   slug: "posts",
   fields: [{ name: "title", type: "text", localized: true }],
 };
+
+const header: GlobalConfig = { slug: "header", fields: [] };
 
 type Guards = { access: TranslatorAccess; documentAccess: DocumentTranslationAccess };
 
@@ -58,6 +60,7 @@ const registeredRoutes = async (
 ): Promise<Endpoint[]> => {
   const options: TranslatorPluginConfig = {
     collections: [posts],
+    globals: [header],
     translationProvider: provider,
     runner,
     access: guards.access,
@@ -72,6 +75,7 @@ const registeredRoutes = async (
 
   const config = await translatorPlugin(options)({
     collections: [posts],
+    globals: [header],
     localization: { defaultLocale: "en", locales: ["en", "de"] },
   } as unknown as Config);
 
@@ -98,6 +102,13 @@ describe("every route the plugin registers is behind the guard", () => {
       "/translator/enqueue",
       "/translator/enqueue-list",
       "/translator/field",
+      "/translator/global/:global_slug/cancel",
+      "/translator/global/:global_slug/document",
+      "/translator/global/:global_slug/document-state",
+      "/translator/global/:global_slug/enqueue",
+      "/translator/global/:global_slug/run",
+      "/translator/global/:global_slug/stale",
+      "/translator/global/:global_slug/stale/dismiss",
       "/translator/list-state/:collection_slug",
       "/translator/run/:collection_slug/:collection_id",
       "/translator/stale/:collection_slug/:collection_id",
@@ -120,6 +131,11 @@ describe("every route the plugin registers is behind the guard", () => {
       "/translator/enqueue",
       "/translator/enqueue-list",
       "/translator/field",
+      "/translator/global/:global_slug/document",
+      "/translator/global/:global_slug/document-state",
+      "/translator/global/:global_slug/enqueue",
+      "/translator/global/:global_slug/stale",
+      "/translator/global/:global_slug/stale/dismiss",
       "/translator/list-state/:collection_slug",
       "/translator/stale/:collection_slug/:collection_id",
       "/translator/stale/dismiss",

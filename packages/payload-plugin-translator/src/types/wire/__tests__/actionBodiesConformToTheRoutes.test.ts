@@ -1,20 +1,31 @@
 import type { z } from "zod";
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { CancelInputSchema } from "../../../server/features/cancel/model.js";
 import type {
   EnqueueAssignmentOutput,
   EnqueueDocumentInputSchema,
+  EnqueueGlobalInputSchema,
   EnqueueListInputSchema,
 } from "../../../server/features/enqueue-translation/model.js";
-import type { DismissStalenessInputSchema } from "../../../server/features/staleness/model.js";
+import type {
+  DismissGlobalStalenessInputSchema,
+  DismissStalenessInputSchema,
+} from "../../../server/features/staleness/model.js";
 import type { FieldTranslationInputSchema } from "../../../server/features/translate-field/model.js";
 import type { UnlinkedListsAnswerSchema } from "../../../core/domain/row-pairing/listPolicy.js";
 import type { UnlinkedListsAnswer } from "../../../core/domain/row-pairing/ListPolicy.types.js";
 import type { DocumentId } from "../primitives.js";
+import { ENDPOINTS } from "../endpoints.js";
 import type {
+  CancelGlobalResponse,
   CancelRequest,
+  CancelResponse,
+  DismissGlobalStalenessRequest,
   DismissStalenessRequest,
+  EnqueueGlobalRequest,
+  EnqueueGlobalResponse,
+  EnqueueResponse,
   EnqueueAssignmentBody,
   EnqueueDocumentRequest,
   EnqueueListRequest,
@@ -70,5 +81,48 @@ describe("the action bodies the admin sends are the ones the routes accept", () 
     expectTypeOf<OnTheWire>().toEqualTypeOf<z.infer<typeof UnlinkedListsAnswerSchema>>();
     expectTypeOf<OnTheWire>().toEqualTypeOf<UnlinkedListsAnswer>();
     expectTypeOf<"replace">().toExtend<OnTheWire>();
+  });
+
+  it("enqueue on a global", () => {
+    expectTypeOf<EnqueueGlobalRequest>().toExtend<z.input<typeof EnqueueGlobalInputSchema>>();
+  });
+
+  it("dismiss on a global", () => {
+    expectTypeOf<DismissGlobalStalenessRequest>().toExtend<
+      z.input<typeof DismissGlobalStalenessInputSchema>
+    >();
+  });
+
+  it("a global body is the collection body without the collection's address, with no field written twice", () => {
+    expectTypeOf<EnqueueGlobalRequest>().toEqualTypeOf<
+      Omit<EnqueueDocumentRequest, "collection_slug" | "collection_id">
+    >();
+    expectTypeOf<DismissGlobalStalenessRequest>().toEqualTypeOf<
+      Omit<DismissStalenessRequest, "collection_slug" | "collection_id">
+    >();
+    expectTypeOf<EnqueueGlobalRequest>().not.toHaveProperty("collection_slug");
+    expectTypeOf<EnqueueGlobalRequest>().not.toHaveProperty("collection_id");
+  });
+
+  it("a global's answers say whether, where a collection's name which", () => {
+    expectTypeOf<EnqueueGlobalResponse["refused"]>().toEqualTypeOf<true | undefined>();
+    expectTypeOf<EnqueueGlobalResponse["busy"]>().toEqualTypeOf<true | undefined>();
+    expectTypeOf<EnqueueResponse["refused"]>().toEqualTypeOf<readonly DocumentId[] | undefined>();
+    expectTypeOf<CancelGlobalResponse>().toEqualTypeOf<{ refused: boolean }>();
+    expectTypeOf<CancelResponse>().toEqualTypeOf<{ refused: readonly DocumentId[] }>();
+  });
+});
+
+describe("the paths of the global endpoints", () => {
+  const GLOBAL = [
+    ["globalDocumentState", "get", "/global/:global_slug/document-state"],
+    ["globalRunNow", "post", "/global/:global_slug/run"],
+    ["globalEnqueue", "post", "/global/:global_slug/enqueue"],
+    ["globalCancel", "delete", "/global/:global_slug/cancel"],
+    ["globalDismissStaleness", "post", "/global/:global_slug/stale/dismiss"],
+  ] as const;
+
+  it.each(GLOBAL)("%s is %s %s", (name, method, path) => {
+    expect(ENDPOINTS[name]).toEqual({ method, path });
   });
 });

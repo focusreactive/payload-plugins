@@ -271,6 +271,45 @@ describe("the run record store", () => {
       );
     });
 
+    it("asks for the live rows of a global, every unsettled one, by the key it is stored under", async () => {
+      const { payload, spies } = payloadWith({});
+
+      await new PayloadRunRecordStore(payload, SLUG).findLiveByDocument(
+        storedKeyOf({ kind: "global", global: "header" })
+      );
+
+      expect(spies.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            and: [
+              {
+                and: [
+                  { collectionSlug: { equals: "global:header" } },
+                  { collectionId: { equals: "global" } },
+                ],
+              },
+              { settledAt: { exists: false } },
+            ],
+          },
+        })
+      );
+    });
+
+    it("returns every live row of the document, not only the newest", async () => {
+      const live = [record({ handle: "run-1" }), record({ handle: "run-2", targetLng: "fr" })];
+      const { payload } = payloadWith({
+        find: vi
+          .fn()
+          .mockResolvedValue({ docs: live.map((row, index) => ({ id: `r${index}`, ...row })) }),
+      });
+
+      const found = await new PayloadRunRecordStore(payload, SLUG).findLiveByDocument(
+        storedKeyOf({ kind: "global", global: "header" })
+      );
+
+      expect(found.map((row) => row.handle)).toEqual(["run-1", "run-2"]);
+    });
+
     it("reads a row back as the record that was stored", async () => {
       const stored = record({ outcome: "delivered", settledAt: "2026-10-26T10:05:00.000Z" });
       const { payload } = payloadWith({

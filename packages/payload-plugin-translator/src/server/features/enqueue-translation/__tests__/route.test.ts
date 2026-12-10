@@ -8,7 +8,7 @@ import type { EnqueueConfig } from "../model.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
 const config: EnqueueConfig = {
-  availableCollections: new Set(),
+  managed: { collections: new Set(), globals: new Set<string>() },
   maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   canHoldText: () => true,
   holdsText: () => true,
@@ -18,7 +18,7 @@ const runner = { create: vi.fn(), capabilities: { stop: true, run: true }, repor
 
 describe("the enqueue routes (contract)", () => {
   it("POST /enqueue is asked against translate", () => {
-    const route = createEnqueueRoute(runner, () => storeDouble(), config);
+    const [route] = createEnqueueRoute(runner, () => storeDouble(), config);
 
     expect(route).toMatchObject({ method: "post", path: "/enqueue", right: TRANSLATE });
   });

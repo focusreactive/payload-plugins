@@ -1,12 +1,11 @@
-import type { CollectionSlug } from "payload";
-
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { ProvenanceAccess } from "../../modules/plugin-config/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 
 export type GetDocumentStateConfig = {
-  availableCollections: ReadonlySet<string>;
+  managed: ManagedDocuments;
   schemaMap: CollectionSchemaMap;
   fingerprintOf: SourceFingerprinter;
   holdsText: TranslatableTextPresence;

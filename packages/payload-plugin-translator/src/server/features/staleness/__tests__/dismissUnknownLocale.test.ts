@@ -8,7 +8,7 @@ describe("DismissStalenessHandler with a target_lng outside the configured local
   it("answers 400 and never dismisses", async () => {
     const dismiss = vi.fn();
     const config = {
-      availableCollections: new Set(["posts"]),
+      managed: { collections: new Set(["posts"]), globals: new Set<string>() },
       stalenessFactory: () => ({ dismiss }),
     } as unknown as StalenessConfig;
     const req = {

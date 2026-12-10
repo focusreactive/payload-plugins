@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import type { CollectionAddress } from "../../../core/domain/document-address/index.js";
+import type {
+  CollectionAddress,
+  GlobalAddress,
+} from "../../../core/domain/document-address/index.js";
 
 import { DocumentIdSchema } from "./documentId.js";
 
@@ -17,3 +20,8 @@ export const CollectionAddressSchema = z
       id: collection_id,
     })
   );
+
+export const GlobalAddressSchema = z
+  .object({ global_slug: z.string().nonempty() })
+  .strict()
+  .transform(({ global_slug }): GlobalAddress => ({ kind: "global", global: global_slug }));

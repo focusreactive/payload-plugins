@@ -2,7 +2,7 @@ import type { CollectionAfterChangeHook } from "payload";
 
 import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../core/domain/auto-translate/index.js";
 
-import { managedCollectionsOf } from "../../shared/payload/managedCollections.js";
+import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
 
 import type { NormalizedAutoTranslatePolicy } from "./AutoTranslate.policy.js";
 import type { AutoTranslateManagedConfig } from "./AutoTranslate.shapes.js";
@@ -25,7 +25,9 @@ export function makeAutoTranslateHook(deps: EnqueueAfterSaveDeps): CollectionAft
 }
 
 const enabledCollectionsOf = (config: AutoTranslateManagedConfig, enabledSlugs: Set<string>) => {
-  return managedCollectionsOf(config, { collections: enabledSlugs, globals: new Set() });
+  return managedDocumentsOf(config, { collections: enabledSlugs, globals: new Set() }).flatMap(
+    (entry) => (entry.kind === "collection" ? [entry.config] : [])
+  );
 };
 
 export function injectAutoTranslateHook(

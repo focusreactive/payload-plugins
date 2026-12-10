@@ -22,6 +22,7 @@ const config: TranslateKitConfig = {
     listState: true,
   },
   collections: { posts: { autoTranslate: { source: "en", targets: ["de"] } } },
+  globals: {},
 };
 
 function ReadsConfig() {

@@ -27,7 +27,17 @@ export type ComponentProps = { readonly [key: string]: SerializableValue };
 export type ComponentSlotName = "beforeDocumentControls" | "beforeListTable";
 
 /**
- * A target placed in one admin slot of every managed collection.
+ * What a slot's `props` is told about the document it is placed on: a managed collection or a
+ * managed global.
+ */
+export type ComponentOwner = {
+  readonly kind: "collection" | "global";
+  readonly slug: string;
+};
+
+/**
+ * A target placed in one admin slot of every managed collection; with `onGlobals`, also of every
+ * managed global.
  */
 export type ComponentSlot = {
   /**
@@ -43,9 +53,17 @@ export type ComponentSlot = {
    */
   readonly right: RightReference;
   /**
-   * Called once per managed collection at boot, not per render.
+   * Called once per managed collection, and per managed global when the slot opts in, at boot, not
+   * per render.
    */
-  readonly props?: (collection: { readonly slug: string }) => ComponentProps;
+  readonly props?: (owner: ComponentOwner) => ComponentProps;
+  /**
+   * Places the target on every managed global as well, in `beforeDocumentControls`. Absent means
+   * collections only. `beforeListTable` has no global counterpart, so a global is never given it.
+   *
+   * @since 2.0.0
+   */
+  readonly onGlobals?: true;
 };
 
 /**

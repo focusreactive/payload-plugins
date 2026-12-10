@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 
-import type { DocumentAddress } from "../model/TranslationRepository.js";
+import type { DocumentAddress } from "../model/DocumentAddress.types.js";
 import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
 import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
 

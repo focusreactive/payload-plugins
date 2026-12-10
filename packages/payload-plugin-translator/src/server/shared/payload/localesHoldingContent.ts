@@ -16,9 +16,19 @@ import { latestOf } from "./worldOfCollection.js";
  */
 const ON_DOCUMENTS_ALREADY_GRANTED = { overrideAccess: true } as const;
 
-type DocumentsAsked =
+export type DocumentsAsked =
   | { kind: "collection"; collection: CollectionSlug; grantedIds: readonly DocumentId[] }
   | GlobalAddress;
+
+export const storedAs = (
+  documents: DocumentsAsked
+): { slug: string; ids: readonly DocumentId[] } => {
+  if (documents.kind === "collection") {
+    return { slug: documents.collection, ids: documents.grantedIds };
+  }
+  const { slug, id } = storedKeyOf(documents);
+  return { slug, ids: [id] };
+};
 
 type LocaleContentQuery = {
   payload: Payload;

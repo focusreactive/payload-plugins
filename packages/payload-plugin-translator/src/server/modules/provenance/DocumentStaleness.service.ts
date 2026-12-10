@@ -1,5 +1,6 @@
 import {
-  type CollectionAddress,
+  type DocumentAddress,
+  logFieldsOf,
   storedKeyOf,
 } from "../../../core/domain/document-address/index.js";
 import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
@@ -51,7 +52,7 @@ export class DocumentStaleness {
    * cannot be read no locale reports — {@link bestEffortIn} says when a failure escapes instead.
    */
   async getStaleness(
-    document: CollectionAddress,
+    document: DocumentAddress,
     original: LocaleCode,
     user: Record<string, unknown> | null = null
   ): Promise<LocaleStaleness[]> {
@@ -59,7 +60,7 @@ export class DocumentStaleness {
     if (records.length === 0) return [];
 
     const originalNow = await this.bestEffort(
-      { collection: document.collection, documentId: document.id, sourceLocale: original },
+      { ...logFieldsOf(document), sourceLocale: original },
       "translator: failed to compute staleness for document",
       () => this.sourceAsItStands({ document, sourceLocale: original, user })
     );
@@ -81,7 +82,7 @@ export class DocumentStaleness {
    * Unlike the reads, not best-effort: a store failure reaches the person who pressed keep.
    */
   async dismiss(
-    document: CollectionAddress,
+    document: DocumentAddress,
     targetLocale: string,
     original: LocaleCode,
     user: Record<string, unknown> | null = null
@@ -101,13 +102,12 @@ export class DocumentStaleness {
   }
 
   private async sourceAsItStands(where: {
-    document: CollectionAddress;
+    document: DocumentAddress;
     sourceLocale: string;
     user: Record<string, unknown> | null;
   }): Promise<FieldFingerprints | null> {
     const sourceData = await this.readSource({
-      collection: where.document.collection,
-      id: where.document.id,
+      document: where.document,
       locale: where.sourceLocale,
       user: where.user,
     });

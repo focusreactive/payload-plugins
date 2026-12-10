@@ -37,7 +37,10 @@ describe("enqueue translates from the original", () => {
     };
     handler = new EnqueueTranslationHandler(
       {
-        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        managed: {
+          collections: new Set(["posts"] as CollectionSlug[]),
+          globals: new Set<string>(),
+        },
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,

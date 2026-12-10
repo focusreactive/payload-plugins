@@ -48,6 +48,9 @@ export const inMemoryRunRecordStore = (): RunRecordStore & { rows: RunRecord[] }
     async findByHandles(handles) {
       return rows.filter((row) => handles.includes(row.handle));
     },
+    async findLiveByDocument(document) {
+      return rows.filter((row) => matches(row, document.slug, document.id) && isLive(row));
+    },
     async findLiveInCollection(slug) {
       return rows.filter((row) => row.collectionSlug === slug && isLive(row));
     },

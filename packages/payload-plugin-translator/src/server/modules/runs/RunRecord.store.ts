@@ -155,6 +155,10 @@ export class PayloadRunRecordStore implements RunRecordStore {
     return await this.rows({ handle: { in: [...handles] } });
   }
 
+  findLiveByDocument(document: RunDocument): Promise<RunRecord[]> {
+    return this.rows({ and: [documentWhere(document), { settledAt: { exists: false } }] });
+  }
+
   findLiveInCollection(collectionSlug: CollectionSlug): Promise<RunRecord[]> {
     return this.rows({
       and: [{ collectionSlug: { equals: collectionSlug } }, { settledAt: { exists: false } }],

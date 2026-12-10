@@ -8,7 +8,7 @@ import { createCancelRoute } from "../route.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
 const AVAILABLE = {
-  availableCollections: new Set<CollectionSlug>(),
+  managed: { collections: new Set<CollectionSlug>(), globals: new Set<string>() },
   maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   mayTranslateInBulk: async () => true,
   mayManageJobs: async () => true,
@@ -16,7 +16,7 @@ const AVAILABLE = {
 
 describe("createCancelRoute (contract)", () => {
   it("is DELETE /cancel, asked against translate", () => {
-    const route = createCancelRoute(
+    const [route] = createCancelRoute(
       AVAILABLE,
       { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() },
       () => storeDouble()

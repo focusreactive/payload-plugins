@@ -1,6 +1,8 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
+
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 
 export type RunConfig = {
-  availableCollections: ReadonlySet<string>;
+  managed: ManagedDocuments;
   mayManageJobs(req: PayloadRequest): Promise<boolean>;
 };

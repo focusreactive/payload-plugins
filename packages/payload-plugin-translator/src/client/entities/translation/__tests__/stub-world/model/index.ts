@@ -8,3 +8,4 @@ export type {
   WorldRules,
 } from "./StubWorld.js";
 export { leavesOf } from "./leavesOf.js";
+export { globalRef } from "./globalRef.js";

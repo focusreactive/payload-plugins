@@ -1,4 +1,6 @@
 export * from "./collection-utils.js";
+export { refusalOfUnavailable } from "./refusalOfUnavailable.js";
+export { routeAddress } from "./routeAddress.js";
 export { reportRunOutcome } from "./reportRunOutcome.js";
 export type { SelectionEmptyBecause } from "./reportRunOutcome.js";
 export { collectionsThatCanHoldText } from "./schemaLeaves.js";

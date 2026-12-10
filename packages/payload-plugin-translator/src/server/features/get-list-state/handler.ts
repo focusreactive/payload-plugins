@@ -80,8 +80,7 @@ export class GetListStateHandler {
     if (ids.length === 0) return [];
     const { holding, receipts, runs } = await readState({
       payload: req.payload,
-      collection,
-      ids,
+      documents: { kind: "collection", collection, grantedIds: ids },
       targets: locales.targets,
       holdsText: this.config.holdsText,
       provenance: this.config.provenance,

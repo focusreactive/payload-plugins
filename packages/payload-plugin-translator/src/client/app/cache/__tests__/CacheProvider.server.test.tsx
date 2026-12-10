@@ -29,6 +29,7 @@ async function abilitiesFor(cutOff: RouteCutOff) {
     basePath: "/translator",
     maxDocumentsPerRequest: 500,
     collections: {},
+    globals: {},
     registered: [...registered],
     routeCutOff: cutOff,
     children: <Abilities seen={(value) => (abilities = value)} />,

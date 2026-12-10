@@ -11,7 +11,8 @@ import type { RunRecordStoreFactory } from "../runs/index.js";
 import type { TranslatorSettings } from "../../../settings.js";
 import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 
-import { applyComponents, type GuardedEntry } from "./applyComponents.js";
+import { applyComponents } from "./applyComponents.js";
+import type { GuardedEntry } from "./GuardedEntry.types.js";
 import { attachComponents, componentsNeeding, refuseUnmetNeeds } from "./attachComponents.js";
 import type { AttachedComponent } from "./Contribution.types.js";
 import type { RightTable } from "./RightTable.js";

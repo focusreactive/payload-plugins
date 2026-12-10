@@ -85,11 +85,12 @@ export function CacheProvider({
   maxDocumentsPerRequest,
   abilities,
   collections,
+  globals,
   children,
 }: CacheProviderProps) {
   const config = useMemo(
-    () => ({ basePath, maxDocumentsPerRequest, abilities, collections }),
-    [basePath, maxDocumentsPerRequest, abilities, collections]
+    () => ({ basePath, maxDocumentsPerRequest, abilities, collections, globals }),
+    [basePath, maxDocumentsPerRequest, abilities, collections, globals]
   );
   const [queryClient] = useState(() => new CacheClientProviderFactory().create("client"));
 

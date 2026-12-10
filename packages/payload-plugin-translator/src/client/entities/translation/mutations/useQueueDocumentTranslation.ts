@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import type {
   EnqueueDocumentRequest,
+  EnqueueGlobalRequest,
   EnqueueListRequest,
   EnqueueResponse,
 } from "../../../../types/wire/ActionBodies.js";
@@ -16,6 +17,8 @@ type AnyIds = ReadonlyArray<string | number>;
 type DocumentVariables = Omit<EnqueueDocumentRequest, "collection_id"> & {
   collection_id: AnyIds;
 };
+
+type GlobalVariables = EnqueueGlobalRequest & { global: string };
 
 type ListVariables = Omit<EnqueueListRequest, "collection_id"> & { collection_id: AnyIds };
 
@@ -40,8 +43,16 @@ export function useQueueDocumentTranslation() {
   const refresh = useRefreshTranslation();
 
   return useMutation({
-    mutationFn: ({ collection_id, ...request }: DocumentVariables): Promise<EnqueueResponse> =>
-      repository.enqueueDocument({ ...request, collection_id: oneDocumentIdOf(collection_id) }),
+    mutationFn: async (
+      variables: DocumentVariables | GlobalVariables
+    ): Promise<EnqueueResponse> => {
+      if ("global" in variables) return await repository.enqueueDocument(variables);
+      const { collection_id, ...request } = variables;
+      return await repository.enqueueDocument({
+        ...request,
+        collection_id: oneDocumentIdOf(collection_id),
+      });
+    },
     onSettled: () => refresh(),
   });
 }

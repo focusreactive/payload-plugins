@@ -21,6 +21,7 @@ Seam trace answered: ./2026-12-09-a-panel-for-globals.seam-trace.md — round 2 
 - 2026-12-09 — the global panel's design is derived from the existing panel designs, not invented: the "Translator admin UI" design system, the "Translator UI Mockups" artifact, and the two shared-parts designs (`./2026-12-08-the-panel-on-shared-parts.design.md`, `./2026-12-09-the-bulk-panel-on-shared-parts.design.md`). The UI step reuses the document panel's shared components and wording, lists only what differs on a global and why, and adds the global panel's screens and states to the design system the same way as the existing panels.
 - 2026-12-09 — one panel layout is shared by the three context levels (collection/bulk panel, document panel, global panel): the same header, the same place for the locale rows and the run controls, the same run bar and footer, in the same order and positions. A level differs only in details its context forces, listed in a table where each difference is justified by the level itself (a global has no list and no selection), never by taste. Acceptance criterion of the UI-design step: a reviewer lays the three panels side by side and finds the same elements in the same places.
 - 2026-12-10 — `apps/dev` gets two globals close to real site data, and task step 2 makes them translatable (the "two `apps/dev` globals" of build step 7). `Header` replaces today's one-field global: a logo upload (not localized); a localized `nav` array of `label` (localized) and `link` (not), each with a nested `children` array of the same shape; a `cta` group of `label` and `link`; a localized `announcement` text. `Footer`: a localized `columns` array of `title` and a nested `links` array; a blocks field (social links, newsletter signup, a text block); a localized rich-text `legal`; a localized `copyright`. Both are seeded by `apps/dev/src/seed.ts`: `en` complete, `de` partial and older than `en`, `fr` empty, so the panel opens with work to do and a stale locale. The seed's current `header` upsert is replaced. This lands with task step 2, not in the task step 1 commit.
+- 2026-12-10 — the per-field control (`withFieldTranslation`) works on globals too (R6 moves in). It lands as a fourth task step, after auto-translate (build step 9): the three steps above keep their scope.
 - Standing — the translator keeps its own access layer; the shared guard package is not used on this branch.
 
 **Vectors:** structure + contract + security (leading: structure).
@@ -155,7 +156,7 @@ Seam trace answered: ./2026-12-09-a-panel-for-globals.seam-trace.md — round 2 
 | R3 | `docAccess.ts` global arm (`docAccessOperationGlobal`) behind `mayInitiate` and `mayWrite` on every route and in the worker. Global twins in the guard, body and anonymous-caller census tests, plus a same-named-collection refusal test (D4). |
 | R4 | Global routes for document-state, run, document, stale, stale/dismiss, enqueue and cancel, each over the collection route's one handler (D6). Run records and provenance stored under the derived global key (D5). |
 | R5 | Out of scope. Bulk and list code takes `CollectionAddress` only, so a global cannot reach it (D10). |
-| R6 | Out of scope. `/field` gets no global route (D6). |
+| R6 | In, by the owner's decision of 2026-12-10: a global `/field` route over the collection route's handler, and the field control on a global's edit view (build step 9). Not covered by D6, which predates the decision. |
 | R7 | `AutoTranslateGlobal.hook.ts` over the shared `enqueueAfterSave` body, with the address from `global.slug`; `withAutoTranslate` accepts a GlobalConfig (D9, D7). |
 | R8 | Build step 5: the UI design of the global panel, derived from the existing panel designs, with the one-layout rule and the table of level differences (D8). |
 
@@ -354,7 +355,7 @@ Seam trace answered: ./2026-12-09-a-panel-for-globals.seam-trace.md — round 2 
   - The global edge answers 404 for an unlisted global, and the collection edge keeps its 400.
   - The owner's decision is satisfied (no handler logic copied). CT2: parsed once at the edge into a trusted address. ST1: one handler, two callers.
 - **Consequences:**
-  - Not built for globals: `/field`, `/enqueue-list`, `select_all`, the list routes.
+  - Not built for globals: `/field` (until build step 9), `/enqueue-list`, `select_all`, the list routes.
   - A host module named `global` is now refused. This is a named break, in DEPRECATIONS.
   - A collection-only project's registered route list is unchanged.
 - **Reversible:** yes — the client ships in the same package. The HTTP paths are visible to headless hosts, but they are new.
@@ -410,7 +411,7 @@ Seam trace answered: ./2026-12-09-a-panel-for-globals.seam-trace.md — round 2 
 - **Reversible:** no — the option name and shape freeze at 2.0.0, and removing the link column from a global's rows needs a migration.
 - **Guarded by:** the checks below, each added in the build step named with it:
   - `src/__tests__/managed-documents-are-listed-in-one-place.test.ts` (step 4b): scans `server/modules/**` and `plugin.ts` for reads of `.collections` / `.globals` on a Payload config and fails on any read outside `managedDocuments.ts`. Each allow-list entry carries its reason: the plugin adding its own collection (`RunRecord.collection.ts:63`, `Provenance.collection.ts:50`), the slug-collision checks (`RunRecord.wiring.ts:29`, `Provenance.wiring.ts:110`), the router clash over every slug (`PluginConfigBuilder.ts:142`, `RouterDispatch.ts:56`), and the two cleanups.
-  - `src/__tests__/a-global-gets-what-a-collection-gets.test.ts` (step 6): boots the whole plugin over a collection and a global with identical fields (a localized array, blocks, a group). After `applyTo`, the two stored field trees are equal, ignoring `type: "ui"` fields, which store nothing and are list columns (D10). Step 8 extends it: with `withAutoTranslate` on both, the global carries the auto-translate `afterChange` marker.
+  - `src/__tests__/a-global-gets-what-a-collection-gets.test.ts` (step 6): boots the whole plugin over a collection and a global with identical fields (a localized array, blocks, a group). After `applyTo`, the two whole entries are compared, not only the field tree: the stored fields (ignoring `type: "ui"` fields, which store nothing and are list columns (D10)), the hooks per event, the `custom` keys, the admin slot paths (each kind in its own slot) and the leaves the stored-once correction names are equal, apart from what only a collection can have (its delete hook). Step 8 extends it: with `withAutoTranslate` on both, the global carries the auto-translate `afterChange` marker.
   - The `withAutoTranslate` type test: still assignable to `CollectionConfig`, accepts a GlobalConfig (step 8).
   - The AC3 integration test: an unlisted global gets no panel and a 404 (step 6).
 
@@ -528,6 +529,14 @@ Seam trace answered: ./2026-12-09-a-panel-for-globals.seam-trace.md — round 2 
    - the two `apps/dev` globals, at least one with a localized array; the AC1 browser walk, and the AC2 walk run twice with a list edit between the runs.
    Covers: R1, R2, R4 · incremental.
 8. **Auto-translate on a global's save** (task step 3) — `AutoTranslateGlobal.hook.ts` with its injector over `enqueueAfterSave` and `managedDocumentsOf`, the address taken from `global.slug`; `propagateAutoTranslateCustom` and the policy map over both kinds; `withAutoTranslate` made generic, with its type test; the parity test extended to the hook marker; the AC7 integration test; the README text proposal completed, including the SQL migration note for globals with localized lists. Covers: R7 · incremental.
+9. **The per-field control on a global** (task step 4, R6) — this step must:
+   - add `/translator/global/:global_slug/field` over the collection `/field` route's one handler, registered only when globals are listed and `fieldTranslation()` is on, with a strict global body, its `ENDPOINTS` key and the derived wire type (the D6 shape);
+   - make the field control reach a global: it takes the document address instead of a collection slug and id, and it appears on a saved global (it still waits for the first save, as on a collection document);
+   - check `mayInitiate` and the global's own read access on the route, as on the other global routes (D4), and extend the census tests to it;
+   - keep `{ exclude: true }` effective on a global's fields, with a test;
+   - add an integration test against `apps/dev`: one localized field of `Header` translated through the control, the other locales unchanged, and a browser walk on the global's edit view;
+   - propose the README change: the sentence that the control does not appear on a global goes, and the control's section names globals.
+   Covers: R6 · incremental.
 
 ### Open questions / unresolved
 1. **D8, the empty-state wording:** "Nothing to translate into." for every level changes the collection panel's text. Assumed: kind-neutral, because the condition is the project's locales, not the level — owner to confirm in step 5. Blocks the wording in step 7 only.
@@ -600,3 +609,5 @@ None.
 
 - Step 1 — built 2026-12-10 · contract: 2026-12-09-a-panel-for-globals.step-1.task.md · partial, accepted by the owner: 28 of 30 criteria met; the server addresses a document by kind, access and Payload calls switch on kind, one enumerator owns the managed documents, guarded by the import scan.
   For the next step: AC22 (the `ReadableDocument` brand on the document, stale and run handlers) and AC25 (`isDocumentAvailable(address, managed)`) were not met and move to task step 2, with the global routes; `ConfigTimeContext.collections` is now named `managed`. Before task step 3: a database-side live-run read for a key (the global arm of `enqueueAfterSave` reads at most 500 rows in memory). The package still resolves zod 3.25.76 (6 failing tests, 2 type errors at baseline).
+- Step 2 — built 2026-12-10 · contract: 2026-12-09-a-panel-for-globals.step-2.task.md · partial, accepted by the owner: 34 of 37 criteria met; the `globals` option, seven global routes over the shared handlers, the `ReadableDocument` brand and `isDocumentAvailable`, `findLiveByDocument`, the client address union and the panel in the global slot; the UI design is written in `2026-12-09-a-panel-for-globals.ui-design.md`.
+  For the next step: AC28 (the owner's acceptance of the UI design), AC34 (the global panel's wording, states and layout test — it still shows the collection wording) and AC36 (the browser walk) are not met, and AC29a (the global screens in the two design artifacts) is not verified; they need the owner's review of the UI design before step 3 or alongside it. Contract open questions 11–17 were accepted as recommended (unreadable global: `/document` and `/stale` answer an empty 200; refused enqueue and cancel answer 200 with `refused`). The README text for `globals` is proposed in the build report and not written.

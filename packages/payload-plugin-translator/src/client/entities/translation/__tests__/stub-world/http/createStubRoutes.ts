@@ -10,6 +10,13 @@ import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpo
 import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions.js";
 import { readCollectionStatus, readDocumentState, readListState } from "./reads.js";
 import { translateField } from "./translateField.js";
+import {
+  cancelGlobal,
+  dismissGlobalStaleness,
+  enqueueGlobal,
+  readGlobalState,
+  runGlobalNow,
+} from "./globalRoutes.js";
 import { delayed } from "./delayed.js";
 import type { StubDeps } from "./StubDeps.js";
 
@@ -38,6 +45,17 @@ const ALWAYS: readonly StubRoute[] = [
   { name: "translateField", right: "translate", handler: translateField },
 ];
 
+const GLOBALS: readonly StubRoute[] = [
+  { name: "globalDocumentState", right: "translate", handler: readGlobalState },
+  { name: "globalEnqueue", right: "translate", handler: enqueueGlobal },
+  { name: "globalDismissStaleness", right: "translate", handler: dismissGlobalStaleness },
+];
+
+const GLOBALS_STOP_AND_RUN: readonly StubRoute[] = [
+  { name: "globalCancel", right: "translate", handler: cancelGlobal },
+  { name: "globalRunNow", right: "translate", handler: runGlobalNow },
+];
+
 const STOP_AND_RUN: readonly StubRoute[] = [
   { name: "cancel", right: "translate", handler: cancel },
   { name: "runNow", right: "translate", handler: runNow },
@@ -50,7 +68,11 @@ export function createStubRoutes({
   servesCancelAndRunNow,
   ...deps
 }: StubRoutesArgs): Endpoint[] {
-  const routes = servesCancelAndRunNow ? [...ALWAYS, ...STOP_AND_RUN] : ALWAYS;
+  const routes = [
+    ...ALWAYS,
+    ...GLOBALS,
+    ...(servesCancelAndRunNow ? [...STOP_AND_RUN, ...GLOBALS_STOP_AND_RUN] : []),
+  ];
 
   return routes.map(({ name, right, handler }) =>
     guardedRoute(

@@ -3,10 +3,13 @@ import type { PayloadRequest } from "payload";
 import {
   storedKeyOf,
   type CollectionAddress,
+  type DocumentAddress,
+  type GlobalAddress,
 } from "../../../core/domain/document-address/index.js";
 
 import { ServerResponse } from "../../shared/index.js";
-import { CollectionAddressSchema } from "../../shared/validation/index.js";
+import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
 import {
   assignmentsFromRows,
@@ -16,7 +19,13 @@ import {
   type RunRecordStoreFactory,
 } from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import {
+  readLocales,
+  refusalOfUnavailable,
+  requireReadableDocument,
+  routeAddress,
+  type ReadableDocument,
+} from "../_lib/index.js";
 
 import type { RunConfig } from "./model.js";
 
@@ -39,16 +48,36 @@ export class RunTranslationHandler {
   }
 
   async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = CollectionAddressSchema.safeParse(req.routeParams);
-    if (validationResult.error)
-      return ServerResponse.validationError(validationResult.error.issues);
+    const parsed = routeAddress<CollectionAddress>(req, CollectionAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
 
-    const address = validationResult.data;
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress<GlobalAddress>(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
 
-    if (!isCollectionAvailable(address.collection, this.config.availableCollections)) {
-      return ServerResponse.badRequest("Collection not available for translation");
-    }
+  private async answer(req: PayloadRequest, document: DocumentAddress): Promise<Response> {
+    const unavailable = refusalOfUnavailable(document, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
 
+    const locales = readLocales(req);
+    if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
+
+    const found = await requireReadableDocument({
+      req,
+      document,
+      sourceLocale: locales.source,
+    });
+    if (!found.readable) return found.refusal;
+
+    return await this.startNewestRun(req, found.document);
+  }
+
+  private async startNewestRun(req: PayloadRequest, readable: ReadableDocument): Promise<Response> {
+    const { address } = readable;
     const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));
     const [run] = assignmentsFromRows(newestRun(rows));
     if (!run) return ServerResponse.notFound("No run found for this document");
@@ -82,7 +111,7 @@ export class RunTranslationHandler {
 
   private async answerForRunWithNoJob(
     req: PayloadRequest,
-    address: CollectionAddress,
+    address: DocumentAddress,
     handle: string
   ): Promise<Response> {
     const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));

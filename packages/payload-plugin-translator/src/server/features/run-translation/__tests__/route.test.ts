@@ -8,8 +8,11 @@ import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordS
 
 describe("createRunRoute (contract)", () => {
   it("is POST at the document's address, asked against translate", () => {
-    const route = createRunRoute(
-      { availableCollections: new Set<CollectionSlug>(), mayManageJobs: async () => true },
+    const [route] = createRunRoute(
+      {
+        managed: { collections: new Set<CollectionSlug>(), globals: new Set<string>() },
+        mayManageJobs: async () => true,
+      },
       { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() },
       () => storeDouble()
     );

@@ -1,13 +1,16 @@
 import type {
   EnqueueDocumentRequest,
+  EnqueueGlobalRequest,
   LocaleScopeBody,
 } from "../../../../types/wire/ActionBodies.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "./TranslationRepository.js";
+import type { DocumentAddress } from "./DocumentAddress.types.js";
 import type { TranslationScope } from "./DocumentEnqueue.types.js";
 import type { RunScope } from "./RunPlan.types.js";
 
-type EnqueueBody = Omit<EnqueueDocumentRequest, "publish_on_translation">;
+type EnqueueBody =
+  | Omit<EnqueueDocumentRequest, "publish_on_translation">
+  | (Omit<EnqueueGlobalRequest, "publish_on_translation"> & { global: string });
 
 type DocumentEnqueue = {
   document: DocumentAddress;
@@ -36,6 +39,7 @@ function localeScopeOf(scope: RunScope): LocaleScopeBody {
 }
 
 function addressOf(document: DocumentAddress, targets: readonly LocaleCode[]): EnqueueBody {
+  if (document.kind === "global") return { target_lng: [...targets], global: document.global };
   return {
     target_lng: [...targets],
     collection_slug: document.collection,

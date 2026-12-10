@@ -113,6 +113,7 @@ function Tree({ client, selectionStore, userId, documents, enabled = true }: Tre
         maxDocumentsPerRequest: LIMIT,
         abilities: ABILITIES,
         collections: {},
+        globals: {},
       }}
     >
       <QueryClientProvider client={client}>

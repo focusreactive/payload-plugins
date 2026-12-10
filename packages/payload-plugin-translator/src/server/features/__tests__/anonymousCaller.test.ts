@@ -26,7 +26,7 @@ const buildEndpoints = () => {
   const runRecordStoreFactory = vi.fn(() => storeDouble());
   const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const availableCollections = new Set([pages]);
+  const managed = { collections: new Set<string>([pages]), globals: new Set(["header"]) };
   const schemaMap = new Map([
     [pages, [{ name: "title", type: "text", localized: true }] as Field[]],
   ]) as CollectionSchemaMap;
@@ -35,7 +35,7 @@ const buildEndpoints = () => {
     ...createTranslationRoutes({
       taskRunnerFactory,
       runRecordStoreFactory,
-      collectionConfig: { availableCollections },
+      managed,
       schemaMap,
       state: { fingerprintOf: () => null },
       canHoldText: () => true,
@@ -43,8 +43,8 @@ const buildEndpoints = () => {
       checks: checksGranted,
       settings: resolveSettings({}),
     }),
-    createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }),
-    createDismissStalenessRoute({ availableCollections, stalenessFactory }),
+    ...createGetDocumentStalenessRoute({ managed, stalenessFactory }),
+    ...createDismissStalenessRoute({ managed, stalenessFactory }),
     createFieldRoute({
       schemaMap,
       translationProvider,
@@ -85,7 +85,7 @@ const anonymousRequest = () => {
     user: null,
     payload,
     json,
-    routeParams: { collection_slug: pages, collection_id: "1" },
+    routeParams: { collection_slug: pages, collection_id: "1", global_slug: "header" },
   } as unknown as PayloadRequest;
   return { req, json, payloadReads };
 };
@@ -94,7 +94,7 @@ const routeNames = buildEndpoints().endpoints.map(({ method, path }) => `${metho
 
 describe("every translator endpoint refuses a caller with no session", () => {
   it("builds every endpoint", () => {
-    expect(routeNames).toHaveLength(12);
+    expect(routeNames).toHaveLength(19);
   });
 
   it.each(routeNames.map((name, index) => [name, index] as const))(

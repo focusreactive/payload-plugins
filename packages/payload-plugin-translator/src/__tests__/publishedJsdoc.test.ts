@@ -15,6 +15,8 @@ const askOpenAI = flat(read("../translation-providers/openai/askOpenAI.ts"));
 const lifecycle = flat(read("../server/modules/lifecycle/types.ts"));
 const access = flat(read("../types/TranslatorAccess.types.ts"));
 const root = read("../index.ts");
+const pluginSource = read("../plugin.ts");
+const plugin = flat(pluginSource);
 
 describe("the published JSDoc states these facts", () => {
   it("1. a handle may cover a locale list or one locale, and callers compare and hand it back", () => {
@@ -94,5 +96,17 @@ describe("the published JSDoc states these facts", () => {
   it("10. the root names no JSDoc that calls two runner types enough", () => {
     expect(flat(root)).not.toContain("must name these two");
     expect(flat(root)).not.toContain("so it must name");
+  });
+
+  it("11. `globals` says what a listed global gets, the migration it needs on SQL, and the version", () => {
+    expect(plugin).toContain(
+      "each one gets the translation panel, its own routes and its own run history"
+    );
+    expect(plugin).toContain(
+      "a global with localized lists or blocks gains a `translator_kit_source` column"
+    );
+    expect(plugin).toContain("payload migrate:create");
+    expect(plugin).toMatch(/globals\?: GlobalConfig\[\]/u);
+    expect(pluginSource).toMatch(/@since 2\.0\.0\s*\*\/\s*globals\?: GlobalConfig/u);
   });
 });

@@ -17,7 +17,7 @@ export { useSelectionListState } from "./queries/useSelectionListState.js";
 export { describePanelStatus } from "./model/panelStatus.js";
 export { PanelStatusMarker } from "./ui/PanelStatusMarker/index.js";
 
-export type { DocumentAddress } from "./model/TranslationRepository.js";
+export type { DocumentAddress } from "./model/DocumentAddress.types.js";
 export { localeRowOf, treeModeOf } from "./model/localeRow.js";
 export { formerOriginalOf } from "./model/formerOriginal.js";
 export type { LocaleRow, TreeMode } from "./model/localeRow.js";

@@ -6,8 +6,9 @@ const LOCALES = { source: "en", targets: ["de", "fr"] };
 describeTranslationRepositoryContract("in-memory", () => ({
   repository: new InMemoryTranslationRepository(
     [
-      { collection: "pages", id: "1" },
-      { collection: "pages", id: "2" },
+      { kind: "collection", collection: "pages", id: "1" },
+      { kind: "collection", collection: "pages", id: "2" },
+      { kind: "global", global: "pages" },
     ],
     LOCALES
   ),

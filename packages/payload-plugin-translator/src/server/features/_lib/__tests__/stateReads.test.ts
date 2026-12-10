@@ -14,8 +14,11 @@ const asked = (store: RunRecordStoreDouble) =>
       find: vi.fn().mockResolvedValue({ docs: [] }),
       collections: {},
     } as unknown as Payload,
-    collection: "posts" as CollectionSlug,
-    ids: ["d1", "d2"],
+    documents: {
+      kind: "collection",
+      collection: "posts" as CollectionSlug,
+      grantedIds: ["d1", "d2"],
+    },
     targets: ["de"],
     holdsText: () => true,
     provenance: undefined,

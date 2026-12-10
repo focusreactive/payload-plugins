@@ -14,6 +14,7 @@ export const FIRST_SEGMENTS_IN_USE = [
   "enqueue",
   "enqueue-list",
   "field",
+  "global",
   "list-state",
   "run",
   "stale",

@@ -27,7 +27,7 @@ describe("POST /stale/dismiss — it asks before it re-bases", () => {
 
   const config = (): StalenessConfig =>
     ({
-      availableCollections: new Set(["posts"]),
+      managed: { collections: new Set(["posts"]), globals: new Set<string>() },
       stalenessFactory: (p: Payload) =>
         new DocumentStaleness(
           store,

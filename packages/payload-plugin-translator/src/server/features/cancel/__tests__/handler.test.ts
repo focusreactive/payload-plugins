@@ -16,7 +16,10 @@ vi.mock("../../../shared/access/refusedTargets.js", () => ({
 const { CancelHandler } = await import("../handler.js");
 
 const AVAILABLE = {
-  availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  managed: {
+    collections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+    globals: new Set<string>(),
+  },
   maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   mayTranslateInBulk: async () => true,
   mayManageJobs: async () => true,

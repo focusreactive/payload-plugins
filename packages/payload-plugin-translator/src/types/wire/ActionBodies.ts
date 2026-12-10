@@ -63,3 +63,14 @@ export type FieldTranslationRequest = {
   target_lng: LocaleCode;
   doc_id: DocumentId;
 };
+
+type WithoutCollection<Body> = Omit<Body, "collection_slug" | "collection_id">;
+
+export type EnqueueGlobalRequest = WithoutCollection<EnqueueDocumentRequest>;
+export type EnqueueGlobalResponse = Omit<EnqueueResponse, "refused" | "busy" | "assignments"> & {
+  refused?: true;
+  busy?: true;
+  assignments?: readonly Omit<EnqueueAssignmentBody, "collection_slug" | "collection_id">[];
+};
+export type CancelGlobalResponse = { refused: boolean };
+export type DismissGlobalStalenessRequest = WithoutCollection<DismissStalenessRequest>;

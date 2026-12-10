@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
 
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import { DocumentIdSchema } from "../../shared/index.js";
 import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
 import type { DocumentStalenessFactory, LocaleStaleness } from "../../modules/provenance/index.js";
@@ -10,6 +10,10 @@ export const DismissStalenessInputSchema = z.object({
   collection_slug: z.string().nonempty(),
   target_lng: z.string().nonempty(),
 });
+
+export const DismissGlobalStalenessInputSchema = z
+  .object({ target_lng: z.string().nonempty() })
+  .strict();
 
 /** One locale's staleness on the wire. `changed_leaves` is absent, not empty, when nothing is known about which leaves moved. */
 type StalenessLocaleBody = {
@@ -30,5 +34,5 @@ export const asStalenessBody = (locale: LocaleStaleness): StalenessLocaleBody =>
 
 export type StalenessConfig = {
   stalenessFactory: DocumentStalenessFactory;
-  availableCollections: ReadonlySet<string>;
+  managed: ManagedDocuments;
 };

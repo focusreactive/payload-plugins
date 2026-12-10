@@ -4,8 +4,8 @@ import type { TranslationComponent } from "../../server/modules/plugin-config/in
 import { TRANSLATE } from "../../server/modules/plugin-config/rights.js";
 
 /**
- * The per-document control on every managed collection's edit view. Calls the routes of
- * `documentTranslation`, so list that module too.
+ * The per-document control on every managed collection's edit view, and on every managed global's.
+ * Calls the routes of `documentTranslation`, so list that module too.
  *
  * @since 1.0.0
  */
@@ -19,7 +19,9 @@ export function translateDocumentControl(): TranslationComponent {
           path: clientComponentPath("widgets/translate-document/ui/TranslateDocument.server"),
         },
         right: TRANSLATE,
-        props: ({ slug }) => ({ collectionSlug: slug }),
+        props: ({ kind, slug }) =>
+          kind === "global" ? { globalSlug: slug } : { collectionSlug: slug },
+        onGlobals: true,
       });
     },
   };

@@ -28,7 +28,10 @@ export type HostExperiments = {
   readonly localizeStatus?: boolean;
 };
 
-export type NamedCollection = CollectionVersions & { readonly slug: string };
+export type NamedCollection = CollectionVersions & {
+  readonly slug: string;
+  readonly kind?: "collection" | "global";
+};
 
 /**
  * `null` when this plugin can serve the collection.
@@ -44,11 +47,12 @@ export const unsupportedWorldOf = (
 ): UnsupportedWorld | null => {
   if (!experiments?.localizeStatus || !hasLocalizeStatusEnabled(collection)) return null;
 
+  const kind = collection.kind ?? "collection";
   return (
-    `collection "${collection.slug}" enables \`versions.drafts.localizeStatus\`, which the ` +
+    `${kind} "${collection.slug}" enables \`versions.drafts.localizeStatus\`, which the ` +
     "translator cannot serve: it makes `_status` a value per locale, while the publish gate and " +
     "the comparison against the last publish both read one status for the document. Turn that " +
-    "setting off for this collection, or stop passing the collection to the translator."
+    `setting off for this ${kind}, or stop passing the ${kind} to the translator.`
   );
 };
 

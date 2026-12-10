@@ -48,12 +48,9 @@ export function provenanceModule({
 
     setup(ctx, internals) {
       const managedSlugs = internals.managed.collections;
-      const config = {
-        availableCollections: managedSlugs,
-        stalenessFactory,
-      };
-      ctx.addRoute(createGetDocumentStalenessRoute(config));
-      ctx.addRoute(createDismissStalenessRoute(config));
+      const config = { managed: internals.managed, stalenessFactory };
+      for (const route of createGetDocumentStalenessRoute(config)) ctx.addRoute(route);
+      for (const route of createDismissStalenessRoute(config)) ctx.addRoute(route);
       // refuseACollidingSlug first: a collision must leave the host's config untouched.
       internals.addConfigModifier(refuseACollidingSlug);
       internals.addConfigModifier(addTheCollection);

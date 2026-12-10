@@ -29,6 +29,7 @@ const config: TranslateKitConfig = {
     listState: true,
   },
   collections: {},
+  globals: {},
 };
 
 const U7_KEY = "translator.bulk-selection.v1:u7:posts";

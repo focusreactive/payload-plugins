@@ -71,7 +71,10 @@ describe("enqueue asks about every document it was named", () => {
     };
     handler = new EnqueueTranslationHandler(
       {
-        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        managed: {
+          collections: new Set(["posts"] as CollectionSlug[]),
+          globals: new Set<string>(),
+        },
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
@@ -167,7 +170,10 @@ describe("a document the caller may not read, where the write is live", () => {
     } as unknown as TaskRunner;
     const handler = new EnqueueTranslationHandler(
       {
-        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        managed: {
+          collections: new Set(["posts"] as CollectionSlug[]),
+          globals: new Set<string>(),
+        },
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,

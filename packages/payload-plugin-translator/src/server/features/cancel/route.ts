@@ -6,6 +6,7 @@ import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
+import { routesFor } from "../_lib/routesFor.js";
 import { CancelHandler } from "./handler.js";
 import type { CancelConfig } from "./model.js";
 
@@ -16,13 +17,22 @@ export function createCancelRoute(
   config: CancelConfig,
   taskRunnerFactory: TaskRunnerFactory,
   runRecordStoreFactory: RunRecordStoreFactory
-): ModuleRoute {
+): ModuleRoute[] {
   const handler = new CancelHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
-  return {
-    path: ENDPOINTS.cancel.path,
-    method: ENDPOINTS.cancel.method,
-    right: TRANSLATE,
-    handler: withJsonBody(handler.handle.bind(handler)),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.cancel.path,
+      method: ENDPOINTS.cancel.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handle.bind(handler)),
+    },
+    {
+      path: ENDPOINTS.globalCancel.path,
+      method: ENDPOINTS.globalCancel.method,
+      right: TRANSLATE,
+      handler: handler.handleGlobal.bind(handler),
+    }
+  );
 }

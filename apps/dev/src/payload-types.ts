@@ -2254,9 +2254,11 @@ export interface Header {
           | {
               label: string;
               link: string;
+              translatorKitSource?: string | null;
               id?: string | null;
             }[]
           | null;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -2281,9 +2283,11 @@ export interface Footer {
           | {
               label: string;
               link: string;
+              translatorKitSource?: string | null;
               id?: string | null;
             }[]
           | null;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -2347,6 +2351,7 @@ export interface Footer {
     [k: string]: unknown;
   } | null;
   copyright?: string | null;
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2387,8 +2392,10 @@ export interface HeaderSelect<T extends boolean = true> {
           | {
               label?: T;
               link?: T;
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   cta?:
@@ -2416,8 +2423,10 @@ export interface FooterSelect<T extends boolean = true> {
           | {
               label?: T;
               link?: T;
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   sections?:
@@ -2455,6 +2464,7 @@ export interface FooterSelect<T extends boolean = true> {
       };
   legal?: T;
   copyright?: T;
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

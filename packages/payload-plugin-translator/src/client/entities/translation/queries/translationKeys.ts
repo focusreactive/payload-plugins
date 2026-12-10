@@ -13,6 +13,7 @@ export const translationKeys = {
   all,
   document: (collection: CollectionSlug, id: DocumentId) =>
     [...all, "document", collection, id] as const,
+  globalDocument: (global: string) => [...all, "global", global] as const,
   list: (collection: CollectionSlug, idsKey: IdsKey) =>
     [...all, "list", collection, idsKey] as const,
   listCounted: (collection: CollectionSlug, idsKey: IdsKey) =>

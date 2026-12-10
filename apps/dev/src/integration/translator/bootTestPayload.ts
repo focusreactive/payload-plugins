@@ -74,6 +74,10 @@ export type BootOptions = {
    * Registered with Payload, but not handed to the plugin.
    */
   unmanagedGlobals?: GlobalConfig[];
+  /**
+   * Registered with Payload and handed to the plugin's `globals`.
+   */
+  globals?: GlobalConfig[];
   /** The config-level blocks a `blockReferences` slug points into. */
   blocks?: Block[];
   /**
@@ -243,7 +247,9 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
       ],
     },
     collections: [...collections, ...(opts?.unmanagedCollections ?? [])],
-    ...(opts?.unmanagedGlobals ? { globals: opts.unmanagedGlobals } : {}),
+    ...(opts?.unmanagedGlobals || opts?.globals
+      ? { globals: [...(opts.unmanagedGlobals ?? []), ...(opts.globals ?? [])] }
+      : {}),
     ...(opts?.blocks ? { blocks: opts.blocks } : {}),
     jobs: {
       // Payload deletes completed jobs by default, leaving the status panels nothing to read.
@@ -254,6 +260,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     plugins: [
       translatorPlugin({
         collections: managed,
+        ...(opts?.globals ? { globals: opts.globals } : {}),
         access: opts?.access ?? { translate: () => true },
         translationProvider: provider,
         runner: opts?.runner ?? createSyncRunner(),

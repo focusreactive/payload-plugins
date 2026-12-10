@@ -1,4 +1,4 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { Locales } from "../../../core/domain/locales/index.js";
@@ -10,7 +10,7 @@ type RunLocales =
 
 export const runLocales = (
   req: PayloadRequest,
-  collectionSlug: CollectionSlug,
+  documentSlug: string,
   asked: EnqueueAsk["target_lng"]
 ): RunLocales => {
   const localization = req.payload.config?.localization;
@@ -32,7 +32,7 @@ export const runLocales = (
   });
   if (droppedUnknown.length > 0) {
     req.payload.logger?.warn(
-      `[payload-plugin-translator] enqueue on "${collectionSlug}": ignoring unknown target locale(s) ${droppedUnknown.join(
+      `[payload-plugin-translator] enqueue on "${documentSlug}": ignoring unknown target locale(s) ${droppedUnknown.join(
         ", "
       )} (configured locales: ${[...knownLocales].join(", ")}).`
     );

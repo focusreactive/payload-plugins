@@ -13,7 +13,7 @@ The translator works only on collection documents. Payload globals (singletons s
 - R3 (in) [inferred] Who may translate a global follows the global's own Payload access, as for collections — rests on: document access is checked per document in `src/server/shared/access/permission.ts` (`mayWrite`, `mayInitiate`).
 - R4 (in) [inferred] Run history, cancel and staleness work for a global as they do for a document — rests on: the panel reads them through `/document-state`, `/run`, `/cancel` and `/stale` for the same address.
 - R5 (out) [inferred] Bulk translation and list view for globals — rests on: a global has no list view in Payload.
-- R6 (out) [inferred] The per-field control (`withFieldTranslation`) on globals — rests on: the request names the panel only; it can follow once globals have an address on the server.
+- R6 (in, by the owner's decision of 2026-12-10; was out) The per-field control (`withFieldTranslation`) on globals, as a fourth task step after auto-translate.
 - R7 (in) Auto-translate on save works for a global opted in to it, in the same step as the panel.
 
 ## Decisions by the owner

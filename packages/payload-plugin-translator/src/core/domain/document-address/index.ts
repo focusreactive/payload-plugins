@@ -1,4 +1,4 @@
-export type { CollectionAddress, DocumentAddress } from "./DocumentAddress.types.js";
+export type { CollectionAddress, DocumentAddress, GlobalAddress } from "./DocumentAddress.types.js";
 export type { StoredDocumentKey } from "./StoredDocumentKey.types.js";
 export { collectionAddressOf } from "./collectionAddressOf.js";
 export { addressOfStoredKey, isReservedForGlobals, storedKeyOf } from "./documentKey.js";

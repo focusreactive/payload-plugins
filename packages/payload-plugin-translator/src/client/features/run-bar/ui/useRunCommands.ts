@@ -26,6 +26,11 @@ function readable(reason: unknown, command: RunCommand): unknown {
   return reason;
 }
 
+function cancelRequestOf(document: DocumentAddress) {
+  if (document.kind === "global") return { global: document.global };
+  return { collection: document.collection, ids: [document.id] as [string] };
+}
+
 export function useRunCommands(document: DocumentAddress, onStarted: () => void) {
   const queue = useQueueDocumentTranslation();
   const run = useRunDocumentTranslation();
@@ -66,9 +71,6 @@ export function useRunCommands(document: DocumentAddress, onStarted: () => void)
     },
     runNow: () => command("run-now", () => run.mutateAsync({ document })),
     retry: () => command("retry", () => run.mutateAsync({ document })),
-    cancel: () =>
-      command("cancel", () =>
-        cancel.mutateAsync({ collection: document.collection, ids: [document.id] })
-      ),
+    cancel: () => command("cancel", () => cancel.mutateAsync(cancelRequestOf(document))),
   };
 }

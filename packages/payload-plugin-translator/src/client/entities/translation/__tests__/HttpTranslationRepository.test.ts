@@ -12,9 +12,10 @@ import { describeTranslationRepositoryContract } from "./TranslationRepository.c
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 const DOCUMENTS = [
-  { collection: "pages", id: "1" },
-  { collection: "pages", id: "2" },
-];
+  { kind: "collection", collection: "pages", id: "1" },
+  { kind: "collection", collection: "pages", id: "2" },
+  { kind: "global", global: "pages" },
+] as const;
 
 const overStub = (
   access: StubAccess = {
@@ -52,7 +53,7 @@ describe("HttpTranslationRepository", () => {
     };
 
     const refusal = await refusalOf(
-      overStub(refusing).getDocumentState({ collection: "pages", id: "1" })
+      overStub(refusing).getDocumentState({ kind: "collection", collection: "pages", id: "1" })
     );
 
     expect(refusal).toBeInstanceOf(ApiRequestError);
@@ -66,7 +67,9 @@ describe("HttpTranslationRepository", () => {
     const bulk = await refusalOf(
       repository.enqueueList({ target_lng: ["de"], collection_slug: "pages", collection_id: ["1"] })
     );
-    const read = await refusalOf(repository.getDocumentState({ collection: "pages", id: "1" }));
+    const read = await refusalOf(
+      repository.getDocumentState({ kind: "collection", collection: "pages", id: "1" })
+    );
 
     expect(bulk).toMatchObject({ reason: "forbidden", status: 403 });
     expect(read).toBeNull();
@@ -79,7 +82,9 @@ describe("HttpTranslationRepository", () => {
     };
     const repository = overStub(onlyTranslateRefused);
 
-    const read = await refusalOf(repository.getDocumentState({ collection: "pages", id: "1" }));
+    const read = await refusalOf(
+      repository.getDocumentState({ kind: "collection", collection: "pages", id: "1" })
+    );
     const single = await refusalOf(
       repository.enqueueDocument({
         target_lng: ["de"],
@@ -113,13 +118,15 @@ describe("HttpTranslationRepository", () => {
       collection_slug: "pages",
       collection_id: ["1"],
     });
-    const document = { collection: "pages", id: "1" };
+    const document = { kind: "collection", collection: "pages", id: "1" } as const;
     await repository.runNow(document);
 
     expect(await refusalOf(repository.runNow(document))).toMatchObject({ reason: "busy" });
-    expect(await refusalOf(repository.runNow({ collection: "pages", id: "nobody" }))).toMatchObject(
-      { reason: "not-found" }
-    );
+    expect(
+      await refusalOf(
+        repository.runNow({ kind: "collection", collection: "pages", id: "nobody" } as const)
+      )
+    ).toMatchObject({ reason: "not-found" });
   });
 
   it("resolves a run-now the server answers with an empty 204", async () => {
@@ -128,7 +135,9 @@ describe("HttpTranslationRepository", () => {
       createRequest({ baseURL: "/api/translator", fetch })
     );
 
-    await expect(repository.runNow({ collection: "pages", id: "1" })).resolves.toBeUndefined();
+    await expect(
+      repository.runNow({ kind: "collection", collection: "pages", id: "1" })
+    ).resolves.toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

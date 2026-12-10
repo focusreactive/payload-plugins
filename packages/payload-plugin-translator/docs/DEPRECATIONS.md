@@ -1426,3 +1426,15 @@ systemPrompt: ({ document, defaultPrompt }) =>
   id from the request.
 - **Migration:** as [the-prompt-context-carries-the-address](#the-prompt-context-carries-the-address).
 - **Code refs:** `src/core/domain/translation-providers/TranslationProvider.interface.ts`
+
+### reserved-first-segment-global
+
+- **What:** the first path segment `global` is reserved for the routes of a translated global
+  (`/global/:global_slug/...`), so a module cannot be named `global`.
+- **Status:** added
+- **Changed:** 2026-12-10
+- **Replacement:** a module that was named `global` takes another name; the name of a module is the
+  first segment of each of its routes.
+- **Who this breaks:** a host-written module named `global`. The plugin stops at start-up and names
+  the module, rather than serving two routes under one path.
+- **Code refs:** `src/server/modules/plugin-config/builtInNames.ts`

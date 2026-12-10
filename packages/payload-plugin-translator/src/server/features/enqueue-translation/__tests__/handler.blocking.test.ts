@@ -61,7 +61,7 @@ describe("one run per document, decided before the runner is asked", () => {
     } as unknown as TaskRunner;
     runs = storeDouble();
     config = {
-      availableCollections: new Set(["posts"] as CollectionSlug[]),
+      managed: { collections: new Set(["posts"] as CollectionSlug[]), globals: new Set<string>() },
       maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,

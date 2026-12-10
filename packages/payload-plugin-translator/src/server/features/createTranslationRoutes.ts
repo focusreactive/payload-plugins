@@ -4,6 +4,7 @@ import type { ConfigTimeContext, ProvenanceAccess } from "../modules/plugin-conf
 import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types.js";
 import type { SourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
 import type { TranslatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText.js";
+import type { ManagedDocuments } from "../shared/payload/ManagedDocuments.types.js";
 import type { CollectionCanHoldText } from "./_lib/index.js";
 
 import { createEnqueueListRoute, createEnqueueRoute } from "./enqueue-translation/index.js";
@@ -23,9 +24,7 @@ export type TranslationRoutesDeps = Pick<
   state: { fingerprintOf: SourceFingerprinter; provenance?: ProvenanceAccess };
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
-  collectionConfig: {
-    availableCollections: ReadonlySet<string>;
-  };
+  managed: ManagedDocuments;
   checks: {
     mayPublish(req: PayloadRequest): Promise<boolean>;
     mayTranslateInBulk(req: PayloadRequest): Promise<boolean>;
@@ -36,7 +35,7 @@ export type TranslationRoutesDeps = Pick<
 export function createTranslationRoutes({
   taskRunnerFactory,
   runRecordStoreFactory,
-  collectionConfig,
+  managed,
   schemaMap,
   state,
   holdsText,
@@ -45,9 +44,10 @@ export function createTranslationRoutes({
   settings,
 }: TranslationRoutesDeps): ModuleRoute[] {
   const { failedWindowMs, maxDocumentsPerRequest } = settings;
+  const collectionConfig = { availableCollections: managed.collections };
   const { stop, run } = taskRunnerFactory.capabilities;
   const enqueueConfig = {
-    ...collectionConfig,
+    managed,
     holdsText,
     canHoldText,
     mayPublish: checks.mayPublish,
@@ -55,34 +55,30 @@ export function createTranslationRoutes({
   };
 
   return [
-    createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
+    ...createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
     createEnqueueListRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
     ...(run
-      ? [
-          createRunRoute(
-            { ...collectionConfig, mayManageJobs: checks.mayManageJobs },
-            taskRunnerFactory,
-            runRecordStoreFactory
-          ),
-        ]
+      ? createRunRoute(
+          { managed, mayManageJobs: checks.mayManageJobs },
+          taskRunnerFactory,
+          runRecordStoreFactory
+        )
       : []),
     ...(stop
-      ? [
-          createCancelRoute(
-            {
-              ...collectionConfig,
-              maxDocumentsPerRequest,
-              mayTranslateInBulk: checks.mayTranslateInBulk,
-              mayManageJobs: checks.mayManageJobs,
-            },
-            taskRunnerFactory,
-            runRecordStoreFactory
-          ),
-        ]
+      ? createCancelRoute(
+          {
+            managed,
+            maxDocumentsPerRequest,
+            mayTranslateInBulk: checks.mayTranslateInBulk,
+            mayManageJobs: checks.mayManageJobs,
+          },
+          taskRunnerFactory,
+          runRecordStoreFactory
+        )
       : []),
-    createGetDocumentStatusRoute(collectionConfig, runRecordStoreFactory),
-    createGetDocumentStateRoute(
-      { ...collectionConfig, schemaMap, failedWindowMs, holdsText, ...state },
+    ...createGetDocumentStatusRoute({ managed }, runRecordStoreFactory),
+    ...createGetDocumentStateRoute(
+      { managed, schemaMap, failedWindowMs, holdsText, ...state },
       runRecordStoreFactory
     ),
     createGetCollectionStatusRoute({ ...collectionConfig, failedWindowMs }, runRecordStoreFactory),
