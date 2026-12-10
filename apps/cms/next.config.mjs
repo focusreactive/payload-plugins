@@ -23,6 +23,8 @@ const nextConfig = {
     return webpackConfig;
   },
   reactCompiler: true,
+  // Block on metadata for every user agent so title, description and OG tags are in <head> of the first HTML (SEO audits, crawlers, link previews).
+  htmlLimitedBots: /.*/u,
   transpilePackages: ["@yoast/search-metadata-previews", "@yoast/components"],
   experimental: {
     inlineCss: true,
