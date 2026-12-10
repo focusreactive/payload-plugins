@@ -74,6 +74,19 @@ const createJsxConverters =
           },
         }
       : {}),
+    ...(variant === "card"
+      ? {
+          heading: (args: JSXConverterArgs<Extract<DefaultNodeTypes, { type: "heading" }>>) => {
+            const { node, nodesToJSX } = args;
+            if (node.tag !== "h5" && node.tag !== "h6") {
+              const fallback = defaultConverters.heading;
+              return typeof fallback === "function" ? fallback(args) : null;
+            }
+
+            return <p className="prose-eyebrow">{nodesToJSX({ nodes: node.children })}</p>;
+          },
+        }
+      : {}),
     blocks: {
       /* eslint-disable @typescript-eslint/no-explicit-any */
       cardsGridInline: ({ node }: { node: any }) => (

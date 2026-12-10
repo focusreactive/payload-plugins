@@ -4,6 +4,8 @@
 
 [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows)
 
+[workflows demo](https://github.com/user-attachments/assets/94a56216-e1c4-466b-b096-2608d50be38e)
+
 This plugin adds approval workflows to Payload CMS 3.
 You define review stages in TypeScript next to your collections, and the plugin holds publishing until a reviewer approves.
 Editors and AI agents take the same steps with the same permissions, and every step is recorded in an append-only history.

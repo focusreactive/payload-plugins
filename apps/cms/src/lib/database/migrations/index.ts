@@ -53,6 +53,7 @@ import * as migration_20261206_120000_translator_row_links from './20261206_1200
 import * as migration_20261207_120000_users_sso_subject from './20261207_120000_users_sso_subject';
 import * as migration_20261209_094307_northline_card_icons from './20261209_094307_northline_card_icons';
 import * as migration_20261209_124439_mcp_plugin_skills from './20261209_124439_mcp_plugin_skills';
+import * as migration_20261210_092205_add_workflows from './20261210_092205_add_workflows';
 
 export const migrations = [
   {
@@ -329,5 +330,10 @@ export const migrations = [
     up: migration_20261209_124439_mcp_plugin_skills.up,
     down: migration_20261209_124439_mcp_plugin_skills.down,
     name: '20261209_124439_mcp_plugin_skills',
+  },
+  {
+    up: migration_20261210_092205_add_workflows.up,
+    down: migration_20261210_092205_add_workflows.down,
+    name: '20261210_092205_add_workflows'
   },
 ];

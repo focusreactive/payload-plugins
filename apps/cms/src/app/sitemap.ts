@@ -33,6 +33,7 @@ async function generateSitemap(): Promise<Sitemap> {
             },
             sort: "-updatedAt",
             where: {
+              _abVariantOf: { exists: false },
               _status: { equals: "published" },
             },
           }),

@@ -2,6 +2,7 @@ import { stripMarkers } from "@focus-reactive/payload-plugin-visual-editing";
 import type { Metadata } from "next";
 
 import { I18N_CONFIG } from "@/lib/config/i18n";
+import { getAbOriginalPage } from "@/dal/getAbOriginalPage";
 import { getAlternateLocales } from "@/dal/getAlternateLocales";
 import { getSiteSettings } from "@/dal/getSiteSettings";
 import type { Media, Page, Post } from "@/payload-types";
@@ -56,8 +57,10 @@ export const generateMeta = async (args: {
   const defaultDescription = stripMarkers(settings?.seo?.defaultDescription);
   const settingsOgDescription = stripMarkers(settings?.seo?.og?.description);
   const metaDescription = stripMarkers(doc?.meta?.description);
-  const slug = doc?.slug;
-  const breadcrumbs = pathBreadcrumbsOf((doc as Page)?.breadcrumbs);
+  const variantOf = collection === "page" ? (doc as Partial<Page> | null)?._abVariantOf : null;
+  const original = variantOf ? await getAbOriginalPage({ _abVariantOf: variantOf }, locale) : null;
+  const slug = original?.slug ?? doc?.slug;
+  const breadcrumbs = pathBreadcrumbsOf(original?.breadcrumbs ?? (doc as Page)?.breadcrumbs);
 
   const baseTitle =
     stripMarkers(doc?.meta?.title || doc?.title || settings?.seo?.og?.title) || siteName;
@@ -94,7 +97,7 @@ export const generateMeta = async (args: {
   const twitterSite = stripMarkers(settings?.seo?.x?.site);
   const twitterCreator = stripMarkers(settings?.seo?.x?.creator);
 
-  const shouldIndex = doc?.meta?.robots === "index";
+  const shouldIndex = (variantOf ? original : doc)?.meta?.robots === "index";
 
   let languages: Record<string, string> | undefined;
 

@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-workflows",
-  "version": "3.0.0",
+  "version": "3.0.2",
   "private": false,
   "description": "Editorial workflows for Payload CMS: stages, actions, transitions, guards and effects defined in code, run by people and agents alike",
   "license": "MIT",
