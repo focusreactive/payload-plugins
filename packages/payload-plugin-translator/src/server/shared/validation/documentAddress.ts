@@ -13,13 +13,11 @@ export const CollectionAddressSchema = z
     collection_id: DocumentIdSchema,
   })
   .strict()
-  .transform(
-    ({ collection_slug, collection_id }): CollectionAddress => ({
-      kind: "collection",
-      collection: collection_slug,
-      id: collection_id,
-    })
-  );
+  .transform(({ collection_slug, collection_id }): CollectionAddress => ({
+    kind: "collection",
+    collection: collection_slug,
+    id: collection_id,
+  }));
 
 export const GlobalAddressSchema = z
   .object({ global_slug: z.string().nonempty() })
