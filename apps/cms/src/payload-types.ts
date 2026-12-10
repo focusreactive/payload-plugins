@@ -4356,7 +4356,7 @@ export interface SiteSetting {
      */
     logo?: (number | null) | Media;
     /**
-     * Shown when the sidebar is collapsed. SVG or PNG, 32×32px.
+     * Browser tab icon of the site and the admin, and the collapsed sidebar icon. Square SVG or PNG, at least 32×32px.
      */
     icon?: (number | null) | Media;
   };
