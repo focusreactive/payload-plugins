@@ -126,7 +126,13 @@ export const flatten = (value: unknown, resolve?: ResolveUpload) =>
 export const blankRow = (shape: TypedNode[]): TypedNode[] =>
   shape.map((field) =>
     field.type === "array"
-      ? { ...field, rows: [] }
+      ? {
+          ...field,
+          fields: blankRow(
+            (field.rows?.[0] ?? field.fields ?? []).filter((entry) => entry.name !== HIDDEN)
+          ),
+          rows: [],
+        }
       : "fields" in field
         ? { ...field, fields: blankRow(field.fields ?? []) }
         : { ...field, value: blankValue(field.type) }
