@@ -10,7 +10,6 @@
 // it in another locale reads it again, only when something is to be evaluated.
 
 import {
-  APIError,
   type CollectionAfterChangeHook,
   type CollectionAfterDeleteHook,
   type CollectionBeforeChangeHook,
@@ -47,6 +46,7 @@ import {
   changedSinceApproval,
   changesContent,
   publishChecks,
+  Refusal,
   refusedPublish,
   requiredWorkflows,
   usePublish,
@@ -118,9 +118,9 @@ const logged = (req: PayloadRequest, msg: string, error: unknown) =>
   req.payload.logger.error({ err: error, msg: `workflows: ${msg}` });
 
 /** A save the hook fails on purpose (the cause is logged); passed through `handled` as is. */
-class SaveFailed extends APIError {
+class SaveFailed extends Refusal {
   constructor(message: string) {
-    super(message, 500, null, true);
+    super(message, 500);
   }
 }
 
@@ -189,7 +189,7 @@ const holdingOn = async (
 };
 
 const refusal = (req: PayloadRequest, guard: GuardDef, operation: GuardOperation) =>
-  new APIError(holdMessage([operation], labelText(guard.title, languageOf(req))), 403, null, true);
+  new Refusal(holdMessage([operation], labelText(guard.title, languageOf(req))));
 
 const bypassed = (req: PayloadRequest) => req.context?.[WORKFLOW_BYPASS] === true;
 const skipped = (req: PayloadRequest) => req.context?.[WORKFLOW_SKIP] === true;
