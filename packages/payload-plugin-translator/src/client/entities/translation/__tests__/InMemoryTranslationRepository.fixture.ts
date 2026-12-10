@@ -26,7 +26,7 @@ import type {
 const keyOf = ({ collection, id }: DocumentAddress): string => `${collection}:${id}`;
 
 export class InMemoryTranslationRepository implements TranslationRepository {
-  private readonly world: StubWorld;
+  readonly world: StubWorld;
   private readonly documents: readonly DocumentAddress[];
   private readonly known: ReadonlySet<string>;
   private readonly locales: WorldLocales;
@@ -82,25 +82,27 @@ export class InMemoryTranslationRepository implements TranslationRepository {
   ): Promise<EnqueueResponse> {
     const targets =
       typeof request.target_lng === "string" ? [request.target_lng] : request.target_lng;
-    const { queued, busy, assignments } = this.world.enqueue(
+    const { queued, refused, busy, assignments } = this.world.enqueue(
       request.collection_slug,
       request.collection_id,
       targets,
       this.locales
     );
-    const answer: EnqueueResponse = { success: true, queued, busy, assignments };
+    const answer: EnqueueResponse = { success: true, queued, refused, busy, assignments };
     return rejectBusyEnqueue(answer);
   }
 
   async cancel({ collection, ids }: CancelDocumentsRequest): Promise<CancelResponse> {
-    this.world.cancel(ids.map((id) => ({ collection, id })));
-    return { refused: [] };
+    return { refused: this.world.cancel(ids.map((id) => ({ collection, id }))) };
   }
 
   async runNow(document: DocumentAddress): Promise<void> {
     const outcome = this.world.runNow(document);
     if (outcome === "unknown") {
       throw new ApiRequestError("not-found", "No run found for this document");
+    }
+    if (outcome === "refused") {
+      throw new ApiRequestError("forbidden", "Forbidden", { status: 403 });
     }
     if (outcome === "already-running") {
       throw new ApiRequestError("busy", "Translation task is already in progress");

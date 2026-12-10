@@ -7,6 +7,7 @@ import type {
 } from "../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../types/wire/primitives.js";
 import {
+  assignmentsFromRows,
   documentRunStateOf,
   newestRun,
   reportedRuns,
@@ -14,6 +15,7 @@ import {
   type RunRecordStoreFactory,
 } from "../../modules/runs/index.js";
 import { ServerResponse } from "../../shared/index.js";
+import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
 import {
@@ -141,6 +143,15 @@ export class GetDocumentStateHandler {
       return holdsContent(locale) ? receipts.get(locale) : undefined;
     };
     const original = this.config.fingerprintOf(collection, document) ?? {};
+    const newest = newestRun(everyRun);
+    const runQuestion = {
+      newestRun: reportedRuns(newest),
+      runsInWindow: shown.runs,
+      configuredLocales: locales.configured,
+    };
+    const mayAct = documentRunStateOf({ ...runQuestion, mayAct: false })
+      ? await this.mayStart(req, assignmentsFromRows(newest))
+      : false;
 
     return {
       collection,
@@ -160,11 +171,19 @@ export class GetDocumentStateHandler {
           run: runStateOf({ runs: shown.runs, locale, configuredLocales: locales.configured }),
         }))
       ),
-      run: documentRunStateOf({
-        newestRun: reportedRuns(newestRun(everyRun)),
-        runsInWindow: shown.runs,
-        configuredLocales: locales.configured,
-      }),
+      run: documentRunStateOf({ ...runQuestion, mayAct }),
     };
+  }
+
+  private async mayStart(
+    req: PayloadRequest,
+    runs: ReturnType<typeof assignmentsFromRows>
+  ): Promise<boolean> {
+    const { authorised } = await authorisedToStart({
+      req,
+      mayManageJobs: this.config.mayManageJobs,
+      runs,
+    });
+    return authorised.length > 0;
   }
 }

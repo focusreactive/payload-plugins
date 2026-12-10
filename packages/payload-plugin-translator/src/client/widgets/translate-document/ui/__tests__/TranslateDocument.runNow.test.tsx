@@ -47,7 +47,8 @@ describe("the bar's answers to Run now and Retry", () => {
       Promise.reject(new ApiRequestError("rejected", NOT_RETRYABLE, { status: 409 }))
     );
 
-    expect((await barOf(dialog).findByRole("alert")).textContent).toBe(NOT_RETRYABLE);
+    await waitFor(() => expect(barOf(dialog).getAllByRole("alert")).toHaveLength(2));
+    expect(barOf(dialog).getAllByRole("alert")[0]?.textContent).toBe(NOT_RETRYABLE);
   });
 
   it("says so when the document has no run at all", async () => {

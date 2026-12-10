@@ -4,8 +4,9 @@ import type {
   ContentState,
   LocaleState,
 } from "../../../../../types/wire/DocumentTranslationState.js";
+import { RUN_CASES, SIGNED_IN } from "../../../../../server/shared/access/__tests__/runCases.js";
 import { StubWorld } from "./model/StubWorld.js";
-import type { DocumentSeed, WorldRules } from "./model/StubWorld.js";
+import type { Actor, DocumentSeed, WorldRules } from "./model/StubWorld.js";
 import { FIXTURE_DOCUMENT } from "./scenarios/fixtureDocument.js";
 
 const NOW = "2026-11-13T12:00:00.000Z";
@@ -244,5 +245,122 @@ describe("what a document reports", () => {
     world.cancel([POST]);
 
     expect(statusesOf(world)).toEqual([null, null]);
+  });
+});
+
+const ANNA: Actor = { name: SIGNED_IN.id, manageJobs: false, mayUpdate: true };
+const mayActIn = (world: StubWorld): boolean | undefined =>
+  world.documentState(POST, LOCALES).run?.mayAct;
+
+describe("who may act on a run", () => {
+  it.each(RUN_CASES)("answers as the server's rule does for $name", (testCase) => {
+    const requester = testCase.requester === null ? null : testCase.requester.id;
+    const world = worldOf(
+      {
+        holdsRuns: true,
+        actor: { ...ANNA, manageJobs: testCase.manageJobs, mayUpdate: testCase.mayUpdateDocument },
+      },
+      { ...quiet, run: { status: "queued", locales: ["de"], requester } }
+    );
+
+    expect(mayActIn(world)).toBe(testCase.mayAct);
+  });
+
+  it("follows the acting user when the world switches users", () => {
+    const world = worldOf(
+      { holdsRuns: true, actor: ANNA },
+      { ...quiet, run: { status: "queued", locales: ["de"], requester: "anna" } }
+    );
+
+    world.actAs({ ...ANNA, name: "bob" });
+
+    expect(mayActIn(world)).toBe(false);
+  });
+});
+
+describe("a world that holds its runs", () => {
+  const held = (run: DocumentSeed["run"]) =>
+    worldOf({ holdsRuns: true, actor: ANNA }, { ...quiet, run });
+
+  it("answers the same state across two reads instead of advancing the run", () => {
+    const world = held({ status: "queued", locales: ["de"], requester: "anna" });
+
+    expect([statusesOf(world), statusesOf(world)]).toEqual([
+      ["queued", null],
+      ["queued", null],
+    ]);
+  });
+
+  it("moves a run to a chosen state on demand", () => {
+    const world = held({ status: "queued", locales: ["de"], requester: "anna" });
+
+    statusesOf(world);
+    world.settle(POST, "failed");
+
+    expect(statusesOf(world)).toEqual(["failed", null]);
+  });
+
+  it("reports the newest of two seeded runs by queuedAt", () => {
+    const world = worldOf(
+      { holdsRuns: true, actor: ANNA },
+      {
+        ...quiet,
+        run: {
+          status: "failed",
+          locales: ["de"],
+          requester: "anna",
+          queuedAt: "2026-11-13T10:00:00.000Z",
+        },
+      }
+    );
+    world.settle(POST, "failed");
+
+    expect(world.documentState(POST, LOCALES).run?.queuedAt).toBe("2026-11-13T10:00:00.000Z");
+  });
+});
+
+describe("what the stub refuses, as the routes do", () => {
+  const others = (over: Partial<Actor> = {}) =>
+    worldOf(
+      { holdsRuns: true, actor: { ...ANNA, name: "bob", ...over } },
+      { ...quiet, run: { status: "queued", locales: ["de"], requester: "anna" } }
+    );
+
+  it("cancel names the document it did not cancel and leaves the run", () => {
+    const world = others();
+    statusesOf(world);
+
+    expect(world.cancel([POST])).toEqual(["1"]);
+    expect(statusesOf(world)).toEqual(["queued", null]);
+  });
+
+  it("cancel removes another user's run for a holder of the right to manage jobs", () => {
+    const world = others({ manageJobs: true });
+    statusesOf(world);
+
+    expect(world.cancel([POST])).toEqual([]);
+    expect(statusesOf(world)).toEqual([null, null]);
+  });
+
+  it("run now is refused for a run the user may not act on, and for a run with no requester", () => {
+    const noRequester = worldOf(
+      { holdsRuns: true, actor: { ...ANNA, manageJobs: true } },
+      { ...quiet, run: { status: "queued", locales: ["de"], requester: null } }
+    );
+
+    const another = others();
+    statusesOf(another);
+    statusesOf(noRequester);
+
+    expect([another.runNow(POST), noRequester.runNow(POST)]).toEqual(["refused", "refused"]);
+  });
+
+  it("enqueue names a document the user may not update instead of queuing it", () => {
+    const world = worldOf({ holdsRuns: true, actor: { ...ANNA, mayUpdate: false } });
+
+    expect(world.enqueue("posts", ["1"], ["de"], LOCALES)).toMatchObject({
+      queued: 0,
+      refused: ["1"],
+    });
   });
 });

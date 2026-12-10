@@ -24,6 +24,7 @@ import { TranslateKitConfigProvider } from "../../shared/config/index.js";
 import { usePayloadRequest } from "../../shared/lib/payload/hooks/usePayloadRequest.js";
 import { useApiBase } from "../../shared/lib/payload/hooks/useApiBase.js";
 import { CacheClientProviderFactory } from "../../shared/providers/CacheClientProvider/index.js";
+import { useRefreshOnSignIn } from "./useRefreshOnSignIn.js";
 
 /** Under the config provider, because the API base reads the plugin's `basePath` from it. */
 function HttpRepositoryProvider({ children }: PropsWithChildren) {
@@ -84,14 +85,16 @@ export function CacheProvider({
   basePath,
   maxDocumentsPerRequest,
   abilities,
+  rights,
   collections,
   children,
 }: CacheProviderProps) {
   const config = useMemo(
-    () => ({ basePath, maxDocumentsPerRequest, abilities, collections }),
-    [basePath, maxDocumentsPerRequest, abilities, collections]
+    () => ({ basePath, maxDocumentsPerRequest, abilities, rights, collections }),
+    [basePath, maxDocumentsPerRequest, abilities, rights, collections]
   );
   const [queryClient] = useState(() => new CacheClientProviderFactory().create("client"));
+  useRefreshOnSignIn(queryClient);
 
   return (
     <TranslateKitConfigProvider config={config}>

@@ -15,6 +15,7 @@ type LiveRun = {
   readonly locales: readonly LocaleCode[];
   readonly undelivered: readonly LocaleCode[];
   readonly queuedAt: IsoDateTime;
+  readonly mayAct: boolean;
 };
 
 export type BarState =
@@ -31,6 +32,8 @@ export type BarState =
       readonly failedLocale: LocaleCode;
       readonly message: string;
       readonly retry: readonly LocaleCode[];
+      readonly queuedAt: IsoDateTime;
+      readonly mayAct: boolean;
       readonly idle: IdleBarState;
     }
   | IdleBarState;

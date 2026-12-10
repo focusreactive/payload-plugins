@@ -87,12 +87,14 @@ type DocumentRunQuestion = {
   newestRun: readonly ReportedRun[];
   runsInWindow: readonly ReportedRun[];
   configuredLocales: readonly LocaleCode[];
+  mayAct: boolean;
 };
 
 export function documentRunStateOf({
   newestRun: rows,
   runsInWindow,
   configuredLocales,
+  mayAct,
 }: DocumentRunQuestion): DocumentRunState | null {
   const [first] = rows;
   if (!first || !runsInWindow.some((run) => run.row.handle === first.row.handle)) return null;
@@ -103,7 +105,7 @@ export function documentRunStateOf({
   );
   const owed = rows.filter((run) => run.status !== "completed");
   const undelivered = locales.filter((locale) => owed.some((run) => run.row.targetLng === locale));
-  const covers = { locales, queuedAt: first.row.queuedAt, undelivered };
+  const covers = { locales, queuedAt: first.row.queuedAt, undelivered, mayAct };
 
   const status = documentRunStatusOf(rows);
   if (status === "running") {

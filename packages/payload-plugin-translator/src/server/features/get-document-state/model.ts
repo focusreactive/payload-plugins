@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
 import { DocumentIdSchema } from "../../shared/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -17,6 +17,7 @@ export type GetDocumentStateConfig = {
   schemaMap: CollectionSchemaMap;
   fingerprintOf: SourceFingerprinter;
   holdsText: TranslatableTextPresence;
+  mayManageJobs(req: PayloadRequest): Promise<boolean>;
   failedWindowMs: number;
   provenance?: ProvenanceAccess;
 };

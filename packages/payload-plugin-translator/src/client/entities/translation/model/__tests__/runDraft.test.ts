@@ -20,7 +20,7 @@ const EVERY_LEAF = [
 const pick = { selection: new Set(["title"]), answers: { sidebar: "append" as const } };
 
 const run = (status: DocumentRunState["status"], queuedAt = AT): DocumentRunState => {
-  const covers = { locales: ["de"], queuedAt, undelivered: ["de"] };
+  const covers = { locales: ["de"], queuedAt, undelivered: ["de"], mayAct: true };
   if (status === "failed") return { status, ...covers, failedLocale: "de", message: "no" };
   if (status === "running") return { status, ...covers, current: "de" };
   return { status, ...covers };

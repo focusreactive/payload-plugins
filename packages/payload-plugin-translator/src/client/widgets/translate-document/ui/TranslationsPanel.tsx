@@ -30,7 +30,10 @@ import styles from "./styles.module.scss";
 type TranslationsPanelProps = {
   headingId: string;
   document: DocumentAddress;
-  read: Pick<UseQueryResult<DocumentTranslationState>, "data" | "isError" | "refetch">;
+  read: Pick<
+    UseQueryResult<DocumentTranslationState>,
+    "data" | "isError" | "dataUpdatedAt" | "errorUpdatedAt" | "refetch"
+  >;
   locales: readonly LocaleChoice[];
   source: LocaleCode;
   onClose: () => void;
@@ -138,9 +141,9 @@ export function TranslationsPanel({
   const labelOf = (code: LocaleCode) =>
     locales.find((choice) => choice.code === code)?.label ?? code;
   const drafting = useRunDraft(read.data);
-  const commands = useRunCommands(document, drafting.clear);
   const plan = read.data ? runPlanOf({ state: read.data, abilities, draft: drafting.draft }) : null;
   const bar = barStateOf({ read, abilities, plan });
+  const commands = useRunCommands(document, drafting.clear, bar, read);
 
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
   const auto = collections[document.collection]?.autoTranslate ?? null;

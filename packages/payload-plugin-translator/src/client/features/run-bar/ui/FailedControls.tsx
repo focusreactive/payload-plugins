@@ -37,8 +37,8 @@ export function FailedControls({
   const { abilities } = useTranslateKitConfig();
   return (
     <>
-      <BarLine text={failedLine(state, labelOf)} error={commands.error} tone="alert" />
-      {abilities.runNow && (
+      <BarLine text={failedLine(state, labelOf)} tone="alert" />
+      {abilities.runNow && state.mayAct && (
         <RunButton
           command="retry"
           pending={commands.pending}

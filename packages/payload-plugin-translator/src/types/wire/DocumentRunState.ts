@@ -7,6 +7,7 @@ type RunOf<Status extends string> = {
   locales: LocalesInProjectOrder;
   queuedAt: IsoDateTime;
   undelivered: LocalesInProjectOrder;
+  mayAct: boolean;
 };
 
 export type DocumentRunState =

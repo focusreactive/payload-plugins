@@ -13,10 +13,10 @@ function idleStateOf({ abilities, plan }: Pick<BarInput, "abilities" | "plan">):
 }
 
 function runBarStateOf(input: BarInput, run: DocumentRunState): BarState {
-  const { locales, undelivered, queuedAt } = run;
+  const { locales, undelivered, queuedAt, mayAct } = run;
   switch (run.status) {
     case "queued":
-      return { kind: "queued", locales, undelivered, queuedAt };
+      return { kind: "queued", locales, undelivered, queuedAt, mayAct };
     case "running": {
       const delivered = locales.length - undelivered.length;
       return {
@@ -24,6 +24,7 @@ function runBarStateOf(input: BarInput, run: DocumentRunState): BarState {
         locales,
         undelivered,
         queuedAt,
+        mayAct,
         current: run.current,
         position: delivered + 1,
       };
@@ -35,6 +36,8 @@ function runBarStateOf(input: BarInput, run: DocumentRunState): BarState {
         failedLocale,
         message,
         retry: undelivered,
+        queuedAt,
+        mayAct,
         idle: idleStateOf(input),
       };
     }

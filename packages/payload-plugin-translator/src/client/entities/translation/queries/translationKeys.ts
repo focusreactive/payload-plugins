@@ -11,6 +11,7 @@ const all = ["translation"] as const;
 /** Every key is a child of `all`, so refreshing `all` refreshes every translation read. */
 export const translationKeys = {
   all,
+  documents: [...all, "document"] as const,
   document: (collection: CollectionSlug, id: DocumentId) =>
     [...all, "document", collection, id] as const,
   list: (collection: CollectionSlug, idsKey: IdsKey) =>

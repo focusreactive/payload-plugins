@@ -97,6 +97,7 @@ export function renderBulkWorld(world: BulkWorld, panel: ReactElement) {
         basePath: "/translator",
         maxDocumentsPerRequest: most,
         abilities,
+        rights: { translate: true, manageJobs: true },
         collections: { pages: { autoTranslate: null } },
       }}
     >

@@ -91,6 +91,7 @@ const handlerFor = (world: World, keepsRecords = true) =>
       fingerprintOf,
       holdsText: () => true,
       failedWindowMs: WINDOW_MS,
+      mayManageJobs: async () => false,
       ...(keepsRecords
         ? {
             provenance: {
@@ -130,6 +131,7 @@ describe("refusing to answer", () => {
         fingerprintOf,
         holdsText: () => true,
         failedWindowMs: WINDOW_MS,
+        mayManageJobs: async () => false,
       },
       () => storeDouble()
     );
@@ -397,6 +399,7 @@ describe("the document's run", () => {
       locales: ["fr"],
       queuedAt: LATER,
       undelivered: ["fr"],
+      mayAct: false,
       failedLocale: "fr",
       message: "the second run's failure",
     });
