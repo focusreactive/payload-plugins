@@ -97,7 +97,7 @@ export const generateMeta = async (args: {
   const twitterSite = stripMarkers(settings?.seo?.x?.site);
   const twitterCreator = stripMarkers(settings?.seo?.x?.creator);
 
-  const shouldIndex = !variantOf && doc?.meta?.robots === "index";
+  const shouldIndex = (variantOf ? original : doc)?.meta?.robots === "index";
 
   let languages: Record<string, string> | undefined;
 
