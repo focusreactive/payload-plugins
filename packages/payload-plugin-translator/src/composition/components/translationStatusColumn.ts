@@ -11,7 +11,7 @@ export const TRANSLATION_STATUS_FIELD = "translatorStatus";
  * queued, translating or failed: one read of the page's list state, shared by every row. The column
  * is a `ui` field, so it holds no data and cannot be filtered on.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function translationStatusColumn(): TranslationComponent {
   return {

@@ -37,7 +37,7 @@ function ownRightsOf(access: DocumentTranslationAccess | undefined) {
  * `access` is required and has no default: it answers the three rights this module asks, so a
  * host decides each one where the module is listed.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function documentTranslation(options: {
   access: DocumentTranslationAccess;

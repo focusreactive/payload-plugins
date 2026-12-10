@@ -10,7 +10,7 @@ import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 /**
  * What a runner hands back about one piece of work it has tried.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type TaskHandlerInput = {
   handle: RunHandle;
@@ -49,7 +49,7 @@ export type TaskRunnerContext = {
    *
    * `scope` joins the write to the caller's transaction; pass the one `enqueue` or `cancel` was given.
    * @since 0.16.0
-   * @since 1.0.0
+   * @since 2.0.0
    */
   report: (payload: Payload, run: RunRef, event: TaskEvent, scope?: RequestScope) => Promise<void>;
 };
@@ -80,7 +80,7 @@ export interface TaskRunnerProvider {
   /**
    * What `create` returns can do beyond accepting work — see {@link RunnerCapabilities}.
    *
-   * @since 1.0.0
+   * @since 2.0.0
    */
   capabilities: RunnerCapabilities;
 

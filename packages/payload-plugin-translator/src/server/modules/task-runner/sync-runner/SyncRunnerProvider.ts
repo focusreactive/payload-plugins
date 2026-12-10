@@ -31,7 +31,7 @@ export class SyncRunnerProvider implements TaskRunnerProvider {
  * What became of each run is in the plugin's own record, so status survives a restart.
  *
  * @returns A {@link TaskRunnerProvider} for the plugin's `runner` option.
- * @since 1.0.0 — the `maxSize` / `ttlMs` options are gone; see
+ * @since 2.0.0 — the `maxSize` / `ttlMs` options are gone; see
  * docs/DEPRECATIONS.md#the-runner-only-accepts-work.
  * @example
  * ```ts

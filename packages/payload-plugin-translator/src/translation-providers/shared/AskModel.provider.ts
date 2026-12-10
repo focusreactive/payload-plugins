@@ -26,7 +26,7 @@ import {
  * the prompt or the schema. `userContent` is opaque: it carries no languages, so do not parse it to
  * find them. The target language is in `systemPrompt`.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type ModelRequest = {
   systemPrompt: string;
@@ -40,7 +40,7 @@ export type ModelRequest = {
  * Returning text rather than a parsed object is deliberate: parsing and key-set validation stay on
  * this side of the boundary, so a provider built on this factory cannot accidentally skip them.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type AskModel = (request: ModelRequest) => Promise<string>;
 
@@ -55,7 +55,7 @@ export type TranslationProviderConfig = {
   /**
    * What one call to this model will carry; omitted means no limit.
    *
-   * @since 1.0.0
+   * @since 2.0.0
    */
   capabilities?: ProviderCapabilities;
 };

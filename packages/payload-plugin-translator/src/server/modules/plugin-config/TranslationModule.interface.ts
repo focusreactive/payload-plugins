@@ -45,7 +45,7 @@ export type ModuleAfterSave = {
  * One instance serves every concurrent translation: keep per-run state in `moduleState`, never on
  * the instance. A module sees only its own `moduleState`; do not rely on the order of `modules`.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export interface TranslationModule {
   readonly name: string;

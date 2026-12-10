@@ -23,7 +23,7 @@ const UNDER_STRICT_SCHEMA_PROPERTY_CEILING = 100;
  * A paragraph is charged one entry per formatting run and no boundary divides it by runs, so a
  * paragraph with more runs than `maxEntries` keeps its source language and is logged.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export const OPENAI_CALL_BUDGET: Readonly<Record<OpenAIStructuredOutput, CallBudget>> = {
   json_schema: {

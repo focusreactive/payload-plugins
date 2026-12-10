@@ -18,7 +18,7 @@ declare const handleWasAskedAbout: unique symbol;
  * the work back; what the request asked for and who asked travel with it where only the plugin reads
  * them, so a runner can neither widen a run nor leave it without an owner.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type AuthorisedWork = {
   readonly document: DocumentAddress;

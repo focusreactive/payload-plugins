@@ -30,7 +30,7 @@ const everyKeyCameBack = (output: TranslationOutput, input: TranslationInput): b
  * It does not prove that a *segments* value holding `maxCharacters` survives.
  * Importing this module loads `vitest`, so it belongs in a test file.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function assertCallBudgetIsHonest(
   name: string,

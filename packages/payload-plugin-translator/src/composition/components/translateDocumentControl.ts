@@ -7,7 +7,7 @@ import { TRANSLATE } from "../../server/modules/plugin-config/rights.js";
  * The per-document control on every managed collection's edit view, and on every managed global's.
  * Calls the routes of `documentTranslation`, so list that module too.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function translateDocumentControl(): TranslationComponent {
   return {

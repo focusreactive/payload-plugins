@@ -71,11 +71,11 @@ the single source of truth — code annotations link here by anchor instead of d
   remain readable. Removed (along with the fallback read path) in the next major.
 - **Where the fallback lived:** one folder,
   `src/server/modules/task-runner/payload-jobs-runner/legacy/`, reached from two call sites — the
-  boot backfill and the workflow handler. A job carrying any pre-1.0 shape was **adopted** on first
+  boot backfill and the workflow handler. A job carrying any pre-2.0 shape was **adopted** on first
   encounter: its rows were written into `translator-runs` from what the old row said, its input was
   replaced by the pointer a job carries now, and nothing downstream learned the old shape existed.
   That folder, both call sites and the `withoutAHandle()` query are gone.
-- **What a host must do:** let the queue drain before upgrading to 1.0. A job queued on an earlier
+- **What a host must do:** let the queue drain before upgrading to 2.0. A job queued on an earlier
   version and still unfinished will not run; the workflow handler logs it against its job id and
   skips it rather than completing it silently.
 - **Code refs:** none — `PayloadJob.input` is now typed as the pointer
@@ -93,12 +93,12 @@ the single source of truth — code annotations link here by anchor instead of d
 - **Why:** a job per locale meant Payload ran a document's locales through `Promise.all`, and every
   write it makes is a whole-document version snapshot — so the second locale's snapshot dropped the
   first's work. See [locale workflow](./plans/2026-09-04-locale-workflow.task.md).
-- **Migration:** expand/contract. Nothing has written the task shape since 1.0, and a row queued
+- **Migration:** expand/contract. Nothing has written the task shape since 2.0, and a row queued
   before the upgrade used to be adopted rather than read in parallel — see the entry above.
 - **What went with it:** the adoption folder (shared with the entry above), and the `taskSlug` half
   of `ownJobs()`. Payload gives a row either a `workflowSlug` or a `taskSlug` and never both, and
   tasks run inside a workflow get no row of their own, so that half could only ever match a
-  standalone task job — which this plugin last queued before 1.0.
+  standalone task job — which this plugin last queued before 2.0.
 - **What a host must do:** as above, let the queue drain before upgrading. A standalone task row
   left behind is no longer claimed by `stop`, `run` or the stale-job sweep; if Payload runs one, the
   per-locale path reports it as a run it cannot find rather than translating anything.
@@ -223,7 +223,7 @@ the single source of truth — code annotations link here by anchor instead of d
   one; nothing dispatches it in the meantime.~~
 - **Struck above, 2026-11-30:** the member went in this major after all. No stable release carries
   `TranslatorAction` — only the `1.0.0-next` prereleases do — so keeping an action nobody dispatches
-  would have published it for the whole of 1.x. A guard that names it stops compiling; drop the
+  would have published it for the whole of 2.x. A guard that names it stops compiling; drop the
   case.
 - **Code refs:** `src/server/features/cancel/`
 
@@ -405,7 +405,7 @@ the single source of truth — code annotations link here by anchor instead of d
 - **Scope, revised when it was removed.** This entry said the `experimental` option itself was
   permanent, being where the next transitional switch would live. That was reversed by the owner on
   2026-10-19: `inlineMarks` was its only entry, so keeping it would have published an option that
-  accepts nothing for the whole of 1.x — and adding an option back is additive and ships in a minor,
+  accepts nothing for the whole of 2.x — and adding an option back is additive and ships in a minor,
   while removing one is breaking and can only ship in a major. The object went with its entry.
 - **Who this changes, and how to keep the old behaviour.** Every host whose provider declares
   `capabilities.inlineMarks` **and** that had the flag off or never set it. That is not a corner: the
@@ -657,7 +657,7 @@ keeps flagging until the source has text again.
 
 ### the-strategy-leaves-the-stored-run
 
-- **What:** reading `target_lngs` and `strategy` off a run row written before 1.0.
+- **What:** reading `target_lngs` and `strategy` off a run row written before 2.0.
 - **Status:** removed
 - ~~**Status:** read-only shim, written nowhere, and since 2026-10-27 confined to
   `payload-jobs-runner/legacy/` — a row carrying this shape is adopted on first encounter and is a
@@ -667,7 +667,7 @@ keeps flagging until the source has text again.
 - **Replacement:** `targets: [{ lng, filters }]`.
 - **What happens to such a row now:** nothing reads it. `pointerOf` finds no pointer, the workflow
   handler logs the row against its job id and skips it, and the job completes without translating
-  anything. A host that upgrades to 1.0 with pre-1.0 rows still queued loses that queued work,
+  anything. A host that upgrades to 2.0 with pre-2.0 rows still queued loses that queued work,
   which is why the upgrade note says to let the queue drain first.
 - **How it was read between 2026-10-23 and 2026-11-17**, kept as the record of what shipped in that
   window: a legacy row was read as one target per listed locale, and a row that named
@@ -688,7 +688,7 @@ keeps flagging until the source has text again.
   cycle, so it does not need to wait for the next major.~~
 - **Struck above, 2026-11-17:** `store/runTargets.ts` had already stopped existing when that line
   was written — the reader it names moved into `payload-jobs-runner/legacy/legacyInput.ts` on
-  2026-10-27. The condition itself was also overtaken: rather than wait for the queue to drain, 1.0
+  2026-10-27. The condition itself was also overtaken: rather than wait for the queue to drain, 2.0
   drops the reader outright and tells hosts to drain before upgrading.
 
 ## 2026-10-24 — hiding the out-of-date mark writes the receipt
@@ -949,7 +949,7 @@ hashed prose plus block, and no run could settle it.
 `POST {basePath}/field` is given the same resolved embed table as a document run, so translating one
 rich-text field reaches the blocks inside it.
 
-## 2026-11-13 — the 1.0 admin
+## 2026-11-13 — the 2.0 admin
 
 The admin screens were rebuilt on one client that reads a document's and a list page's translation
 state from two new routes. The document popover, the bulk form and the target-selection setting

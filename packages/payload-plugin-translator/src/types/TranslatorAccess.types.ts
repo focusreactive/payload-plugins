@@ -12,7 +12,7 @@ import type { PayloadRequest } from "payload";
  * to mean "from the panel only" — and an unrecognised strategy passing that test would widen the
  * grant it was written to narrow.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type TranslatorChannel = "session" | "api-key" | "mcp" | "other";
 
@@ -28,7 +28,7 @@ export type TranslatorChannel = "session" | "api-key" | "mcp" | "other";
  * whose gate reads `req.locale` should not send one. A host auth strategy runs once more per admin
  * page that holds a guarded target, and must be safe to repeat.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type TranslatorGate = (args: {
   req: PayloadRequest;
@@ -44,7 +44,7 @@ export type TranslatorGate = (args: {
  *
  * A right is asked when the request is made, not when queued work runs.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type TranslatorAccess = {
   translate: TranslatorGate;

@@ -21,7 +21,7 @@ import type { AuthorisedHandle, AuthorisedWork } from "../../shared/access/autho
  *
  * And a store may reject a value it could never have produced: on SQL the stored row's id is an
  * integer, so a non-numeric handle fails inside the query rather than finding nothing.
- * @since 1.0.0 — the port narrowed; see docs/DEPRECATIONS.md#the-runner-only-accepts-work.
+ * @since 2.0.0 — the port narrowed; see docs/DEPRECATIONS.md#the-runner-only-accepts-work.
  */
 export interface TaskRunner {
   /**

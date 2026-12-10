@@ -8,7 +8,7 @@ import type { TranslationModule } from "../../server/modules/plugin-config/index
  * nothing queued, nothing persisted. Its control comes from `withFieldTranslation(field)`, not from
  * `components`.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function fieldTranslation(): TranslationModule {
   return registerBuiltIn({
