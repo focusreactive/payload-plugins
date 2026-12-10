@@ -4,6 +4,8 @@
 
 [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-comments)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-comments)
 
+[comments demo](VIDEOURL_comments)
+
 Editorial comments for the Payload CMS 3 admin: document-level and field-level comments on the collections and globals you name, with @mentions, email notifications, resolution, multi-tenancy and locale-aware filtering.
 Your project's access policy file decides who may read, write, resolve and moderate comments.
 

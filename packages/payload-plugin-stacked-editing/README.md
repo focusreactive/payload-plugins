@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-stacked-editing`
 
+[stacked editing demo](VIDEOURL_stacked-editing)
+
 Stacked editing opens each array or blocks row of a Payload CMS document in its own panel, layered on top of the previous one, with breadcrumbs to jump between levels.
 It works the same for page-builder blocks, arrays, blocks inside arrays and blocks inside blocks, at any depth.
 The panels are Payload's own drawers and render Payload's own fields, so validation, permissions, drafts and Live Preview keep working.

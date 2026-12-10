@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-audit-log`
 
+[audit log demo](VIDEOURL_audit-log)
+
 An append-only audit log for Payload CMS 3.
 It records who changed which document or global and when, sign-ins and failed sign-ins, and changes made with API keys or by AI agents over MCP.
 You can export it as CSV or NDJSON.

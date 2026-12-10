@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-seo`
 
+[seo analysis demo](VIDEOURL_seo)
+
 This plugin runs [Yoast](https://github.com/Yoast/wordpress-seo) SEO and readability analysis live in the [Payload CMS](https://payloadcms.com/) v3 document editor, for Payload + Next.js projects.
 A drawer checks the focus keyphrase, on-page SEO, readability and inclusive language, and shows a Google search-result preview, all in the browser on the unsaved form values.
 It adds no fields to your documents.
