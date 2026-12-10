@@ -2,6 +2,8 @@ import { sanitizeConfig } from "payload";
 import type { Block, CollectionConfig, Config, Field, GlobalConfig, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
+import { withAutoTranslate } from "../auto-translate-config.js";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../core/domain/auto-translate/index.js";
 import { translateDocumentControl } from "../composition/components/translateDocumentControl.js";
 import { boot } from "../server/modules/plugin-config/__tests__/bootWith.js";
 
@@ -83,17 +85,27 @@ const hookCounts = (config: ConfigLike): Record<string, number> => {
   );
 };
 
+const marked = (config: ConfigLike) => {
+  return (config.hooks?.afterChange ?? []).filter((hook) => {
+    return (hook as { __translatorAutoTranslate?: boolean }).__translatorAutoTranslate;
+  }).length;
+};
+
 const COLLECTION_ONLY_HOOKS = new Set(["afterDelete"]);
 
 const slotPaths = (entries: unknown): string[] => {
   return ((entries ?? []) as { path: string }[]).map(({ path }) => path);
 };
 
-const booted = async () => {
+const booted = async (autoTranslate = false) => {
   const { collection, global, blocks } = world();
+  const wrapped = {
+    collection: autoTranslate ? withAutoTranslate(collection, { targets: ["de"] }) : collection,
+    global: autoTranslate ? withAutoTranslate(global, { targets: ["de"] }) : global,
+  };
   const config = await boot({
-    collections: [collection],
-    globals: [global],
+    collections: [wrapped.collection],
+    globals: [wrapped.global],
     components: [translateDocumentControl()],
     host: { secret: "test-secret", collections: [collection], globals: [global], blocks },
   });
@@ -159,5 +171,37 @@ describe("a global gets what a collection gets", () => {
     };
     expect(paths("kind-collection").length).toBeGreaterThan(0);
     expect(paths("kind-global")).toEqual(paths("kind-collection"));
+  });
+
+  describe("once both opt into auto-translate", () => {
+    it("has the same hooks per event, the auto-translate hook among them", async () => {
+      const { collectionOut, globalOut } = await booted(true);
+      const withoutIt = await booted();
+
+      const ofCollection = Object.fromEntries(
+        Object.entries(hookCounts(collectionOut)).filter(
+          ([event]) => !COLLECTION_ONLY_HOOKS.has(event)
+        )
+      );
+      expect(hookCounts(globalOut)).toEqual(ofCollection);
+      expect(hookCounts(globalOut).afterChange).toBe(
+        (hookCounts(withoutIt.globalOut).afterChange ?? 0) + 1
+      );
+    });
+
+    it("marks the auto-translate hook on both", async () => {
+      const { collectionOut, globalOut } = await booted(true);
+
+      expect([marked(collectionOut), marked(globalOut)]).toEqual([1, 1]);
+    });
+
+    it("has the same plugin keys in `custom`, the auto-translate rule among them", async () => {
+      const { collectionOut, globalOut } = await booted(true);
+
+      expect(Object.keys(globalOut.custom ?? {}).sort()).toEqual(
+        Object.keys(collectionOut.custom ?? {}).sort()
+      );
+      expect(globalOut.custom).toHaveProperty(AUTO_TRANSLATE_CUSTOM_KEY);
+    });
   });
 });

@@ -17,7 +17,7 @@ const start = (rule: Record<string, unknown>) => {
   } as unknown as Config;
 
   configureAutoTranslate(
-    [collection],
+    { collections: [collection] },
     fingerprintsOf(new Map() as CollectionSchemaMap),
     (() => ({})) as unknown as TaskRunnerFactory,
     () => storeDouble()

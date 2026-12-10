@@ -1,8 +1,15 @@
 import type { Config, GlobalConfig, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../core/domain/auto-translate/index.js";
 import { TranslatorConfigError } from "../core/errors/index.js";
-import { boot, endpointsOf, find } from "../server/modules/plugin-config/__tests__/bootWith.js";
+import { withAutoTranslate } from "../auto-translate-config.js";
+import {
+  boot,
+  endpointsOf,
+  find,
+  posts,
+} from "../server/modules/plugin-config/__tests__/bootWith.js";
 import { CacheProviderExport } from "../client/app/cache/CacheProvider.export.js";
 
 const header: GlobalConfig = {
@@ -128,5 +135,61 @@ describe("a global that was not listed, while another is", () => {
     )?.handler(asUser({ collection_slug: "ghosts", collection_id: "1" }, undefined));
 
     expect(answered?.status).toBe(400);
+  });
+});
+
+describe("auto-translate on a global, through the whole plugin", () => {
+  const rule = { targets: ["de"] };
+  const footer: GlobalConfig = { slug: "footer", fields: [] };
+
+  const outOf = async (options: Parameters<typeof boot>[0]) => {
+    const config = await boot(options);
+    const globals = (config.globals ?? []) as (GlobalConfig & {
+      hooks?: { afterChange?: unknown[] };
+    })[];
+    return (slug: string) => globals.find((one) => one.slug === slug);
+  };
+
+  it("hooks and stamps a global that is listed and wrapped", async () => {
+    const wrapped = withAutoTranslate(header, rule);
+
+    const out = await outOf({ globals: [wrapped], host: { globals: [wrapped] } });
+
+    expect(out("header")?.hooks?.afterChange?.length).toBeGreaterThan(0);
+    expect(out("header")?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY]).toEqual({
+      targets: ["de"],
+      debounceMs: 0,
+    });
+  });
+
+  it("gives a global that is wrapped but not listed neither", async () => {
+    const wrapped = withAutoTranslate(footer, rule);
+
+    const out = await outOf({ globals: [header], host: { globals: [header, wrapped] } });
+
+    expect(out("footer")?.hooks?.afterChange).toBeUndefined();
+    expect(out("footer")?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY]).toEqual({ targets: ["de"] });
+  });
+
+  it("gives a global that is listed but not wrapped neither", async () => {
+    const out = await outOf({ globals: [header], host: { globals: [header] } });
+
+    expect(out("header")?.hooks?.afterChange?.length ?? 0).toBe(0);
+    expect(out("header")?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY]).toBeUndefined();
+  });
+
+  it("leaves a collection listed and wrapped as it was", async () => {
+    const wrapped = withAutoTranslate(posts, rule);
+
+    const config = await boot({
+      collections: [wrapped],
+      globals: [header],
+      host: { collections: [wrapped], globals: [header] },
+    });
+
+    const collection = (config.collections ?? []).find(({ slug }) => slug === "posts");
+    expect(collection?.hooks?.afterChange?.length).toBeGreaterThan(0);
+    const global = (config.globals ?? []).find(({ slug }) => slug === "header");
+    expect(global?.hooks?.afterChange?.length ?? 0).toBe(0);
   });
 });

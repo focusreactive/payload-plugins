@@ -109,9 +109,7 @@ export async function enqueueAfterSave(
       const live =
         address.kind === "collection"
           ? await runs.findLiveForDocuments(address.collection, [address.id])
-          : (await runs.findByDocument(storedKeyOf(address))).filter(
-              (row) => row.settledAt === null
-            );
+          : await runs.findLiveByDocument(storedKeyOf(address));
       const { admitted, busyDocuments } = admitWork({
         work: authorisedByTheSave(tasks, requesterOf(identity)),
         inFlight: live.map((row) => ({ document: addressOfRun(row) })),

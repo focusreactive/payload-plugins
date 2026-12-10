@@ -290,7 +290,7 @@ export function translatorPlugin(
       storeFactory: runRecord.storeFactory,
     });
     const autoTranslateModule = configureAutoTranslate(
-      pluginConfig.collections,
+      pluginConfig,
       fingerprintOf,
       taskRunnerFactory,
       runRecord.storeFactory

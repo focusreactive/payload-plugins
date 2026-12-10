@@ -40,7 +40,7 @@ const build = (
     ...(localization ? { localization: { defaultLocale: ORIGINAL, locales: LOCALES } } : {}),
   } as unknown as Config;
   return configureAutoTranslate(
-    collections,
+    { collections },
     fingerprintsOf(new Map()),
     unusedTaskRunnerFactory,
     () => storeDouble() as unknown as RunRecordStore
@@ -207,5 +207,34 @@ describe("when the source is judged", () => {
     );
 
     expect(messageOf(error)).toMatch(/\bpt\b/u);
+  });
+});
+
+describe("a global that names a sourceLocale", () => {
+  const buildGlobal = (rule: Rule): Config => {
+    const header = collection("header", rule);
+    const config = {
+      globals: [header],
+      localization: { defaultLocale: ORIGINAL, locales: LOCALES },
+    } as unknown as Config;
+    return configureAutoTranslate(
+      { globals: [header] },
+      fingerprintsOf(new Map()),
+      unusedTaskRunnerFactory,
+      () => storeDouble() as unknown as RunRecordStore
+    ).configure({ collections: new Set<string>(), globals: new Set(["header"]) })(config);
+  };
+
+  it("is refused when it is not the original, naming the global", () => {
+    const error = thrownBy(() => buildGlobal({ targets: ["fr"], sourceLocale: "de" }));
+
+    expect(error).toBeInstanceOf(TranslatorConfigError);
+    expect(messageOf(error)).toContain('global "header"');
+  });
+
+  it("is warned about when it is the original", () => {
+    buildGlobal({ targets: ["de"], sourceLocale: ORIGINAL });
+
+    expect(sourceLocaleWarnings()).toEqual([expect.stringContaining('global "header"')]);
   });
 });

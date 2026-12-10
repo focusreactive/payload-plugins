@@ -16,6 +16,7 @@ const lifecycle = flat(read("../server/modules/lifecycle/types.ts"));
 const access = flat(read("../types/TranslatorAccess.types.ts"));
 const root = read("../index.ts");
 const pluginSource = read("../plugin.ts");
+const withAutoTranslateSource = read("../auto-translate-config.ts");
 const plugin = flat(pluginSource);
 
 describe("the published JSDoc states these facts", () => {
@@ -108,5 +109,12 @@ describe("the published JSDoc states these facts", () => {
     expect(plugin).toContain("payload migrate:create");
     expect(plugin).toMatch(/globals\?: GlobalConfig\[\]/u);
     expect(pluginSource).toMatch(/@since 2\.0\.0\s*\*\/\s*globals\?: GlobalConfig/u);
+  });
+
+  it("12. `withAutoTranslate` says it takes a global, and since which version", () => {
+    expect(flat(withAutoTranslateSource)).toContain("a collection or a global");
+    expect(withAutoTranslateSource).toMatch(
+      /@since 0\.9\.0 for a collection, 2\.0\.0 for a global/u
+    );
   });
 });

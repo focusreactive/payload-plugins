@@ -121,23 +121,8 @@ export const ALLOWED: readonly Allowed[] = [
   {
     file: "plugin.ts",
     rule: "read",
-    hits: 3,
+    hits: 2,
     reason:
-      "the collection slugs go to the run record's delete cleanup, the reserved-slug refusal, which checks every listed collection, and auto-translate, which serves collections until item 8",
-    item: 8,
-  },
-  {
-    file: "server/modules/auto-translate/AutoTranslate.wiring.ts",
-    rule: "read",
-    hits: 1,
-    reason:
-      "keeps the policies of managed collections; the global injector replaces this in item 8",
-  },
-  {
-    file: "server/modules/auto-translate/AutoTranslateEnqueue.hook.ts",
-    rule: "skips-globals",
-    hits: 1,
-    reason: "injects the collection afterChange hook; the global hook and injector are item 8",
-    item: 8,
+      "the collection slugs go to the run record's delete cleanup and to the reserved-slug refusal, which checks every listed collection",
   },
 ];

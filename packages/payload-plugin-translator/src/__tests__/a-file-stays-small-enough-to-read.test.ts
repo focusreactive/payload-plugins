@@ -16,7 +16,6 @@ const FROZEN: Readonly<Record<string, { statements: number; functions: number }>
     statements: 97,
     functions: 2,
   },
-  "server/modules/auto-translate/AutoTranslate.wiring.ts": { statements: 94, functions: 12 },
   "server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts": {
     statements: 88,
     functions: 2,

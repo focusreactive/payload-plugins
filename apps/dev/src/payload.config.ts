@@ -120,7 +120,10 @@ export default withAccessPolicy(
           withAutoTranslate(Articles, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
           withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
         ],
-        globals: [Header, Footer],
+        globals: [
+          withAutoTranslate(Header, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
+          Footer,
+        ],
         access: translatorAccess,
         runner: resolveTranslatorRunner(),
         translationProvider: resolveTranslationProvider(),
