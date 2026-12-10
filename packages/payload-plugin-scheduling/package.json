@@ -70,6 +70,6 @@
     "typescript": "5.0.2",
     "vitest": "^5.1.2",
     "@payloadcms/db-sqlite": "3.90.1",
-    "next": "16.4.6"
+    "next": "16.5.1"
   }
 }
