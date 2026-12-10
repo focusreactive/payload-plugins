@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter } from "next/font/google";
+import { hasLocale } from "next-intl";
 import { getMessages } from "next-intl/server";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import React from "react";
 
 import { VisualEditing } from "@focus-reactive/payload-plugin-visual-editing/client";
@@ -9,6 +11,7 @@ import { VisualEditing } from "@focus-reactive/payload-plugin-visual-editing/cli
 import { isEditingTheDraft } from "@/dal";
 import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { Providers } from "@/lib/context";
+import { routing } from "@/lib/i18n/routing";
 import { AnalyticsProviderClient } from "@/lib/plugins/analytics/AnalyticsProviderClient";
 import type { Locale } from "@/lib/types";
 import { VisualEditingEditRouter } from "@/components/VisualEditingEditRouter";
@@ -48,6 +51,9 @@ interface Props {
 
 export default async function RootLayout({ children, params }: Props) {
   const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) {
+    notFound();
+  }
   const { isEnabled: draft } = await draftMode();
   const isEditorSignedIn = await isEditingTheDraft();
   const messages = await getMessages();
