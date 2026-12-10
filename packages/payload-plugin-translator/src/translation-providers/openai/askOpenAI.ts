@@ -21,7 +21,7 @@ import type {
  * Nothing is defaulted: several models reject sampling parameters outright, so an unset field is
  * left out of the request.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type OpenAIParams = Omit<OpenAIChatParams, "messages" | "response_format">;
 
@@ -129,7 +129,7 @@ function classifyFailure(
  * `createTranslationProvider` to build a provider on an SDK version of your own choosing:
  * `createTranslationProvider({ askModel: askOpenAI({ client, params: { model } }) })`.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function askOpenAI(args: {
   client: OpenAIClientShape;

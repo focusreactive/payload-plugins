@@ -7,7 +7,7 @@ import type { Segment, SegmentId } from "../../../core/domain/translation-provid
  * (`docs/plans/2026-10-30-segments-on-the-port.task.md`, which also records the rejected
  * same-words rule). Reword it only with a new measurement.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function inlineMarksInstruction(): string {
   return `The values under "marked" contain numbered inline marks, written as <1>text</1> or <5/>. They carry formatting, not content.
@@ -54,7 +54,7 @@ const tokenize = (reply: string): Token[] => {
  * Whether these segments can travel as one marked string. Text that already looks like a mark
  * cannot: the reply could not tell it apart from the marks.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function canEncodeSegments(segments: readonly Segment[]): boolean {
   return !segments.some((segment) => segment.text !== null && MARK_SHAPED.test(segment.text));
@@ -63,7 +63,7 @@ export function canEncodeSegments(segments: readonly Segment[]): boolean {
 /**
  * The marked wire format: the string a provider sends, and what {@link decodeSegments} reads back.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function encodeSegments(segments: readonly Segment[]): string {
   return segments
@@ -78,7 +78,7 @@ export function encodeSegments(segments: readonly Segment[]): string {
  * the preceding mark (or the first, if none precedes). Only structure is judged — nesting, an
  * unmatched close, an unclosed mark; whether every id came back once is the caller's check.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function decodeSegments(
   reply: string

@@ -7,7 +7,7 @@
  *
  * `assertTaskRunnerContract` asserts that a declared capability is really implemented.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type RunnerCapabilities = {
   stop?: boolean;

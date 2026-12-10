@@ -7,7 +7,7 @@ import type { TranslatorGate } from "./TranslatorAccess.types.js";
  *
  * A right is asked when the request is made, not when queued work runs.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type DocumentTranslationAccess = {
   /**

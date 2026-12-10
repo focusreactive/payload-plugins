@@ -14,7 +14,7 @@ export type SystemPromptContext = {
   defaultPrompt: string;
   /**
    * @since 0.18.0
-   * @since 1.0.0 always present.
+   * @since 2.0.0 always present.
    * @since 2.0.0 a union: narrow on `kind` before reading `collection` and `id`.
    */
   document: DocumentAddress;

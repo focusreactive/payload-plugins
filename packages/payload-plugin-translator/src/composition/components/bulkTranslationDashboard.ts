@@ -7,7 +7,7 @@ import { TRANSLATE_IN_BULK } from "../../server/modules/plugin-config/rights.js"
  * The bulk dashboard on the list view. Calls the routes of `documentTranslation`, so list that module
  * too.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function bulkTranslationDashboard(): TranslationComponent {
   return {

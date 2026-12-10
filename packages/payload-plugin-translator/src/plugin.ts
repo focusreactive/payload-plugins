@@ -84,14 +84,14 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    * The other three rights, `translateInBulk`, `publish` and `manageJobs`, are answered by the
    * module that asks them: `documentTranslation({ access })`.
    *
-   * @since 1.0.0 — a named right, replacing one guard answering about nine actions.
+   * @since 2.0.0 — a named right, replacing one guard answering about nine actions.
    */
   access: TranslatorAccess;
   /**
    * Which server modules to enable, as factories — `documentTranslation({ access })`, `fieldTranslation()`.
    * Required, and `[]` is a real answer: auto-translate needs no route at all.
    *
-   * @since 1.0.0 — replaces `levels`.
+   * @since 2.0.0 — replaces `levels`.
    */
   modules: TranslationModule[];
   /**
@@ -100,7 +100,7 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    *
    * A control calls its module's routes, so list that module in `modules` too.
    *
-   * @since 1.0.0 — split out of `levels`.
+   * @since 2.0.0 — split out of `levels`.
    */
   components: TranslationComponent[];
   /**
@@ -120,7 +120,7 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    * mark the field inside the block with `withFieldTranslation(field, { exclude: true })`. A block
    * declared in neither place is simply unknown, exactly as it is to Payload itself.
    *
-   * @since 1.0.0
+   * @since 2.0.0
    */
   embeds?: Block[];
   /**
@@ -148,7 +148,7 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    * cancel and run-now routes read it — so `{ slug }` only resolves a collision with a collection you
    * already own. **On SQL this adds a table**: `payload migrate:create` + `payload migrate` (dev push
    * in development; MongoDB needs no migration).
-   * @since 1.0.0
+   * @since 2.0.0
    */
   runs?: {
     /**
