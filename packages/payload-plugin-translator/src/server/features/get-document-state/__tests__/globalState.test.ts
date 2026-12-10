@@ -43,6 +43,7 @@ const handler = (globals = ["pages"]) => {
       schemaMap: schemaMap as never,
       fingerprintOf,
       holdsText: () => true,
+      mayManageJobs: async () => false,
       failedWindowMs: 1000,
     },
     () => storeDouble()

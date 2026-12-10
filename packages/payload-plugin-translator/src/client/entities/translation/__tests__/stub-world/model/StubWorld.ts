@@ -30,7 +30,16 @@ export type DocumentRef = { collection: string; id: DocumentId };
 
 export type WorldLocales = { source: LocaleCode; targets: readonly LocaleCode[] };
 
-export type SeededRun = { status: "queued" | "running" | "failed"; locales: readonly LocaleCode[] };
+export type SeededRun = {
+  status: "queued" | "running" | "failed";
+  locales: readonly LocaleCode[];
+  requester?: string | null;
+  queuedAt?: IsoDateTime;
+};
+
+export type Actor = { name: string; manageJobs: boolean; mayUpdate: boolean };
+
+export const OWNER: Actor = { name: "owner", manageJobs: false, mayUpdate: true };
 
 export type DocumentSeed = {
   contents: Readonly<Record<LocaleCode, ContentState>>;
@@ -46,15 +55,18 @@ export type WorldRules = {
   runsFail: boolean;
   failureMessage: string;
   keepsRecords: boolean;
+  holdsRuns?: boolean;
+  actor?: Actor;
 };
 
 export type EnqueueOutcome = {
   queued: number;
+  refused: DocumentId[];
   busy: DocumentId[];
   assignments: EnqueueAssignmentBody[];
 };
 
-export type RunNowOutcome = "started" | "already-running" | "unknown";
+export type RunNowOutcome = "started" | "already-running" | "unknown" | "refused";
 
 export type CollectionDocumentState = Extract<DocumentTranslationState, { collection: string }>;
 
@@ -70,6 +82,7 @@ type Run = {
   source: LocaleCode;
   locales: readonly LocaleCode[];
   queuedAt: IsoDateTime;
+  requester: string | null;
   status: SeededRun["status"];
 };
 
@@ -104,9 +117,20 @@ function runStateFor(run: Run, locale: LocaleCode, message: string): RunState {
   return { status: "not-started", locales, queuedAt, failedLocale };
 }
 
-function documentRunFor({ status, locales, queuedAt }: Run, message: string): DocumentRunState {
+function mayCancel(run: Run, actor: Actor): boolean {
+  if (!actor.mayUpdate) return false;
+  return run.requester === actor.name || actor.manageJobs;
+}
+
+function mayRun(run: Run, actor: Actor): boolean {
+  return run.requester !== null && mayCancel(run, actor);
+}
+
+function documentRunFor(run: Run, actor: Actor, message: string): DocumentRunState {
+  const { status, locales, queuedAt } = run;
   const [first] = locales;
-  const covers = { locales, queuedAt, undelivered: locales };
+  const may = { run: mayRun(run, actor), cancel: isLive(run) && mayCancel(run, actor) };
+  const covers = { locales, queuedAt, undelivered: locales, may };
   if (status === "queued") return { status, ...covers };
   if (status === "running") return { status, ...covers, current: first };
   return { status, ...covers, failedLocale: first, message };
@@ -126,10 +150,20 @@ export class StubWorld {
   private readonly rows = new Map<DocumentKey, Map<LocaleCode, LocaleRows>>();
   private readonly runs = new Map<RunHandle, Run>();
   private nextHandle = 1;
+  private actor: Actor;
 
   constructor(rules: WorldRules, now: () => IsoDateTime = () => new Date().toISOString()) {
     this.rules = rules;
+    this.actor = rules.actor ?? OWNER;
     this.now = now;
+  }
+
+  actAs(actor: Actor): void {
+    this.actor = actor;
+  }
+
+  settle(document: DocumentRef, status: SeededRun["status"]): void {
+    for (const run of this.runsOf(keyOf(document))) run.status = status;
   }
 
   documentState(document: DocumentRef, locales: WorldLocales): CollectionDocumentState {
@@ -202,10 +236,14 @@ export class StubWorld {
     runTargets: readonly LocaleCode[],
     locales: WorldLocales
   ): EnqueueOutcome {
-    const outcome: EnqueueOutcome = { queued: 0, busy: [], assignments: [] };
+    const outcome: EnqueueOutcome = { queued: 0, refused: [], busy: [], assignments: [] };
     for (const id of ids) {
       const document = { collection, id };
       const key = this.seeded(document, locales);
+      if (!this.actor.mayUpdate) {
+        outcome.refused.push(id);
+        continue;
+      }
       if (this.runsOf(key).some(isLive)) {
         outcome.busy.push(id);
         continue;
@@ -225,12 +263,16 @@ export class StubWorld {
     return outcome;
   }
 
-  cancel(documents: readonly DocumentRef[]): void {
+  cancel(documents: readonly DocumentRef[]): DocumentId[] {
+    const refused: DocumentId[] = [];
     for (const document of documents) {
       for (const run of this.runsOf(keyOf(document))) {
-        if (isLive(run)) this.runs.delete(run.handle);
+        if (!isLive(run)) continue;
+        if (mayCancel(run, this.actor)) this.runs.delete(run.handle);
+        else refused.push(document.id);
       }
     }
+    return refused;
   }
 
   cancelCollection(collection: string): void {
@@ -242,6 +284,7 @@ export class StubWorld {
   runNow(document: DocumentRef): RunNowOutcome {
     const run = this.runsOf(keyOf(document)).at(-1);
     if (!run) return "unknown";
+    if (!mayRun(run, this.actor)) return "refused";
     if (run.status === "running") return "already-running";
     run.status = "running";
     return "started";
@@ -296,7 +339,8 @@ export class StubWorld {
       document: keyOf(document),
       source,
       locales: seeded.locales,
-      queuedAt: this.now(),
+      queuedAt: seeded.queuedAt ?? this.now(),
+      requester: seeded.requester === undefined ? this.actor.name : seeded.requester,
       status: seeded.status,
     };
     this.nextHandle += 1;
@@ -306,11 +350,13 @@ export class StubWorld {
 
   private newestRunOf(document: DocumentKey): DocumentRunState | null {
     const newest = this.runsOf(document).at(-1);
-    return newest ? documentRunFor(newest, this.rules.failureMessage) : null;
+    return newest ? documentRunFor(newest, this.actor, this.rules.failureMessage) : null;
   }
 
   private runsOf(document: DocumentKey): Run[] {
-    return [...this.runs.values()].filter((run) => run.document === document);
+    return [...this.runs.values()]
+      .filter((run) => run.document === document)
+      .sort((left, right) => left.queuedAt.localeCompare(right.queuedAt));
   }
 
   private supersedeFailures(document: DocumentKey, targets: readonly LocaleCode[]): void {
@@ -322,6 +368,7 @@ export class StubWorld {
   }
 
   private advance(document: DocumentKey): void {
+    if (this.rules.holdsRuns) return;
     for (const run of this.runsOf(document)) {
       if (run.status === "queued") run.status = "running";
       else if (run.status === "running") this.finish(run);

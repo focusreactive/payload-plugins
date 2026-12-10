@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FieldTranslationResult } from "../../../../../types/wire/field-translation.js";
 import type { Abilities, GlobalFacts } from "../../../../../types/wire/TranslateKitConfig.js";
+import type { UserRights } from "../../../../../types/wire/UserRights.types.js";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
 import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
 import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
@@ -75,8 +76,9 @@ const HEADER: GlobalFacts = { autoTranslate: null, label: "Header", drafts: fals
 
 function show({
   abilities = EVERY_ABILITY,
+  rights = { translate: true, manageJobs: false },
   globals = {},
-}: { abilities?: Abilities; globals?: Record<string, GlobalFacts> } = {}) {
+}: { abilities?: Abilities; rights?: UserRights; globals?: Record<string, GlobalFacts> } = {}) {
   const repository = new InMemoryTranslationRepository(
     [
       { kind: "collection", collection: "pages", id: "1" },
@@ -94,6 +96,7 @@ function show({
         basePath: "/translator",
         maxDocumentsPerRequest: 500,
         abilities,
+        rights,
         collections: {},
         globals,
       }}
@@ -300,6 +303,19 @@ describe("the field control", () => {
     const { container } = show({ abilities: { ...EVERY_ABILITY, translateField: false } });
 
     expect(container.innerHTML).toBe("");
+  });
+
+  it("renders nothing for a user who does not hold the right to translate", () => {
+    const { container } = show({ rights: { translate: false, manageJobs: true } });
+
+    expect(container.innerHTML).toBe("");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("is drawn for a user who holds the right to translate, whatever their right over jobs", () => {
+    show({ rights: { translate: true, manageJobs: false } });
+
+    expect(screen.getByRole("button", { name: TRANSLATE })).not.toBeNull();
   });
 });
 

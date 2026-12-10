@@ -1,3 +1,4 @@
+import type { DocumentRunState } from "../../../../types/wire/DocumentRunState.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives.js";
 import type { Abilities } from "../../../../types/wire/TranslateKitConfig.js";
@@ -15,6 +16,7 @@ type LiveRun = {
   readonly locales: readonly LocaleCode[];
   readonly undelivered: readonly LocaleCode[];
   readonly queuedAt: IsoDateTime;
+  readonly may: DocumentRunState["may"];
 };
 
 export type BarState =
@@ -31,6 +33,8 @@ export type BarState =
       readonly failedLocale: LocaleCode;
       readonly message: string;
       readonly retry: readonly LocaleCode[];
+      readonly queuedAt: IsoDateTime;
+      readonly may: DocumentRunState["may"];
       readonly idle: IdleBarState;
     }
   | IdleBarState;

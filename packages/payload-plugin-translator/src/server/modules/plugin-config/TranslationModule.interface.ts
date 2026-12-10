@@ -31,9 +31,8 @@ export type ModuleAfterSave = {
  * hold back. Its routes live under `{basePath}/{name}`.
  *
  * The hooks run once per target locale and attempt. `beforeTranslation` may run again on a retry, so
- * it must survive a replay. `afterSave` runs once the target locale is saved, before publishing and
- * before the modules listed after this one, and only when something was sent to the provider; an
- * attempt that sends nothing does not call it. The saved locale is a draft until publishing, so read
+ * it must survive a replay. `afterSave` runs once the target locale is saved, before publishing, and
+ * only when something was sent to the provider; an attempt that sends nothing does not call it. The saved locale is a draft until publishing, so read
  * it with `draft: true`. Writes to the run's own collection are refused.
  *
  * A throw in a hook is logged under the module's name and the run continues without that module's
@@ -44,7 +43,7 @@ export type ModuleAfterSave = {
  * host through the plugin's `lifecycle` callbacks, once per locale.
  *
  * One instance serves every concurrent translation: keep per-run state in `moduleState`, never on
- * the instance.
+ * the instance. A module sees only its own `moduleState`; do not rely on the order of `modules`.
  *
  * @since 1.0.0
  */

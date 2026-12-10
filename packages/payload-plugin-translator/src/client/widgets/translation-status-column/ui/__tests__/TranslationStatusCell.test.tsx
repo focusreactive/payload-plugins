@@ -83,6 +83,7 @@ function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
         basePath: "/translator",
         maxDocumentsPerRequest: 500,
         abilities,
+        rights: { translate: true, manageJobs: true },
         collections: {},
         globals: {},
       }}

@@ -45,7 +45,7 @@ const asError = (reason: unknown): Error => {
  *   has no localization, or the edited locale is the original.
  */
 const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
-  const { abilities, globals } = useTranslateKitConfig();
+  const { abilities, rights, globals } = useTranslateKitConfig();
   const { i18n } = useTranslation();
   const { value, path } = useField<unknown>();
   const locale = useLocale();
@@ -71,6 +71,7 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
   const viewed = viewedDocument(documentInfo);
   if (
     !abilities.translateField ||
+    !rights.translate ||
     pair === null ||
     viewed.state !== "saved" ||
     !isListed(viewed.address, globals)

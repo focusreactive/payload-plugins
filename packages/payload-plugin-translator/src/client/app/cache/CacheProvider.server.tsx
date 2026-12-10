@@ -1,6 +1,13 @@
+import { headers as getHeaders } from "next/headers";
+import type { Payload, PayloadRequest } from "payload";
 import type { PropsWithChildren } from "react";
 
+import { holdsGateInPanel } from "../../../server/shared/access/panelGate.js";
+import type { PanelCollaborators } from "../../../server/shared/access/PanelCollaborators.types.js";
+import { livePanel } from "../../../server/shared/access/livePanel.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
 import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig.js";
+import type { UserRights } from "../../../types/wire/UserRights.types.js";
 import { deriveAbilities, routeKey } from "../../../types/wire/deriveAbilities.js";
 import type { RouteRef } from "../../../types/wire/RouteRef.types.js";
 
@@ -19,20 +26,38 @@ export type CacheProviderSource = {
    * The routes `onInit` found answered by Payload's router instead.
    */
   routeCutOff: { routes(): readonly RouteRef[] };
+  rightGates: Readonly<Record<keyof UserRights, TranslatorGate | undefined>>;
 };
+
+type FromPayload = { payload: Payload; i18n?: PayloadRequest["i18n"] };
 
 /**
  * Reads the cut-off at render, after `onInit`, so the first page already hides a cut-off route's controls.
  */
-export default async function CacheProviderServer({
-  basePath,
-  maxDocumentsPerRequest,
-  collections,
-  globals,
-  registered,
-  routeCutOff,
-  children,
-}: PropsWithChildren<CacheProviderSource>) {
+export default async function CacheProviderServer(
+  {
+    basePath,
+    maxDocumentsPerRequest,
+    collections,
+    globals,
+    registered,
+    routeCutOff,
+    rightGates,
+    payload,
+    i18n,
+    children,
+  }: PropsWithChildren<CacheProviderSource & FromPayload>,
+  collaborators: PanelCollaborators = livePanel
+) {
+  const panel = { headers: await getHeaders(), payload, i18n };
+  const holds = async (gate: TranslatorGate | undefined) => {
+    return gate !== undefined && (await holdsGateInPanel(gate, panel, collaborators));
+  };
+  const [translate, manageJobs] = await Promise.all([
+    holds(rightGates.translate),
+    holds(rightGates.manageJobs),
+  ]);
+  const rights: UserRights = { translate, manageJobs };
   const cut = new Set(routeCutOff.routes().map(routeKey));
   const reachable = registered.filter((route) => !cut.has(routeKey(route)));
   return (
@@ -42,6 +67,7 @@ export default async function CacheProviderServer({
       collections={collections}
       globals={globals}
       abilities={deriveAbilities(reachable, basePath)}
+      rights={rights}
     >
       {children}
     </CacheProvider>

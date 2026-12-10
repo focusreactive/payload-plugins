@@ -7,19 +7,24 @@ import {
   storedKeyOf,
 } from "../../../core/domain/document-address/index.js";
 import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
+import type { DocumentRunState } from "../../../types/wire/DocumentRunState.js";
 import type {
   DocumentTranslationState,
   LocaleRows,
 } from "../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../types/wire/primitives.js";
 import {
+  assignmentsFromRows,
   documentRunStateOf,
   newestRun,
   reportedRuns,
   runStateOf,
+  type RunRecord,
   type RunRecordStoreFactory,
 } from "../../modules/runs/index.js";
 import { ServerResponse } from "../../shared/index.js";
+import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
+import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
 import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
@@ -155,6 +160,12 @@ export class GetDocumentStateHandler {
       return holdsContent(locale) ? receipts.get(locale) : undefined;
     };
     const original = this.config.fingerprintOf(address, document) ?? {};
+    const newest = newestRun(everyRun);
+    const run = documentRunStateOf({
+      newestRun: reportedRuns(newest),
+      runsInWindow: shown.runs,
+      configuredLocales: locales.configured,
+    });
 
     return {
       ...(address.kind === "collection"
@@ -175,11 +186,43 @@ export class GetDocumentStateHandler {
           run: runStateOf({ runs: shown.runs, locale, configuredLocales: locales.configured }),
         }))
       ),
-      run: documentRunStateOf({
-        newestRun: reportedRuns(newestRun(everyRun)),
-        runsInWindow: shown.runs,
-        configuredLocales: locales.configured,
-      }),
+      run: run && { ...run, may: await this.mayOn(read, newest) },
     };
+  }
+
+  private async mayOn(
+    read: DocumentRead,
+    newest: readonly RunRecord[]
+  ): Promise<DocumentRunState["may"]> {
+    const [run, cancel] = await Promise.all([
+      this.mayStart(read.req, newest),
+      this.mayCancel(read),
+    ]);
+    return { run, cancel };
+  }
+
+  private async mayStart(req: PayloadRequest, newest: readonly RunRecord[]): Promise<boolean> {
+    const { authorised } = await authorisedToStart({
+      req,
+      mayManageJobs: this.config.mayManageJobs,
+      runs: assignmentsFromRows(newest),
+    });
+    return authorised.length > 0;
+  }
+
+  private async mayCancel({ req, readable }: DocumentRead): Promise<boolean> {
+    const { address } = readable;
+    const runs = this.runRecordStoreFactory(req.payload);
+    const live =
+      address.kind === "collection"
+        ? await runs.findLiveForDocuments(address.collection, [address.id])
+        : await runs.findLiveByDocument(storedKeyOf(address));
+    if (live.length === 0) return false;
+    const { refused } = await authorisedHandles({
+      req,
+      mayManageJobs: this.config.mayManageJobs,
+      runs: assignmentsFromRows(live),
+    });
+    return refused.length === 0;
   }
 }

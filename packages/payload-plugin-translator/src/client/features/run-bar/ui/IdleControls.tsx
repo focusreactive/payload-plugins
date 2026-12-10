@@ -72,13 +72,12 @@ export function StartControl({ state, plan, commands, labelOf, rebuild, note }: 
 }
 
 export function IdleControls(props: Omit<StartControlProps, "note">) {
-  const { state, plan, commands, labelOf } = props;
+  const { state, plan, labelOf } = props;
   if (state.kind === "no-right" || state.kind === "nothing-joinable") return null;
   return (
     <>
       <BarLine
         text={faceOf(state, plan, labelOf).line}
-        error={commands.error}
         tone="status"
         aside={state.kind === "ready" && <RunRules />}
       />

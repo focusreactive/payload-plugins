@@ -12,6 +12,8 @@ import { CacheProvider } from "../CacheProvider.js";
 
 const auth = vi.hoisted(() => ({ user: null as { id: string | number } | null }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+
 vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({ config: { routes: { api: "/api" } } }),
   useAuth: () => ({ user: auth.user }),
@@ -20,6 +22,7 @@ vi.mock("@payloadcms/ui", () => ({
 const config: TranslateKitConfig = {
   basePath: "/translator",
   maxDocumentsPerRequest: 500,
+  rights: { translate: true, manageJobs: true },
   abilities: {
     translate: true,
     cancel: true,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FieldTranslationNotice } from "../../../../../types/wire/field-translation.js";
 import { fieldControlView, localePairOf, outcomeOf } from "../fieldControl.js";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
 import type { ControlOutcome, FieldControlView } from "../FieldControl.types.js";
 
 const LOCALES = [
@@ -83,6 +84,28 @@ describe("the field control's state", () => {
     expect(view({ kind: "failed", previous: "x", target: "es", error: failure })).toEqual({
       kind: "failed",
       error: failure,
+    });
+  });
+
+  it("words a 403 as the two causes the route can have", () => {
+    const refused = new ApiRequestError("forbidden", "Forbidden", { status: 403 });
+
+    expect(view({ kind: "failed", previous: "x", target: "es", error: refused })).toEqual({
+      kind: "failed",
+      error: new Error(
+        "You may not translate this field: you lack the right to translate, or you may not change this document."
+      ),
+    });
+  });
+
+  it.each([
+    ["a 401", new ApiRequestError("forbidden", "Unauthorized", { status: 401 })],
+    ["a network error", new ApiRequestError("network", "offline")],
+    ["a timeout", new ApiRequestError("timeout", "slow")],
+  ])("keeps the error of %s", (_name, error) => {
+    expect(view({ kind: "failed", previous: "x", target: "es", error })).toEqual({
+      kind: "failed",
+      error,
     });
   });
 

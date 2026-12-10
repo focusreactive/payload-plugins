@@ -123,6 +123,7 @@ describe("the run history of a global that shares its slug with a collection", (
         schemaMap: schemaMap as never,
         fingerprintOf: sourceFingerprinter(schemaMap as never, translationLanguages()),
         holdsText: () => true,
+        mayManageJobs: async () => false,
         failedWindowMs: 1000,
       },
       () => store

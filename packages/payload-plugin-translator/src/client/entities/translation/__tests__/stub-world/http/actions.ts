@@ -40,7 +40,7 @@ function queueing(
       );
     }
 
-    const { queued, busy, assignments } = world.enqueue(
+    const { queued, refused, busy, assignments } = world.enqueue(
       collection_slug,
       collection_id,
       targets,
@@ -49,6 +49,7 @@ function queueing(
     const body: EnqueueResponse = {
       success: true,
       queued,
+      ...(refused.length > 0 ? { refused } : {}),
       ...(busy.length > 0 ? { busy } : {}),
       assignments,
     };
@@ -68,9 +69,12 @@ export function cancel({ world, managed }: StubDeps): RouteHandler {
     const { collection_slug, collection_id, select_all } = parsed.data;
     if (!managed.has(collection_slug)) return ServerResponse.badRequest(NOT_MANAGED);
 
-    if (select_all === true) world.cancelCollection(collection_slug);
-    else world.cancel(collection_id.map((id) => ({ collection: collection_slug, id })));
-    return ServerResponse.noContent();
+    if (select_all === true) {
+      world.cancelCollection(collection_slug);
+      return ServerResponse.success({ refused: [] });
+    }
+    const refused = world.cancel(collection_id.map((id) => ({ collection: collection_slug, id })));
+    return ServerResponse.success({ refused });
   };
 }
 
@@ -84,6 +88,7 @@ export function runNow({ world, managed }: StubDeps): RouteHandler {
 
     const outcome = world.runNow({ collection: collection_slug, id: collection_id });
     if (outcome === "unknown") return ServerResponse.notFound("No run found for this document");
+    if (outcome === "refused") return ServerResponse.forbidden();
     if (outcome === "already-running") {
       return ServerResponse.tooManyRequests("Translation task is already in progress");
     }

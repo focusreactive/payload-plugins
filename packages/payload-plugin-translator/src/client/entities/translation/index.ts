@@ -11,6 +11,7 @@ export { useRunDocumentTranslation } from "./mutations/useRunDocumentTranslation
 export { useTranslateField } from "./mutations/useTranslateField.js";
 export { useCollectionLiveDocuments } from "./queries/useCollectionLiveDocuments.js";
 export { useDocumentTranslationState } from "./queries/useDocumentTranslationState.js";
+export { translationKeys } from "./queries/translationKeys.js";
 export { useListTranslationState } from "./queries/useListTranslationState.js";
 export { useSelectionListState } from "./queries/useSelectionListState.js";
 

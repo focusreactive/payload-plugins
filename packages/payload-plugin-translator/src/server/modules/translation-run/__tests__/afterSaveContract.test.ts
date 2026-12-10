@@ -75,12 +75,14 @@ describe("the afterSave contract", () => {
     } as unknown as Payload;
   });
 
-  it("runs once the locale is saved, before publishing and before the modules listed after it", async () => {
+  it("runs once the locale is saved and before publishing", async () => {
     const underTest = depsWith(hooked("first"), hooked("second"));
 
     await translateDocument(underTest, payload, input({ publishOnTranslation: true }), {});
 
-    expect(events).toEqual(["save", "after:first", "after:second", "publish:published"]);
+    expect(events[0]).toBe("save");
+    expect(events.at(-1)).toBe("publish:published");
+    expect([...events.slice(1, -1)].sort()).toEqual(["after:first", "after:second"]);
   });
 
   it("is not called by an attempt that sends nothing", async () => {
@@ -133,6 +135,7 @@ describe("the TranslationModule contract text", () => {
     ["reads under a transactional runner", /does not see\s+the save/u],
     ["writes outside the attempt", /writes stay/u],
     ["the name grammar", /\[a-z0-9\]\[a-z0-9_-\]\*/u],
+    ["no promise about the order of modules", /do not rely on the order of `modules`/u],
   ])("says %s", (_what, sentence) => {
     expect(flat).toMatch(sentence);
   });

@@ -28,9 +28,8 @@ export function CollectionRunBar({
   return (
     <div className={styles.runBar}>
       <BarLine
-        text={line}
-        error={error}
-        tone="status"
+        text={error?.message ?? line}
+        tone={error ? "alert" : "status"}
         aside={<InfoPopover label="How a translation works" side="bottom" content={notes} />}
       />
       <SplitButton

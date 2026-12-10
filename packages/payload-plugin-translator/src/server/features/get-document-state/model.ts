@@ -1,3 +1,5 @@
+import type { PayloadRequest } from "payload";
+
 import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
@@ -9,6 +11,7 @@ export type GetDocumentStateConfig = {
   schemaMap: CollectionSchemaMap;
   fingerprintOf: SourceFingerprinter;
   holdsText: TranslatableTextPresence;
+  mayManageJobs(req: PayloadRequest): Promise<boolean>;
   failedWindowMs: number;
   provenance?: ProvenanceAccess;
 };

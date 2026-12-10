@@ -78,7 +78,14 @@ export function createTranslationRoutes({
       : []),
     ...createGetDocumentStatusRoute({ managed }, runRecordStoreFactory),
     ...createGetDocumentStateRoute(
-      { managed, schemaMap, failedWindowMs, holdsText, ...state },
+      {
+        managed,
+        schemaMap,
+        failedWindowMs,
+        holdsText,
+        mayManageJobs: checks.mayManageJobs,
+        ...state,
+      },
       runRecordStoreFactory
     ),
     createGetCollectionStatusRoute({ ...collectionConfig, failedWindowMs }, runRecordStoreFactory),

@@ -1,3 +1,50 @@
+# @focus-reactive/payload-plugin-translator [2.0.0-next.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.2...@focus-reactive/payload-plugin-translator@2.0.0-next.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **translator:** draw only the admin controls the user may use ([d607cc0](https://github.com/focusreactive/payload-plugins/commit/d607cc03de6294960c05085f8d8f5baaa38a68cd))
+* **translator:** the run's Cancel follows the cancel route's rule ([7ada736](https://github.com/focusreactive/payload-plugins/commit/7ada736aeb40221816b53b3319cee7259bcd3e1c))
+
+# @focus-reactive/payload-plugin-translator [2.0.0-next.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.1...@focus-reactive/payload-plugin-translator@2.0.0-next.2) (2026-12-10)
+
+
+### Code Refactoring
+
+* **translator:** lay out the public surface in three entry points ([33c47df](https://github.com/focusreactive/payload-plugins/commit/33c47df88eb31070d5f113561c999fdb1d30ea65))
+* **translator:** move three rights to documentTranslation({ access }) ([009502b](https://github.com/focusreactive/payload-plugins/commit/009502b73103b25c0e51a4617e1364da3cf04b6b))
+
+
+### BREAKING CHANGES
+
+* **translator:** published names moved or were removed. To migrate:
+- Import canEncodeSegments, decodeSegments, encodeSegments and the
+  provider types from `@focus-reactive/payload-plugin-translator/provider`,
+  and the runner types from
+  `@focus-reactive/payload-plugin-translator/runner`.
+- Stop importing the eleven removed names listed above; tell provider
+  failures apart by their `code`, not by class.
+- Remove `jobsCollection` from createPayloadJobsRunner options; the
+  runner always uses `payload-jobs`.
+- Rename `sourceLang` and `targetLang` to `sourceLng` and `targetLng`
+  in SystemPromptContext.
+- A TranslationTask must now set `handle`.
+- A runner reads only the four fields of AuthorisedWork and forwards
+  the work it was given; it no longer sees lists, filters or the
+  requester. RunnerCapabilities fields may be left out, and a missing
+  field means no.
+- assertTaskRunnerContract takes the provider in place of the
+  `capabilities` argument and reads provider.capabilities.
+* **translator:** `translatorPlugin({ access })` takes only
+`{ translate }`, and `documentTranslation()` requires
+`{ access: { translateInBulk, publish, manageJobs } }`, each a
+TranslatorGate with no default. A host that calls
+`documentTranslation()` without it fails to compile, or, in plain
+JavaScript, stops at startup with a message naming
+`documentTranslation({ access })`. To migrate, keep `translate` where
+it is and move the other three to the factory. Passing one four-key
+object to both places also works.
+
 # @focus-reactive/payload-plugin-translator [2.0.0-next.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0...@focus-reactive/payload-plugin-translator@2.0.0-next.1) (2026-12-09)
 
 

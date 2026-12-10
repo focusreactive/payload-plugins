@@ -10,7 +10,7 @@ import {
 import { ServerResponse } from "../../shared/index.js";
 import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
 import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
-import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
+import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
 import {
   assignmentsFromRows,
   documentRunStatusOf,
@@ -81,9 +81,8 @@ export class RunTranslationHandler {
     const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));
     const [run] = assignmentsFromRows(newestRun(rows));
     if (!run) return ServerResponse.notFound("No run found for this document");
-    if (!run.startedBy) return ServerResponse.forbidden();
 
-    const { authorised } = await authorisedHandles({
+    const { authorised } = await authorisedToStart({
       req,
       mayManageJobs: this.config.mayManageJobs,
       runs: [run],
