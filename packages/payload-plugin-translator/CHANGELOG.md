@@ -1,3 +1,11 @@
+# @focus-reactive/payload-plugin-translator [2.0.0-next.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.2...@focus-reactive/payload-plugin-translator@2.0.0-next.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **translator:** draw only the admin controls the user may use ([d607cc0](https://github.com/focusreactive/payload-plugins/commit/d607cc03de6294960c05085f8d8f5baaa38a68cd))
+* **translator:** the run's Cancel follows the cancel route's rule ([7ada736](https://github.com/focusreactive/payload-plugins/commit/7ada736aeb40221816b53b3319cee7259bcd3e1c))
+
 # @focus-reactive/payload-plugin-translator [2.0.0-next.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.1...@focus-reactive/payload-plugin-translator@2.0.0-next.2) (2026-12-10)
 
 
