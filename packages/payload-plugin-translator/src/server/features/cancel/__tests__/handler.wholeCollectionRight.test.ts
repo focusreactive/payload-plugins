@@ -38,7 +38,10 @@ describe("cancelling a whole collection asks for the right to act in bulk", () =
   const handlerWhoseBulkRightIs = (translateInBulk: boolean) => {
     return new CancelHandler(
       {
-        availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+        managed: {
+          collections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+          globals: new Set<string>(),
+        },
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         mayTranslateInBulk: async () => translateInBulk,
         mayManageJobs: async () => true,

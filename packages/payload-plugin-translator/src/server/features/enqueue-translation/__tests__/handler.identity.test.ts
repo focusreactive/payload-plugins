@@ -22,7 +22,9 @@ const body = {
 function setup(user: unknown) {
   const enqueue = vi.fn().mockResolvedValue(undefined);
   const handler = new EnqueueTranslationHandler(
-    { availableCollections: new Set(["posts" as CollectionSlug]) } as never,
+    {
+      managed: { collections: new Set(["posts" as CollectionSlug]), globals: new Set<string>() },
+    } as never,
     { create: vi.fn().mockReturnValue({ enqueue }) } as never,
     () => storeDouble()
   );

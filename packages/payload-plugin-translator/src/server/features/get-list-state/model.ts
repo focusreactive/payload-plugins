@@ -34,7 +34,7 @@ export const AskedUnmatchedSchema = z
   .transform((raw) => raw === "1");
 
 export type GetListStateConfig = {
-  availableCollections: Set<CollectionSlug>;
+  availableCollections: ReadonlySet<string>;
   schemaMap: CollectionSchemaMap;
   holdsText: TranslatableTextPresence;
   failedWindowMs: number;

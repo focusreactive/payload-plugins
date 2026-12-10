@@ -6,7 +6,10 @@ import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtur
 const COLLECTION = "posts";
 
 const fieldFingerprintsOf = (doc: Record<string, unknown>, schema: FieldLike[]) =>
-  fingerprintsOf({ get: () => schema })(COLLECTION, doc) ?? {};
+  fingerprintsOf({ get: () => schema })(
+    { kind: "collection", collection: COLLECTION, id: "1" },
+    doc
+  ) ?? {};
 
 const schema: FieldLike[] = [
   { name: "title", type: "text", localized: true },

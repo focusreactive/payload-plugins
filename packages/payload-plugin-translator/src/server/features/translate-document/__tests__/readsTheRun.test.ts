@@ -72,8 +72,7 @@ describe("a runner names a run and a locale; the record says what that is", () =
     await context.handler(payload, pointer, {});
 
     expect(whatWasTranslated()).toMatchObject({
-      collection: "posts",
-      collectionId: "doc-9",
+      document: { kind: "collection", collection: "posts", id: "doc-9" },
       sourceLng: "fr",
       targetLng: "de",
     });

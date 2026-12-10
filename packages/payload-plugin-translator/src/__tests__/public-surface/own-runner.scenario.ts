@@ -32,7 +32,7 @@ export class QueueRunner implements TaskRunner {
   async enqueue(tasks: AuthorisedWork[], scope?: RequestScope): Promise<EnqueueAssignment[]> {
     const assigned: EnqueueAssignment[] = tasks.map((work) => ({
       work,
-      handle: `${work.collectionId}:${work.targetLng}`,
+      handle: `${work.document.kind}:${work.targetLng}`,
     }));
     for (const { work, handle } of assigned) {
       const run: RunRef = { handle, targetLng: work.targetLng };

@@ -5,15 +5,13 @@ import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import type { ControlOutcome, FieldControlView, LocalePair } from "./FieldControl.types.js";
 
 type ViewInput = {
-  allowed: boolean;
-  saved: boolean;
-  pair: LocalePair | null;
+  pair: LocalePair;
   outcome: ControlOutcome;
 };
 
 type PairInput = {
   locales: readonly LocaleChoice[];
-  defaultLocale: LocaleCode | undefined;
+  defaultLocale: LocaleCode;
   target: LocaleCode;
 };
 
@@ -40,8 +38,7 @@ function madeElsewhere(outcome: ControlOutcome, target: LocaleCode): boolean {
   return "target" in outcome && outcome.target !== target;
 }
 
-export function fieldControlView({ allowed, saved, pair, outcome }: ViewInput): FieldControlView {
-  if (!allowed || !saved || !pair) return { kind: "hidden" };
+export function fieldControlView({ pair, outcome }: ViewInput): FieldControlView {
   if (madeElsewhere(outcome, pair.target.code)) return { kind: "ready", notice: null };
   switch (outcome.kind) {
     case "idle":

@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
@@ -6,10 +7,7 @@ import type { GetDocumentStatusConfig } from "../model.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
-const everyDocumentIsVisible = () =>
-  vi.fn(async (args: { where?: { id?: { in?: string[] } } }) => ({
-    docs: (args.where?.id?.in ?? []).map((id) => ({ id })),
-  }));
+const everyDocumentIsVisible = () => vi.fn(async ({ id }: { id: string }) => ({ id }));
 
 describe("GetDocumentStatusHandler", () => {
   let handler: GetDocumentStatusHandler;
@@ -19,7 +17,11 @@ describe("GetDocumentStatusHandler", () => {
 
   const request = (params: Record<string, string> = {}): PayloadRequest =>
     ({
-      payload: { find: everyDocumentIsVisible() } as unknown as Payload,
+      payload: {
+        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        collections: {},
+        findByID: everyDocumentIsVisible(),
+      } as unknown as Payload,
       routeParams: params,
     }) as unknown as PayloadRequest;
 
@@ -34,7 +36,12 @@ describe("GetDocumentStatusHandler", () => {
     vi.unstubAllEnvs();
     runs = storeDouble();
     openTheRecord = vi.fn(() => runs);
-    config = { availableCollections: new Set(["posts", "pages"] as CollectionSlug[]) };
+    config = {
+      managed: {
+        collections: new Set(["posts", "pages"] as CollectionSlug[]),
+        globals: new Set<string>(),
+      },
+    };
     handler = new GetDocumentStatusHandler(config, openTheRecord);
   });
 
@@ -61,10 +68,9 @@ describe("GetDocumentStatusHandler", () => {
     it("asks the run record about that one document, and the runner about nothing", async () => {
       await answered(request({ collection_slug: "posts", collection_id: "doc-456" }));
 
-      expect(runs.findByDocument).toHaveBeenCalledWith({
-        collectionSlug: "posts",
-        collectionId: "doc-456",
-      });
+      expect(runs.findByDocument).toHaveBeenCalledWith(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-456" })
+      );
     });
 
     it("opens the record on the request's own payload", async () => {
@@ -219,7 +225,7 @@ describe("GetDocumentStatusHandler", () => {
     it("hides a document the caller may not read", async () => {
       runs.findByDocument.mockResolvedValue([runRow()]);
       const req = request({ collection_slug: "posts", collection_id: "doc-123" });
-      (req.payload as unknown as { find: unknown }).find = vi.fn(async () => ({ docs: [] }));
+      (req.payload as unknown as { findByID: unknown }).findByID = vi.fn(async () => null);
 
       const { body } = await answered(req);
 

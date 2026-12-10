@@ -51,11 +51,10 @@ export const documentStalenessIo = (
 ): DocumentStalenessIo => ({
   fingerprintOf,
   logger: payload.logger,
-  readSource: ({ collection, id, locale, user }: Parameters<SourceDocumentReader>[0]) =>
+  readSource: ({ document, locale, user }: Parameters<SourceDocumentReader>[0]) =>
     fetchDocumentLocale({
       payload,
-      collection,
-      id,
+      document,
       locale,
       user,
       scope: OUTSIDE_THE_CALLERS_TRANSACTION,
@@ -120,7 +119,7 @@ export function configureProvenance(
   };
 
   const cleanUpOnDelete =
-    (managedSlugs: Set<string>): ConfigModifier =>
+    (managedSlugs: ReadonlySet<string>): ConfigModifier =>
     (config) => {
       injectProvenanceCleanup(config, managedSlugs, storeFactory, slug);
       return config;

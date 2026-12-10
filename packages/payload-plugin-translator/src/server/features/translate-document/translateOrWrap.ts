@@ -27,7 +27,7 @@ export async function translateOrWrap(args: {
       targetData: source.currentTarget,
       sourceLng: run.target.sourceLocale,
       targetLng: run.target.targetLocale,
-      document: { collection: run.target.collection, id: run.target.documentId },
+      document: run.target.document,
       translationProvider,
       selection,
       lists,

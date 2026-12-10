@@ -1,13 +1,25 @@
 import type { PayloadRequest } from "payload";
 
+import {
+  type CollectionAddress,
+  type DocumentAddress,
+  type GlobalAddress,
+  storedKeyOf,
+} from "../../../core/domain/document-address/index.js";
 import { ServerResponse } from "../../shared/index.js";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
-import { visibleIds } from "../../shared/payload/collections.js";
+import {
+  readLocales,
+  refusalOfUnavailable,
+  requireReadableDocument,
+  routeAddress,
+  type ReadableDocument,
+} from "../_lib/index.js";
 
 import { latestPerTargetLocale, reportedRuns } from "../../modules/runs/index.js";
 
-import { GetDocumentStatusInputSchema, runToStatusItem } from "./model.js";
+import { runToStatusItem } from "./model.js";
 import type { GetDocumentStatusConfig } from "./model.js";
 
 /** What each locale of a document is doing. */
@@ -21,26 +33,38 @@ export class GetDocumentStatusHandler {
   }
 
   async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = GetDocumentStatusInputSchema.safeParse(req.routeParams);
-    if (validationResult.error) {
-      return ServerResponse.validationError(validationResult.error.issues);
-    }
+    const parsed = routeAddress<CollectionAddress>(req, CollectionAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
 
-    const { collection_slug, collection_id } = validationResult.data;
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress<GlobalAddress>(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
 
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
-      return ServerResponse.badRequest("Collection not available for translation");
-    }
+  private async answer(req: PayloadRequest, address: DocumentAddress): Promise<Response> {
+    const unavailable = refusalOfUnavailable(address, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
 
-    const visible = await visibleIds(req.payload, collectionSlug, [collection_id], req.user);
-    if (!visible.has(collection_id)) return ServerResponse.success([]);
+    const locales = readLocales(req);
+    if (!locales) return ServerResponse.success([]);
 
-    const rows = await this.runRecordStoreFactory(req.payload).findByDocument({
-      collectionSlug,
-      collectionId: collection_id,
+    const found = await requireReadableDocument({
+      req,
+      document: address,
+      sourceLocale: locales.source,
     });
+    if (!found.readable) return ServerResponse.success([]);
 
-    return ServerResponse.success(latestPerTargetLocale(reportedRuns(rows)).map(runToStatusItem));
+    return ServerResponse.success(await this.statusOf(req, found.document));
+  }
+
+  private async statusOf(req: PayloadRequest, readable: ReadableDocument) {
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument(
+      storedKeyOf(readable.address)
+    );
+    return latestPerTargetLocale(reportedRuns(rows)).map(runToStatusItem);
   }
 }

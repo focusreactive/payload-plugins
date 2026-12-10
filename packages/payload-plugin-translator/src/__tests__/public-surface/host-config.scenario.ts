@@ -1,4 +1,4 @@
-import type { Block, CollectionConfig } from "payload";
+import type { Block, CollectionConfig, GlobalConfig } from "payload";
 
 import {
   bulkTranslationDashboard,
@@ -38,6 +38,11 @@ const Posts: CollectionConfig = {
   ],
 };
 
+const Header: GlobalConfig = {
+  slug: "header",
+  fields: [{ name: "tagline", type: "text", localized: true }],
+};
+
 export const everyLocale: AutoTranslateConfig = { targets: ["de", "fr"], debounceMs: 2000 };
 
 export const serverless: PayloadJobsRunnerOptions = {
@@ -54,6 +59,7 @@ export const runner: TaskRunnerProvider = process.env.CI
 
 export const config: TranslatorPluginConfig = {
   collections: [withAutoTranslate(Posts, everyLocale)],
+  globals: [Header],
   translationProvider: provider,
   runner,
   access,

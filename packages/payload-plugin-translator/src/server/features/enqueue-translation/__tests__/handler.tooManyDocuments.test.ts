@@ -54,7 +54,10 @@ describe("one request may not queue more documents than the host allows", () => 
   const handlerAllowing = (maxDocumentsPerRequest: number) =>
     new EnqueueTranslationHandler(
       {
-        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        managed: {
+          collections: new Set(["posts"] as CollectionSlug[]),
+          globals: new Set<string>(),
+        },
         canHoldText: () => true,
         holdsText: () => true,
         mayPublish: async () => true,

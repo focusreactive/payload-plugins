@@ -1,24 +1,27 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
+import {
+  documentKeyText,
+  type DocumentAddress,
+} from "../../../core/domain/document-address/index.js";
 import { TranslatorBug } from "../../../core/errors/index.js";
-import type { ID, RunHandle, TaskInput } from "../../modules/task-runner/types.js";
+import type { RunHandle, TaskInput } from "../../modules/task-runner/types.js";
 import type { Requester } from "../payload/RequestScope.shapes.js";
 
-import { refusedPerCollection } from "./refusedPerCollection.js";
+import { refusedDocuments } from "./refusedDocuments.js";
 
 declare const workWasAskedAbout: unique symbol;
 declare const handleWasAskedAbout: unique symbol;
 
 /**
- * One locale of one document the rules were asked about. A runner reads the four fields and hands
+ * One locale of one document the rules were asked about. A runner reads the three fields and hands
  * the work back; what the request asked for and who asked travel with it where only the plugin reads
  * them, so a runner can neither widen a run nor leave it without an owner.
  *
  * @since 1.0.0
  */
 export type AuthorisedWork = {
-  readonly collectionSlug: CollectionSlug;
-  readonly collectionId: ID;
+  readonly document: DocumentAddress;
   readonly sourceLng: string;
   readonly targetLng: string;
   readonly [workWasAskedAbout]: true;
@@ -32,15 +35,15 @@ export type WorkAsk = Omit<TaskInput, keyof AuthorisedWork> & { requester: Reque
 
 const asks = new WeakMap<AuthorisedWork, WorkAsk>();
 
+const withAStringId = (document: DocumentAddress): DocumentAddress => {
+  if (document.kind === "global") return document;
+  return { ...document, id: String(document.id) };
+};
+
 const asWork = (tasks: readonly TaskInput[], requester: Requester | null): AuthorisedWork[] => {
   return tasks.map((task) => {
-    const { collectionSlug, collectionId, sourceLng, targetLng, ...ask } = task;
-    const work = {
-      collectionSlug,
-      collectionId: String(collectionId),
-      sourceLng,
-      targetLng,
-    } as AuthorisedWork;
+    const { document, sourceLng, targetLng, ...ask } = task;
+    const work = { document: withAStringId(document), sourceLng, targetLng } as AuthorisedWork;
     asks.set(work, { ...ask, requester });
     return work;
   });
@@ -59,17 +62,20 @@ export async function authorisedWork(query: {
   user: PayloadRequest["user"];
   requester: Requester | null;
   tasks: readonly TaskInput[];
-}): Promise<Split<AuthorisedWork, ID>> {
+}): Promise<Split<AuthorisedWork, DocumentAddress>> {
   const { payload, user, requester, tasks } = query;
-  const isRefused = await refusedPerCollection(payload, user, tasks);
+  const isRefused = await refusedDocuments(payload, user, tasks);
 
-  const refusedIds = new Set(tasks.filter(isRefused).map((task) => String(task.collectionId)));
+  const refused = new Map<string, DocumentAddress>();
+  for (const task of tasks.filter(isRefused)) {
+    refused.set(documentKeyText(task.document), task.document);
+  }
   return {
     authorised: asWork(
       tasks.filter((task) => !isRefused(task)),
       requester
     ),
-    refused: [...refusedIds],
+    refused: [...refused.values()],
   };
 }
 

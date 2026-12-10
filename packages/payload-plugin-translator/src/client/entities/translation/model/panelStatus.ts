@@ -17,10 +17,10 @@ export const MARKER_DOT: Record<MarkerTone, { color: DotColor; animated?: boolea
 };
 
 export function describePanelStatus(
-  status: PanelStatus | undefined,
+  status: PanelStatus,
   noStatusTitle: string
 ): { tone?: MarkerTone; title: string } {
-  switch (status?.kind) {
+  switch (status.kind) {
     case "failed":
       return { tone: "failed", title: "Last translation failed" };
     case "running":
@@ -32,7 +32,7 @@ export function describePanelStatus(
       };
     case "fresh":
       return { title: "Translations up to date" };
-    default:
+    case "none":
       return { title: noStatusTitle };
   }
 }

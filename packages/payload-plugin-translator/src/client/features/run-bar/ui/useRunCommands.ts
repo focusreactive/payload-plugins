@@ -42,8 +42,18 @@ function readable(reason: unknown, command: RunCommand): unknown {
   return reason;
 }
 
+function cancelRequestOf(document: DocumentAddress) {
+  if (document.kind === "global") return { global: document.global };
+  return { collection: document.collection, ids: [document.id] as [string] };
+}
+
+function runKeyOf(document: DocumentAddress): string {
+  if (document.kind === "global") return `global:${document.global}`;
+  return `${document.collection}:${document.id}`;
+}
+
 function keyOf(bar: BarState, document: DocumentAddress): string {
-  const run = `${document.collection}:${document.id}`;
+  const run = runKeyOf(document);
   if (bar.kind === "queued" || bar.kind === "translating") return `${run}:live:${bar.queuedAt}`;
   if (bar.kind === "failed") return `${run}:failed:${bar.queuedAt}`;
   if (bar.kind === "unread" || bar.kind === "loading") return `${run}:${bar.kind}`;
@@ -102,10 +112,7 @@ export function useRunCommands(
     retry: () => command("retry", () => run.mutateAsync({ document })),
     cancel: () =>
       command("cancel", async () => {
-        const { refused } = await cancel.mutateAsync({
-          collection: document.collection,
-          ids: [document.id],
-        });
+        const { refused } = await cancel.mutateAsync(cancelRequestOf(document));
         if (refused.length > 0) throw new Error(CANCEL_REFUSED);
       }),
   };

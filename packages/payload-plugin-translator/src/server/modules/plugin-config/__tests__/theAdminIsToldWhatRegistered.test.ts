@@ -62,11 +62,12 @@ const sourceOf = (config: Config) => {
 };
 
 const adminConfigOf = (config: Config): Omit<TranslateKitConfig, "rights"> => {
-  const { basePath, maxDocumentsPerRequest, collections, registered } = sourceOf(config);
+  const { basePath, maxDocumentsPerRequest, collections, globals, registered } = sourceOf(config);
   return {
     basePath,
     maxDocumentsPerRequest,
     collections,
+    globals,
     abilities: deriveAbilities(registered, basePath),
   };
 };

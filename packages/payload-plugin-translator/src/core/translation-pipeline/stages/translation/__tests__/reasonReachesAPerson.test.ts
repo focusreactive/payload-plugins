@@ -29,7 +29,7 @@ const aContext = (): PipelineContext => ({
   targetData: {},
   sourceLng: "en",
   targetLng: "de",
-  document: { collection: "docs", id: "1" },
+  document: { kind: "collection", collection: "docs", id: "1" },
   selection: [],
   textMap: { 0: { kind: "text", text: "Home" } },
   sentAddresses: ["title" as IdPath],

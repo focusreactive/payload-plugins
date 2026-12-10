@@ -30,7 +30,9 @@ async function askMyService(request: ModelRequest): Promise<string> {
 }
 
 function formalRegister(context: SystemPromptContext): string {
-  return `${context.defaultPrompt}\nFormal register for ${context.document.collection}.`;
+  const { document } = context;
+  const where = document.kind === "global" ? document.global : document.collection;
+  return `${context.defaultPrompt}\nFormal register for ${where}.`;
 }
 
 export const viaAnnotations: { ask: AskModel; prompt: SystemPromptBuilder } = {

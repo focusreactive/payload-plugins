@@ -2,6 +2,7 @@ import type { CollectionConfig, Payload } from "payload";
 import { describe, expect, it } from "vitest";
 
 import type { World } from "../../../../core/domain/world/index.js";
+import { payloadWithBoth } from "./fixtures/payloadWithBoth.js";
 import { latestOf, worldOfCollection, worldOfRegistered } from "../worldOfCollection.js";
 import type { CollectionVersions, VersionRead } from "../worldOfCollection.js";
 
@@ -116,10 +117,95 @@ describe("a slug the host never registered", () => {
   const withoutCollections = { collections: {} } as unknown as Payload;
 
   it("answers as a world with no published layer, rather than throwing", () => {
-    expect(worldOfRegistered(withoutCollections, "absent").kind).toBe("single-layer");
+    expect(
+      worldOfRegistered(withoutCollections, { kind: "collection", collection: "absent" }).kind
+    ).toBe("single-layer");
   });
 
   it("still reads the latest, so a read on an unknown slug fails on the slug and not on us", () => {
-    expect(latestOf(withoutCollections, "absent")).toStrictEqual(LATEST);
+    expect(
+      latestOf(withoutCollections, { kind: "collection", collection: "absent" })
+    ).toStrictEqual(LATEST);
+  });
+});
+
+describe("a global is read in its own world, not in the world of a collection that shares its slug", () => {
+  const collectionOnly = { collections: { header: { config: {} } }, globals: { config: [] } };
+  const bothKinds = {
+    collections: { header: { config: { versions: false } } },
+    globals: { config: [{ slug: "header", versions: { drafts: true } }] },
+  };
+
+  it("takes a global's drafts from the global's versions config", () => {
+    const payload = bothKinds as unknown as Payload;
+
+    expect(worldOfRegistered(payload, { kind: "global", global: "header" }).kind).toBe("layered");
+    expect(worldOfRegistered(payload, { kind: "collection", collection: "header" }).kind).toBe(
+      "single-layer"
+    );
+  });
+
+  it("answers a global that is not registered as a world with no published layer, whatever a collection of its slug holds", () => {
+    const payload = collectionOnly as unknown as Payload;
+
+    expect(worldOfRegistered(payload, { kind: "global", global: "header" }).kind).toBe(
+      "single-layer"
+    );
+  });
+});
+
+describe("the previous publish, by kind", () => {
+  async function previousPublishedOf(
+    payload: Payload,
+    document:
+      | { kind: "collection"; collection: string; id: string }
+      | { kind: "global"; global: string }
+  ) {
+    const world = worldOfRegistered(payload, document);
+    if (world.kind !== "layered") throw new Error("expected a layered world");
+    return world.previousPublished({ payload, document, locale: "en", scope: {} });
+  }
+
+  const layered = (answers: Parameters<typeof payloadWithBoth>[0]) => {
+    const double = payloadWithBoth(answers);
+    return {
+      ...double,
+      ask: async (document: Parameters<typeof previousPublishedOf>[1]) =>
+        previousPublishedOf(double.payload, document),
+    };
+  };
+
+  it("asks a collection's version rows and never a global's", async () => {
+    const { ask, calls, called } = layered({
+      findVersions: { docs: [{ version: { t: "now" } }, { version: { t: "before" } }] },
+    });
+
+    expect(await ask({ kind: "collection", collection: "header", id: "a" })).toStrictEqual({
+      t: "before",
+    });
+    expect(calls.map((c) => c.api)).toStrictEqual(["findVersions"]);
+    expect(called("findVersions")[0]?.args).toMatchObject({ collection: "header", limit: 2 });
+  });
+
+  it("asks a global's published versions, newest first, two of them, and never a collection's", async () => {
+    const { ask, calls, called } = layered({
+      findGlobalVersions: { docs: [{ version: { t: "now" } }, { version: { t: "before" } }] },
+    });
+
+    expect(await ask({ kind: "global", global: "header" })).toStrictEqual({ t: "before" });
+    expect(calls.map((c) => c.api)).toStrictEqual(["findGlobalVersions"]);
+    expect(called("findGlobalVersions")[0]?.args).toMatchObject({
+      slug: "header",
+      where: { "version._status": { equals: "published" } },
+      sort: "-updatedAt",
+      limit: 2,
+      locale: "en",
+    });
+  });
+
+  it("answers null for a global with no publish before this one", async () => {
+    const { ask } = layered({ findGlobalVersions: { docs: [{ version: { t: "now" } }] } });
+
+    expect(await ask({ kind: "global", global: "header" })).toBeNull();
   });
 });

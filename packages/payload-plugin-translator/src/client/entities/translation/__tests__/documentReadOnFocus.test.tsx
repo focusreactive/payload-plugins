@@ -15,10 +15,13 @@ afterEach(() => {
 
 describe("the document read when the tab regains focus", () => {
   it("reads again, while other reads keep the app's rule of not refetching on focus", async () => {
-    const repository = new InMemoryTranslationRepository([{ collection: "pages", id: "1" }], {
-      source: "en",
-      targets: ["de"],
-    });
+    const repository = new InMemoryTranslationRepository(
+      [{ kind: "collection", collection: "pages", id: "1" }],
+      {
+        source: "en",
+        targets: ["de"],
+      }
+    );
     const documentRead = vi.spyOn(repository, "getDocumentState");
     const listRead = vi.spyOn(repository, "getListState");
     const client = new QueryClient({
@@ -33,7 +36,7 @@ describe("the document read when the tab regains focus", () => {
     );
     renderHook(
       () => {
-        useDocumentTranslationState({ collection: "pages", id: "1" });
+        useDocumentTranslationState({ kind: "collection", collection: "pages", id: "1" });
         useListTranslationState({ collection: "pages", ids: ["1"] });
       },
       { wrapper }

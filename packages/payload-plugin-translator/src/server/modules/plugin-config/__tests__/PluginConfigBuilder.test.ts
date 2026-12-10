@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { CollectionConfig, Config, Endpoint } from "payload";
+import type { Config, Endpoint } from "payload";
 
 import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport.js";
 
@@ -13,7 +13,10 @@ import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { translationLanguages } from "../../../features/_lib/index.js";
 
 const deps = (collections: Array<{ slug: string }> = []) => ({
-  collections: collections as unknown as CollectionConfig[],
+  managed: {
+    collections: new Set(collections.map(({ slug }) => slug)),
+    globals: new Set<string>(),
+  },
   settings: resolveSettings({}),
   access: { translate: () => true },
   taskRunnerFactory: { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() },

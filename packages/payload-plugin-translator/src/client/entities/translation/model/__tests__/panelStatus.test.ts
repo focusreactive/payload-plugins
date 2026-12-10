@@ -14,7 +14,6 @@ describe("describePanelStatus", () => {
       title: "Out of date: de, fr",
     });
     expect(describePanelStatus({ kind: "none" }, "fb")).toEqual({ title: "fb" });
-    expect(describePanelStatus(undefined, "fb")).toEqual({ title: "fb" });
   });
 });
 

@@ -5,8 +5,7 @@ import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js
  */
 export const asAsked = (work: readonly AuthorisedWork[]) => {
   return work.map((each) => ({
-    collectionSlug: each.collectionSlug,
-    collectionId: each.collectionId,
+    document: each.document,
     sourceLng: each.sourceLng,
     targetLng: each.targetLng,
     ...askOf(each),

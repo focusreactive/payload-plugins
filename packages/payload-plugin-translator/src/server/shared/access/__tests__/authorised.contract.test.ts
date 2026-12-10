@@ -14,7 +14,7 @@ describe("AuthorisedWork", () => {
 
   it("shows a runner the document and the locale pair, and nothing the request asked", () => {
     expectTypeOf<Exclude<keyof AuthorisedWork, symbol>>().toEqualTypeOf<
-      "collectionSlug" | "collectionId" | "sourceLng" | "targetLng"
+      "document" | "sourceLng" | "targetLng"
     >();
   });
 });

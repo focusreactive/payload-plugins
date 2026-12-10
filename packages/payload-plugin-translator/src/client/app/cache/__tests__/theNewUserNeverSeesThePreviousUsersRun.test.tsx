@@ -56,14 +56,14 @@ const session = () => {
           rights: { translate: true, manageJobs: false },
           abilities: EVERY_ABILITY,
           collections: {},
+          globals: {},
         }}
       >
         <TranslationRepositoryProvider repository={repository}>
           <QueryClientProvider client={client}>
             {showPanel && (
               <TranslateDocument
-                collection={DOCUMENT.collection}
-                id={DOCUMENT.id}
+                document={DOCUMENT}
                 locales={[
                   { code: "en", label: "English" },
                   { code: "de", label: "Deutsch" },

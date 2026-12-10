@@ -15,6 +15,7 @@ export const storeDouble = (over: Partial<RunRecordStoreDouble> = {}): RunRecord
   find: vi.fn().mockResolvedValue(null),
   findByDocument: vi.fn().mockResolvedValue([]),
   findByHandles: vi.fn().mockResolvedValue([]),
+  findLiveByDocument: vi.fn().mockResolvedValue([]),
   findLiveInCollection: vi.fn().mockResolvedValue([]),
   findLiveForDocuments: vi.fn().mockResolvedValue([]),
   findRecentlyFailedInCollection: vi.fn().mockResolvedValue([]),

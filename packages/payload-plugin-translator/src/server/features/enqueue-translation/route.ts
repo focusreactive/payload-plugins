@@ -6,6 +6,7 @@ import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
+import { routesFor } from "../_lib/routesFor.js";
 import type { EnqueueConfig } from "./model.js";
 import { EnqueueTranslationHandler } from "./handler.js";
 
@@ -13,15 +14,24 @@ export function createEnqueueRoute(
   taskRunnerFactory: TaskRunnerFactory,
   runRecordStoreFactory: RunRecordStoreFactory,
   config: EnqueueConfig
-): ModuleRoute {
+): ModuleRoute[] {
   const handler = new EnqueueTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
-  return {
-    path: ENDPOINTS.enqueue.path,
-    method: ENDPOINTS.enqueue.method,
-    right: TRANSLATE,
-    handler: withJsonBody(handler.handleDocument.bind(handler)),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.enqueue.path,
+      method: ENDPOINTS.enqueue.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handleDocument.bind(handler)),
+    },
+    {
+      path: ENDPOINTS.globalEnqueue.path,
+      method: ENDPOINTS.globalEnqueue.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handleGlobal.bind(handler)),
+    }
+  );
 }
 
 export function createEnqueueListRoute(

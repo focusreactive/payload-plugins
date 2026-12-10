@@ -17,10 +17,8 @@ import type {
 type Keys<T> = Exclude<keyof T, symbol>;
 
 describe("what a runner is shown", () => {
-  it("is four readonly fields of the work, and nothing the request asked", () => {
-    expectTypeOf<Keys<AuthorisedWork>>().toEqualTypeOf<
-      "collectionSlug" | "collectionId" | "sourceLng" | "targetLng"
-    >();
+  it("is three readonly fields of the work, and nothing the request asked", () => {
+    expectTypeOf<Keys<AuthorisedWork>>().toEqualTypeOf<"document" | "sourceLng" | "targetLng">();
     expectTypeOf<Readonly<Pick<AuthorisedWork, Keys<AuthorisedWork>>>>().toEqualTypeOf<
       Pick<AuthorisedWork, Keys<AuthorisedWork>>
     >();

@@ -32,7 +32,10 @@ describe("one document enqueue with a scope per locale", () => {
     };
     return new EnqueueTranslationHandler(
       {
-        availableCollections: new Set(["posts"] as CollectionSlug[]),
+        managed: {
+          collections: new Set(["posts"] as CollectionSlug[]),
+          globals: new Set<string>(),
+        },
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
@@ -150,7 +153,12 @@ describe("one document enqueue with a scope per locale", () => {
     expect(enqueued()).toEqual(
       ["doc-1", "doc-2"].flatMap((id) =>
         ["de", "fr"].map((targetLng) =>
-          expect.objectContaining({ collectionId: id, targetLng, filters: stale, lists: shared })
+          expect.objectContaining({
+            document: expect.objectContaining({ id }),
+            targetLng,
+            filters: stale,
+            lists: shared,
+          })
         )
       )
     );

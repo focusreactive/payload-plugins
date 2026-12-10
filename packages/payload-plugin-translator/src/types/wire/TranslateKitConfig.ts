@@ -19,10 +19,16 @@ export type CollectionFacts = {
   autoTranslate: AutoTranslateFacts | null;
 };
 
+export type GlobalFacts = CollectionFacts & {
+  label: string;
+  drafts: boolean;
+};
+
 export type TranslateKitConfig = {
   basePath: string;
   maxDocumentsPerRequest: number;
   abilities: Abilities;
   rights: UserRights;
   collections: Readonly<Record<string, CollectionFacts>>;
+  globals: Readonly<Record<string, GlobalFacts>>;
 };

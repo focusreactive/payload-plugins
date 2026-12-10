@@ -1,10 +1,17 @@
 import type { Payload } from "payload";
 
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import { ModuleWroteTheRunsOwnDocument } from "./ModuleWroteTheRunsOwnDocument.js";
 import type { GuardedWrite } from "./ModuleWroteTheRunsOwnDocument.js";
 import type { RunTarget } from "./TranslationRun.interface.js";
 
-const GUARDED: readonly GuardedWrite[] = [
+type OwnDocument = {
+  readonly writes: readonly GuardedWrite[];
+  readonly nameKey: "collection" | "slug";
+  readonly name: string;
+};
+
+const COLLECTION_WRITES: readonly GuardedWrite[] = [
   "create",
   "update",
   "delete",
@@ -12,27 +19,37 @@ const GUARDED: readonly GuardedWrite[] = [
   "restoreVersion",
 ];
 
+const GLOBAL_WRITES: readonly GuardedWrite[] = ["updateGlobal", "restoreGlobalVersion"];
+
+function ownDocumentOf(document: DocumentAddress): OwnDocument {
+  if (document.kind === "global") {
+    return { writes: GLOBAL_WRITES, nameKey: "slug", name: document.global };
+  }
+  return { writes: COLLECTION_WRITES, nameKey: "collection", name: document.collection };
+}
+
 /**
- * The `payload` a chain module is handed: the write operations above, aimed at the run's own
- * collection, reject with {@link ModuleWroteTheRunsOwnDocument}, since a direct write would bypass
- * the checks the routes and the queue apply. Reads, and writes to other collections, pass through.
+ * The `payload` a chain module is handed: writes to the run's own collection or global reject with
+ * {@link ModuleWroteTheRunsOwnDocument}, since they would bypass the route and queue checks; a
+ * collection sharing a global's slug is not the run's own.
  *
  * Built by prototype delegation, so own-key enumeration (`Object.keys`, object spread) sees only the
  * guarded methods. `payload.db` reaches the database directly and is not covered.
  */
 export function payloadForModules(payload: Payload, target: RunTarget): Payload {
-  const refuse = (operation: GuardedWrite, collection: unknown) =>
-    collection === target.collection
-      ? Promise.reject(new ModuleWroteTheRunsOwnDocument(operation, target.collection))
-      : undefined;
+  const { document } = target;
+  const { writes, nameKey, name } = ownDocumentOf(document);
 
   const overrides = Object.fromEntries(
-    GUARDED.map((operation) => [
+    writes.map((operation) => [
       operation,
       // TypeScript cannot call the union of these overloaded signatures with one argument type.
-      (args: { collection?: unknown }) =>
-        refuse(operation, args.collection) ??
-        (payload[operation] as (a: typeof args) => Promise<unknown>)(args),
+      (args: Record<string, unknown>) =>
+        args[nameKey] === name
+          ? Promise.reject(new ModuleWroteTheRunsOwnDocument(operation, document))
+          : (payload[operation as "update"] as unknown as (a: typeof args) => Promise<unknown>)(
+              args
+            ),
     ])
   );
 

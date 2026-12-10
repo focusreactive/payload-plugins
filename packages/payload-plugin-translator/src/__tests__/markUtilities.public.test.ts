@@ -42,7 +42,11 @@ describe("a provider built from the public mark utilities alone", () => {
           ],
         },
       },
-      { sourceLng: "en", targetLng: "de", document: { collection: "docs", id: "1" } }
+      {
+        sourceLng: "en",
+        targetLng: "de",
+        document: { kind: "collection", collection: "docs", id: "1" },
+      }
     );
 
     expect(output[0]).toEqual({

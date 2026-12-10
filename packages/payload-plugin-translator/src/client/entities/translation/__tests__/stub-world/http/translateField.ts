@@ -25,8 +25,7 @@ export function translateField({ managed }: Pick<StubDeps, "managed">): RouteHan
 
     const source = await fetchDocumentLocale({
       payload: req.payload,
-      collection: collection_slug,
-      id: doc_id,
+      document: { kind: "collection", collection: collection_slug, id: doc_id },
       locale: source_lng,
       user: req.user,
     });

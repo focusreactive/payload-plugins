@@ -30,7 +30,8 @@ export const documentAccess = {
 };
 
 function describeTask(task: TranslationTask): string {
-  return `${task.collection}/${task.id} ${task.sourceLng}->${task.targetLng} ${task.handle ?? ""}`;
+  const where = task.kind === "global" ? task.global : `${task.collection}/${task.id}`;
+  return `${where} ${task.sourceLng}->${task.targetLng} ${task.handle ?? ""}`;
 }
 
 const worthAPage: ReadonlySet<string> = new Set<TranslationFailureCode>(["transport", "config"]);

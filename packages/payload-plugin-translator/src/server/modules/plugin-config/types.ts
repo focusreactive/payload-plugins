@@ -1,4 +1,4 @@
-import type { CollectionConfig, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
 import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 import type { ModuleRoute, RightReference } from "./ModuleRoute.types.js";
@@ -10,6 +10,7 @@ import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { RunRecordStoreFactory } from "../runs/index.js";
 import type { DocumentStalenessFactory, ProvenanceStoreFactory } from "../provenance/index.js";
 import type { TranslatorSettings } from "../../../settings.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 
 export type ProvenanceAccess = {
   readonly storeFactory: ProvenanceStoreFactory;
@@ -17,7 +18,7 @@ export type ProvenanceAccess = {
 };
 
 export type ConfigTimeContext = {
-  readonly collections: CollectionConfig[];
+  readonly managed: ManagedDocuments;
   readonly settings: TranslatorSettings;
   readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;

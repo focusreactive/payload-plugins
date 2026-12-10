@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../core/domain/document-address/index.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Block, CollectionSlug, Config, Field } from "payload";
 
@@ -129,7 +130,7 @@ describe("a block embedded in a rich text", () => {
       selection: translatableFields(source, schema, walk).map((field) => field.address),
       sourceLng: "en",
       targetLng: "de",
-      document: { collection: COLLECTION, id: DOCUMENT },
+      document: { kind: "collection", collection: COLLECTION, id: DOCUMENT },
       translationProvider: shouting,
       ...walk,
       callPolicy: { mode: "single" },
@@ -151,7 +152,7 @@ describe("a block embedded in a rich text", () => {
       selection: translatableFields(source, schema, walk).map((field) => field.address),
       sourceLng: "en",
       targetLng: "de",
-      document: { collection: COLLECTION, id: DOCUMENT },
+      document: { kind: "collection", collection: COLLECTION, id: DOCUMENT },
       translationProvider: shouting,
       ...walk,
       callPolicy: { mode: "single" },
@@ -177,12 +178,19 @@ describe("what a run records and what the panel recomputes", () => {
       args.embeds
     );
 
-    const fingerprint = recorder.captureFingerprint(COLLECTION, args.recorded);
+    const fingerprint = recorder.captureFingerprint(
+      { kind: "collection", collection: COLLECTION, id: "1" },
+      args.recorded
+    );
     expect(fingerprint).not.toBeNull();
     if (!fingerprint) throw new Error("no fingerprint");
 
     await recorder.record(
-      { collectionSlug: COLLECTION, documentId: DOCUMENT, targetLocale: "de", sourceLocale: "en" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: DOCUMENT }),
+        targetLocale: "de",
+        sourceLocale: "en",
+      },
       fingerprint,
       Object.keys(fingerprint).map((address) =>
         args.answered === false
@@ -205,7 +213,10 @@ describe("what a run records and what the panel recomputes", () => {
 
     return {
       written: written.sourceFingerprint as Record<string, string>,
-      staleness: await staleness.getStaleness(COLLECTION, DOCUMENT, "en"),
+      staleness: await staleness.getStaleness(
+        { kind: "collection", collection: COLLECTION, id: DOCUMENT },
+        "en"
+      ),
     };
   };
 
@@ -269,7 +280,8 @@ describe("every reader of an address agrees on the set", () => {
     const field = schema.filter((one) => "name" in one && one.name === "body");
 
     await staleness.dismiss(
-      { collectionSlug: COLLECTION, documentId: DOCUMENT, targetLocale: "de" },
+      { kind: "collection", collection: COLLECTION, id: DOCUMENT },
+      "de",
       "en"
     );
     const panel = store.rebaseSource.mock.calls[0]?.[1].sourceFingerprint as Record<string, string>;
@@ -282,7 +294,12 @@ describe("every reader of an address agrees on the set", () => {
         translatableFields(document, field, walk).map((one) => String(one.address))
       ),
       theRunsFingerprint: sorted(
-        Object.keys(recorder.captureFingerprint(COLLECTION, document) ?? {})
+        Object.keys(
+          recorder.captureFingerprint(
+            { kind: "collection", collection: COLLECTION, id: "1" },
+            document
+          ) ?? {}
+        )
       ),
       thePanelsFingerprint: sorted(Object.keys(panel)),
     };

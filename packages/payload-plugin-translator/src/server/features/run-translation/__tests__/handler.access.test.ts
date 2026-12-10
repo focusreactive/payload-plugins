@@ -14,7 +14,10 @@ const { refusedTargets } = await import("../../../shared/access/refusedTargets.j
 
 const ANNA = { id: "anna", collection: "users" };
 const AVAILABLE = {
-  availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  managed: {
+    collections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+    globals: new Set<string>(),
+  },
   mayManageJobs: async () => true,
 };
 const MINE: RunRecord = runRow({
@@ -31,7 +34,11 @@ describe("POST /run asks about the document it was given", () => {
 
   const request = (): PayloadRequest =>
     ({
-      payload: {} as Payload,
+      payload: {
+        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        collections: {},
+        findByID: async () => ({ id: "d1" }),
+      } as unknown as Payload,
       user: ANNA,
       routeParams: { collection_slug: "posts", collection_id: "d1" },
     }) as unknown as PayloadRequest;

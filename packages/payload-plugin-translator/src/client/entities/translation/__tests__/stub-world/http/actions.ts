@@ -5,7 +5,7 @@ import {
   EnqueueListInputSchema,
 } from "../../../../../../server/features/enqueue-translation/model.js";
 import { CancelInputSchema } from "../../../../../../server/features/cancel/model.js";
-import { RunInputSchema } from "../../../../../../server/features/run-translation/model.js";
+import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index.js";
 import { DismissStalenessInputSchema } from "../../../../../../server/features/staleness/model.js";
 import type { EnqueueResponse } from "../../../../../../types/wire/ActionBodies.js";
 import type { LocaleCode } from "../../../../../../types/wire/primitives.js";
@@ -80,10 +80,10 @@ export function cancel({ world, managed }: StubDeps): RouteHandler {
 
 export function runNow({ world, managed }: StubDeps): RouteHandler {
   return async (req) => {
-    const parsed = RunInputSchema.safeParse(req.routeParams);
+    const parsed = CollectionAddressSchema.safeParse(req.routeParams);
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_slug, collection_id } = parsed.data;
+    const { collection: collection_slug, id: collection_id } = parsed.data;
     if (!managed.has(collection_slug)) return ServerResponse.badRequest(NOT_MANAGED);
 
     const outcome = world.runNow({ collection: collection_slug, id: collection_id });

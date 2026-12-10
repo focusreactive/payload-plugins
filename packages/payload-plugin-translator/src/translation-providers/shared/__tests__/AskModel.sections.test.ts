@@ -13,7 +13,7 @@ import type {
 const request: TranslationRequest = {
   sourceLng: "en",
   targetLng: "de",
-  document: { collection: "docs", id: "1" },
+  document: { kind: "collection", collection: "docs", id: "1" },
 };
 
 const replying = (reply: unknown) => recordingAsk(JSON.stringify(reply));

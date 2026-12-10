@@ -1,10 +1,12 @@
 import { TranslatorBug } from "../../../core/errors/index.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import {
   LifecycleNotifier,
   type TranslationLifecycleCallbacks,
   type TranslationTask,
 } from "../../modules/lifecycle/index.js";
 import {
+  addressOfRun,
   storedFilters,
   storedLists,
   type RunRecord,
@@ -23,18 +25,9 @@ function messageOf(error: unknown): string | undefined {
   return undefined;
 }
 
-const documentOf = (work: { collectionSlug: string; collectionId: string; sourceLng: string }) => {
-  return {
-    collection: work.collectionSlug,
-    id: work.collectionId,
-    sourceLng: work.sourceLng,
-  };
-};
-
 const taskFromRow = (row: RunRecord): TranslationTask => {
   return {
-    collection: row.collectionSlug,
-    id: row.collectionId,
+    ...addressOfRun(row),
     sourceLng: row.sourceLng,
     targetLng: row.targetLng,
     handle: row.handle,
@@ -55,8 +48,7 @@ export const recordThenNotify = (
       await runs.recordQueued({
         handle: run.handle,
         targetLng: run.targetLng,
-        collectionSlug: event.work.collectionSlug,
-        collectionId: event.work.collectionId,
+        document: storedKeyOf(event.work.document),
         sourceLng: event.work.sourceLng,
         filters: storedFilters(filters),
         lists: storedLists(lists),
@@ -65,7 +57,11 @@ export const recordThenNotify = (
         requesterCollection: requester?.userCollection ?? null,
         queuedAt: now(),
       });
-      return await notifier.queued({ ...run, ...documentOf(event.work) });
+      return await notifier.queued({
+        ...run,
+        ...event.work.document,
+        sourceLng: event.work.sourceLng,
+      });
     }
 
     const settle = (outcome: RunOutcome, error: string | null) => {

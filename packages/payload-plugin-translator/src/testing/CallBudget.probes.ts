@@ -5,7 +5,7 @@ import type {
 } from "../core/domain/translation-providers/index.js";
 import type { BudgetProbe } from "./CallBudget.types.js";
 
-const DOCUMENT = { collection: "call-budget-probe", id: "worst-case" };
+const DOCUMENT = { kind: "collection", collection: "call-budget-probe", id: "worst-case" } as const;
 const WORD = "lantern";
 
 export const requestOf = (probe: BudgetProbe): TranslationRequest => {

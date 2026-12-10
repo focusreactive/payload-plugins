@@ -16,7 +16,7 @@ type RunRecordContribution = {
   storeFactory: RunRecordStoreFactory;
   refuseACollidingSlug: ConfigModifier;
   addTheCollection: ConfigModifier;
-  cleanUpOnDelete: (managedSlugs: Set<string>) => ConfigModifier;
+  cleanUpOnDelete: (managedSlugs: ReadonlySet<string>) => ConfigModifier;
 };
 
 export function configureRunRecord(option: RunsOption): RunRecordContribution {
@@ -39,7 +39,7 @@ export function configureRunRecord(option: RunsOption): RunRecordContribution {
   };
 
   const cleanUpOnDelete =
-    (managedSlugs: Set<string>): ConfigModifier =>
+    (managedSlugs: ReadonlySet<string>): ConfigModifier =>
     (config) => {
       injectRunRecordCleanup(config, managedSlugs, storeFactory, slug);
       return config;

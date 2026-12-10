@@ -32,6 +32,7 @@ import { Pages } from "./collections/Pages";
 import { richTextBlocks } from "./blocks/RichTextBlocks";
 import { Playground } from "./collections/Playground";
 import { Users } from "./collections/Users";
+import { Footer } from "./globals/Footer";
 import { Header } from "./globals/Header";
 import { editorialReview, notifyAuthor } from "./workflows/editorialReview";
 import { abAdapter } from "./lib/ab-testing/dbAdapter";
@@ -69,7 +70,7 @@ export default withAccessPolicy(
       deleteJobOnComplete: false,
     },
     editor: lexicalEditor(),
-    globals: [Header],
+    globals: [Header, Footer],
     localization: {
       defaultLocale: "en",
       fallback: true,
@@ -118,6 +119,10 @@ export default withAccessPolicy(
           BlocksLab,
           withAutoTranslate(Articles, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
           withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
+        ],
+        globals: [
+          withAutoTranslate(Header, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
+          Footer,
         ],
         access: translatorAccess,
         runner: resolveTranslatorRunner(),

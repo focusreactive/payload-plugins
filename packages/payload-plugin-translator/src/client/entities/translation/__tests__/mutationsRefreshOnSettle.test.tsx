@@ -14,8 +14,13 @@ import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.f
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 
 function setup() {
-  const repository = new InMemoryTranslationRepository([{ collection: "pages", id: "1" }], LOCALES);
-  const read = vi.fn(() => repository.getDocumentState({ collection: "pages", id: "1" }));
+  const repository = new InMemoryTranslationRepository(
+    [{ kind: "collection", collection: "pages", id: "1" }],
+    LOCALES
+  );
+  const read = vi.fn(() =>
+    repository.getDocumentState({ kind: "collection", collection: "pages", id: "1" })
+  );
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={new QueryClient()}>
       <TranslationRepositoryProvider repository={repository}>
@@ -82,7 +87,9 @@ describe("an action refreshes the translation reads when it settles", () => {
 
     const failure = await act(() =>
       rejectionOf(() =>
-        result.current.runNow.mutateAsync({ document: { collection: "pages", id: "no-run" } })
+        result.current.runNow.mutateAsync({
+          document: { kind: "collection", collection: "pages", id: "no-run" },
+        })
       )
     );
 

@@ -59,7 +59,10 @@ const correctedCopy = async (
       projectFieldsToFieldLike(collection.fields, blocks),
     ])
   );
-  const config = configureStoredOnce(copy)({
+  const config = configureStoredOnce(copy, {
+    collections: new Set(copy.keys()),
+    globals: new Set(),
+  })({
     collections,
     blocks,
     localization: { defaultLocale: "en", locales: ["en", "de"] },
@@ -103,10 +106,23 @@ describe("every reader agrees with a copy the stored-once step corrected", () =>
 
   it("the source fingerprint ignores the shared quote and follows the localized one", () => {
     const fingerprintOf = sourceFingerprinter(copy, translationLanguages());
-    const before = fingerprintOf("quotes", doc("Shared", "Own"));
+    const before = fingerprintOf(
+      { kind: "collection", collection: "quotes", id: "1" },
+      doc("Shared", "Own")
+    );
 
-    expect(fingerprintOf("quotes", doc("Shared, edited", "Own"))).toEqual(before);
-    expect(fingerprintOf("quotes", doc("Shared", "Own, edited"))).not.toEqual(before);
+    expect(
+      fingerprintOf(
+        { kind: "collection", collection: "quotes", id: "1" },
+        doc("Shared, edited", "Own")
+      )
+    ).toEqual(before);
+    expect(
+      fingerprintOf(
+        { kind: "collection", collection: "quotes", id: "1" },
+        doc("Shared", "Own, edited")
+      )
+    ).not.toEqual(before);
   });
 
   it("the document state holds the localized quote and not the shared one", () => {
@@ -160,10 +176,23 @@ describe("every reader agrees with a copy corrected through a block reference", 
 
   it("trace: the source fingerprint ignores the shared use of the config block", () => {
     const fingerprintOf = sourceFingerprinter(copy, translationLanguages());
-    const before = fingerprintOf("pages", page("Shared", "Own"));
+    const before = fingerprintOf(
+      { kind: "collection", collection: "pages", id: "1" },
+      page("Shared", "Own")
+    );
 
-    expect(fingerprintOf("pages", page("Shared, edited", "Own"))).toEqual(before);
-    expect(fingerprintOf("pages", page("Shared", "Own, edited"))).not.toEqual(before);
+    expect(
+      fingerprintOf(
+        { kind: "collection", collection: "pages", id: "1" },
+        page("Shared, edited", "Own")
+      )
+    ).toEqual(before);
+    expect(
+      fingerprintOf(
+        { kind: "collection", collection: "pages", id: "1" },
+        page("Shared", "Own, edited")
+      )
+    ).not.toEqual(before);
   });
 
   it("trace: the document walk selects only the localized use of the config block", () => {

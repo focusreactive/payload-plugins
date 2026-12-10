@@ -17,7 +17,9 @@ export function useRefusal({ error, key, document, read }: RefusalQuestion): Err
   const queryClient = useQueryClient();
   const [anchor, setAnchor] = useState<Anchor>({ error: null, key, cleared: false });
   const cached = queryClient.getQueryState(
-    translationKeys.document(document.collection, document.id)
+    document.kind === "global"
+      ? translationKeys.globalDocument(document.global)
+      : translationKeys.document(document.collection, document.id)
   );
   const readHeld =
     !cached ||

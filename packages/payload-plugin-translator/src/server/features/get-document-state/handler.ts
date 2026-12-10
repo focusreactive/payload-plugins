@@ -1,5 +1,11 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
+import {
+  type CollectionAddress,
+  type DocumentAddress,
+  type GlobalAddress,
+  storedKeyOf,
+} from "../../../core/domain/document-address/index.js";
 import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
 import type { DocumentRunState } from "../../../types/wire/DocumentRunState.js";
 import type {
@@ -20,13 +26,16 @@ import { ServerResponse } from "../../shared/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
 import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
-import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
+import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
+import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
 import {
-  isCollectionAvailable,
   localeRowsOf,
   readLocales,
   readState,
+  refusalOfUnavailable,
   requireReadableDocument,
+  routeAddress,
+  type ReadableDocument,
   type ReadLocales,
 } from "../_lib/index.js";
 
@@ -34,13 +43,13 @@ import { collectionPresentation } from "./collectionPresentation.js";
 import { documentTree } from "./documentTree.js";
 import { excludedLabels } from "./excludedLabels.js";
 import { localeContentOf } from "./localeContent.js";
-import { GetDocumentStateInputSchema, type GetDocumentStateConfig } from "./model.js";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
+
+import type { GetDocumentStateConfig } from "./model.js";
 
 type DocumentRead = {
   req: PayloadRequest;
-  collection: CollectionSlug;
-  id: string;
-  document: Record<string, unknown>;
+  readable: ReadableDocument;
   locales: ReadLocales;
 };
 
@@ -62,39 +71,44 @@ export class GetDocumentStateHandler {
   }
 
   async handle(req: PayloadRequest): Promise<Response> {
-    const parsed = GetDocumentStateInputSchema.safeParse(req.routeParams);
-    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
+    const parsed = routeAddress<CollectionAddress>(req, CollectionAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
 
-    const { collection_slug, collection_id } = parsed.data;
-    const collection = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collection) return ServerResponse.badRequest(NOT_MANAGED);
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress<GlobalAddress>(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
+
+  private async answer(req: PayloadRequest, address: DocumentAddress): Promise<Response> {
+    const unavailable = refusalOfUnavailable(address, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
 
     const locales = readLocales(req);
     if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
 
     const found = await requireReadableDocument({
       req,
-      collection,
-      id: collection_id,
+      document: address,
       sourceLocale: locales.source,
     });
     if (!found.readable) return found.refusal;
 
-    return ServerResponse.success(
-      await this.stateOf({ req, collection, id: collection_id, document: found.document, locales })
-    );
+    return ServerResponse.success(await this.stateOf({ req, readable: found.document, locales }));
   }
 
   private shapeOf({
     req,
-    collection,
-    document,
-  }: Pick<DocumentRead, "req" | "collection" | "document">): Pick<
-    DocumentTranslationState,
-    "tree" | "excluded"
-  > {
-    const schema = this.config.schemaMap.get(collection) ?? [];
-    const registered = req.payload.config.collections.find((one) => one.slug === collection);
+    readable,
+  }: Pick<DocumentRead, "req" | "readable">): Pick<DocumentTranslationState, "tree" | "excluded"> {
+    const { address, content: document } = readable;
+    const schema = this.config.schemaMap.get(storedKeyOf(address).slug) ?? [];
+    const registered =
+      address.kind === "collection"
+        ? req.payload.config.collections.find((one) => one.slug === address.collection)
+        : registeredConfigOf(req.payload, address);
     const presentation = collectionPresentation({
       fields: registered?.fields ?? [],
       sharedBlocks: req.payload.config.blocks ?? [],
@@ -107,36 +121,36 @@ export class GetDocumentStateHandler {
   }
 
   private async rowsAsTheyStand(read: DocumentRead, locale: LocaleCode): Promise<LocaleRows> {
-    const { req, collection, id, document } = read;
+    const { req, readable } = read;
     const target = await fetchDocumentLocale({
       payload: req.payload,
-      collection,
-      id,
+      document: readable.address,
       locale,
       user: req.user,
     });
     if (!target) return NOTHING_ASKED;
-    const schema = this.config.schemaMap.get(collection) ?? [];
-    return localeRowsOf({ schema, source: document, target });
+    const schema = this.config.schemaMap.get(storedKeyOf(readable.address).slug) ?? [];
+    return localeRowsOf({ schema, source: readable.content, target });
   }
 
   private async stateOf(read: DocumentRead): Promise<DocumentTranslationState> {
-    const { req, collection, id, document, locales } = read;
+    const { req, readable, locales } = read;
+    const { address, content: document } = readable;
+    const { id } = storedKeyOf(address);
     const [shown, everyRun] = await Promise.all([
       readState({
         payload: req.payload,
-        collection,
-        ids: [id],
+        documents:
+          address.kind === "collection"
+            ? { kind: "collection", collection: address.collection, grantedIds: [id] }
+            : address,
         targets: locales.targets,
         holdsText: this.config.holdsText,
         provenance: this.config.provenance,
         runRecordStoreFactory: this.runRecordStoreFactory,
         failedWindowMs: this.config.failedWindowMs,
       }),
-      this.runRecordStoreFactory(req.payload).findByDocument({
-        collectionSlug: collection,
-        collectionId: id,
-      }),
+      this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address)),
     ]);
     const holdsContent = (locale: LocaleCode) => {
       return shown.holding.get(locale)?.has(id) === true;
@@ -145,7 +159,7 @@ export class GetDocumentStateHandler {
     const receiptIfHeld = (locale: LocaleCode) => {
       return holdsContent(locale) ? receipts.get(locale) : undefined;
     };
-    const original = this.config.fingerprintOf(collection, document) ?? {};
+    const original = this.config.fingerprintOf(address, document) ?? {};
     const newest = newestRun(everyRun);
     const run = documentRunStateOf({
       newestRun: reportedRuns(newest),
@@ -154,8 +168,9 @@ export class GetDocumentStateHandler {
     });
 
     return {
-      collection,
-      id,
+      ...(address.kind === "collection"
+        ? { collection: address.collection, id: address.id }
+        : { global: address.global }),
       sourceLocale: locales.source,
       ...this.shapeOf(read),
       locales: await Promise.all(
@@ -195,10 +210,13 @@ export class GetDocumentStateHandler {
     return authorised.length > 0;
   }
 
-  private async mayCancel({ req, collection, id }: DocumentRead): Promise<boolean> {
-    const live = await this.runRecordStoreFactory(req.payload).findLiveForDocuments(collection, [
-      id,
-    ]);
+  private async mayCancel({ req, readable }: DocumentRead): Promise<boolean> {
+    const { address } = readable;
+    const runs = this.runRecordStoreFactory(req.payload);
+    const live =
+      address.kind === "collection"
+        ? await runs.findLiveForDocuments(address.collection, [address.id])
+        : await runs.findLiveByDocument(storedKeyOf(address));
     if (live.length === 0) return false;
     const { refused } = await authorisedHandles({
       req,

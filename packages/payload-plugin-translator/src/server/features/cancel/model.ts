@@ -1,5 +1,7 @@
 import { z } from "zod";
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
+
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 
 import { DocumentIdSchema } from "../../shared/index.js";
 
@@ -22,7 +24,7 @@ export const CancelInputSchema = z
   });
 
 export type CancelConfig = {
-  availableCollections: Set<CollectionSlug>;
+  managed: ManagedDocuments;
   mayTranslateInBulk(req: PayloadRequest): Promise<boolean>;
   mayManageJobs(req: PayloadRequest): Promise<boolean>;
   maxDocumentsPerRequest: number;

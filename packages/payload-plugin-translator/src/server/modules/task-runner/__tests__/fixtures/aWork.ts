@@ -1,5 +1,3 @@
-import type { CollectionSlug } from "payload";
-
 import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
 import { authorisedByTheSave, type AuthorisedWork } from "../../../../shared/access/authorised.js";
 import type { Requester } from "../../../../shared/payload/RequestScope.shapes.js";
@@ -13,8 +11,7 @@ export const aWork = (
     [
       {
         lists: DEFAULT_LIST_POLICY,
-        collectionSlug: "posts" as CollectionSlug,
-        collectionId: "doc-123",
+        document: { kind: "collection", collection: "posts", id: "doc-123" },
         sourceLng: "en",
         targetLng: "de",
         publishOnTranslation: false,

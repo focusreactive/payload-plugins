@@ -1344,3 +1344,97 @@ translatorPlugin({
 - **Code refs:**
   - `src/server/modules/plugin-config/routerDispatchClash.ts`
   - `src/server/modules/plugin-config/RouterDispatch.ts`
+
+## 2026-12-10 — a document is addressed by its kind
+
+Four public types stop describing a document as a collection slug and an id, and carry an address
+that is either a collection document or a global. Narrowing on `kind` is the whole migration for
+each.
+
+### translation-task-carries-the-address
+
+- **What:** `TranslationTask`, the argument of every lifecycle callback, is the address of the
+  document spread together with the locale pair and the handle. `collection` and `id` exist only on
+  the variant whose `kind` is `"collection"`.
+- **Status:** changed
+- **Changed:** 2026-12-10
+- **Replacement:** narrow on `task.kind` before reading `task.collection` and `task.id`.
+- **Who this breaks:** a host that reads `task.collection` or `task.id` in `onQueued`, `onCompleted`,
+  `onFailed`, `onAbandoned` or `onCancelled`. The compiler names every site.
+- **Migration:**
+
+```ts
+// before
+onCompleted: (task) => log(`${task.collection}/${task.id}`);
+
+// after
+onCompleted: (task) => {
+  if (task.kind === "collection") log(`${task.collection}/${task.id}`);
+};
+```
+
+- **What a person will notice:** nothing, for a project that lists collections only.
+- **Code refs:** `src/server/modules/lifecycle/types.ts`
+
+### the-runner-work-carries-the-address
+
+- **What:** `AuthorisedWork`, `RunAssignment` and `EnqueueAssignment.work` carry `document`, the
+  address of the document, in place of `collectionSlug` and `collectionId`. A custom runner reads
+  `work.document`; it never forwards the document by hand, because it hands the work back whole.
+- **Status:** changed
+- **Changed:** 2026-12-10
+- **Replacement:** `work.document`, narrowed on `kind`.
+- **Who this breaks:** a custom runner, or a test of one, that reads `work.collectionSlug` or
+  `work.collectionId` to name a handle or a log line. A runner that only forwards the work is
+  unaffected.
+- **Migration:** replace `work.collectionId` with `work.document.id` after narrowing on
+  `work.document.kind === "collection"`.
+- **Code refs:**
+  - `src/server/shared/access/authorised.ts`
+  - `src/server/modules/task-runner/types.ts`
+
+### the-prompt-context-carries-the-address
+
+- **What:** `SystemPromptContext.document` is the address union. A builder that reads
+  `document.collection` without narrowing no longer compiles.
+- **Status:** changed
+- **Changed:** 2026-12-10
+- **Replacement:** narrow on `document.kind`; the collection variant keeps `collection` and `id`.
+- **Who this breaks:** a `systemPrompt` builder that reads the document's collection or id, for
+  example to read the CMS for the prompt it answers.
+- **Migration:**
+
+```ts
+// before
+systemPrompt: ({ document, defaultPrompt }) => `${defaultPrompt} ${document.collection}`;
+
+// after
+systemPrompt: ({ document, defaultPrompt }) =>
+  document.kind === "collection" ? `${defaultPrompt} ${document.collection}` : defaultPrompt;
+```
+
+- **Code refs:** `src/translation-providers/shared/buildSystemPrompt.ts`
+
+### the-provider-request-carries-the-address
+
+- **What:** `TranslationRequest.document`, the second argument of `TranslationProvider.translate`,
+  is the address union, as `SystemPromptContext.document` is.
+- **Status:** changed
+- **Changed:** 2026-12-10
+- **Replacement:** narrow on `request.document.kind` before reading `collection` and `id`.
+- **Who this breaks:** a host-written `TranslationProvider` that reads the document's collection or
+  id from the request.
+- **Migration:** as [the-prompt-context-carries-the-address](#the-prompt-context-carries-the-address).
+- **Code refs:** `src/core/domain/translation-providers/TranslationProvider.interface.ts`
+
+### reserved-first-segment-global
+
+- **What:** the first path segment `global` is reserved for the routes of a translated global
+  (`/global/:global_slug/...`), so a module cannot be named `global`.
+- **Status:** added
+- **Changed:** 2026-12-10
+- **Replacement:** a module that was named `global` takes another name; the name of a module is the
+  first segment of each of its routes.
+- **Who this breaks:** a host-written module named `global`. The plugin stops at start-up and names
+  the module, rather than serving two routes under one path.
+- **Code refs:** `src/server/modules/plugin-config/builtInNames.ts`

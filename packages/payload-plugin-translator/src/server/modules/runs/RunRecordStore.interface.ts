@@ -34,7 +34,10 @@ export interface RunRecordStore {
   find(key: RunRecordKey): Promise<RunRecord | null>;
   findByDocument(document: RunDocument): Promise<RunRecord[]>;
   findByHandles(handles: readonly RunHandle[]): Promise<RunRecord[]>;
-  /** Live means queued or running: `settledAt` is empty. */
+  findLiveByDocument(document: RunDocument): Promise<RunRecord[]>;
+  /**
+   * Live means queued or running: `settledAt` is empty.
+   */
   findLiveInCollection(collectionSlug: CollectionSlug): Promise<RunRecord[]>;
   findLiveForDocuments(collectionSlug: CollectionSlug, ids: readonly ID[]): Promise<RunRecord[]>;
   findRecentlyFailedInCollection(collectionSlug: CollectionSlug, since: Date): Promise<RunRecord[]>;

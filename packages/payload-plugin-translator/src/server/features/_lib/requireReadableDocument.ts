@@ -1,28 +1,36 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import { ServerResponse } from "../../shared/http/ServerResponse.js";
 import { NOT_FOUND } from "../../shared/http/readRefusals.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
+import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
 
-type ReadableDocument =
-  | { readable: true; document: Record<string, unknown> }
+import type { ReadableDocument } from "./ReadableDocument.types.js";
+
+type Readable<Address extends DocumentAddress> =
+  | { readable: true; document: ReadableDocument<Address> }
   | { readable: false; refusal: Response };
 
-export async function requireReadableDocument(question: {
+export async function requireReadableDocument<Address extends DocumentAddress>(question: {
   req: PayloadRequest;
-  collection: CollectionSlug;
-  id: string;
+  document: Address;
   sourceLocale: string;
-}): Promise<ReadableDocument> {
-  const { req, collection, id, sourceLocale } = question;
-  const document = await fetchDocumentLocale({
+}): Promise<Readable<Address>> {
+  const { req, document: address, sourceLocale } = question;
+  if (address.kind === "global" && !registeredConfigOf(req.payload, address)) {
+    return { readable: false, refusal: ServerResponse.notFound(NOT_FOUND) };
+  }
+  const content = await fetchDocumentLocale({
     payload: req.payload,
-    collection,
-    id,
+    document: address,
     locale: sourceLocale,
     user: req.user,
   });
 
-  if (!document) return { readable: false, refusal: ServerResponse.notFound(NOT_FOUND) };
-  return { readable: true, document: document as Record<string, unknown> };
+  if (!content) return { readable: false, refusal: ServerResponse.notFound(NOT_FOUND) };
+  return {
+    readable: true,
+    document: { address, content: content as Record<string, unknown> } as ReadableDocument<Address>,
+  };
 }

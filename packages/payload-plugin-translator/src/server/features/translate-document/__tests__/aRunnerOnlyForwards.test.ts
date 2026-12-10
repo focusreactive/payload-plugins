@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CollectionSlug, Payload, PayloadRequest } from "payload";
+import type { Payload, PayloadRequest } from "payload";
 
 import { filtersFromStore, listsFromStore } from "../../../modules/runs/index.js";
 import { assignmentsFromRows } from "../../../modules/runs/runAssignments.js";
@@ -24,8 +24,7 @@ const lists: TaskInput["lists"] = { rebuild: true, unlinkedLists: "skip", answer
 const anna = asRequester("anna", "users");
 
 const task: TaskInput = {
-  collectionSlug: "posts" as CollectionSlug,
-  collectionId: "doc-1",
+  document: { kind: "collection", collection: "posts", id: "doc-1" },
   sourceLng: "en",
   targetLng: "de",
   filters,

@@ -51,6 +51,7 @@ async function configFor({
       basePath: "/translator",
       maxDocumentsPerRequest: 500,
       collections: {},
+      globals: {},
       registered: [...registered],
       routeCutOff: cutOff,
       rightGates: { translate: undefined, manageJobs: undefined, ...gates },

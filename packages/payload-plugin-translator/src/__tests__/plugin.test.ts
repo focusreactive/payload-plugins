@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { Config, Payload, CollectionSlug } from "payload";
+import type { Config, Payload } from "payload";
 import type { TaskRunnerContext } from "../server/modules/task-runner/index.js";
 import type { TaskEvent } from "../server/modules/task-runner/types.js";
 import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types.js";
@@ -516,8 +516,7 @@ describe("translatorPlugin — lifecycle callbacks", () => {
 
   describe("the report channel is the only road to the host", () => {
     const assignment = {
-      collectionSlug: "posts" as CollectionSlug,
-      collectionId: "doc-1",
+      document: { kind: "collection", collection: "posts", id: "doc-1" },
       sourceLng: "en",
       targetLng: "de",
       handle: "run-1",
@@ -571,8 +570,7 @@ describe("translatorPlugin — lifecycle callbacks", () => {
           work: authorisedByTheSave(
             [
               {
-                collectionSlug: "posts" as CollectionSlug,
-                collectionId: "doc-1",
+                document: { kind: "collection", collection: "posts", id: "doc-1" },
                 sourceLng: "en",
                 targetLng: "de",
                 lists: DEFAULT_LIST_POLICY,

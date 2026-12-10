@@ -1,3 +1,5 @@
+import type { StoredDocumentKey } from "../document-address/index.js";
+
 import type { RecordedFingerprints } from "./SourceFingerprint.js";
 
 /**
@@ -42,9 +44,7 @@ export interface ProvenanceReceipt extends TranslationProvenanceRecord {
  * @since 0.7.0
  */
 export interface ProvenanceKey {
-  collectionSlug: string;
-  /** Stringified id of the translated document. */
-  documentId: string;
+  document: StoredDocumentKey;
   targetLocale: string;
 }
 
@@ -65,7 +65,8 @@ export interface ProvenanceKey {
  *   sourceFingerprint: fp,
  *   translatedAt: new Date().toISOString(),
  * });
- * const record = await store.find({ collectionSlug: "posts", documentId: "42", targetLocale: "de" });
+ * const document = storedKeyOf({ kind: "collection", collection: "posts", id: "42" });
+ * const record = await store.find({ document, targetLocale: "de" });
  * ```
  */
 export interface ProvenanceStore {
@@ -77,7 +78,6 @@ export interface ProvenanceStore {
   /**
    * Look up the record for a key.
    *
-   * @param key - The `(collectionSlug, documentId, targetLocale)` identity.
    * @returns The stored record, or `null` if none exists.
    */
   find(key: ProvenanceKey): Promise<ProvenanceReceipt | null>;
@@ -85,11 +85,9 @@ export interface ProvenanceStore {
    * List every record for a document — one per translated target locale. Backs #50's per-locale
    * staleness read for a single document panel.
    *
-   * @param collectionSlug - Slug of the translated document's collection.
-   * @param documentId - Stringified id of the translated document.
    * @returns All provenance receipts for the document (empty when none exist).
    */
-  findByDocument(collectionSlug: string, documentId: string): Promise<ProvenanceReceipt[]>;
+  findByDocument(document: StoredDocumentKey): Promise<ProvenanceReceipt[]>;
   /**
    * Optional: an implementation outside this package need not have it, and
    * {@link receiptsByDocument} falls back to one {@link ProvenanceStore.findByDocument} per id.
@@ -110,8 +108,6 @@ export interface ProvenanceStore {
    * Delete every record for a document (all target locales). Used to cascade-clean when the source
    * document is deleted.
    *
-   * @param collectionSlug - Slug of the deleted document's collection.
-   * @param documentId - Stringified id of the deleted document.
    */
-  deleteByDocument(collectionSlug: string, documentId: string): Promise<void>;
+  deleteByDocument(document: StoredDocumentKey): Promise<void>;
 }

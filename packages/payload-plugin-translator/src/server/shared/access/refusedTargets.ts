@@ -19,7 +19,11 @@ export async function refusedTargets(query: BulkQuery): Promise<Set<string>> {
   const verdicts = await Promise.all(
     ids.map(async (id) => ({
       id,
-      mayChange: await mayInitiate({ payload, collection, id, user }),
+      mayChange: await mayInitiate({
+        payload,
+        document: { kind: "collection", collection, id },
+        user,
+      }),
     }))
   );
   return new Set(verdicts.filter(({ mayChange }) => !mayChange).map(({ id }) => id));

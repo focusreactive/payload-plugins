@@ -14,8 +14,7 @@ export const input = (collectionId: string, targetLng: string): AuthorisedWork =
     [
       {
         lists: DEFAULT_LIST_POLICY,
-        collectionSlug: SLUG,
-        collectionId,
+        document: { kind: "collection", collection: SLUG, id: collectionId },
         sourceLng: "en",
         targetLng,
         publishOnTranslation: false,

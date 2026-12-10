@@ -3,6 +3,7 @@ import { LifecycleNotifier } from "../LifecycleNotifier.js";
 import type { TranslationTask } from "../types.js";
 
 const task: TranslationTask = {
+  kind: "collection",
   collection: "posts",
   id: "doc-1",
   sourceLng: "en",

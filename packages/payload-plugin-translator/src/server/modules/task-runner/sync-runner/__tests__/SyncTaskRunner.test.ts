@@ -1,6 +1,6 @@
 import { APIError } from "payload";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
+import type { Payload } from "payload";
 
 import { TransportError } from "../../../../../translation-providers/shared/errors/index.js";
 import { SyncTaskRunner } from "../SyncTaskRunner.js";
@@ -130,9 +130,9 @@ describe("SyncTaskRunner", () => {
 
     it("processes multiple documents sequentially", async () => {
       await runner.enqueue([
-        createInput({ collectionId: "doc-1" }),
-        createInput({ collectionId: "doc-2" }),
-        createInput({ collectionId: "doc-3" }),
+        createInput({ document: { kind: "collection", collection: "posts", id: "doc-1" } }),
+        createInput({ document: { kind: "collection", collection: "posts", id: "doc-2" } }),
+        createInput({ document: { kind: "collection", collection: "posts", id: "doc-3" } }),
       ]);
 
       expect(mockHandler).toHaveBeenCalledTimes(3);

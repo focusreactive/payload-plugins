@@ -49,9 +49,7 @@ export function documentTranslation(options: {
       const routes = createTranslationRoutes({
         taskRunnerFactory: internals.taskRunnerFactory,
         runRecordStoreFactory: internals.runRecordStoreFactory,
-        collectionConfig: {
-          availableCollections: new Set(internals.collections.map((collection) => collection.slug)),
-        },
+        managed: internals.managed,
         schemaMap: internals.schemaMap,
         holdsText: translatableTextPresence(internals.schemaMap, internals.walk),
         canHoldText: collectionsThatCanHoldText(internals.schemaMap),

@@ -35,7 +35,7 @@ const contextOf = (lists: ListPolicy): PipelineContext => ({
   },
   sourceLng: "en",
   targetLng: "de",
-  document: { collection: "pages", id: "1" },
+  document: { kind: "collection", collection: "pages", id: "1" },
   selection: ["sections.a1.text", "extras.b1.text"],
   languages: [],
   hostLanguageId: "en",

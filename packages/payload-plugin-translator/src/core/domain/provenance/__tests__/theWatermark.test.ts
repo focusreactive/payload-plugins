@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../document-address/index.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Field } from "payload";
 
@@ -118,7 +119,11 @@ describe("the receipt a run leaves behind", () => {
     });
 
     await recorder.record(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de", sourceLocale: "en" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+        sourceLocale: "en",
+      },
       sourceNow({ title: "ace", body: "beef" }),
       [{ idPath: makeIdPath([{ kind: "key", name: "title" }]), answered: true }]
     );

@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionAfterDeleteHook, Payload } from "payload";
 
@@ -18,21 +19,27 @@ describe("makeProvenanceCleanupHook", () => {
     const store = makeStore();
     const hook = makeProvenanceCleanupHook(() => store, "translator-provenance");
     await hook(hookArg("doc-1", "posts"));
-    expect(store.deleteByDocument).toHaveBeenCalledWith("posts", "doc-1");
+    expect(store.deleteByDocument).toHaveBeenCalledWith(
+      storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+    );
   });
 
   it("stringifies a numeric id to match the stored documentId", async () => {
     const store = makeStore();
     const hook = makeProvenanceCleanupHook(() => store, "translator-provenance");
     await hook(hookArg(42, "posts"));
-    expect(store.deleteByDocument).toHaveBeenCalledWith("posts", "42");
+    expect(store.deleteByDocument).toHaveBeenCalledWith(
+      storedKeyOf({ kind: "collection", collection: "posts", id: "42" })
+    );
   });
 
   it("uses the deleted collection's slug from the hook arg", async () => {
     const store = makeStore();
     const hook = makeProvenanceCleanupHook(() => store, "translator-provenance");
     await hook(hookArg("doc-1", "pages"));
-    expect(store.deleteByDocument).toHaveBeenCalledWith("pages", "doc-1");
+    expect(store.deleteByDocument).toHaveBeenCalledWith(
+      storedKeyOf({ kind: "collection", collection: "pages", id: "doc-1" })
+    );
   });
 
   it("swallows and logs a cleanup failure — never throws (best-effort)", async () => {

@@ -1,3 +1,4 @@
+import type { GlobalConfig } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
@@ -27,7 +28,21 @@ const DOCUMENT_TRANSLATION: Pinned = {
   "get /translator/list-state/:collection_slug": TRANSLATE,
   "post /translator/view-documents/:collection_slug": TRANSLATE,
 };
+const DOCUMENT_TRANSLATION_ON_GLOBALS: Pinned = {
+  "post /translator/global/:global_slug/enqueue": TRANSLATE,
+  "post /translator/global/:global_slug/run": TRANSLATE,
+  "delete /translator/global/:global_slug/cancel": TRANSLATE,
+  "get /translator/global/:global_slug/document": TRANSLATE,
+  "get /translator/global/:global_slug/document-state": TRANSLATE,
+};
+const PROVENANCE_ON_GLOBALS: Pinned = {
+  "get /translator/global/:global_slug/stale": TRANSLATE,
+  "post /translator/global/:global_slug/stale/dismiss": TRANSLATE,
+};
 const FIELD_TRANSLATION: Pinned = { "post /translator/field": TRANSLATE };
+const FIELD_TRANSLATION_ON_GLOBALS: Pinned = {
+  "post /translator/global/:global_slug/field": TRANSLATE,
+};
 const PROVENANCE: Pinned = {
   "get /translator/stale/:collection_slug/:collection_id": TRANSLATE,
   "post /translator/stale/dismiss": TRANSLATE,
@@ -38,8 +53,10 @@ const PROVENANCE: Pinned = {
  */
 async function rightsAskedBy(
   modules: (refusing: DocumentTranslationAccess) => TranslationModule[],
-  provenance: boolean
+  provenance: boolean,
+  onGlobals = false
 ): Promise<Pinned> {
+  const header: GlobalConfig = { slug: "header", fields: [] };
   const refusing = () => vi.fn().mockReturnValue(false);
   const documentGates = {
     translateInBulk: refusing(),
@@ -56,6 +73,7 @@ async function rightsAskedBy(
     modules: modules(documentGates),
     provenance,
     access: { translate: gates[TRANSLATE] },
+    ...(onGlobals ? { globals: [header], host: { globals: [header] } } : {}),
   });
   const asked: Pinned = {};
   for (const endpoint of endpointsOf(config)) {
@@ -85,8 +103,29 @@ describe("the routes each built-in module serves, and the right each one asks", 
     );
   });
 
+  it("fieldTranslation, on a project that lists a global, adds the global's field route under the same right", async () => {
+    expect(await rightsAskedBy(() => [fieldTranslation()], false, true), WHEN_IT_FAILS).toEqual({
+      ...FIELD_TRANSLATION,
+      ...FIELD_TRANSLATION_ON_GLOBALS,
+    });
+  });
+
   it("provenance, which comes with the `provenance` option", async () => {
     expect(await rightsAskedBy(() => [], true), WHEN_IT_FAILS).toEqual(PROVENANCE);
+  });
+
+  it("documentTranslation, on a project that lists a global, adds the global's routes under the same right", async () => {
+    expect(
+      await rightsAskedBy((access) => [documentTranslation({ access })], false, true),
+      WHEN_IT_FAILS
+    ).toEqual({ ...DOCUMENT_TRANSLATION, ...DOCUMENT_TRANSLATION_ON_GLOBALS });
+  });
+
+  it("provenance, on a project that lists a global, adds the global's staleness routes under the same right", async () => {
+    expect(await rightsAskedBy(() => [], true, true), WHEN_IT_FAILS).toEqual({
+      ...PROVENANCE,
+      ...PROVENANCE_ON_GLOBALS,
+    });
   });
 
   it("says what moving a route costs", () => {

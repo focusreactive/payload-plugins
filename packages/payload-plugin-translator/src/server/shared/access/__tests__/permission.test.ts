@@ -36,8 +36,7 @@ const payload = {
 const ask = async (data: Record<string, unknown>, scope: ActingScope = ANNA) =>
   checkTranslationPermission({
     payload,
-    collection: "posts" as never,
-    id: "d1",
+    document: { kind: "collection", collection: "posts", id: "d1" },
     data,
     targetLocale: "de",
     scope: { transactionID: scope.transactionID },

@@ -90,7 +90,7 @@ describe("container mode", () => {
     };
 
     await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: source,
       sourceLng: "en",
@@ -108,7 +108,7 @@ describe("container mode", () => {
     };
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: source,
       sourceLng: "en",
@@ -128,7 +128,7 @@ describe("container mode", () => {
     const provider = answeringTheOnlyValue([1, "une "], [2, "rouge"], [3, " voiture"]);
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: { body: richText([paragraph(nodes)]) },
       sourceLng: "en",
@@ -151,7 +151,7 @@ describe("container mode", () => {
     const provider = answeringTheOnlyValue([2, "Dokumentation"], [1, " lesen"]);
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: {
         body: richText([paragraph([text("Read the "), link("/docs", [text("docs")])])]),
@@ -173,7 +173,7 @@ describe("container mode", () => {
     const provider = answeringTheOnlyValue([1, "une voiture rouge"], [2, ""], [3, ""]);
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: { body: richText([paragraph([text("a "), text("red", 1), text(" car")])]) },
       sourceLng: "en",
@@ -196,7 +196,7 @@ describe("container mode", () => {
     };
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: source,
       sourceLng: "en",
@@ -225,7 +225,7 @@ describe("container mode", () => {
     };
 
     await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: source,
       sourceLng: "en",
@@ -242,7 +242,7 @@ describe("container mode", () => {
     const provider = answeringTheOnlyValue([1, "Achetez "], [2, "notre produit"]);
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: {
         body: richText([paragraph([text("Buy"), text(" "), text("our product", 1)])]),
@@ -262,7 +262,7 @@ describe("container mode", () => {
     const { provider, sent } = bracketProvider();
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: {
         body: richText([
@@ -294,7 +294,7 @@ describe("container mode", () => {
     };
 
     await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: source,
       sourceLng: "en",
@@ -309,7 +309,7 @@ describe("container mode", () => {
     const { provider, sent } = bracketProvider();
 
     await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema: mixedSchema,
       sourceData: {
         body: richText([paragraph([text("a "), text("red", 1), text(" car")])]),
@@ -327,7 +327,7 @@ describe("container mode", () => {
     const provider = answeringTheOnlyValue([1, "une "], [2, "rouge"]);
 
     const result = await translateAll({
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema,
       sourceData: { body: richText([paragraph([text("a "), text("red", 1), text(" car")])]) },
       sourceLng: "en",

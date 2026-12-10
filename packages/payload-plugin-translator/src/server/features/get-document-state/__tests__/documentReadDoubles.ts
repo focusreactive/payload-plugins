@@ -24,7 +24,7 @@ export const readConfig = (
   mayManageJobs: GetDocumentStateConfig["mayManageJobs"]
 ): GetDocumentStateConfig => {
   return {
-    availableCollections: new Set(["posts"] as CollectionSlug[]),
+    managed: { collections: new Set(["posts"]), globals: new Set() },
     schemaMap,
     fingerprintOf: sourceFingerprinter(schemaMap, translationLanguages()),
     holdsText: () => true,

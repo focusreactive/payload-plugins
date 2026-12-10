@@ -4,8 +4,9 @@ import type { ProvenanceLogger } from "./Provenance.shapes.js";
 
 /** What a failed best-effort step names in the log, beyond the error and the message. */
 type AboutTheReceipt = {
-  collection: string;
-  documentId: string;
+  collection?: string;
+  documentId?: string;
+  global?: string;
   targetLocale?: string;
   sourceLocale?: string;
 };

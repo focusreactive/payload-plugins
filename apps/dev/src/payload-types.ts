@@ -128,10 +128,12 @@ export interface Config {
     | ('en' | 'de' | 'fr' | 'es')[];
   globals: {
     header: Header;
+    footer: Footer;
     _abManifest: _AbManifest;
   };
   globalsSelect: {
     header: HeaderSelect<false> | HeaderSelect<true>;
+    footer: FooterSelect<false> | FooterSelect<true>;
     _abManifest: _AbManifestSelect<false> | _AbManifestSelect<true>;
   };
   locale: 'en' | 'de' | 'fr' | 'es';
@@ -847,6 +849,46 @@ export interface Preset {
         blockName?: string | null;
         blockType: 'quote';
       }
+    | {
+        links?:
+          | {
+              platform: 'linkedin' | 'github' | 'x' | 'youtube' | 'instagram';
+              url: string;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'socialLinks';
+      }
+    | {
+        heading: string;
+        description?: string | null;
+        buttonLabel: string;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'newsletter';
+      }
+    | {
+        content: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        };
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'footerText';
+      }
   )[];
   updatedAt: string;
   createdAt: string;
@@ -1195,89 +1237,13 @@ export interface PayloadMcpApiKey {
      */
     commentsPluginResolveComment?: boolean | null;
     /**
-     * Deletes a comment for good. Needs the moderate right.
+     * Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.
      */
     commentsPluginDeleteComment?: boolean | null;
     /**
      * Lists the users a comment may mention, with the ids to write as @(<user id>).
      */
     commentsPluginMentionableUsers?: boolean | null;
-    /**
-     * Queues the translation of one document from its source locale into target locales. It costs provider money. Read the translator skill first.
-     */
-    translatorTranslateDocument?: boolean | null;
-    /**
-     * Queues the translation of several documents of one collection into target locales. It costs provider money in proportion to documents times locales: confirm the scope with the user first. Read the translator skill first.
-     */
-    translatorTranslateInBulk?: boolean | null;
-    /**
-     * Queues translations and publishes each target locale when its translation is done, so site visitors see it. Confirm with the user first. Read the translator skill first.
-     */
-    translatorTranslateAndPublish?: boolean | null;
-    /**
-     * Returns the latest translation job of a document for each target locale.
-     */
-    translatorGetDocumentStatus?: boolean | null;
-    /**
-     * Returns the translation jobs in flight and the recent failures across a collection.
-     */
-    translatorGetCollectionStatus?: boolean | null;
-    /**
-     * Returns the target locales of a document whose translation is older than its source.
-     */
-    translatorGetStaleness?: boolean | null;
-    /**
-     * Marks the stale translation of one target locale as acknowledged. Use it only when the user says the old translation is fine.
-     */
-    translatorDismissStaleness?: boolean | null;
-    /**
-     * Runs a queued translation job now instead of waiting for the queue. It costs provider money.
-     */
-    translatorRunJob?: boolean | null;
-    /**
-     * Cancels queued translation jobs by id. The user's own jobs, or any job for a holder of manage-jobs. A running job is not stopped.
-     */
-    translatorCancelJobs?: boolean | null;
-    /**
-     * Cancels every queued translation job of a collection that the user may cancel. Confirm with the user first.
-     */
-    translatorCancelCollectionJobs?: boolean | null;
-    /**
-     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
-     */
-    analyticsGetKpis?: boolean | null;
-    /**
-     * Lead actions (calls, emails, form submits) for a date range, by type and page.
-     */
-    analyticsGetLeadActions?: boolean | null;
-    /**
-     * The most common visitor paths through the site for a date range.
-     */
-    analyticsGetJourneys?: boolean | null;
-    /**
-     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
-     */
-    analyticsListSessions?: boolean | null;
-    /**
-     * Top pages, events, traffic sources, devices, countries or cities for a date range.
-     */
-    analyticsGetTop?: boolean | null;
-    /**
-     * One visitor session as a timeline of its pages and events.
-     */
-    analyticsGetSession?: boolean | null;
-    /**
-     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
-     */
-    analyticsGetAbKpis?: boolean | null;
-    /**
-     * Lists A/B experiments with their results for a date range.
-     */
-    analyticsListAbExperiments?: boolean | null;
-    /**
-     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
-     */
-    analyticsGetAbExperiment?: boolean | null;
     /**
      * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
      */
@@ -1951,6 +1917,35 @@ export interface PresetsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        socialLinks?:
+          | T
+          | {
+              links?:
+                | T
+                | {
+                    platform?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        newsletter?:
+          | T
+          | {
+              heading?: T;
+              description?: T;
+              buttonLabel?: T;
+              id?: T;
+              blockName?: T;
+            };
+        footerText?:
+          | T
+          | {
+              content?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   updatedAt?: T;
   createdAt?: T;
@@ -2162,25 +2157,6 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         commentsPluginResolveComment?: T;
         commentsPluginDeleteComment?: T;
         commentsPluginMentionableUsers?: T;
-        translatorTranslateDocument?: T;
-        translatorTranslateInBulk?: T;
-        translatorTranslateAndPublish?: T;
-        translatorGetDocumentStatus?: T;
-        translatorGetCollectionStatus?: T;
-        translatorGetStaleness?: T;
-        translatorDismissStaleness?: T;
-        translatorRunJob?: T;
-        translatorCancelJobs?: T;
-        translatorCancelCollectionJobs?: T;
-        analyticsGetKpis?: T;
-        analyticsGetLeadActions?: T;
-        analyticsGetJourneys?: T;
-        analyticsListSessions?: T;
-        analyticsGetTop?: T;
-        analyticsGetSession?: T;
-        analyticsGetAbKpis?: T;
-        analyticsListAbExperiments?: T;
-        analyticsGetAbExperiment?: T;
         seoGenerate?: T;
         auditLogQueryEvents?: T;
       };
@@ -2269,7 +2245,113 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface Header {
   id: number;
-  name: string;
+  logo?: (number | null) | Media;
+  nav?:
+    | {
+        label: string;
+        link: string;
+        children?:
+          | {
+              label: string;
+              link: string;
+              translatorKitSource?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  cta?: {
+    label?: string | null;
+    link?: string | null;
+  };
+  announcement?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer".
+ */
+export interface Footer {
+  id: number;
+  columns?:
+    | {
+        title: string;
+        links?:
+          | {
+              label: string;
+              link: string;
+              translatorKitSource?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  sections?:
+    | (
+        | {
+            links?:
+              | {
+                  platform: 'linkedin' | 'github' | 'x' | 'youtube' | 'instagram';
+                  url: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'socialLinks';
+          }
+        | {
+            heading: string;
+            description?: string | null;
+            buttonLabel: string;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'newsletter';
+          }
+        | {
+            content: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'footerText';
+          }
+      )[]
+    | null;
+  legal?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  copyright?: string | null;
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2299,7 +2381,90 @@ export interface _AbManifest {
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
-  name?: T;
+  logo?: T;
+  nav?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        children?:
+          | T
+          | {
+              label?: T;
+              link?: T;
+              translatorKitSource?: T;
+              id?: T;
+            };
+        translatorKitSource?: T;
+        id?: T;
+      };
+  cta?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+      };
+  announcement?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer_select".
+ */
+export interface FooterSelect<T extends boolean = true> {
+  columns?:
+    | T
+    | {
+        title?: T;
+        links?:
+          | T
+          | {
+              label?: T;
+              link?: T;
+              translatorKitSource?: T;
+              id?: T;
+            };
+        translatorKitSource?: T;
+        id?: T;
+      };
+  sections?:
+    | T
+    | {
+        socialLinks?:
+          | T
+          | {
+              links?:
+                | T
+                | {
+                    platform?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        newsletter?:
+          | T
+          | {
+              heading?: T;
+              description?: T;
+              buttonLabel?: T;
+              id?: T;
+              blockName?: T;
+            };
+        footerText?:
+          | T
+          | {
+              content?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  legal?: T;
+  copyright?: T;
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

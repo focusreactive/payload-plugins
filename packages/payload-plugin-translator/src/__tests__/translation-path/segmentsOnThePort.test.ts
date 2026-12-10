@@ -57,7 +57,7 @@ const translate = async (
 ) =>
   translateContent({
     lists: DEFAULT_LIST_POLICY,
-    document: { collection: "docs", id: "1" },
+    document: { kind: "collection", collection: "docs", id: "1" },
     schema,
     sourceData: source,
     selection: everySelectableAddress(source, schema),

@@ -1,8 +1,9 @@
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
 
 import config from "./payload.config";
 import { articles } from "./seed/articles";
-import { IMAGES, renderImage } from "./seed/media";
+import { footerDe, footerEn, headerDe, headerEn } from "./seed/globals";
+import { IMAGES, LOGO, renderImage } from "./seed/media";
 import type { ImageIds } from "./seed/pages";
 import { pageTranslations, pagesEn } from "./seed/pages";
 import { deepNestSample } from "./seed/playground";
@@ -14,7 +15,8 @@ import { deepNestSample } from "./seed/playground";
 //   bun run seed
 //
 // Idempotent: media, pages, articles and playground are wiped and recreated on every run; the admin
-// user is find-or-created; the Header global is upserted.
+// user is find-or-created; the header and footer globals are overwritten in en and de, and fr is
+// left empty.
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "dev@example.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
@@ -22,6 +24,29 @@ const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
 // Articles and playground auto-translate on save, and the provider may be a paid one: the seed
 // writes the way the plugin writes its own translations, which auto-translate leaves alone.
 const QUIETLY = { translatorSkipAutoTranslate: true };
+
+const seedGlobals = async (payload: Payload) => {
+  const logoData = await renderImage(LOGO);
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+  const logo = await payload.create({
+    collection: "media",
+    data: { alt: LOGO.alt, title: LOGO.title },
+    file: { data: logoData, mimetype: "image/png", name: `${LOGO.key}.png`, size: logoData.length },
+  });
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+  await payload.updateGlobal({ slug: "header", locale: "en", data: headerEn(logo.id) });
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+  await payload.updateGlobal({ slug: "header", locale: "de", data: headerDe });
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+  const footer = await payload.updateGlobal({ slug: "footer", locale: "en", data: footerEn });
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+  await payload.updateGlobal({
+    slug: "footer",
+    locale: "de",
+    data: footerDe(footer.sections ?? []),
+  });
+  payload.logger.info("Seeded the header and footer globals: en complete, de partial, fr empty");
+};
 
 const run = async () => {
   const payload = await getPayload({ config });
@@ -45,9 +70,6 @@ const run = async () => {
     payload.logger.info(`Created admin user ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   }
 
-  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
-  await payload.updateGlobal({ slug: "header", data: { name: "Northwind Localization" } });
-
   await wipe("pages");
   await wipe("articles");
   await wipe("playground");
@@ -65,6 +87,8 @@ const run = async () => {
     img[image.key] = created.id;
   }
   payload.logger.info(`Seeded ${IMAGES.length} images`);
+
+  await seedGlobals(payload);
 
   const translations = pageTranslations(img);
   for (const { status, ...page } of pagesEn(img)) {

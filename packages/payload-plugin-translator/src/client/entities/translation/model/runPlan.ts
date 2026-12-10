@@ -19,12 +19,12 @@ type Planning = {
 };
 
 const listsOf = (state: LocaleState): LeafAddress[] => {
-  return (state.rows?.unlinkedLists ?? []).map(({ address }) => address);
+  return state.rows.unlinkedLists.map(({ address }) => address);
 };
 
 function defaultPickOf(state: LocaleState, tree: readonly TreeNode[]): LocalePick {
   const verdicts = state.content.kind === "tracked" ? state.content.verdicts : {};
-  const wholes = [...(state.rows?.missingRows ?? []), ...listsOf(state)];
+  const wholes = [...state.rows.missingRows, ...listsOf(state)];
   return { selection: withWholeParts(initialSelection(tree, verdicts), tree, wholes), answers: {} };
 }
 

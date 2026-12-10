@@ -1,5 +1,4 @@
-import type { CollectionSlug } from "payload";
-
+import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index.js";
 import type { World } from "../../../core/domain/world/index.js";
 import type { AutoTranslateConfig } from "../../../core/domain/auto-translate/index.js";
 import { Locales } from "../../../core/domain/locales/index.js";
@@ -12,7 +11,7 @@ export type NormalizedAutoTranslatePolicy = {
 };
 
 export type AutoTranslatePolicyResolver = (
-  collectionSlug: string
+  document: DocumentAddress
 ) => NormalizedAutoTranslatePolicy | null;
 
 export function normalizeAutoTranslateConfig(
@@ -50,7 +49,7 @@ export function filterPolicyToKnownLocales(
 export function makeCollectionPolicyResolver(
   policies: Map<string, NormalizedAutoTranslatePolicy>
 ): AutoTranslatePolicyResolver {
-  return (collectionSlug) => policies.get(collectionSlug) ?? null;
+  return (document) => policies.get(storedKeyOf(document).slug) ?? null;
 }
 
 export function passesPublishGate(doc: Record<string, unknown>, world: World<unknown>): boolean {
@@ -60,19 +59,17 @@ export function passesPublishGate(doc: Record<string, unknown>, world: World<unk
 
 export function buildAutoTranslateTasks(args: {
   policy: NormalizedAutoTranslatePolicy;
-  collectionSlug: CollectionSlug;
-  documentId: string;
+  document: DocumentAddress;
   sourceLocale: string;
   doc: Record<string, unknown>;
   world: World<unknown>;
   now: number;
 }): TaskInput[] {
-  const { policy, collectionSlug, documentId, sourceLocale, doc, world, now } = args;
+  const { policy, document, sourceLocale, doc, world, now } = args;
   const publishOnTranslation = passesPublishGate(doc, world);
   const waitUntil = policy.debounceMs > 0 ? new Date(now + policy.debounceMs) : undefined;
   return Locales.excludeSource(policy.targets, sourceLocale).kept.map((target) => ({
-    collectionSlug,
-    collectionId: documentId,
+    document,
     sourceLng: sourceLocale,
     targetLng: target,
     publishOnTranslation,

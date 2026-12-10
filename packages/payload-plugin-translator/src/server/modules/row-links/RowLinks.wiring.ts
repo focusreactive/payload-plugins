@@ -9,6 +9,11 @@ import {
 } from "../../../core/kernel/field-traversal/index.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "../plugin-config/index.js";
+import type {
+  ManagedDocument,
+  ManagedDocuments,
+} from "../../shared/payload/ManagedDocuments.types.js";
+import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
 import { RowLinkClashError } from "./errors/RowLinkClashError.js";
 
 type Named = { name?: string; custom?: Record<string, unknown> };
@@ -43,7 +48,11 @@ const keyOf = (path: readonly string[]): string => {
   return path.join(".");
 };
 
-function linkRows(collection: string, fields: FieldLike[], blocks: readonly BlockLike[]): void {
+function linkRows(
+  document: Pick<ManagedDocument, "kind" | "slug">,
+  fields: FieldLike[],
+  blocks: readonly BlockLike[]
+): void {
   const perLocale = new Set<string>();
   const linkedRows = new Set<string>();
 
@@ -58,7 +67,7 @@ function linkRows(collection: string, fields: FieldLike[], blocks: readonly Bloc
         case "list":
         case "leaf":
           if (linkedRows.has(parent) && sharesTheLinkColumn(node.field)) {
-            throw new RowLinkClashError(collection, node.name, ROW_LINK_FIELD);
+            throw new RowLinkClashError(document, node.name, ROW_LINK_FIELD);
           }
           if (node.kind !== "leaf" && (inherited || node.field.localized === true)) {
             perLocale.add(here);
@@ -66,7 +75,7 @@ function linkRows(collection: string, fields: FieldLike[], blocks: readonly Bloc
           return;
         case "tab":
           if (linkedRows.has(parent) && sharesTheLinkColumn(node.tab)) {
-            throw new RowLinkClashError(collection, node.name, ROW_LINK_FIELD);
+            throw new RowLinkClashError(document, node.name, ROW_LINK_FIELD);
           }
           if (inherited || node.tab.localized === true) perLocale.add(here);
           return;
@@ -87,12 +96,10 @@ function linkRows(collection: string, fields: FieldLike[], blocks: readonly Bloc
   });
 }
 
-export const configureRowLinks = (managed: ReadonlySet<string>): ConfigModifier => {
+export const configureRowLinks = (managed: ManagedDocuments): ConfigModifier => {
   return (config) => {
-    for (const collection of config.collections ?? []) {
-      if (managed.has(collection.slug)) {
-        linkRows(collection.slug, collection.fields, config.blocks ?? []);
-      }
+    for (const entry of managedDocumentsOf(config, managed)) {
+      linkRows(entry, entry.config.fields, config.blocks ?? []);
     }
     return config;
   };

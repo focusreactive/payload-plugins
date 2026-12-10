@@ -26,20 +26,39 @@ type CancelQueuedProps = {
   list: Pick<UseQueryResult<ListTranslationState>, "data" | "isPending" | "isError">;
 };
 
-type ButtonScope = {
-  pending: boolean;
-  someRowsTicked: boolean;
-  list: CancelQueuedProps["list"];
-  tickedLive: readonly DocumentId[];
-};
+type CancelTarget =
+  | { state: "view" }
+  | { state: "checking" }
+  | { state: "unread" }
+  | { state: "ticked"; live: readonly DocumentId[] };
 
-function refusalOf({ pending, someRowsTicked, list, tickedLive }: ButtonScope): string | null {
+const VIEW: CancelTarget = { state: "view" };
+
+function cancelTargetOf(
+  someRowsTicked: boolean,
+  list: CancelQueuedProps["list"],
+  ticked: readonly DocumentId[]
+): CancelTarget {
+  if (!someRowsTicked) return VIEW;
+  if (list.data) {
+    const live = liveDocumentsOf(list.data);
+    return { state: "ticked", live: ticked.filter((id) => live.has(id)) };
+  }
+  return list.isError ? { state: "unread" } : { state: "checking" };
+}
+
+function refusalOf(pending: boolean, target: CancelTarget): string | null {
   if (pending) return "Cancelling…";
-  if (!someRowsTicked) return null;
-  if (list.isPending) return "Checking the ticked documents…";
-  if (list.isError && !list.data) return "Couldn’t read the ticked documents’ state.";
-  if (tickedLive.length === 0) return "None of the ticked documents has a queued or running run.";
+  if (target.state === "view") return null;
+  if (target.state === "checking") return "Checking the ticked documents…";
+  if (target.state === "unread") return "Couldn’t read the ticked documents’ state.";
+  if (target.live.length === 0) return "None of the ticked documents has a queued or running run.";
   return null;
+}
+
+function cancelLabelOf(target: CancelTarget): string {
+  if (target.state !== "ticked" || target.live.length === 0) return "Cancel queued";
+  return `Cancel ${target.live.length} queued`;
 }
 
 function LiveReadFailed({ onRetry }: { onRetry: () => void }) {
@@ -93,9 +112,8 @@ export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
   };
   const someRowsTicked =
     selection.count > 0 && selection.selectAll !== SelectAllStatus.AllAvailable;
-  const pageLive = liveDocumentsOf(list.data);
-  const tickedLive = selection.selectedIDs.map(String).filter((id) => pageLive.has(id));
-  const reason = refusalOf({ pending: cancel.isPending, someRowsTicked, list, tickedLive });
+  const target = cancelTargetOf(someRowsTicked, list, selection.selectedIDs.map(String));
+  const viewing = target.state === "view";
 
   return (
     <>
@@ -103,18 +121,16 @@ export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
       {!hidden && (
         <ReasonedButton
           $variant="outlined-light"
-          reason={reason}
+          reason={refusalOf(cancel.isPending, target)}
           busy={cancel.isPending}
-          aria-haspopup={someRowsTicked ? undefined : "dialog"}
-          aria-expanded={someRowsTicked ? undefined : open}
+          aria-haspopup={viewing ? "dialog" : undefined}
+          aria-expanded={viewing ? open : undefined}
           onClick={() => {
-            if (someRowsTicked) stop(tickedLive);
-            else setOpen(true);
+            if (target.state === "view") setOpen(true);
+            else if (target.state === "ticked") stop(target.live);
           }}
         >
-          {someRowsTicked && tickedLive.length > 0
-            ? `Cancel ${tickedLive.length} queued`
-            : "Cancel queued"}
+          {cancelLabelOf(target)}
         </ReasonedButton>
       )}
       <CancelViewStep

@@ -1,4 +1,4 @@
-import type { CollectionConfig, Config, Endpoint } from "payload";
+import type { Config, Endpoint } from "payload";
 
 import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
@@ -9,8 +9,10 @@ import type { TranslationProvider } from "../../../core/domain/translation-provi
 import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { RunRecordStoreFactory } from "../runs/index.js";
 import type { TranslatorSettings } from "../../../settings.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 
-import { applyComponents, type GuardedEntry } from "./applyComponents.js";
+import { applyComponents } from "./applyComponents.js";
+import type { GuardedEntry } from "./GuardedEntry.types.js";
 import { attachComponents, componentsNeeding, refuseUnmetNeeds } from "./attachComponents.js";
 import type { AttachedComponent } from "./Contribution.types.js";
 import type { RightTable } from "./RightTable.js";
@@ -35,7 +37,7 @@ type PluginConfigBuilderDeps = ConfigTimeContext & { guardedEntry: GuardedEntry 
 
 /** The only place that mutates the Payload `config`; modules and components merely describe contributions. */
 export class PluginConfigBuilder implements BuiltInInternals {
-  readonly collections: CollectionConfig[];
+  readonly managed: ManagedDocuments;
   readonly settings: TranslatorSettings;
   readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;
@@ -53,7 +55,7 @@ export class PluginConfigBuilder implements BuiltInInternals {
   private readonly configModifiers: ConfigModifier[] = [];
 
   constructor(deps: PluginConfigBuilderDeps) {
-    this.collections = deps.collections;
+    this.managed = deps.managed;
     this.settings = deps.settings;
     this.access = deps.access;
     this.taskRunnerFactory = deps.taskRunnerFactory;
@@ -100,12 +102,7 @@ export class PluginConfigBuilder implements BuiltInInternals {
 
     const registered = this.registerEndpoints(result);
     this.attachAdminProviders(result, registered);
-    applyComponents(
-      result,
-      new Set(this.collections.map((collection) => collection.slug)),
-      this.attached,
-      this.guardedEntry
-    );
+    applyComponents(result, this.managed, this.attached, this.guardedEntry);
     return result;
   }
 

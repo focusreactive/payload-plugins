@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
 import {
+  type DocumentAddress,
   describePanelStatus,
   documentPanelStatus,
   PanelStatusMarker,
@@ -16,14 +16,12 @@ import { TranslationsPanel } from "./TranslationsPanel.js";
 import { useRefetchOnSave } from "./useRefetchOnSave.js";
 
 type TranslateDocumentProps = {
-  collection: string;
-  id: DocumentId;
+  document: DocumentAddress;
   /** The host's locales, source and targets alike. */
   locales: readonly LocaleChoice[];
 };
 
-const TranslateDocument = ({ collection, id, locales }: TranslateDocumentProps) => {
-  const document = useMemo(() => ({ collection, id }), [collection, id]);
+const TranslateDocument = ({ document, locales }: TranslateDocumentProps) => {
   const read = useDocumentTranslationState(document);
   useRefetchOnSave(read.refetch);
 
@@ -31,8 +29,10 @@ const TranslateDocument = ({ collection, id, locales }: TranslateDocumentProps) 
   const headingId = useId();
 
   const source = read.data?.sourceLocale ?? locales[0]?.code ?? "";
-  const status = read.data ? documentPanelStatus(read.data.locales) : undefined;
-  const { tone, title } = describePanelStatus(status, "Translate this document");
+  const { tone, title } = describePanelStatus(
+    read.data ? documentPanelStatus(read.data.locales) : { kind: "none" },
+    "Translate this document"
+  );
 
   return (
     <>

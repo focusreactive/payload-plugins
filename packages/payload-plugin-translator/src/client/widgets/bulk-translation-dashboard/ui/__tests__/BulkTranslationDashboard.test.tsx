@@ -93,7 +93,11 @@ describe("Cancel queued", () => {
     expect(screen.queryByRole("button", { name: "Cancel queued" })).toBeNull();
   });
 
-  const SEVEN = ["1", "2", "3", "4", "5", "6", "7"].map((id) => ({ collection: "pages", id }));
+  const SEVEN = ["1", "2", "3", "4", "5", "6", "7"].map((id) => ({
+    kind: "collection" as const,
+    collection: "pages",
+    id,
+  }));
   const SIX_LIVE = Object.fromEntries(["1", "2", "3", "4", "5", "6"].map((id) => [id, QUEUED]));
   const VIEW = ["1", "2", "3", "4", "7"];
 

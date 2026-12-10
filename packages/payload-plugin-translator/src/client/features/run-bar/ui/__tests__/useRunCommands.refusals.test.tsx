@@ -8,6 +8,7 @@ import { InMemoryTranslationRepository } from "../../../../entities/translation/
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
 import {
   type BarState,
+  type DocumentAddress,
   TranslationRepositoryProvider,
 } from "../../../../entities/translation/index.js";
 import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
@@ -17,8 +18,8 @@ import { AT } from "./runBar.fixture.js";
 afterEach(cleanup);
 
 const LATER = "2026-11-01T10:00:00.000Z";
-const DOCUMENT = { collection: "pages", id: "1" };
-const OTHER_DOCUMENT = { collection: "pages", id: "2" };
+const DOCUMENT: DocumentAddress = { kind: "collection", collection: "pages", id: "1" };
+const OTHER_DOCUMENT: DocumentAddress = { kind: "collection", collection: "pages", id: "2" };
 
 const RUN_REFUSED =
   "The server did not run this translation: your rights or this document's runs changed since the panel last loaded.";

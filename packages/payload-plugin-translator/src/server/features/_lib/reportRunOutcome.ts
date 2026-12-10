@@ -1,3 +1,4 @@
+import { logFieldsOf } from "../../../core/domain/document-address/index.js";
 import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
 import type { RunTarget } from "../../modules/translation-run/index.js";
 
@@ -13,7 +14,7 @@ type Logs = {
   warn: (entry: Record<string, unknown>) => void;
 };
 
-type ReportedTarget = Pick<RunTarget, "collection" | "documentId" | "targetLocale">;
+type ReportedTarget = Pick<RunTarget, "document" | "targetLocale">;
 
 type RunOutcome =
   | { sent: false; because: NothingSentBecause }
@@ -42,11 +43,12 @@ const VALUE_KEPT_ITS_SOURCE =
   "translator: a value could not be translated, so it keeps its source language";
 
 export function reportRunOutcome(logs: Logs, target: ReportedTarget, outcome: RunOutcome): void {
-  const { collection, documentId, targetLocale } = target;
+  const document = logFieldsOf(target.document);
+  const { targetLocale } = target;
 
   if (!outcome.sent) {
     const { level, msg } = NOTHING_SENT[outcome.because];
-    logs[level]({ collection, documentId, targetLocale, msg });
+    logs[level]({ ...document, targetLocale, msg });
     return;
   }
 
@@ -54,8 +56,7 @@ export function reportRunOutcome(logs: Logs, target: ReportedTarget, outcome: Ru
     if (leaf.answered) continue;
     for (const { code, message } of leaf.failures) {
       logs.warn({
-        collection,
-        documentId,
+        ...document,
         targetLocale,
         idPath: leaf.idPath,
         code,

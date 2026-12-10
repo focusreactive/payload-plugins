@@ -1,18 +1,10 @@
-type OnADocument = {
-  collectionSlug: string;
-  collectionId: string;
-};
+import { documentKeyText, type DocumentAddress } from "../document-address/index.js";
+
+type OnADocument = { document: DocumentAddress };
 
 type Admission<Work> = {
   admitted: Work[];
-  busyDocumentIds: string[];
-};
-
-/** Cannot occur in a slug or an id, so no two documents share an address. */
-const SEPARATOR_NO_IDENTIFIER_CARRIES = "\u0000";
-
-const addressOf = (document: OnADocument): string => {
-  return `${document.collectionSlug}${SEPARATOR_NO_IDENTIFIER_CARRIES}${document.collectionId}`;
+  busyDocuments: DocumentAddress[];
 };
 
 /**
@@ -24,14 +16,15 @@ export function admitWork<Work extends OnADocument>(args: {
   work: readonly Work[];
   inFlight: readonly OnADocument[];
 }): Admission<Work> {
-  const busyAddresses = new Set(args.inFlight.map(addressOf));
+  const busyKeys = new Set(args.inFlight.map((item) => documentKeyText(item.document)));
   const admitted: Work[] = [];
-  const busy = new Set<string>();
+  const busy = new Map<string, DocumentAddress>();
 
   for (const item of args.work) {
-    if (busyAddresses.has(addressOf(item))) busy.add(item.collectionId);
+    const key = documentKeyText(item.document);
+    if (busyKeys.has(key)) busy.set(key, item.document);
     else admitted.push(item);
   }
 
-  return { admitted, busyDocumentIds: [...busy] };
+  return { admitted, busyDocuments: [...busy.values()] };
 }

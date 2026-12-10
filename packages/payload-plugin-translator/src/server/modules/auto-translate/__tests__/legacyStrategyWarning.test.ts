@@ -10,7 +10,9 @@ import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 const runner = { create: vi.fn() } as unknown as TaskRunnerFactory;
 const schemaMap = new Map() as CollectionSchemaMap;
 
-const collection = (custom: Record<string, unknown>) => [{ slug: "posts", custom }];
+const collection = (custom: Record<string, unknown>) => ({
+  collections: [{ slug: "posts", custom }],
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -41,5 +43,26 @@ describe("a collection still carrying the removed auto-translate option", () => 
     );
 
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("`strategy` was removed"));
+  });
+
+  it("is warned about on a global too, naming the global", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    configureAutoTranslate(
+      {
+        globals: [
+          {
+            slug: "header",
+            custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { targets: ["de"], strategy: "skip_existing" } },
+          },
+        ],
+      },
+      fingerprintsOf(schemaMap),
+      runner,
+      () => storeDouble()
+    );
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('global "header"'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("`strategy` was removed"));
   });
 });

@@ -1,13 +1,12 @@
 import type { CollectionSlug } from "payload";
 
+import type { StoredDocumentKey } from "../../../core/domain/document-address/index.js";
 import type { ID, RunHandle, TaskEvent } from "../task-runner/types.js";
 
 export type RunOutcome = Exclude<TaskEvent["state"], "queued">;
 
-export type RunIdentity = {
+type RunDetails = {
   handle: RunHandle;
-  collectionSlug: CollectionSlug;
-  collectionId: ID;
   sourceLng: string;
   targetLng: string;
   filters: string | null;
@@ -26,11 +25,17 @@ type RunProgress = {
   attempts: number | null;
 };
 
-export type RunRecord = RunIdentity & RunProgress;
+export type RunIdentity = RunDetails & { document: StoredDocumentKey };
+
+export type RunRecord = RunDetails &
+  RunProgress & {
+    collectionSlug: CollectionSlug;
+    collectionId: ID;
+  };
 
 export type RunRecordKey = Pick<RunRecord, "handle" | "targetLng">;
 
-export type RunDocument = Pick<RunRecord, "collectionSlug" | "collectionId">;
+export type RunDocument = StoredDocumentKey;
 
 export type RunStart = {
   startedAt: string;

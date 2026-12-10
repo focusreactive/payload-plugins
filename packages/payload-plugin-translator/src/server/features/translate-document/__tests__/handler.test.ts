@@ -60,8 +60,7 @@ describe("translateDocument", () => {
     overrides: Partial<TranslateDocumentInput> = {}
   ): TranslateDocumentInput => ({
     lists: DEFAULT_LIST_POLICY,
-    collection: "posts" as CollectionSlug,
-    collectionId: "doc-123",
+    document: { kind: "collection", collection: "posts", id: "doc-123" },
     sourceLng: "en",
     targetLng: TARGET_LNG,
     publishOnTranslation: false,
@@ -135,7 +134,9 @@ describe("translateDocument", () => {
 
   describe("schema validation", () => {
     it("refuses a collection the schema map does not know", async () => {
-      const input = createInput({ collection: "unknown" as CollectionSlug });
+      const input = createInput({
+        document: { kind: "collection", collection: "unknown", id: "doc-123" },
+      });
 
       await expect(translateDocument(deps, mockPayload, input, {})).rejects.toThrow(
         TranslatorConfigError
@@ -507,7 +508,11 @@ describe("translateDocument", () => {
       await translateDocument(
         provenanceDeps,
         mockPayload,
-        createInput({ collection: "posts" as CollectionSlug, sourceLng: "en", targetLng: "de" }),
+        createInput({
+          document: { kind: "collection", collection: "posts", id: "doc-123" },
+          sourceLng: "en",
+          targetLng: "de",
+        }),
         {}
       );
 
@@ -575,7 +580,11 @@ describe("translateDocument", () => {
       await translateDocument(
         depsWithProvenance(),
         mockPayload,
-        createInput({ collection: "posts" as CollectionSlug, sourceLng: "en", targetLng: "de" }),
+        createInput({
+          document: { kind: "collection", collection: "posts", id: "doc-123" },
+          sourceLng: "en",
+          targetLng: "de",
+        }),
         {}
       );
 

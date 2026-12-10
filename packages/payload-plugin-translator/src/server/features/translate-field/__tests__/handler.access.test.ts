@@ -86,7 +86,10 @@ describe("POST /field — it asks before it spends", () => {
     await handler.handle(request());
 
     expect(await askedAbout()).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "posts", id: "doc-123", user: ANNA })
+      expect.objectContaining({
+        document: { kind: "collection", collection: "posts", id: "doc-123" },
+        user: ANNA,
+      })
     );
   });
 

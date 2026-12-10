@@ -34,8 +34,9 @@ export class LifecycleNotifier {
     if (!callback) {
       this.logger.error({
         err: error,
-        collection: task.collection,
-        id: task.id,
+        ...(task.kind === "global"
+          ? { global: task.global }
+          : { collection: task.collection, id: task.id }),
         targetLng: task.targetLng,
         msg: "translator: translation failed",
       });

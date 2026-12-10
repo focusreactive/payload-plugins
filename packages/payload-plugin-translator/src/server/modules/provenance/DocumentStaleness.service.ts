@@ -1,5 +1,8 @@
-import type { CollectionSlug } from "payload";
-
+import {
+  type DocumentAddress,
+  logFieldsOf,
+  storedKeyOf,
+} from "../../../core/domain/document-address/index.js";
 import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
 import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
@@ -49,18 +52,17 @@ export class DocumentStaleness {
    * cannot be read no locale reports — {@link bestEffortIn} says when a failure escapes instead.
    */
   async getStaleness(
-    collection: CollectionSlug,
-    documentId: string,
+    document: DocumentAddress,
     original: LocaleCode,
     user: Record<string, unknown> | null = null
   ): Promise<LocaleStaleness[]> {
-    const records = await this.store.findByDocument(collection, documentId);
+    const records = await this.store.findByDocument(storedKeyOf(document));
     if (records.length === 0) return [];
 
     const originalNow = await this.bestEffort(
-      { collection, documentId, sourceLocale: original },
+      { ...logFieldsOf(document), sourceLocale: original },
       "translator: failed to compute staleness for document",
-      () => this.sourceAsItStands({ collection, documentId, sourceLocale: original, user })
+      () => this.sourceAsItStands({ document, sourceLocale: original, user })
     );
     if (originalNow == null) return [];
 
@@ -80,19 +82,16 @@ export class DocumentStaleness {
    * Unlike the reads, not best-effort: a store failure reaches the person who pressed keep.
    */
   async dismiss(
-    key: ProvenanceKey,
+    document: DocumentAddress,
+    targetLocale: string,
     original: LocaleCode,
     user: Record<string, unknown> | null = null
   ): Promise<"kept" | "source-unavailable"> {
+    const key: ProvenanceKey = { document: storedKeyOf(document), targetLocale };
     const record = await this.store.find(key);
     if (!record) return "kept";
 
-    const sourceNow = await this.sourceAsItStands({
-      collection: key.collectionSlug,
-      documentId: key.documentId,
-      sourceLocale: original,
-      user,
-    });
+    const sourceNow = await this.sourceAsItStands({ document, sourceLocale: original, user });
     if (sourceNow === null) return "source-unavailable";
 
     await this.store.rebaseSource(key, {
@@ -103,19 +102,17 @@ export class DocumentStaleness {
   }
 
   private async sourceAsItStands(where: {
-    collection: CollectionSlug;
-    documentId: string;
+    document: DocumentAddress;
     sourceLocale: string;
     user: Record<string, unknown> | null;
   }): Promise<FieldFingerprints | null> {
     const sourceData = await this.readSource({
-      collection: where.collection,
-      id: where.documentId,
+      document: where.document,
       locale: where.sourceLocale,
       user: where.user,
     });
     if (!sourceData) return null;
 
-    return this.fingerprintOf(where.collection, sourceData);
+    return this.fingerprintOf(where.document, sourceData);
   }
 }

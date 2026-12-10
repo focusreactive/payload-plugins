@@ -22,12 +22,12 @@ const buildConfig = (locales: string[] | false, targets: string[]) => {
   } as unknown as Config;
 
   const autoTranslate = configureAutoTranslate(
-    [collection],
+    { collections: [collection] },
     fingerprintsOf(new Map() as CollectionSchemaMap),
     (() => ({})) as unknown as TaskRunnerFactory,
     () => storeDouble()
   );
-  autoTranslate.configure(new Set(["posts"]))(config);
+  autoTranslate.configure({ collections: new Set(["posts"]), globals: new Set<string>() })(config);
 
   const written = (config.collections?.[0] as { custom?: Record<string, { targets: string[] }> })
     ?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY];
@@ -75,5 +75,86 @@ describe("auto-translate rejects locales the project does not have, while the co
 
     expect(warn.mock.calls.flat().join(" ")).toContain("localization is disabled");
     warn.mockRestore();
+  });
+});
+
+type Entry = { slug: string; custom?: Record<string, { targets: string[] }> };
+type Written = { collections: Entry[]; globals: Entry[] };
+
+const ruled = (slug: string, targets: string[]): Entry => {
+  return { slug, custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { targets } } };
+};
+
+const buildBoth = (
+  source: { collections?: Entry[]; globals?: Entry[] },
+  managed: { collections?: string[]; globals?: string[] } = {}
+): Written => {
+  const collections = source.collections ?? [];
+  const globals = source.globals ?? [];
+  const config = {
+    collections: collections.map((one) => ({ ...one })),
+    globals: globals.map((one) => ({ ...one })),
+    localization: { locales: ["en", "de", "fr"], defaultLocale: "en" },
+  } as unknown as Config;
+
+  configureAutoTranslate(
+    { collections, globals },
+    fingerprintsOf(new Map() as CollectionSchemaMap),
+    (() => ({})) as unknown as TaskRunnerFactory,
+    () => storeDouble()
+  ).configure({
+    collections: new Set(managed.collections ?? collections.map(({ slug }) => slug)),
+    globals: new Set(managed.globals ?? globals.map(({ slug }) => slug)),
+  })(config);
+
+  return config as unknown as Written;
+};
+
+const targetsOf = (entry: Entry | undefined) => entry?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY]?.targets;
+
+describe("auto-translate on a global", () => {
+  it("keeps a collection and a global of one slug apart, each with its own rule", () => {
+    const written = buildBoth({
+      collections: [ruled("header", ["de"])],
+      globals: [ruled("header", ["fr"])],
+    });
+
+    expect(targetsOf(written.collections[0])).toEqual(["de"]);
+    expect(targetsOf(written.globals[0])).toEqual(["fr"]);
+  });
+
+  it("stamps a global the plugin lists and leaves one it does not manage alone", () => {
+    const written = buildBoth(
+      { globals: [ruled("header", ["de"]), ruled("footer", ["de"])] },
+      { globals: ["header"] }
+    );
+
+    expect(targetsOf(written.globals[0])).toEqual(["de"]);
+    expect(written.globals[1].custom?.[AUTO_TRANSLATE_CUSTOM_KEY]).toEqual({ targets: ["de"] });
+    expect((written.globals[1] as { hooks?: unknown }).hooks).toBeUndefined();
+  });
+
+  it("drops a target the project does not declare, with a warning that names the global", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const written = buildBoth({ globals: [ruled("header", ["de", "xx"])] });
+
+    expect(targetsOf(written.globals[0])).toEqual(["de"]);
+    expect(warn.mock.calls.flat().join(" ")).toContain('global "header"');
+    warn.mockRestore();
+  });
+
+  it("refuses a global left with no target, saying global", () => {
+    const refusal = () => buildBoth({ globals: [ruled("header", ["xx"])] });
+
+    expect(refusal).toThrow(TranslatorConfigError);
+    expect(refusal).toThrow(/global "header"/u);
+    expect(refusal).toThrow(/from the global\./u);
+  });
+
+  it("keeps the collection sentence a collection sentence", () => {
+    const refusal = () => buildBoth({ collections: [ruled("posts", ["xx"])] });
+
+    expect(refusal).toThrow(/from the collection\./u);
   });
 });

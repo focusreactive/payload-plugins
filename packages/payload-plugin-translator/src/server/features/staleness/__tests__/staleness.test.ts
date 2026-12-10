@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Field, Payload, PayloadRequest } from "payload";
@@ -21,7 +22,7 @@ const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const sourceDoc = { id: "1", title: "Hello" };
 const schemaMap = new Map([[COLLECTION, schema]]) as CollectionSchemaMap;
 const hashesOf = fingerprintsOf(schemaMap);
-const recordedFields = hashesOf(COLLECTION, sourceDoc);
+const recordedFields = hashesOf({ kind: "collection", collection: COLLECTION, id: "1" }, sourceDoc);
 const recordedFingerprint = recordedFields;
 
 function makeRecord(overrides: Partial<ProvenanceReceipt> = {}): ProvenanceReceipt {
@@ -53,7 +54,7 @@ beforeEach(() => {
 
 function makeConfig(store: ProvenanceStore): StalenessConfig {
   return {
-    availableCollections: new Set(["posts"]) as StalenessConfig["availableCollections"],
+    managed: { collections: new Set(["posts"]), globals: new Set<string>() },
     stalenessFactory: (p) =>
       new DocumentStaleness(store, {}, documentStalenessIo(p, fingerprintsOf(schemaMap))),
   };
@@ -119,12 +120,12 @@ describe("GetDocumentStalenessHandler", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
-  it("fetches the current original once for multiple target locales", async () => {
+  it("fetches the current original once for the read check and once for all target locales", async () => {
     const store = makeStore({
       findByDocument: vi.fn().mockResolvedValue([makeRecord(), makeRecord({ targetLocale: "fr" })]),
     });
     await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    expect(payload.findByID).toHaveBeenCalledTimes(1);
+    expect(payload.findByID).toHaveBeenCalledTimes(2);
   });
 
   it("current original: judges a receipt from a former original against it, naming the receipt's locale", async () => {
@@ -142,7 +143,7 @@ describe("GetDocumentStalenessHandler", () => {
       expect.objectContaining({ target_lng: "de", source_lng: "en", is_stale: false }),
       expect.objectContaining({ target_lng: "it", source_lng: "fr", is_stale: false }),
     ]);
-    expect(payload.findByID).toHaveBeenCalledOnce();
+    expect(payload.findByID).toHaveBeenCalledTimes(2);
   });
 
   it("no longer configured: reports a receipt naming a removed locale without reading it", async () => {
@@ -187,7 +188,10 @@ describe("DismissStalenessHandler", () => {
   it("dismiss re-bases the receipt on the current original as it stands", async () => {
     const rebaseSource = vi.fn().mockResolvedValue(undefined);
     const drifted = makeRecord({
-      sourceFingerprint: hashesOf(COLLECTION, { title: "Gone" }),
+      sourceFingerprint: hashesOf(
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        { title: "Gone" }
+      ),
     });
     const store = makeStore({
       find: vi.fn().mockResolvedValue(drifted),
@@ -196,7 +200,10 @@ describe("DismissStalenessHandler", () => {
     const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
     expect(res.status).toBe(200);
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
       { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });
@@ -212,7 +219,10 @@ describe("DismissStalenessHandler", () => {
     expect(payload.findByID).toHaveBeenCalledOnce();
     expect(payload.findByID).toHaveBeenCalledWith(expect.objectContaining({ locale: "en" }));
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
       { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });
@@ -227,7 +237,10 @@ describe("DismissStalenessHandler", () => {
     expect(res.status).toBe(200);
     expect(payload.findByID).not.toHaveBeenCalledWith(expect.objectContaining({ locale: "xx" }));
     expect(rebaseSource).toHaveBeenCalledWith(
-      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
+        targetLocale: "de",
+      },
       { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });
@@ -268,5 +281,18 @@ describe("DismissStalenessHandler", () => {
       dismissReq({ ...body, collection_slug: "other" })
     );
     expect(res.status).toBe(400);
+  });
+});
+
+describe("the read of the document the staleness answer rests on", () => {
+  it("answers an empty list and a log line when that read throws, never 500", async () => {
+    (payload.findByID as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("db down"));
+    const handler = new GetDocumentStalenessHandler(makeConfig(makeStore()));
+
+    const response = await handler.handle(readReq());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { locales: [] } });
+    expect(logger.error).toHaveBeenCalled();
   });
 });

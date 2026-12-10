@@ -1,4 +1,6 @@
-import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
+import type { CollectionAfterDeleteHook } from "payload";
+
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 
 /**
  * The slice of a Payload collection provenance's config-time wiring reads and mutates. A real
@@ -30,8 +32,7 @@ export type ProvenanceLogger = {
  * `null` means not available to this caller, and deliberately does not distinguish refused from absent.
  */
 export type SourceDocumentReader = (query: {
-  collection: CollectionSlug;
-  id: string;
+  document: DocumentAddress;
   locale: string;
   user: Record<string, unknown> | null;
 }) => Promise<Record<string, unknown> | null>;

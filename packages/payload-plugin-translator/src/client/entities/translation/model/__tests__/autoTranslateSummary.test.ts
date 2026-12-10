@@ -12,16 +12,11 @@ const withConfig = (config: AutoTranslateConfig) => ({
 describe("resolveAutoTranslateSummary", () => {
   it("returns null for a collection that is not opted in", () => {
     expect(resolveAutoTranslateSummary({ custom: {} }, "en")).toBeNull();
-    expect(resolveAutoTranslateSummary(undefined, "en")).toBeNull();
   });
 
   it("resolves the source from the default locale and excludes it from the targets", () => {
     const result = resolveAutoTranslateSummary(withConfig({ targets: ["en", "de", "fr"] }), "en");
     expect(result).toEqual({ source: "en", targets: ["de", "fr"] });
-  });
-
-  it("returns null when no source locale is resolvable", () => {
-    expect(resolveAutoTranslateSummary(withConfig({ targets: ["de"] }), undefined)).toBeNull();
   });
 
   it("returns null when the only target is the source (nothing left to show)", () => {

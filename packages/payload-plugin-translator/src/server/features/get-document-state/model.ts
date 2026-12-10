@@ -1,19 +1,13 @@
-import { z } from "zod";
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
-import { DocumentIdSchema } from "../../shared/index.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { ProvenanceAccess } from "../../modules/plugin-config/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 
-export const GetDocumentStateInputSchema = z.object({
-  collection_id: DocumentIdSchema,
-  collection_slug: z.string().nonempty(),
-});
-
 export type GetDocumentStateConfig = {
-  availableCollections: Set<CollectionSlug>;
+  managed: ManagedDocuments;
   schemaMap: CollectionSchemaMap;
   fingerprintOf: SourceFingerprinter;
   holdsText: TranslatableTextPresence;

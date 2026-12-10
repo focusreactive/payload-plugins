@@ -25,7 +25,14 @@ describe("hasSourceContentChanged", () => {
       after: fingerprints({ title: "bbbb" }),
     });
 
-    expect(hasSourceContentChanged(before, after, COLLECTION, measure)).toBe(true);
+    expect(
+      hasSourceContentChanged(
+        before,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(true);
   });
 
   it("false when every field hashes the same", () => {
@@ -34,7 +41,14 @@ describe("hasSourceContentChanged", () => {
       after: fingerprints({ title: "aaaa", body: "bbbb" }),
     });
 
-    expect(hasSourceContentChanged(before, after, COLLECTION, measure)).toBe(false);
+    expect(
+      hasSourceContentChanged(
+        before,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(false);
   });
 
   it("false when the same fields arrive in a different order", () => {
@@ -44,7 +58,12 @@ describe("hasSourceContentChanged", () => {
     });
 
     expect(
-      hasSourceContentChanged(before, after, COLLECTION, measure),
+      hasSourceContentChanged(
+        before,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      ),
       "reordering rows moves the traversal, not the content"
     ).toBe(false);
   });
@@ -55,7 +74,14 @@ describe("hasSourceContentChanged", () => {
       after: fingerprints({ title: "aaaa", body: "bbbb" }),
     });
 
-    expect(hasSourceContentChanged(before, after, COLLECTION, measure)).toBe(true);
+    expect(
+      hasSourceContentChanged(
+        before,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(true);
   });
 
   it("true when a field went away", () => {
@@ -64,19 +90,47 @@ describe("hasSourceContentChanged", () => {
       after: fingerprints({ title: "aaaa" }),
     });
 
-    expect(hasSourceContentChanged(before, after, COLLECTION, measure)).toBe(true);
+    expect(
+      hasSourceContentChanged(
+        before,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(true);
   });
 
   it("true on create, there being nothing to compare against", () => {
     const measure = measuring({ after: fingerprints({ title: "aaaa" }) });
 
-    expect(hasSourceContentChanged(undefined, after, COLLECTION, measure)).toBe(true);
-    expect(hasSourceContentChanged(null, after, COLLECTION, measure)).toBe(true);
+    expect(
+      hasSourceContentChanged(
+        undefined,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(true);
+    expect(
+      hasSourceContentChanged(
+        null,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(true);
   });
 
   it("true when this collection cannot be measured, leaving the decision to the caller", () => {
     const measure = measuring({ before: null, after: null });
 
-    expect(hasSourceContentChanged(before, after, COLLECTION, measure)).toBe(true);
+    expect(
+      hasSourceContentChanged(
+        before,
+        after,
+        { kind: "collection", collection: COLLECTION, id: "1" },
+        measure
+      )
+    ).toBe(true);
   });
 });

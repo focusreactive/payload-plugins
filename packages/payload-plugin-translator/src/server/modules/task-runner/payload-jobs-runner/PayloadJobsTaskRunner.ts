@@ -1,5 +1,6 @@
 import type { Payload, Where } from "payload";
 
+import type { DocumentAddress } from "../../../../core/domain/document-address/index.js";
 import type { TaskRunner } from "../TaskRunner.interface.js";
 import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
 import type { EnqueueAssignment, RunResult } from "../types.js";
@@ -25,8 +26,7 @@ type QueueWorkflow = (args: {
  * job row, which carries a pointer.
  */
 type RunGroup = {
-  collectionSlug: string;
-  collectionId: string;
+  document: DocumentAddress;
   sourceLng: string;
   publishOnTranslation: boolean;
   requesterId: string | number | null;
@@ -36,8 +36,7 @@ type RunGroup = {
 function runGroupOf(work: AuthorisedWork): RunGroup {
   const { publishOnTranslation, requester } = askOf(work);
   return {
-    collectionSlug: work.collectionSlug,
-    collectionId: String(work.collectionId),
+    document: work.document,
     sourceLng: work.sourceLng,
     publishOnTranslation,
     requesterId: requester?.userId ?? null,

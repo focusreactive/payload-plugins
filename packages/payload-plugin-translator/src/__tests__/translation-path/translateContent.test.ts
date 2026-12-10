@@ -66,7 +66,7 @@ describe("what the provider is told about the request", () => {
     const { provider, seen } = recordingProvider();
 
     await translateAll({
-      document: { collection: "machines", id: "7" },
+      document: { kind: "collection", collection: "machines", id: "7" },
       schema,
       sourceData: { title: "Home" },
       sourceLng: "en",
@@ -74,13 +74,15 @@ describe("what the provider is told about the request", () => {
       translationProvider: provider,
     });
 
-    expect(seen[0]).toMatchObject({ document: { collection: "machines", id: "7" } });
+    expect(seen[0]).toMatchObject({
+      document: { kind: "collection", collection: "machines", id: "7" },
+    });
   });
 });
 
 const runResult = async (schema: Field[], sourceData: Record<string, unknown>) =>
   await translateAll({
-    document: { collection: "docs", id: "1" },
+    document: { kind: "collection", collection: "docs", id: "1" },
     schema,
     sourceData,
     sourceLng: "en",
@@ -191,7 +193,7 @@ describe("translateContent", () => {
   it("sends nothing when the selection is empty, whatever the target holds", async () => {
     const result = await translateContent({
       lists: DEFAULT_LIST_POLICY,
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema: [{ name: "title", type: "text", localized: true }],
       sourceData: { title: "hello" },
       targetData: { title: "bereits übersetzt" },
@@ -208,7 +210,7 @@ describe("translateContent", () => {
   it("translates a named leaf over a target that already holds text", async () => {
     const result = await translateContent({
       lists: DEFAULT_LIST_POLICY,
-      document: { collection: "docs", id: "1" },
+      document: { kind: "collection", collection: "docs", id: "1" },
       schema: [{ name: "title", type: "text", localized: true }],
       sourceData: { title: "hello" },
       targetData: { title: "bereits übersetzt" },
@@ -264,7 +266,7 @@ describe("translateContent", () => {
       };
 
       const result = await translateAll({
-        document: { collection: "docs", id: "1" },
+        document: { kind: "collection", collection: "docs", id: "1" },
         schema: richSchema,
         sourceData,
         sourceLng: "en",
@@ -279,11 +281,16 @@ describe("translateContent", () => {
     it("leaves the source fingerprint identical either side of a translation", async () => {
       const sourceData = { body: richTextValue(["Hello ", "world"]) };
       const fingerprintOf = fingerprintsOf({ get: () => richSchema });
-      const before = fingerprintOf("posts", sourceData);
+      const before = fingerprintOf(
+        { kind: "collection", collection: "posts", id: "1" },
+        sourceData
+      );
 
       await run(richSchema, sourceData);
 
-      expect(fingerprintOf("posts", sourceData)).toEqual(before);
+      expect(
+        fingerprintOf({ kind: "collection", collection: "posts", id: "1" }, sourceData)
+      ).toEqual(before);
     });
 
     it("shares no object with the translated result", async () => {

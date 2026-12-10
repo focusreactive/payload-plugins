@@ -28,7 +28,11 @@ export const CHOICES = [
   { code: "es", label: "Español" },
 ];
 export const LABELS = { singular: "Page", plural: "Pages" };
-export const DOCUMENTS = ["1", "2", "3"].map((id) => ({ collection: "pages", id }));
+export const DOCUMENTS = ["1", "2", "3"].map((id) => ({
+  kind: "collection" as const,
+  collection: "pages",
+  id,
+}));
 export const TITLES: Readonly<Record<string, string>> = {
   "1": "Summer festival",
   "2": "Pricing",
@@ -99,6 +103,7 @@ export function renderBulkWorld(world: BulkWorld, panel: ReactElement) {
         abilities,
         rights: { translate: true, manageJobs: true },
         collections: { pages: { autoTranslate: null } },
+        globals: {},
       }}
     >
       <TranslationRepositoryProvider repository={repository}>

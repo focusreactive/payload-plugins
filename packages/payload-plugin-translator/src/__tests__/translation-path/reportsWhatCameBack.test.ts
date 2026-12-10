@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../core/domain/document-address/index.js";
 import { describe, expect, it, vi } from "vitest";
 
 import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
@@ -81,7 +82,7 @@ const allExcept = (dropped: string): Answers =>
 const run = async (args: { schema: Field[]; source: Record<string, unknown>; answer: Answers }) =>
   new TranslationPipeline({ translationProvider: provider(args.answer) }).execute({
     lists: DEFAULT_LIST_POLICY,
-    document: { collection: "posts", id: "1" },
+    document: { kind: "collection", collection: "posts", id: "1" },
     schema: args.schema,
     sourceData: args.source,
     targetData: {},
@@ -250,7 +251,11 @@ describe("what the run reports is what the receipt claims", () => {
     );
 
     await recorder.record(
-      { collectionSlug: "posts", documentId: "1", targetLocale: "de", sourceLocale: "en" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "1" }),
+        targetLocale: "de",
+        sourceLocale: "en",
+      },
       hashed({ title: "aaaa", summary: "bbbb" }),
       leavesOf(result)
     );
@@ -290,7 +295,11 @@ describe("what the run reports is what the receipt claims", () => {
     );
 
     await recorder.record(
-      { collectionSlug: "posts", documentId: "1", targetLocale: "de", sourceLocale: "en" },
+      {
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "1" }),
+        targetLocale: "de",
+        sourceLocale: "en",
+      },
       hashed({ title: "aaaa", summary: "bbbb" }),
       leavesOf(result)
     );

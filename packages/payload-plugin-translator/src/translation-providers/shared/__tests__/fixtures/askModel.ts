@@ -15,7 +15,7 @@ export function recordingAsk(reply: string) {
   return { askModel, seen };
 }
 
-export const DEFAULT_DOCUMENT = { collection: "docs", id: "1" };
+export const DEFAULT_DOCUMENT = { kind: "collection", collection: "docs", id: "1" } as const;
 
 export function aRequest(over: Partial<TranslationRequest> = {}): TranslationRequest {
   return {

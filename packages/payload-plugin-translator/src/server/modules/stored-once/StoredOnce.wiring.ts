@@ -12,6 +12,9 @@ import type { LeafFieldLike, TabLike } from "../../../core/kernel/field-traversa
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import { chainBefore } from "../../shared/payload/contribute.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
+import { schemaKeyOf } from "../../shared/payload/schemaKeyOf.js";
 import type { SanitizedPayload } from "./StoredOnce.shapes.js";
 
 type StoredAs = "per-locale" | "once";
@@ -70,14 +73,18 @@ const warningOf = (paths: readonly string[]): string => {
   );
 };
 
-function correctStoredOnce(copy: CollectionSchemaMap, payload: SanitizedPayload): void {
+function correctStoredOnce(
+  copy: CollectionSchemaMap,
+  managed: ManagedDocuments,
+  payload: SanitizedPayload
+): void {
   try {
     const blocksOf = referencedBlocks(payload.config.blocks ?? []);
-    const corrections = payload.config.collections.flatMap((collection) => {
-      const projected = copy.get(collection.slug);
+    const corrections = managedDocumentsOf(payload.config, managed).flatMap((entry) => {
+      const projected = copy.get(schemaKeyOf(entry));
       if (!projected) return [];
-      const stored = storedPerLocale(collection.fields, blocksOf);
-      return disagreements(collection.slug, projected, stored);
+      const stored = storedPerLocale(entry.config.fields, blocksOf);
+      return disagreements(entry.slug, projected, stored);
     });
     for (const correction of corrections) {
       delete correction.declared.localized;
@@ -101,10 +108,13 @@ function correctStoredOnce(copy: CollectionSchemaMap, payload: SanitizedPayload)
  * (payload 3.90 `fields/config/sanitize.js`).
  * Runs before the host's `onInit`, so the host's boot code reads the corrected copy.
  */
-export const configureStoredOnce = (schemaMap: CollectionSchemaMap): ConfigModifier => {
+export const configureStoredOnce = (
+  schemaMap: CollectionSchemaMap,
+  managed: ManagedDocuments
+): ConfigModifier => {
   return (config) => {
     config.onInit = chainBefore(config.onInit, (payload) => {
-      correctStoredOnce(schemaMap, payload);
+      correctStoredOnce(schemaMap, managed, payload);
     });
     return config;
   };

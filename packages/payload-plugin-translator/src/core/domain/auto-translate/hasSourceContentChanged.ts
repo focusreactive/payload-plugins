@@ -1,3 +1,4 @@
+import type { DocumentAddress } from "../document-address/index.js";
 import type { FieldFingerprints } from "../content-projection/computeFieldFingerprints.js";
 import type { SourceFingerprinter } from "../content-projection/sourceFingerprinter.js";
 
@@ -16,13 +17,13 @@ function sameFingerprints(before: FieldFingerprints, after: FieldFingerprints): 
 export function hasSourceContentChanged(
   previousDoc: Record<string, unknown> | null | undefined,
   nextDoc: Record<string, unknown>,
-  collection: string,
+  document: DocumentAddress,
   fingerprintOf: SourceFingerprinter
 ): boolean {
   if (!previousDoc) return true;
 
-  const before = fingerprintOf(collection, previousDoc);
-  const after = fingerprintOf(collection, nextDoc);
+  const before = fingerprintOf(document, previousDoc);
+  const after = fingerprintOf(document, nextDoc);
   if (before === null || after === null) return true;
 
   return !sameFingerprints(before, after);

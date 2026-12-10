@@ -40,7 +40,7 @@ const CHOICES: readonly LocaleChoice[] = [
   { code: "es", label: "Español" },
   { code: "nl", label: "Nederlands" },
 ];
-export const DOCUMENT = { collection: "pages", id: "1" };
+export const DOCUMENT = { kind: "collection", collection: "pages", id: "1" } as const;
 export const EVERY_ABILITY: Abilities = {
   translate: true,
   cancel: true,
@@ -130,11 +130,15 @@ export function show({
           abilities,
           rights: { translate: true, manageJobs: true },
           collections: { pages: { autoTranslate } },
+          globals: {},
         }}
       >
         <TranslationRepositoryProvider repository={repository}>
           <QueryClientProvider client={client}>
-            <TranslateDocument collection={DOCUMENT.collection} id={id} locales={choices} />
+            <TranslateDocument
+              document={{ kind: "collection", collection: DOCUMENT.collection, id }}
+              locales={choices}
+            />
           </QueryClientProvider>
         </TranslationRepositoryProvider>
       </TranslateKitConfigProvider>

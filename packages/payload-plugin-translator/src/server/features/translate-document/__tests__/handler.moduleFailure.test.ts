@@ -19,8 +19,7 @@ const INSIDE_THE_EDITORS_SAVE = { transactionID: "tx-42" };
 
 const input = (): TranslateDocumentInput => ({
   lists: DEFAULT_LIST_POLICY,
-  collection: "posts" as CollectionSlug,
-  collectionId: "doc-123",
+  document: { kind: "collection", collection: "posts", id: "doc-123" },
   sourceLng: "en",
   targetLng: "de",
   publishOnTranslation: false,

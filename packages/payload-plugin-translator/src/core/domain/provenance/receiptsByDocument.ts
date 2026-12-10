@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../document-address/index.js";
 import type { ProvenanceReceipt, ProvenanceStore } from "./ProvenanceStore.interface.js";
 
 export type ReceiptsByDocument = ReadonlyMap<string, ProvenanceReceipt[]>;
@@ -24,7 +25,12 @@ export async function receiptsByDocument(
   }
 
   const perDocument = await Promise.all(
-    documentIds.map(async (id) => await store.findByDocument(collectionSlug, id))
+    documentIds.map(
+      async (id) =>
+        await store.findByDocument(
+          storedKeyOf({ kind: "collection", collection: collectionSlug, id })
+        )
+    )
   );
   return grouped(perDocument.flat());
 }

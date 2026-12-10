@@ -6,7 +6,7 @@ import { plural } from "../../../shared/lib/text/plural.js";
 import { barNotes } from "../model/barNotes.js";
 import type { CollectionWords } from "../model/CollectionWords.types.js";
 import { notQueuedLine } from "../model/queuedDocuments.js";
-import { translateReason } from "../model/translateReason.js";
+import { translateGate } from "../model/translateGate.js";
 import type { CollectionRunBarProps } from "./CollectionRunBar.types.js";
 import type { useCollectionBatch } from "./useCollectionBatch.js";
 import type { usePanelSelection } from "./usePanelSelection.js";
@@ -36,25 +36,32 @@ export function useCollectionRunBar({
     leave: selection.writes.remove,
     onAllQueued: onDone,
   });
+  const gate = translateGate({
+    targets,
+    documents: batch.queue,
+    list: selection.read.state,
+    limit: maxDocumentsPerRequest,
+    adding,
+    reading: selection.read.pending,
+    unreadable: selection.read.failedIdCount,
+  });
+  const sendFor = (rebuild: boolean) => {
+    return () => {
+      if (gate.state === "open") queue.send(choice.bodyFor(gate, rebuild));
+    };
+  };
   return {
     notice: notQueuedLine(queue.notQueued, words.counted),
     bar: {
       line: `${words.counted(batch.queue.length)} · ${plural(targets.length, "locale", "locales")}`,
       notes: barNotes(abilities.staleness, batch.skipped.length),
       pairs: batch.queue.length * targets.length,
-      reason: translateReason({
-        locales: targets.length,
-        documents: batch.queue.length,
-        limit: maxDocumentsPerRequest,
-        adding,
-        reading: selection.read.pending,
-        unreadable: selection.read.failedIdCount,
-      }),
+      reason: gate.state === "blocked" ? gate.reason : null,
       pending: queue.pending,
       error: queue.error,
       rebuild: batchRebuildWords(words.counted(batch.queue.length), original),
-      onTranslate: () => queue.send(choice.body),
-      onRebuild: () => queue.send(choice.rebuildBody),
+      onTranslate: sendFor(false),
+      onRebuild: sendFor(true),
     },
   };
 }

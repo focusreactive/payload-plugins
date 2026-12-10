@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type Payload, type PayloadRequest, type CollectionSlug } from "payload";
 
@@ -15,7 +16,10 @@ vi.mock("../../../shared/access/refusedTargets.js", () => ({
 const { RunTranslationHandler } = await import("../handler.js");
 
 const AVAILABLE = {
-  availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  managed: {
+    collections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+    globals: new Set<string>(),
+  },
   mayManageJobs: async () => true,
 };
 
@@ -27,7 +31,11 @@ describe("RunTranslationHandler", () => {
 
   const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
     ({
-      payload: {} as Payload,
+      payload: {
+        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        collections: {},
+        findByID: async () => ({ id: "d1" }),
+      } as unknown as Payload,
       routeParams: params,
     }) as unknown as PayloadRequest;
 
@@ -136,15 +144,18 @@ describe("RunTranslationHandler", () => {
 
       await handler.handle(req);
 
-      expect(runs.findByDocument).toHaveBeenCalledWith({
-        collectionSlug: "posts",
-        collectionId: "42",
-      });
+      expect(runs.findByDocument).toHaveBeenCalledWith(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "42" })
+      );
       expect(mockTaskRunner.run).toHaveBeenCalledWith("task-456");
     });
 
     it("creates task runner with request payload", async () => {
-      const mockPayload = { collections: {} } as Payload;
+      const mockPayload = {
+        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        collections: {},
+        findByID: async () => ({ id: "d1" }),
+      } as unknown as Payload;
       const req = createMockRequest({ collection_slug: "posts", collection_id: "42" });
       (req as any).payload = mockPayload;
 

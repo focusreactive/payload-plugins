@@ -114,6 +114,7 @@ function Tree({ client, selectionStore, userId, documents, enabled = true }: Tre
         rights: { translate: true, manageJobs: true },
         abilities: ABILITIES,
         collections: {},
+        globals: {},
       }}
     >
       <QueryClientProvider client={client}>

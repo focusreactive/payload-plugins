@@ -65,7 +65,10 @@ describe("EnqueueTranslationHandler", () => {
     };
 
     config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
+      managed: {
+        collections: new Set(["posts", "pages"] as CollectionSlug[]),
+        globals: new Set<string>(),
+      },
       maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,
@@ -144,8 +147,7 @@ describe("EnqueueTranslationHandler", () => {
 
       expect(enqueuedTasks()).toEqual([
         {
-          collectionSlug: "posts",
-          collectionId: "doc-123",
+          document: { kind: "collection", collection: "posts", id: "doc-123" },
           sourceLng: "en",
           targetLng: "fr",
           filters: [],
@@ -189,7 +191,7 @@ describe("EnqueueTranslationHandler", () => {
       expect((await response.json()).data.queued).toBe(4);
       const tasks = enqueuedTasks();
       expect(tasks).toHaveLength(4);
-      expect(tasks.map((t: any) => `${t.collectionId}:${t.targetLng}`)).toEqual([
+      expect(tasks.map((t: any) => `${t.document.id}:${t.targetLng}`)).toEqual([
         "doc-1:de",
         "doc-1:fr",
         "doc-2:de",
@@ -260,8 +262,7 @@ describe("EnqueueTranslationHandler", () => {
 
       expect(enqueuedTasks()).toEqual([
         {
-          collectionSlug: "posts",
-          collectionId: "doc-1",
+          document: { kind: "collection", collection: "posts", id: "doc-1" },
           sourceLng: "en",
           targetLng: "de",
           filters: [],
@@ -432,7 +433,7 @@ describe("EnqueueTranslationHandler", () => {
     ) =>
       new EnqueueTranslationHandler(
         {
-          availableCollections: config.availableCollections,
+          managed: config.managed,
           maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => true,
           holdsText: () => true,
@@ -467,7 +468,7 @@ describe("EnqueueTranslationHandler", () => {
     it("takes a collection with nothing translatable, where no field could hold anything", async () => {
       const response = await new EnqueueTranslationHandler(
         {
-          availableCollections: config.availableCollections,
+          managed: config.managed,
           maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => false,
           holdsText: () => false,

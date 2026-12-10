@@ -79,7 +79,7 @@ export function CollectionPanel(props: CollectionPanelProps) {
         />
         <UnmatchedAnswersSection
           name={`${headingId}-unmatched`}
-          summary={choice.unmatched}
+          unmatched={choice.unmatched}
           checking={selection.asksCounts && selection.read.pending}
           answer={choice.answer}
           original={original}

@@ -6,7 +6,7 @@ import type { StubAccess } from "./stub-world/http/createStubRoutes.js";
 import { StubWorld } from "./stub-world/model/index.js";
 import { SCENARIOS } from "./stub-world/scenarios/index.js";
 import type { ApiBase } from "../../../shared/api/createRequest.js";
-import type { DocumentAddress } from "../model/TranslationRepository.js";
+import type { DocumentAddress } from "../model/DocumentAddress.types.js";
 import type { ContractLocales } from "./TranslationRepository.contract.js";
 
 const API_ROUTE = "/api";
@@ -19,14 +19,23 @@ export type InProcessServer = {
 
 export type InProcessFetch = { fetch: typeof globalThis.fetch; baseURL: ApiBase };
 
-const keyOf = ({ collection, id }: DocumentAddress): string => `${collection}:${id}`;
+const keyOf = ({ collection, id }: { collection: string; id: string }): string =>
+  `${collection}:${id}`;
+
+const collectionsOf = (documents: readonly DocumentAddress[]) => {
+  return documents.flatMap((document) => (document.kind === "collection" ? [document] : []));
+};
 
 const SCENARIO = SCENARIOS.empty;
 
-function stubRoutes(collections: readonly string[], access: StubAccess): Endpoint[] {
+function stubRoutes(
+  managed: { collections: readonly string[]; globals: readonly string[] },
+  access: StubAccess
+): Endpoint[] {
   return createStubRoutes({
     world: new StubWorld(SCENARIO),
-    managed: new Set(collections),
+    managed: new Set(managed.collections),
+    managedGlobals: new Set(managed.globals),
     access,
     basePath: resolveSettings({}).basePath,
     latencyMs: SCENARIO.latencyMs,
@@ -50,8 +59,16 @@ function match(pattern: string, path: string): Record<string, string> | null {
 const textOf = (body: RequestInit["body"]): string => (typeof body === "string" ? body : "");
 
 export function inProcessFetch({ documents, locales, access }: InProcessServer): InProcessFetch {
-  const held = new Set(documents.map(keyOf));
-  const routes = stubRoutes([...new Set(documents.map(({ collection }) => collection))], access);
+  const held = new Set(collectionsOf(documents).map(keyOf));
+  const routes = stubRoutes(
+    {
+      collections: [...new Set(collectionsOf(documents).map(({ collection }) => collection))],
+      globals: documents.flatMap((document) =>
+        document.kind === "global" ? [document.global] : []
+      ),
+    },
+    access
+  );
   const payload = {
     collections: {},
     config: {

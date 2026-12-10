@@ -1,3 +1,5 @@
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+
 /**
  * Descriptor passed to the lifecycle callbacks — a stable, framework-neutral view of one translation
  * task. Mirrors the fields the runner already threads through; `publishOnTranslation` is intentionally
@@ -5,10 +7,10 @@
  * ID-agnostic and normalizes every document id to a string at ingress.
  *
  * @since 0.7.0
+ * @since 2.0.0 the document's address is spread into it: narrow on `kind` before reading
+ * `collection` and `id`.
  */
-export type TranslationTask = {
-  collection: string;
-  id: string;
+export type TranslationTask = DocumentAddress & {
   sourceLng: string;
   targetLng: string;
   /**

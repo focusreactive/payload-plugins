@@ -1,5 +1,4 @@
-import type { CollectionSlug } from "payload";
-
+import { type DocumentAddress, storedKeyOf } from "../../../core/domain/document-address/index.js";
 import type {
   FieldFingerprints,
   SourceHash,
@@ -59,15 +58,15 @@ export class ProvenanceRecorder {
    * A hashing failure is logged and returned as the same `null` as an untranslated collection.
    */
   captureFingerprint(
-    collection: CollectionSlug,
+    document: DocumentAddress,
     sourceData: Record<string, unknown>
   ): FieldFingerprints | null {
     try {
-      return this.fingerprintOf(collection, sourceData);
+      return this.fingerprintOf(document, sourceData);
     } catch (error) {
       this.logger.error({
         err: error,
-        collection,
+        collection: storedKeyOf(document).slug,
         msg: "translator: failed to fingerprint source for provenance",
       });
       return null;
@@ -87,8 +86,8 @@ export class ProvenanceRecorder {
   ): Promise<void> {
     await this.bestEffort(
       {
-        collection: key.collectionSlug,
-        documentId: key.documentId,
+        collection: key.document.slug,
+        documentId: key.document.id,
         targetLocale: key.targetLocale,
         sourceLocale: key.sourceLocale,
       },
@@ -103,8 +102,8 @@ export class ProvenanceRecorder {
         }
 
         await this.store.upsert({
-          collectionSlug: key.collectionSlug,
-          documentId: key.documentId,
+          collectionSlug: key.document.slug,
+          documentId: key.document.id,
           targetLocale: key.targetLocale,
           sourceLocale: key.sourceLocale,
           sourceFingerprint: hashes,
@@ -118,8 +117,8 @@ export class ProvenanceRecorder {
   async lastTranslatedFrom(key: ProvenanceKey): Promise<RecordedFingerprints | null> {
     const read = await this.bestEffort(
       {
-        collection: key.collectionSlug,
-        documentId: key.documentId,
+        collection: key.document.slug,
+        documentId: key.document.id,
         targetLocale: key.targetLocale,
       },
       "translator: failed to read translation provenance",

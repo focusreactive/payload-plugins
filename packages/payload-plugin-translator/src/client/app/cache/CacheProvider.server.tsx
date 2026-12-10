@@ -6,7 +6,7 @@ import { holdsGateInPanel } from "../../../server/shared/access/panelGate.js";
 import type { PanelCollaborators } from "../../../server/shared/access/PanelCollaborators.types.js";
 import { livePanel } from "../../../server/shared/access/livePanel.js";
 import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import type { CollectionFacts } from "../../../types/wire/TranslateKitConfig.js";
+import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig.js";
 import type { UserRights } from "../../../types/wire/UserRights.types.js";
 import { deriveAbilities, routeKey } from "../../../types/wire/deriveAbilities.js";
 import type { RouteRef } from "../../../types/wire/RouteRef.types.js";
@@ -17,6 +17,7 @@ export type CacheProviderSource = {
   basePath: string;
   maxDocumentsPerRequest: number;
   collections: Readonly<Record<string, CollectionFacts>>;
+  globals: Readonly<Record<string, GlobalFacts>>;
   /**
    * The routes registered when the config was built, before the `onInit` cut-off.
    */
@@ -38,6 +39,7 @@ export default async function CacheProviderServer(
     basePath,
     maxDocumentsPerRequest,
     collections,
+    globals,
     registered,
     routeCutOff,
     rightGates,
@@ -63,6 +65,7 @@ export default async function CacheProviderServer(
       basePath={basePath}
       maxDocumentsPerRequest={maxDocumentsPerRequest}
       collections={collections}
+      globals={globals}
       abilities={deriveAbilities(reachable, basePath)}
       rights={rights}
     >

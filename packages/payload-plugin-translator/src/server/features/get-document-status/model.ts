@@ -1,28 +1,21 @@
-import { z } from "zod";
 import type { CollectionSlug } from "payload";
 
-import { DocumentIdSchema } from "../../shared/index.js";
+import { addressOfStoredKey } from "../../../core/domain/document-address/index.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { TaskStatus } from "../../modules/task-runner/index.js";
 import { lastTouched } from "../../modules/runs/index.js";
 import type { ReportedRun } from "../../modules/runs/index.js";
 
-/**
- * Input validation schema.
- *
- * `collection_id` accepts any shape Payload allows as a document id — see
- * {@link DocumentIdSchema}.
- */
-export const GetDocumentStatusInputSchema = z.object({
-  collection_id: DocumentIdSchema,
-  collection_slug: z.string().nonempty(),
-});
-
 /** What one status item is about: the document and the pair of locales. */
-type DocumentStatusItemInput = {
-  collection: {
-    relationTo: CollectionSlug;
-    value: string;
-  };
+type DocumentStatusItemInput = (
+  | {
+      collection: {
+        relationTo: CollectionSlug;
+        value: string;
+      };
+    }
+  | { global: string }
+) & {
   source_lng: string;
   target_lng: string;
 };
@@ -42,7 +35,13 @@ type DocumentStatusItem = {
  * Handler configuration
  */
 export type GetDocumentStatusConfig = {
-  availableCollections: Set<CollectionSlug>;
+  managed: ManagedDocuments;
+};
+
+const documentOf = (row: ReportedRun["row"]) => {
+  const address = addressOfStoredKey(row.collectionSlug, row.collectionId);
+  if (address.kind === "global") return { global: address.global };
+  return { collection: { relationTo: address.collection as CollectionSlug, value: address.id } };
 };
 
 /**
@@ -56,7 +55,7 @@ export function runToStatusItem({ row, status }: ReportedRun): DocumentStatusIte
     updated_at: lastTouched(row),
     completed_at: row.outcome === "delivered" ? (row.settledAt ?? undefined) : undefined,
     input: {
-      collection: { relationTo: row.collectionSlug, value: row.collectionId },
+      ...documentOf(row),
       source_lng: row.sourceLng,
       target_lng: row.targetLng,
     },

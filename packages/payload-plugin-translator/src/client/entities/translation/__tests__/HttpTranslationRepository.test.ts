@@ -12,9 +12,10 @@ import { describeTranslationRepositoryContract } from "./TranslationRepository.c
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 const DOCUMENTS = [
-  { collection: "pages", id: "1" },
-  { collection: "pages", id: "2" },
-];
+  { kind: "collection", collection: "pages", id: "1" },
+  { kind: "collection", collection: "pages", id: "2" },
+  { kind: "global", global: "pages" },
+] as const;
 
 const overStub = (
   access: StubAccess = {
@@ -52,7 +53,7 @@ describe("HttpTranslationRepository", () => {
     };
 
     const refusal = await refusalOf(
-      overStub(refusing).getDocumentState({ collection: "pages", id: "1" })
+      overStub(refusing).getDocumentState({ kind: "collection", collection: "pages", id: "1" })
     );
 
     expect(refusal).toBeInstanceOf(ApiRequestError);
@@ -66,7 +67,9 @@ describe("HttpTranslationRepository", () => {
     const bulk = await refusalOf(
       repository.enqueueList({ target_lng: ["de"], collection_slug: "pages", collection_id: ["1"] })
     );
-    const read = await refusalOf(repository.getDocumentState({ collection: "pages", id: "1" }));
+    const read = await refusalOf(
+      repository.getDocumentState({ kind: "collection", collection: "pages", id: "1" })
+    );
 
     expect(bulk).toMatchObject({ reason: "forbidden", status: 403 });
     expect(read).toBeNull();
@@ -79,7 +82,9 @@ describe("HttpTranslationRepository", () => {
     };
     const repository = overStub(onlyTranslateRefused);
 
-    const read = await refusalOf(repository.getDocumentState({ collection: "pages", id: "1" }));
+    const read = await refusalOf(
+      repository.getDocumentState({ kind: "collection", collection: "pages", id: "1" })
+    );
     const single = await refusalOf(
       repository.enqueueDocument({
         target_lng: ["de"],
@@ -113,13 +118,15 @@ describe("HttpTranslationRepository", () => {
       collection_slug: "pages",
       collection_id: ["1"],
     });
-    const document = { collection: "pages", id: "1" };
+    const document = { kind: "collection", collection: "pages", id: "1" } as const;
     await repository.runNow(document);
 
     expect(await refusalOf(repository.runNow(document))).toMatchObject({ reason: "busy" });
-    expect(await refusalOf(repository.runNow({ collection: "pages", id: "nobody" }))).toMatchObject(
-      { reason: "not-found" }
-    );
+    expect(
+      await refusalOf(
+        repository.runNow({ kind: "collection", collection: "pages", id: "nobody" } as const)
+      )
+    ).toMatchObject({ reason: "not-found" });
   });
 
   it("resolves a run-now the server answers with an empty 204", async () => {
@@ -128,7 +135,9 @@ describe("HttpTranslationRepository", () => {
       createRequest({ baseURL: "/api/translator", fetch })
     );
 
-    await expect(repository.runNow({ collection: "pages", id: "1" })).resolves.toBeUndefined();
+    await expect(
+      repository.runNow({ kind: "collection", collection: "pages", id: "1" })
+    ).resolves.toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -139,12 +148,10 @@ describe("HttpTranslationRepository", () => {
     );
     let settled = false;
     const pending = refusalOf(
-      repository.translateField({
-        collection_slug: "pages",
-        field_path: "title",
-        target_lng: "de",
-        doc_id: "1",
-      })
+      repository.translateField(
+        { kind: "collection", collection: "pages", id: "1" },
+        { field_path: "title", target_lng: "de" }
+      )
     ).finally(() => {
       settled = true;
     });
@@ -209,5 +216,88 @@ describe("the two enqueue routes", () => {
     });
 
     expect(paths).toStrictEqual(["/api/translator/enqueue-list"]);
+  });
+});
+
+describe("the two field routes", () => {
+  const answer = { data: { status: "translated", value: "Hallo" } };
+
+  const recording = () => {
+    const calls: { path: string; method: string | undefined; body: unknown }[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      calls.push({
+        path: new URL(String(input)).pathname,
+        method: init?.method,
+        body: JSON.parse(String(init?.body)),
+      });
+      return Promise.resolve(Response.json(answer));
+    };
+    const repository = new HttpTranslationRepository(
+      createRequest({ baseURL: "http://host/api/translator", fetch })
+    );
+    return { calls, repository };
+  };
+
+  it("posts a collection document's field to /field with the body as it was", async () => {
+    const { calls, repository } = recording();
+    await expect(
+      repository.translateField(
+        { kind: "collection", collection: "pages", id: "1" },
+        { field_path: "title", target_lng: "de" }
+      )
+    ).resolves.toEqual(answer.data);
+
+    expect(calls).toEqual([
+      {
+        path: "/api/translator/field",
+        method: "POST",
+        body: { collection_slug: "pages", doc_id: "1", field_path: "title", target_lng: "de" },
+      },
+    ]);
+  });
+
+  it("posts a global's field to its own route, the slug encoded, with the slug out of the body", async () => {
+    const { calls, repository } = recording();
+
+    await expect(
+      repository.translateField(
+        { kind: "global", global: "site header" },
+        { field_path: "nav.0.label", target_lng: "de" }
+      )
+    ).resolves.toEqual(answer.data);
+
+    expect(calls).toEqual([
+      {
+        path: "/api/translator/global/site%20header/field",
+        method: "POST",
+        body: { field_path: "nav.0.label", target_lng: "de" },
+      },
+    ]);
+  });
+
+  it("waits as long for a global's field as for a collection document's", async () => {
+    vi.useFakeTimers();
+    try {
+      const repository = new HttpTranslationRepository(
+        createRequest({ baseURL: "/api/translator", fetch: hanging })
+      );
+      let settled = false;
+      const pending = refusalOf(
+        repository.translateField(
+          { kind: "global", global: "header" },
+          { field_path: "announcement", target_lng: "de" }
+        )
+      ).finally(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(FIELD_TRANSLATION_TIMEOUT_MS - REQUEST_TIMEOUT_MS);
+
+      expect(await pending).toMatchObject({ reason: "timeout" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

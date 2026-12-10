@@ -1,4 +1,6 @@
-import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
+import type { CollectionAfterDeleteHook } from "payload";
+
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 
 import type { ManagedCollectionsConfig } from "./RunRecord.shapes.js";
 import type { RunRecordStoreFactory } from "./RunRecordStore.interface.js";
@@ -20,10 +22,9 @@ function makeRunRecordCleanupHook(
   const hook: MarkedHook = async ({ id, collection, req }) => {
     try {
       const store = storeFactory(req.payload);
-      await store.deleteByDocument({
-        collectionSlug: collection.slug as CollectionSlug,
-        collectionId: String(id),
-      });
+      await store.deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: collection.slug, id: String(id) })
+      );
     } catch (error) {
       req.payload.logger.error({
         err: error,
@@ -39,7 +40,7 @@ function makeRunRecordCleanupHook(
 
 export function injectRunRecordCleanup(
   config: ManagedCollectionsConfig,
-  managedSlugs: Set<string>,
+  managedSlugs: ReadonlySet<string>,
   storeFactory: RunRecordStoreFactory,
   runsSlug: string
 ): void {

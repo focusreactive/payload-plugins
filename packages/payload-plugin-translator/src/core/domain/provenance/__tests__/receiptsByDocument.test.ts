@@ -13,8 +13,8 @@ const receipt = (documentId: string, targetLocale: string): ProvenanceReceipt =>
 });
 
 const storeHolding = (receipts: ProvenanceReceipt[], batched: boolean) => {
-  const findByDocument = vi.fn(async (_slug: string, id: string) =>
-    receipts.filter((one) => one.documentId === id)
+  const findByDocument = vi.fn(async (key: { id: string }) =>
+    receipts.filter((one) => one.documentId === key.id)
   );
   const findByDocuments = vi.fn(async (_slug: string, ids: readonly string[]) =>
     receipts.filter((one) => ids.includes(one.documentId))

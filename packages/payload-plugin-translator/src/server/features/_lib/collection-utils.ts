@@ -5,7 +5,7 @@ import type { CollectionSlug } from "payload";
  */
 export function isCollectionAvailable(
   collectionSlug: string,
-  availableCollections: Set<CollectionSlug>
+  availableCollections: ReadonlySet<string>
 ): CollectionSlug | null {
   return availableCollections.has(collectionSlug) ? collectionSlug : null;
 }

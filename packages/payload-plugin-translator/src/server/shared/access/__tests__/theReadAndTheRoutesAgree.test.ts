@@ -40,7 +40,7 @@ const endpointsFor = (rows: Parameters<typeof runsStoreOf>[0], manageJobs: boole
         report: vi.fn(),
       },
       runRecordStoreFactory: runsStoreOf(rows),
-      collectionConfig: { availableCollections: new Set([posts]) },
+      managed: { collections: new Set([posts]), globals: new Set() },
       schemaMap,
       state: { fingerprintOf: () => null },
       canHoldText: () => true,

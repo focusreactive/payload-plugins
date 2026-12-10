@@ -1,5 +1,6 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CollectionSlug, Payload } from "payload";
+import type { Payload } from "payload";
 
 import { wireTranslateRunner } from "../wireTranslateRunner.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -28,8 +29,7 @@ const work = (over: { publishOnTranslation?: boolean; requester?: Requester } = 
   return authorisedByTheSave(
     [
       {
-        collectionSlug: "posts" as CollectionSlug,
-        collectionId: "doc-1",
+        document: { kind: "collection", collection: "posts", id: "doc-1" },
         sourceLng: "en",
         targetLng: "de",
         lists: DEFAULT_LIST_POLICY,
@@ -100,8 +100,7 @@ describe("the plugin's own record of a run", () => {
         expect.objectContaining({
           handle: "run-7",
           targetLng: "de",
-          collectionSlug: "posts",
-          collectionId: "doc-1",
+          document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
           sourceLng: "en",
           publishOnTranslation: true,
           requesterId: "7",

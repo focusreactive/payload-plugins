@@ -122,6 +122,7 @@ export const accessPolicy = defineAccessPolicy({
   },
   globals: {
     header: { read: isStaff, update: isStaff },
+    footer: { read: isStaff, update: isStaff, readVersions: isStaff },
     _abManifest: { read: anyone, update: nobody },
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
@@ -231,6 +232,54 @@ export const accessPolicy = defineAccessPolicy({
     {
       method: "get",
       path: "/translator/stale/:collection_slug/:collection_id",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/global/:global_slug/document-state",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/global/:global_slug/document",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/global/:global_slug/stale",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/global/:global_slug/stale/dismiss",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/global/:global_slug/run",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/global/:global_slug/field",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/global/:global_slug/enqueue",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "delete",
+      path: "/translator/global/:global_slug/cancel",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },

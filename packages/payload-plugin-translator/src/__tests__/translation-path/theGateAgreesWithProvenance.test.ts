@@ -36,14 +36,22 @@ const receiptRecording = (source: Record<string, unknown>): ProvenanceReceipt =>
   targetLocale: "de",
   sourceLocale: "en",
   translatedAt: "2026-11-12T00:00:00.000Z",
-  sourceFingerprint: fingerprintOf(COLLECTION, source),
+  sourceFingerprint: fingerprintOf({ kind: "collection", collection: COLLECTION, id: "1" }, source),
 });
 
 const provenanceSees = (before: Record<string, unknown>, after: Record<string, unknown>) =>
-  isRecordStale(receiptRecording(before), fingerprintOf(COLLECTION, after) ?? {});
+  isRecordStale(
+    receiptRecording(before),
+    fingerprintOf({ kind: "collection", collection: COLLECTION, id: "1" }, after) ?? {}
+  );
 
 const theGateSees = (before: Record<string, unknown>, after: Record<string, unknown>) =>
-  hasSourceContentChanged(before, after, COLLECTION, fingerprintOf);
+  hasSourceContentChanged(
+    before,
+    after,
+    { kind: "collection", collection: COLLECTION, id: "1" },
+    fingerprintOf
+  );
 
 describe("the auto-translate gate and provenance answer the same question the same way", () => {
   it("when the edit is inside a block embedded in a rich text", () => {

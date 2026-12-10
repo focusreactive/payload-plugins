@@ -1,3 +1,4 @@
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Field } from "payload";
 
@@ -20,8 +21,7 @@ const sent = (name: string, answered: boolean): LeafOutcome => {
 
 const COLLECTION = "posts";
 const KEY = {
-  collectionSlug: COLLECTION,
-  documentId: "1",
+  document: storedKeyOf({ kind: "collection", collection: COLLECTION, id: "1" }),
   targetLocale: "de",
   sourceLocale: "en",
 };

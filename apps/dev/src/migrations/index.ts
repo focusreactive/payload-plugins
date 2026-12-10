@@ -10,6 +10,7 @@ import * as migration_20260602_230716_add_hidden_to_sections from './20260602_23
 import * as migration_20260614_230241_add_content_block_hero_media_cta_remove_copy from './20260614_230241_add_content_block_hero_media_cta_remove_copy';
 import * as migration_20260707_125950_create_translator_provenance from './20260707_125950_create_translator_provenance';
 import * as migration_20261026_214339_create_translator_runs from './20261026_214339_create_translator_runs';
+import * as migration_20261210_023039_header_footer_globals from './20261210_023039_header_footer_globals';
 
 export const migrations = [
   {
@@ -70,6 +71,11 @@ export const migrations = [
   {
     up: migration_20261026_214339_create_translator_runs.up,
     down: migration_20261026_214339_create_translator_runs.down,
-    name: '20261026_214339_create_translator_runs'
+    name: '20261026_214339_create_translator_runs',
+  },
+  {
+    up: migration_20261210_023039_header_footer_globals.up,
+    down: migration_20261210_023039_header_footer_globals.down,
+    name: '20261210_023039_header_footer_globals'
   },
 ];

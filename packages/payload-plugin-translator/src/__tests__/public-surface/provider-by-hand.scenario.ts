@@ -48,7 +48,9 @@ export class Deepl implements TranslationProvider {
     input: TranslationInput,
     request: TranslationRequest
   ): Promise<TranslationOutput> {
-    if (request.document.collection === "") throw new Error("no collection");
+    if (request.document.kind === "collection" && request.document.collection === "") {
+      throw new Error("no collection");
+    }
     return translateAll(input, request);
   }
 }

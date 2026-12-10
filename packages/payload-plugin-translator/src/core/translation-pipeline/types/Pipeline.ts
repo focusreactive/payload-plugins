@@ -2,7 +2,8 @@ import type { ListPolicy } from "../../domain/row-pairing/index.js";
 import type { LeafAddress, IdPath } from "../../domain/content-projection/idPath.js";
 import type { FieldLike } from "../../kernel/field-traversal/index.js";
 import type { RegisteredLanguage } from "../../../traversal/index.js";
-import type { DocumentRef, ValueFailureCode } from "../../domain/translation-providers/index.js";
+import type { DocumentAddress } from "../../domain/document-address/index.js";
+import type { ValueFailureCode } from "../../domain/translation-providers/index.js";
 import type { AnsweredSegment } from "../../kernel/lexical/checkSegments.js";
 
 export type PipelineConfig = {
@@ -11,7 +12,7 @@ export type PipelineConfig = {
   targetData: Record<string, unknown>;
   sourceLng: string;
   targetLng: string;
-  document: DocumentRef;
+  document: DocumentAddress;
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   readonly hostLanguageId: string;

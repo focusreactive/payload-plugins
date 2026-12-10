@@ -1,5 +1,4 @@
-import type { CollectionSlug } from "payload";
-
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import type { ListPolicy } from "../../../core/domain/row-pairing/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
 import type { AuthorisedWork } from "../../shared/access/authorised.js";
@@ -31,8 +30,7 @@ export type TaskStatus = "pending" | "running" | "completed" | "failed" | "aband
 export type TaskInput = {
   filters?: readonly TranslationFilter[];
   lists: ListPolicy;
-  collectionSlug: CollectionSlug;
-  collectionId: ID;
+  document: DocumentAddress;
   sourceLng: string;
   targetLng: string;
   publishOnTranslation: boolean;
@@ -62,8 +60,7 @@ export type EnqueueAssignment = {
 /** What a handle stands for: the document the run translates, and who asked for it. */
 export type RunAssignment = {
   handle: RunHandle;
-  collectionSlug: CollectionSlug;
-  collectionId: ID;
+  document: DocumentAddress;
   /** `null` when nobody was recorded: a runner that keeps no requester, or work started without one. */
   startedBy: { id: string; collection: string } | null;
 };

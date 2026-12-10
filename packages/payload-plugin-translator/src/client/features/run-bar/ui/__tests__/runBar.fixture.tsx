@@ -49,6 +49,7 @@ export const underConfig = (children: ReactNode, abilities: Abilities = EVERY_AB
         abilities,
         rights: { translate: true, manageJobs: true },
         collections: {},
+        globals: {},
       }}
     >
       {children}

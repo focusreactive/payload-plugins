@@ -106,13 +106,11 @@ describe("how many of the documents to queue hold lists that don't match", () =>
     });
   });
 
-  it("is empty before any read has answered", () => {
-    expect(unmatchedSummary({ documents: ["1"], list: undefined, targets: ["de"] })).toEqual({
-      documentsWithUnmatched: 0,
-      documentsRead: 0,
-      mostInOneDocument: 0,
-      unchecked: false,
-      asks: false,
-    });
+  it("is not asked before any read has answered", () => {
+    const unread = () => {
+      // @ts-expect-error a summary needs the list that was read
+      return unmatchedSummary({ documents: ["1"], list: undefined, targets: ["de"] });
+    };
+    expect(unread).toBeTypeOf("function");
   });
 });

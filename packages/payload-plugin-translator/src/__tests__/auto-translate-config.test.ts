@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { CollectionConfig } from "payload";
+import type { CollectionConfig, GlobalConfig } from "payload";
 
 import { getAutoTranslateConfig } from "../core/domain/auto-translate/index.js";
 import { withAutoTranslate } from "../auto-translate-config.js";
@@ -28,6 +28,23 @@ describe("withAutoTranslate / getAutoTranslateConfig round-trip", () => {
     const configured = withAutoTranslate(collection({ custom: { other: 1 } }), {
       targets: ["de"],
     });
+    expect((configured.custom as Record<string, unknown>).other).toBe(1);
+  });
+});
+
+describe("withAutoTranslate on a global", () => {
+  const global: GlobalConfig = { slug: "header", fields: [] };
+
+  it("stamps the rule on the global's custom and reads it back", () => {
+    const configured = withAutoTranslate(global, { targets: ["de"] });
+    expect(getAutoTranslateConfig(configured)).toEqual({ targets: ["de"] });
+    expect(configured.slug).toBe("header");
+  });
+
+  it("does not mutate the input global and keeps its other custom keys", () => {
+    const input: GlobalConfig = { ...global, custom: { other: 1 } };
+    const configured = withAutoTranslate(input, { targets: ["de"] });
+    expect(input.custom).toEqual({ other: 1 });
     expect((configured.custom as Record<string, unknown>).other).toBe(1);
   });
 });

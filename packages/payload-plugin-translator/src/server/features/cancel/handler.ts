@@ -1,14 +1,21 @@
 import type { PayloadRequest } from "payload";
 
+import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import { ServerResponse } from "../../shared/index.js";
+import { GlobalAddressSchema } from "../../shared/validation/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
 import {
   assignmentsFromRows,
   type RunRecord,
   type RunRecordStoreFactory,
 } from "../../modules/runs/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
+import type { TaskRunner, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import {
+  isCollectionAvailable,
+  refusalOfUnavailable,
+  routeAddress,
+  tooManyDocuments,
+} from "../_lib/index.js";
 
 import { CancelInputSchema, type CancelConfig } from "./model.js";
 
@@ -76,7 +83,7 @@ export class CancelHandler {
       return ServerResponse.badRequest(tooManyDocuments(collection_id.length, allowed));
     }
 
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
+    const collectionSlug = isCollectionAvailable(collection_slug, this.config.managed.collections);
     if (!collectionSlug) {
       return ServerResponse.badRequest("Collection not available for translation");
     }
@@ -89,16 +96,41 @@ export class CancelHandler {
       ? await runs.findLiveInCollection(collectionSlug)
       : await runs.findLiveForDocuments(collectionSlug, collection_id);
 
+    const refused = await this.stopWhatMayBeStopped(req, { stop: runner.stop.bind(runner), live });
+
+    if (refused.length === 0) return ServerResponse.noContent();
+    return ServerResponse.success({ refused: documentsOf(refused, live) });
+  }
+
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+
+    const unavailable = refusalOfUnavailable(parsed.address, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
+
+    const runner = this.taskRunnerFactory.create(req.payload);
+    if (!runner.stop) return ServerResponse.notImplemented("This runner cannot stop work.");
+
+    const live = await this.runRecordStoreFactory(req.payload).findLiveByDocument(
+      storedKeyOf(parsed.address)
+    );
+    const refused = await this.stopWhatMayBeStopped(req, { stop: runner.stop.bind(runner), live });
+    return ServerResponse.success({ refused: refused.length > 0 });
+  }
+
+  private async stopWhatMayBeStopped(
+    req: PayloadRequest,
+    { stop, live }: { stop: NonNullable<TaskRunner["stop"]>; live: readonly RunRecord[] }
+  ): Promise<string[]> {
     const { authorised, refused } = await authorisedHandles({
       req,
       mayManageJobs: this.config.mayManageJobs,
       runs: assignmentsFromRows(live),
     });
 
-    await runner.stop(authorised);
+    await stop(authorised);
     await this.endTheRunsThatAreStillOpen(req, live, authorised);
-
-    if (refused.length === 0) return ServerResponse.noContent();
-    return ServerResponse.success({ refused: documentsOf(refused, live) });
+    return refused;
   }
 }

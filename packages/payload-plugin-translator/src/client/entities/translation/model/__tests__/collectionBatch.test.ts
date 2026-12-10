@@ -25,8 +25,12 @@ describe("the documents with a live run", () => {
     expect([...liveDocumentsOf(LIST)].sort()).toEqual(["2", "3"]);
   });
 
-  it("are none while the list state is unknown", () => {
-    expect(liveDocumentsOf(undefined).size).toBe(0);
+  it("are not asked of a list state that was not read", () => {
+    const unread = () => {
+      // @ts-expect-error an unread list says nothing about which runs are live
+      return liveDocumentsOf(undefined);
+    };
+    expect(unread).toBeTypeOf("function");
   });
 });
 
@@ -54,8 +58,12 @@ describe("what a live document is doing", () => {
     expect(liveKindsOf(mixed).get("5")).toBe("translating");
   });
 
-  it("is empty while the list state is unknown", () => {
-    expect(liveKindsOf(undefined).size).toBe(0);
+  it("is not asked of a list state that was not read", () => {
+    const unread = () => {
+      // @ts-expect-error an unread list says nothing about which runs are live
+      return liveKindsOf(undefined);
+    };
+    expect(unread).toBeTypeOf("function");
   });
 });
 
@@ -143,8 +151,15 @@ describe("the collection's enqueue body", () => {
     });
   });
 
-  it("is nothing without a document or a locale", () => {
-    expect(collectionEnqueue({ ...base, documents: [], onlyBehind: false })).toBeNull();
-    expect(collectionEnqueue({ ...base, targets: [], onlyBehind: false })).toBeNull();
+  it("cannot be built without a document or a locale", () => {
+    const withoutDocuments = () => {
+      // @ts-expect-error an enqueue names at least one document
+      return collectionEnqueue({ ...base, documents: [], onlyBehind: false });
+    };
+    const withoutLocales = () => {
+      // @ts-expect-error an enqueue names at least one locale
+      return collectionEnqueue({ ...base, targets: [], onlyBehind: false });
+    };
+    expect([withoutDocuments, withoutLocales]).toHaveLength(2);
   });
 });

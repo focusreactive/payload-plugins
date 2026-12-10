@@ -27,6 +27,7 @@ const wrapper = ({ children }: PropsWithChildren) => (
         listState: true,
       },
       collections: {},
+      globals: {},
     }}
   >
     {children}

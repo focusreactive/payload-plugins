@@ -1,4 +1,4 @@
-import type { Block, CollectionConfig, Config } from "payload";
+import type { Block, CollectionConfig, Config, GlobalConfig } from "payload";
 
 import { CacheProviderExport } from "./client/app/cache/CacheProvider.export.js";
 import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTarget.export.js";
@@ -10,11 +10,12 @@ import {
   translationLanguages,
   unknownEmbedWarning,
 } from "./server/features/_lib/index.js";
+import { managedDocumentsOf, managedSetOf } from "./server/shared/payload/managedDocuments.js";
+import { schemaMapOf } from "./server/shared/payload/schemaMapOf.js";
+import { refuseASlugReservedForGlobals } from "./server/shared/payload/refuseASlugReservedForGlobals.js";
 import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter.js";
 import { configureRunRecord } from "./server/modules/runs/index.js";
 import type { TranslatorAccess } from "./types/TranslatorAccess.types.js";
-import type { CollectionSchemaMap } from "./types/CollectionSchemaMap.js";
-import { projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
 import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
 import type { TaskRunnerProvider } from "./server/modules/task-runner/index.js";
 import { wireTranslateRunner } from "./server/features/translate-document/index.js";
@@ -46,6 +47,21 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    * Original schemas preserve `localized: true` on nested fields.
    */
   collections: CollectionConfig[];
+  /**
+   * Original global configs (same objects passed to buildConfig), translated the same way as
+   * `collections`: each one gets the translation panel, its own routes and its own run history.
+   * A global listed here but not registered in `buildConfig` is skipped, and its routes answer 404.
+   *
+   * IMPORTANT: Must be the original global objects, NOT sanitized configs from `payload.globals`,
+   * for the same reason as `collections`: a sanitized global has lost its nested `localized`.
+   *
+   * **On a SQL database, a global with localized lists or blocks gains a `translator_kit_source`
+   * column** in those rows' tables: generate and run a migration (`payload migrate:create` +
+   * `payload migrate`; dev push in development; MongoDB needs none).
+   *
+   * @since 2.0.0
+   */
+  globals?: GlobalConfig[];
   /**
    * Translation provider implementation (e.g., OpenAI, DeepL).
    * Handles the actual text translation.
@@ -179,23 +195,14 @@ function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
  * configuration is read.
  */
 function refuseAWorldWeCannotServe(
-  collections: readonly NamedCollection[],
+  documents: readonly NamedCollection[],
   experiments: HostExperiments | undefined
 ): void {
-  for (const collection of collections) {
-    const unsupported = unsupportedWorldOf(collection, experiments);
+  for (const document of documents) {
+    const unsupported = unsupportedWorldOf(document, experiments);
     if (unsupported) throw new TranslatorConfigError(`payload-plugin-translator: ${unsupported}`);
   }
 }
-
-const schemaMapOf = (
-  collections: CollectionConfig[],
-  blocks: Config["blocks"]
-): CollectionSchemaMap => {
-  return new Map(
-    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
-  );
-};
 
 const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
   return parts
@@ -243,16 +250,20 @@ export function translatorPlugin(
   pluginConfig: TranslatorPluginConfig
 ): (config: Config) => Promise<Config> {
   return async (payloadConfig) => {
-    const { access, translationProvider, runner, collections, provenance, lifecycle, runs } =
-      pluginConfig;
+    const { access, translationProvider, runner, provenance, lifecycle, runs } = pluginConfig;
     const { modules, components } = pluginConfig;
     const settings = resolveSettings(pluginConfig);
 
     refuseAnUnusableConfig(pluginConfig);
-    refuseAWorldWeCannotServe(collections, payloadConfig.experimental);
+    const managed = managedSetOf(pluginConfig);
+    const documents = managedDocumentsOf(pluginConfig, managed);
+    refuseAWorldWeCannotServe(
+      documents.map((entry) => ({ ...entry.config, kind: entry.kind })),
+      payloadConfig.experimental
+    );
+    refuseASlugReservedForGlobals(pluginConfig.collections);
 
-    const schemaMap = schemaMapOf(collections, payloadConfig.blocks);
-    const collectionSlugs = new Set(schemaMap.keys());
+    const schemaMap = schemaMapOf(documents, payloadConfig.blocks);
 
     const embeds = embedDefinitions(payloadConfig.blocks, pluginConfig.embeds);
     const unknownEmbeds = unknownEmbedWarning();
@@ -280,14 +291,14 @@ export function translatorPlugin(
       storeFactory: runRecord.storeFactory,
     });
     const autoTranslateModule = configureAutoTranslate(
-      collections,
+      pluginConfig,
       fingerprintOf,
       taskRunnerFactory,
       runRecord.storeFactory
     );
 
     const builder = new PluginConfigBuilder({
-      collections,
+      managed,
       settings,
       access,
       taskRunnerFactory,
@@ -298,17 +309,17 @@ export function translatorPlugin(
       walk,
       guardedEntry: (source) => new GuardedTargetExport(source),
     });
-    builder.addConfigModifier(configureStoredOnce(schemaMap));
+    builder.addConfigModifier(configureStoredOnce(schemaMap, managed));
     builder.addConfigModifier(unknownEmbeds.configure);
     const rights = setUpModules(chain, builder);
     builder.addComponents(components, rights, new Set(chain.map((member) => member.name)));
 
     builder.addConfigModifier(runnerConfigModifier);
-    builder.addConfigModifier(autoTranslateModule.configure(collectionSlugs));
+    builder.addConfigModifier(autoTranslateModule.configure(managed));
     builder.addConfigModifier(runRecord.refuseACollidingSlug);
     builder.addConfigModifier(runRecord.addTheCollection);
-    builder.addConfigModifier(runRecord.cleanUpOnDelete(collectionSlugs));
-    builder.addConfigModifier(configureRowLinks(collectionSlugs));
+    builder.addConfigModifier(runRecord.cleanUpOnDelete(managed.collections));
+    builder.addConfigModifier(configureRowLinks(managed));
     builder.addAdminProvider(
       ({ config, endpoints, routeCutOff }) =>
         new CacheProviderExport({
@@ -320,8 +331,8 @@ export function translatorPlugin(
             translate: rights.resolve(TRANSLATE),
             manageJobs: rights.resolve(MANAGE_JOBS),
           },
-          collections: collectionFacts(
-            (config.collections ?? []).filter((collection) => collectionSlugs.has(collection.slug)),
+          ...collectionFacts(
+            managedDocumentsOf(config, managed),
             config.localization ? config.localization.defaultLocale : undefined
           ),
         })

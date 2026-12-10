@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model.js";
 import { documentEnqueue, documentRunEnqueue } from "../documentEnqueue.js";
 
-const document = { collection: "pages", id: "42" };
+const document = { kind: "collection", collection: "pages", id: "42" } as const;
 
 describe("a document's enqueue body", () => {
   it("translates the locales whole with no filter", () => {

@@ -7,7 +7,12 @@ import {
 import { reportRunOutcome } from "../reportRunOutcome.js";
 import type { NothingSentBecause } from "../reportRunOutcome.js";
 
-const target = { collection: "docs", documentId: "42", targetLocale: "de" };
+const target = {
+  document: { kind: "collection", collection: "docs", id: "42" },
+  targetLocale: "de",
+} as const;
+
+const logged = { collection: "docs", documentId: "42", targetLocale: "de" };
 
 const logs = () => ({ info: vi.fn(), warn: vi.fn() });
 
@@ -24,7 +29,7 @@ describe("reportRunOutcome", () => {
 
     expect(logger[level]).toHaveBeenCalledOnce();
     expect(logger[level]).toHaveBeenCalledWith(
-      expect.objectContaining({ ...target, msg: expect.any(String) })
+      expect.objectContaining({ ...logged, msg: expect.any(String) })
     );
     expect(logger[level === "info" ? "warn" : "info"]).not.toHaveBeenCalled();
   });
@@ -49,7 +54,7 @@ describe("reportRunOutcome", () => {
     expect(logger.warn).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
-        ...target,
+        ...logged,
         idPath: "body",
         code: "refused",
         detail: "content policy",
