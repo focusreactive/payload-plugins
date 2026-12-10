@@ -63,14 +63,6 @@ export const withShape = (node: TypedNode, shape: TypedNode[]): TypedNode => {
   } as TypedNode;
 };
 
-export const blankSection = (section: TypedNode): TypedNode => blankRow([section])[0];
-
-export const reworn = (sections: TypedRoot, own: TypedRoot): TypedRoot =>
-  own.map((section) => {
-    const shape = sections.find((entry) => entry.name === section.name);
-    return shape ? valued(blankSection(shape), section) : section;
-  });
-
 const childrenOf = (node: TypedNode) => (holdsFields(node) ? shapeOf(node) : undefined);
 
 const seatOf = (root: TypedRoot, name: string) => root.findIndex((node) => node.name === name);

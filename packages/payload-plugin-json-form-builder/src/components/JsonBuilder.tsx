@@ -50,7 +50,6 @@ export const JsonBuilder = ({
   root,
   onChange,
   attachOnly,
-  rowSections,
   shares,
   slug,
 }: {
@@ -58,7 +57,6 @@ export const JsonBuilder = ({
   library?: boolean;
   root: TypedRoot;
   onChange: (root: TypedRoot) => void;
-  rowSections?: (own: TypedRoot) => TypedNode[];
   shares?: boolean;
   slug: string;
 }) => {
@@ -129,7 +127,6 @@ export const JsonBuilder = ({
   };
 
   const free = shared.filter((node) => !draft.some((own) => own.name === node.name));
-  const near = showing && rowSections ? rowSections(draft) : [];
   const kept = draft.filter(followed);
   const faults = schemaErrors(draft);
   const section = draft.find((node) => node.name === current);
@@ -301,7 +298,7 @@ export const JsonBuilder = ({
             </Button>
           )}
 
-          {!attachOnly && shares && kept.length > 0 && (
+          {shares && kept.length > 0 && (
             <>
               <h5 className="json-builder__group json-builder__group--shared">Attached sections</h5>
               {kept.map((node, index) => {
@@ -323,7 +320,7 @@ export const JsonBuilder = ({
             </>
           )}
 
-          {!attachOnly && shares && free.length > 0 && (
+          {shares && free.length > 0 && (
             <>
               <h5 className="json-builder__group json-builder__group--shared">Shared sections</h5>
               {free.map((node, index) => {
@@ -335,29 +332,6 @@ export const JsonBuilder = ({
                       aria-label={`Attach ${entry}`}
                       className="json-builder__mark"
                       onClick={() => take(node)}
-                      type="button"
-                    >
-                      +
-                    </button>
-                  </div>
-                );
-              })}
-            </>
-          )}
-          {near.length > 0 && (
-            <>
-              <h5 className="json-builder__group json-builder__group--shared">
-                Other rows' sections
-              </h5>
-              {near.map((node, index) => {
-                const entry = node.name || `#${index + 1}`;
-                return (
-                  <div className="json-builder__row" key={entry}>
-                    <span className="json-builder__section-name">{node.label || entry}</span>
-                    <button
-                      aria-label={`Add ${entry}`}
-                      className="json-builder__mark"
-                      onClick={() => setDraft([...draft, node])}
                       type="button"
                     >
                       +

@@ -7,7 +7,6 @@ import { JsonFormClient } from "./JsonFormClient.js";
 type Props = ComponentProps<JSONFieldServerComponent> & {
   build?: BuildGate;
   library?: boolean;
-  rows?: boolean;
   shares?: boolean;
 };
 
@@ -20,7 +19,6 @@ export const JsonFormField = ({
   permissions,
   readOnly,
   req,
-  rows,
   schemaPath,
 }: Props) => (
   <JsonFormClient
@@ -31,7 +29,6 @@ export const JsonFormField = ({
     path={path}
     permissions={permissions}
     readOnly={readOnly}
-    rows={Boolean(rows)}
     schemaPath={schemaPath}
   />
 );

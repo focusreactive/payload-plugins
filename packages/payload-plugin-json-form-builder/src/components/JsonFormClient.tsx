@@ -28,7 +28,6 @@ import { JsonCode } from "./JsonCode.js";
 import { hideItem, JsonNode, labelOf } from "./JsonNode.js";
 import { followed } from "../library/reconcileSection.js";
 import { useJsonFormConfig } from "../useJsonFormConfig.js";
-import { useRowSections } from "../useRowSections.js";
 import { faults, jsonErrors, schemaErrors } from "../field/checks.js";
 import { isObject, isTyped, visible } from "../field/typedJson.js";
 import type { TypedNode, TypedRoot } from "../field/typedJson.js";
@@ -36,28 +35,16 @@ import type { TypedNode, TypedRoot } from "../field/typedJson.js";
 type Props = ComponentProps<JSONFieldClientComponent> & {
   library?: boolean;
   mayBuild: boolean;
-  rows?: boolean;
   shares?: boolean;
 };
 
-export const JsonFormClient = ({
-  library,
-  mayBuild,
-  rows = false,
-  shares: offered,
-  ...props
-}: Props) => {
+export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }: Props) => {
   const { path, field } = props;
   const validate = useCallback(
     (next: unknown, options: { required?: boolean }) => jsonErrors(next, options?.required),
     []
   );
   const { setValue, showError, value } = useField<unknown>({ path, validate });
-  const rowSections = useRowSections(path, rows);
-  const reshape = (next: unknown) => {
-    setValue(next);
-    if (mayBuild && !props.readOnly && isTyped(next)) rowSections.spread(next);
-  };
   const { openModal } = useModal();
   const builderSlug = useDrawerSlug("json-builder");
   const { isWithinCollapsible } = useCollapsible();
@@ -70,8 +57,8 @@ export const JsonFormClient = ({
   const broken = schemaErrors(root).length > 0;
   const asCode = code || broken;
   const locked = props.readOnly || !mayBuild;
-  const attaches = rows && !mayBuild && !props.readOnly;
   const shares = Boolean(offered) && Boolean(useJsonFormConfig().library) && !library;
+  const attaches = shares && !mayBuild && !props.readOnly;
   const set = (name: string, node: TypedNode) =>
     setValue(root.map((entry) => (entry.name === name ? node : entry)));
   const drop = (name: string) => setValue(root.filter((entry) => entry.name !== name));
@@ -164,7 +151,7 @@ export const JsonFormClient = ({
                 maxHeight={
                   typeof field.admin?.maxHeight === "number" ? field.admin.maxHeight : undefined
                 }
-                onChange={reshape}
+                onChange={setValue}
                 readOnly={locked}
                 value={value}
               />
@@ -305,8 +292,7 @@ export const JsonFormClient = ({
             attachOnly={!mayBuild}
             library={library}
             shares={shares}
-            onChange={reshape}
-            rowSections={rows ? rowSections.offered : undefined}
+            onChange={setValue}
             root={root}
             slug={builderSlug}
           />

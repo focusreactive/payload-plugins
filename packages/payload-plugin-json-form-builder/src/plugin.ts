@@ -36,17 +36,12 @@ export type JsonFormPluginConfig = {
   shapes?: Record<string, TypedNode[]>;
 };
 
-const walk = (
-  fields: Field[] | undefined,
-  visit: (field: Field, inRow: boolean) => void,
-  inRow = false
-) => {
+const walk = (fields: Field[] | undefined, visit: (field: Field) => void) => {
   for (const field of fields ?? []) {
-    visit(field, inRow);
-    if ("fields" in field && Array.isArray(field.fields))
-      walk(field.fields, visit, inRow || field.type === "array");
+    visit(field);
+    if ("fields" in field && Array.isArray(field.fields)) walk(field.fields, visit);
     if ("tabs" in field && Array.isArray(field.tabs))
-      for (const tab of field.tabs) walk(tab.fields, visit, inRow);
+      for (const tab of field.tabs) walk(tab.fields, visit);
     if ("blocks" in field && Array.isArray(field.blocks)) {
       for (const block of field.blocks) if (typeof block === "object") walk(block.fields, visit);
     }
@@ -79,7 +74,7 @@ export const jsonFormPlugin =
     let library: JsonFormClientConfig["library"] = null;
 
     const attach = (fields: Field[], global = "") => {
-      walk(fields, (field, inRow) => {
+      walk(fields, (field) => {
         const own = marked(field);
         if (!own) return;
         if (own.library && "name" in field) {
@@ -106,7 +101,6 @@ export const jsonFormPlugin =
                 build: own.build ?? build,
                 library: Boolean(own.library),
                 shares: Boolean(own.shares),
-                rows: inRow && !own.library,
               },
             },
           },
