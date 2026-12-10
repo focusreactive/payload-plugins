@@ -1,3 +1,4 @@
+import type { Translate } from "../../translations/translate.js";
 import { keepGesturesInside } from "./gesturesInside.js";
 import type { OpeningLoader } from "./openingLoader.js";
 import type {
@@ -44,6 +45,7 @@ export type RichTextEditingCtx = {
 };
 
 export type RichTextEditingDeps = {
+  t?: Translate;
   tracker: FieldTracker;
   getCtx: () => RichTextEditingCtx;
   pageFields: PageFields;
@@ -151,6 +153,7 @@ export function createRichTextEditing({
   channel,
   endOtherEdits,
   getCtx,
+  t,
   loader,
   pageFields,
   senderOf,
@@ -330,6 +333,7 @@ export function createRichTextEditing({
           rendered,
           state,
           twin: content,
+          t,
         }) ?? null
       );
     } catch {

@@ -24,6 +24,7 @@ const pageFields = [
 ];
 
 vi.mock("@payloadcms/ui", () => ({
+  useTranslation: () => ({ i18n: { language: "en", translations: {} } }),
   useConfig: () => ({
     config: { routes: { api: "/api" }, serverURL: "" },
     getEntityConfig: () => ({ fields: pageFields }),

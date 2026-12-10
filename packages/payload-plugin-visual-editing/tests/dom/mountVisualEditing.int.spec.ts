@@ -93,6 +93,38 @@ describe("mountVisualEditing", () => {
     restorePreviewWindow();
   });
 
+  it("localizes the preview controls from the admin independently of the content locale", () => {
+    mount();
+    expect(toggleButton("Always")).toBeDefined();
+
+    const settings = {
+      i18n: { language: "fr", messages: { "toggle.always": 'Toujours "ici" <b>' } },
+      type: VE_FRAME_SETTINGS_TYPE,
+      visualEditing: "on",
+    };
+    postFromAdmin(settings, { origin: "https://unrelated.example" });
+    expect(toggleButton("Always")).toBeDefined();
+
+    postFromAdmin(settings);
+    const translated = toggleButton('Toujours "ici" <b>');
+    expect(translated).toBeDefined();
+    expect(translated?.querySelector("b")).toBeNull();
+    expect(toggleButton("Au survol")).toBeDefined();
+    expect(toggleButton("Désactivé")).toBeDefined();
+
+    postFromAdmin({ ...settings, i18n: { language: "en", messages: {} } });
+    expect(toggleButton("Always")).toBeDefined();
+  });
+
+  it("accepts a separate interface language for a standalone preview", () => {
+    restorePreviewWindow();
+    mount({ language: "fr" });
+
+    expect(toggleButton("Toujours")?.getAttribute("aria-label")).toBe(
+      "Encadrer tous les éléments modifiables"
+    );
+  });
+
   it("outlines editable text in the mode the editor chose last time", async () => {
     localStorage.setItem(STORAGE_KEY, "always");
 

@@ -7,6 +7,7 @@ import { OpenFormsContext } from "../../src/admin/openField/openForms";
 import { PreviewPagesContext } from "../../src/admin/previewPages";
 import type { PreviewPage } from "../../src/admin/previewPages";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
+import { hearFrameSettings } from "../../src/client/frameSettings.js";
 import {
   DATA_VISUAL_EDITING_ADMIN_ATTR,
   VE_ADMIN_UNLOADED_TYPE,
@@ -17,8 +18,14 @@ import {
   VE_MESSAGE_TYPE,
 } from "../../src/shared/protocol";
 import type { VeOpenFieldMessage } from "../../src/shared/protocol";
+import { createWindowPair } from "../support/windowPair.js";
+
+const { translation } = vi.hoisted(() => ({
+  translation: { language: "en", translations: {} as Record<string, unknown> },
+}));
 
 vi.mock("@payloadcms/ui", () => ({
+  useTranslation: () => ({ i18n: translation }),
   useConfig: () => ({
     config: { routes: { api: "/api" }, serverURL: "" },
     getEntityConfig: () => null,
@@ -81,6 +88,8 @@ function post(origin: string, source: Window | null): void {
 const previewWindow = (): Window => ({ postMessage: vi.fn() }) as unknown as Window;
 
 beforeEach(() => {
+  translation.language = "en";
+  translation.translations = {};
   openSpy.mockReset();
   openSpy.mockReturnValue({} as Window);
   window.open = openSpy as unknown as typeof window.open;
@@ -208,13 +217,13 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     return { frame, postToFrame };
   };
 
-  const helloFrom = (frame: HTMLIFrameElement, origin: string) =>
+  const helloFrom = (source: Window | null, origin: string) =>
     act(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
           data: { type: VE_FRAME_HELLO_TYPE },
           origin,
-          source: frame.contentWindow,
+          source,
         })
       );
     });
@@ -225,16 +234,80 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
     const { frame, postToFrame } = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID });
 
-    helloFrom(frame, SITE_ORIGIN);
+    helloFrom(frame.contentWindow, SITE_ORIGIN);
 
     expect(postToFrame).toHaveBeenCalledWith(settings("on"), SITE_ORIGIN);
+  });
+
+  it("sends the plugin catalog to the asking live preview and updates it on language changes", () => {
+    translation.language = "fr";
+    translation.translations = {
+      general: { save: "Enregistrer" },
+      visualEditing: { "toggle.always": "Toujours" },
+    };
+    const { frame, postToFrame } = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID });
+    mountBridgeWith(null);
+
+    expect(postToFrame).toHaveBeenLastCalledWith(settings("on"), "*");
+    helloFrom(frame.contentWindow, SITE_ORIGIN);
+    expect(postToFrame).toHaveBeenLastCalledWith(
+      { ...settings("on"), i18n: { language: "fr", messages: { "toggle.always": "Toujours" } } },
+      SITE_ORIGIN
+    );
+
+    translation.language = "en";
+    translation.translations = { visualEditing: { "toggle.always": "Always" } };
+    act(() => root!.render(<VisualEditingBridgeProvider>{null}</VisualEditingBridgeProvider>));
+    expect(postToFrame).toHaveBeenLastCalledWith(
+      { ...settings("on"), i18n: { language: "en", messages: { "toggle.always": "Always" } } },
+      SITE_ORIGIN
+    );
+  });
+
+  it("answers a registered preview pop-up's hello with the admin language", async () => {
+    const messages = { "toggle.always": "Toujours" };
+    translation.language = "fr";
+    translation.translations = { visualEditing: messages };
+    const adminOrigin = window.location.origin;
+    const { page } = createWindowPair({ adminOrigin, isPopup: true, pageOrigin: SITE_ORIGIN });
+    let popup: Window | null = null;
+    mountBridgeWith({ getWindow: () => popup, origin: SITE_ORIGIN });
+    popup = page;
+
+    const receive = vi.fn();
+    const stop = hearFrameSettings(page, () => adminOrigin, receive);
+    try {
+      await vi.waitFor(() =>
+        expect(receive).toHaveBeenCalledExactlyOnceWith({
+          i18n: { language: "fr", messages },
+          visualEditing: "on",
+        })
+      );
+    } finally {
+      stop();
+    }
+  });
+
+  it("ignores hellos from an unregistered pop-up or a registered pop-up at another origin", () => {
+    translation.language = "fr";
+    translation.translations = { visualEditing: { "toggle.always": "Toujours" } };
+    const registered = previewWindow();
+    const unregistered = previewWindow();
+    mountBridgeWith({ getWindow: () => registered, origin: SITE_ORIGIN });
+    vi.mocked(registered.postMessage).mockClear();
+
+    helloFrom(unregistered, SITE_ORIGIN);
+    helloFrom(registered, OTHER_ORIGIN);
+
+    expect(registered.postMessage).not.toHaveBeenCalled();
+    expect(unregistered.postMessage).not.toHaveBeenCalled();
   });
 
   it("turns visual editing off in any other frame of the admin, such as a card in a field", () => {
     mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
     const { frame, postToFrame } = frameInTheAdmin();
 
-    helloFrom(frame, SITE_ORIGIN);
+    helloFrom(frame.contentWindow, SITE_ORIGIN);
 
     expect(postToFrame).toHaveBeenCalledWith(settings("off"), SITE_ORIGIN);
   });
@@ -243,7 +316,7 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     mountBridgeWith(null);
     const { frame, postToFrame } = frameInTheAdmin();
 
-    helloFrom(frame, OTHER_ORIGIN);
+    helloFrom(frame.contentWindow, OTHER_ORIGIN);
 
     expect(postToFrame).toHaveBeenCalledWith(settings("off"), OTHER_ORIGIN);
   });
@@ -253,8 +326,8 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     const card = frameInTheAdmin({ visualEditing: "on" });
     const preview = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID, visualEditing: "off" });
 
-    helloFrom(card.frame, SITE_ORIGIN);
-    helloFrom(preview.frame, SITE_ORIGIN);
+    helloFrom(card.frame.contentWindow, SITE_ORIGIN);
+    helloFrom(preview.frame.contentWindow, SITE_ORIGIN);
 
     expect(card.postToFrame).toHaveBeenCalledWith(settings("on"), SITE_ORIGIN);
     expect(preview.postToFrame).toHaveBeenCalledWith(settings("off"), SITE_ORIGIN);
@@ -264,7 +337,7 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
     const { frame, postToFrame } = frameInTheAdmin();
 
-    helloFrom(frame, "null");
+    helloFrom(frame.contentWindow, "null");
 
     expect(postToFrame).not.toHaveBeenCalled();
   });
@@ -292,7 +365,7 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     const asking = frameInTheAdmin();
     const other = frameInTheAdmin();
 
-    helloFrom(asking.frame, SITE_ORIGIN);
+    helloFrom(asking.frame.contentWindow, SITE_ORIGIN);
 
     expect(asking.postToFrame).toHaveBeenCalledOnce();
     expect(other.postToFrame).not.toHaveBeenCalled();

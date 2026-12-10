@@ -67,10 +67,11 @@ const unlabeledFirst = ({ value }: { value?: unknown }) =>
     ? [...value].sort((one, other) => Number(Boolean(one.label)) - Number(Boolean(other.label)))
     : value;
 
-const germanSaves = { fail: false };
+const germanSaves = { denied: false, fail: false };
 
 const notes: CollectionConfig = {
   slug: "notes",
+  access: { update: ({ req }) => !germanSaves.denied || req.locale !== "de" },
   hooks: {
     beforeChange: [
       ({ data, req }) => {
@@ -403,6 +404,7 @@ describe("the rows of a document that hold relationships, changed without a form
     });
 
     afterEach(async () => {
+      germanSaves.denied = false;
       await payload.delete({ collection: "notes" as never, id: noteId });
     });
 
@@ -439,6 +441,20 @@ describe("the rows of a document that hold relationships, changed without a form
         { id: "l-1", label: "Home" },
         { id: "l-2", label: "About" },
       ]);
+    });
+
+    it("leaves a translation unrestored when the editor cannot update that locale", async () => {
+      const removed = await run(of("links"), { rowId: "l-1", type: "remove" });
+      germanSaves.denied = true;
+
+      const restored = await run(of("links"), {
+        token: String(removed.body.restoreToken),
+        type: "restore",
+      });
+
+      expect(restored.body).toMatchObject({ inOneLocaleOnly: true, ok: true });
+      expect((await stored("en")).links?.[0]).toMatchObject({ id: "l-1", label: "Home" });
+      expect((await stored("de")).links?.[0]?.label).not.toBe("Start");
     });
 
     it("says the row is back in this locale alone when another locale could not take it back, keeping it here", async () => {

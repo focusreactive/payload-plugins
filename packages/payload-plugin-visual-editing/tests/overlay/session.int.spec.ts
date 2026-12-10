@@ -261,13 +261,27 @@ describe("page store in a frame that turns visual editing off", () => {
     expect(store.read().isTurnedOffByFrame).toBe(false);
   });
 
-  it("asks nothing in a window of its own", () => {
+  it("asks the opener of a preview window for its settings", () => {
     const postToOpener = vi.fn();
     stubOpenerWindow({ closed: false, postMessage: postToOpener });
 
     attached();
 
-    expect(postToOpener).not.toHaveBeenCalled();
+    expect(postToOpener).toHaveBeenCalledWith({ type: VE_FRAME_HELLO_TYPE }, ADMIN_ORIGIN);
+  });
+
+  it("only follows its opener's language when the message comes from the admin origin", () => {
+    const opener = { closed: false, postMessage: vi.fn() };
+    stubOpenerWindow(opener);
+    const store = attached();
+    const i18n = { language: "fr", messages: { "toggle.always": "Toujours" } };
+    const translated = { ...settings("on"), i18n };
+
+    postFromAdmin(translated, { origin: "https://elsewhere.example", source: opener });
+    expect(store.read().i18n).toBeUndefined();
+
+    postFromAdmin(translated, { source: opener });
+    expect(store.read().i18n).toEqual(i18n);
   });
 });
 

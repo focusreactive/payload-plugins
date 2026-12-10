@@ -1,8 +1,10 @@
+import type { Translate } from "../../translations/translate.js";
 import type { VeEditorState } from "../../shared/protocol.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { TextPosition } from "../caret.js";
 
 export type EditSessionOptions = {
+  t?: Translate;
   twin: HTMLElement;
   state: VeEditorState;
   formats: VeRichTextFormats;

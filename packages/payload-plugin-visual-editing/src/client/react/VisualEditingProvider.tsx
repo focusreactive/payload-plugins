@@ -24,6 +24,7 @@ import type { OtherDocuments } from "../inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
 import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
 import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
+import type { Messages } from "../../translations/translate.js";
 import type { Session } from "../session.js";
 import type { VisualEditingMode } from "../visualEditingMode.js";
 
@@ -81,6 +82,8 @@ export function VisualEditingProvider({
   adminOrigin,
   adminBasePath,
   payloadApi: namedPayloadApi,
+  language,
+  messages,
   accentColor,
   accentTextColor,
   adminAccentColor,
@@ -107,6 +110,8 @@ export function VisualEditingProvider({
   adminOrigin?: string;
   adminBasePath?: string;
   payloadApi?: string;
+  language?: string;
+  messages?: Messages;
   onEdited?: () => void;
   onSave?: () => void;
   richTextEditor?: RichTextEditorLoader;
@@ -163,6 +168,8 @@ export function VisualEditingProvider({
         framedOnly,
         inlineEditing,
         instantPreview,
+        language,
+        messages,
         payloadApi: namedPayloadApi,
       },
       page
@@ -202,6 +209,8 @@ export function VisualEditingProvider({
     documentBadge,
     hasDocumentLabel,
     namedPayloadApi,
+    language,
+    messages,
     otherDocuments,
     hasPreviewUrlOf,
     pageDocumentKey,

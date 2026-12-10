@@ -1,3 +1,4 @@
+import { type MessageKey, type Translate, translateEnglish } from "../../translations/translate.js";
 import type {
   VeBlockTemplateOption,
   VeDocument,
@@ -30,9 +31,10 @@ export type RowInTheAdmin = { path: string; key: string };
 export type RowOperationsDeps = {
   executorOf(document: VeDocument): RowExecutor | null;
   getLocale(): string | undefined;
+  t?: Translate;
   notify(notice: StatusNotice): void;
   savedDocumentOf?(document: VeDocument): SavedDocument | null;
-  withdraw?(label: string): void;
+  withdraw?(id: string): void;
   rowInTheAdminOf?(document: VeDocument, row: RowInTheAdmin): SavedDocument | null;
   openRow?(document: VeDocument, row: RowInTheAdmin): boolean;
 };
@@ -65,68 +67,44 @@ export interface RowOperations {
 
 type OperationType = VeRowOperation["type"];
 
-export const UNDO_LABEL = "Undo";
-
-export const UNDONE_LABEL = "Undone";
-
-export const RESTORED_IN_ONE_LOCALE_LABEL = "Restored in this language only, check the others";
-
-export const DONE_LABELS: Record<Exclude<OperationType, "setVisibility">, string> = {
-  add: "Added",
-  duplicate: "Duplicated",
-  move: "Moved",
-  remove: "Removed",
-  restore: "Restored",
+const DONE_LABELS: Record<Exclude<OperationType, "setVisibility">, MessageKey> = {
+  add: "rows.added",
+  duplicate: "rows.duplicated",
+  move: "rows.moved",
+  remove: "rows.removed",
+  restore: "rows.restored",
 };
 
-export const HIDDEN_LABEL = "Hidden";
-
-export const SHOWN_LABEL = "Shown";
-
-export const PENDING_LABELS: Record<Exclude<OperationType, "setVisibility">, string> = {
-  add: "Adding…",
-  duplicate: "Duplicating…",
-  move: "Moving…",
-  remove: "Removing…",
-  restore: "Restoring…",
+const PENDING_LABELS: Record<Exclude<OperationType, "setVisibility">, MessageKey> = {
+  add: "rows.adding",
+  duplicate: "rows.duplicating",
+  move: "rows.moving",
+  remove: "rows.removing",
+  restore: "rows.restoring",
 };
-
-export const HIDING_LABEL = "Hiding…";
-
-export const SHOWING_LABEL = "Showing…";
-
-export const DUPLICATED_HIDDEN_LABEL = "Duplicated, hidden";
-
-export const REMOVED_FOR_GOOD_LABEL = "Removed, too large to undo";
-
-export const NOT_SHOWN_LABEL = "Added — not shown on this page";
-
-export const FILL_IN_LABEL = "Added — fill it in";
-
-export const NOT_SAVED_LABEL = "Not saved";
 
 const ADDS_A_ROW: ReadonlySet<string> = new Set(["add", "duplicate"]);
 
-const doneLabelOf = (operation: VeRowOperation, isOfAHiddenRow: boolean): string => {
-  if (operation.type === "duplicate" && isOfAHiddenRow) return DUPLICATED_HIDDEN_LABEL;
+const doneLabelOf = (operation: VeRowOperation, isOfAHiddenRow: boolean): MessageKey => {
+  if (operation.type === "duplicate" && isOfAHiddenRow) return "rows.duplicatedHidden";
   if (operation.type !== "setVisibility") return DONE_LABELS[operation.type];
-  return operation.hidden ? HIDDEN_LABEL : SHOWN_LABEL;
+  return operation.hidden ? "rows.hidden" : "rows.shown";
 };
 
-const pendingLabelOf = (operation: VeRowOperation): string => {
+const pendingLabelOf = (operation: VeRowOperation): MessageKey => {
   if (operation.type !== "setVisibility") return PENDING_LABELS[operation.type];
-  return operation.hidden ? HIDING_LABEL : SHOWING_LABEL;
+  return operation.hidden ? "rows.hiding" : "rows.showing";
 };
 
 export const PENDING_TOLD_AFTER_MS = 300;
 
-export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
-  busy: "Still loading, try again",
-  changed: "Changed elsewhere, reload the page",
-  edge: "This row cannot move any further",
-  failed: "Not done",
-  limit: "The row limit of this field is reached",
-  "not-editable": "These rows cannot be changed here",
+const ROW_REFUSAL_LABELS: Record<VeRowRefusal, MessageKey> = {
+  busy: "rows.busy",
+  changed: "save.changed",
+  edge: "rows.edge",
+  failed: "rows.failed",
+  limit: "rows.limit",
+  "not-editable": "rows.notEditable",
 };
 
 export const MOVES_UNDONE_TOGETHER_MS = NOTICE_SHOWN_MS;
@@ -155,6 +133,7 @@ const affectedRowOf = (operation: VeRowOperation, answer: VeRowOperationAnswer):
 export function createRowOperations({
   executorOf,
   getLocale,
+  t = translateEnglish,
   notify,
   savedDocumentOf = () => null,
   withdraw = () => undefined,
@@ -205,7 +184,7 @@ export function createRowOperations({
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
     const tellItIsPending = setTimeout(
-      () => notify({ isPending: true, label: pendingLabelOf(operation) }),
+      () => notify({ isPending: true, label: t(pendingLabelOf(operation)) }),
       PENDING_TOLD_AFTER_MS
     );
     await earlier;
@@ -232,7 +211,8 @@ export function createRowOperations({
     notify({
       asksToReload: refusal === ROWS_CHANGED,
       hasFailed: true,
-      label: ROW_REFUSAL_LABELS[refusal],
+      id: ROW_REFUSAL_LABELS[refusal],
+      label: t(ROW_REFUSAL_LABELS[refusal]),
     });
   };
 
@@ -282,7 +262,7 @@ export function createRowOperations({
       isRestoredInOneLocaleOnly ||= answer.inOneLocaleOnly === true;
       tellDone(field, inverse, answer);
     }
-    notify({ label: isRestoredInOneLocaleOnly ? RESTORED_IN_ONE_LOCALE_LABEL : UNDONE_LABEL });
+    notify({ label: t(isRestoredInOneLocaleOnly ? "rows.partiallyRestored" : "rows.undone") });
   };
 
   return {
@@ -329,7 +309,7 @@ export function createRowOperations({
     tellNotSaved(document) {
       if (!documentsChangedInTheForm.has(documentAddressOf(document))) return;
       movesOfOneRow = null;
-      notify({ hasFailed: true, label: NOT_SAVED_LABEL });
+      notify({ hasFailed: true, label: t("save.failed") });
       for (const listener of notSavedListeners) listener(document);
     },
     takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
@@ -339,7 +319,7 @@ export function createRowOperations({
     },
     tellNotShown(field, row) {
       notify({
-        label: NOT_SHOWN_LABEL,
+        label: t("rows.notShown"),
         opens: rowInTheAdminOf(field, row),
         staysUntilDismissed: true,
         ...undoOfTheNewRow(field, row),
@@ -349,7 +329,7 @@ export function createRowOperations({
       const document = fieldInTheLocaleOfThePage(field);
       if (openRow(document, row)) return;
       notify({
-        label: FILL_IN_LABEL,
+        label: t("rows.fillIn"),
         opens: rowInTheAdminOf(document, row),
         staysUntilDismissed: true,
         ...undoOfTheNewRow(field, row),
@@ -372,7 +352,7 @@ export function createRowOperations({
       const isOfANewRow = answer.newRowId !== undefined;
       const action = inverses && {
         isOfANewRow,
-        label: UNDO_LABEL,
+        label: t("rows.undo"),
         run: once(() => undo(field, inverses)),
         until: Date.now() + NOTICE_SHOWN_MS,
       };
@@ -389,8 +369,8 @@ export function createRowOperations({
       notify({
         ...(savedAsADraftOf && !answer.cannotBeUndone && { document: savedAsADraftOf }),
         label: answer.cannotBeUndone
-          ? REMOVED_FOR_GOOD_LABEL
-          : doneLabelOf(operation, isOfAHiddenRow),
+          ? t("rows.removedForGood")
+          : t(doneLabelOf(operation, isOfAHiddenRow)),
         ...(action && { action }),
       });
       tellDone(field, operation, answer);

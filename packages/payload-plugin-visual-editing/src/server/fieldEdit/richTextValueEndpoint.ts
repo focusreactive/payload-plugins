@@ -22,7 +22,7 @@ const isRowNotSavedYet = async (
 export const richTextValueEndpoint = draftFieldEndpoint({
   answer: async (field, asked, req, timings) => {
     const { document, schema, shown } = field;
-    if (!(await document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
+    if (!(await document.mayUpdate(req, asked.locale))) return DOCUMENT_NOT_UPDATABLE;
     const shownRichText = await timings.measure("state", () =>
       shownRichTextOf(shown, schema, asked.key)
     );

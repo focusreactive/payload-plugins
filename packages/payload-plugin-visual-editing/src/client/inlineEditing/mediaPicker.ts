@@ -1,3 +1,7 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
+import { en } from "../../translations/messages/en.js";
+import { translateMarkup } from "../translateMarkup.js";
+import { UPLOAD_REFUSED } from "./mediaLibrary.js";
 import type { VeEditedField, VeMediaOption } from "../../shared/protocol.js";
 import type { MediaLibrary } from "./mediaLibrary.js";
 
@@ -14,8 +18,8 @@ export const DATA_VE_MEDIA_PICKER_ATTR = "data-ve-media-picker";
 
 export const SEARCH_PAUSE_MS = 250;
 
-export const MEDIA_NOT_LOADED = "The media could not be loaded";
-export const NO_MEDIA_FOUND = "No media found";
+export const MEDIA_NOT_LOADED = en["media.failed"];
+export const NO_MEDIA_FOUND = en["media.empty"];
 
 const FIRST_PAGE = 1;
 const SELECTED_ATTR = "aria-pressed";
@@ -188,19 +192,19 @@ const TEMPLATE = `
 <div class="backdrop"></div>
 <div role="dialog" aria-modal="true" aria-labelledby="ve-media-picker-title">
   <header>
-    <h2 id="ve-media-picker-title">Replace image</h2>
-    <input type="search" placeholder="Search by file name" aria-label="Search by file name">
+    <h2 id="ve-media-picker-title" data-ve-message="field.replaceImage"></h2>
+    <input type="search" data-ve-placeholder="media.search" data-ve-label="media.search">
   </header>
-  <div class="grid" role="group" aria-label="Media"></div>
-  <button type="button" data-action="${LOAD_MORE}" hidden>Load more</button>
+  <div class="grid" role="group" data-ve-label="media.title"></div>
+  <button type="button" data-action="${LOAD_MORE}" data-ve-message="media.more" hidden></button>
   <p role="status"></p>
   <p role="alert"></p>
   <footer>
     <input type="file" accept="${UPLOADED_FILE_TYPES}" hidden>
-    <button type="button" data-action="${UPLOAD_NEW}" disabled>Upload new</button>
+    <button type="button" data-action="${UPLOAD_NEW}" data-ve-message="media.upload" disabled></button>
     <span class="spacer"></span>
-    <button type="button" data-action="${CANCEL}">Cancel</button>
-    <button type="button" data-action="${USE_SELECTED}" disabled>Use selected</button>
+    <button type="button" data-action="${CANCEL}" data-ve-message="common.cancel"></button>
+    <button type="button" data-action="${USE_SELECTED}" data-ve-message="media.use" disabled></button>
   </footer>
 </div>
 `;
@@ -265,7 +269,8 @@ const withSelectedListed = (
 export function createMediaPicker(
   doc: Document,
   library: MediaLibrary,
-  thumbnailSrcOf: (media: VeMediaOption) => string
+  thumbnailSrcOf: (media: VeMediaOption) => string,
+  t: Translate = translateEnglish
 ): MediaPicker {
   let pick: OpenPick | null = null;
 
@@ -336,7 +341,7 @@ export function createMediaPicker(
   const showDocuments = (open: OpenPick, focused?: VeMediaOption["id"]) => {
     const toFocus = focused ?? focusedMediaIdOf(open);
     open.parts.grid.replaceChildren(...open.documents.map((media) => optionOf(open, media)));
-    open.parts.note.textContent = open.documents.length === 0 ? NO_MEDIA_FOUND : "";
+    open.parts.note.textContent = open.documents.length === 0 ? t("media.empty") : "";
     optionIn(open, toFocus)?.focus();
   };
 
@@ -350,7 +355,7 @@ export function createMediaPicker(
       open.onRefused();
       return;
     }
-    open.parts.alert.textContent = options ? "" : MEDIA_NOT_LOADED;
+    open.parts.alert.textContent = options ? "" : t("media.failed");
     if (!options) return;
     const earlier = page === FIRST_PAGE ? [] : open.documents;
     const firstAdded = options.documents.find(
@@ -386,8 +391,12 @@ export function createMediaPicker(
     const answer = await library.upload(open.field, collection, descriptionField, file);
     if (pick !== open) return;
     open.parts.upload.disabled = false;
-    open.parts.alert.textContent = "error" in answer ? answer.error : "";
-    if ("error" in answer) return;
+    if ("error" in answer) {
+      open.parts.alert.textContent =
+        answer.error === UPLOAD_REFUSED ? t("media.uploadFailed") : answer.error;
+      return;
+    }
+    open.parts.alert.textContent = "";
     open.parts.search.value = "";
     open.selected = answer.media;
     open.documents = withSelectedListed(open.documents, answer.media);
@@ -437,6 +446,7 @@ export function createMediaPicker(
     const shadow = host.attachShadow({ mode: "open" });
     // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
+    translateMarkup(shadow, t);
     const open: OpenPick = {
       collection: null,
       descriptionField: null,

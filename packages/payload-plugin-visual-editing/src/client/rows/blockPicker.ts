@@ -1,3 +1,6 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
+import { en } from "../../translations/messages/en.js";
+import { translateMarkup } from "../translateMarkup.js";
 import { focusedElementOf } from "../focusedElement.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 
@@ -32,9 +35,9 @@ export const DATA_VE_BLOCK_PICKER_ATTR = "data-ve-block-picker";
 
 export const BLOCK_PICKER_LAYER = "block-picker";
 
-export const NOTHING_FOUND = "Nothing found";
+export const NOTHING_FOUND = en["blocks.empty"];
 
-export const FOUND_LABEL = "Search results";
+export const FOUND_LABEL = en["blocks.results"];
 
 const ITEM_ID_ATTR = "data-item-id";
 const SOURCE_ID_ATTR = "data-source-id";
@@ -44,8 +47,6 @@ const KEY_PRESSED = "keydown";
 const IN_CAPTURE_PHASE = true;
 const SHOWN_BY_THE_PICKER_ALONE = "manual";
 const CANCEL = "cancel";
-
-export const CLOSE_LABEL = "Close";
 
 const DEFAULT_BLOCK_IMAGE = `<svg viewBox="0 0 231 151" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <rect width="231" height="151" class="paper"/>
@@ -293,13 +294,13 @@ const TEMPLATE = `
 <div class="backdrop"></div>
 <div role="dialog" aria-modal="true" aria-labelledby="ve-block-picker-title">
   <header>
-    <h2 id="ve-block-picker-title">Add a block</h2>
-    <input type="search" placeholder="Search for a block" aria-label="Search">
+    <h2 id="ve-block-picker-title" data-ve-message="blocks.add"></h2>
+    <input type="search" data-ve-placeholder="blocks.search" data-ve-label="common.search">
   </header>
   <div role="tablist" hidden></div>
   <p role="status"></p>
-  <div class="grid" role="group" aria-label="Blocks"></div>
-  <button type="button" data-action="${CANCEL}" aria-label="${CLOSE_LABEL}" title="${CLOSE_LABEL}">×</button>
+  <div class="grid" role="group" data-ve-label="blocks.title"></div>
+  <button type="button" data-action="${CANCEL}" data-ve-label="common.close" data-ve-title="common.close">×</button>
 </div>
 `;
 
@@ -397,7 +398,7 @@ export const OPENED_JUST_NOW_MS = 700;
 
 const isTheRestOfADoubleClick = ({ detail }: MouseEvent): boolean => detail > 1;
 
-export function createBlockPicker(doc: Document): BlockPicker {
+export function createBlockPicker(doc: Document, t: Translate = translateEnglish): BlockPicker {
   let pick: OpenPick | null = null;
 
   const close = () => {
@@ -470,9 +471,12 @@ export function createBlockPicker(doc: Document): BlockPicker {
       ? cardsOfEverySource(open, search.value)
       : cardsOf(shown ?? NO_SOURCE, search.value);
     grid.replaceChildren(...cards);
-    status.textContent = cards.length === 0 ? NOTHING_FOUND : "";
+    status.textContent = cards.length === 0 ? t("blocks.empty") : "";
     tabs.hidden = open.sources.length < 2 || searchesEverySource;
-    grid.setAttribute("aria-label", searchesEverySource ? FOUND_LABEL : (shown?.label ?? ""));
+    grid.setAttribute(
+      "aria-label",
+      searchesEverySource ? t("blocks.results") : (shown?.label ?? "")
+    );
     for (const tab of tabs.querySelectorAll("button")) {
       const isShown = tab.getAttribute(SOURCE_ID_ATTR) === open.shownSourceId;
       tab.setAttribute(SELECTED_TAB_ATTR, String(isShown));
@@ -623,6 +627,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     const shadow = host.attachShadow({ mode: "open" });
     // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
+    translateMarkup(shadow, t);
     shadow.addEventListener("mousedown", keepTheFocus);
     const open: OpenPick = {
       focusedBefore: focusedElementOf(doc),

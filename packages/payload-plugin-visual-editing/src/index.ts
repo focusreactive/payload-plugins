@@ -3,6 +3,8 @@ import type { CollectionConfig, Field, GlobalConfig } from "payload";
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
 import type { ValueExcludePredicate } from "./excludeValues.js";
+import type { Translations } from "./translations/translate.js";
+import { mergeTranslations } from "./translations/index.js";
 import type { Enrichment } from "./server/markedReads.js";
 
 import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "./shared/mediaOption.js";
@@ -70,6 +72,8 @@ const INTERNAL_COLLECTIONS = [
 const BRIDGE_COMPONENT_PATH = `${PACKAGE_NAME}/admin#VisualEditingBridgeProvider`;
 
 export type VisualEditingPluginConfig = {
+  /** Override or add UI messages per Payload admin language. */
+  translations?: Translations;
   skipCollections?: string[];
   skipGlobals?: string[];
   excludeFieldNames?: string[];
@@ -164,6 +168,7 @@ export const visualEditingPlugin = createGuardedPlugin<
 
     return {
       ...config,
+      i18n: mergeTranslations(config.i18n, pluginConfig.translations),
       custom: instantPreview ? withSchemaCache(config.custom, schemaCache) : config.custom,
       collections: config.collections?.map((collection) => {
         if (skipCols.has(collection.slug)) return collection;

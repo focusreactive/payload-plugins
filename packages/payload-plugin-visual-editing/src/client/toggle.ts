@@ -1,3 +1,5 @@
+import { type Translate, translateEnglish } from "../translations/translate.js";
+import { translateMarkup } from "./translateMarkup.js";
 import type { VisualEditingMode } from "./visualEditingMode.js";
 
 import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
@@ -5,7 +7,7 @@ import { zoomOf } from "./overlay/zoom.js";
 import { VISUAL_EDITING_MODES } from "./visualEditingMode.js";
 
 export interface Toggle {
-  show(mode: VisualEditingMode): void;
+  show(mode: VisualEditingMode, t?: Translate): void;
   remove(): void;
 }
 
@@ -14,14 +16,8 @@ export const DATA_VE_TOGGLE_ATTR = "data-ve-toggle";
 const DRAGGING_ATTR = "data-dragging";
 const ON_ATTR = "data-on";
 
-const MODES: Record<VisualEditingMode, { label: string; description: string }> = {
-  always: { description: "Outline all editable content", label: "Always" },
-  hover: { description: "Outline editable content on hover", label: "Hover" },
-  off: { description: "Hide edit outlines", label: "Off" },
-};
-
 const modeButton = (mode: VisualEditingMode) =>
-  `<button type="button" role="radio" tabindex="-1" data-mode="${mode}" title="${MODES[mode].description}" aria-label="${MODES[mode].description}">${MODES[mode].label}</button>`;
+  `<button type="button" role="radio" tabindex="-1" data-mode="${mode}" data-ve-title="toggle.${mode}Description" data-ve-label="toggle.${mode}Description" data-ve-message="toggle.${mode}"></button>`;
 
 /** Where the control was dropped, kept between page loads. */
 export const TOGGLE_POSITION_STORAGE_KEY = "visual-editing-toggle-position";
@@ -158,7 +154,7 @@ const TEMPLATE = `
     .card, button, .dot { transition: none; }
   }
 </style>
-<div class="card" title="Drag to move">
+<div class="card" data-ve-title="toggle.drag">
   <span class="grip" aria-hidden="true">
     <svg width="6" height="10" viewBox="0 0 6 10" fill="currentColor">
       <circle cx="1" cy="1" r="1" /><circle cx="5" cy="1" r="1" />
@@ -166,7 +162,7 @@ const TEMPLATE = `
       <circle cx="1" cy="9" r="1" /><circle cx="5" cy="9" r="1" />
     </svg>
   </span>
-  <span class="label" id="ve-toggle-label"><span class="dot" aria-hidden="true"></span>Visual editing</span>
+  <span class="label" id="ve-toggle-label"><span class="dot" aria-hidden="true"></span><span data-ve-message="toggle.title"></span></span>
   <div role="radiogroup" aria-labelledby="ve-toggle-label">
     ${VISUAL_EDITING_MODES.map(modeButton).join("")}
   </div>
@@ -237,6 +233,7 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
   const shadow = host.attachShadow({ mode: "open" });
   // security-allow raw-html: a constant template of the plugin, no document data
   shadow.innerHTML = TEMPLATE;
+  translateMarkup(shadow, translateEnglish);
   const buttons = [...shadow.querySelectorAll<HTMLButtonElement>("button")];
 
   shadow.addEventListener("click", (event) => {
@@ -311,7 +308,8 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
       win.removeEventListener("resize", keepInView);
       host.remove();
     },
-    show(shownMode) {
+    show(shownMode, t = translateEnglish) {
+      translateMarkup(shadow, t);
       host.toggleAttribute(ON_ATTR, shownMode !== "off");
       for (const button of buttons) {
         const isShown = button.dataset.mode === shownMode;

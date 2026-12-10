@@ -208,6 +208,10 @@ const restoreInOtherLocales = async (
       const stored = row && (await document.readAsStored(readIn(rows, locale)));
       const held = row && rows.find(stored);
       if (!row || !held?.rows.some(({ id }) => String(id) === rowId)) continue;
+      if (!(await document.mayUpdate(rows.req, locale))) {
+        isRestoredEverywhere = false;
+        continue;
+      }
       const restored = held.rows.map((kept) => (String(kept.id) === rowId ? row : kept));
       await document.saveDraftAsStored({
         autosave: rows.field.autosave,
@@ -258,7 +262,7 @@ const answerOf = async (
   const rows: RowsOfADocument = { asked, field, find, req };
   const [stored, mayUpdate] = await Promise.all([
     timings.measure("stored", () => field.readStored()),
-    timings.measure("access", () => field.document.mayUpdate(req)),
+    timings.measure("access", () => field.document.mayUpdate(req, asked.locale)),
   ]);
   const found = find(stored);
   if (!found || found.readOnly) return FIELD_NOT_EDITABLE;

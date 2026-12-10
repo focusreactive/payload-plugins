@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type { BadgeAction } from "../overlay/editBadge.js";
 import type { VeEditedField } from "../../shared/protocol.js";
@@ -49,6 +50,7 @@ export type InlineEditingCtx = OwnerOptions & {
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
+  t?: Translate;
 };
 
 export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
@@ -122,6 +124,7 @@ export function createInlineEditing(
   getCtx: () => InlineEditingCtx,
   openForms: OpenForms | null
 ): InlineEditing {
+  const t: Translate = (key, vars) => (getCtx().t ?? translateEnglish)(key, vars);
   const fields = new Map<Element, FieldMatch>();
   let saveStatus: SaveStatus | null = null;
   let savedDocumentOf: ((document: VeDocument) => SavedDocument | null) | null = null;
@@ -213,13 +216,14 @@ export function createInlineEditing(
 
   const textEditing = createTextEditing({ beginEdit: transport.beginEdit, tracker });
 
-  const openingLoader = createOpeningLoader(document);
+  const openingLoader = createOpeningLoader(document, t);
   const richTextEditing = createRichTextEditing({
     beginEdit: transport.beginEdit,
     channel,
     endOtherEdits: () => textEditing.commit(),
     getCtx,
     loader: openingLoader,
+    t,
     pageFields,
     senderOf: routes.senderOf,
     tracker,
@@ -228,11 +232,12 @@ export function createInlineEditing(
     beginImageEdit: transport.beginImageEdit,
     getCtx,
     isInsideRichText: richTextEditing.isInsideRichText,
+    t,
     mediaApiOf: (field) => routes.senderOf(field).mediaApi(),
     pageFields,
     tracker,
   });
-  saveStatus = createSaveStatus(document, transport.retry);
+  saveStatus = createSaveStatus(document, transport.retry, undefined, t);
 
   const rowInTheAdmin = (rowsDocument: VeDocument, { key, path }: RowInTheAdmin) => {
     const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
@@ -249,6 +254,7 @@ export function createInlineEditing(
         : null;
     },
     getLocale: () => getCtx().locale,
+    t,
     notify: (notice) => saveStatus?.notify(notice),
     openRow(rowsDocument, row) {
       const { href, open } = rowInTheAdmin(rowsDocument, row);

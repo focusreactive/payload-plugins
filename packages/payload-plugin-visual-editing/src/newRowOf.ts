@@ -133,7 +133,7 @@ export const newRowOf = async ({
   if (!document) return null;
   const [stored, mayUpdate] = await Promise.all([
     document.readAsStored({ depth: 0, locale: asked.locale, user }),
-    document.mayUpdate(req),
+    document.mayUpdate(req, asked.locale),
   ]);
   const found = storedRowsAt(document.schemaFields(), stored, asked, referencedBlocksOf(req), null);
   if (!mayUpdate || !found || found.readOnly) return null;

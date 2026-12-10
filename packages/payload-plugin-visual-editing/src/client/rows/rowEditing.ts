@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
 import type {
   VeBlockOption,
   VeBlockTemplateOption,
@@ -50,6 +51,7 @@ import { createRowToolbar } from "./rowToolbar.js";
 import { distanceTo, isOnTheWayTo } from "./toolbarAim.js";
 
 export type RowEditingDeps = {
+  t?: Translate;
   operations: RowOperations;
   showStatusAt(element: Element, keptClear: () => readonly DOMRect[]): void;
   placeStatus(): void;
@@ -117,10 +119,6 @@ export const TEMPLATES_KEPT_MS = 60_000;
 
 export const TEMPLATES_WAIT_MS = 1500;
 
-const BLOCKS_LABEL = "Blocks";
-
-const PRESETS_LABEL = "Presets";
-
 type KnownTemplates = {
   asked: Promise<VeBlockTemplateOption[] | null>;
   until: number;
@@ -183,6 +181,7 @@ export function createRowEditing(
     placeStatus,
     rowRenderer = null,
     showStatusAt,
+    t = translateEnglish,
   }: RowEditingDeps,
   measure: Measure = liveMeasure
 ): RowEditing {
@@ -215,7 +214,7 @@ export function createRowEditing(
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
   let isWaitingForTemplates = false;
-  const picker = createBlockPicker(document);
+  const picker = createBlockPicker(document, t);
 
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
     optionsOfFields.get(rowsFieldAddressOf(field));
@@ -240,7 +239,7 @@ export function createRowEditing(
     clearing = null;
   };
 
-  const toolbar = createRowToolbar(measure);
+  const toolbar = createRowToolbar(measure, t);
 
   let isToolbarShown = false;
 
@@ -576,9 +575,13 @@ export function createRowEditing(
     const blocks: PickerSource = {
       id: BLOCKS_SOURCE,
       items: options.blocks.map(({ slug, ...block }) => ({ ...block, id: slug, keywords: [slug] })),
-      label: BLOCKS_LABEL,
+      label: t("blocks.title"),
     };
-    const ofPresets: PickerSource = { id: PRESETS_SOURCE, items: presets, label: PRESETS_LABEL };
+    const ofPresets: PickerSource = {
+      id: PRESETS_SOURCE,
+      items: presets,
+      label: t("blocks.presets"),
+    };
     const templateOf = ({ item, sourceId }: PickedItem) =>
       templates.find(({ id }) => sourceId === PRESETS_SOURCE && id === item.id);
     picker.open(

@@ -73,7 +73,7 @@ const answerOf = async (
     held.mayUpdateTheField &&
     showsTheRowsOf(shown, held) &&
     document.drafts() !== null &&
-    (await document.mayUpdate(req));
+    (await document.mayUpdate(req, field.locale));
   const answer: OptionsAnswer = { options: held && optionsSeenIn(shown, held, canUpdate, req) };
   return answer;
 };

@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
 import { ACCENT_VAR, DATA_VE_LAYER_ATTR, DEFAULT_ACCENT } from "../overlay/constants.js";
 
 export interface OpeningLoader {
@@ -8,8 +9,6 @@ export interface OpeningLoader {
 export const DATA_VE_OPENING_ATTR = "data-ve-opening";
 
 export const OPENING_LOADER_DELAY_MS = 150;
-
-const OPENING_LABEL = "Opening…";
 
 const GAP_PX = 8;
 
@@ -68,7 +67,7 @@ const TEMPLATE = `
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
-export function createOpeningLoader(doc: Document): OpeningLoader {
+export function createOpeningLoader(doc: Document, t: Translate = translateEnglish): OpeningLoader {
   const view = doc.defaultView ?? window;
   let host: HTMLElement | null = null;
   const waits = new Set<ReturnType<typeof setTimeout>>();
@@ -98,7 +97,7 @@ export function createOpeningLoader(doc: Document): OpeningLoader {
     // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
     const label = shadow.querySelector("span");
-    if (label) label.textContent = OPENING_LABEL;
+    if (label) label.textContent = t("field.opening");
     doc.body.append(host);
     place(element);
     return host;
