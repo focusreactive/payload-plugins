@@ -1,3 +1,5 @@
+## @focus-reactive/payload-plugin-ab [4.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.0...@focus-reactive/payload-plugin-ab@4.0.1) (2026-12-10)
+
 # @focus-reactive/payload-plugin-ab [4.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.1.0...@focus-reactive/payload-plugin-ab@4.0.0) (2026-12-09)
 
 
