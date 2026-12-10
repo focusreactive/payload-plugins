@@ -9,26 +9,23 @@ import styles from "./styles.module.scss";
 
 type BarLineProps = {
   text: string;
-  error: Error | null;
   tone: "status" | "alert";
   aside?: ReactNode;
 };
 
-export function BarLine({ text, error, tone, aside }: BarLineProps) {
+export function BarLine({ text, tone, aside }: BarLineProps) {
   const line = useRef<HTMLParagraphElement>(null);
-  const shown = error?.message ?? text;
-  const role = error ? "alert" : tone;
-  const cut = useTextCut(line, shown);
+  const cut = useTextCut(line, text);
   return (
     <div className={styles.line}>
       <p
         ref={line}
-        role={role}
+        role={tone}
         tabIndex={-1}
-        title={cut ? shown : undefined}
-        className={classNames(styles.text, role === "alert" && styles.alert)}
+        title={cut ? text : undefined}
+        className={classNames(styles.text, tone === "alert" && styles.alert)}
       >
-        {shown}
+        {text}
       </p>
       {aside}
     </div>

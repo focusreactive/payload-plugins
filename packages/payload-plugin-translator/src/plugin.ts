@@ -25,6 +25,7 @@ import {
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
 import { setUpModules } from "./server/modules/plugin-config/setUpModule.js";
+import { MANAGE_JOBS, TRANSLATE } from "./server/modules/plugin-config/rights.js";
 import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames.js";
 import { withOneName } from "./server/modules/plugin-config/withOneName.js";
 import { toChainMember } from "./server/modules/plugin-config/toChainMember.js";
@@ -315,6 +316,10 @@ export function translatorPlugin(
           maxDocumentsPerRequest: settings.maxDocumentsPerRequest,
           registered: endpoints.map(({ method, path }) => ({ method, path })),
           routeCutOff,
+          rightGates: {
+            translate: rights.resolve(TRANSLATE),
+            manageJobs: rights.resolve(MANAGE_JOBS),
+          },
           collections: collectionFacts(
             (config.collections ?? []).filter((collection) => collectionSlugs.has(collection.slug)),
             config.localization ? config.localization.defaultLocale : undefined

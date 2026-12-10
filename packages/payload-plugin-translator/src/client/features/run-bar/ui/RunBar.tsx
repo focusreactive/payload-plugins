@@ -48,7 +48,7 @@ function Contents({
 }: ContentsProps): ReactNode {
   switch (state.kind) {
     case "loading":
-      return <BarLine text="Reading the translations…" error={commands.error} tone="status" />;
+      return <BarLine text="Reading the translations…" tone="status" />;
     case "unread":
     case "no-right":
       return null;
@@ -99,7 +99,8 @@ export function RunBar(props: RunBarProps) {
   const { state, plan, commands, labelOf, original } = props;
   const [asking, setAsking] = useState<RebuildQuestion | null>(null);
   const keptFocus = useFocusKeptInBar();
-  if (state.kind === "unread" || state.kind === "no-right") return null;
+  const hidden = state.kind === "unread" || state.kind === "no-right";
+  if (hidden && commands.error === null) return null;
 
   const untranslated = state.kind === "failed" ? state.retry.map(labelOf) : [];
   const question = questionOf(plan, labelOf);
@@ -111,6 +112,7 @@ export function RunBar(props: RunBarProps) {
   return (
     <section className={styles.bar} aria-label="Translation run" {...keptFocus}>
       <div className={styles.controls}>
+        {commands.error && <BarLine text={commands.error.message} tone="alert" />}
         <Contents {...props} rebuild={rebuild} untranslated={untranslated} />
       </div>
       {asking && words && (

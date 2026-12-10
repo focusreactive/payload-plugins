@@ -3,7 +3,7 @@
  * off what the real modules registered, so only a real boot can show the two agree.
  */
 import { describe, it, expect, vi } from "vitest";
-import type { CollectionConfig, Config, Endpoint } from "payload";
+import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
 
 import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
 import { withAutoTranslate } from "../../../../auto-translate-config.js";
@@ -15,7 +15,8 @@ import { documentTranslation, fieldTranslation } from "../../../../composition/m
 import { deriveAbilities } from "../../../../types/wire/deriveAbilities.js";
 import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints.js";
 import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
-import { everyoneInDocuments } from "./bootWith.js";
+import type { TranslationModule } from "../TranslationModule.interface.js";
+import { everyoneInDocuments, requestBy } from "./bootWith.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -52,18 +53,30 @@ const boot = async (options: Partial<TranslatorPluginConfig> = {}, host: Partial
   } as unknown as Config);
 };
 
-const adminConfigOf = (config: Config): TranslateKitConfig => {
+const sourceOf = (config: Config) => {
   const exports = (config.admin?.components?.providers ?? []).filter(
     (entry): entry is CacheProviderExport => entry instanceof CacheProviderExport
   );
   expect(exports).toHaveLength(1);
-  const { basePath, maxDocumentsPerRequest, collections, registered } = exports[0].serverProps;
+  return exports[0].serverProps;
+};
+
+const adminConfigOf = (config: Config): Omit<TranslateKitConfig, "rights"> => {
+  const { basePath, maxDocumentsPerRequest, collections, registered } = sourceOf(config);
   return {
     basePath,
     maxDocumentsPerRequest,
     collections,
     abilities: deriveAbilities(registered, basePath),
   };
+};
+
+const rightsOf = async (config: Config, req: PayloadRequest) => {
+  const { translate, manageJobs } = sourceOf(config).rightGates;
+  const holds = async (gate: typeof translate) => {
+    return gate !== undefined && (await gate({ req, channel: "session" })) === true;
+  };
+  return { translate: await holds(translate), manageJobs: await holds(manageJobs) };
 };
 
 const ACTIONS = [
@@ -187,5 +200,44 @@ describe("a route the host already has stays the host's", () => {
       (endpoint) => endpoint.method === "post" && endpoint.path === "/translator/enqueue"
     );
     expect(enqueues).toEqual([own]);
+  });
+});
+
+describe("the admin is told what the signed-in user may do", () => {
+  const anna = requestBy({ id: "anna", collection: "users", _strategy: "local-jwt" });
+  const bob = requestBy({ id: "bob", collection: "users", _strategy: "local-jwt" });
+  const onlyAnna = ({ req }: { req: PayloadRequest }) => req.user?.id === "anna";
+
+  it("asks the gates the routes ask, so each flag follows the user", async () => {
+    const config = await boot({
+      access: { translate: onlyAnna },
+      modules: [
+        documentTranslation({ access: { ...everyoneInDocuments, manageJobs: onlyAnna } }),
+        fieldTranslation(),
+      ],
+    });
+
+    expect(await rightsOf(config, anna)).toEqual({ translate: true, manageJobs: true });
+    expect(await rightsOf(config, bob)).toEqual({ translate: false, manageJobs: false });
+  });
+
+  it("tells a user holding translate but not manageJobs exactly that", async () => {
+    const config = await boot({
+      modules: [
+        documentTranslation({ access: { ...everyoneInDocuments, manageJobs: () => false } }),
+        fieldTranslation(),
+      ],
+    });
+
+    expect(await rightsOf(config, anna)).toEqual({ translate: true, manageJobs: false });
+  });
+
+  it("boots for a host that replaced documentTranslation and reads manageJobs as false", async () => {
+    const hostsOwn: TranslationModule = { name: "host-documents", setup: () => undefined };
+
+    const config = await boot({ modules: [hostsOwn, fieldTranslation()] });
+
+    expect(sourceOf(config).rightGates.manageJobs).toBeUndefined();
+    expect(await rightsOf(config, anna)).toEqual({ translate: true, manageJobs: false });
   });
 });

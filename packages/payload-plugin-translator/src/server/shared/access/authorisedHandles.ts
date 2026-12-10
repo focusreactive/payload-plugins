@@ -24,8 +24,7 @@ function queuedBy(run: RunAssignment, user: PayloadRequest["user"]): boolean {
  * translate; refusing it to everyone would leave such a run with nothing able to clear it, and
  * clearing work that is not yours is what the right is for.
  *
- * This answers whether a caller may ACT on a run. Starting one is a further question its own route
- * answers first, and answers differently: a run with no requester has nobody to run it as.
+ * Starting a run asks `authorisedToStart` instead, which also refuses a run with no requester.
  */
 export async function authorisedHandles(query: {
   req: PayloadRequest;

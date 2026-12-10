@@ -93,6 +93,7 @@ describe("the run plan's defaults", () => {
       locales: ["de"],
       queuedAt: AT,
       undelivered: ["de"],
+      may: { run: true, cancel: true },
     };
     const result = plan([behind, empty, live], emptyDraft(AT), fixtureTree, run);
 

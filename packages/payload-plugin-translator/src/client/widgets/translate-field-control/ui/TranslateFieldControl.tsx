@@ -44,7 +44,7 @@ const asError = (reason: unknown): Error => {
  *   edited locale is the original.
  */
 const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
-  const { abilities } = useTranslateKitConfig();
+  const { abilities, rights } = useTranslateKitConfig();
   const { i18n } = useTranslation();
   const { value, path } = useField<unknown>();
   const locale = useLocale();
@@ -68,7 +68,12 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
       })
     : null;
   const saved = collectionSlug !== undefined && id !== undefined && id !== null;
-  const view = fieldControlView({ allowed: abilities.translateField, saved, pair, outcome });
+  const view = fieldControlView({
+    allowed: abilities.translateField && rights.translate,
+    saved,
+    pair,
+    outcome,
+  });
 
   const writeFieldValue = (next: unknown) => {
     dispatchFields({ type: "UPDATE", path, value: next, initialValue: next });

@@ -111,6 +111,7 @@ function Tree({ client, selectionStore, userId, documents, enabled = true }: Tre
       config={{
         basePath: "/translator",
         maxDocumentsPerRequest: LIMIT,
+        rights: { translate: true, manageJobs: true },
         abilities: ABILITIES,
         collections: {},
       }}

@@ -1,5 +1,5 @@
 import type { LocaleCode } from "../../../types/wire/primitives.js";
-import type { DocumentRunState } from "../../../types/wire/DocumentRunState.js";
+import type { DocumentRun } from "../../../types/wire/DocumentRunState.js";
 import type { RunState } from "../../../types/wire/RunState.js";
 import { toClientErrorMessage } from "../../shared/http/index.js";
 
@@ -74,9 +74,7 @@ export function runStateOf({ runs, locale, configuredLocales }: RunStateQuestion
   return { status: "not-started", ...covers, failedLocale: blamed.row.targetLng };
 }
 
-export function documentRunStatusOf(
-  rows: readonly ReportedRun[]
-): DocumentRunState["status"] | null {
+export function documentRunStatusOf(rows: readonly ReportedRun[]): DocumentRun["status"] | null {
   if (rows.some((run) => run.status === "running")) return "running";
   if (rows.some((run) => run.status === "pending")) return "queued";
   if (rows.some((run) => run.status !== "completed")) return "failed";
@@ -93,7 +91,7 @@ export function documentRunStateOf({
   newestRun: rows,
   runsInWindow,
   configuredLocales,
-}: DocumentRunQuestion): DocumentRunState | null {
+}: DocumentRunQuestion): DocumentRun | null {
   const [first] = rows;
   if (!first || !runsInWindow.some((run) => run.row.handle === first.row.handle)) return null;
 

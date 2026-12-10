@@ -8,7 +8,12 @@ const SOON = new Date("2026-12-07T09:01:00.000Z");
 const LATE = new Date("2026-12-07T09:30:00.000Z");
 const LABELS: Record<string, string> = { es: "Español", fr: "Français" };
 const labelOf = (locale: string) => LABELS[locale] ?? locale;
-const run = { locales: ["es", "fr"], undelivered: ["es", "fr"], queuedAt: AT };
+const run = {
+  locales: ["es", "fr"],
+  undelivered: ["es", "fr"],
+  queuedAt: AT,
+  may: { run: true, cancel: true },
+};
 
 describe("the run bar's words", () => {
   it("names the queued locales by label", () => {
@@ -32,6 +37,8 @@ describe("the run bar's words", () => {
       kind: "failed",
       failedLocale: "fr",
       retry: ["fr", "es"],
+      queuedAt: AT,
+      may: { run: true, cancel: true },
       idle: { kind: "nothing-ticked" },
     } as const;
 

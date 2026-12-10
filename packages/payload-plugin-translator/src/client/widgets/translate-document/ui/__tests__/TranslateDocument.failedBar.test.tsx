@@ -140,22 +140,20 @@ describe("the run bar after a failed run", () => {
     expect(bar.queryByRole("button", { name: /^Why/u })).toBeNull();
   });
 
-  it("shows a refused start in place of the failure line", async () => {
+  it("shows a refused start above the failure line, which stays", async () => {
     const { repository } = show({ rules: failing(MESSAGE) });
     vi.spyOn(repository, "enqueueDocument").mockRejectedValue(new Error("The server said no"));
     const dialog = await openPanel();
-    const alert = await within(dialog).findByRole("alert");
+    const failure = await within(dialog).findByRole("alert");
     tick(dialog, "Nederlands");
 
     fireEvent.click(barOf(dialog).getByRole("button", { name: "Translate Nederlands" }));
 
-    await waitFor(() =>
-      expect(barOf(dialog).getByRole("alert").textContent).toBe("The server said no")
-    );
-    expect(barOf(dialog).getAllByRole("alert")).toHaveLength(1);
-    expect(barOf(dialog).getByRole("alert").closest("section > div")).toBe(
-      alert.closest("section > div")
-    );
+    await waitFor(() => expect(barOf(dialog).getAllByRole("alert")).toHaveLength(2));
+    const [refusal, stays] = barOf(dialog).getAllByRole("alert");
+    expect(refusal?.textContent).toBe("The server said no");
+    expect(stays).toBe(failure);
+    expect(refusal?.closest("section > div")).toBe(failure.closest("section > div"));
   });
 
   it("gives the cut line its full text as a title", async () => {

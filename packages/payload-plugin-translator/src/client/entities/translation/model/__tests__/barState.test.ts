@@ -17,12 +17,14 @@ const queuedRun: DocumentRunState = {
   locales: RUN,
   queuedAt: AT,
   undelivered: ["de", "it"],
+  may: { run: true, cancel: true },
 };
 const runningRun: DocumentRunState = {
   status: "running",
   locales: RUN,
   queuedAt: AT,
   undelivered: ["de", "it"],
+  may: { run: true, cancel: true },
   current: "de",
 };
 const failedRun: DocumentRunState = {
@@ -30,6 +32,7 @@ const failedRun: DocumentRunState = {
   locales: RUN,
   queuedAt: AT,
   undelivered: ["de", "it"],
+  may: { run: true, cancel: true },
   failedLocale: "de",
   message: "Quota exceeded",
 };
@@ -132,6 +135,7 @@ describe("a live run", () => {
       locales: ["fr", "de", "it"],
       undelivered: ["de", "it"],
       queuedAt: AT,
+      may: { run: true, cancel: true },
     });
   });
 
@@ -143,7 +147,15 @@ describe("a live run", () => {
       locales: ["fr", "de", "it"],
       undelivered: ["de", "it"],
       queuedAt: AT,
+      may: { run: true, cancel: true },
     });
+  });
+
+  it.each([
+    { run: true, cancel: false },
+    { run: false, cancel: true },
+  ])("carries what the user may do with it: %o", (may) => {
+    expect(barStateOf(inputOf({ ...queuedRun, may }))).toMatchObject({ kind: "queued", may });
   });
 
   it("shows without the translate right", () => {
@@ -160,12 +172,25 @@ describe("a live run", () => {
 });
 
 describe("a failed run", () => {
+  it.each([
+    { run: true, cancel: false },
+    { run: false, cancel: true },
+  ])("carries when it was queued and what the user may do with it: %o", (may) => {
+    expect(barStateOf(inputOf({ ...failedRun, may }))).toMatchObject({
+      kind: "failed",
+      queuedAt: AT,
+      may,
+    });
+  });
+
   it("names the run's failed locale and message, and retries what the run did not deliver", () => {
     expect(barStateOf(inputOf(failedRun))).toEqual({
       kind: "failed",
       failedLocale: "de",
       message: "Quota exceeded",
       retry: ["de", "it"],
+      queuedAt: AT,
+      may: { run: true, cancel: true },
       idle: { kind: "nothing-joinable" },
     });
   });
@@ -185,6 +210,8 @@ describe("a failed run", () => {
       failedLocale: "de",
       message: "Quota exceeded",
       retry: ["de", "it"],
+      queuedAt: AT,
+      may: { run: true, cancel: true },
     });
   });
 
@@ -211,6 +238,8 @@ describe("a failed run", () => {
       failedLocale: "de",
       message: "Quota exceeded",
       retry: ["de", "it"],
+      queuedAt: AT,
+      may: { run: true, cancel: true },
       idle,
     };
     expect(barStateOf({ ...inputOf(failedRun, plan), abilities: { translate } })).toEqual(expected);

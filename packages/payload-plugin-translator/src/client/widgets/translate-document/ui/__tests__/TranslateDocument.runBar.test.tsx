@@ -712,21 +712,20 @@ describe("the bar's line", () => {
 });
 
 describe("a command's error", () => {
-  it("takes the line's place in the same row, and the next command clears it", async () => {
+  it("is its own line above the state's, and the next command clears it", async () => {
     const { repository } = show();
     const enqueue = vi
       .spyOn(repository, "enqueueDocument")
       .mockRejectedValueOnce(new Error("The server said no"));
     const dialog = await loadedPanel();
-    const row = barOf(dialog).getByRole("status").closest("section > div");
+    const status = barOf(dialog).getByRole("status");
 
     fireEvent.click(barButton(dialog, "Translate Français and Español"));
 
     const alert = await barOf(dialog).findByRole("alert");
     expect(alert.textContent).toBe("The server said no");
-    expect(barOf(dialog).queryByRole("status")).toBeNull();
-    expect(alert.closest("section > div")).toBe(row);
-    expect(row?.parentElement?.children).toHaveLength(1);
+    expect(barOf(dialog).getByRole("status")).toBe(status);
+    expect(alert.parentElement?.nextElementSibling).toBe(status.parentElement);
 
     enqueue.mockResolvedValueOnce({ success: true, queued: 0 });
     fireEvent.click(barButton(dialog, "Translate Français and Español"));

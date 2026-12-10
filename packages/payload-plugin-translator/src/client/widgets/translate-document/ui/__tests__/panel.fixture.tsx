@@ -128,6 +128,7 @@ export function show({
           basePath: "/translator",
           maxDocumentsPerRequest: 500,
           abilities,
+          rights: { translate: true, manageJobs: true },
           collections: { pages: { autoTranslate } },
         }}
       >
