@@ -76,7 +76,10 @@ export default function DefaultCard({
             (link.variant ?? ButtonVariant.Default) === ButtonVariant.Default && "!p-0 leading-5"
           )}
         >
-          <span>{link.text || "Learn more"}</span>
+          <span>
+            {link.text || "Learn more"}
+            {title && <span className="sr-only"> about {title}</span>}
+          </span>
           <ChevronRight
             aria-hidden
             size={16}
