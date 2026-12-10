@@ -48,6 +48,14 @@ export const IMAGES: SeedImage[] = [
   },
 ];
 
+export const LOGO: SeedImage = {
+  key: "logo",
+  alt: "Northwind logo",
+  title: "Northwind",
+  from: "#0f172a",
+  to: "#4f46e5",
+};
+
 export const renderImage = async ({ title, from, to }: SeedImage): Promise<Buffer> => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">

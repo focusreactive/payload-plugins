@@ -122,6 +122,7 @@ export const accessPolicy = defineAccessPolicy({
   },
   globals: {
     header: { read: isStaff, update: isStaff },
+    footer: { read: isStaff, update: isStaff },
     _abManifest: { read: anyone, update: nobody },
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
