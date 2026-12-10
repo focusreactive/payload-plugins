@@ -2,7 +2,7 @@
 
 `@focus-reactive/payload-plugin-scheduling`
 
-[publish scheduling demo](VIDEOURL_scheduling)
+[publish scheduling demo](https://github.com/user-attachments/assets/42efbc3a-6e6f-42cd-a7ad-563b162f86af)
 
 Set a future publish date on a draft in Payload CMS v3, and a cron publishes it with the rights of the user who scheduled it.
 The plugin turns on Payload's built-in `schedulePublish` on the collections and globals you list.

@@ -2,7 +2,7 @@
 
 `@focus-reactive/payload-plugin-ab`
 
-[a/b variations demo](VIDEOURL_ab)
+[a/b variations demo](https://github.com/user-attachments/assets/a22b2abe-bd4f-4350-a0cc-e2628977d8fd)
 
 This plugin runs A/B tests on [Payload CMS](https://payloadcms.com/) v3 pages served by Next.js.
 Editors create page variants in the Payload admin and set each variant's share of traffic.
