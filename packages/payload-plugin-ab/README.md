@@ -257,9 +257,10 @@ Left alone, search engines see it as a duplicate page, so keep variants out of e
   });
   ```
 
-- Mark a variant `noindex, follow` in its page metadata.
-- Point its canonical URL (and its hreflang alternates) at the original page, in the same locale.
+- Point a variant's canonical URL (and its hreflang alternates) at the original page, in the same locale.
   A visitor bucketed into the variant still sees the original as canonical, because the rewrite keeps the original URL.
+- Give a variant the original's robots directive, never a `noindex` of its own.
+  The variant is served at the original URL, so a crawler bucketed into it would read that `noindex` as a directive for the original page.
 - Use the original's breadcrumbs and URL in JSON-LD.
 - Do not index variants for semantic search, and skip them when you render search results.
 
