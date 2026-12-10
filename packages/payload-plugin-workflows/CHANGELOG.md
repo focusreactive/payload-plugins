@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-workflows [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-workflows@3.0.0...@focus-reactive/payload-plugin-workflows@3.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **workflows:** show the refusal message in a production build ([#361](https://github.com/focusreactive/payload-plugins/issues/361)) ([bfb2dda](https://github.com/focusreactive/payload-plugins/commit/bfb2dda380070ee1056458362213c302180d3c74))
+
 # @focus-reactive/payload-plugin-workflows [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-workflows@2.1.0...@focus-reactive/payload-plugin-workflows@3.0.0) (2026-12-09)
 
 
