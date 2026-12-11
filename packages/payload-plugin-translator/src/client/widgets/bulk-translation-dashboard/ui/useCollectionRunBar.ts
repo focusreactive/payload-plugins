@@ -5,7 +5,7 @@ import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { plural } from "../../../shared/lib/text/plural.js";
 import { barNotes } from "../model/barNotes.js";
 import type { CollectionWords } from "../model/CollectionWords.types.js";
-import { notQueuedLine } from "../model/queuedDocuments.js";
+import { notQueuedLine, upToDateLine } from "../model/queuedDocuments.js";
 import { translateGate } from "../model/translateGate.js";
 import type { CollectionRunBarProps } from "./CollectionRunBar.types.js";
 import type { useCollectionBatch } from "./useCollectionBatch.js";
@@ -19,6 +19,11 @@ type RunBarSources = {
   selection: Pick<ReturnType<typeof usePanelSelection>, "read" | "writes">;
   adding: boolean;
   onDone: () => void;
+};
+
+const noticeOf = (lines: readonly (string | null)[]): string | null => {
+  const said = lines.filter((line) => line !== null);
+  return said.length === 0 ? null : said.join(" ");
 };
 
 export function useCollectionRunBar({
@@ -51,7 +56,10 @@ export function useCollectionRunBar({
     };
   };
   return {
-    notice: notQueuedLine(queue.notQueued, words.counted),
+    notice: noticeOf([
+      notQueuedLine(queue.notQueued, words.counted),
+      upToDateLine(queue.upToDate.count, queue.upToDate.queued, queue.upToDate.notQueued),
+    ]),
     bar: {
       line: `${words.counted(batch.queue.length)} · ${plural(targets.length, "locale", "locales")}`,
       notes: barNotes(abilities.staleness, batch.skipped.length),
