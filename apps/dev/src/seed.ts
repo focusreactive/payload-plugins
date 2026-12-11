@@ -7,6 +7,13 @@ import { IMAGES, LOGO, renderImage } from "./seed/media";
 import type { ImageIds } from "./seed/pages";
 import { pageTranslations, pagesEn } from "./seed/pages";
 import { deepNestSample } from "./seed/playground";
+import {
+  handWrittenTitle,
+  scenarioArticles,
+  scenarioPageData,
+  scenarioPages,
+  scenarioPlaygrounds,
+} from "./seed/scenarios";
 
 // Seeds the dev SQLite DB with a fictional company's site: pages with heroes and content sections,
 // a blog whose rich text holds blocks (callouts with their own rich text, testimonials, calls to
@@ -14,12 +21,20 @@ import { deepNestSample } from "./seed/playground";
 // German on some documents, so the panel shows locales written by hand. Run from apps/dev:
 //   bun run seed
 //
-// Idempotent: media, pages, articles and playground are wiped and recreated on every run; the admin
-// user is find-or-created; the header and footer globals are overwritten in en and de, and fr is
+// Idempotent: media, pages, articles and playground are wiped and recreated on every run; the users
+// are find-or-created; the header and footer globals are overwritten in en and de, and fr is
 // left empty.
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "dev@example.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
+
+// One user per translator right in access.policy.ts: the first holds no role, so it may translate
+// but not translate in bulk, publish or manage others' runs.
+const SEEDED_USERS: { email: string; title: string; roles: ("admin" | "editor")[] }[] = [
+  { email: ADMIN_EMAIL, title: "Dev Admin", roles: [] },
+  { email: "editor@example.com", title: "Editor", roles: ["editor"] },
+  { email: "admin@example.com", title: "Admin", roles: ["admin"] },
+];
 
 // Articles and playground auto-translate on save, and the provider may be a paid one: the seed
 // writes the way the plugin writes its own translations, which auto-translate leaves alone.
@@ -48,6 +63,60 @@ const seedGlobals = async (payload: Payload) => {
   payload.logger.info("Seeded the header and footer globals: en complete, de partial, fr empty");
 };
 
+const seedUsers = async (payload: Payload) => {
+  for (const user of SEEDED_USERS) {
+    // security-allow local-api: the seed looks up its own users by email before any user exists to act as
+    const existing = await payload.find({
+      collection: "users",
+      where: { email: { equals: user.email } },
+      limit: 1,
+    });
+    if (existing.docs.length === 0) {
+      // security-allow local-api: creates the sandbox users, which no signed-in user exists yet to do
+      await payload.create({ collection: "users", data: { ...user, password: ADMIN_PASSWORD } });
+      payload.logger.info(`Created user ${user.email} / ${ADMIN_PASSWORD}`);
+    }
+  }
+};
+
+const seedScenarios = async (payload: Payload) => {
+  for (const scenarioPage of scenarioPages) {
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+    const created = await payload.create({
+      collection: "pages",
+      locale: "en",
+      data: scenarioPageData(scenarioPage),
+      context: QUIETLY,
+    });
+    if (scenarioPage.handWritten) {
+      // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+      await payload.update({
+        collection: "pages",
+        id: created.id,
+        locale: scenarioPage.handWritten,
+        data: { title: handWrittenTitle(scenarioPage.id), _status: scenarioPage.status },
+        context: QUIETLY,
+      });
+    }
+  }
+  for (const article of scenarioArticles) {
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+    await payload.create({ collection: "articles", locale: "en", data: article, context: QUIETLY });
+  }
+  for (const playground of scenarioPlaygrounds) {
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
+    await payload.create({
+      collection: "playground",
+      locale: "en",
+      data: { ...playground, _status: "published" },
+      context: QUIETLY,
+    });
+  }
+  payload.logger.info(
+    `Seeded scenario documents: ${scenarioPages.length} pages, ${scenarioArticles.length} articles, ${scenarioPlaygrounds.length} playground`
+  );
+};
+
 const run = async () => {
   const payload = await getPayload({ config });
   const wipe = (collection: "media" | "pages" | "articles" | "playground") => {
@@ -55,20 +124,7 @@ const run = async () => {
     return payload.delete({ collection, where: { id: { exists: true } }, context: QUIETLY });
   };
 
-  // security-allow local-api: the seed looks up its own admin by email before any user exists to act as
-  const existingUser = await payload.find({
-    collection: "users",
-    where: { email: { equals: ADMIN_EMAIL } },
-    limit: 1,
-  });
-  if (existingUser.docs.length === 0) {
-    // security-allow local-api: creates the first admin, which no signed-in user exists yet to do
-    await payload.create({
-      collection: "users",
-      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, title: "Dev Admin" },
-    });
-    payload.logger.info(`Created admin user ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
-  }
+  await seedUsers(payload);
 
   await wipe("pages");
   await wipe("articles");
@@ -148,6 +204,8 @@ const run = async () => {
     context: QUIETLY,
   });
   payload.logger.info("Seeded 2 playground documents");
+
+  if (process.env.SEED_SCENARIOS === "1") await seedScenarios(payload);
 
   payload.logger.info(`Seed complete. Sign in as ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
 };
