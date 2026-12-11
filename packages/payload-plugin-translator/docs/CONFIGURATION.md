@@ -73,9 +73,9 @@ translatorPlugin({
 })
 ```
 
-`targets` (required) are the locales to translate into. `debounceMs` (default `0`) delays the run, merging rapid edits into one. A save that changes the default locale's translatable content queues a run for the whole document: with drafts on a publish, without drafts on every save. It only queues, so something must run the queue (see [task runners](#task-runners)). The plugin refuses to start when a collection's targets name nothing but the default locale or undeclared locales; an empty `targets` list keeps it off. A global takes it the same way, and only when it is also in `globals`.
+`targets` (required) are the locales to translate into. `debounceMs` (default `0`) delays the run, merging rapid edits into one. A save that changes the default locale's translatable content queues a run for the whole document when the user who saved passes the `translate` right: with drafts on a publish, without drafts on every save. A save with no user queues nothing; a script or seed that needs translations saves as a user whose role passes `translate`. It only queues, so something must run the queue (see [task runners](#task-runners)). The plugin refuses to start when a collection's targets name nothing but the default locale or undeclared locales; an empty `targets` list keeps it off. A global takes it the same way, and only when it is also in `globals`.
 
-**Auto-translate publishes what it writes** when a publish triggered it. If translations need review first, translate from the admin, which saves drafts.
+**Auto-translate publishes what it writes** only when a publish triggered it and the user who saved passes the `publish` right of `documentTranslation({ access })`; otherwise, and when that module is not configured, it writes drafts. If translations need review first, translate from the admin, which saves drafts.
 
 ## Drafts and publishing
 

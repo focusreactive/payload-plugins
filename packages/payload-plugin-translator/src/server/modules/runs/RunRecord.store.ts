@@ -281,7 +281,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
    * `db.updateMany` writes only the columns in `data`.
    */
   private async writeColumns(where: Where, data: Record<string, unknown>): Promise<void> {
-    // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
+    // security-allow payload-db: writes only the named columns of the plugin's own run-record collection, closed to every caller, so a write committed by another process since is not reverted
     await this.payload.db.updateMany({
       req: this.req(),
       collection: this.collection,
