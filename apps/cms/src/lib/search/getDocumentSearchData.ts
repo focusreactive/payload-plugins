@@ -26,7 +26,7 @@ export async function getDocumentSearchData(
       id: documentId,
       locale: locale as Locale,
     });
-    if (!doc) {
+    if (!doc || doc._abVariantOf) {
       return null;
     }
 

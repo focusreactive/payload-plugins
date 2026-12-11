@@ -90,7 +90,7 @@ export type LanguageCode = string;
 /**
  * What the plugin tells a provider about one translation request, beyond the text itself.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export type TranslationRequest = {
   sourceLng: LanguageCode;
@@ -114,7 +114,7 @@ export interface TranslationProvider {
   /**
    * An absent group is read as no limit of any kind.
    *
-   * @since 1.0.0
+   * @since 2.0.0
    */
   readonly capabilities?: ProviderCapabilities;
 }

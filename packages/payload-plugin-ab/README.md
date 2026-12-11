@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-ab`
 
+[a/b variations demo](https://github.com/user-attachments/assets/a22b2abe-bd4f-4350-a0cc-e2628977d8fd)
+
 This plugin runs A/B tests on [Payload CMS](https://payloadcms.com/) v3 pages served by Next.js.
 Editors create page variants in the Payload admin and set each variant's share of traffic.
 Next.js middleware routes visitors to the original or a variant before rendering, from a prebuilt manifest instead of a query on the pages.
@@ -235,6 +237,32 @@ The manifest global must stay readable by anyone, because the site middleware re
 For each original page with published variants, it holds the path of the page and the variants' buckets, which are their slugs, their rewrite paths and shares of traffic.
 These are published pages that visitors can already reach, so the manifest discloses nothing more, as long as a custom `generateVariantData` returns only routing data.
 Whatever `generateVariantData` returns is public.
+
+## SEO
+
+A variant is a separate published document that visitors reach through a rewrite of the original path.
+Left alone, search engines see it as a duplicate page, so keep variants out of everything a crawler or a visitor can browse.
+
+- Exclude variants from sitemaps and site search.
+  Variants are the documents whose `_abVariantOf` field is set:
+
+  ```ts
+  const pages = await payload.find({
+    collection: "pages",
+    overrideAccess: false,
+    where: {
+      _status: { equals: "published" },
+      _abVariantOf: { exists: false },
+    },
+  });
+  ```
+
+- Point a variant's canonical URL (and its hreflang alternates) at the original page, in the same locale.
+  A visitor bucketed into the variant still sees the original as canonical, because the rewrite keeps the original URL.
+- Give a variant the original's robots directive, never a `noindex` of its own.
+  The variant is served at the original URL, so a crawler bucketed into it would read that `noindex` as a directive for the original page.
+- Use the original's breadcrumbs and URL in JSON-LD.
+- Do not index variants for semantic search, and skip them when you render search results.
 
 ## Traffic percentages
 

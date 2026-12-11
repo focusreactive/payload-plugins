@@ -28,14 +28,14 @@ export type TranslatorSettingsOptions = {
    * This route translates inside the HTTP request, so the ceiling is whatever your platform will
    * wait for. Over the limit the route answers with a message instead of translating.
    * @default 24000
-   * @since 1.0.0
+   * @since 2.0.0
    */
   fieldTextLimit?: number;
   /**
    * How many documents one request may queue, counted after "select all" has been resolved to ids.
    * Over the limit the route refuses the whole request and queues nothing, naming both numbers.
    * @default 500
-   * @since 1.0.0
+   * @since 2.0.0
    */
   maxDocumentsPerRequest?: number;
   /**
@@ -44,7 +44,7 @@ export type TranslatorSettingsOptions = {
    *
    * The cap is per run, so concurrent runs multiply the burst on your provider's rate limit.
    * @default 4
-   * @since 1.0.0
+   * @since 2.0.0
    */
   providerCallConcurrency?: number;
 };

@@ -18,7 +18,7 @@ export type TranslationTask = DocumentAddress & {
    * `onQueued` included: the runner names the run before it says it took the work.
    *
    * @since 0.16.0
-   * @since 1.0.0 always present.
+   * @since 2.0.0 always present.
    */
   handle: string;
 };
@@ -63,7 +63,7 @@ export type TranslationLifecycleCallbacks = {
    * Fired once for a locale that was attempted and failed. For a provider failure `error` carries
    * `code`; any other `error` is a plugin or Payload failure.
    *
-   * @since 1.0.0 no longer fires for a locale the run never reached — see {@link
+   * @since 2.0.0 no longer fires for a locale the run never reached — see {@link
    * TranslationLifecycleCallbacks.onAbandoned}.
    *
    * @since 0.7.0
@@ -72,7 +72,7 @@ export type TranslationLifecycleCallbacks = {
   /**
    * Fired once for a locale the run never attempted, because another locale's failure ended it.
    *
-   * @since 1.0.0
+   * @since 2.0.0
    */
   onAbandoned?: (task: TranslationTask) => void | Promise<void>;
   /**

@@ -37,6 +37,15 @@ type Versions = { previous: unknown; sent: unknown; stored: unknown; value: unkn
 const FIELD_EDIT_CONTEXT_KEY = "visualEditingFieldEdit";
 const PATH_NOT_STORED = 422;
 
+class RowNotStored extends APIError {
+  // Payload answers "An unknown error occurred." for an error with an empty name, and a minified build leaves APIError's class anonymous.
+  override name = "RowNotStored";
+
+  constructor() {
+    super("The edited row is not in the stored document.", PATH_NOT_STORED);
+  }
+}
+
 const issuedSaves = new WeakSet<object>();
 
 export const fieldEditContextOf = (document: VeDocument, key: string, sent: unknown) => {
@@ -192,7 +201,7 @@ const editedOf = (versions: Versions, segments: string[]): unknown => {
     );
   }
   if (!rowWithId(versions.stored, segment)) {
-    throw new APIError("The edited row is not in the stored document.", PATH_NOT_STORED);
+    throw new RowNotStored();
   }
   return rowsOf(versions, (atRow, rowId) =>
     rowId === segment ? editedOf(atRow, rest) : keptOf(atRow)

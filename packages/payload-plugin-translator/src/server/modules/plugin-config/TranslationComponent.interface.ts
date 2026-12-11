@@ -3,7 +3,7 @@ import type { ComponentContext } from "./ComponentContext.interface.js";
 /**
  * An admin control the plugin attaches to every managed collection.
  *
- * @since 1.0.0
+ * @since 2.0.0
  */
 export interface TranslationComponent {
   /**

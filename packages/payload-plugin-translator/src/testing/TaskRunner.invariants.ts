@@ -68,7 +68,7 @@ export type MakeTaskRunner = (
  * @param name - how the implementation under test is reported
  * @param make - called fresh for every check
  * @param provider - the provider that creates the runner; the suite reads what it declares it can do
- * @since 1.0.0
+ * @since 2.0.0
  */
 export function assertTaskRunnerContract(
   name: string,

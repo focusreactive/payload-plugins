@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.0...@focus-reactive/payload-plugin-visual-editing@3.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **visual-editing:** show the stored-row error message in a production build ([#367](https://github.com/focusreactive/payload-plugins/issues/367)) ([efb23d5](https://github.com/focusreactive/payload-plugins/commit/efb23d5324d329fa7653a91ff70a3c72f69e0229)), closes [#361](https://github.com/focusreactive/payload-plugins/issues/361)
+
 # @focus-reactive/payload-plugin-visual-editing [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.2.0...@focus-reactive/payload-plugin-visual-editing@3.0.0) (2026-12-09)
 
 

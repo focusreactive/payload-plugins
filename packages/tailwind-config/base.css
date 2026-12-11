@@ -84,7 +84,7 @@
   --color-muted: var(--color-white-5);
   --color-muted-foreground: var(--color-white-70);
   --color-subtle-foreground: var(--color-white-50);
-  --color-faint-foreground: var(--color-white-40);
+  --color-faint-foreground: var(--color-white-50);
 
   --color-brand: var(--color-violet-600);
   --color-brand-hover: var(--color-violet-500);

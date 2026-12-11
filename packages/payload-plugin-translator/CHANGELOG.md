@@ -1,3 +1,35 @@
+# @focus-reactive/payload-plugin-translator [2.0.0-next.5](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.4...@focus-reactive/payload-plugin-translator@2.0.0-next.5) (2026-12-10)
+
+# @focus-reactive/payload-plugin-translator [2.0.0-next.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.3...@focus-reactive/payload-plugin-translator@2.0.0-next.4) (2026-12-10)
+
+
+### Code Refactoring
+
+* **translator:** address a document by its kind, collection or global ([6acfc54](https://github.com/focusreactive/payload-plugins/commit/6acfc54fbe4e7baafb610553ff31985feb0977bb))
+
+
+### Features
+
+* **translator:** auto-translate a global when it is saved ([0be0679](https://github.com/focusreactive/payload-plugins/commit/0be0679a0a1c4b8f3c9e736a12fb4792a9515f9a))
+* **translator:** translate a global from a panel in its edit view ([a06cf18](https://github.com/focusreactive/payload-plugins/commit/a06cf18bffa0676131751924387c473d0f1220b0)), closes [docs/DEPRECATIONS.md#reserved-first-segment-global](https://github.com/docs/DEPRECATIONS.md/issues/reserved-first-segment-global)
+* **translator:** translate one field of a global from its control ([49f02d4](https://github.com/focusreactive/payload-plugins/commit/49f02d4192933ade5247946476b8f82f6b1f6b5d))
+
+
+### BREAKING CHANGES
+
+* **translator:** `global` is reserved as the first path segment of a
+route. A host-written module named `global` makes the plugin stop at
+start-up and name the module; rename it. `/run` on a document the caller
+cannot read now answers 404 instead of 403. See
+* **translator:** TranslationTask, AuthorisedWork, RunAssignment,
+EnqueueAssignment.work, SystemPromptContext.document and
+TranslationRequest.document carry a DocumentAddress instead of
+collection and id (collectionSlug and collectionId on the work). A host
+that reads these fields stops compiling until it narrows on `kind`, for
+example `if (task.kind === "collection") task.collection`. A custom
+runner reads `work.document`. Migration for each type is in
+packages/payload-plugin-translator/docs/DEPRECATIONS.md.
+
 # @focus-reactive/payload-plugin-translator [2.0.0-next.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.2...@focus-reactive/payload-plugin-translator@2.0.0-next.3) (2026-12-10)
 
 

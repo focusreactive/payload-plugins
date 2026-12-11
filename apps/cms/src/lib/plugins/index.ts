@@ -17,6 +17,7 @@ import {
   type AskModel,
 } from "@focus-reactive/payload-plugin-translator";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
+import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
 import { contentAgentPlugin } from "@focus-reactive/payload-plugin-content-agent";
 import { nestedDocsPlugin } from "@payloadcms/plugin-nested-docs";
 import { redirectsPlugin } from "@payloadcms/plugin-redirects";
@@ -34,6 +35,7 @@ import serverExtractPageContent from "@/collections/Page/serverExtractPageConten
 import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
@@ -42,6 +44,7 @@ import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
+import { editorialReview } from "@/lib/plugins/workflows/editorialReview";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
@@ -300,7 +303,7 @@ export const plugins: Plugin[] = [
     ],
     site: {
       baseUrl: getServerSideURL(),
-      faviconUrl: "/favicon.ico",
+      faviconUrl: SITE_ICON_PATH,
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
     generation: { apiKey: process.env.OPENAI_API_KEY },
@@ -462,6 +465,11 @@ export const plugins: Plugin[] = [
     },
   }),
 
+  workflowsPlugin({
+    workflows: [editorialReview],
+    access: accessPolicy.plugins.workflows,
+  }),
+
   visualEditingPlugin({
     access: accessPolicy.plugins["visual-editing"],
     adminBasePath: "/admin",
@@ -479,6 +487,8 @@ export const plugins: Plugin[] = [
       "comments",
       "comment-reads",
       "ab-experiments",
+      "workflow-instances",
+      "workflow-events",
       "payload-mcp-api-keys",
       "seo-keyphrases",
     ],

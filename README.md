@@ -41,7 +41,7 @@ To add an individual plugin to an existing Payload project, see the install comm
 
 ## A/B Testing Plugin for Payload CMS
 
-[a/b variations demo](https://github.com/user-attachments/assets/a775fede-a9f6-4f2b-be97-edcdd5964d4d)
+[a/b variations demo](https://github.com/user-attachments/assets/a22b2abe-bd4f-4350-a0cc-e2628977d8fd)
 
 Native experiments with a dynamic percentage of traffic going to each content variant. Control everything from the same page you're working on — page variants, middleware, and analytics adapters included.
 
@@ -57,7 +57,7 @@ bun add @focus-reactive/payload-plugin-ab
 
 ## Analytics Plugin for Payload CMS
 
-[analytics demo](https://github.com/user-attachments/assets/2edc33a1-9f75-4589-a6bb-b34efc765de2)
+[analytics demo](https://github.com/user-attachments/assets/32096982-16db-4dd8-8468-ff3e08ba49de)
 
 A full GA4-backed analytics dashboard right inside the Payload admin — KPIs, traffic, top pages/sources/events, devices, geography, sessions, journeys, and lead-action conversions. GA4 stays the source of truth (nothing touches your database), and a tiny client tracking layer fires page views and conversion events for you. Includes an optional A/B analytics tab that pairs with the A/B testing plugin.
 
@@ -73,7 +73,7 @@ bun add @focus-reactive/payload-plugin-analytics
 
 ## SEO Plugin for Payload CMS
 
-[seo analysis demo](https://github.com/user-attachments/assets/7c27aafe-60ae-46dc-80d9-8413a0ab5c75)
+[seo analysis demo](https://github.com/user-attachments/assets/5e919329-f2cf-4ffa-8221-e21e11fad3c7)
 
 Real-time SEO analysis right inside the document editor, powered by Yoast. A button in the editor toolbar opens a drawer that reads your unsaved form values and runs the full Yoast engine in the browser — keyphrase optimization, on-page checks, readability, inclusive language, content vitals, and a live Google SERP preview. Nothing touches your database: zero new fields, collections, or globals.
 
@@ -105,7 +105,7 @@ bun add @focus-reactive/payload-plugin-presets
 
 ## Comments Plugin for Payload CMS
 
-[comments demo](https://github.com/user-attachments/assets/6d1f6044-260c-4388-8d90-1c1e2c5484c1)
+[comments demo](https://github.com/user-attachments/assets/cf7bfe76-63a6-435d-8921-1144dda4cf84)
 
 A way to collaborate inside the CMS. Inline field comments, mentions, annotations — helpful for both the content team and developers, letting everyone leave feedback directly inside the admin.
 
@@ -121,6 +121,8 @@ bun add @focus-reactive/payload-plugin-comments
 
 ## AI Translation Plugin for Payload CMS
 
+[ai translation demo](https://github.com/user-attachments/assets/bb25cd10-7574-4ba6-9f3c-20844090bf0f)
+
 Payload already has a localization plugin, so we built a plugin to do AI translations on top of it — fill in every localized field with one click. Pluggable providers (OpenAI included), bulk translation from list view, and full Lexical rich-text support.
 
 ```bash
@@ -135,7 +137,7 @@ bun add @focus-reactive/payload-plugin-translator
 
 ## Scheduled Publishing Plugin for Payload CMS
 
-[publish scheduling demo](https://github.com/user-attachments/assets/ae90f371-3688-4fa8-a7a6-e6d996308a85)
+[publish scheduling demo](https://github.com/user-attachments/assets/42efbc3a-6e6f-42cd-a7ad-563b162f86af)
 
 Payload CMS natively supports scheduled publishing, but not for serverless platforms like Vercel. Since that's where we deploy most of our projects, we built a plugin that makes it work.
 
@@ -179,7 +181,7 @@ bun add @focus-reactive/payload-plugin-netlify-deploy
 
 ## Visual Editing Plugin for Payload CMS
 
-[visual editing demo](https://github.com/user-attachments/assets/f2ba7c85-572a-4de4-8c9a-5cd86561dc91)
+[visual editing demo](https://github.com/user-attachments/assets/14cd7b50-26ce-4fe9-834f-e50c8900346a)
 
 Click-to-edit for React/Next.js frontends. Draft content read through the Local API carries invisible field-path markers (Vercel stega); a frontend overlay turns them into Edit badges, and a click opens the exact document and field in the admin — tabs, collapsibles and array rows expanded, the input scrolled into view and focused. Works in Live Preview and in a separate tab. Optional instant preview shows text typed in the admin before it is saved, and editing on the page lets editors change text, rich text and images right in the preview. The package README has an AI prompt that wires it into an existing project.
 
@@ -195,6 +197,8 @@ bun add @focus-reactive/payload-plugin-visual-editing
 
 ## Stacked Editing Plugin for Payload CMS
 
+[stacked editing demo](https://github.com/user-attachments/assets/17bc6f54-fabc-46b0-881a-1fa95bf9d42b)
+
 Nested content without endless accordions. Clicking an array or blocks row opens it in a panel layered on top of the previous one, with breadcrumbs to jump between levels, at any depth. Payload's own fields, validation, permissions and drawers stay as they are; only where a row's fields are shown changes.
 
 ```bash
@@ -209,7 +213,7 @@ bun add @focus-reactive/payload-plugin-stacked-editing
 
 ## Audit Log Plugin for Payload CMS
 
-[audit log demo](https://github.com/user-attachments/assets/3d2c6c68-45af-4c81-8faa-65a616f8aff1)
+[audit log demo](https://github.com/user-attachments/assets/3f02ec0e-cfbd-4a9f-8bc5-94e291e9f63b)
 
 Who changed what and when. Every create, update, delete, publish and version restore of documents and globals, plus sign-ins, failed sign-ins and password resets, lands in a read-only collection with the actor (user, API key, MCP agent, script), the paths of the changed fields — never their values — IP and User-Agent. Events are written in the same transaction as the change, the site's reads are not affected, and the admin list exports the current filter to CSV or NDJSON.
 
@@ -224,6 +228,8 @@ bun add @focus-reactive/payload-plugin-audit-log
 - [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-audit-log)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-audit-log)
 
 ## Workflows Plugin for Payload CMS
+
+[workflows demo](https://github.com/user-attachments/assets/94a56216-e1c4-466b-b096-2608d50be38e)
 
 ![Workflow drawer](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/drawer.png)
 

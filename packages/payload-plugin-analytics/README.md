@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-analytics`
 
+[analytics demo](https://github.com/user-attachments/assets/32096982-16db-4dd8-8468-ff3e08ba49de)
+
 This plugin shows Google Analytics 4 reports inside the [Payload CMS](https://payloadcms.com/) v3 admin and adds GA4 tracking to your Next.js front end.
 The dashboard reads the GA4 Data API with a service account: KPIs, traffic, top pages, sources and events, devices, geography, sessions, journeys and lead-action conversions.
 An optional A/B tab reports on experiments from [`@focus-reactive/payload-plugin-ab`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-ab).
