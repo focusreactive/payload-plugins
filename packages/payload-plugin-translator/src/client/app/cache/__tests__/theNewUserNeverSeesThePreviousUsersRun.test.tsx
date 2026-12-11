@@ -47,7 +47,7 @@ const session = () => {
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const Tree = ({ showPanel }: { showPanel: boolean }) => {
-    useRefreshOnSignIn(client);
+    useRefreshOnSignIn(client, null);
     return (
       <TranslateKitConfigProvider
         config={{

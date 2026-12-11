@@ -4,12 +4,15 @@ import type { PropsWithChildren } from "react";
 
 import { holdsGateInPanel } from "../../../server/shared/access/panelGate.js";
 import type { PanelCollaborators } from "../../../server/shared/access/PanelCollaborators.types.js";
+import { isNavigationSignal } from "../../../server/shared/access/holdsGate.js";
+import { panelPrincipal } from "../../../server/shared/access/panelPrincipal.js";
 import { livePanel } from "../../../server/shared/access/livePanel.js";
 import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
 import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig.js";
 import type { UserRights } from "../../../types/wire/UserRights.types.js";
 import { deriveAbilities, routeKey } from "../../../types/wire/deriveAbilities.js";
 import type { RouteRef } from "../../../types/wire/RouteRef.types.js";
+import { userKey } from "../../../types/wire/userKey.js";
 
 import CacheProvider from "./CacheProvider.js";
 
@@ -30,6 +33,18 @@ export type CacheProviderSource = {
 };
 
 type FromPayload = { payload: Payload; i18n?: PayloadRequest["i18n"] };
+
+async function rightsOwner(
+  panel: Parameters<typeof panelPrincipal>[0],
+  collaborators: PanelCollaborators
+): Promise<string | null> {
+  try {
+    return userKey(await panelPrincipal(panel, collaborators));
+  } catch (error) {
+    if (isNavigationSignal(error)) throw error;
+    return null;
+  }
+}
 
 /**
  * Reads the cut-off at render, after `onInit`, so the first page already hides a cut-off route's controls.
@@ -58,6 +73,7 @@ export default async function CacheProviderServer(
     holds(rightGates.manageJobs),
   ]);
   const rights: UserRights = { translate, manageJobs };
+  const rightsFor = await rightsOwner(panel, collaborators);
   const cut = new Set(routeCutOff.routes().map(routeKey));
   const reachable = registered.filter((route) => !cut.has(routeKey(route)));
   return (
@@ -68,6 +84,7 @@ export default async function CacheProviderServer(
       globals={globals}
       abilities={deriveAbilities(reachable, basePath)}
       rights={rights}
+      rightsFor={rightsFor}
     >
       {children}
     </CacheProvider>
