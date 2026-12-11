@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-analytics [3.0.3-next.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-analytics@3.0.2...@focus-reactive/payload-plugin-analytics@3.0.3-next.1) (2026-12-11)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-ab:** upgraded to 4.0.3-next.1
+
 ## @focus-reactive/payload-plugin-analytics [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-analytics@3.0.1...@focus-reactive/payload-plugin-analytics@3.0.2) (2026-12-10)
 
 
