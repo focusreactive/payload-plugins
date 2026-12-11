@@ -52,9 +52,11 @@ const askOpenAIOnFirstUse: AskModel = async (request) => {
 /**
  * `TRANSLATOR_SYNC=1` picks the sync runner, which translates inline on enqueue, so lifecycle
  * callbacks fire without a jobs autorun; anything else gets the Payload Jobs runner.
+ * `TRANSLATOR_AUTORUN=0` keeps a queued run waiting for "Run now" or "Cancel".
  */
 export function resolveTranslatorRunner(): TaskRunnerProvider {
-  return process.env.TRANSLATOR_SYNC === "1" ? createSyncRunner() : createPayloadJobsRunner();
+  if (process.env.TRANSLATOR_SYNC === "1") return createSyncRunner();
+  return createPayloadJobsRunner(process.env.TRANSLATOR_AUTORUN === "0" ? { autoRun: false } : {});
 }
 
 /**
