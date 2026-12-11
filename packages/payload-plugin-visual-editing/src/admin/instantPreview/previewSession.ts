@@ -37,7 +37,7 @@ export type PreviewMessage =
 export interface PreviewSession {
   formChanged(admin: AdminState | null): PreviewMessage[];
   pageAnnounced(message: unknown): PreviewMessage[];
-  localeChanged(locale: string): void;
+  localeChanged(locale: string | undefined): void;
   pageLeft(): void;
 }
 
@@ -197,7 +197,7 @@ export function createPreviewSession(): PreviewSession {
       return update(admin);
     },
     localeChanged(locale) {
-      formLocale = locale;
+      formLocale = locale ?? null;
       dismissedPageId = loadedPageId ?? dismissedPageId;
       forgetPage();
       forgetTold();
