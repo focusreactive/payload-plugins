@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-translator [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0...@focus-reactive/payload-plugin-translator@2.0.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **translator:** ask the saver's rights before auto-translate queues a run ([cf5bf78](https://github.com/focusreactive/payload-plugins/commit/cf5bf788974d44ffc8549596807c71cd433b3c55))
+
 # @focus-reactive/payload-plugin-translator [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.1...@focus-reactive/payload-plugin-translator@2.0.0) (2026-12-11)
 
 
