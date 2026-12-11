@@ -10,7 +10,6 @@ let ctx: TestPayload;
 let allowed: Record<string, unknown>;
 let refused: Record<string, unknown>;
 let docId: string;
-let publishedId: string;
 
 const withReadRule = (collections: CollectionConfig[]): CollectionConfig[] =>
   collections.map((c) => {
@@ -25,7 +24,7 @@ const withReadRule = (collections: CollectionConfig[]): CollectionConfig[] =>
       ...c,
       access: {
         read: ({ req }: { req: { user?: { mayRead?: boolean } | null } }) =>
-          req.user?.mayRead === true || { _status: { equals: "published" } },
+          req.user?.mayRead === true,
       },
     } as CollectionConfig;
   });
@@ -64,32 +63,18 @@ describe("a host `read` rule decides what the plugin may translate", () => {
       data: { title: "Saved title", ref: "REF-1" },
     });
     docId = String(doc.id);
-
-    const published = await create({
-      collection: "docs",
-      locale: "en",
-      data: { title: "Published title", ref: "REF-2", _status: "published" },
-    });
-    publishedId = String(published.id);
-    await ctx.payload.update({
-      collection: "docs" as "pages",
-      id: publishedId,
-      locale: "en",
-      draft: true,
-      data: { title: "Unpublished draft title" } as never,
-    });
   });
   afterAll(async () => {
     await ctx?.cleanup();
   });
 
-  const translateTitle = (user: Record<string, unknown>, id = docId) =>
+  const translateTitle = (user: Record<string, unknown>) =>
     callEndpoint(ctx.payload, "post", "/translator/field", {
       user: user as never,
       body: {
         collection_slug: "docs",
         field_path: "title",
-        doc_id: id,
+        doc_id: docId,
         source_lng: "en",
         target_lng: "de",
       },
@@ -109,22 +94,5 @@ describe("a host `read` rule decides what the plugin may translate", () => {
 
     expect(status, "the fix must not be a blanket refusal").toBe(200);
     expect((data as { data?: { value?: unknown } }).data?.value).toBe("de:Saved title");
-  });
-
-  it("translates the published version for a caller the rule lets read only published documents", async () => {
-    const { status, data } = await translateTitle(refused, publishedId);
-
-    expect(
-      JSON.stringify(data),
-      "a draft the caller cannot read must not be translated"
-    ).not.toContain("Unpublished draft title");
-    expect(status).toBe(200);
-    expect((data as { data?: { value?: unknown } }).data?.value).toBe("de:Published title");
-  });
-
-  it("translates the newer draft for a caller the rule lets read drafts", async () => {
-    const { data } = await translateTitle(allowed, publishedId);
-
-    expect((data as { data?: { value?: unknown } }).data?.value).toBe("de:Unpublished draft title");
   });
 });

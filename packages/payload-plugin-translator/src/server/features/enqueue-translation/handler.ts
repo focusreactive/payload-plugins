@@ -1,104 +1,177 @@
-import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { collectionOf, demand } from "../../shared/index.js";
-import type { TranslatorAccess, TranslatorGuard } from "../../shared/index.js";
-import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
-import type { LocalizationLike } from "../../modules/auto-translate/index.js";
-import { allTranslatableIds, requireTranslatable } from "../_lib/collection-utils.js";
+import { ServerResponse } from "../../shared/index.js";
+import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf.js";
+import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import { addressOfRun, type RunRecordStoreFactory } from "../../modules/runs/index.js";
+import type {
+  DocumentAddress,
+  GlobalAddress,
+} from "../../../core/domain/document-address/index.js";
+import { admitWork } from "../../../core/domain/runs/index.js";
+import type { ListAnswers } from "../../../core/domain/row-pairing/index.js";
+import { routeAddress, tooManyDocuments } from "../_lib/index.js";
+import { GlobalAddressSchema } from "../../shared/validation/index.js";
+import { authorisedByTheReadFilter, authorisedWork } from "../../shared/access/authorised.js";
 
-import { Locales } from "../../../core/domain/locales/index.js";
+import {
+  EnqueueDocumentInputSchema,
+  EnqueueGlobalInputSchema,
+  EnqueueListInputSchema,
+  wholeDocumentOnly,
+  type EnqueueAsk,
+  type EnqueueConfig,
+} from "./model.js";
+import { runLocales } from "./runLocales.js";
+import { scopesByLocale } from "./scopesByLocale.js";
+import { localesHoldingNothing } from "./localesHoldingNothing.js";
+import type { ScopesAsked } from "./ScopesByLocale.types.js";
+import { answerOf } from "./answerOf.js";
+import { documentsAsked, documentsNamedBy, liveRunsOf, logSlugOf, refusalOf } from "./subject.js";
+import type { Subject, WhichDocuments } from "./Subject.types.js";
 
-import { toAssignmentOutputs } from "./model.js";
-import type { EnqueueInput } from "./model.js";
-
-export type EnqueueDeps = {
-  access: TranslatorAccess;
-  taskRunnerFactory: TaskRunnerFactory;
-  maxDocumentsPerRequest: number;
-  guard: TranslatorGuard;
-};
+type AskedOfOneDocument = { answers: ListAnswers; perLocale: ScopesAsked["perLocale"] };
 
 export class EnqueueTranslationHandler {
-  constructor(private readonly deps: EnqueueDeps) {}
+  private readonly config: EnqueueConfig;
+  private readonly taskRunnerFactory: TaskRunnerFactory;
+  private readonly runRecordStoreFactory: RunRecordStoreFactory;
 
-  handle = async ({ input, req, caller, principal }: PanelHandlerArgs<EnqueueInput>) => {
-    const {
-      source_lng,
-      target_lng,
-      collection_slug,
-      collection_id,
-      select_all,
-      strategy,
-      publish_on_translation,
-    } = input;
-    const { access, maxDocumentsPerRequest } = this.deps;
+  constructor(
+    config: EnqueueConfig,
+    taskRunnerFactory: TaskRunnerFactory,
+    runRecordStoreFactory: RunRecordStoreFactory
+  ) {
+    this.config = config;
+    this.taskRunnerFactory = taskRunnerFactory;
+    this.runRecordStoreFactory = runRecordStoreFactory;
+  }
 
-    const collectionSlug = collectionOf(this.deps.guard, collection_slug);
-    await demand(access.translate, req);
-    if (select_all || collection_id.length > 1) await demand(access.translateInBulk, req);
-    if (publish_on_translation) await demand(access.publish, req);
+  async handleDocument(req: PayloadRequest): Promise<Response> {
+    const parsed = EnqueueDocumentInputSchema.safeParse(await req.json?.());
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const knownLocales = extractLocaleCodes(
-      req.payload.config?.localization as LocalizationLike | undefined
+    const { collection_id, collection_slug, unlinked_list_answers, locale_scopes, ...ask } =
+      parsed.data;
+    return await this.enqueue(
+      req,
+      ask,
+      { kind: "collection", slug: collection_slug, which: { kind: "named", ids: collection_id } },
+      { answers: unlinked_list_answers, perLocale: locale_scopes }
     );
-    if (!knownLocales) {
-      throw new GuardError(400, "Localization is not enabled; there is nothing to translate into");
-    }
-    if (!knownLocales.has(source_lng)) {
-      throw new GuardError(400, "The source locale is not one of this project's locales");
-    }
+  }
 
-    const { targets, droppedUnknown } = Locales.resolveTargets({
-      target_lng,
-      source_lng,
-      knownLocales,
-    });
-    if (droppedUnknown.length > 0) {
-      req.payload.logger?.warn(
-        `[payload-plugin-translator] enqueue on "${collectionSlug}": ignoring unknown target locale(s) ${droppedUnknown.join(
-          ", "
-        )} (configured locales: ${[...knownLocales].join(", ")}).`
-      );
-    }
-    if (targets.length === 0) {
-      throw new GuardError(400, "No valid target locales to translate into");
-    }
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const address = routeAddress<GlobalAddress>(req, GlobalAddressSchema);
+    if (!address.parsed) return address.refusal;
 
-    if (!select_all && collection_id.length > maxDocumentsPerRequest) {
-      throw new GuardError(
-        400,
-        `Select at most ${maxDocumentsPerRequest} documents per translation request`
-      );
-    }
-    const collectionIds = select_all
-      ? await allTranslatableIds(caller, collectionSlug, maxDocumentsPerRequest)
-      : await requireTranslatable(caller, collectionSlug, collection_id);
+    const parsed = EnqueueGlobalInputSchema.safeParse(await req.json?.());
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const tasks = collectionIds.flatMap((id) =>
-      targets.map((targetLng) => ({
-        collectionSlug,
-        collectionId: id,
-        sourceLng: source_lng,
-        targetLng,
-        strategy,
-        publishOnTranslation: publish_on_translation,
-      }))
+    const { unlinked_list_answers, locale_scopes, ...ask } = parsed.data;
+    return await this.enqueue(
+      req,
+      ask,
+      { kind: "global", address: address.address },
+      { answers: unlinked_list_answers, perLocale: locale_scopes }
     );
+  }
 
-    const runner = this.deps.taskRunnerFactory.create(req.payload);
-    const assigned = await runner.enqueue(tasks, {
-      requester: asRequester(principal.user.id, principal.user.collection),
-    });
+  async handleList(req: PayloadRequest): Promise<Response> {
+    const parsed = EnqueueListInputSchema.safeParse(await req.json?.());
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    return {
-      data: {
-        success: true,
-        queued: tasks.length,
-        documents: collectionIds.length,
-        ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
-      },
+    const { collection_id, collection_slug, select_all, ...ask } = parsed.data;
+    const which: WhichDocuments = select_all
+      ? { kind: "every" }
+      : { kind: "named", ids: collection_id };
+    return await this.enqueue(
+      req,
+      ask,
+      { kind: "collection", slug: collection_slug, which },
+      { answers: {}, perLocale: undefined }
+    );
+  }
+
+  private async enqueue(
+    req: PayloadRequest,
+    ask: EnqueueAsk,
+    subject: Subject,
+    { answers, perLocale }: AskedOfOneDocument
+  ): Promise<Response> {
+    const { publish_on_translation: publishOnTranslation } = ask;
+    const shared = {
+      filters: ask.filters ?? [],
+      lists: { rebuild: ask.rebuild, unlinkedLists: ask.unlinked_lists, answers },
     };
-  };
+
+    if (publishOnTranslation && !(await this.config.mayPublish(req))) {
+      return ServerResponse.forbidden();
+    }
+
+    const unavailable = refusalOf(subject, this.config, req.payload);
+    if (unavailable) return unavailable;
+
+    const locales = runLocales(req, logSlugOf(subject), ask.target_lng);
+    if (!locales.resolved) return locales.refusal;
+    const { sourceLng, targets } = locales;
+    const scopes = scopesByLocale({ targets, shared, perLocale });
+
+    const workFor = (documents: readonly DocumentAddress[]): TaskInput[] => {
+      return documents.flatMap((document) =>
+        [...scopes].map(([targetLng, scope]) => ({
+          document,
+          sourceLng,
+          targetLng,
+          publishOnTranslation,
+          ...scope,
+        }))
+      );
+    };
+
+    const identity = identityOf(req, authCollectionsOf(req.payload), req.payload.logger);
+    if (identity.kind === "unnameable") return ServerResponse.forbidden();
+    const requester = requesterOf(identity);
+
+    const everyDocument = subject.kind === "collection" && subject.which.kind === "every";
+    const allowed = this.config.maxDocumentsPerRequest;
+    const named = await documentsNamedBy(req, subject, allowed);
+    if (named.total > allowed) {
+      return ServerResponse.badRequest(tooManyDocuments(named.total, allowed));
+    }
+
+    const runs = this.runRecordStoreFactory(req.payload);
+    const { authorised, refused } = everyDocument
+      ? { authorised: authorisedByTheReadFilter(workFor(named.documents), requester), refused: [] }
+      : await authorisedWork({
+          payload: req.payload,
+          user: req.user,
+          requester,
+          tasks: workFor(named.documents),
+        });
+
+    const unwritten = await localesHoldingNothing({
+      payload: req.payload,
+      documents: documentsAsked(subject, authorised),
+      scopes,
+      config: this.config,
+    });
+    if (unwritten.length > 0) return ServerResponse.badRequest(wholeDocumentOnly(unwritten));
+
+    const inFlight = await liveRunsOf(runs, subject, authorised);
+    const { admitted, busyDocuments } = admitWork({
+      work: authorised,
+      inFlight: inFlight.map((row) => ({ document: addressOfRun(row) })),
+    });
+
+    const runner = this.taskRunnerFactory.create(req.payload);
+    const assigned = await runner.enqueue(admitted);
+
+    return answerOf(subject, {
+      queued: admitted.length,
+      refused,
+      busy: busyDocuments,
+      assigned,
+    });
+  }
 }

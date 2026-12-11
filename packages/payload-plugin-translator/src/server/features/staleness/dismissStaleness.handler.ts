@@ -1,42 +1,74 @@
-import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { collectionOf } from "../../shared/index.js";
-import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
-import type { LocalizationLike } from "../../modules/auto-translate/index.js";
-import { actingAs } from "../../shared/payload/acting.js";
-import { mayWrite } from "../translate-document/translationPermission.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import { ServerResponse } from "../../shared/index.js";
+import { mayInitiate } from "../../shared/access/permission.js";
+import { NOT_FOUND } from "../../shared/http/readRefusals.js";
+import { GlobalAddressSchema } from "../../shared/validation/index.js";
+import { readLocales } from "../_lib/readLocales.js";
+import { refusalOfUnavailable } from "../_lib/refusalOfUnavailable.js";
+import { routeAddress } from "../_lib/routeAddress.js";
 
-import type { DismissStalenessInput, StalenessConfig } from "./model.js";
+import { DismissGlobalStalenessInputSchema, DismissStalenessInputSchema } from "./model.js";
+import type { StalenessConfig } from "./model.js";
 
-/** Dismissing changes what editors are told about a locale, so it takes the right to edit it. */
 export class DismissStalenessHandler {
-  constructor(private readonly config: StalenessConfig) {}
+  private readonly config: StalenessConfig;
 
-  handle = async ({ input, req, principal }: PanelHandlerArgs<DismissStalenessInput>) => {
-    const { collection_slug, collection_id, target_lng } = input;
-    const collection = collectionOf(this.config.guard, collection_slug);
-    const knownLocales = extractLocaleCodes(
-      req.payload.config?.localization as LocalizationLike | undefined
-    );
-    if (!knownLocales?.has(target_lng)) {
-      throw new GuardError(400, "The target locale is not one of this project's locales");
+  constructor(config: StalenessConfig) {
+    this.config = config;
+  }
+
+  async handle(req: PayloadRequest): Promise<Response> {
+    const validationResult = DismissStalenessInputSchema.safeParse(await req.json?.());
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
     }
-    const acting = actingAs(req.payload, principal.user);
 
-    const allowed = await mayWrite({
-      acting,
-      collection,
-      id: collection_id,
-      data: {},
-      locale: target_lng,
-    });
-    if (!allowed) throw new GuardError(403, "Forbidden");
-
-    const service = this.config.provenanceServiceFactory?.(req.payload);
-    await service?.dismiss(
-      { collectionSlug: collection, documentId: collection_id, targetLocale: target_lng },
-      acting
+    const { collection_slug, collection_id, target_lng } = validationResult.data;
+    return await this.dismiss(
+      req,
+      { kind: "collection", collection: collection_slug, id: collection_id },
+      target_lng
     );
-    return { data: { success: true } };
-  };
+  }
+
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+
+    const validationResult = DismissGlobalStalenessInputSchema.safeParse(await req.json?.());
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
+    }
+    return await this.dismiss(req, parsed.address, validationResult.data.target_lng);
+  }
+
+  private async dismiss(
+    req: PayloadRequest,
+    document: DocumentAddress,
+    targetLng: string
+  ): Promise<Response> {
+    const unavailable = refusalOfUnavailable(document, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
+
+    const locales = readLocales(req);
+    if (!locales?.configured.includes(targetLng)) {
+      return ServerResponse.badRequest(
+        `target_lng "${targetLng}" is not one of this project's configured locales`
+      );
+    }
+
+    const mayDismiss = await mayInitiate({
+      payload: req.payload,
+      document,
+      user: req.user,
+    });
+    if (!mayDismiss) return ServerResponse.forbidden();
+
+    const staleness = this.config.stalenessFactory(req.payload);
+    const outcome = await staleness.dismiss(document, targetLng, locales.source, req.user);
+    if (outcome === "source-unavailable") return ServerResponse.notFound(NOT_FOUND);
+    return ServerResponse.success({ success: true });
+  }
 }

@@ -1,30 +1,31 @@
-import type { BeforeDocumentControlsServerProps, CollectionConfig } from "payload";
+import type { BeforeDocumentControlsServerProps } from "payload";
 
-import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
-import { hasDraftsEnabled } from "payload/shared";
-import { resolveAutoTranslateSummary } from "../../../entities/translation/model/autoTranslateSummary.js";
+import type { DocumentAddress } from "../../../entities/translation/index.js";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices.js";
 
 import TranslateDocument from "./TranslateDocument.js";
 
-type TranslateDocumentServerProps = BeforeDocumentControlsServerProps & {
-  collection: CollectionConfig;
-  targetSelection: TargetSelectionMode;
+type OnACollectionDocument = { collectionSlug: string; globalSlug?: undefined };
+type OnAGlobal = { globalSlug: string; collectionSlug?: undefined };
+
+type TranslateDocumentServerProps = BeforeDocumentControlsServerProps &
+  (OnACollectionDocument | OnAGlobal);
+
+const addressOf = (props: TranslateDocumentServerProps): DocumentAddress | null => {
+  if (props.globalSlug !== undefined) return { kind: "global", global: props.globalSlug };
+  if (!props.id) return null;
+  return { kind: "collection", collection: props.collectionSlug, id: String(props.id) };
 };
 
-function TranslateDocumentServer(props: TranslateDocumentServerProps) {
-  if (!props.id) return null;
+async function TranslateDocumentServer(props: TranslateDocumentServerProps) {
+  const document = addressOf(props);
+  if (document === null) return null;
 
-  const hasDrafts = hasDraftsEnabled(props.collection);
-  const autoTranslate = resolveAutoTranslateSummary(
-    props.collection,
-    props.payload.config.localization ? props.payload.config.localization.defaultLocale : undefined
-  );
-
+  const { localization } = props.payload.config;
   return (
     <TranslateDocument
-      hasDrafts={hasDrafts}
-      autoTranslate={autoTranslate}
-      targetSelection={props.targetSelection}
+      document={document}
+      locales={localization ? localeChoicesOf(localization.locales) : []}
     />
   );
 }

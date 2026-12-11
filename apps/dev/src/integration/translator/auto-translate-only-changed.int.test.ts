@@ -17,12 +17,11 @@ describe("what auto-translate still does to a field nobody edited", () => {
     await auto?.cleanup();
   });
 
-  it("still overwrites a hand-corrected target when a sibling's source changes (overwrite, the default)", async () => {
+  it("still overwrites a hand-corrected target when a sibling's source changes, because an automatic run covers the whole document", async () => {
     const made = await auto.payload.create({
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Auto title", note: "Auto note" },
-      user: auto.editor,
     });
     const id = String(made.id);
 
@@ -37,7 +36,6 @@ describe("what auto-translate still does to a field nobody edited", () => {
       id,
       locale: "en",
       data: { _status: "published", title: "Auto title", note: "Auto note, rewritten" },
-      user: auto.editor,
     });
 
     const de = (await auto.payload.findByID({ collection: "docs", id, locale: "de" })) as Record<

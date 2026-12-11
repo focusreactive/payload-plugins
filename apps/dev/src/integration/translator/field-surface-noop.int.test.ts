@@ -2,23 +2,12 @@ import { withFieldTranslation } from "@focus-reactive/payload-plugin-translator"
 import type { Block, CollectionConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// The five reasons `POST /translator/field` answers with `200` + `status: "noop"` instead of an
-// error. One collection carries every shape that produces one, because a spec file may boot
-// Payload only once.
-
 type Notice = { level: string; reason: string; message: string };
-// A refusal carries only its notice now: it used to echo the saved field, which meant handing
-// back draft content the collection's own rules never gated.
 type Reply = { status: string; value?: unknown; notice?: Notice };
 
-/**
- * `surface` is declared by this spec rather than by the app, so Payload's generated slug and data
- * types do not know it. Named signatures say what these calls take instead.
- */
 type CreateDoc = (args: {
   collection: string;
   locale: string;
@@ -38,43 +27,44 @@ type FindDoc = (args: {
   locale: string;
 }) => Promise<Record<string, unknown>>;
 
-/** Lives under a NON-localized `blocks` field, so its leaf carries the per-locale value itself. */
 const heroBlock: Block = {
   slug: "hero",
   fields: [{ name: "heading", type: "text", localized: true }],
 };
 
-/** Lives under a LOCALIZED `blocks` field, which owns the per-locale split for the whole row. */
 const cardBlock: Block = {
   slug: "card",
   fields: [{ name: "heading", type: "text" }],
 };
 
-const buildSurfaceCollections = (): CollectionConfig[] => [
-  { slug: "users", auth: true, fields: [] },
-  {
-    slug: "surface",
-    fields: [
-      { name: "title", type: "text", localized: true },
-      // Localized and populated in `en`, so only its type can disqualify it.
-      { name: "views", type: "number", localized: true },
-      withFieldTranslation({ name: "secret", type: "text", localized: true }, { exclude: true }),
-      { name: "sections", type: "blocks", blocks: [heroBlock] },
-      { name: "cards", type: "blocks", localized: true, blocks: [cardBlock] },
-      { name: "rows", type: "array", localized: true, fields: [{ name: "label", type: "text" }] },
-      {
-        name: "stats",
-        type: "group",
-        fields: [
-          withFieldTranslation({ name: "note", type: "text", localized: true }, { exclude: true }),
-        ],
-      },
-    ],
-  },
-];
+const buildSurfaceCollections = (): CollectionConfig[] => {
+  return [
+    { slug: "users", auth: true, fields: [] },
+    {
+      slug: "surface",
+      fields: [
+        { name: "title", type: "text", localized: true },
+        { name: "views", type: "number", localized: true },
+        withFieldTranslation({ name: "secret", type: "text", localized: true }, { exclude: true }),
+        { name: "sections", type: "blocks", blocks: [heroBlock] },
+        { name: "cards", type: "blocks", localized: true, blocks: [cardBlock] },
+        { name: "rows", type: "array", localized: true, fields: [{ name: "label", type: "text" }] },
+        {
+          name: "stats",
+          type: "group",
+          fields: [
+            withFieldTranslation(
+              { name: "note", type: "text", localized: true },
+              { exclude: true }
+            ),
+          ],
+        },
+      ],
+    },
+  ];
+};
 
 const EN = {
-  // `title` is deliberately absent: the "holds nothing in the source locale" case.
   views: 42,
   secret: "classified",
   sections: [],
@@ -176,26 +166,24 @@ describe("per-field translation — the reasons a noop is a noop", () => {
     });
   });
 
-  it("a path through a localized blocks field is a noop with a warning notice", () => {
+  it("a path into a localized blocks field where the locale has no row is a noop with a warning notice", () => {
     const { status, reply } = replies.localizedBlocks;
     expect(status).toBe(200);
     expect(reply).toEqual({
       status: "noop",
-      notice: { level: "warning", reason: "localized-list", message: expect.any(String) },
+      notice: { level: "warning", reason: "unpaired-row", message: expect.any(String) },
     });
   });
 
-  it("a path through a localized array is a noop with a warning notice", () => {
+  it("a path into a localized array where the locale has no row is a noop with a warning notice", () => {
     const { status, reply } = replies.localizedArray;
     expect(status).toBe(200);
     expect(reply).toEqual({
       status: "noop",
-      notice: { level: "warning", reason: "localized-list", message: expect.any(String) },
+      notice: { level: "warning", reason: "unpaired-row", message: expect.any(String) },
     });
   });
 
-  // A container named directly by the path is judged by its own type, not by what it holds — so a
-  // group whose only leaf is excluded answers `not-translatable`, the same as a number field would.
   it("a container named by the path is judged by its own type", () => {
     const { status, reply } = replies.nothingInTheSubtree;
     expect(status).toBe(200);
@@ -208,8 +196,6 @@ describe("per-field translation — the reasons a noop is a noop", () => {
   });
 
   it("writes nothing — the document is unchanged in every locale", async () => {
-    // First that every request was answered at all: an endpoint that fails outright also leaves
-    // the document untouched, and without this the check cannot tell the two apart.
     expect(Object.values(replies).map((r) => r.status)).toEqual(Object.keys(CASES).map(() => 200));
 
     const find = ctx.payload.findByID.bind(ctx.payload) as unknown as FindDoc;

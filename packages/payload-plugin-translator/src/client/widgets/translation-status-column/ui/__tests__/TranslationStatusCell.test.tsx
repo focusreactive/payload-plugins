@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import type { DefaultCellComponentProps } from "payload";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type {
+  DocumentSeed,
+  WorldRules,
+} from "../../../../entities/translation/__tests__/stub-world/model/index.js";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
+import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
+import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture.js";
+import { BulkSelectionProvider } from "../../../../entities/bulk-selection/index.js";
+import { bulkSelectionKeys } from "../../../../entities/bulk-selection/queries/bulkSelectionKeys.js";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
+import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
+import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
+
+const DRAWER = vi.hoisted(() => ({ context: {} as { isInDrawer?: boolean } }));
+const LIST = vi.hoisted(() => ({
+  data: {
+    docs: [
+      { id: 1, title: "Summer festival" },
+      { id: 2, title: "Pricing" },
+      { id: 3, title: "Careers" },
+    ],
+  },
+  query: {},
+}));
+
+vi.mock("@payloadcms/ui", () => ({
+  useListQuery: () => ({ collectionSlug: "pages", data: LIST.data, query: LIST.query }),
+  useListDrawerContext: () => DRAWER.context,
+  useConfig: () => ({ getEntityConfig: () => ({ slug: "pages", admin: { useAsTitle: "title" } }) }),
+}));
+
+const TranslationStatusCell = (await import("../TranslationStatusCell.js")).default;
+
+const AT = "2026-11-01T09:00:00.000Z";
+const LOCALES = { source: "en", targets: ["de", "fr", "es"] };
+const DOCUMENTS = ["1", "2", "3"].map((id) => ({
+  kind: "collection" as const,
+  collection: "pages",
+  id,
+}));
+const ABILITIES: Abilities = {
+  translate: true,
+  cancel: true,
+  runNow: true,
+  staleness: true,
+  translateField: true,
+  listState: true,
+};
+
+const SEEDS: Record<string, DocumentSeed> = {
+  "1": {
+    contents: { de: { kind: "tracked", verdicts: {}, translatedAt: AT, sourceLocale: "en" } },
+    run: null,
+  },
+  "2": { contents: { de: { kind: "filled" } }, run: { status: "queued", locales: ["fr", "es"] } },
+  "3": { contents: {}, run: { status: "running", locales: ["de"] } },
+};
+const rules: WorldRules = {
+  ...SCENARIOS.empty,
+  seed: ({ id }) => SEEDS[id] ?? { contents: {}, run: null },
+};
+
+const letPendingQueriesSettle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
+  const repository = new InMemoryTranslationRepository(DOCUMENTS, LOCALES, rules);
+  const getListState = vi.spyOn(repository, "getListState");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const selection = new InMemoryBulkSelectionRepository("u1");
+  selection.add(
+    "pages",
+    selected.map((id) => ({ id, title: null }))
+  );
+  render(
+    <TranslateKitConfigProvider
+      config={{
+        basePath: "/translator",
+        maxDocumentsPerRequest: 500,
+        abilities,
+        rights: { translate: true, manageJobs: true },
+        collections: {},
+        globals: {},
+      }}
+    >
+      <TranslationRepositoryProvider repository={repository}>
+        <QueryClientProvider client={client}>
+          <BulkSelectionProvider repository={selection} userId="u1">
+            <table>
+              <tbody>
+                {LIST.data.docs.map((doc) => (
+                  <tr key={doc.id} data-testid={`row-${doc.id}`}>
+                    <td>
+                      <TranslationStatusCell
+                        {...({
+                          rowData: doc,
+                          collectionSlug: "pages",
+                        } as unknown as DefaultCellComponentProps)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </BulkSelectionProvider>
+        </QueryClientProvider>
+      </TranslationRepositoryProvider>
+    </TranslateKitConfigProvider>
+  );
+  return { getListState, client };
+}
+
+const chipsOf = async (id: string) => {
+  const row = within(screen.getByTestId(`row-${id}`));
+  return (await row.findAllByRole("listitem")).map((chip) => chip.textContent);
+};
+
+afterEach(() => {
+  cleanup();
+  DRAWER.context = {};
+});
+
+describe("the translation status column", () => {
+  it("asks nothing and shows nothing when the list-state route is not served", async () => {
+    const { getListState } = showCells([], { ...ABILITIES, listState: false });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(getListState).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole("listitem")).toEqual([]);
+  });
+
+  it("marks each locale of its own row", async () => {
+    showCells();
+
+    const [de, ...rest] = await chipsOf("1");
+    expect(de).toMatch(/^de: translated .+ ago$/u);
+    expect(rest).toEqual(["fr: not translated", "es: not translated"]);
+    expect(await chipsOf("2")).toEqual(["de: translated", "◷fr: queued", "◷es: queued"]);
+    expect(await chipsOf("3")).toEqual([
+      "⟳de: translating now",
+      "fr: not translated",
+      "es: not translated",
+    ]);
+  });
+
+  it("reads the page once, whatever the number of cells", async () => {
+    const { getListState } = showCells();
+    await chipsOf("3");
+
+    await waitFor(() => expect(getListState).toHaveBeenCalledTimes(1));
+    expect(getListState).toHaveBeenCalledWith({ collection: "pages", ids: ["1", "2", "3"] });
+  });
+
+  it("marks a row that is in the bulk selection with the word Selected and a check, and no other row", async () => {
+    showCells(["2"]);
+
+    const row = within(screen.getByTestId("row-2"));
+    expect(row.queryByText("Selected")).toBeNull();
+    expect(await row.findByText("Selected")).not.toBeNull();
+    expect(row.getByText("Selected").querySelector("svg")).not.toBeNull();
+    expect(within(screen.getByTestId("row-1")).queryByText("Selected")).toBeNull();
+  });
+
+  it("loses the mark when the document leaves the selection", async () => {
+    const { client } = showCells(["2"]);
+    await within(screen.getByTestId("row-2")).findByText("Selected");
+
+    act(() => client.setQueryData(bulkSelectionKeys.of("u1", "pages"), []));
+
+    await waitFor(() =>
+      expect(within(screen.getByTestId("row-2")).queryByText("Selected")).toBeNull()
+    );
+  });
+
+  it("draws no mark in a relationship's list drawer, where a tick means relate", async () => {
+    DRAWER.context = { isInDrawer: true };
+    showCells(["2"]);
+
+    await chipsOf("2");
+    await letPendingQueriesSettle();
+
+    expect(within(screen.getByTestId("row-2")).queryByText("Selected")).toBeNull();
+  });
+});

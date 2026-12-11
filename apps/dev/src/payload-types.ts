@@ -75,11 +75,13 @@ export interface Config {
     articles: Article;
     playground: Playground;
     members: Member;
+    'blocks-lab': BlocksLab;
     'ab-experiments': AbExperiment;
     presets: Preset;
     comments: Comment;
     'comment-reads': CommentRead;
     'translator-provenance': TranslatorProvenance;
+    'translator-runs': TranslatorRun;
     'workflow-instances': WorkflowInstance;
     'workflow-events': WorkflowEvent;
     'audit-events': AuditEvent;
@@ -98,11 +100,13 @@ export interface Config {
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     playground: PlaygroundSelect<false> | PlaygroundSelect<true>;
     members: MembersSelect<false> | MembersSelect<true>;
+    'blocks-lab': BlocksLabSelect<false> | BlocksLabSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
     presets: PresetsSelect<false> | PresetsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
     'translator-provenance': TranslatorProvenanceSelect<false> | TranslatorProvenanceSelect<true>;
+    'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
     'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
@@ -124,10 +128,12 @@ export interface Config {
     | ('en' | 'de' | 'fr' | 'es')[];
   globals: {
     header: Header;
+    footer: Footer;
     _abManifest: _AbManifest;
   };
   globalsSelect: {
     header: HeaderSelect<false> | HeaderSelect<true>;
+    footer: FooterSelect<false> | FooterSelect<true>;
     _abManifest: _AbManifestSelect<false> | _AbManifestSelect<true>;
   };
   locale: 'en' | 'de' | 'fr' | 'es';
@@ -276,10 +282,12 @@ export interface Page {
               | {
                   label: string;
                   url: string;
+                  translatorKitSource?: string | null;
                   id?: string | null;
                 }[]
               | null;
             _hidden?: boolean | null;
+            translatorKitSource?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'hero';
@@ -302,6 +310,7 @@ export interface Page {
             };
             image?: (number | null) | Media;
             _hidden?: boolean | null;
+            translatorKitSource?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'content';
@@ -500,6 +509,69 @@ export interface Member {
     | null;
   password?: string | null;
   collection: 'members';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-lab".
+ */
+export interface BlocksLab {
+  id: number;
+  title: string;
+  localizedSections?:
+    | (
+        | {
+            title?: string | null;
+            text?: string | null;
+            url?: string | null;
+            points?:
+              | {
+                  text?: string | null;
+                  translatorKitSource?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            translatorKitSource?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'feature';
+          }
+        | {
+            text?: string | null;
+            author?: string | null;
+            translatorKitSource?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'quote';
+          }
+      )[]
+    | null;
+  sharedSections?:
+    | (
+        | {
+            title?: string | null;
+            text?: string | null;
+            url?: string | null;
+            points?:
+              | {
+                  text?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'feature';
+          }
+        | {
+            text?: string | null;
+            author?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'quote';
+          }
+      )[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -756,6 +828,67 @@ export interface Preset {
         blockName?: string | null;
         blockType: 'leaf';
       }
+    | {
+        title?: string | null;
+        text?: string | null;
+        url?: string | null;
+        points?:
+          | {
+              text?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'feature';
+      }
+    | {
+        text?: string | null;
+        author?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'quote';
+      }
+    | {
+        links?:
+          | {
+              platform: 'linkedin' | 'github' | 'x' | 'youtube' | 'instagram';
+              url: string;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'socialLinks';
+      }
+    | {
+        heading: string;
+        description?: string | null;
+        buttonLabel: string;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'newsletter';
+      }
+    | {
+        content: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        };
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'footerText';
+      }
   )[];
   updatedAt: string;
   createdAt: string;
@@ -826,7 +959,31 @@ export interface TranslatorProvenance {
   sourceLocale: string;
   sourceFingerprint: string;
   translatedAt: string;
-  dismissedFingerprint?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs".
+ */
+export interface TranslatorRun {
+  id: number;
+  handle: string;
+  collectionSlug: string;
+  collectionId: string;
+  sourceLng: string;
+  targetLng: string;
+  filters?: string | null;
+  lists?: string | null;
+  publishOnTranslation: boolean;
+  requesterId?: string | null;
+  requesterCollection?: string | null;
+  queuedAt: string;
+  startedAt?: string | null;
+  settledAt?: string | null;
+  outcome?: string | null;
+  error?: string | null;
+  attempts?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1080,89 +1237,13 @@ export interface PayloadMcpApiKey {
      */
     commentsPluginResolveComment?: boolean | null;
     /**
-     * Deletes a comment for good. Needs the moderate right.
+     * Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.
      */
     commentsPluginDeleteComment?: boolean | null;
     /**
      * Lists the users a comment may mention, with the ids to write as @(<user id>).
      */
     commentsPluginMentionableUsers?: boolean | null;
-    /**
-     * Queues the translation of one document from its source locale into target locales. It costs provider money. Read the translator skill first.
-     */
-    translatorTranslateDocument?: boolean | null;
-    /**
-     * Queues the translation of several documents of one collection into target locales. It costs provider money in proportion to documents times locales: confirm the scope with the user first. Read the translator skill first.
-     */
-    translatorTranslateInBulk?: boolean | null;
-    /**
-     * Queues translations and publishes each target locale when its translation is done, so site visitors see it. Confirm with the user first. Read the translator skill first.
-     */
-    translatorTranslateAndPublish?: boolean | null;
-    /**
-     * Returns the latest translation job of a document for each target locale.
-     */
-    translatorGetDocumentStatus?: boolean | null;
-    /**
-     * Returns the translation jobs in flight and the recent failures across a collection.
-     */
-    translatorGetCollectionStatus?: boolean | null;
-    /**
-     * Returns the target locales of a document whose translation is older than its source.
-     */
-    translatorGetStaleness?: boolean | null;
-    /**
-     * Marks the stale translation of one target locale as acknowledged. Use it only when the user says the old translation is fine.
-     */
-    translatorDismissStaleness?: boolean | null;
-    /**
-     * Runs a queued translation job now instead of waiting for the queue. It costs provider money.
-     */
-    translatorRunJob?: boolean | null;
-    /**
-     * Cancels queued translation jobs by id. The user's own jobs, or any job for a holder of manage-jobs. A running job is not stopped.
-     */
-    translatorCancelJobs?: boolean | null;
-    /**
-     * Cancels every queued translation job of a collection that the user may cancel. Confirm with the user first.
-     */
-    translatorCancelCollectionJobs?: boolean | null;
-    /**
-     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
-     */
-    analyticsGetKpis?: boolean | null;
-    /**
-     * Lead actions (calls, emails, form submits) for a date range, by type and page.
-     */
-    analyticsGetLeadActions?: boolean | null;
-    /**
-     * The most common visitor paths through the site for a date range.
-     */
-    analyticsGetJourneys?: boolean | null;
-    /**
-     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
-     */
-    analyticsListSessions?: boolean | null;
-    /**
-     * Top pages, events, traffic sources, devices, countries or cities for a date range.
-     */
-    analyticsGetTop?: boolean | null;
-    /**
-     * One visitor session as a timeline of its pages and events.
-     */
-    analyticsGetSession?: boolean | null;
-    /**
-     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
-     */
-    analyticsGetAbKpis?: boolean | null;
-    /**
-     * Lists A/B experiments with their results for a date range.
-     */
-    analyticsListAbExperiments?: boolean | null;
-    /**
-     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
-     */
-    analyticsGetAbExperiment?: boolean | null;
     /**
      * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
      */
@@ -1324,6 +1405,10 @@ export interface PayloadLockedDocument {
         value: number | Member;
       } | null)
     | ({
+        relationTo: 'blocks-lab';
+        value: number | BlocksLab;
+      } | null)
+    | ({
         relationTo: 'ab-experiments';
         value: number | AbExperiment;
       } | null)
@@ -1342,6 +1427,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'translator-provenance';
         value: number | TranslatorProvenance;
+      } | null)
+    | ({
+        relationTo: 'translator-runs';
+        value: number | TranslatorRun;
       } | null)
     | ({
         relationTo: 'workflow-instances';
@@ -1484,9 +1573,11 @@ export interface PagesSelect<T extends boolean = true> {
                 | {
                     label?: T;
                     url?: T;
+                    translatorKitSource?: T;
                     id?: T;
                   };
               _hidden?: T;
+              translatorKitSource?: T;
               id?: T;
               blockName?: T;
             };
@@ -1496,6 +1587,7 @@ export interface PagesSelect<T extends boolean = true> {
               content?: T;
               image?: T;
               _hidden?: T;
+              translatorKitSource?: T;
               id?: T;
               blockName?: T;
             };
@@ -1605,6 +1697,72 @@ export interface MembersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-lab_select".
+ */
+export interface BlocksLabSelect<T extends boolean = true> {
+  title?: T;
+  localizedSections?:
+    | T
+    | {
+        feature?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              url?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    translatorKitSource?: T;
+                    id?: T;
+                  };
+              translatorKitSource?: T;
+              id?: T;
+              blockName?: T;
+            };
+        quote?:
+          | T
+          | {
+              text?: T;
+              author?: T;
+              translatorKitSource?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  sharedSections?:
+    | T
+    | {
+        feature?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              url?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        quote?:
+          | T
+          | {
+              text?: T;
+              author?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1736,6 +1894,58 @@ export interface PresetsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        feature?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              url?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        quote?:
+          | T
+          | {
+              text?: T;
+              author?: T;
+              id?: T;
+              blockName?: T;
+            };
+        socialLinks?:
+          | T
+          | {
+              links?:
+                | T
+                | {
+                    platform?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        newsletter?:
+          | T
+          | {
+              heading?: T;
+              description?: T;
+              buttonLabel?: T;
+              id?: T;
+              blockName?: T;
+            };
+        footerText?:
+          | T
+          | {
+              content?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   updatedAt?: T;
   createdAt?: T;
@@ -1788,7 +1998,30 @@ export interface TranslatorProvenanceSelect<T extends boolean = true> {
   sourceLocale?: T;
   sourceFingerprint?: T;
   translatedAt?: T;
-  dismissedFingerprint?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs_select".
+ */
+export interface TranslatorRunsSelect<T extends boolean = true> {
+  handle?: T;
+  collectionSlug?: T;
+  collectionId?: T;
+  sourceLng?: T;
+  targetLng?: T;
+  filters?: T;
+  lists?: T;
+  publishOnTranslation?: T;
+  requesterId?: T;
+  requesterCollection?: T;
+  queuedAt?: T;
+  startedAt?: T;
+  settledAt?: T;
+  outcome?: T;
+  error?: T;
+  attempts?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1924,25 +2157,6 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         commentsPluginResolveComment?: T;
         commentsPluginDeleteComment?: T;
         commentsPluginMentionableUsers?: T;
-        translatorTranslateDocument?: T;
-        translatorTranslateInBulk?: T;
-        translatorTranslateAndPublish?: T;
-        translatorGetDocumentStatus?: T;
-        translatorGetCollectionStatus?: T;
-        translatorGetStaleness?: T;
-        translatorDismissStaleness?: T;
-        translatorRunJob?: T;
-        translatorCancelJobs?: T;
-        translatorCancelCollectionJobs?: T;
-        analyticsGetKpis?: T;
-        analyticsGetLeadActions?: T;
-        analyticsGetJourneys?: T;
-        analyticsListSessions?: T;
-        analyticsGetTop?: T;
-        analyticsGetSession?: T;
-        analyticsGetAbKpis?: T;
-        analyticsListAbExperiments?: T;
-        analyticsGetAbExperiment?: T;
         seoGenerate?: T;
         auditLogQueryEvents?: T;
       };
@@ -2031,7 +2245,113 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  */
 export interface Header {
   id: number;
-  name: string;
+  logo?: (number | null) | Media;
+  nav?:
+    | {
+        label: string;
+        link: string;
+        children?:
+          | {
+              label: string;
+              link: string;
+              translatorKitSource?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  cta?: {
+    label?: string | null;
+    link?: string | null;
+  };
+  announcement?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer".
+ */
+export interface Footer {
+  id: number;
+  columns?:
+    | {
+        title: string;
+        links?:
+          | {
+              label: string;
+              link: string;
+              translatorKitSource?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  sections?:
+    | (
+        | {
+            links?:
+              | {
+                  platform: 'linkedin' | 'github' | 'x' | 'youtube' | 'instagram';
+                  url: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'socialLinks';
+          }
+        | {
+            heading: string;
+            description?: string | null;
+            buttonLabel: string;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'newsletter';
+          }
+        | {
+            content: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'footerText';
+          }
+      )[]
+    | null;
+  legal?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  copyright?: string | null;
+  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2061,7 +2381,90 @@ export interface _AbManifest {
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
-  name?: T;
+  logo?: T;
+  nav?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        children?:
+          | T
+          | {
+              label?: T;
+              link?: T;
+              translatorKitSource?: T;
+              id?: T;
+            };
+        translatorKitSource?: T;
+        id?: T;
+      };
+  cta?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+      };
+  announcement?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer_select".
+ */
+export interface FooterSelect<T extends boolean = true> {
+  columns?:
+    | T
+    | {
+        title?: T;
+        links?:
+          | T
+          | {
+              label?: T;
+              link?: T;
+              translatorKitSource?: T;
+              id?: T;
+            };
+        translatorKitSource?: T;
+        id?: T;
+      };
+  sections?:
+    | T
+    | {
+        socialLinks?:
+          | T
+          | {
+              links?:
+                | T
+                | {
+                    platform?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        newsletter?:
+          | T
+          | {
+              heading?: T;
+              description?: T;
+              buttonLabel?: T;
+              id?: T;
+              blockName?: T;
+            };
+        footerText?:
+          | T
+          | {
+              content?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  legal?: T;
+  copyright?: T;
+  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -2102,28 +2505,8 @@ export interface CollectionsWidget {
  */
 export interface TaskTranslateDocument {
   input: {
-    collection_slug: string;
-    collection_id: string;
-    /**
-     * Deprecated. See docs/DEPRECATIONS.md#jobs-input-collection-field
-     */
-    collection?:
-      | ({
-          relationTo: 'pages';
-          value: number | Page;
-        } | null)
-      | ({
-          relationTo: 'articles';
-          value: number | Article;
-        } | null)
-      | ({
-          relationTo: 'playground';
-          value: number | Playground;
-        } | null);
-    source_lng: string;
+    handle: string;
     target_lng: string;
-    strategy: string;
-    publish_on_translation?: boolean | null;
   };
   output?: unknown;
 }
@@ -2190,28 +2573,8 @@ export interface TaskSchedulePublish {
  */
 export interface WorkflowTranslateDocumentLocales {
   input: {
-    collection_slug: string;
-    collection_id: string;
-    /**
-     * Deprecated. See docs/DEPRECATIONS.md#jobs-input-collection-field
-     */
-    collection?:
-      | ({
-          relationTo: 'pages';
-          value: number | Page;
-        } | null)
-      | ({
-          relationTo: 'articles';
-          value: number | Article;
-        } | null)
-      | ({
-          relationTo: 'playground';
-          value: number | Playground;
-        } | null);
-    source_lng: string;
-    strategy: string;
-    publish_on_translation?: boolean | null;
-    target_lngs:
+    handle: string;
+    locales:
       | {
           [k: string]: unknown;
         }
@@ -2220,8 +2583,6 @@ export interface WorkflowTranslateDocumentLocales {
       | number
       | boolean
       | null;
-    requester_id?: string | null;
-    requester_collection?: string | null;
   };
 }
 /**

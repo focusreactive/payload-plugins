@@ -1,17 +1,38 @@
-import type { TranslatorGuard } from "../../shared/index.js";
-import { parseInput } from "../../shared/index.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights.js";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
 
-import type { CancelDeps } from "./handler.js";
+import { withJsonBody } from "../../shared/index.js";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+
+import { routesFor } from "../_lib/routesFor.js";
 import { CancelHandler } from "./handler.js";
-import { CancelInputSchema } from "./model.js";
+import type { CancelConfig } from "./model.js";
 
-export function registerCancelRoute(guard: TranslatorGuard, deps: CancelDeps): void {
-  guard.endpoint({
-    kind: "panel",
-    capability: "translate",
-    method: "delete",
-    path: "/cancel",
-    input: (raw) => parseInput(CancelInputSchema, raw),
-    handler: new CancelHandler(deps).handle,
-  });
+/**
+ * Creates the cancel endpoint
+ */
+export function createCancelRoute(
+  config: CancelConfig,
+  taskRunnerFactory: TaskRunnerFactory,
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute[] {
+  const handler = new CancelHandler(config, taskRunnerFactory, runRecordStoreFactory);
+
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.cancel.path,
+      method: ENDPOINTS.cancel.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handle.bind(handler)),
+    },
+    {
+      path: ENDPOINTS.globalCancel.path,
+      method: ENDPOINTS.globalCancel.method,
+      right: TRANSLATE,
+      handler: handler.handleGlobal.bind(handler),
+    }
+  );
 }

@@ -6,11 +6,7 @@
 }
 
 .blue-indicator {
-  background-color: #3b82f6;
-}
-
-.green-indicator {
-  background-color: #10b981;
+  background-color: var(--color-blue-500);
 }
 
 .red-indicator {
@@ -18,11 +14,11 @@
 }
 
 .gray-indicator {
-  background-color: var(--color-base-250);
+  background-color: var(--theme-elevation-300);
 }
 
 .amber-indicator {
-  background-color: #b45309; // amber-700 — matches the panel trigger's out-of-date marker
+  background-color: var(--theme-warning-650);
 }
 
 .animated {

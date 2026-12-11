@@ -1,1 +1,17 @@
 export * from "./collection-utils.js";
+export { refusalOfUnavailable } from "./refusalOfUnavailable.js";
+export { routeAddress } from "./routeAddress.js";
+export { reportRunOutcome } from "./reportRunOutcome.js";
+export type { SelectionEmptyBecause } from "./reportRunOutcome.js";
+export { collectionsThatCanHoldText } from "./schemaLeaves.js";
+export type { CollectionCanHoldText } from "./schemaLeaves.js";
+export { readLocales, refusalOfAnotherSource } from "./readLocales.js";
+export type { ReadLocales } from "./readLocales.js";
+export { localeRowsOf } from "./localeRows.js";
+export { readState } from "./stateReads.js";
+export { requireReadableDocument } from "./requireReadableDocument.js";
+export type { ReadableDocument } from "./ReadableDocument.types.js";
+export { embedDefinitions } from "./embedDefinitions.js";
+export { translationLanguages } from "./translationLanguages.js";
+export { unknownEmbedWarning } from "./unknownEmbedWarning.js";
+export { tooManyDocuments } from "./tooManyDocuments.js";

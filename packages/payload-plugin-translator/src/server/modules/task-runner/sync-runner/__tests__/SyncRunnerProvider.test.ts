@@ -1,26 +1,18 @@
 import { describe, it, expect, vi } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
+import type { Payload } from "payload";
 
 import { createSyncRunner } from "../SyncRunnerProvider.js";
 import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
-import type { TaskInput } from "../../types.js";
+import { aWork } from "../../__tests__/fixtures/aWork.js";
 
 const fakePayload = {} as Payload;
 
 const makeContext = (handler: TaskRunnerContext["handler"]): TaskRunnerContext => ({
   handler,
   report: vi.fn().mockResolvedValue(undefined),
-  collections: ["pages" as CollectionSlug],
 });
 
-const sampleInput: TaskInput = {
-  collectionSlug: "pages" as CollectionSlug,
-  collectionId: "1",
-  sourceLng: "en",
-  targetLng: "de",
-  strategy: "overwrite",
-  publishOnTranslation: false,
-};
+const sampleInput = aWork({ document: { kind: "collection", collection: "pages", id: "1" } });
 
 describe("SyncRunnerProvider", () => {
   // The decoupling guarantee (translator plan, 0c): create() takes its handler
@@ -41,14 +33,7 @@ describe("SyncRunnerProvider", () => {
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith(
       fakePayload,
-      expect.objectContaining({
-        collection: "pages",
-        collectionId: "1",
-        sourceLng: "en",
-        targetLng: "de",
-        strategy: "overwrite",
-        publishOnTranslation: false,
-      }),
+      { handle: expect.any(String), targetLng: "de", previousAttempts: 0 },
       {}
     );
   });

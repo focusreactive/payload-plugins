@@ -1,12 +1,12 @@
-import { project, system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, Payload, Where } from "payload";
 
+import type { StoredDocumentKey } from "../../../core/domain/document-address/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { localRequest } from "../../shared/payload/acting.js";
+import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
 import type {
   ProvenanceKey,
   ProvenanceStore,
-  SourceFingerprint,
+  RecordedFingerprints,
   ProvenanceReceipt,
 } from "../../../core/domain/provenance/index.js";
 import {
@@ -20,26 +20,37 @@ interface ProvenanceDoc extends Record<string, unknown> {
   id: string | number;
 }
 
-function documentWhere(collectionSlug: string, documentId: string): Where {
+function documentWhere(document: StoredDocumentKey): Where {
   return {
-    and: [{ collectionSlug: { equals: collectionSlug } }, { documentId: { equals: documentId } }],
+    and: [{ collectionSlug: { equals: document.slug } }, { documentId: { equals: document.id } }],
   };
 }
 
-function keyWhere(key: ProvenanceKey): Where {
+function documentsWhere(collectionSlug: string, documentIds: readonly string[]): Where {
+  return {
+    and: [{ collectionSlug: { equals: collectionSlug } }, { documentId: { in: [...documentIds] } }],
+  };
+}
+
+type StoredKeyColumns = Pick<ProvenanceReceipt, "collectionSlug" | "documentId" | "targetLocale">;
+
+const columnsOf = ({ document, targetLocale }: ProvenanceKey): StoredKeyColumns => {
+  return { collectionSlug: document.slug, documentId: document.id, targetLocale };
+};
+
+function keyWhere(columns: StoredKeyColumns): Where {
   return {
     and: [
-      { collectionSlug: { equals: key.collectionSlug } },
-      { documentId: { equals: key.documentId } },
-      { targetLocale: { equals: key.targetLocale } },
+      { collectionSlug: { equals: columns.collectionSlug } },
+      { documentId: { equals: columns.documentId } },
+      { targetLocale: { equals: columns.targetLocale } },
     ],
   };
 }
 
-const readFingerprint = (stored: unknown): SourceFingerprint | null =>
+const readFingerprint = (stored: unknown): RecordedFingerprints | null =>
   parseSourceFingerprint(stored == null ? null : String(stored));
 
-/** The only place stored text becomes a {@link SourceFingerprint}. */
 function toRecord(doc: ProvenanceDoc): ProvenanceReceipt {
   return {
     collectionSlug: String(doc.collectionSlug),
@@ -48,7 +59,6 @@ function toRecord(doc: ProvenanceDoc): ProvenanceReceipt {
     sourceLocale: String(doc.sourceLocale),
     sourceFingerprint: readFingerprint(doc.sourceFingerprint),
     translatedAt: new Date(doc.translatedAt as string | number | Date).toISOString(),
-    dismissedFingerprint: readFingerprint(doc.dismissedFingerprint),
   };
 }
 
@@ -59,15 +69,8 @@ function toStoredData(record: ProvenanceReceipt): Record<string, unknown> {
       record.sourceFingerprint === null
         ? null
         : serializeSourceFingerprint(record.sourceFingerprint),
-    dismissedFingerprint:
-      record.dismissedFingerprint === null
-        ? null
-        : serializeSourceFingerprint(record.dismissedFingerprint),
   };
 }
-
-const plain = <T>(result: { docs: unknown[] }): T[] =>
-  project(result, (value) => value.docs) as unknown as T[];
 
 /**
  * Payload-backed {@link ProvenanceStore}. All Payload coupling for provenance lives here; the core
@@ -88,68 +91,112 @@ export class PayloadProvenanceStore implements ProvenanceStore {
     this.scope = scope;
   }
 
-  private async store(reason: string, scope: RequestScope = this.scope) {
-    return system(await localRequest(this.payload, { scope }), reason, [this.collection]);
+  private req(): { transactionID?: string | number } {
+    return freshReq(this.scope);
   }
 
   async upsert(record: ProvenanceReceipt): Promise<void> {
     const data = toStoredData(record);
-    const store = await this.store("record what a translation was made from");
     const existing = await this.findDoc(record);
     if (existing === null) {
       try {
-        await store.create({ collection: this.collection, data });
+        // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+        await this.payload.create({ req: this.req(), collection: this.collection, data });
       } catch (error) {
         const raceWinner = await this.findDoc(record);
         if (raceWinner === null) throw error;
-        await store.update({ collection: this.collection, id: raceWinner.id, data });
+        // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+        await this.payload.update({
+          req: this.req(),
+          collection: this.collection,
+          id: raceWinner.id,
+          data,
+        });
       }
     } else {
-      await store.update({ collection: this.collection, id: existing.id, data });
+      // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+      await this.payload.update({
+        req: this.req(),
+        collection: this.collection,
+        id: existing.id,
+        data,
+      });
     }
   }
 
   async find(key: ProvenanceKey): Promise<ProvenanceReceipt | null> {
-    const doc = await this.findDoc(key);
+    const doc = await this.findDoc(columnsOf(key));
     return doc === null ? null : toRecord(doc);
   }
 
-  async findByDocument(collectionSlug: string, documentId: string): Promise<ProvenanceReceipt[]> {
-    return (await this.findDocs(documentWhere(collectionSlug, documentId))).map(toRecord);
-  }
-
-  async dismiss(key: ProvenanceKey, dismissedFingerprint: SourceFingerprint): Promise<void> {
-    const existing = await this.findDoc(key);
-    if (existing === null) return;
-    const store = await this.store("acknowledge that a translation is behind its source");
-    await store.update({
+  async findByDocument(document: StoredDocumentKey): Promise<ProvenanceReceipt[]> {
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+    const result = await this.payload.find({
+      req: this.req(),
       collection: this.collection,
-      id: existing.id,
-      data: { dismissedFingerprint: serializeSourceFingerprint(dismissedFingerprint) },
-    });
-  }
-
-  async deleteByDocument(collectionSlug: string, documentId: string): Promise<void> {
-    const docs = await this.findDocs(documentWhere(collectionSlug, documentId), {});
-    const store = await this.store("drop the translation records of a deleted document", {});
-    for (const doc of docs) {
-      await store.delete({ collection: this.collection, id: doc.id });
-    }
-  }
-
-  private async findDocs(where: Where, scope: RequestScope = this.scope): Promise<ProvenanceDoc[]> {
-    const store = await this.store("read what translations were made from", scope);
-    const result = await store.find({
-      collection: this.collection,
-      where,
+      where: documentWhere(document),
       depth: 0,
       pagination: false,
     });
-    return plain<ProvenanceDoc>(result);
+    return (result.docs as ProvenanceDoc[]).map(toRecord);
   }
 
-  private async findDoc(key: ProvenanceKey): Promise<ProvenanceDoc | null> {
-    const [doc] = await this.findDocs(keyWhere(key));
-    return doc ?? null;
+  async findByDocuments(
+    collectionSlug: string,
+    documentIds: readonly string[]
+  ): Promise<ProvenanceReceipt[]> {
+    if (documentIds.length === 0) return [];
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+    const result = await this.payload.find({
+      req: this.req(),
+      collection: this.collection,
+      where: documentsWhere(collectionSlug, documentIds),
+      depth: 0,
+      pagination: false,
+    });
+    return (result.docs as ProvenanceDoc[]).map(toRecord);
+  }
+
+  async rebaseSource(
+    key: ProvenanceKey,
+    source: { sourceLocale: string; sourceFingerprint: RecordedFingerprints }
+  ): Promise<void> {
+    const existing = await this.findDoc(columnsOf(key));
+    if (existing === null) return;
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+    await this.payload.update({
+      req: this.req(),
+      collection: this.collection,
+      id: existing.id,
+      data: {
+        sourceLocale: source.sourceLocale,
+        sourceFingerprint: serializeSourceFingerprint(source.sourceFingerprint),
+      },
+    });
+  }
+
+  /**
+   * Deliberately outside the caller's transaction, unlike every other write here: a failed sidecar
+   * delete must never roll back the document delete that triggered it.
+   */
+  async deleteByDocument(document: StoredDocumentKey): Promise<void> {
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+    await this.payload.delete({
+      collection: this.collection,
+      where: documentWhere(document),
+    });
+  }
+
+  private async findDoc(columns: StoredKeyColumns): Promise<ProvenanceDoc | null> {
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
+    const result = await this.payload.find({
+      req: this.req(),
+      collection: this.collection,
+      where: keyWhere(columns),
+      limit: 1,
+      depth: 0,
+      pagination: false,
+    });
+    return (result.docs[0] as ProvenanceDoc | undefined) ?? null;
   }
 }

@@ -1,9 +1,8 @@
-import { z } from "zod";
+import type { PayloadRequest } from "payload";
 
-import { JobIdSchema } from "../../shared/index.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 
-export const RunInputSchema = z.object({
-  id: JobIdSchema,
-});
-
-export type RunInput = z.infer<typeof RunInputSchema>;
+export type RunConfig = {
+  managed: ManagedDocuments;
+  mayManageJobs(req: PayloadRequest): Promise<boolean>;
+};

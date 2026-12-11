@@ -1,118 +1,112 @@
-import { getAutoTranslateConfig } from "../../../core/domain/auto-translate/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
+import {
+  AUTO_TRANSLATE_CUSTOM_KEY,
+  getAutoTranslateConfig,
+} from "../../../core/domain/auto-translate/index.js";
+import { isObject } from "../../../core/kernel/utils/isObject.js";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
+import { managedDocumentsOf, managedSetOf } from "../../shared/payload/managedDocuments.js";
+import { schemaKeyOf } from "../../shared/payload/schemaKeyOf.js";
 import type { TaskRunnerFactory } from "../task-runner/index.js";
-import type { TranslatorAccess, TranslatorGuard } from "../../shared/access/index.js";
+import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types.js";
+import type { RunRecordStoreFactory } from "../runs/index.js";
+import type {
+  AutoTranslateDocument,
+  AutoTranslateManagedConfig,
+  AutoTranslateModule,
+} from "./AutoTranslate.shapes.js";
 
 import {
-  extractLocaleCodes,
-  filterPolicyToKnownLocales,
   makeCollectionPolicyResolver,
   normalizeAutoTranslateConfig,
 } from "./AutoTranslate.policy.js";
-import type { LocalizationLike, NormalizedAutoTranslatePolicy } from "./AutoTranslate.policy.js";
+import type { NormalizedAutoTranslatePolicy } from "./AutoTranslate.policy.js";
+import {
+  dropLocalesTheProjectDoesNotHave,
+  refuseAnotherSource,
+  warnAboutTheRemovedStrategy,
+} from "./AutoTranslate.refusals.js";
 import {
   injectAutoTranslateHook,
   makeAutoTranslateHook,
   propagateAutoTranslateCustom,
 } from "./AutoTranslateEnqueue.hook.js";
+import {
+  injectAutoTranslateGlobalHook,
+  makeAutoTranslateGlobalHook,
+} from "./AutoTranslateGlobal.hook.js";
 
-/** A collection as the plugin receives it — only `slug` + `custom` are read to resolve the opt-in. */
-type ConfigurableCollection = { slug: string; custom?: Record<string, unknown> };
-
-/** Everything the auto-translate module contributes at config time (mirrors `ProvenanceModule`). */
-export type AutoTranslateModule = {
-  configure(managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier;
-};
+type ConfigEntry = { slug: string; custom?: Record<string, unknown> };
 
 const NOOP: ConfigModifier = (config) => config;
 
-/** Emit one clear config-time warning per collection whose auto-translate config named unknown locales. */
-function warnDroppedLocales(
-  slug: string,
-  filtered: ReturnType<typeof filterPolicyToKnownLocales>,
-  knownLocales: Set<string>
-): void {
-  const known = [...knownLocales].join(", ");
-  if (filtered.droppedTargets.length > 0) {
-    console.warn(
-      `[payload-plugin-translator] auto-translate on "${slug}": ignoring unknown target locale(s) ${filtered.droppedTargets.join(", ")} (configured locales: ${known}).`
-    );
-  }
-  if (filtered.droppedSourceLocale) {
-    console.warn(
-      `[payload-plugin-translator] auto-translate on "${slug}": unknown sourceLocale "${filtered.droppedSourceLocale}" ignored, falling back to the default locale (configured locales: ${known}).`
-    );
-  }
+function rawRuleOf(custom: Record<string, unknown> | undefined): Record<string, unknown> | null {
+  const raw = custom?.[AUTO_TRANSLATE_CUSTOM_KEY];
+  return isObject(raw) ? raw : null;
 }
 
-/**
- * Runs while the config is still being built, so a locale nobody configured is dropped before the
- * first hook can enqueue a translation for it — after that it would cost provider calls and leave
- * translations under a locale the project cannot serve.
- */
-function dropLocalesTheProjectDoesNotHave(
-  config: { localization?: LocalizationLike },
-  slugs: Set<string>,
-  policies: Map<string, NormalizedAutoTranslatePolicy>
-): void {
-  const knownLocales = extractLocaleCodes(config.localization);
-  if (!knownLocales) {
-    if (slugs.size > 0) {
-      console.warn(
-        "[payload-plugin-translator] auto-translate is configured but localization is disabled; no translations will be enqueued."
-      );
-    }
-    return;
-  }
-  for (const slug of slugs) {
-    const policy = policies.get(slug);
-    if (!policy) continue;
-    const filtered = filterPolicyToKnownLocales(policy, knownLocales);
-    warnDroppedLocales(slug, filtered, knownLocales);
-    policies.set(slug, filtered.policy);
-  }
-}
+const documentOf = (entry: ManagedDocument<ConfigEntry, ConfigEntry>): AutoTranslateDocument => {
+  return {
+    kind: entry.kind,
+    slug: entry.slug,
+    key: schemaKeyOf(entry),
+    rule: rawRuleOf(entry.config.custom),
+  };
+};
+
+const slugsOfKind = (
+  documents: readonly AutoTranslateDocument[],
+  kind: AutoTranslateDocument["kind"]
+) => {
+  return new Set(documents.filter((document) => document.kind === kind).map(({ slug }) => slug));
+};
 
 /**
- * Turn the opt-in `withAutoTranslate` config (read from each collection's `custom`) into a
- * self-contained {@link AutoTranslateModule} — mirrors `configureProvenance`. Builds the per-collection
- * policy map + resolver once, then returns a `configure(managedSlugs) → ConfigModifier` that injects a
- * single best-effort `afterChange` hook onto every enabled + managed collection. When no collection
- * opted in, `configure` is a no-op (no hook, no behaviour change).
+ * Turn the opt-in `withAutoTranslate` config (read from each listed collection's and global's
+ * `custom`) into a self-contained {@link AutoTranslateModule} — mirrors `configureProvenance`. Builds the
+ * policy map, keyed by the document's stored key, and the resolver once, then returns a
+ * `configure(managed) → ConfigModifier` that injects a single best-effort `afterChange` hook onto every
+ * enabled + managed collection and global. When nothing opted in, `configure` is a no-op.
  */
 export function configureAutoTranslate(
-  collections: ConfigurableCollection[],
-  schemaMap: CollectionSchemaMap,
+  source: AutoTranslateManagedConfig,
+  fingerprintOf: SourceFingerprinter,
   taskRunnerFactory: TaskRunnerFactory,
-  access: TranslatorAccess
+  runRecordStoreFactory: RunRecordStoreFactory
 ): AutoTranslateModule {
+  const listed = managedDocumentsOf(source, managedSetOf(source));
+  warnAboutTheRemovedStrategy(listed.map(documentOf));
+
   const policies = new Map<string, NormalizedAutoTranslatePolicy>();
-  for (const collection of collections) {
-    const config = getAutoTranslateConfig(collection);
-    if (config) policies.set(collection.slug, normalizeAutoTranslateConfig(config));
+  for (const entry of listed) {
+    const config = getAutoTranslateConfig(entry.config);
+    if (config) policies.set(schemaKeyOf(entry), normalizeAutoTranslateConfig(config));
   }
   if (policies.size === 0) return { configure: () => NOOP };
 
-  const enabledSlugs = new Set(policies.keys());
-  const resolvePolicy = makeCollectionPolicyResolver(policies);
+  const deps = {
+    resolvePolicy: makeCollectionPolicyResolver(policies),
+    fingerprintOf,
+    taskRunnerFactory,
+    runRecordStoreFactory,
+  };
+  const collectionHook = makeAutoTranslateHook(deps);
+  const globalHook = makeAutoTranslateGlobalHook(deps);
 
   return {
-    configure:
-      (managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier =>
-      (config) => {
-        const slugs = new Set([...enabledSlugs].filter((slug) => managedSlugs.has(slug)));
-        dropLocalesTheProjectDoesNotHave(config, slugs, policies);
-        const hook = makeAutoTranslateHook({
-          resolvePolicy,
-          schemaMap,
-          taskRunnerFactory,
-          access,
-          guard,
-        });
-        injectAutoTranslateHook(config, slugs, hook);
-        propagateAutoTranslateCustom(config, slugs, policies);
+    configure: (managed): ConfigModifier => {
+      return (config) => {
+        const enabled = managedDocumentsOf(source, managed)
+          .filter((entry) => policies.has(schemaKeyOf(entry)))
+          .map(documentOf);
+        const original = config.localization ? config.localization.defaultLocale : undefined;
+        refuseAnotherSource(enabled, original);
+        dropLocalesTheProjectDoesNotHave(config, original, enabled, policies);
+        injectAutoTranslateHook(config, slugsOfKind(enabled, "collection"), collectionHook);
+        injectAutoTranslateGlobalHook(config, slugsOfKind(enabled, "global"), globalHook);
+        propagateAutoTranslateCustom(config, new Set(enabled.map(({ key }) => key)), policies);
         return config;
-      },
+      };
+    },
   };
 }

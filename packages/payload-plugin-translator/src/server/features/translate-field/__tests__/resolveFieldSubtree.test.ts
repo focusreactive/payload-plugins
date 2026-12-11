@@ -3,9 +3,9 @@ import type { Field } from "payload";
 
 import { resolveFieldSubtree } from "../resolveFieldSubtree.js";
 
-// Minimal field configs cast to Field — enough for payload/shared predicates,
-// which key on `type` / `name` / `fields` / `tabs`.
-const f = (config: Record<string, unknown>): Field => config as unknown as Field;
+const f = (config: Record<string, unknown>): Field => {
+  return config as unknown as Field;
+};
 
 const schema: Field[] = [
   f({ name: "title", type: "text", localized: true }),
@@ -92,7 +92,7 @@ describe("resolveFieldSubtree", () => {
     expect(resolveFieldSubtree(schema, "meta", {}).status).toBe("not-translatable");
   });
 
-  it("returns excluded for a translatable leaf opted out via withFieldTranslation({ exclude }) (D1)", () => {
+  it("returns excluded for a translatable leaf opted out via withFieldTranslation({ exclude })", () => {
     const excludedSchema: Field[] = [
       f({
         name: "secret",
@@ -118,10 +118,7 @@ describe("resolveFieldSubtree", () => {
         ],
       }),
     ];
-
-    // top-level excluded leaf
     expect(resolveFieldSubtree(excludedSchema, "secret", "x").status).toBe("excluded");
-    // excluded leaf resolved inside a block (exclude honored uniformly, not only at the top level)
     const doc = { block: [{ blockType: "hero", hidden: "x" }] };
     expect(resolveFieldSubtree(excludedSchema, "block.0.hidden", "x", doc).status).toBe("excluded");
   });
@@ -193,19 +190,82 @@ describe("resolveFieldSubtree", () => {
   });
 
   it("returns not-translatable for any container at the path end (group / array / blocks)", () => {
-    expect(resolveFieldSubtree(schema, "hero", {}).status).toBe("not-translatable"); // group
-    expect(resolveFieldSubtree(schema, "items", []).status).toBe("not-translatable"); // array
-    expect(resolveFieldSubtree(schema, "layout", []).status).toBe("not-translatable"); // blocks
+    expect(resolveFieldSubtree(schema, "hero", {}).status).toBe("not-translatable");
+    expect(resolveFieldSubtree(schema, "items", []).status).toBe("not-translatable");
+    expect(resolveFieldSubtree(schema, "layout", []).status).toBe("not-translatable");
   });
 
-  it("returns localized-list-ancestor when the path descends through a localized array/blocks field", () => {
-    const localized: Field[] = [
+  it("refuses a text leaf that holds one value for every locale", () => {
+    const shared: Field[] = [f({ name: "sku", type: "text" })];
+
+    expect(resolveFieldSubtree(shared, "sku", "ABC-123").status).toBe("not-localized");
+  });
+
+  it("refuses a shared leaf nested in a group, as the document path already does", () => {
+    const nested: Field[] = [
+      f({ name: "hero", type: "group", fields: [f({ name: "sku", type: "text" })] }),
+    ];
+
+    expect(resolveFieldSubtree(nested, "hero.sku", "ABC-123").status).toBe("not-localized");
+  });
+
+  it("refuses a leaf that only inherits locale storage from a localized group", () => {
+    const inherited: Field[] = [
       f({
-        name: "locItems",
-        type: "array",
+        name: "hero",
+        type: "group",
         localized: true,
-        fields: [f({ name: "label", type: "text", localized: true })],
+        fields: [f({ name: "heading", type: "text" })],
       }),
+    ];
+
+    expect(
+      resolveFieldSubtree(inherited, "hero.heading", "Hi").status,
+      "the package translates a leaf only when the leaf itself says localized"
+    ).toBe("not-localized");
+  });
+
+  it("refuses a leaf stored once for every locale although it was declared localized, saying why (stored once)", () => {
+    const reused: Field[] = [
+      f({
+        name: "sharedSections",
+        type: "blocks",
+        blocks: [{ slug: "quote", fields: [f({ name: "text", type: "text", storedOnce: true })] }],
+      }),
+    ];
+    const doc = { sharedSections: [{ blockType: "quote", text: "Hi" }] };
+
+    expect(resolveFieldSubtree(reused, "sharedSections.0.text", "Hi", doc).status).toBe(
+      "stored-once"
+    );
+  });
+
+  it("still says excluded for an opted-out leaf that is also stored once", () => {
+    const both: Field[] = [
+      f({
+        name: "sku",
+        type: "text",
+        storedOnce: true,
+        custom: { translateKit: { exclude: true } },
+      }),
+    ];
+
+    expect(resolveFieldSubtree(both, "sku", "ABC-123").status).toBe("excluded");
+  });
+
+  it("says excluded rather than not-localized when the author opted the field out", () => {
+    const both: Field[] = [
+      f({ name: "sku", type: "text", custom: { translateKit: { exclude: true } } }),
+    ];
+
+    expect(
+      resolveFieldSubtree(both, "sku", "ABC-123").status,
+      "an opt-out needs no schema change, so it must not read as a mistake"
+    ).toBe("excluded");
+  });
+
+  it("resolves a leaf inside a localized list, and answers inside-blocks where the document has no row", () => {
+    const localized: Field[] = [
       f({
         name: "locLayout",
         type: "blocks",
@@ -215,15 +275,12 @@ describe("resolveFieldSubtree", () => {
         ],
       }),
     ];
-    expect(resolveFieldSubtree(localized, "locItems.0.label", "A").status).toBe(
-      "localized-list-ancestor"
-    );
-    expect(resolveFieldSubtree(localized, "locItems.label", "A").status).toBe(
-      "localized-list-ancestor"
-    );
     const doc = { locLayout: [{ blockType: "hero", headline: "Hi" }] };
     expect(resolveFieldSubtree(localized, "locLayout.0.headline", "Hi", doc).status).toBe(
-      "localized-list-ancestor"
+      "resolved"
+    );
+    expect(resolveFieldSubtree(localized, "locLayout.1.headline", "Hi", doc).status).toBe(
+      "inside-blocks"
     );
   });
 });

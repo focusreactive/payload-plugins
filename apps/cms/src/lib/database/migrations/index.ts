@@ -48,6 +48,8 @@ import * as migration_20261125_180100_editor_friendly_choices from './20261125_1
 import * as migration_20261125_180200_standard_link_field from './20261125_180200_standard_link_field';
 import * as migration_20261125_180300_post_sections from './20261125_180300_post_sections';
 import * as migration_20261203_093230_guard_policy from './20261203_093230_guard_policy';
+import * as migration_20261205_133720_translator_runs from './20261205_133720_translator_runs';
+import * as migration_20261206_120000_translator_row_links from './20261206_120000_translator_row_links';
 import * as migration_20261207_120000_users_sso_subject from './20261207_120000_users_sso_subject';
 import * as migration_20261209_094307_northline_card_icons from './20261209_094307_northline_card_icons';
 import * as migration_20261209_124439_mcp_plugin_skills from './20261209_124439_mcp_plugin_skills';
@@ -303,6 +305,16 @@ export const migrations = [
     up: migration_20261203_093230_guard_policy.up,
     down: migration_20261203_093230_guard_policy.down,
     name: '20261203_093230_guard_policy',
+  },
+  {
+    up: migration_20261205_133720_translator_runs.up,
+    down: migration_20261205_133720_translator_runs.down,
+    name: '20261205_133720_translator_runs'
+  },
+  {
+    up: migration_20261206_120000_translator_row_links.up,
+    down: migration_20261206_120000_translator_row_links.down,
+    name: '20261206_120000_translator_row_links',
   },
   {
     up: migration_20261207_120000_users_sso_subject.up,

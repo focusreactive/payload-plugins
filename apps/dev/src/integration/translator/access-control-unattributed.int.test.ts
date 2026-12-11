@@ -1,15 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { CollectionConfig } from "payload";
 
 import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
+import { buildTestCollections } from "./testCollections";
 
 // Its own file: `getPayload` caches per process, so a second boot in one spec returns the first.
 
 let ctx: TestPayload;
 
-describe("a save that carried no identity", () => {
+const restricted = (collections: CollectionConfig[]): CollectionConfig[] =>
+  collections.map((c) =>
+    c.slug === "docs"
+      ? ({ ...c, access: { ...(c.access ?? {}), update: () => false } } as CollectionConfig)
+      : c
+  );
+
+describe("a save that carried no identity keeps translating", () => {
   beforeAll(async () => {
     ctx = await bootTestPayload({
+      collections: restricted(buildTestCollections()),
       autoTranslate: { targets: ["de"] },
     });
   });
@@ -17,7 +27,9 @@ describe("a save that carried no identity", () => {
     await ctx?.cleanup();
   });
 
-  it("translates nothing for a server-side write with no user whose rights could bound it", async () => {
+  // The host's own server-side code writes with no user. It was trusted before this change and stays
+  // trusted; the same rule covers jobs queued before the requester was recorded.
+  it("translates into a refusing collection, because there is nobody to refuse", async () => {
     const created = await ctx.payload.create({
       collection: "docs" as "pages",
       locale: "en",
@@ -29,7 +41,6 @@ describe("a save that carried no identity", () => {
       id: created.id,
       locale: "de",
     });
-    expect((doc as { title?: string }).title).toBeUndefined();
-    expect(ctx.translateCount()).toBe(0);
+    expect((doc as { title?: string }).title).toBe("de:Server side");
   });
 });

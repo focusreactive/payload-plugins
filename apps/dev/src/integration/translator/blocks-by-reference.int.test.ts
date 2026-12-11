@@ -89,11 +89,9 @@ describe("blocks wired by blockReferences", () => {
 
     await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "docs",
         collection_id: [id],
-        strategy: "overwrite",
         publish_on_translation: true,
       },
     });

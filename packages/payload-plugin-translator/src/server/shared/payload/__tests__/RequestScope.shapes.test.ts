@@ -1,16 +1,18 @@
 import { describe, it, expect } from "vitest";
 
-import { asRequester, freshReq } from "../RequestScope.shapes.js";
+import { asRequester, freshReq, type ActingScope } from "../RequestScope.shapes.js";
 
 describe("freshReq", () => {
   it("carries the transaction and nothing else", () => {
-    const scope = { transactionID: "tx-1", requester: asRequester("anna", "users") };
+    const scope: ActingScope = { transactionID: "tx-1", requester: asRequester("anna", "users") };
 
     expect(freshReq(scope)).toEqual({ transactionID: "tx-1" });
   });
 
   it("is empty when there is no transaction", () => {
-    expect(freshReq({ requester: asRequester("anna", "users") })).toEqual({});
+    const scope: ActingScope = { requester: asRequester("anna", "users") };
+
+    expect(freshReq(scope)).toEqual({});
   });
 
   it("hands out a different object each time", () => {

@@ -1,6 +1,7 @@
-import type { CollectionSlug } from "payload";
-
-import type { Requester } from "../../shared/payload/RequestScope.shapes.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import type { ListPolicy } from "../../../core/domain/row-pairing/index.js";
+import type { TranslationFilter } from "../../../core/domain/selection/index.js";
+import type { AuthorisedWork } from "../../shared/access/authorised.js";
 
 /**
  * Document identifier.
@@ -14,22 +15,27 @@ import type { Requester } from "../../shared/payload/RequestScope.shapes.js";
 export type ID = string;
 
 /**
- * Status of a translation task
+ * The runner's own name for a queued run: compared, stored and handed back unparsed. Not a document
+ * id. One handle may cover a document's whole locale list or a single locale, depending on the
+ * runner, so a caller never assumes either: it compares handles and hands them back.
  */
-export type TaskStatus = "pending" | "running" | "completed" | "failed";
+export type RunHandle = string;
+
+export type TaskStatus = "pending" | "running" | "completed" | "failed" | "abandoned";
 
 /**
- * Input for creating a new translation task
+ * What a request asked of one target locale. `filters` are the leaf selections whose answers the run
+ * intersects; **no filters means every translatable leaf of the document.**
  */
 export type TaskInput = {
-  collectionSlug: CollectionSlug;
-  collectionId: ID;
+  filters?: readonly TranslationFilter[];
+  lists: ListPolicy;
+  document: DocumentAddress;
   sourceLng: string;
   targetLng: string;
-  strategy: "overwrite" | "skip_existing";
   publishOnTranslation: boolean;
   /**
-   * Optional scheduled-run time (debounce). When set, the job runs no earlier than this instant;
+   * Optional scheduled-run time (debounce). When set, the run starts no earlier than this instant;
    * omitted/`undefined` = run as soon as the runner picks it up (every existing caller). Honored by
    * the Payload Jobs runner via `payload.jobs.queue({ waitUntil })`; the sync (dev) runner ignores it
    * and runs immediately.
@@ -38,59 +44,59 @@ export type TaskInput = {
 };
 
 /**
- * Normalized task representation
- */
-export type Task = {
-  /** The run's handle. One run covers a document's whole locale list, so every task of that run
-   * carries the same id. */
-  id: string;
-  status: TaskStatus;
-  input: TaskInput;
-  createdAt: string;
-  updatedAt: string;
-  completedAt?: string;
-  error?: { message: string };
-  cancelled: boolean;
-  /** Who queued it; `null` for a row that names nobody, which never runs. */
-  requester?: Requester | null;
-};
-
-/**
  * One entry per requested target locale — including a locale an existing run already covers, which
  * is being translated and so is owed that run's handle.
  *
- * `handle` is the runner's own name for the work: hand it back to `TaskRunner.cancel` unchanged,
- * never parse it.
+ * `work` is the work the runner was given for that locale. `handle` is the runner's own name for
+ * it: hand it back to `TaskRunner.stop` unchanged, never parse it.
  *
  * @since 0.16.0
  */
 export type EnqueueAssignment = {
-  collectionSlug: CollectionSlug;
-  collectionId: ID;
-  sourceLng: string;
+  work: AuthorisedWork;
+  handle: RunHandle;
+};
+
+/** What a handle stands for: the document the run translates, and who asked for it. */
+export type RunAssignment = {
+  handle: RunHandle;
+  document: DocumentAddress;
+  /** `null` when nobody was recorded: a runner that keeps no requester, or work started without one. */
+  startedBy: { id: string; collection: string } | null;
+};
+
+/**
+ * Which locale of which run a report is about.
+ *
+ * @since 2.0.0
+ */
+export type RunRef = {
+  handle: RunHandle;
   targetLng: string;
-  strategy: string;
-  handle: string;
 };
 
 /**
  * What became of one {@link EnqueueAssignment}.
  *
+ * A runner forwards a `TaskEvent` to `report` and never switches over it: the plugin owns the
+ * states, so one added later breaks no runner.
+ *
  * One terminal event per assignment, except a locale already being translated when its run is
  * cancelled: cancelling does not stop work in flight, so it may be reported `cancelled` and still
  * settle `delivered`.
  *
- * For a locale a run never reached, `failed`'s `error` is the failure that ended the run, not its
- * own — nothing ran for it to throw.
+ * `abandoned` is a locale the run gave up before reaching, after another locale's failure ended it.
  */
 export type TaskEvent =
-  | { state: "queued" }
+  | { state: "queued"; work: AuthorisedWork }
   | { state: "delivered" }
   | { state: "failed"; error: unknown }
+  | { state: "abandoned" }
   | { state: "cancelled" };
 
 /**
- * Result of run operation
+ * What `TaskRunner.run` answers. A runner forwards it and never switches over it: a code added
+ * later is the plugin's to handle.
  */
 export type RunResult =
   | { success: true }

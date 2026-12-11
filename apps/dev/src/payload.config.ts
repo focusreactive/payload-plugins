@@ -7,9 +7,9 @@ import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
 import {
   translatorPlugin,
-  documentLevel,
-  collectionLevel,
-  fieldLevel,
+  translateDocumentControl,
+  bulkTranslationDashboard,
+  translationStatusColumn,
   withAutoTranslate,
 } from "@focus-reactive/payload-plugin-translator";
 import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
@@ -23,21 +23,24 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import { accessPolicy } from "./access.policy";
+import { accessPolicy, documentTranslationAccess, translatorAccess } from "./access.policy";
 import { Articles } from "./collections/Articles";
+import { BlocksLab } from "./collections/BlocksLab";
 import { Media } from "./collections/Media";
 import { Members } from "./collections/Members";
 import { Pages } from "./collections/Pages";
+import { richTextBlocks } from "./blocks/RichTextBlocks";
 import { Playground } from "./collections/Playground";
 import { Users } from "./collections/Users";
+import { Footer } from "./globals/Footer";
 import { Header } from "./globals/Header";
 import { editorialReview, notifyAuthor } from "./workflows/editorialReview";
 import { abAdapter } from "./lib/ab-testing/dbAdapter";
 import { resolveDbAdapter } from "./lib/database/resolveAdapter";
 import { loggingLifecycle } from "./lib/translator/lifecycleLogging";
 import {
-  resolveInlineMarks,
   resolveTranslationProvider,
+  resolveTranslatorModules,
   resolveTranslatorRunner,
 } from "./lib/translator/devToggles";
 
@@ -61,13 +64,13 @@ export default withAccessPolicy(
       },
       user: Users.slug,
     },
-    collections: [Users, Media, Pages, Articles, Playground, Members],
+    collections: [Users, Media, Pages, Articles, Playground, Members, BlocksLab],
     db: resolveDbAdapter(),
     jobs: {
       deleteJobOnComplete: false,
     },
     editor: lexicalEditor(),
-    globals: [Header],
+    globals: [Header, Footer],
     localization: {
       defaultLocale: "en",
       fallback: true,
@@ -113,17 +116,25 @@ export default withAccessPolicy(
       translatorPlugin({
         collections: [
           Pages,
+          BlocksLab,
           withAutoTranslate(Articles, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
           withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
         ],
-        targetSelection: "multi",
-        access: accessPolicy.plugins.translator,
+        globals: [
+          withAutoTranslate(Header, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
+          Footer,
+        ],
+        access: translatorAccess,
         runner: resolveTranslatorRunner(),
         translationProvider: resolveTranslationProvider(),
-        levels: [documentLevel(), collectionLevel(), fieldLevel()],
-        provenance: true,
+        ...resolveTranslatorModules(documentTranslationAccess),
+        components: [
+          translateDocumentControl(),
+          bulkTranslationDashboard(),
+          translationStatusColumn(),
+        ],
         lifecycle: loggingLifecycle,
-        experimental: { inlineMarks: resolveInlineMarks() },
+        embeds: richTextBlocks,
       }),
       analyticsPlugin({
         ga4: {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { chain, contribute } from "../contribute.js";
+import { chain, chainBefore, contribute } from "../contribute.js";
 
 type Entry = { id: string; note?: string };
 
@@ -148,5 +148,44 @@ describe("chain", () => {
 
     expect(host).toHaveBeenCalledWith("given", 7);
     expect(ours).toHaveBeenCalledWith("given", 7);
+  });
+});
+
+describe("chainBefore", () => {
+  it("runs this plugin's handler before the host's", async () => {
+    const order: string[] = [];
+
+    await chainBefore(
+      () => {
+        order.push("host");
+      },
+      () => {
+        order.push("ours");
+      }
+    )();
+
+    expect(order).toEqual(["ours", "host"]);
+  });
+
+  it("finishes this plugin's handler before the host's starts", async () => {
+    const order: string[] = [];
+    const ours = async () => {
+      await Promise.resolve();
+      order.push("ours");
+    };
+
+    await chainBefore(() => {
+      order.push("host");
+    }, ours)();
+
+    expect(order).toEqual(["ours", "host"]);
+  });
+
+  it("runs this plugin's handler when the host registered none", async () => {
+    const ours = vi.fn();
+
+    await chainBefore(undefined, ours)();
+
+    expect(ours).toHaveBeenCalledOnce();
   });
 });

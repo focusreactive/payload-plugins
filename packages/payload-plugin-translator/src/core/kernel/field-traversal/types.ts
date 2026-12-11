@@ -94,10 +94,8 @@ export interface TabsFieldLike extends FieldLike {
 }
 
 /**
- * A data-affecting field the engine routes to `leaf`: a scalar/relational leaf, never a
- * container (`group`/`array`/`blocks`/`tabs`). The `never` guards on the container members are
- * what exclude containers — a `FieldLike` carrying `fields`/`blocks`/`tabs` is NOT assignable
- * here, so leaf dispatch can never silently widen onto a container, and `name` is always present.
+ * A field `classifyField` routes to `leaf`. The `never` members are what keep a container out: without
+ * them a named `group`/`array`/`blocks` field would be assignable here.
  *
  * @public
  */
@@ -105,6 +103,7 @@ export interface LeafFieldLike {
   name: string;
   type: string;
   localized?: boolean;
+  storedOnce?: true;
   custom?: Record<string, unknown>;
   fields?: never;
   blocks?: never;
@@ -156,9 +155,9 @@ export type FieldStructure =
  * @see {@link tabScopes}
  * @public
  */
-export type TabScope =
-  | { named: true; tab: TabLike & { name: string } }
-  | { named: false; fields: FieldLike[] };
+export type TabScope<T extends TabLike = TabLike> =
+  | { named: true; tab: T & { name: string } }
+  | { named: false; fields: T["fields"] };
 
 /**
  * Control signal a walker callback can return instead of descending.
@@ -167,7 +166,7 @@ export type TabScope =
  *
  * @public
  */
-export type WalkSignal = "skip" | "stop";
+type WalkSignal = "skip" | "stop";
 
 /**
  * One child to recurse under an array/blocks boundary. The caller derives these from its own
@@ -197,7 +196,7 @@ export interface ChildCursor<Cursor extends object> {
  * @see {@link FieldWalker.combine}
  * @public
  */
-export type ContainerInfo =
+type ContainerInfo =
   | { kind: "root"; field: null }
   | { kind: "object"; field: GroupFieldLike | (TabLike & { name: string }); key: string }
   | { kind: "list"; field: ArrayFieldLike | BlocksFieldLike; key: string }

@@ -1,19 +1,15 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload } from "payload";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import { PayloadProvenanceStore } from "../Provenance.store.js";
 
-vi.mock("payload", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("payload")>()),
-  createLocalReq: (await import("../../../shared/payload/__tests__/fakeLocalReq.js")).fakeLocalReq,
-}));
-
 const SLUG = "translator-provenance";
 
-const HASHES = { title: "3a7f1c", body: "91ce04" };
+const HASHES = { title: asHash("3a7f1c"), body: asHash("91ce04") };
 const SERIALIZED = JSON.stringify(HASHES);
-const DISMISSED_HASHES = { title: "3a7f1c", body: "ffffff" };
-const SERIALIZED_DISMISSED = JSON.stringify(DISMISSED_HASHES);
+const ACCEPTED_HASHES = { title: asHash("beef"), body: asHash("cafe") };
 const SHA256_HEX_LENGTH = 64;
 const LEGACY = "a".repeat(SHA256_HEX_LENGTH);
 
@@ -22,15 +18,13 @@ const record: ProvenanceReceipt = {
   documentId: "doc-1",
   targetLocale: "de",
   sourceLocale: "en",
-  sourceFingerprint: { kind: "fields", hashes: HASHES },
+  sourceFingerprint: HASHES,
   translatedAt: "2026-07-02T00:00:00.000Z",
-  dismissedFingerprint: null,
 };
 
 const row = {
   ...record,
   sourceFingerprint: SERIALIZED,
-  dismissedFingerprint: null as string | null,
 };
 
 describe("PayloadProvenanceStore", () => {
@@ -66,12 +60,14 @@ describe("PayloadProvenanceStore", () => {
 
     it("updates the existing record in place, never duplicating", async () => {
       setFound([{ id: 7, ...row }]);
-      await store.upsert({ ...record, sourceFingerprint: { kind: "document", hash: LEGACY } });
+      await store.upsert({ ...record, sourceFingerprint: ACCEPTED_HASHES });
       expect(payload.update).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: SLUG,
           id: 7,
-          data: expect.objectContaining({ sourceFingerprint: LEGACY }),
+          data: expect.objectContaining({
+            sourceFingerprint: JSON.stringify(ACCEPTED_HASHES),
+          }),
         })
       );
       expect(payload.create).not.toHaveBeenCalled();
@@ -129,8 +125,7 @@ describe("PayloadProvenanceStore", () => {
     it("returns the record for the key", async () => {
       setFound([{ id: 7, ...row }]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
         targetLocale: "de",
       });
       expect(result).toEqual(record);
@@ -139,8 +134,7 @@ describe("PayloadProvenanceStore", () => {
     it("returns null when no record exists", async () => {
       setFound([]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "missing",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "missing" }),
         targetLocale: "de",
       });
       expect(result).toBeNull();
@@ -151,52 +145,81 @@ describe("PayloadProvenanceStore", () => {
       // string, so toRecord must convert it.
       setFound([{ id: 7, ...row, translatedAt: new Date("2026-07-02T00:00:00.000Z") }]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
         targetLocale: "de",
       });
       expect(result?.translatedAt).toBe("2026-07-02T00:00:00.000Z");
     });
 
-    it("parses a non-null dismissedFingerprint into the union", async () => {
-      setFound([{ id: 7, ...row, dismissedFingerprint: SERIALIZED_DISMISSED }]);
+    it.each([
+      ["a receipt written before per-field fingerprints", LEGACY],
+      ["a value it cannot make sense of", "not a fingerprint"],
+    ])("reads %s as a receipt claiming nothing, without throwing", async (_label, stored) => {
+      setFound([{ id: 7, ...row, sourceFingerprint: stored }]);
       const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
+        document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
         targetLocale: "de",
       });
-      expect(result?.dismissedFingerprint).toEqual({ kind: "fields", hashes: DISMISSED_HASHES });
+      expect(result?.translatedAt, "the row is still read").toBe("2026-07-02T00:00:00.000Z");
+      expect(result?.sourceFingerprint).toBeNull();
+    });
+  });
+
+  describe("rebaseSource", () => {
+    const key = {
+      document: storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" }),
+      targetLocale: "de",
+    };
+    const accepted = { sourceLocale: "de", sourceFingerprint: ACCEPTED_HASHES };
+
+    it("writes the source locale and its fingerprint and nothing else", async () => {
+      setFound([{ id: 7, ...row }]);
+      await store.rebaseSource(key, accepted);
+      expect(
+        payload.update,
+        "a run finishing mid-dismissal keeps its own translatedAt and its own claims"
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          collection: SLUG,
+          id: 7,
+          data: { sourceLocale: "de", sourceFingerprint: JSON.stringify(ACCEPTED_HASHES) },
+        })
+      );
     });
 
-    it("parses a receipt written before per-field fingerprints as the document shape", async () => {
-      setFound([{ id: 7, ...row, sourceFingerprint: LEGACY }]);
-      const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
-        targetLocale: "de",
-      });
-      expect(result?.sourceFingerprint).toEqual({ kind: "document", hash: LEGACY });
+    it("matches the record by the composite key", async () => {
+      setFound([{ id: 7, ...row }]);
+      await store.rebaseSource(key, accepted);
+      expect(payload.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            and: [
+              { collectionSlug: { equals: "posts" } },
+              { documentId: { equals: "doc-1" } },
+              { targetLocale: { equals: "de" } },
+            ],
+          },
+        })
+      );
     });
 
-    it("reads a value it cannot make sense of as the old shape, without throwing", async () => {
-      setFound([{ id: 7, ...row, sourceFingerprint: "not a fingerprint" }]);
-      const result = await store.find({
-        collectionSlug: "posts",
-        documentId: "doc-1",
-        targetLocale: "de",
-      });
-      expect(result?.sourceFingerprint).toEqual({
-        kind: "document",
-        hash: "not a fingerprint",
-      });
+    it("creates nothing when no record exists for the key", async () => {
+      setFound([]);
+      await store.rebaseSource(key, accepted);
+      expect(payload.update).not.toHaveBeenCalled();
+      expect(
+        payload.create,
+        "a dismissal must not resurrect a deleted document's receipt"
+      ).not.toHaveBeenCalled();
     });
   });
 
   describe("deleteByDocument", () => {
     it("deletes every record for the document", async () => {
-      setFound([{ id: 7 }, { id: 8 }]);
-      await store.deleteByDocument("posts", "doc-1");
-      expect(payload.find).toHaveBeenCalledWith(
+      await store.deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
+      expect(payload.delete).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: SLUG,
           where: {
@@ -204,30 +227,26 @@ describe("PayloadProvenanceStore", () => {
           },
         })
       );
-      expect(payload.delete).toHaveBeenCalledWith(
-        expect.objectContaining({ collection: SLUG, id: 7 })
-      );
-      expect(payload.delete).toHaveBeenCalledWith(
-        expect.objectContaining({ collection: SLUG, id: 8 })
-      );
     });
 
-    it("runs cleanup outside the caller's transaction (best-effort contract)", async () => {
-      // Joining the primary delete's transaction would let a failed sidecar delete poison it.
-      setFound([{ id: 7 }]);
-      const scoped = new PayloadProvenanceStore(payload, SLUG, { transactionID: "tx-1" });
-      await scoped.deleteByDocument("posts", "doc-1");
-      const [args] = (payload.delete as ReturnType<typeof vi.fn>).mock.calls[0] as [
-        { req: { transactionID?: string } },
-      ];
-      expect(args.req.transactionID).toBeUndefined();
+    it("does not thread `req`, so cleanup runs in its own transaction (best-effort contract)", async () => {
+      // The delete-cleanup guarantee (never roll back the user's delete) relies on this: joining the
+      // primary delete's transaction would let a failed sidecar delete poison it. Lock it in.
+      await store.deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
+      expect(payload.delete).not.toHaveBeenCalledWith(
+        expect.objectContaining({ req: expect.anything() })
+      );
     });
   });
 
   describe("findByDocument", () => {
     it("queries every locale for the document (no targetLocale in the where)", async () => {
       setFound([]);
-      await store.findByDocument("posts", "doc-1");
+      await store.findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
       expect(payload.find).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: SLUG,
@@ -247,62 +266,70 @@ describe("PayloadProvenanceStore", () => {
           ...row,
           targetLocale: "fr",
           translatedAt: new Date("2026-07-02T00:00:00.000Z"),
-          dismissedFingerprint: SERIALIZED_DISMISSED,
         },
       ]);
-      const result = await store.findByDocument("posts", "doc-1");
+      const result = await store.findByDocument(
+        storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+      );
       expect(result).toEqual([
         record,
         {
           ...record,
           targetLocale: "fr",
           translatedAt: "2026-07-02T00:00:00.000Z",
-          dismissedFingerprint: { kind: "fields", hashes: DISMISSED_HASHES },
         },
       ]);
     });
 
-    it("returns an empty array when the document has no records", async () => {
+    it("asks about a global by the key it is stored under", async () => {
       setFound([]);
-      expect(await store.findByDocument("posts", "missing")).toEqual([]);
-    });
-  });
-
-  describe("dismiss", () => {
-    const key = { collectionSlug: "posts", documentId: "doc-1", targetLocale: "de" };
-
-    it("updates dismissedFingerprint on the matched record", async () => {
-      setFound([{ id: 7, ...row }]);
-      await store.dismiss(key, { kind: "fields", hashes: DISMISSED_HASHES });
-      expect(payload.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          collection: SLUG,
-          id: 7,
-          data: { dismissedFingerprint: SERIALIZED_DISMISSED },
-        })
-      );
-    });
-
-    it("matches the record by the composite key", async () => {
-      setFound([{ id: 7, ...row }]);
-      await store.dismiss(key, { kind: "fields", hashes: DISMISSED_HASHES });
+      await store.findByDocument(storedKeyOf({ kind: "global", global: "header" }));
       expect(payload.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             and: [
-              { collectionSlug: { equals: "posts" } },
-              { documentId: { equals: "doc-1" } },
-              { targetLocale: { equals: "de" } },
+              { collectionSlug: { equals: "global:header" } },
+              { documentId: { equals: "global" } },
             ],
           },
         })
       );
     });
 
-    it("is a no-op when no record exists for the key", async () => {
+    it("returns an empty array when the document has no records", async () => {
       setFound([]);
-      await store.dismiss(key, { kind: "fields", hashes: DISMISSED_HASHES });
-      expect(payload.update).not.toHaveBeenCalled();
+      expect(
+        await store.findByDocument(
+          storedKeyOf({ kind: "collection", collection: "posts", id: "missing" })
+        )
+      ).toEqual([]);
+    });
+  });
+
+  describe("findByDocuments", () => {
+    it("asks once for a whole page of documents, whatever their number", async () => {
+      setFound([]);
+
+      await store.findByDocuments("posts", ["doc-1", "doc-2", "doc-3"]);
+
+      expect(payload.find).toHaveBeenCalledTimes(1);
+      expect(payload.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          collection: SLUG,
+          where: {
+            and: [
+              { collectionSlug: { equals: "posts" } },
+              { documentId: { in: ["doc-1", "doc-2", "doc-3"] } },
+            ],
+          },
+          pagination: false,
+        })
+      );
+    });
+
+    it("asks nothing at all where no document was named", async () => {
+      expect(await store.findByDocuments("posts", [])).toEqual([]);
+      expect(payload.find).not.toHaveBeenCalled();
     });
   });
 });

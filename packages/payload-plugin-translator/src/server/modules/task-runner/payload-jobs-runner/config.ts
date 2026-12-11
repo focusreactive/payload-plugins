@@ -1,4 +1,7 @@
-import type { CollectionSlug } from "payload";
+/**
+ * The collection Payload keeps its jobs in; it hard-codes the slug, so no option names another.
+ */
+export const JOBS_COLLECTION = "payload-jobs";
 
 export type AutoRunConfig = {
   /** @default '* * * * *' — every minute */
@@ -12,8 +15,6 @@ export type PayloadJobsRunnerOptions = {
   taskName?: string;
   /** @default 'translations' */
   queueName?: string;
-  /** @default 'payload-jobs' */
-  jobsCollection?: CollectionSlug;
   /**
    * `false` where no cron runs (Vercel and other serverless): jobs then queue and wait for an
    * external driver.
@@ -37,7 +38,6 @@ export type PayloadJobsRunnerConfig = {
   taskName: string;
   workflowName: string;
   queueName: string;
-  jobsCollection: CollectionSlug;
   autoRun: false | Required<AutoRunConfig>;
   staleJobTimeoutMs: number;
   retries?: PayloadJobsRunnerOptions["retries"];

@@ -1,60 +1,56 @@
+import type { IdPath } from "../domain/content-projection/idPath.js";
 import type { TranslationProvider } from "../domain/translation-providers/index.js";
+import type { CallPolicy } from "./model/index.js";
 import type {
+  LeafFailure,
+  LeafOutcome,
+  SettledAnswer,
   PipelineConfig,
   PipelineResult,
   PipelineContext,
   PipelineStage,
 } from "./types/index.js";
-import type { TranslationStrategy } from "./strategies/index.js";
-import type { TextExpander } from "./stages/index.js";
-import {
-  DataReconcilerStage,
-  FieldChunkCollectorStage,
-  TranslationStage,
-  TextChunkExpanderStage,
-  TranslationMutatorStage,
-} from "./stages/index.js";
+import { DataReconcilerStage, TranslationStage, TranslationMutatorStage } from "./stages/index.js";
+import { WalkCollectorStage } from "./stages/walk-collector/WalkCollector.stage.js";
 
-/**
- * Options for TranslationPipeline.
- */
-export type TranslationPipelineOptions = {
+function leafOutcomes(
+  sent: readonly IdPath[],
+  answers: Record<number, SettledAnswer>
+): LeafOutcome[] {
+  const failed = new Map<IdPath, LeafFailure[]>();
+  for (const [index, idPath] of sent.entries()) {
+    const leaf = failed.get(idPath) ?? [];
+    const answer = answers[index];
+    if (answer?.kind === "failed") leaf.push(answer.failure);
+    failed.set(idPath, leaf);
+  }
+
+  return [...failed].map(([idPath, leafFailures]) =>
+    leafFailures.length === 0
+      ? { idPath, answered: true }
+      : { idPath, answered: false, failures: leafFailures }
+  );
+}
+
+type TranslationPipelineOptions = {
   translationProvider: TranslationProvider;
-  translationStrategy: TranslationStrategy;
-  textExpanders?: TextExpander[];
+  callPolicy?: CallPolicy;
 };
 
-/**
- * Main orchestrator for the translation pipeline.
- * Coordinates all stages in sequence via PipelineContext.
- *
- * Pipeline stages:
- * 1. DataReconcilerStage - Reconcile source/target data preserving full document shape
- * 2. FieldChunkCollectorStage - Collect FieldChunks (schema-aware)
- * 3. TextChunkExpanderStage - Expand FieldChunks to TextChunks (schema-free)
- * 4. TranslationStage - Call translation provider
- * 5. TranslationMutatorStage - Apply translations via mutation
- *
- * Pipeline only transforms data. Saving is the caller's responsibility.
- */
+/** Only transforms data; saving the result is the caller's responsibility. */
 export class TranslationPipeline {
   private readonly stages: PipelineStage[];
 
   constructor(options: TranslationPipelineOptions) {
     this.stages = [
       new DataReconcilerStage(),
-      new FieldChunkCollectorStage(options.translationStrategy),
-      new TextChunkExpanderStage(options.textExpanders),
-      new TranslationStage(options.translationProvider),
+      new WalkCollectorStage(),
+      new TranslationStage(options.translationProvider, options.callPolicy ?? { mode: "single" }),
       new TranslationMutatorStage(),
     ];
   }
 
-  /**
-   * Executes the translation pipeline.
-   * Returns transformed data ready to be saved, or null if nothing to translate.
-   */
-  async execute(config: PipelineConfig): Promise<PipelineResult | null> {
+  async execute(config: PipelineConfig): Promise<PipelineResult> {
     let ctx: PipelineContext = {
       schema: config.schema,
       sourceData: config.sourceData,
@@ -62,27 +58,28 @@ export class TranslationPipeline {
       sourceLng: config.sourceLng,
       targetLng: config.targetLng,
       document: config.document,
-      sourceChangedByLeaf: config.sourceChangedByLeaf,
+      selection: config.selection,
+      languages: config.languages,
+      hostLanguageId: config.hostLanguageId,
+      lists: config.lists,
     };
 
     for (const stage of this.stages) {
       ctx = await stage.execute(ctx);
 
-      if (ctx.fieldChunks !== undefined && ctx.fieldChunks.length === 0) {
-        return null;
-      }
       if (ctx.textMap !== undefined && Object.keys(ctx.textMap).length === 0) {
-        return null;
+        return { sent: false };
       }
     }
 
-    if (!ctx.filteredData) {
-      return null;
+    if (!ctx.reconciled) {
+      return { sent: false };
     }
 
     return {
-      translatedData: ctx.filteredData,
-      translatedPaths: (ctx.fieldChunks ?? []).map((chunk) => chunk.idPath),
+      sent: true,
+      translatedData: ctx.reconciled.data,
+      leaves: leafOutcomes(ctx.sentAddresses ?? [], ctx.answers ?? {}),
     };
   }
 }

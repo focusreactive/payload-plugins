@@ -1,83 +1,140 @@
 import type { Payload } from "payload";
+import type { Criteria } from "../translation-run/index.js";
+import { DRIFT_CRITERION, driftedLeaves } from "./Provenance.criterion.js";
 
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { TranslatorGuard } from "../../shared/access/index.js";
+import type { TranslationModule } from "../plugin-config/index.js";
 
-import { ProvenanceService } from "./Provenance.service.js";
+import { provenanceModule } from "./Provenance.module.js";
+
+import { ProvenanceRecorder } from "./ProvenanceRecorder.service.js";
+import type { RecorderIo } from "./ProvenanceRecorder.service.js";
+import { DocumentStaleness } from "./DocumentStaleness.service.js";
+import type { DocumentStalenessIo } from "./DocumentStaleness.service.js";
 import { PayloadProvenanceStore } from "./Provenance.store.js";
 import type { ProvenanceStoreFactory } from "./Provenance.store.js";
-import { fetchSourceDocument } from "../../shared/payload/sourceDocument.js";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import type { SourceDocumentReader } from "./Provenance.shapes.js";
-import { DEFAULT_PROVENANCE_SLUG, registerProvenanceCollection } from "./Provenance.collection.js";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
+import {
+  DEFAULT_PROVENANCE_SLUG,
+  ensureProvenanceCollectionRegistered,
+  isProvenanceCollection,
+} from "./Provenance.collection.js";
 import { injectProvenanceCleanup } from "./ProvenanceCleanup.hook.js";
 import { assertProvenanceSlugFree } from "./slugGuard.js";
 
 /** The opt-in `provenance` plugin option (kept local so this module doesn't depend on plugin.ts). */
-export type ProvenanceOption = boolean | { slug?: string } | undefined;
+type ProvenanceOption = boolean | { slug?: string } | undefined;
 
 /**
  * Resolve the opt-in `provenance` config to a sidecar slug, or `null` when disabled.
  * `false`/omitted → off; `true` or `{}` → on with the default slug; `{ slug }` → on with that slug.
  */
-export function resolveProvenanceSlug(option: ProvenanceOption): string | null {
+function resolveProvenanceSlug(option: ProvenanceOption): string | null {
   if (!option) return null;
   if (option === true) return DEFAULT_PROVENANCE_SLUG;
   return option.slug || DEFAULT_PROVENANCE_SLUG;
 }
 
-/**
- * Everything the provenance module contributes at config time, in one object (mirrors
- * `TaskRunnerProvider.configure`): the request-scoped {@link ProvenanceService} factory used by the
- * handlers/routes, and the single {@link ConfigModifier} that registers the sidecar collection and
- * the cleanup hook. When provenance is disabled, `serviceFactory` is absent and `configure` is a no-op.
- */
-export type ProvenanceModule = {
-  serviceFactory?: ProvenanceServiceFactory;
-  slug?: string;
-  configure(managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier;
-};
+const OUTSIDE_THE_CALLERS_TRANSACTION = undefined;
 
-const NOOP: ConfigModifier = (config) => config;
-
-/** The two things {@link ProvenanceService} needs from Payload, bound to one instance. */
-export const provenanceIo = (payload: Payload) => ({
+export const recorderIo = (payload: Payload, fingerprintOf: SourceFingerprinter): RecorderIo => ({
+  fingerprintOf,
   logger: payload.logger,
-  readSource: fetchSourceDocument satisfies SourceDocumentReader,
 });
 
-export type ProvenanceServiceFactory = (
+export const documentStalenessIo = (
+  payload: Payload,
+  fingerprintOf: SourceFingerprinter
+): DocumentStalenessIo => ({
+  fingerprintOf,
+  logger: payload.logger,
+  readSource: ({ document, locale, user }: Parameters<SourceDocumentReader>[0]) =>
+    fetchDocumentLocale({
+      payload,
+      document,
+      locale,
+      user,
+      scope: OUTSIDE_THE_CALLERS_TRANSACTION,
+    }),
+});
+
+export type ProvenanceRecorderFactory = (
   payload: Payload,
   scope?: RequestScope
-) => ProvenanceService;
+) => ProvenanceRecorder;
 
-/**
- * Turn the opt-in `provenance` option into a self-contained {@link ProvenanceModule}. This is the one
- * place provenance's config-time wiring lives — `plugin.ts` only calls `configureProvenance(...)` and
- * registers the returned modifier through the shared builder (no raw `config.collections` mutation).
- */
+export type DocumentStalenessFactory = (
+  payload: Payload,
+  scope?: RequestScope
+) => DocumentStaleness;
+
+type ProvenanceContribution = {
+  module: TranslationModule;
+  criteria: Criteria;
+  storeFactory: ProvenanceStoreFactory;
+  stalenessFactory: DocumentStalenessFactory;
+};
+
 export function configureProvenance(
   option: ProvenanceOption,
-  schemaMap: CollectionSchemaMap
-): ProvenanceModule {
+  fingerprintOf: SourceFingerprinter
+): ProvenanceContribution | undefined {
   const slug = resolveProvenanceSlug(option);
-  if (!slug) return { configure: () => NOOP };
+  if (!slug) return undefined;
 
-  const storeFactory: ProvenanceStoreFactory = (payload, scope) =>
-    new PayloadProvenanceStore(payload, slug, scope);
+  const storeFactory: ProvenanceStoreFactory = (payload, scope) => {
+    return new PayloadProvenanceStore(payload, slug, scope);
+  };
 
-  const serviceFactory: ProvenanceServiceFactory = (payload, scope = {}) =>
-    new ProvenanceService(storeFactory(payload, scope), schemaMap, scope, provenanceIo(payload));
+  const recorderFactory: ProvenanceRecorderFactory = (payload, scope = {}) => {
+    return new ProvenanceRecorder(
+      storeFactory(payload, scope),
+      scope,
+      recorderIo(payload, fingerprintOf)
+    );
+  };
 
-  const configure =
-    (managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier =>
+  const stalenessFactory: DocumentStalenessFactory = (payload, scope = {}) => {
+    return new DocumentStaleness(
+      storeFactory(payload, scope),
+      scope,
+      documentStalenessIo(payload, fingerprintOf)
+    );
+  };
+
+  const refuseACollidingSlug: ConfigModifier = (config) => {
+    const theHostsOwn = (config.collections ?? []).filter(
+      (collection) => !isProvenanceCollection(collection)
+    );
+    assertProvenanceSlugFree(slug, theHostsOwn);
+    return config;
+  };
+
+  const addTheCollection: ConfigModifier = (config) => {
+    ensureProvenanceCollectionRegistered(config, slug);
+    return config;
+  };
+
+  const cleanUpOnDelete =
+    (managedSlugs: ReadonlySet<string>): ConfigModifier =>
     (config) => {
-      assertProvenanceSlugFree(slug, config.collections ?? []);
-      registerProvenanceCollection(config, guard, slug);
-      injectProvenanceCleanup(config, guard, managedSlugs, storeFactory);
+      injectProvenanceCleanup(config, managedSlugs, storeFactory, slug);
       return config;
     };
 
-  return { slug, serviceFactory, configure };
+  return {
+    module: provenanceModule({
+      recorderFactory,
+      stalenessFactory,
+      refuseACollidingSlug,
+      addTheCollection,
+      cleanUpOnDelete,
+    }),
+    criteria: { [DRIFT_CRITERION]: driftedLeaves(recorderFactory) },
+    storeFactory,
+    stalenessFactory,
+  };
 }

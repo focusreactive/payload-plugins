@@ -5,10 +5,16 @@ import {
   defineAccessPolicy,
   filter,
   gate,
+  type Gate,
   nobody,
   or,
   siteRender,
 } from "@focus-reactive/payload-plugin-guard";
+import type {
+  documentTranslation,
+  TranslatorAccess,
+  TranslatorGate,
+} from "@focus-reactive/payload-plugin-translator";
 import {
   readableWorkflowEvents,
   readableWorkflowRuns,
@@ -54,6 +60,21 @@ const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobo
 const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin } as const;
 // Custom HTML runs as script on the site origin, which is also the admin origin.
 const scriptOnlyByAdmins = { create: isAdmin, update: isAdmin } as const;
+
+// A guarded endpoint takes a panel session alone unless it says otherwise, and these gates read the
+// user rather than the strategy. The translator checks callers through its own layer, so without
+// this an API key or an MCP agent holding the role would reach what the panel was meant to gate.
+const fromThePanel = (holds: Gate): TranslatorGate => {
+  return ({ req, channel }) => (channel === "session" ? holds({ req }) : false);
+};
+
+export const translatorAccess: TranslatorAccess = { translate: fromThePanel(isStaff) };
+
+export const documentTranslationAccess: Parameters<typeof documentTranslation>[0]["access"] = {
+  translateInBulk: fromThePanel(isSiteManager),
+  publish: fromThePanel(isAdmin),
+  manageJobs: fromThePanel(isAdmin),
+};
 
 const contentAgentEndpoint = (method: string, path: string) => ({
   method,
@@ -140,6 +161,7 @@ export const accessPolicy = defineAccessPolicy({
     },
     comments: pluginOwned,
     "comment-reads": pluginOwned,
+    "translator-runs": pluginOwned,
     "ab-experiments": { create: nobody, read: isPageAuthor, update: nobody, delete: nobody },
     "payload-mcp-api-keys": {
       create: isPageAuthor,
@@ -208,13 +230,6 @@ export const accessPolicy = defineAccessPolicy({
       generate: isStaff,
       mcp: "all",
     },
-    translator: {
-      translate: isStaff,
-      translateInBulk: isSiteManager,
-      publish: isAdmin,
-      manageJobs: isAdmin,
-      mcp: "all",
-    },
     "visual-editing": {
       preview: isStaff,
       editInline: isStaff,
@@ -229,6 +244,78 @@ export const accessPolicy = defineAccessPolicy({
     },
   },
   allowedEndpoints: [
+    {
+      method: "post",
+      path: "/translator/enqueue",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/enqueue-list",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/field",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/run/:collection_slug/:collection_id",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/stale/dismiss",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "delete",
+      path: "/translator/cancel",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/collection/:collection_slug",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/document/:collection_slug/:collection_id",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/document-state/:collection_slug/:collection_id",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/list-state/:collection_slug",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/view-documents/:collection_slug",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "get",
+      path: "/translator/stale/:collection_slug/:collection_id",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
     {
       method: "get",
       path: "/mcp",

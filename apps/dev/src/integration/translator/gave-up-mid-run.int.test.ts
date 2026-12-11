@@ -1,7 +1,4 @@
-import {
-  createPayloadJobsRunner,
-  TranslationProviderError,
-} from "@focus-reactive/payload-plugin-translator";
+import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { bootTestPayload } from "./bootTestPayload";
@@ -41,7 +38,7 @@ describe("a run that spends its attempts across more than one locale", () => {
     await ctx?.cleanup();
   });
 
-  it("reports the locale it abandoned, not only the one that spent its own budget", async () => {
+  it("reports the locale that spent the run's attempts, even when another locale was delivered first", async () => {
     const made = await ctx.payload.create({
       collection: "docs",
       locale: "en",
@@ -49,11 +46,10 @@ describe("a run that spends its attempts across more than one locale", () => {
     });
     await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["fr", "de"],
         collection_slug: "docs",
         collection_id: [String(made.id)],
-        strategy: "overwrite",
+
         publish_on_translation: false,
       },
     });
@@ -68,7 +64,7 @@ describe("a run that spends its attempts across more than one locale", () => {
     ).toEqual(["de"]);
     expect(
       onFailed.mock.calls[0]?.[1],
-      "a host matches on the plugin's exported error classes; Payload's message-only copy is not one"
-    ).toBeInstanceOf(TranslationProviderError);
+      "a host matches on the failure's `code`; Payload's message-only copy carries none"
+    ).toMatchObject({ code: "transport" });
   });
 });

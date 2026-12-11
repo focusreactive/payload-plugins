@@ -1,8 +1,10 @@
-export type { PayloadJob, StoredWorkflowInput, StoredTaskInput, JobLogEntry } from "./types.js";
+export type {
+  PayloadJob,
+  StoredTaskInput,
+  StoredWorkflowInput,
+  TaskStatusByLocale,
+} from "./types.js";
 export { TaskInputSchema, WorkflowInputSchema } from "./jobInput.schema.js";
-export { toPayloadFields, withLegacyCollection } from "./toPayloadFields.js";
-export { handleOf } from "./handleOf.js";
-export { readCollectionRef } from "./readCollectionRef.js";
-export { ofCollection, ofDocuments } from "./jobsWhere.js";
-export { normalizeJobLocales, latestLogByLocale, isCancelled } from "./normalizeJob.js";
-export { assignmentOf } from "./assignmentOf.js";
+export { toPayloadFields } from "./toPayloadFields.js";
+export { ofHandles } from "./jobsWhere.js";
+export { pointerOf } from "./pointerOf.js";

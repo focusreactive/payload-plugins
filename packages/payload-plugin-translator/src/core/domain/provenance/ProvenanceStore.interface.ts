@@ -1,4 +1,6 @@
-import type { SourceFingerprint } from "./SourceFingerprint.js";
+import type { StoredDocumentKey } from "../document-address/index.js";
+
+import type { RecordedFingerprints } from "./SourceFingerprint.js";
 
 /**
  * Translation provenance — the durable record of *what source state a target locale was translated
@@ -16,42 +18,33 @@ import type { SourceFingerprint } from "./SourceFingerprint.js";
  * `documentId` is always a string (Payload ids may be string or number — callers stringify on the
  * way in) and `translatedAt` is an ISO-8601 string, so the record shape is stable across databases.
  *
- * The fingerprint columns are not here: how the plugin decides a locale is out of date is its own
- * business, and the staleness endpoint answers that question without them.
+ * The source fingerprint is not here: how the plugin decides a locale is out of date is its own
+ * business, and the staleness endpoint answers that question without it.
  *
  * @since 0.7.0
  */
 export interface TranslationProvenanceRecord {
-  /** Slug of the translated collection. */
   collectionSlug: string;
   /** Stringified id of the translated document. */
   documentId: string;
-  /** Locale that was written (translated into). */
   targetLocale: string;
-  /** Locale the translation was derived from. */
   sourceLocale: string;
   translatedAt: string;
 }
 
-/** The receipt as the plugin holds it: what a consumer sees, plus the fingerprints that drive staleness. */
 export interface ProvenanceReceipt extends TranslationProvenanceRecord {
-  sourceFingerprint: SourceFingerprint | null;
-  /** The fingerprint an editor acknowledged as "stale but leave it" (#50). `null` until dismissed. */
-  dismissedFingerprint: SourceFingerprint | null;
+  /** The source this translation is considered current against — written by a run, or by an editor accepting it as it stands. */
+  sourceFingerprint: RecordedFingerprints | null;
 }
 
 /**
- * The composite key that identifies exactly one provenance record. Also the {@link ProvenanceStore}
- * `upsert`/`find` match key.
+ * The composite key that identifies exactly one provenance record, and what every method of
+ * {@link ProvenanceStore} but `findByDocument` matches on.
  *
  * @since 0.7.0
  */
 export interface ProvenanceKey {
-  /** Slug of the translated collection. */
-  collectionSlug: string;
-  /** Stringified id of the translated document. */
-  documentId: string;
-  /** Locale that was written (translated into). */
+  document: StoredDocumentKey;
   targetLocale: string;
 }
 
@@ -71,23 +64,20 @@ export interface ProvenanceKey {
  *   sourceLocale: "en",
  *   sourceFingerprint: fp,
  *   translatedAt: new Date().toISOString(),
- *   dismissedFingerprint: null,
  * });
- * const record = await store.find({ collectionSlug: "posts", documentId: "42", targetLocale: "de" });
+ * const document = storedKeyOf({ kind: "collection", collection: "posts", id: "42" });
+ * const record = await store.find({ document, targetLocale: "de" });
  * ```
  */
 export interface ProvenanceStore {
   /**
-   * Create the record, or update it in place if one already exists for its
-   * `(collectionSlug, documentId, targetLocale)` key. Never produces a duplicate for the same key.
-   *
-   * @param record - The provenance receipt to persist.
+   * Replaces every column: a caller changing one field loses a run that finished since its read,
+   * so re-basing alone goes through {@link ProvenanceStore.rebaseSource}.
    */
   upsert(record: ProvenanceReceipt): Promise<void>;
   /**
    * Look up the record for a key.
    *
-   * @param key - The `(collectionSlug, documentId, targetLocale)` identity.
    * @returns The stored record, or `null` if none exists.
    */
   find(key: ProvenanceKey): Promise<ProvenanceReceipt | null>;
@@ -95,23 +85,29 @@ export interface ProvenanceStore {
    * List every record for a document — one per translated target locale. Backs #50's per-locale
    * staleness read for a single document panel.
    *
-   * @param collectionSlug - Slug of the translated document's collection.
-   * @param documentId - Stringified id of the translated document.
    * @returns All provenance receipts for the document (empty when none exist).
    */
-  findByDocument(collectionSlug: string, documentId: string): Promise<ProvenanceReceipt[]>;
+  findByDocument(document: StoredDocumentKey): Promise<ProvenanceReceipt[]>;
   /**
-   * Acknowledge the current source drift for one locale without re-translating (#50's dismiss):
-   * persist `dismissedFingerprint` so the indicator hides until the source changes again. No-op if
-   * the key has no record.
+   * Optional: an implementation outside this package need not have it, and
+   * {@link receiptsByDocument} falls back to one {@link ProvenanceStore.findByDocument} per id.
    */
-  dismiss(key: ProvenanceKey, dismissedFingerprint: SourceFingerprint): Promise<void>;
+  findByDocuments?(
+    collectionSlug: string,
+    documentIds: readonly string[]
+  ): Promise<ProvenanceReceipt[]>;
+  /**
+   * Writes only the two columns of `source`, and nothing when the key has no record: a run finishing
+   * between an editor's read and this write keeps its own `translatedAt` and claims.
+   */
+  rebaseSource(
+    key: ProvenanceKey,
+    source: { sourceLocale: string; sourceFingerprint: RecordedFingerprints }
+  ): Promise<void>;
   /**
    * Delete every record for a document (all target locales). Used to cascade-clean when the source
    * document is deleted.
    *
-   * @param collectionSlug - Slug of the deleted document's collection.
-   * @param documentId - Stringified id of the deleted document.
    */
-  deleteByDocument(collectionSlug: string, documentId: string): Promise<void>;
+  deleteByDocument(document: StoredDocumentKey): Promise<void>;
 }

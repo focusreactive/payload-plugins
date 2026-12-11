@@ -102,11 +102,9 @@ describe("jobs of every plugin with scheduling mounted", () => {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `JWT ${token}` },
       body: JSON.stringify({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "pages",
         collection_id: [String(page.id)],
-        strategy: "overwrite",
         publish_on_translation: false,
       }),
     });

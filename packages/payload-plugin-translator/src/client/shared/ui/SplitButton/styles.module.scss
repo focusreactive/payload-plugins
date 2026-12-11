@@ -1,0 +1,29 @@
+.split {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  height: 32px;
+
+  & > button {
+    height: 32px;
+    border-radius: 0;
+  }
+
+  & > button:first-of-type {
+    border-radius: var(--style-radius-s) 0 0 var(--style-radius-s);
+  }
+
+  & > button:last-of-type {
+    border-radius: 0 var(--style-radius-s) var(--style-radius-s) 0;
+  }
+}
+
+.arrow {
+  width: 24px;
+  margin-left: 1px;
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-elevation-800);
+    outline-offset: 1px;
+  }
+}

@@ -9,7 +9,7 @@ import { callEndpoint } from "./callEndpoint";
  * run is translating. Asserted out at the provider rather than at the unit that assembles it, so a
  * hop lost anywhere along the pipeline shows up here.
  */
-type Seen = { collection: string; id: string } | undefined;
+type Seen = { kind: string; collection?: string; id?: string } | undefined;
 
 describe("what the provider is told about a document run", () => {
   let ctx: TestPayload;
@@ -17,8 +17,8 @@ describe("what the provider is told about a document run", () => {
 
   beforeAll(async () => {
     ctx = await bootTestPayload({
-      onRequest: (options) => {
-        seen.push(options?.document);
+      onRequest: (request) => {
+        seen.push(request.document);
       },
     });
   });
@@ -36,16 +36,15 @@ describe("what the provider is told about a document run", () => {
 
     await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "docs",
         collection_id: [id],
-        strategy: "overwrite",
+
         publish_on_translation: true,
       },
     });
 
     expect(seen.length, "nothing was translated, so nothing could be told").toBeGreaterThan(0);
-    expect(seen[0]).toEqual({ collection: "docs", id });
+    expect(seen[0]).toEqual({ kind: "collection", collection: "docs", id });
   });
 });

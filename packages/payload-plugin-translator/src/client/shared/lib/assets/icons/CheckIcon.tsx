@@ -5,7 +5,7 @@ export const CheckIcon = () => (
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      d="M3.5 8.5l3 3 6-7"
+      d="M3.5 8.5l3 3 6-6.5"
     />
   </svg>
 );

@@ -1,0 +1,38 @@
+.status {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--theme-elevation-650, var(--theme-elevation-600));
+}
+
+.dot {
+  margin-inline-end: 6px;
+}
+
+.warning {
+  color: var(--theme-warning-650, var(--theme-warning-500));
+}
+
+.error {
+  color: var(--theme-error-600, var(--theme-error-500));
+}
+
+.when {
+  margin-inline-start: 4px;
+  font-size: 12px;
+  color: var(--theme-elevation-600);
+}
+
+.long {
+  flex-shrink: 1;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.message {
+  overflow-wrap: anywhere;
+}
+
+.long > :first-child:not(.message) {
+  margin-top: calc((1lh - 8px) / 2);
+}

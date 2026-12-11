@@ -4,7 +4,7 @@ import { isObject } from "../utils/isObject.js";
 /**
  * Node with children property.
  */
-export type SerializedLexicalNodeWithChildren = SerializedLexicalNode & {
+type SerializedLexicalNodeWithChildren = SerializedLexicalNode & {
   children: SerializedLexicalNode[];
 };
 

@@ -42,11 +42,10 @@ const EN = {
 const enqueue = (ctx: TestPayload, id: string, target: string, publish = true) =>
   callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: target,
       collection_slug: "docs",
       collection_id: [id],
-      strategy: "overwrite",
+
       publish_on_translation: publish,
     },
   });
