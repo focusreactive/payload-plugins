@@ -1189,6 +1189,10 @@ An editor who picked **Off** keeps it.
 | in Live Preview, a field of another document no open form takes, such as a header or a related document | `field-edit`, which the admin calls for the page on its own origin with the editor's session, see [Fields of other documents](#fields-of-other-documents) | the endpoint, into the latest draft of that document |
 | in a window the admin opened, such as the tab of Payload's **Preview** button | the endpoint, as in a tab of its own, until the admin sends that window the values of a form; the pop-up window of Live Preview gets them and writes into the form. An edit keeps the route it began with: one begun before the values arrived is saved through the endpoint to its end, and one begun in the form is saved through the endpoint once the window of the admin is closed | as in the row that applies |
 
+A save through the endpoint makes any admin form already open on that document older than what is stored.
+With `inlineEditing` on, the plugin notes in `payload.kv` the version each of its saves stored, and refuses with `409` a save over REST whose `updatedAt` is older than a stored version the page wrote, so an autosave of such a form cannot write its older values back over the edit; Payload shows the reason, and the editor reloads the document to go on there.
+Saves of forms over one another, the Local API, saves that send no `updatedAt` and collections with `auth` are not checked.
+
 In Live Preview, in the frame and in the pop-up window alike, **Replace image** opens the picker of the plugin on the page.
 For the document of the open form, the page asks the API of Payload nothing across origins.
 It asks the admin that frames it or opened it for the list with `ve:media-options-request`, and sends it a new file with `ve:media-upload`.
