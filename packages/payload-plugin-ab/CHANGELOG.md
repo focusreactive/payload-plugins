@@ -1,3 +1,12 @@
+## @focus-reactive/payload-plugin-ab [4.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.1...@focus-reactive/payload-plugin-ab@4.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **cms:** keep A/B variants out of the sitemap, search and canonical signals ([#372](https://github.com/focusreactive/payload-plugins/issues/372)) ([df2c53c](https://github.com/focusreactive/payload-plugins/commit/df2c53cbc603a5da1731fa7527954573cd72c747))
+
+## @focus-reactive/payload-plugin-ab [4.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.0...@focus-reactive/payload-plugin-ab@4.0.1) (2026-12-10)
+
 # @focus-reactive/payload-plugin-ab [4.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.1.0...@focus-reactive/payload-plugin-ab@4.0.0) (2026-12-09)
 
 

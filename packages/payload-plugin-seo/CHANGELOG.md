@@ -1,3 +1,5 @@
+## @focus-reactive/payload-plugin-seo [5.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@5.0.0...@focus-reactive/payload-plugin-seo@5.0.1) (2026-12-10)
+
 # @focus-reactive/payload-plugin-seo [5.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.1.0...@focus-reactive/payload-plugin-seo@5.0.0) (2026-12-09)
 
 

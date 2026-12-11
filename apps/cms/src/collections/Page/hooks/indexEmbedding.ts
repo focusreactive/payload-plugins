@@ -46,7 +46,7 @@ async function reindexPageInEveryLocale({ id, req }: { id: number; req: PayloadR
       locale,
     });
 
-    if (page?._status === "published") {
+    if (page?._status === "published" && !page._abVariantOf) {
       await upsertPageEmbedding({ locale, page, req });
     }
   }

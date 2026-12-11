@@ -103,9 +103,19 @@ export const changedSinceApproval = (req: PayloadRequest, workflow: WorkflowDefi
   return `The document changed after the ${title} approved it; publishing it needs a new ${title}.`;
 };
 
+/** An error whose message reaches the user as is. */
+export class Refusal extends APIError {
+  // Payload answers "An unknown error occurred." for an error with an empty name, and a minified build leaves APIError's class anonymous.
+  override name = "WorkflowRefusal";
+
+  constructor(message: string, status = 403) {
+    super(message, status, null, true);
+  }
+}
+
 /** A refused publish, as the save's error (the admin shows its message). */
-export const refusedPublish = (message: string | undefined): APIError =>
-  new APIError(message ?? "Publishing is not allowed.", 403, null, true);
+export const refusedPublish = (message: string | undefined): Refusal =>
+  new Refusal(message ?? "Publishing is not allowed.");
 
 /**
  * Each required workflow's latest run on the document (one indexed read each, full access) and

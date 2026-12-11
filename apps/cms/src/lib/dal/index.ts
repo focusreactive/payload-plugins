@@ -30,3 +30,5 @@ export { getDefaultMediaId, DEFAULT_MEDIA_CACHE_TAG } from "./getDefaultMediaId"
 export { getRedirects, getCachedRedirects } from "./getRedirects";
 
 export { getAlternateLocales } from "./getAlternateLocales";
+export { getAbOriginalPage } from "./getAbOriginalPage";
+export type { AbOriginalPage } from "./getAbOriginalPage";

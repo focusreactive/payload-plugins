@@ -1,3 +1,5 @@
+## @focus-reactive/payload-plugin-stacked-editing [2.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.1.0...@focus-reactive/payload-plugin-stacked-editing@2.1.1) (2026-12-10)
+
 # @focus-reactive/payload-plugin-stacked-editing [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.0.1...@focus-reactive/payload-plugin-stacked-editing@2.1.0) (2026-12-08)
 
 

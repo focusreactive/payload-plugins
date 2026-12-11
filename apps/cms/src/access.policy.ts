@@ -15,6 +15,10 @@ import type {
   TranslatorAccess,
   TranslatorGate,
 } from "@focus-reactive/payload-plugin-translator";
+import {
+  readableWorkflowEvents,
+  readableWorkflowRuns,
+} from "@focus-reactive/payload-plugin-workflows";
 import type { PayloadRequest } from "payload";
 
 import type { Config, User } from "./payload-types";
@@ -169,6 +173,18 @@ export const accessPolicy = defineAccessPolicy({
       fields: { user: { create: nobody, update: nobody } },
     },
     "audit-events": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
+    "workflow-instances": {
+      create: nobody,
+      read: readableWorkflowRuns,
+      update: nobody,
+      delete: nobody,
+    },
+    "workflow-events": {
+      create: nobody,
+      read: readableWorkflowEvents,
+      update: nobody,
+      delete: nobody,
+    },
     "payload-folders": {
       create: isPageAuthor,
       read: isStaff,
@@ -217,6 +233,13 @@ export const accessPolicy = defineAccessPolicy({
     "visual-editing": {
       preview: isStaff,
       editInline: isStaff,
+      mcp: "all",
+    },
+    workflows: {
+      view: isStaff,
+      start: isStaff,
+      fire: isStaff,
+      abort: isSiteManager,
       mcp: "all",
     },
   },

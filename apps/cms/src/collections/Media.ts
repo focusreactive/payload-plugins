@@ -95,7 +95,7 @@ export const Media: CollectionConfig<"media"> = {
       ({ req }) => {
         if (req?.context?.disableRevalidate) return;
         try {
-          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG, "max");
+          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG);
         } catch {
           // outside a Next.js request/build context (e.g. seed scripts, tests)
         }
@@ -106,7 +106,7 @@ export const Media: CollectionConfig<"media"> = {
       ({ req }) => {
         if (req?.context?.disableRevalidate) return;
         try {
-          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG, "max");
+          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG);
         } catch {
           // outside a Next.js request/build context (e.g. seed scripts, tests)
         }
