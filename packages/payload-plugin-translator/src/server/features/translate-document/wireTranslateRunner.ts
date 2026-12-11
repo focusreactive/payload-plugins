@@ -27,7 +27,11 @@ type WireTranslateRunnerParams = {
   storeFactory: RunRecordStoreFactory;
 };
 
-const whatToTranslate = (row: RunRecord, previousAttempts: number): TranslateDocumentInput => {
+const whatToTranslate = (
+  row: RunRecord,
+  previousAttempts: number,
+  stillAskedToPublish: () => Promise<boolean>
+): TranslateDocumentInput => {
   return {
     document: addressOfRun(row),
     sourceLng: row.sourceLng,
@@ -35,6 +39,7 @@ const whatToTranslate = (row: RunRecord, previousAttempts: number): TranslateDoc
     filters: filtersFromStore(row.filters),
     lists: listsFromStore(row.lists),
     publishOnTranslation: row.publishOnTranslation,
+    stillAskedToPublish,
     previousAttempts,
   };
 };
@@ -54,10 +59,14 @@ const translateFromRecord = (
       runs.recordStarted(key, { startedAt: now(), attempts: input.previousAttempts + 1 })
     );
 
-    await translateDocument(translation, payload, whatToTranslate(row, input.previousAttempts), {
-      ...asked,
-      requester: asRequester(row.requesterId, row.requesterCollection),
-    });
+    const stillAskedToPublish = async () => (await runs.find(key))?.publishOnTranslation === true;
+
+    await translateDocument(
+      translation,
+      payload,
+      whatToTranslate(row, input.previousAttempts, stillAskedToPublish),
+      { ...asked, requester: asRequester(row.requesterId, row.requesterCollection) }
+    );
   };
 };
 

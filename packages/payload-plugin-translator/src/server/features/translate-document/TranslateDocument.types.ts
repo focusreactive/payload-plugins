@@ -13,6 +13,7 @@ export type TranslateDocumentInput = {
   filters?: readonly TranslationFilter[];
   lists: ListPolicy;
   publishOnTranslation: boolean;
+  stillAskedToPublish: () => Promise<boolean>;
   previousAttempts: number;
 };
 

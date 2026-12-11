@@ -42,6 +42,7 @@ describe("translateDocument — a refusal costs nothing at the provider", () => 
     sourceLng: "en",
     targetLng: "de",
     publishOnTranslation: false,
+    stillAskedToPublish: async () => true,
     previousAttempts: 0,
   });
 

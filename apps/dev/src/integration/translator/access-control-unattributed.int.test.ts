@@ -16,31 +16,48 @@ const restricted = (collections: CollectionConfig[]): CollectionConfig[] =>
       : c
   );
 
-describe("a save that carried no identity keeps translating", () => {
+const germanTitleOf = async (id: string | number) => {
+  const doc = await ctx.payload.findByID({
+    collection: "docs" as "pages",
+    id,
+    locale: "de",
+  });
+  return (doc as { title?: string }).title;
+};
+
+describe("a save that carries no identity queues nothing", () => {
   beforeAll(async () => {
     ctx = await bootTestPayload({
       collections: restricted(buildTestCollections()),
       autoTranslate: { targets: ["de"] },
+      anonymousSaves: true,
     });
   });
   afterAll(async () => {
     await ctx?.cleanup();
   });
 
-  // The host's own server-side code writes with no user. It was trusted before this change and stays
-  // trusted; the same rule covers jobs queued before the requester was recorded.
-  it("translates into a refusing collection, because there is nobody to refuse", async () => {
+  // Auto-translate asks the saver's rights, and nobody has none to ask. A script saves as a user.
+  it("translates nothing for a save with no user, and does not fail the save", async () => {
     const created = await ctx.payload.create({
       collection: "docs" as "pages",
       locale: "en",
       data: { title: "Server side", _status: "published" } as never,
     });
 
-    const doc = await ctx.payload.findByID({
+    expect(await germanTitleOf(created.id)).toBeFalsy();
+    const runs = await ctx.payload.find({ collection: "translator-runs" as never, limit: 1 });
+    expect(runs.docs).toHaveLength(0);
+  });
+
+  it("writes nothing into a collection that refuses the saver's update, although the saver may translate", async () => {
+    const created = await ctx.payload.create({
       collection: "docs" as "pages",
-      id: created.id,
-      locale: "de",
+      locale: "en",
+      user: ctx.editor as never,
+      data: { title: "Refused", _status: "published" } as never,
     });
-    expect((doc as { title?: string }).title).toBe("de:Server side");
+
+    expect(await germanTitleOf(created.id)).toBeFalsy();
   });
 });

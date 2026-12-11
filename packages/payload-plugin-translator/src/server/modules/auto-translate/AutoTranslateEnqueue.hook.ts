@@ -8,7 +8,8 @@ import { schemaKeyOf } from "../../shared/payload/schemaKeyOf.js";
 import type { NormalizedAutoTranslatePolicy } from "./AutoTranslate.policy.js";
 import type { AutoTranslateManagedConfig } from "./AutoTranslate.shapes.js";
 import { injectOnce, markAsAutoTranslate } from "./autoTranslateMarker.js";
-import { enqueueAfterSave, type EnqueueAfterSaveDeps } from "./enqueueAfterSave.js";
+import type { EnqueueAfterSaveDeps } from "./EnqueueAfterSave.types.js";
+import { enqueueAfterSave } from "./enqueueAfterSave.js";
 
 export function makeAutoTranslateHook(deps: EnqueueAfterSaveDeps): CollectionAfterChangeHook {
   return markAsAutoTranslate<CollectionAfterChangeHook>(

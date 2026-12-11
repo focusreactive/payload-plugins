@@ -4,7 +4,8 @@ import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
 
 import type { AutoTranslateManagedConfig } from "./AutoTranslate.shapes.js";
 import { injectOnce, markAsAutoTranslate } from "./autoTranslateMarker.js";
-import { enqueueAfterSave, type EnqueueAfterSaveDeps } from "./enqueueAfterSave.js";
+import type { EnqueueAfterSaveDeps } from "./EnqueueAfterSave.types.js";
+import { enqueueAfterSave } from "./enqueueAfterSave.js";
 
 export function makeAutoTranslateGlobalHook(deps: EnqueueAfterSaveDeps): GlobalAfterChangeHook {
   return markAsAutoTranslate<GlobalAfterChangeHook>(async ({ doc, previousDoc, req, global }) => {

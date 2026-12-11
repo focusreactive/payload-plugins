@@ -28,6 +28,13 @@ export type TranslatorChannel = "session" | "api-key" | "mcp" | "other";
  * whose gate reads `req.locale` should not send one. A host auth strategy runs once more per admin
  * page that holds a guarded target, and must be safe to repeat.
  *
+ * Auto-translate asks `translate` after a save that changed the default locale's content, and
+ * `publish` only once `translate` is granted; each is asked once per request and saver, never for a
+ * save with no user. The gate gets its own request: the saver's user with `collection` set, the
+ * same `_strategy` and headers, and no transaction, body, query, params, context or document. An
+ * answer later than 5 seconds, or a throw, counts as a refusal. The gate must be safe to repeat for
+ * one user.
+ *
  * @since 2.0.0
  */
 export type TranslatorGate = (args: {

@@ -55,4 +55,10 @@ export interface RunRecordStore {
     since: Date
   ): Promise<RunRecord[]>;
   deleteByDocument(document: RunDocument): Promise<void>;
+  /**
+   * Sets `publishOnTranslation` to false on the document's unsettled runs and returns how many
+   * changed. Writes that column alone, so it cannot revert a progress write committed at the same
+   * moment.
+   */
+  withdrawPublish(document: RunDocument): Promise<number>;
 }

@@ -105,7 +105,7 @@ Open a `posts` document, open **Translations** beside the document controls and 
 - **See status in the list:** `translationStatusColumn()` adds a column with each row's state per locale.
 - **Translate one field:** `withFieldTranslation(field)` puts a control on the field that translates it in place, without a job.
 - **Keep a field out:** `withFieldTranslation(field, { exclude: true })` never sends it to the model.
-- **Translate on publish:** `withAutoTranslate(collection or global, { targets })` queues a run whenever the default locale changes; a global must also be in `globals`.
+- **Translate on publish:** `withAutoTranslate(collection or global, { targets })` queues a run whenever the default locale changes and the saver passes the `translate` right; a global must also be in `globals`. A save with no user queues nothing: a script or seed saves as a user of your admin auth collection whose role passes `translate`, and `publish` when the translations should be published, passed as `user` to the Local API (or that user's API key over REST). The run publishes only when the saver also passes the `publish` right of `documentTranslation({ access })`; without that module it writes drafts.
 - **Spot stale translations:** with `provenance: true` a locale whose source moved is flagged, and only the changed fields are translated again.
 - **Steer the wording:** `systemPrompt` adds tone, register, a glossary or terms to keep.
 - **Bring any model:** the OpenAI adapter takes any compatible client, and another service is one function.
@@ -150,6 +150,8 @@ translatorPlugin({
 ```
 
 A request without a signed-in user is refused with `401` before any right is asked. A right that throws is logged and read as a refusal.
+
+Auto-translate asks `translate` and `publish` when the save happens, about the user who saved, and stores the answer in the run. A refusal leaves the editor's save untouched and queues nothing. A later save by someone who cannot publish turns a still-queued auto-translate run into a draft run. A save through the Local API arrives on channel `'other'`, so a right pinned to `'session'`, like `fromThePanel` above, refuses a script's user.
 
 Rights are also asked when an admin page renders, to decide which controls to draw; there `req` carries no route params, query or body.
 

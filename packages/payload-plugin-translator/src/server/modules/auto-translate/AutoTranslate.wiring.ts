@@ -7,9 +7,8 @@ import type { SourceFingerprinter } from "../../../core/domain/content-projectio
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import { managedDocumentsOf, managedSetOf } from "../../shared/payload/managedDocuments.js";
 import { schemaKeyOf } from "../../shared/payload/schemaKeyOf.js";
-import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types.js";
-import type { RunRecordStoreFactory } from "../runs/index.js";
+import type { AutoTranslateRuntime } from "./EnqueueAfterSave.types.js";
 import type {
   AutoTranslateDocument,
   AutoTranslateManagedConfig,
@@ -71,8 +70,7 @@ const slugsOfKind = (
 export function configureAutoTranslate(
   source: AutoTranslateManagedConfig,
   fingerprintOf: SourceFingerprinter,
-  taskRunnerFactory: TaskRunnerFactory,
-  runRecordStoreFactory: RunRecordStoreFactory
+  runtime: AutoTranslateRuntime
 ): AutoTranslateModule {
   const listed = managedDocumentsOf(source, managedSetOf(source));
   warnAboutTheRemovedStrategy(listed.map(documentOf));
@@ -85,10 +83,9 @@ export function configureAutoTranslate(
   if (policies.size === 0) return { configure: () => NOOP };
 
   const deps = {
+    ...runtime,
     resolvePolicy: makeCollectionPolicyResolver(policies),
     fingerprintOf,
-    taskRunnerFactory,
-    runRecordStoreFactory,
   };
   const collectionHook = makeAutoTranslateHook(deps);
   const globalHook = makeAutoTranslateGlobalHook(deps);

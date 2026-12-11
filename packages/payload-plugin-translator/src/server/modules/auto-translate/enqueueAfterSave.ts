@@ -1,44 +1,20 @@
-import type { PayloadRequest } from "payload";
-
 import {
   logFieldsOf,
   storedKeyOf,
   type DocumentAddress,
 } from "../../../core/domain/document-address/index.js";
-import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
 import { hasSourceContentChanged } from "../../../core/domain/auto-translate/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext.js";
 import { authorisedByTheSave } from "../../shared/access/authorised.js";
-import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
-import {
-  worldOfCollection,
-  type CollectionVersions,
-} from "../../shared/payload/worldOfCollection.js";
-import { addressOfRun, type RunRecordStoreFactory } from "../runs/index.js";
-import type { TaskRunnerFactory } from "../task-runner/index.js";
+import { worldOfCollection } from "../../shared/payload/worldOfCollection.js";
+import { addressOfRun } from "../runs/index.js";
 
-import {
-  buildAutoTranslateTasks,
-  passesPublishGate,
-  type AutoTranslatePolicyResolver,
-} from "./AutoTranslate.policy.js";
-
-export type EnqueueAfterSaveDeps = {
-  resolvePolicy: AutoTranslatePolicyResolver;
-  fingerprintOf: SourceFingerprinter;
-  taskRunnerFactory: TaskRunnerFactory;
-  runRecordStoreFactory: RunRecordStoreFactory;
-};
-
-export type SavedDocument = {
-  doc: Record<string, unknown>;
-  previousDoc: Record<string, unknown> | null | undefined;
-  req: PayloadRequest;
-  versions: CollectionVersions;
-};
+import { buildAutoTranslateTasks, passesPublishGate } from "./AutoTranslate.policy.js";
+import type { EnqueueAfterSaveDeps, SavedDocument } from "./EnqueueAfterSave.types.js";
+import { tasksForTheSaver } from "./tasksForTheSaver.js";
 
 export async function enqueueAfterSave(
   deps: EnqueueAfterSaveDeps,
@@ -49,8 +25,8 @@ export async function enqueueAfterSave(
   const transactionID = await req.transactionID;
   const scope: RequestScope = transactionID == null ? {} : { transactionID };
   const about = logFieldsOf(address);
-  const skipBecause = (msg: string) => {
-    req.payload.logger.warn({ ...about, msg });
+  const skipBecause = (msg: string, withdrawn = 0) => {
+    req.payload.logger.warn({ ...about, ...(withdrawn > 0 ? { withdrawn } : {}), msg });
   };
 
   await swallowOrThrow(
@@ -98,25 +74,27 @@ export async function enqueueAfterSave(
       });
       if (tasks.length === 0) return;
 
-      const identity = identityOf(req, authCollectionsOf(req.payload), req.payload.logger);
-      if (identity.kind === "unnameable") {
+      const runs = runRecordStoreFactory(req.payload, scope);
+      const saver = await tasksForTheSaver(deps, { req, address, tasks, runs });
+      if (saver.kind === "skip") {
         return skipBecause(
-          "translator: auto-translate skipped, because the save carries an actor this project cannot name"
+          `translator: auto-translate skipped, because ${saver.because}`,
+          saver.withdrawnPublishes
         );
       }
 
-      const runs = runRecordStoreFactory(req.payload, scope);
       const live =
         address.kind === "collection"
           ? await runs.findLiveForDocuments(address.collection, [address.id])
           : await runs.findLiveByDocument(storedKeyOf(address));
       const { admitted, busyDocuments } = admitWork({
-        work: authorisedByTheSave(tasks, requesterOf(identity)),
+        work: authorisedByTheSave(saver.tasks, saver.requester),
         inFlight: live.map((row) => ({ document: addressOfRun(row) })),
       });
       if (busyDocuments.length > 0) {
         return skipBecause(
-          "translator: auto-translate skipped, because this document already has a translation run under way"
+          "translator: auto-translate skipped, because this document already has a translation run under way",
+          saver.withdrawnPublishes
         );
       }
 

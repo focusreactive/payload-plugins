@@ -1,4 +1,10 @@
-import type { Block, CollectionConfig, Config, GlobalConfig } from "payload";
+import {
+  createLocalReq,
+  type Block,
+  type CollectionConfig,
+  type Config,
+  type GlobalConfig,
+} from "payload";
 
 import { CacheProviderExport } from "./client/app/cache/CacheProvider.export.js";
 import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTarget.export.js";
@@ -26,7 +32,7 @@ import {
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
 import { setUpModules } from "./server/modules/plugin-config/setUpModule.js";
-import { MANAGE_JOBS, TRANSLATE } from "./server/modules/plugin-config/rights.js";
+import { MANAGE_JOBS, PUBLISH, TRANSLATE } from "./server/modules/plugin-config/rights.js";
 import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames.js";
 import { withOneName } from "./server/modules/plugin-config/withOneName.js";
 import { toChainMember } from "./server/modules/plugin-config/toChainMember.js";
@@ -290,13 +296,6 @@ export function translatorPlugin(
       lifecycle: lifecycle ?? {},
       storeFactory: runRecord.storeFactory,
     });
-    const autoTranslateModule = configureAutoTranslate(
-      pluginConfig,
-      fingerprintOf,
-      taskRunnerFactory,
-      runRecord.storeFactory
-    );
-
     const builder = new PluginConfigBuilder({
       managed,
       settings,
@@ -313,6 +312,12 @@ export function translatorPlugin(
     builder.addConfigModifier(unknownEmbeds.configure);
     const rights = setUpModules(chain, builder);
     builder.addComponents(components, rights, new Set(chain.map((member) => member.name)));
+    const autoTranslateModule = configureAutoTranslate(pluginConfig, fingerprintOf, {
+      taskRunnerFactory,
+      runRecordStoreFactory: runRecord.storeFactory,
+      gates: { translate: rights.resolve(TRANSLATE), publish: rights.resolve(PUBLISH) },
+      buildRequest: createLocalReq,
+    });
 
     builder.addConfigModifier(runnerConfigModifier);
     builder.addConfigModifier(autoTranslateModule.configure(managed));

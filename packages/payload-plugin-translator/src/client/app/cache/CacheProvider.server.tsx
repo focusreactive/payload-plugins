@@ -4,7 +4,7 @@ import type { PropsWithChildren } from "react";
 
 import { holdsGateInPanel } from "../../../server/shared/access/panelGate.js";
 import type { PanelCollaborators } from "../../../server/shared/access/PanelCollaborators.types.js";
-import { isNavigationSignal } from "../../../server/shared/access/holdsGate.js";
+import { isNavigationSignal } from "../../../server/shared/access/askGate.js";
 import { panelPrincipal } from "../../../server/shared/access/panelPrincipal.js";
 import { livePanel } from "../../../server/shared/access/livePanel.js";
 import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";

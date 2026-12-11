@@ -245,6 +245,20 @@ export class PayloadRunRecordStore implements RunRecordStore {
     });
   }
 
+  async withdrawPublish(document: RunDocument): Promise<number> {
+    const stillAskedToPublish: Where = {
+      and: [
+        documentWhere(document),
+        { settledAt: { exists: false } },
+        { publishOnTranslation: { equals: true } },
+      ],
+    };
+    const lowered = (await this.rows(stillAskedToPublish)).length;
+    if (lowered === 0) return 0;
+    await this.writeColumns(stillAskedToPublish, { publishOnTranslation: false });
+    return lowered;
+  }
+
   private async rows(where: Where): Promise<RunRecord[]> {
     // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
@@ -258,13 +272,22 @@ export class PayloadRunRecordStore implements RunRecordStore {
     return (result.docs as RunRecordDoc[]).map(toRecord);
   }
 
-  private async patch(key: RunRecordKey, data: Record<string, unknown>): Promise<void> {
-    // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
-    await this.payload.update({
+  private patch(key: RunRecordKey, data: Record<string, unknown>): Promise<void> {
+    return this.writeColumns(keyWhere(key), data);
+  }
+
+  /**
+   * `payload.update` writes back every column of the row it read, reverting writes committed since;
+   * `db.updateMany` writes only the columns in `data`.
+   */
+  private async writeColumns(where: Where, data: Record<string, unknown>): Promise<void> {
+    // security-allow payload-db: writes only the named columns of the plugin's own run-record collection, closed to every caller, so a write committed by another process since is not reverted
+    await this.payload.db.updateMany({
       req: this.req(),
       collection: this.collection,
-      where: keyWhere(key),
+      where,
       data,
+      returning: false,
     });
   }
 

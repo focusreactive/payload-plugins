@@ -17,6 +17,7 @@ import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinte
 import { inMemoryRunRecordStore } from "../../runs/__tests__/fixtures/inMemoryRunRecordStore.js";
 import { runRow, storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { publishedHistory } from "./publishedHistory.js";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
 
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const schemaMap: CollectionSchemaMap = new Map([
@@ -44,8 +45,10 @@ function setup(
   const hook = makeAutoTranslateGlobalHook({
     resolvePolicy: makeCollectionPolicyResolver(new Map([[GLOBAL_KEY.slug, policy]])),
     fingerprintOf: fingerprintsOf(schemaMap),
-    taskRunnerFactory: { create: vi.fn().mockReturnValue({ enqueue }) } as never,
-    runRecordStoreFactory: () => store,
+    ...saveRuntime({
+      taskRunnerFactory: { create: vi.fn().mockReturnValue({ enqueue }) } as never,
+      runRecordStoreFactory: () => store,
+    }),
   });
   return { hook, enqueue, store };
 }
@@ -60,6 +63,7 @@ function hookArgs(over: Record<string, unknown> = {}) {
     previousDoc,
     global: (over.global as object) ?? { slug: "header", versions: { drafts: true } },
     req: {
+      user: SAVER,
       locale: over.locale ?? "en",
       context: over.context ?? {},
       payload: {
@@ -68,7 +72,11 @@ function hookArgs(over: Record<string, unknown> = {}) {
         config: {
           localization:
             over.localization === undefined
-              ? { defaultLocale: "en", locales: ["en", "de", "fr"] }
+              ? {
+                  defaultLocale: "en",
+                  locales: ["en", "de", "fr"],
+                  localeCodes: ["en", "de", "fr"],
+                }
               : over.localization,
         },
       },
@@ -109,8 +117,10 @@ describe("makeAutoTranslateGlobalHook", () => {
         new Map([[GLOBAL_KEY.slug, { ...policy, debounceMs: 500 }]])
       ),
       fingerprintOf: fingerprintsOf(schemaMap),
-      taskRunnerFactory: { create: vi.fn().mockReturnValue({ enqueue }) } as never,
-      runRecordStoreFactory: () => storeDouble(),
+      ...saveRuntime({
+        taskRunnerFactory: { create: vi.fn().mockReturnValue({ enqueue }) } as never,
+        runRecordStoreFactory: () => storeDouble(),
+      }),
     });
     await hook(hookArgs({ global: plain, doc: { title: "NEW" }, previousDoc: { title: "OLD" } }));
     const work = enqueue.mock.calls[0][0] as AuthorisedWork[];

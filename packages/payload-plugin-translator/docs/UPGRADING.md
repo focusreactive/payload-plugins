@@ -250,13 +250,16 @@ withAutoTranslate(Posts, { targets: ['de', 'fr'], debounceMs: 2000 })
 - `sourceLocale` is removed. A value other than the default locale stops the plugin at startup; the default locale starts with a warning.
 - `strategy` is removed, and the `AutoTranslateStrategy` type with it. A JavaScript config that still sets it starts with a warning, and the run translates the whole document. Use `withFieldTranslation(field, { exclude: true })` to protect a field from every run. [the-strategy-leaves-the-run](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md#the-strategy-leaves-the-run)
 
-**Auto-translate no longer asks a right.** In 1.0 only a save by an admin-panel user holding `translate` queued a run, and the run published only when that user held `publish`. In 2.0:
+**Auto-translate asks the saver's rights.** A save that changes the default locale's translatable content queues a run only when the saver passes your `translate` gate, and the run publishes only when the saver also passes the `publish` right of `documentTranslation({ access })`. The decision is made when the save happens and stored in the run. A refusal never fails the editor's save. A refused `translate` queues nothing and logs a warning; a gate that throws or answers late counts as a refusal and also logs an error.
 
-- A save that changes the default locale's translatable content queues a run, whoever saved it. With drafts on, that is a publish.
-- A save with no user, such as a seed, a script or a Local API call without `user`, queues a run too, and that run writes without access checks.
-- A run queued by a publish publishes what it writes.
+- A save with no user, such as a seed, a script or a Local API call without `user`, queues nothing, and there is no option to turn that back on. For a script, pass a user of the auth collection whose role passes `translate`, and `publish` when the translations should be published, as `user` to the Local API, or authenticate with that user's API key over REST.
+- Without `documentTranslation` in `modules` there is no `publish` right, so every auto-translate run writes drafts.
+- A later save by someone who cannot publish takes the publish from every run of that document that has not settled, however it was queued, including one started from the admin or the enqueue route; those runs write drafts. A run that has already published is not undone, and a draft save withdraws nothing.
+- Before you upgrade, cancel or let finish the runs queued before the requester was recorded. Such a run carries no user and still runs as before.
+- On a database without transactions (SQLite by default, MongoDB without a replica set) the guarantee that a refused save withdraws a queued publish, and that two saves at the same moment settle one way, does not hold.
+- Payload's scheduled publish arrives on channel `other`, so a gate that lets only `session` through refuses it.
 
-If translations need review first, turn auto-translate off for that collection and translate from the admin, which saves drafts.
+If translations need review first, leave `documentTranslation` out, or turn auto-translate off for that collection and translate from the admin, which saves drafts.
 
 **Drafts from the admin.** The "publish on translation" checkbox left the document and bulk panels: a translation started from the admin is always saved as a draft. `publish_on_translation` on the enqueue routes still works. [manual-translations-are-saved-as-drafts](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md#manual-translations-are-saved-as-drafts)
 

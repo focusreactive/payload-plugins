@@ -46,6 +46,7 @@ describe("translateDocument — where Payload's own enforcement is affordable", 
     sourceLng: "en",
     targetLng: "de",
     publishOnTranslation: false,
+    stillAskedToPublish: async () => true,
     previousAttempts: 0,
   });
 

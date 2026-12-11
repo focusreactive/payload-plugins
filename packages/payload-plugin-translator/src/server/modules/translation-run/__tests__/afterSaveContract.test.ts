@@ -33,6 +33,7 @@ const input = (over: Partial<TranslateDocumentInput> = {}): TranslateDocumentInp
   sourceLng: "en",
   targetLng: "de",
   publishOnTranslation: false,
+  stillAskedToPublish: async () => true,
   previousAttempts: 0,
   ...over,
 });

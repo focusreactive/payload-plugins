@@ -22,6 +22,7 @@ export const storeDouble = (over: Partial<RunRecordStoreDouble> = {}): RunRecord
   findLiveOrUndeliveredSince: vi.fn().mockResolvedValue([]),
   findDeliveredSince: vi.fn().mockResolvedValue([]),
   deleteByDocument: vi.fn().mockResolvedValue(undefined),
+  withdrawPublish: vi.fn().mockResolvedValue(0),
   ...over,
 });
 

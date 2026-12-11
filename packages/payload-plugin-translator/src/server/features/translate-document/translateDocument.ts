@@ -8,8 +8,9 @@ import { translationLanguages, reportRunOutcome } from "../_lib/index.js";
 import { translateOrWrap } from "./translateOrWrap.js";
 import type { TranslateDocumentInput, TranslateDocumentDeps } from "./TranslateDocument.types.js";
 
-async function publishIfAsked(run: Run, asked: boolean): Promise<void> {
-  if (!asked || run.layer.kind !== "drafts") return;
+async function publishIfAsked(run: Run, input: TranslateDocumentInput): Promise<void> {
+  if (!input.publishOnTranslation || run.layer.kind !== "drafts") return;
+  if (!(await input.stillAskedToPublish())) return;
   await run.doc.publish(run.layer.publish);
 }
 
@@ -65,5 +66,5 @@ export async function translateDocument(
     });
   }
 
-  await publishIfAsked(run, input.publishOnTranslation);
+  await publishIfAsked(run, input);
 }
