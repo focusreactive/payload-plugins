@@ -17,7 +17,7 @@ The values under "plain" contain no marks: anything in them that looks like one 
 Never introduce a mark into a value that has none, and never nest marks.`;
 }
 
-const MARK_TOKEN = /<\s*(\/?)\s*(\d+)\s*(\/?)\s*>/gu;
+const MARK_TOKEN = /<\s*(?:(\/)\s*)?(\d+)\s*(?:(\/)\s*)?>/gu;
 
 // No `g`: `.test()` on a global regex keeps `lastIndex` between calls.
 const MARK_SHAPED = new RegExp(MARK_TOKEN.source, "u");

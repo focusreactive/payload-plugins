@@ -417,4 +417,12 @@ describe("markTokensOf", () => {
   it("finds none in text without marks, angle brackets that hold no number included", () => {
     expect(markTokensOf("a <b> c < > 3 < 4")).toEqual([]);
   });
+
+  it("takes linear time on an angle bracket followed by a long run of spaces", () => {
+    const started = performance.now();
+
+    expect(markTokensOf(`<${" ".repeat(50_000)}`)).toEqual([]);
+    expect(markTokensOf(`<9${" ".repeat(50_000)}`)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
 });

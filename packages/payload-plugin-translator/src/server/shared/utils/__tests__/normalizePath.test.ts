@@ -39,4 +39,12 @@ describe("normalizePath", () => {
   it("trims whitespace", () => {
     expect(normalizePath("  /translate  ")).toBe("/translate");
   });
+
+  it("takes linear time on a long run of inner slashes", () => {
+    const path = `a${"/".repeat(50_000)}b`;
+    const started = performance.now();
+
+    expect(normalizePath(path)).toBe(`/${path}`);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
 });

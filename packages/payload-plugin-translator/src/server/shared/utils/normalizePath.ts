@@ -16,7 +16,10 @@ export function normalizePath(path: string): string {
   const trimmed = path.trim();
   if (!trimmed) return "";
 
-  // Remove leading/trailing slashes, then add single leading slash
-  const normalized = trimmed.replace(/^\/+|\/+$/gu, "");
-  return normalized ? `/${normalized}` : "";
+  let start = 0;
+  let end = trimmed.length;
+  while (start < end && trimmed[start] === "/") start += 1;
+  while (end > start && trimmed[end - 1] === "/") end -= 1;
+
+  return start < end ? `/${trimmed.slice(start, end)}` : "";
 }
