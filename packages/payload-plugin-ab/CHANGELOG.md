@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-ab [4.0.3-next.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.2...@focus-reactive/payload-plugin-ab@4.0.3-next.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **cms:** give A/B variants the original's robots instead of noindex ([#376](https://github.com/focusreactive/payload-plugins/issues/376)) ([ea669a3](https://github.com/focusreactive/payload-plugins/commit/ea669a31e01b1ceb424a85cca5c46d621f10ed9f))
+
 ## @focus-reactive/payload-plugin-ab [4.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.1...@focus-reactive/payload-plugin-ab@4.0.2) (2026-12-10)
 
 
