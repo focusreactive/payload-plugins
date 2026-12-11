@@ -56,7 +56,7 @@ function Probe({ add }: { add?: string }) {
 }
 
 const tree = (add?: string) => (
-  <CacheProvider {...config}>
+  <CacheProvider {...config} rightsFor={null}>
     <Probe add={add} />
   </CacheProvider>
 );

@@ -43,10 +43,10 @@ describe("the admin's composition root", () => {
 
     render(
       <>
-        <CacheProvider {...config}>
+        <CacheProvider {...config} rightsFor={null}>
           <RecordsCache />
         </CacheProvider>
-        <CacheProvider {...config}>
+        <CacheProvider {...config} rightsFor={null}>
           <RecordsCache />
         </CacheProvider>
       </>
@@ -70,7 +70,7 @@ describe("the admin's composition root", () => {
         return null;
       }
       render(
-        <CacheProvider {...config}>
+        <CacheProvider {...config} rightsFor={null}>
           <ReadsSelection />
         </CacheProvider>
       );
@@ -84,7 +84,7 @@ describe("the admin's composition root", () => {
         return null;
       }
       render(
-        <CacheProvider {...config}>
+        <CacheProvider {...config} rightsFor={null}>
           <Picks />
         </CacheProvider>
       );

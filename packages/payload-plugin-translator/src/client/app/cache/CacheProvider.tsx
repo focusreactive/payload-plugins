@@ -1,12 +1,12 @@
 "use client";
 
 import { useAuth } from "@payloadcms/ui";
-import type { ClientUser } from "payload";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
 
 import type { TranslateKitConfig } from "../../../types/wire/TranslateKitConfig.js";
+import { userKey } from "../../../types/wire/userKey.js";
 import {
   BulkSelectionProvider,
   SessionStorageBulkSelectionRepository,
@@ -56,14 +56,9 @@ function DocumentsRepositoryProvider({ children }: PropsWithChildren) {
   );
 }
 
-function ownerOf(user: ClientUser | null | undefined): string | null {
-  if (user?.id === undefined) return null;
-  return typeof user.collection === "string" ? `${user.collection}:${user.id}` : String(user.id);
-}
-
 function useLastSignedInUserId(): string | null {
   const { user } = useAuth();
-  const currentId = ownerOf(user);
+  const currentId = userKey(user);
   const [userId, setUserId] = useState(currentId);
   if (currentId !== null && currentId !== userId) setUserId(currentId);
   return userId;
@@ -79,7 +74,7 @@ function SelectionProvider({ children }: PropsWithChildren) {
   );
 }
 
-type CacheProviderProps = PropsWithChildren<TranslateKitConfig>;
+type CacheProviderProps = PropsWithChildren<TranslateKitConfig & { rightsFor: string | null }>;
 
 export function CacheProvider({
   basePath,
@@ -88,6 +83,7 @@ export function CacheProvider({
   rights,
   collections,
   globals,
+  rightsFor,
   children,
 }: CacheProviderProps) {
   const config = useMemo(
@@ -95,7 +91,7 @@ export function CacheProvider({
     [basePath, maxDocumentsPerRequest, abilities, rights, collections, globals]
   );
   const [queryClient] = useState(() => new CacheClientProviderFactory().create("client"));
-  useRefreshOnSignIn(queryClient);
+  useRefreshOnSignIn(queryClient, rightsFor);
 
   return (
     <TranslateKitConfigProvider config={config}>

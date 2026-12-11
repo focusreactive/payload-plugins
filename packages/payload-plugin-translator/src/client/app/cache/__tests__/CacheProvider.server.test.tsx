@@ -29,6 +29,17 @@ const registered = [
 
 type Gates = Partial<Record<keyof UserRights, TranslatorGate | undefined>>;
 
+const sourceWith = () => ({
+  basePath: "/translator",
+  maxDocumentsPerRequest: 500,
+  collections: {},
+  globals: {},
+  registered: [...registered],
+  routeCutOff: new RouteCutOff(),
+  rightGates: { translate: undefined, manageJobs: undefined },
+  payload: payloadWith() as Payload,
+});
+
 async function configFor({
   cutOff = new RouteCutOff(),
   gates = {},
@@ -121,5 +132,31 @@ describe("the rights the client is told about", () => {
     await configFor({ gates: { translate: gate, manageJobs: gate }, scope: shared.scope });
 
     expect(gate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the identity the rights were computed for", () => {
+  it("names the user the gates were asked for", async () => {
+    const { collaborators } = collaboratorsWith();
+    const element = await CacheProviderServer(sourceWith(), collaborators);
+
+    expect(element.props.rightsFor).toBe("users:u1");
+  });
+
+  it("is null when nobody is signed in", async () => {
+    const { collaborators } = collaboratorsWith({ user: null });
+    const element = await CacheProviderServer(sourceWith(), collaborators);
+
+    expect(element.props.rightsFor).toBeNull();
+  });
+
+  it("is null, and the page still renders, when the sign-in lookup fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { collaborators, authenticate } = collaboratorsWith();
+    authenticate.mockRejectedValue(new Error("database down"));
+
+    const element = await CacheProviderServer(sourceWith(), collaborators);
+
+    expect(element.props.rightsFor).toBeNull();
   });
 });
