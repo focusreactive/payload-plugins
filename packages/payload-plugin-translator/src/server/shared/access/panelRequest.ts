@@ -21,7 +21,7 @@ const localesOfARouteWithoutAQuery = sanitizeLocales as unknown as LocalesOfARou
 export async function panelRequest(
   user: NonNullable<PayloadRequest["user"]>,
   panel: { headers: Headers; payload: Payload; i18n?: PayloadRequest["i18n"] },
-  { buildRequest }: PanelCollaborators
+  { buildRequest }: Pick<PanelCollaborators, "buildRequest">
 ): Promise<PayloadRequest> {
   const req = await buildRequest(
     { user, req: { headers: panel.headers, ...(panel.i18n ? { i18n: panel.i18n } : {}) } },

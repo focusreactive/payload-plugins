@@ -2,7 +2,8 @@ import type { Payload, PayloadRequest } from "payload";
 
 import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
 
-import { holdsGate, isNavigationSignal } from "./holdsGate.js";
+import { isNavigationSignal } from "./askGate.js";
+import { holdsGate } from "./holdsGate.js";
 import { memoised } from "./memoised.js";
 import type { PanelCollaborators } from "./PanelCollaborators.types.js";
 import { panelPrincipal } from "./panelPrincipal.js";

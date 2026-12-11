@@ -875,9 +875,10 @@ user*, and a write with no user runs with Payload's access checks off.
 - Auto-translate skips the document and logs a warning, rather than queueing an unchecked run. It
   skips rather than throws because the hook runs inside the editor's save transaction, where a throw
   would roll the editor's save back.
-- **A request with no user at all is unchanged** and still trusted. That is a deliberate, pinned
-  decision: in-process callers — a seed script, a local-API call, a webhook handler — have always
-  been trusted, and making them fail closed would strand them.
+- **A request with no user at all is unchanged** at the routes and still trusted. That is a
+  deliberate, pinned decision: in-process callers — a seed script, a local-API call, a webhook
+  handler — have always been trusted, and making them fail closed would strand them. Auto-translate
+  is the exception: a save with no user queues nothing, because no right can be asked of nobody.
 
 ### A chain module can no longer write the document being translated
 
@@ -963,8 +964,8 @@ went with the old screens.
   Payload's own Publish button.
 - **The route still accepts it.** `POST {basePath}/enqueue` keeps `publish_on_translation`; only
   the admin stopped sending it. A host that scripts the route is unaffected.
-- **Auto-translate is unaffected.** It publishes what it translated when the source is published,
-  as before.
+- **Auto-translate is unaffected.** It publishes what it translated when the source is published
+  and the saver passes the `publish` right, as before.
 
 ### target-selection-removed
 

@@ -10,6 +10,7 @@ import type { RunRecordStore } from "../../runs/RunRecordStore.interface.js";
 import type { TaskRunnerFactory } from "../../task-runner/index.js";
 
 import { configureAutoTranslate } from "../AutoTranslate.wiring.js";
+import { saveRuntime } from "./fixtures/saveRuntime.js";
 
 const ORIGINAL = "en";
 const LOCALES = [
@@ -42,8 +43,10 @@ const build = (
   return configureAutoTranslate(
     { collections },
     fingerprintsOf(new Map()),
-    unusedTaskRunnerFactory,
-    () => storeDouble() as unknown as RunRecordStore
+    saveRuntime({
+      taskRunnerFactory: unusedTaskRunnerFactory,
+      runRecordStoreFactory: () => storeDouble() as unknown as RunRecordStore,
+    })
   ).configure({ collections: new Set(managed), globals: new Set<string>() })(config);
 };
 
@@ -220,8 +223,10 @@ describe("a global that names a sourceLocale", () => {
     return configureAutoTranslate(
       { globals: [header] },
       fingerprintsOf(new Map()),
-      unusedTaskRunnerFactory,
-      () => storeDouble() as unknown as RunRecordStore
+      saveRuntime({
+        taskRunnerFactory: unusedTaskRunnerFactory,
+        runRecordStoreFactory: () => storeDouble() as unknown as RunRecordStore,
+      })
     ).configure({ collections: new Set<string>(), globals: new Set(["header"]) })(config);
   };
 

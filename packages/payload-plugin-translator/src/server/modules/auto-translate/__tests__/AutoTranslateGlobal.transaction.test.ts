@@ -8,6 +8,7 @@ import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
 import { makeAutoTranslateGlobalHook } from "../AutoTranslateGlobal.hook.js";
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
 
 const schemaMap: CollectionSchemaMap = new Map([
   [
@@ -23,8 +24,10 @@ const setup = (enqueue: ReturnType<typeof vi.fn>) => {
       new Map([["global:header", { targets: ["de"], debounceMs: 0 }]])
     ),
     fingerprintOf: fingerprintsOf(schemaMap),
-    taskRunnerFactory: { create: vi.fn().mockReturnValue({ enqueue }) } as never,
-    runRecordStoreFactory: () => storeDouble(),
+    ...saveRuntime({
+      taskRunnerFactory: { create: vi.fn().mockReturnValue({ enqueue }) } as never,
+      runRecordStoreFactory: () => storeDouble(),
+    }),
   });
 };
 
@@ -34,11 +37,14 @@ const argsWith = (req: Record<string, unknown>) => {
     previousDoc: { title: "OLD" },
     global: { slug: "header" },
     req: {
+      user: SAVER,
       locale: "en",
       context: {},
       payload: {
         logger,
-        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        config: {
+          localization: { defaultLocale: "en", locales: ["en", "de"], localeCodes: ["en", "de"] },
+        },
       },
       ...req,
     },

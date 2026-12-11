@@ -59,6 +59,7 @@ const input: TranslateDocumentInput = {
   targetLng: "de",
   lists: DEFAULT_LIST_POLICY,
   publishOnTranslation: false,
+  stillAskedToPublish: async () => true,
   previousAttempts: 0,
 };
 

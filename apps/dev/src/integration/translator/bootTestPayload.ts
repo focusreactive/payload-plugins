@@ -43,6 +43,10 @@ type TranslationModule = TranslatorPluginConfig["modules"][number];
  */
 export type TestPayload = {
   payload: Payload;
+  /**
+   * Undefined when the boot has no `users` collection.
+   */
+  editor: { id: string | number; collection: "users" } | undefined;
   cleanup: () => Promise<void>;
   /**
    * Running count of translation-provider invocations since boot. Unlike provenance rows — which are
@@ -134,7 +138,34 @@ export type BootOptions = {
    */
   modules?: TranslationModule[];
   logger?: NonNullable<Parameters<typeof buildConfig>[0]["logger"]>;
+  /**
+   * Keeps a save that names no `user` anonymous instead of making it as `editor`.
+   */
+  anonymousSaves?: boolean;
 };
+
+type Saver = TestPayload["editor"];
+
+/**
+ * A hook rather than a `user` argument, because specs save by paths that pass none. Collection
+ * access and `beforeOperation` still run without the user.
+ */
+function savingAsTheEditor<Entry extends CollectionConfig | GlobalConfig>(
+  entry: Entry,
+  editor: { current: Saver },
+  anonymous: boolean | undefined
+): Entry {
+  if (anonymous) return entry;
+  const beforeValidate = ({ data, req }: { data?: unknown; req: { user?: unknown } }) => {
+    if (!req.user && editor.current) req.user = editor.current;
+    return data;
+  };
+  const hooks = entry.hooks as { beforeValidate?: unknown[] } | undefined;
+  return {
+    ...entry,
+    hooks: { ...hooks, beforeValidate: [...(hooks?.beforeValidate ?? []), beforeValidate] },
+  } as Entry;
+}
 
 /** The options that steer the fake provider, rather than the Payload config. */
 type ProviderProbe = Pick<BootOptions, "fake" | "failFor" | "onRequest" | "onTranslate">;
@@ -213,7 +244,10 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
   const dir = mkdtempSync(join(tmpdir(), "translator-int-"));
   const { db, drop } = createTestDatabase(join(dir, "test.db"));
 
-  const collections = opts?.collections ?? buildTestCollections();
+  const editor: { current: Saver } = { current: undefined };
+  const collections = (opts?.collections ?? buildTestCollections()).map((one) => {
+    return one.slug === "users" ? one : savingAsTheEditor(one, editor, opts?.anonymousSaves);
+  });
   const autoTranslate = opts?.autoTranslate;
   const documentAccess = opts?.documentAccess ?? everyDocumentRightOpen;
   if (autoTranslate && !collections.some((c) => c.slug === "docs")) {
@@ -248,7 +282,11 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     },
     collections: [...collections, ...(opts?.unmanagedCollections ?? [])],
     ...(opts?.unmanagedGlobals || opts?.globals
-      ? { globals: [...(opts.unmanagedGlobals ?? []), ...(opts.globals ?? [])] }
+      ? {
+          globals: [...(opts.unmanagedGlobals ?? []), ...(opts.globals ?? [])].map((one) => {
+            return savingAsTheEditor(one, editor, opts?.anonymousSaves);
+          }),
+        }
       : {}),
     ...(opts?.blocks ? { blocks: opts.blocks } : {}),
     jobs: {
@@ -260,7 +298,13 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     plugins: [
       translatorPlugin({
         collections: managed,
-        ...(opts?.globals ? { globals: opts.globals } : {}),
+        ...(opts?.globals
+          ? {
+              globals: opts.globals.map((one) => {
+                return savingAsTheEditor(one, editor, opts?.anonymousSaves);
+              }),
+            }
+          : {}),
         access: opts?.access ?? { translate: () => true },
         translationProvider: provider,
         runner: opts?.runner ?? createSyncRunner(),
@@ -279,9 +323,17 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
   });
 
   const payload = await getPayload({ config });
+  if (collections.some((one) => one.slug === "users")) {
+    const created = await payload.create({
+      collection: "users",
+      data: { email: "editor@example.com", password: "editor-password" },
+    });
+    editor.current = { id: (created as { id: string | number }).id, collection: "users" };
+  }
 
   return {
     payload,
+    editor: editor.current,
     cleanup: () => tearDown(dir, payload, () => drop(payload)),
     translateCount: count,
   };

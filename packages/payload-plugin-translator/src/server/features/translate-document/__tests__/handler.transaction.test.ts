@@ -27,6 +27,7 @@ describe("translateDocument — the caller's transaction", () => {
     sourceLng: "en",
     targetLng: "de",
     publishOnTranslation: false,
+    stillAskedToPublish: async () => true,
     previousAttempts: 0,
     ...over,
   });

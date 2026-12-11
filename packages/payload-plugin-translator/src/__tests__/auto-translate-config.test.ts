@@ -32,6 +32,16 @@ describe("withAutoTranslate / getAutoTranslateConfig round-trip", () => {
   });
 });
 
+describe("withAutoTranslate offers no way for a save with no user to queue a run", () => {
+  it("accepts no option that opts an anonymous save back in", () => {
+    // @ts-expect-error -- there is no such option
+    withAutoTranslate(collection(), { targets: ["de"], allowAnonymous: true });
+    // @ts-expect-error -- there is no such option
+    withAutoTranslate(collection(), { targets: ["de"], trustNoUser: true });
+    expect(true).toBe(true);
+  });
+});
+
 describe("withAutoTranslate on a global", () => {
   const global: GlobalConfig = { slug: "header", fields: [] };
 

@@ -20,6 +20,7 @@ import {
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { publishedHistory } from "./publishedHistory.js";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
 
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const schemaMap: CollectionSchemaMap = new Map([["posts" as CollectionSlug, schema]]);
@@ -46,8 +47,10 @@ function setup(
   const hook = makeAutoTranslateHook({
     resolvePolicy,
     fingerprintOf: fingerprintsOf(schemaMap),
-    taskRunnerFactory: taskRunnerFactory as never,
-    runRecordStoreFactory: () => runs,
+    ...saveRuntime({
+      taskRunnerFactory: taskRunnerFactory as never,
+      runRecordStoreFactory: () => runs,
+    }),
   });
   return { hook, enqueue, runs };
 }
@@ -67,6 +70,7 @@ function hookArgs(over: Record<string, unknown> = {}) {
     collection: (over.collection as object) ?? { slug: "posts", versions: { drafts: true } },
     operation: over.operation ?? "update",
     req: {
+      user: SAVER,
       ...(over.transactionID == null ? {} : { transactionID: over.transactionID }),
       locale: over.locale ?? "en",
       context: over.context ?? {},
@@ -76,7 +80,11 @@ function hookArgs(over: Record<string, unknown> = {}) {
         config: {
           localization:
             over.localization === undefined
-              ? { defaultLocale: "en", locales: ["en", "de", "fr"] }
+              ? {
+                  defaultLocale: "en",
+                  locales: ["en", "de", "fr"],
+                  localeCodes: ["en", "de", "fr"],
+                }
               : over.localization,
         },
       },

@@ -11,6 +11,7 @@ import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { publishedHistory } from "./publishedHistory.js";
 import { asAsked } from "../../../features/enqueue-translation/__tests__/asAsked.js";
 import type { AuthorisedWork } from "../../../shared/access/authorised.js";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
 
 const schemaMap: CollectionSchemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],
@@ -29,8 +30,10 @@ function setup() {
   const hook = makeAutoTranslateHook({
     resolvePolicy: makeCollectionPolicyResolver(new Map([["posts", policy]])),
     fingerprintOf: fingerprintsOf(schemaMap),
-    taskRunnerFactory,
-    runRecordStoreFactory: () => storeDouble(),
+    ...saveRuntime({
+      taskRunnerFactory,
+      runRecordStoreFactory: () => storeDouble(),
+    }),
   });
   return { hook, enqueue };
 }
@@ -45,12 +48,15 @@ function hookArgs(req: Record<string, unknown>) {
     collection: { slug: "posts", versions: { drafts: true } },
     operation: "update",
     req: {
+      user: SAVER,
       locale: "en",
       context: {},
       payload: {
         logger,
         findVersions: publishedHistory(DOC, PREVIOUS_PUBLISH),
-        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        config: {
+          localization: { defaultLocale: "en", locales: ["en", "de"], localeCodes: ["en", "de"] },
+        },
       },
       ...req,
     },
@@ -73,13 +79,12 @@ describe("auto-translate hook — whose identity reaches the runner", () => {
     });
   });
 
-  it("hands no identity when the save carried none", async () => {
+  it("queues nothing when the save carried no user", async () => {
     const { hook, enqueue } = setup();
 
     await hook(hookArgs({ user: null }));
 
-    const [work] = enqueue.mock.calls[0] as [AuthorisedWork[]];
-    expect(asAsked(work)[0]?.requester).toBeNull();
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("queues nothing for a saving user this project cannot name", async () => {
@@ -92,7 +97,7 @@ describe("auto-translate hook — whose identity reaches the runner", () => {
           logger,
           findVersions: publishedHistory(DOC, PREVIOUS_PUBLISH),
           config: {
-            localization: { defaultLocale: "en", locales: ["en", "de"] },
+            localization: { defaultLocale: "en", locales: ["en", "de"], localeCodes: ["en", "de"] },
             collections: [
               { slug: "admins", auth: {} },
               { slug: "editors", auth: {} },
@@ -120,7 +125,11 @@ describe("auto-translate hook — whose identity reaches the runner", () => {
             logger,
             findVersions: publishedHistory(DOC, PREVIOUS_PUBLISH),
             config: {
-              localization: { defaultLocale: "en", locales: ["en", "de"] },
+              localization: {
+                defaultLocale: "en",
+                locales: ["en", "de"],
+                localeCodes: ["en", "de"],
+              },
               collections: [
                 { slug: "admins", auth: {} },
                 { slug: "editors", auth: {} },

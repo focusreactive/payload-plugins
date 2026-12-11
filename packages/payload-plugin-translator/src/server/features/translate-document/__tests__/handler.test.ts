@@ -64,6 +64,7 @@ describe("translateDocument", () => {
     sourceLng: "en",
     targetLng: TARGET_LNG,
     publishOnTranslation: false,
+    stillAskedToPublish: async () => true,
     previousAttempts: 0,
     ...overrides,
   });

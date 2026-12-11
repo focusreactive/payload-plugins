@@ -23,6 +23,7 @@ const input = (): TranslateDocumentInput => ({
   sourceLng: "en",
   targetLng: "de",
   publishOnTranslation: false,
+  stillAskedToPublish: async () => true,
   previousAttempts: 0,
 });
 

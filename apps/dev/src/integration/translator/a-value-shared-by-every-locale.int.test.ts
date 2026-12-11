@@ -127,6 +127,7 @@ beforeAll(async () => {
   const referencing = referencingOneTitle();
   ctx = await bootTestPayload({
     collections: [
+      { slug: "users", auth: true, fields: [] },
       reusingOneQuote("quotes", false),
       reusingOneQuote("docs", true),
       ...referencing.collections,

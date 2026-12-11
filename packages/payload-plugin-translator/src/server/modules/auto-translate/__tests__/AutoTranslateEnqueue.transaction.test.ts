@@ -9,6 +9,7 @@ import { makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook.js";
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { publishedHistory } from "./publishedHistory.js";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
 
 const schemaMap: CollectionSchemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],
@@ -28,8 +29,10 @@ function setup() {
   const hook = makeAutoTranslateHook({
     resolvePolicy: makeCollectionPolicyResolver(new Map([["posts", policy]])),
     fingerprintOf: fingerprintsOf(schemaMap),
-    taskRunnerFactory,
-    runRecordStoreFactory: () => storeDouble(),
+    ...saveRuntime({
+      taskRunnerFactory,
+      runRecordStoreFactory: () => storeDouble(),
+    }),
   });
   return { hook, enqueue };
 }
@@ -44,12 +47,15 @@ function hookArgs(req: Record<string, unknown>) {
     collection: { slug: "posts", versions: { drafts: true } },
     operation: "update",
     req: {
+      user: SAVER,
       locale: "en",
       context: {},
       payload: {
         logger,
         findVersions: publishedHistory(DOC, PREVIOUS_PUBLISH),
-        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+        config: {
+          localization: { defaultLocale: "en", locales: ["en", "de"], localeCodes: ["en", "de"] },
+        },
       },
       ...req,
     },

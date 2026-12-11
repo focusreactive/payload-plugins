@@ -8,6 +8,7 @@ import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.
 import type { TaskRunnerFactory } from "../../task-runner/index.js";
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
+import { saveRuntime } from "./fixtures/saveRuntime.js";
 
 const start = (rule: Record<string, unknown>) => {
   const collection = { slug: "posts", custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: rule } };
@@ -19,8 +20,10 @@ const start = (rule: Record<string, unknown>) => {
   configureAutoTranslate(
     { collections: [collection] },
     fingerprintsOf(new Map() as CollectionSchemaMap),
-    (() => ({})) as unknown as TaskRunnerFactory,
-    () => storeDouble()
+    saveRuntime({
+      taskRunnerFactory: (() => ({})) as unknown as TaskRunnerFactory,
+      runRecordStoreFactory: () => storeDouble(),
+    })
   ).configure({ collections: new Set(["posts"]), globals: new Set<string>() })(config);
 
   return (config.collections?.[0] as { custom?: Record<string, { targets: string[] }> })?.custom?.[

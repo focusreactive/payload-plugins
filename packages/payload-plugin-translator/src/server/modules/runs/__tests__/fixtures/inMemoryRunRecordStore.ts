@@ -79,6 +79,13 @@ export const inMemoryRunRecordStore = (): RunRecordStore & { rows: RunRecord[] }
         return row.outcome === "delivered" && new Date(row.settledAt ?? 0) > since;
       });
     },
+    async withdrawPublish(document) {
+      const lowered = rows.filter((row) => {
+        return matches(row, document.slug, document.id) && isLive(row) && row.publishOnTranslation;
+      });
+      for (const row of lowered) row.publishOnTranslation = false;
+      return lowered.length;
+    },
     async deleteByDocument(document) {
       for (let at = rows.length - 1; at >= 0; at--) {
         const row = rows[at];

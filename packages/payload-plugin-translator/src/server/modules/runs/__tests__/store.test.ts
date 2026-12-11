@@ -40,13 +40,15 @@ const KEY_WHERE = { and: [{ handle: { equals: "run-1" } }, { targetLng: { equals
 
 const payloadWith = (over: Partial<Record<"find" | "create" | "update" | "delete", unknown>>) => {
   const spies = {
+    updateMany: vi.fn().mockResolvedValue(null),
     find: vi.fn().mockResolvedValue({ docs: [] }),
     create: vi.fn().mockResolvedValue({ id: "row-1" }),
     update: vi.fn().mockResolvedValue({ docs: [{ id: "row-1" }] }),
     delete: vi.fn().mockResolvedValue({ docs: [] }),
     ...over,
   };
-  return { payload: spies as unknown as Payload, spies };
+  const { updateMany, ...payloadApi } = spies;
+  return { payload: { ...payloadApi, db: { updateMany } } as unknown as Payload, spies };
 };
 
 describe("the run record store", () => {
@@ -168,7 +170,7 @@ describe("the run record store", () => {
         attempts: 1,
       });
 
-      expect(spies.update).toHaveBeenCalledWith(
+      expect(spies.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: KEY_WHERE,
           data: {
@@ -197,7 +199,7 @@ describe("the run record store", () => {
         error: "it broke",
       });
 
-      expect(spies.update).toHaveBeenCalledWith(
+      expect(spies.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: KEY_WHERE,
           data: { settledAt: "2026-10-26T10:02:00.000Z", outcome: "failed", error: "it broke" },
@@ -216,7 +218,7 @@ describe("the run record store", () => {
         error: null,
       });
 
-      expect(spies.update).toHaveBeenCalledWith(
+      expect(spies.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ outcome: "delivered" }) })
       );
     });
@@ -229,7 +231,7 @@ describe("the run record store", () => {
         { settledAt: "2026-10-26T10:02:00.000Z", outcome: "delivered", error: null }
       );
 
-      expect(spies.update).toHaveBeenCalledWith(
+      expect(spies.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ req: { transactionID: "tx-2" } })
       );
     });
