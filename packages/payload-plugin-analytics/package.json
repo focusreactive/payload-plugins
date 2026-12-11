@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-analytics",
-  "version": "3.0.3-next.1",
+  "version": "3.0.3",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
   "keywords": [
@@ -108,7 +108,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@focus-reactive/payload-plugin-ab": "4.0.3-next.1",
+    "@focus-reactive/payload-plugin-ab": "4.0.3",
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/next": "3.90.1",
     "@payloadcms/ui": "3.90.1",
