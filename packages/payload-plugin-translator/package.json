@@ -132,7 +132,7 @@
     "payload": "3.90.1",
     "react": "19.0.0",
     "typescript": "5.5.2",
-    "vitest": "3.2.4"
+    "vitest": "4.1.11"
   },
   "peerDependenciesMeta": {
     "vitest": {
