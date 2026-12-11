@@ -1,3 +1,11 @@
+# @focus-reactive/payload-plugin-translator [2.0.0-next.6](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.5...@focus-reactive/payload-plugin-translator@2.0.0-next.6) (2026-12-11)
+
+
+### Bug Fixes
+
+* **translator:** keep path and mark parsing linear on hostile input ([eb0e704](https://github.com/focusreactive/payload-plugins/commit/eb0e704b52bffd2ca62bead03d7c12f4fd0d2647))
+* **translator:** refresh the rights when the signed-in user differs ([c015a3c](https://github.com/focusreactive/payload-plugins/commit/c015a3caafa3321a0d6a2a87fcabaca0f648f035))
+
 # @focus-reactive/payload-plugin-translator [2.0.0-next.5](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.4...@focus-reactive/payload-plugin-translator@2.0.0-next.5) (2026-12-10)
 
 # @focus-reactive/payload-plugin-translator [2.0.0-next.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0-next.3...@focus-reactive/payload-plugin-translator@2.0.0-next.4) (2026-12-10)
