@@ -28,10 +28,13 @@ import {
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "dev@example.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
 
-// One user per translator right in access.policy.ts: the first holds no role, so it may translate
-// but not translate in bulk, publish or manage others' runs.
-const SEEDED_USERS: { email: string; title: string; roles: ("admin" | "editor")[] }[] = [
-  { email: ADMIN_EMAIL, title: "Dev Admin", roles: [] },
+type SeedUser = { email: string; title: string; roles: ("admin" | "editor")[] };
+
+const DEV_USER: SeedUser = { email: ADMIN_EMAIL, title: "Dev Admin", roles: [] };
+
+// With DEV_USER, one user per translator right in access.policy.ts. Seeded only with
+// SEED_SCENARIOS=1: the password is known, and a deployed apps/dev must not get an admin by it.
+const SCENARIO_USERS: SeedUser[] = [
   { email: "editor@example.com", title: "Editor", roles: ["editor"] },
   { email: "admin@example.com", title: "Admin", roles: ["admin"] },
 ];
@@ -63,8 +66,8 @@ const seedGlobals = async (payload: Payload) => {
   payload.logger.info("Seeded the header and footer globals: en complete, de partial, fr empty");
 };
 
-const seedUsers = async (payload: Payload) => {
-  for (const user of SEEDED_USERS) {
+const seedUsers = async (payload: Payload, users: SeedUser[]) => {
+  for (const user of users) {
     // security-allow local-api: the seed looks up its own users by email before any user exists to act as
     const existing = await payload.find({
       collection: "users",
@@ -80,6 +83,7 @@ const seedUsers = async (payload: Payload) => {
 };
 
 const seedScenarios = async (payload: Payload) => {
+  await seedUsers(payload, SCENARIO_USERS);
   for (const scenarioPage of scenarioPages) {
     // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
     const created = await payload.create({
@@ -124,7 +128,7 @@ const run = async () => {
     return payload.delete({ collection, where: { id: { exists: true } }, context: QUIETLY });
   };
 
-  await seedUsers(payload);
+  await seedUsers(payload, [DEV_USER]);
 
   await wipe("pages");
   await wipe("articles");

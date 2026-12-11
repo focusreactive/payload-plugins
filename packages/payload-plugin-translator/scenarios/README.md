@@ -9,7 +9,8 @@ Each scenario works on a target of its own, so they run in any order on one seed
 the scenario's `Start`.
 
 The stand signs in as `admin@example.com`, who holds every right, unless a scenario's `Stand` names
-another user. The seeded users, all with the password `dev123456`:
+another user. The users, all with the password `dev123456`; the editor and the admin are
+seeded only with `SEED_SCENARIOS=1`:
 
 | User | Roles | Translator rights in apps/dev |
 | --- | --- | --- |
