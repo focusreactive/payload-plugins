@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.1...@focus-reactive/payload-plugin-visual-editing@3.0.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **visual-editing:** answer a page that states a locale when the admin has none ([#384](https://github.com/focusreactive/payload-plugins/issues/384)) ([c5e6688](https://github.com/focusreactive/payload-plugins/commit/c5e6688d40cb75f48ffffa9e50364f927af80011))
+
 ## @focus-reactive/payload-plugin-visual-editing [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.0...@focus-reactive/payload-plugin-visual-editing@3.0.1) (2026-12-10)
 
 
