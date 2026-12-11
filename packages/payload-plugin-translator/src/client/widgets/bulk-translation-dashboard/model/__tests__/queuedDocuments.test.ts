@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { notQueuedLine, queuedDocuments } from "../queuedDocuments.js";
+import { notQueuedLine, queuedDocuments, upToDateLine } from "../queuedDocuments.js";
 
 describe("which of the sent documents the server queued", () => {
   it("is every sent document when the server left none out", () => {
@@ -40,5 +40,23 @@ describe("the line that names the documents left selected", () => {
     expect(notQueuedLine(1, counted)).toBe(
       "1 page not queued — already translating, or refused. It stays selected."
     );
+  });
+});
+
+describe("the line that says what a run left alone because nothing was behind", () => {
+  it("says nothing when no pair was left alone", () => {
+    expect(upToDateLine(0, 6, 0)).toBeNull();
+  });
+
+  it("says nothing was queued when every pair was left alone", () => {
+    expect(upToDateLine(6, 0, 0)).toBe("Nothing is behind the original, so nothing was queued.");
+  });
+
+  it("counts the pairs left alone when some were queued", () => {
+    expect(upToDateLine(2, 4, 0)).toBe("2 up to date — not queued.");
+  });
+
+  it("does not claim nothing is behind when other documents were not queued", () => {
+    expect(upToDateLine(2, 0, 1)).toBe("2 up to date — not queued.");
   });
 });
