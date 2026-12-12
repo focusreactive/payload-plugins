@@ -3,7 +3,7 @@ import type { LivePreviewURLType } from "payload";
 import { useLivePreviewContext } from "@payloadcms/ui";
 import { useCallback } from "react";
 
-import { isMessageFrom } from "../../shared/messageSource.js";
+import { isMessageFrom } from "../../shared/messageSource";
 
 export type PreviewWindow = {
   getFrame: () => HTMLIFrameElement | null;

@@ -1,8 +1,8 @@
-import type { DocKind } from "./protocol.js";
+import type { DocKind } from "./protocol";
 
-import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "./fieldKey.js";
-import { isPlainObject } from "./plainObject.js";
-import { isVeDocument, veDocumentOf } from "./veDocument.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "./fieldKey";
+import { isPlainObject } from "./plainObject";
+import { isVeDocument, veDocumentOf } from "./veDocument";
 
 export const META_KEY = "_meta";
 

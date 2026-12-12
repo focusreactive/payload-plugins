@@ -1,15 +1,15 @@
 import type { Payload } from "payload";
 
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 import {
   type EditorNode,
   forEachEditorNode,
   mapEditorNodes,
   rootOf,
-} from "../../shared/richText/editorNodes.js";
+} from "../../shared/richText/editorNodes";
 
-import { RELATED_VALUE_NODE_TYPES } from "../../shared/richText/nodeTypes.js";
-import { documentKeyOf, relatedOf } from "../../shared/richText/references.js";
+import { RELATED_VALUE_NODE_TYPES } from "../../shared/richText/nodeTypes";
+import { documentKeyOf, relatedOf } from "../../shared/richText/references";
 
 const HELD_REFERENCE_KEY = "__visualEditingHeldReference";
 const COLLECTION_OF_PAYLOAD_PREFIX = "payload-";

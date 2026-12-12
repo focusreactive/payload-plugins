@@ -1,6 +1,6 @@
-import type { VeRowOperation, VeRowOperationAnswer, VeRowsField } from "../../shared/protocol.js";
+import type { VeRowOperation, VeRowOperationAnswer, VeRowsField } from "../../shared/protocol";
 
-import { inverseOf } from "../../shared/rowOperation.js";
+import { inverseOf } from "../../shared/rowOperation";
 
 export type UnsavedRowOperation = { field: VeRowsField; inverse: VeRowOperation | null };
 

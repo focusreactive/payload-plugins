@@ -1,5 +1,5 @@
-import type { VeDocument } from "./protocol.js";
-import type { PlainObject } from "./plainObject.js";
+import type { VeDocument } from "./protocol";
+import type { PlainObject } from "./plainObject";
 
 export const documentAddressOf = ({ kind, collectionSlug, docId }: VeDocument): string =>
   JSON.stringify([kind, collectionSlug, docId ?? null]);

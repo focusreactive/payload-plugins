@@ -7,13 +7,13 @@ import {
   type VeOpensInAdminBecause,
   VE_DOCUMENTS_LIMIT,
   VE_DOCUMENTS_PATH,
-} from "../../shared/protocol.js";
-import { type StoredDocument, storedDocumentOf } from "../storedDocument.js";
-import { type SignedInRequest, BODY_UNREADABLE, signedInEndpoint } from "./draftField.js";
+} from "../../shared/protocol";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument";
+import { type SignedInRequest, BODY_UNREADABLE, signedInEndpoint } from "./draftField";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { projectLocaleOf } from "../localeCodesKeyingValues.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { isVeDocument, veDocumentOf } from "../../shared/veDocument";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
 
 type ReadDocument = Record<string, unknown>;
 

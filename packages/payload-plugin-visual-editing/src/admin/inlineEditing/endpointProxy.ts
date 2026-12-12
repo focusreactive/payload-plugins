@@ -1,19 +1,16 @@
-import { type EndpointReply, NO_REPLY } from "../../shared/endpointCaller.js";
+import { type EndpointReply, NO_REPLY } from "../../shared/endpointCaller";
 import {
   type VeEditedField,
   type VeEndpointAnswerMessage,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_MEDIA_OPTIONS_PATH,
-} from "../../shared/protocol.js";
-import type { EndpointRequest, UploadRequest } from "./pageMessages.js";
+} from "../../shared/protocol";
+import type { EndpointRequest, UploadRequest } from "./pageMessages";
 
-import { answerOf } from "../../shared/endpointAnswer.js";
-import { REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
-import {
-  payloadMediaApi,
-  uploadingOnlyIntoTheCollectionOfTheField,
-} from "../../shared/mediaApi.js";
-import { isPlainObject } from "../../shared/plainObject.js";
+import { answerOf } from "../../shared/endpointAnswer";
+import { REQUEST_UNREADABLE } from "../../shared/fieldEdit";
+import { payloadMediaApi, uploadingOnlyIntoTheCollectionOfTheField } from "../../shared/mediaApi";
+import { isPlainObject } from "../../shared/plainObject";
 
 type Fetch = typeof fetch;
 

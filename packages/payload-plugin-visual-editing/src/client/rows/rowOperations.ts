@@ -7,14 +7,14 @@ import type {
   VeRowOptions,
   VeRowRefusal,
   VeRowsField,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 import {
   type SavedDocument,
   type StatusNotice,
   NOTICE_SHOWN_MS,
-} from "../inlineEditing/saveStatus.js";
-import type { Foresight } from "./foreseenRows.js";
-import type { RowExecutor } from "./rowExecutor.js";
+} from "../inlineEditing/saveStatus";
+import type { Foresight } from "./foreseenRows";
+import type { RowExecutor } from "./rowExecutor";
 
 import {
   inverseOf,
@@ -22,9 +22,9 @@ import {
   NO_ROW_ANSWER,
   rowAddressOf,
   ROWS_CHANGED,
-} from "../../shared/rowOperation.js";
-import { pathOf } from "../../shared/fieldKey.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+} from "../../shared/rowOperation";
+import { pathOf } from "../../shared/fieldKey";
+import { documentAddressOf } from "../../shared/veDocument";
 
 export type RowsDone = { field: VeRowsField; rowId: string | null; isNew: boolean };
 

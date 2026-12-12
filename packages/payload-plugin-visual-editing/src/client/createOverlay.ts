@@ -1,19 +1,19 @@
-import type { VisualEditingMode } from "./visualEditingMode.js";
-import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
-import type { KeepsShape } from "./instantPreview/liveFields.js";
-import type { OwnerOptions } from "./documents/owners.js";
-import type { OtherDocuments } from "./inlineEditing/pageFields.js";
-import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
-import { type RowEditing, createRowEditing } from "./rows/rowEditing.js";
+import type { VisualEditingMode } from "./visualEditingMode";
+import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor";
+import type { KeepsShape } from "./instantPreview/liveFields";
+import type { OwnerOptions } from "./documents/owners";
+import type { OtherDocuments } from "./inlineEditing/pageFields";
+import type { BuildImageUrl } from "./inlineEditing/shownImage";
+import { type RowEditing, createRowEditing } from "./rows/rowEditing";
 
-import { createEditTargets } from "./overlay/editTargets.js";
-import { type RowRenderer, inTheLocaleOf } from "./rows/rowRenderer.js";
-import { type PreviewUrlOf, keepLinksInThePreview } from "./overlay/linkGuard.js";
-import { createFieldTracker } from "./overlay/fieldTracker.js";
-import { cleanHeadOutside } from "./overlay/markerCleaner.js";
-import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
-import { createInstantPreview } from "./instantPreview/instantPreview.js";
+import { createEditTargets } from "./overlay/editTargets";
+import { type RowRenderer, inTheLocaleOf } from "./rows/rowRenderer";
+import { type PreviewUrlOf, keepLinksInThePreview } from "./overlay/linkGuard";
+import { createFieldTracker } from "./overlay/fieldTracker";
+import { cleanHeadOutside } from "./overlay/markerCleaner";
+import { createInlineEditing } from "./inlineEditing/inlineEditing";
+import { createInstantPreview } from "./instantPreview/instantPreview";
 
 export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;

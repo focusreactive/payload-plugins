@@ -8,14 +8,14 @@ import {
   createPreviewGrants,
   fetchGrantFrom,
   GRANT_RENEWAL_INTERVAL_MS,
-} from "./instantPreview/previewGrants.js";
-import { type AdminState, createPreviewSession } from "./instantPreview/previewSession.js";
+} from "./instantPreview/previewGrants";
+import { type AdminState, createPreviewSession } from "./instantPreview/previewSession";
 
-import { useEditableSchema } from "./instantPreview/useEditableSchema.js";
-import { usePreviewPage } from "./instantPreview/usePreviewPage.js";
-import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
-import { openDocumentOf } from "./openField/openDocument.js";
-import { useAdminApiUrl } from "./useAdminApiUrl.js";
+import { useEditableSchema } from "./instantPreview/useEditableSchema";
+import { usePreviewPage } from "./instantPreview/usePreviewPage";
+import { usePreviewWindow } from "./instantPreview/usePreviewWindow";
+import { openDocumentOf } from "./openField/openDocument";
+import { useAdminApiUrl } from "./useAdminApiUrl";
 
 export function InstantPreviewBroadcaster({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const [formState] = useAllFormFields();

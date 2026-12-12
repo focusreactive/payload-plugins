@@ -2,10 +2,10 @@ import type { FormState } from "payload";
 
 import { createContext } from "react";
 
-import type { VeDocument, VeOpenFieldMessage } from "../../shared/protocol.js";
+import type { VeDocument, VeOpenFieldMessage } from "../../shared/protocol";
 
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { formPathOfKey } from "./formPathOfKey.js";
+import { documentAddressOf } from "../../shared/veDocument";
+import { formPathOfKey } from "./formPathOfKey";
 
 export type OpenForm = { document: VeDocument; readFormState: () => FormState };
 

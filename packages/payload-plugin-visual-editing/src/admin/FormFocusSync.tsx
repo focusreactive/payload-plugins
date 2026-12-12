@@ -3,11 +3,11 @@
 import { useDocumentDrawerContext, useDocumentInfo, useForm, useLocale } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
-import { type VeFocusBlockMessage, VE_FOCUS_BLOCK_TYPE } from "../shared/protocol.js";
-import { isFocusOfARevealIn, isOpeningContainers } from "./expandAndFocus.js";
-import { focusedTargetOf } from "./focusedBlock.js";
-import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
-import { openDocumentOf } from "./openField/openDocument.js";
+import { type VeFocusBlockMessage, VE_FOCUS_BLOCK_TYPE } from "../shared/protocol";
+import { isFocusOfARevealIn, isOpeningContainers } from "./expandAndFocus";
+import { focusedTargetOf } from "./focusedBlock";
+import { usePreviewWindow } from "./instantPreview/usePreviewWindow";
+import { openDocumentOf } from "./openField/openDocument";
 
 const SETTLE_MS = 150;
 

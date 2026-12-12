@@ -1,4 +1,4 @@
-import { startEditSession } from "../client/inlineEditing/richText/editSession.js";
-import { handleOf } from "../client/inlineEditing/richTextEditor.js";
+import { startEditSession } from "../client/inlineEditing/richText/editSession";
+import { handleOf } from "../client/inlineEditing/richTextEditor";
 
 export const richTextEditor = handleOf({ startEditSession });

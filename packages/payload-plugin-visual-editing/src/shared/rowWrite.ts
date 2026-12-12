@@ -1,15 +1,15 @@
-import type { PlainObject } from "./plainObject.js";
-import type { VeRowOperation, VeRowRefusal, VeRowsKind } from "./protocol.js";
+import type { PlainObject } from "./plainObject";
+import type { VeRowOperation, VeRowRefusal, VeRowsKind } from "./protocol";
 
-import type { BlocksBySlug } from "./rowsFieldSchema.js";
+import type { BlocksBySlug } from "./rowsFieldSchema";
 
-import { withFreshIdsIn } from "./freshRowIds.js";
+import { withFreshIdsIn } from "./freshRowIds";
 import {
   ROW_AT_THE_EDGE,
   ROW_LIMIT_REACHED,
   ROWS_CHANGED,
   ROWS_NOT_EDITABLE,
-} from "./rowOperation.js";
+} from "./rowOperation";
 
 export type StoredRow = PlainObject;
 

@@ -1,5 +1,5 @@
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeRowsField } from "../../shared/protocol.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeRowsField } from "../../shared/protocol";
 import {
   type BlocksBySlug,
   declaredBlocksOf,
@@ -8,10 +8,10 @@ import {
   listOf,
   namedFieldIn,
   slugOfBlock,
-} from "../../shared/rowsFieldSchema.js";
-import type { RowsOfAField, StoredRow } from "../../shared/rowWrite.js";
+} from "../../shared/rowsFieldSchema";
+import type { RowsOfAField, StoredRow } from "../../shared/rowWrite";
 
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "../../shared/fieldKey.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "../../shared/fieldKey";
 
 type StepToRows = string | number;
 

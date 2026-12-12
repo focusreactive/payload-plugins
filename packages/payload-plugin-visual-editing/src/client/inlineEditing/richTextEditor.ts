@@ -1,6 +1,6 @@
-import type { VeEditorState } from "../../shared/protocol.js";
-import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-import type { TextPosition } from "../caret.js";
+import type { VeEditorState } from "../../shared/protocol";
+import type { VeRichTextFormats } from "../../shared/richText/formats";
+import type { TextPosition } from "../caret";
 
 export type EditSessionOptions = {
   twin: HTMLElement;

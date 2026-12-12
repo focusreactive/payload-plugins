@@ -1,4 +1,4 @@
-import { isOfTheOverlay } from "./targetGeometry.js";
+import { isOfTheOverlay } from "./targetGeometry";
 
 export type PreviewUrlOf = (url: URL) => string | URL | null | undefined;
 

@@ -1,7 +1,7 @@
-import type { VeDocument } from "../shared/protocol.js";
+import type { VeDocument } from "../shared/protocol";
 
-import { isPlainObject } from "../shared/plainObject.js";
-import { documentAddressOf } from "../shared/veDocument.js";
+import { isPlainObject } from "../shared/plainObject";
+import { documentAddressOf } from "../shared/veDocument";
 
 export const SAVES_KEPT_PER_DOCUMENT = 20;
 

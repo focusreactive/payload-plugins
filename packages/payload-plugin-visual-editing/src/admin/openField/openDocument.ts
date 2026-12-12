@@ -1,4 +1,4 @@
-import type { VeDocument } from "../../shared/protocol.js";
+import type { VeDocument } from "../../shared/protocol";
 
 type DocumentInfo = {
   collectionSlug?: string;

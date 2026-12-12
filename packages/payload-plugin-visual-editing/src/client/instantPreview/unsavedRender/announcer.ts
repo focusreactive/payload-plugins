@@ -1,7 +1,7 @@
-import { type AdminPage, announceToAdmin } from "../adminChannel.js";
-import { type LiveField, renderedByDocument } from "../liveFields.js";
+import { type AdminPage, announceToAdmin } from "../adminChannel";
+import { type LiveField, renderedByDocument } from "../liveFields";
 
-import { VE_RICH_TEXT_RENDERED_TYPE } from "../../../shared/protocol.js";
+import { VE_RICH_TEXT_RENDERED_TYPE } from "../../../shared/protocol";
 
 type Announced = { fields: LiveField[]; page: AdminPage };
 

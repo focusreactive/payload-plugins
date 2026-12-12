@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import { isMessageFrom } from "../shared/messageSource.js";
+import { isMessageFrom } from "../shared/messageSource";
 
 export type PreviewPage = { origin: string; getWindow: () => Window | null };
 

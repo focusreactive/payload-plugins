@@ -1,5 +1,5 @@
-import { keepGesturesInside } from "./gesturesInside.js";
-import type { OpeningLoader } from "./openingLoader.js";
+import { keepGesturesInside } from "./gesturesInside";
+import type { OpeningLoader } from "./openingLoader";
 import {
   type VeEditedField,
   type VeEditorState,
@@ -8,35 +8,35 @@ import {
   DATA_VE_PATH_ATTR,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
-} from "../../shared/protocol.js";
-import { type VeRichTextFormats, readFormats } from "../../shared/richText/formats.js";
-import type { FieldTracker } from "../overlay/fieldTracker.js";
+} from "../../shared/protocol";
+import { type VeRichTextFormats, readFormats } from "../../shared/richText/formats";
+import type { FieldTracker } from "../overlay/fieldTracker";
 import {
   type AdminEditChannel,
   type DocumentNews,
   RICH_TEXT_STATE_TIME_LIMIT_MS,
-} from "./adminEditChannel.js";
-import { type Point, type TextPosition, letPointerThroughCovers } from "../caret.js";
-import type { AdminOfThePage, EditSender } from "./editRoutes.js";
-import type { FieldEdit } from "./editTransport.js";
-import { type PageFields, isPageField } from "./pageFields.js";
+} from "./adminEditChannel";
+import { type Point, type TextPosition, letPointerThroughCovers } from "../caret";
+import type { AdminOfThePage, EditSender } from "./editRoutes";
+import type { FieldEdit } from "./editTransport";
+import { type PageFields, isPageField } from "./pageFields";
 import {
   type EditSession,
   type RichTextEditor,
   type RichTextEditorLoader,
   editorOf,
-} from "./richTextEditor.js";
+} from "./richTextEditor";
 
-import { answerOfReply } from "../../shared/endpointCaller.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { fixedNodesOf } from "../../shared/richText/editableNodes.js";
-import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
-import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
-import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument.js";
-import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
-import { opensInTheAdmin } from "../visualEditingField.js";
-import { readPositionAtPoint, rendersTheState } from "./readText.js";
-import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin.js";
+import { answerOfReply } from "../../shared/endpointCaller";
+import { isPlainObject } from "../../shared/plainObject";
+import { fixedNodesOf } from "../../shared/richText/editableNodes";
+import { isRichTextNodeKey } from "../../shared/richText/nodeKey";
+import { readPostedEditorState } from "../../shared/richText/postedEditorState";
+import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument";
+import { readMarkerFromAttrs } from "../overlay/markerExtractor";
+import { opensInTheAdmin } from "../visualEditingField";
+import { readPositionAtPoint, rendersTheState } from "./readText";
+import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin";
 
 export type RichTextEditingCtx = {
   payloadApi: string;

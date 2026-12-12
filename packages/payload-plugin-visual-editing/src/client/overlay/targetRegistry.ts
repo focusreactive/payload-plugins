@@ -1,11 +1,11 @@
-import { type BuildAdminEditUrl, adminUrlIn } from "../../shared/buildAdminEditUrl.js";
-import type { VeDocument } from "../../shared/protocol.js";
-import type { Marker } from "./markerExtractor.js";
+import { type BuildAdminEditUrl, adminUrlIn } from "../../shared/buildAdminEditUrl";
+import type { VeDocument } from "../../shared/protocol";
+import type { Marker } from "./markerExtractor";
 
-import { spreadVeIdentity } from "../../shared/shared.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { buildOverlayClickHandler } from "../overlayClickHandler.js";
-import { DATA_VE_TARGET_ATTR } from "./constants.js";
+import { spreadVeIdentity } from "../../shared/shared";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { buildOverlayClickHandler } from "../overlayClickHandler";
+import { DATA_VE_TARGET_ATTR } from "./constants";
 
 export type TargetConfig = {
   path: string;

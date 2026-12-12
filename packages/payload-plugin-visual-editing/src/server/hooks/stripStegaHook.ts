@@ -1,8 +1,8 @@
 import type { CollectionBeforeChangeHook, GlobalBeforeChangeHook } from "payload";
 
-import { META_KEY } from "../../shared/shared.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { withoutMarker } from "../../shared/stegaText.js";
+import { META_KEY } from "../../shared/shared";
+import { isPlainObject } from "../../shared/plainObject";
+import { withoutMarker } from "../../shared/stegaText";
 
 const stripStega = (value: unknown): void => {
   if (Array.isArray(value)) {

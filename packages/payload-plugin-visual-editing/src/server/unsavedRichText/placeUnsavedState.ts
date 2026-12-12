@@ -1,11 +1,8 @@
-import type { VeEditorState } from "../../shared/protocol.js";
+import type { VeEditorState } from "../../shared/protocol";
 
-import {
-  richTextValueAt,
-  type EditableSchema,
-} from "../../shared/editableSchema/editableSchema.js";
-import { withBlockFieldsOf } from "../../shared/richText/blockNodes.js";
-import { withSavedNodeFieldsOf } from "../../shared/richText/savedNodeFields.js";
+import { richTextValueAt, type EditableSchema } from "../../shared/editableSchema/editableSchema";
+import { withBlockFieldsOf } from "../../shared/richText/blockNodes";
+import { withSavedNodeFieldsOf } from "../../shared/richText/savedNodeFields";
 
 export type UnsavedPlacement = {
   fieldKey: string;

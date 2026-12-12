@@ -45,6 +45,7 @@ Packages use one of two builders, and relative imports follow the builder:
 - `swc` packages (`.swcrc`, `build:swc` script): swc does not rewrite specifiers and the output is native ESM, so every relative import must end in `.js` (`import { x } from './foo.js'`).
   Types come from a separate `tsc --emitDeclarationOnly` step.
 - `tsup` packages (`tsup.config.ts`): most omit the extension.
+  `payload-plugin-visual-editing` builds file to file (`bundle: false`) and omits the extension in source; `tsc-alias --resolve-full-paths` writes `.js` back into the specifiers of `dist`, both `.js` and `.d.ts`, so the package still loads in plain Node and types resolve under `nodenext`.
 
 Follow the existing style of the package you are editing.
 

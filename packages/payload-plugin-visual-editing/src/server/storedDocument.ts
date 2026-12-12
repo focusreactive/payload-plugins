@@ -19,11 +19,11 @@ import {
   system,
 } from "@focus-reactive/payload-plugin-guard";
 
-import type { VeDocument } from "../shared/protocol.js";
+import type { VeDocument } from "../shared/protocol";
 
-import { topLevelNameOf } from "../shared/fieldKey.js";
-import { isPlainObject } from "../shared/plainObject.js";
-import { fieldEditContextOf } from "./hooks/storedValuesHook.js";
+import { topLevelNameOf } from "../shared/fieldKey";
+import { isPlainObject } from "../shared/plainObject";
+import { fieldEditContextOf } from "./hooks/storedValuesHook";
 
 type User = PayloadRequest["user"];
 

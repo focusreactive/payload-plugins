@@ -144,7 +144,7 @@ Payload v3 plugin: click-to-edit overlays on server-rendered draft content throu
 bunx vitest run            # all tests
 bun run check-types        # tsgo
 bunx ultracite fix <file>  # format and lint one file
-bun run build              # swc + declarations into dist/
+bun run build              # tsup + declarations into dist/
 ```
 
 ## Testing

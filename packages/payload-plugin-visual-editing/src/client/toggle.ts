@@ -1,7 +1,7 @@
-import { type VisualEditingMode, VISUAL_EDITING_MODES } from "./visualEditingMode.js";
+import { type VisualEditingMode, VISUAL_EDITING_MODES } from "./visualEditingMode";
 
-import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
-import { zoomOf } from "./overlay/zoom.js";
+import { DATA_VE_LAYER_ATTR } from "./overlay/constants";
+import { zoomOf } from "./overlay/zoom";
 
 export interface Toggle {
   show(mode: VisualEditingMode): void;

@@ -1,4 +1,4 @@
-import type { EndpointCaller } from "../../shared/endpointCaller.js";
+import type { EndpointCaller } from "../../shared/endpointCaller";
 import {
   type VeBlockTemplateOption,
   type VeRowOperationAnswer,
@@ -8,11 +8,11 @@ import {
   VE_BLOCK_TEMPLATES_PATH,
   VE_ROW_OPERATION_PATH,
   VE_ROW_OPTIONS_PATH,
-} from "../../shared/protocol.js";
-import type { RowExecutor } from "./rowExecutor.js";
+} from "../../shared/protocol";
+import type { RowExecutor } from "./rowExecutor";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { newRowId } from "../../shared/rowId.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { newRowId } from "../../shared/rowId";
 import {
   readBlockTemplateOptions,
   readRowOperationAnswer,
@@ -22,7 +22,7 @@ import {
   ROWS_CHANGED,
   ROWS_NOT_EDITABLE,
   rowsFieldAddressOf,
-} from "../../shared/rowOperation.js";
+} from "../../shared/rowOperation";
 
 const REFUSAL_OF_REASON: Readonly<Record<string, VeRowRefusal>> = {
   changed: ROWS_CHANGED,

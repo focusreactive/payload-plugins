@@ -1,13 +1,13 @@
 import type { FormState, Row, SanitizedDocumentPermissions } from "payload";
 
-import { type FieldStep, pathOf } from "../../shared/fieldKey.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeRowOperationAnswer, VeRowOptions } from "../../shared/protocol.js";
-import type { RowsFieldConfig } from "./rowsFieldConfig.js";
+import { type FieldStep, pathOf } from "../../shared/fieldKey";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeRowOperationAnswer, VeRowOptions } from "../../shared/protocol";
+import type { RowsFieldConfig } from "./rowsFieldConfig";
 
-import { refusedRows, ROWS_NOT_EDITABLE } from "../../shared/rowOperation.js";
-import { listOf, namedFieldIn, slugOfBlock } from "../../shared/rowsFieldSchema.js";
-import { mayUpdateFieldAt } from "./fieldPermissions.js";
+import { refusedRows, ROWS_NOT_EDITABLE } from "../../shared/rowOperation";
+import { listOf, namedFieldIn, slugOfBlock } from "../../shared/rowsFieldSchema";
+import { mayUpdateFieldAt } from "./fieldPermissions";
 
 type RowsForm = {
   visibilityField: string | null;

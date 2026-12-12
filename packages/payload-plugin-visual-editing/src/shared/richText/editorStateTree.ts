@@ -1,7 +1,7 @@
-import type { VeEditorState } from "../protocol.js";
+import type { VeEditorState } from "../protocol";
 
-import { isPlainObject } from "../plainObject.js";
-import { rootOf } from "./editorNodes.js";
+import { isPlainObject } from "../plainObject";
+import { rootOf } from "./editorNodes";
 
 const MAX_EDITOR_STATE_NESTING = 256;
 

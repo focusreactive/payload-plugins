@@ -19,14 +19,14 @@ import {
   tabHasName,
 } from "payload/shared";
 
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeDocument } from "../../shared/protocol.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeDocument } from "../../shared/protocol";
 
-import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
-import { rowWithId } from "../../shared/rowWithId.js";
-import { isSameValue } from "../../shared/sameValue.js";
-import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument.js";
-import { localeOf } from "../localeCodesKeyingValues.js";
+import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey";
+import { rowWithId } from "../../shared/rowWithId";
+import { isSameValue } from "../../shared/sameValue";
+import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument";
+import { localeOf } from "../localeCodesKeyingValues";
 
 type FieldEditSave = { address: string; key: string; sent: unknown };
 

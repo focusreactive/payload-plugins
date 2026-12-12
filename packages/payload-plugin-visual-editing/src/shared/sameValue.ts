@@ -1,4 +1,4 @@
-import { isPlainObject } from "./plainObject.js";
+import { isPlainObject } from "./plainObject";
 
 export function isSameValue(one: unknown, other: unknown): boolean {
   if (Object.is(one, other)) return true;

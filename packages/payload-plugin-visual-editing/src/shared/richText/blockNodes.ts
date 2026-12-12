@@ -1,8 +1,8 @@
-import type { VeEditorState } from "../protocol.js";
-import { type PlainObject, isPlainObject } from "../plainObject.js";
-import { type EditorNode, forEachEditorNode, mapEditorNodes, rootOf } from "./editorNodes.js";
+import type { VeEditorState } from "../protocol";
+import { type PlainObject, isPlainObject } from "../plainObject";
+import { type EditorNode, forEachEditorNode, mapEditorNodes, rootOf } from "./editorNodes";
 
-import { BLOCK_NODE_TYPES } from "./nodeTypes.js";
+import { BLOCK_NODE_TYPES } from "./nodeTypes";
 
 type BlockFields = PlainObject;
 

@@ -1,6 +1,6 @@
 import type { Payload } from "payload";
 
-import { type LatestReads, createLatestReads } from "./server/unsavedRichText/latestReads.js";
+import { type LatestReads, createLatestReads } from "./server/unsavedRichText/latestReads";
 import {
   type PostedReadLimits,
   type PostedRequest,
@@ -9,17 +9,17 @@ import {
   checkAndSignIn,
   readUnsaved,
   signInAndReadBody,
-} from "./server/unsavedRichText/postedRequest.js";
+} from "./server/unsavedRichText/postedRequest";
 import {
   type ReadAsUserOptions,
   type UnsavedRichTextDepth,
   readAsUser,
   readKeyOf,
-} from "./server/unsavedRichText/readAsUser.js";
+} from "./server/unsavedRichText/readAsUser";
 
-import { MAX_POSTED_EDITOR_STATE_LENGTH } from "./shared/richText/postedEditorState.js";
+import { MAX_POSTED_EDITOR_STATE_LENGTH } from "./shared/richText/postedEditorState";
 
-export type { UnsavedRichTextDepth } from "./server/unsavedRichText/readAsUser.js";
+export type { UnsavedRichTextDepth } from "./server/unsavedRichText/readAsUser";
 
 export const DEFAULT_MAX_UNSAVED_STATE_LENGTH = MAX_POSTED_EDITOR_STATE_LENGTH;
 export const DEFAULT_UNSAVED_READ_TIME_LIMIT_MS = 3000;

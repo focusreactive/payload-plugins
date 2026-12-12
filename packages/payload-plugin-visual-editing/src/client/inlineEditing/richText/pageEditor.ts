@@ -71,14 +71,14 @@ import {
 import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
 import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
 
-import type { VeEditorState } from "../../../shared/protocol.js";
-import { type EditorNode, rootOf } from "../../../shared/richText/editorNodes.js";
+import type { VeEditorState } from "../../../shared/protocol";
+import { type EditorNode, rootOf } from "../../../shared/richText/editorNodes";
 import {
   type VeRichTextFormats,
   BULLET_LIST,
   NUMBERED_LIST,
-} from "../../../shared/richText/formats.js";
-import type { TextPosition } from "../../caret.js";
+} from "../../../shared/richText/formats";
+import type { TextPosition } from "../../caret";
 import {
   type BlockType,
   type ShownFormats,
@@ -90,22 +90,22 @@ import {
   PARAGRAPH,
   QUOTE,
   TEXT_FORMATS,
-} from "./formatting.js";
+} from "./formatting";
 
-import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin.js";
+import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin";
 
-import { forEachEditableNode } from "../../../shared/richText/editableNodes.js";
-import { stateForEditor, stateOfEditor } from "./editableState.js";
+import { forEachEditableNode } from "../../../shared/richText/editableNodes";
+import { stateForEditor, stateOfEditor } from "./editableState";
 import {
   $isOpaqueNode,
   DATA_VE_OPAQUE_ATTR,
   DATA_VE_OPAQUE_SELECTED_ATTR,
   OpaqueNode,
   showAs,
-} from "./opaqueNode.js";
-import { PageAutoLinkNode } from "./pageAutoLinkNode.js";
-import { PageLinkNode } from "./pageLinkNode.js";
-import { $linkAround, $removeLinks, $setLink, $unwrapLink } from "./pageLinks.js";
+} from "./opaqueNode";
+import { PageAutoLinkNode } from "./pageAutoLinkNode";
+import { PageLinkNode } from "./pageLinkNode";
+import { $linkAround, $removeLinks, $setLink, $unwrapLink } from "./pageLinks";
 
 export type EditorSelection = { formats: ShownFormats; hasText: boolean; hasRange: boolean };
 

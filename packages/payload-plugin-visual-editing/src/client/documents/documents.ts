@@ -1,13 +1,13 @@
-import type { EndpointCaller } from "../../shared/endpointCaller.js";
+import type { EndpointCaller } from "../../shared/endpointCaller";
 import {
   type VeDocument,
   type VeDocumentInfo,
   VE_DOCUMENTS_LIMIT,
   VE_DOCUMENTS_PATH,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument";
 
 export type DocumentsDeps = {
   callerOf(): EndpointCaller | null;

@@ -4,14 +4,14 @@ import {
   isRichTextAt,
   textFieldTypeAt,
   uploadCollectionAt,
-} from "../../shared/editableSchema/editableSchema.js";
-import { type FieldStep, FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
-import type { FieldHolder } from "../../shared/fieldWrite.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeEditorState } from "../../shared/protocol.js";
+} from "../../shared/editableSchema/editableSchema";
+import { type FieldStep, FIELD_PATH_SEPARATOR } from "../../shared/fieldKey";
+import type { FieldHolder } from "../../shared/fieldWrite";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeEditorState } from "../../shared/protocol";
 
-import { isEditorStateTree } from "../../shared/richText/editorStateTree.js";
-import { idOf } from "../../shared/veDocument.js";
+import { isEditorStateTree } from "../../shared/richText/editorStateTree";
+import { idOf } from "../../shared/veDocument";
 
 export type EditedField = { name: string; value: unknown };
 

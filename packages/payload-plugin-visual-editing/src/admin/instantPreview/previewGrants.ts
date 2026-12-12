@@ -3,9 +3,9 @@ import {
   type VePreviewGrantMessage,
   VE_PREVIEW_GRANT_PATH,
   VE_PREVIEW_GRANT_TYPE,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
+import { isPlainObject } from "../../shared/plainObject";
 
 export const GRANT_RENEWAL_MARGIN_MS = 2 * 60 * 1000;
 

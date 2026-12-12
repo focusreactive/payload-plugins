@@ -1,4 +1,4 @@
-import type { Point } from "../overlay/targetGeometry.js";
+import type { Point } from "../overlay/targetGeometry";
 
 const cornersOf = ({ bottom, left, right, top }: DOMRect): Point[] => [
   { x: left, y: top },

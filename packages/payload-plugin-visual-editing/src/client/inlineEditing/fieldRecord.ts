@@ -1,8 +1,8 @@
-import { type SaveRefusal, CHANGED_ELSEWHERE, isRichTextEdit } from "../../shared/fieldEdit.js";
-import type { VeEdit, VeEditedField, VeEditorState } from "../../shared/protocol.js";
+import { type SaveRefusal, CHANGED_ELSEWHERE, isRichTextEdit } from "../../shared/fieldEdit";
+import type { VeEdit, VeEditedField, VeEditorState } from "../../shared/protocol";
 
-import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
-import { isSameValue } from "../../shared/sameValue.js";
+import { readPostedEditorState } from "../../shared/richText/postedEditorState";
+import { isSameValue } from "../../shared/sameValue";
 
 export type EditStatus = "failed" | "in-form" | "saved" | "saving" | "unsaved";
 

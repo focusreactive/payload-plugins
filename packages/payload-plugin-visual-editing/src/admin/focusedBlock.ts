@@ -1,6 +1,6 @@
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "../shared/fieldKey.js";
-import { rowKeyOfFormPath } from "../shared/blockKey.js";
-import { FIELD_ID_PREFIX, FIELD_ID_SEPARATOR } from "./fieldDomId.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "../shared/fieldKey";
+import { rowKeyOfFormPath } from "../shared/blockKey";
+import { FIELD_ID_PREFIX, FIELD_ID_SEPARATOR } from "./fieldDomId";
 
 type FormRows = Parameters<typeof rowKeyOfFormPath>[1];
 

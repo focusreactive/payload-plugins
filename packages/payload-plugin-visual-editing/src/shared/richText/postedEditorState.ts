@@ -1,7 +1,7 @@
-import type { VeEditorState } from "../protocol.js";
+import type { VeEditorState } from "../protocol";
 
-import { isEditorStateTree } from "./editorStateTree.js";
-import { withRelatedDocumentsAsIds } from "./relatedIds.js";
+import { isEditorStateTree } from "./editorStateTree";
+import { withRelatedDocumentsAsIds } from "./relatedIds";
 
 export const MAX_POSTED_EDITOR_STATE_LENGTH = 1_000_000;
 

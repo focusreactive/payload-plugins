@@ -1,5 +1,5 @@
-import { FIELD_PATH_SEPARATOR, isRowIndex, joinFieldPath } from "../shared/fieldKey.js";
-import { fieldDomIdOf, rowContainerIdOf } from "./fieldDomId.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex, joinFieldPath } from "../shared/fieldKey";
+import { fieldDomIdOf, rowContainerIdOf } from "./fieldDomId";
 
 export type ResolverField = {
   type: string;

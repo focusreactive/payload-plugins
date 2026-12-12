@@ -1,5 +1,5 @@
-import { type PlainObject, isPlainObject } from "../plainObject.js";
-import type { VeEditorState } from "../protocol.js";
+import { type PlainObject, isPlainObject } from "../plainObject";
+import type { VeEditorState } from "../protocol";
 import {
   type FixedNode,
   AUTO_LINK_NODE_TYPE,
@@ -18,8 +18,8 @@ import {
   TAB_NODE_TYPE,
   TEXT_NODE_TYPE,
   withFixedNodes,
-} from "./editableNodes.js";
-import { type EditorNode, rootOf } from "./editorNodes.js";
+} from "./editableNodes";
+import { type EditorNode, rootOf } from "./editorNodes";
 import {
   type VeRichTextFormats,
   allowedFormatsOf,
@@ -27,13 +27,13 @@ import {
   CHECK_LIST,
   EVERY_TEXT_FORMAT,
   NUMBERED_LIST,
-} from "./formats.js";
+} from "./formats";
 
-import { isSameValue } from "../sameValue.js";
-import { withoutBlockFields } from "./blockNodes.js";
-import { isAllowedLinkUrl } from "./linkUrls.js";
-import { BLOCK_NODE_TYPES } from "./nodeTypes.js";
-import { TARGET_FIELDS_OF_A_LINK } from "./savedNodeFields.js";
+import { isSameValue } from "../sameValue";
+import { withoutBlockFields } from "./blockNodes";
+import { isAllowedLinkUrl } from "./linkUrls";
+import { BLOCK_NODE_TYPES } from "./nodeTypes";
+import { TARGET_FIELDS_OF_A_LINK } from "./savedNodeFields";
 
 export type EditedStateSources = {
   shown: unknown;

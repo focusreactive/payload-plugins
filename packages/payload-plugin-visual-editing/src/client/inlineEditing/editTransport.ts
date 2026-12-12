@@ -1,4 +1,4 @@
-import { type SaveRefusal, CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
+import { type SaveRefusal, CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit";
 import {
   type VeDocument,
   type VeDocumentWrittenMessage,
@@ -18,14 +18,14 @@ import {
   VE_PICK_MEDIA_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
-} from "../../shared/protocol.js";
-import { type EndpointCaller, answerOfReply } from "../../shared/endpointCaller.js";
+} from "../../shared/protocol";
+import { type EndpointCaller, answerOfReply } from "../../shared/endpointCaller";
 import {
   type AdminEditChannel,
   type DocumentNews,
   MEDIA_PICK_TIME_LIMIT_MS,
-} from "./adminEditChannel.js";
-import type { AdminOfThePage, EditRoutes } from "./editRoutes.js";
+} from "./adminEditChannel";
+import type { AdminOfThePage, EditRoutes } from "./editRoutes";
 import {
   type EditStatus,
   type EditValue,
@@ -54,13 +54,13 @@ import {
   takeAnswer,
   takeFailure,
   takeTurn,
-} from "./fieldRecord.js";
+} from "./fieldRecord";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { isSameValue } from "../../shared/sameValue.js";
-import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { isSameValue } from "../../shared/sameValue";
+import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument";
 
-export type { EditStatus, EditValue } from "./fieldRecord.js";
+export type { EditStatus, EditValue } from "./fieldRecord";
 
 export type EditTransportCtx = { payloadApi: string; onEdited?: () => void };
 

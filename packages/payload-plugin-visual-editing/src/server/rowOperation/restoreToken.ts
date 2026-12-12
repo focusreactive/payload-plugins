@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
-import type { RestoredRow, StoredRow } from "../../shared/rowWrite.js";
+import type { RestoredRow, StoredRow } from "../../shared/rowWrite";
 
-import { isPlainObject } from "../../shared/plainObject.js";
+import { isPlainObject } from "../../shared/plainObject";
 
 export type RemovedRowOfAField = RestoredRow & {
   expiresAt: number;
