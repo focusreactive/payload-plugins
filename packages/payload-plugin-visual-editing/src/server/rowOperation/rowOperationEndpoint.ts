@@ -1,4 +1,4 @@
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 import {
   type VeEditedField,
   type VeRowOperation,
@@ -6,14 +6,14 @@ import {
   type VeRowOptions,
   type VeRowsField,
   VE_ROW_OPERATION_PATH,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 import {
   type RowWrite,
   type RowWriteResult,
   type StoredRow,
   applyRowOperation,
   rowWriteOf,
-} from "../../shared/rowWrite.js";
+} from "../../shared/rowWrite";
 import {
   type DraftField,
   type SignedInRequest,
@@ -21,37 +21,32 @@ import {
   draftFieldEndpoint,
   FIELD_CHANGED_SINCE_SHOWN,
   FIELD_NOT_EDITABLE,
-} from "../fieldEdit/draftField.js";
-import type { BlockTemplates } from "../rowTemplates/blockTemplates.js";
-import type { Timings } from "../serverTiming.js";
-import type { DraftRead } from "../storedDocument.js";
+} from "../fieldEdit/draftField";
+import type { BlockTemplates } from "../rowTemplates/blockTemplates";
+import type { Timings } from "../serverTiming";
+import type { DraftRead } from "../storedDocument";
 import {
   type RemovedRowOfAField,
   openRemovedRow,
   RESTORE_TOKEN_TTL_MS,
   sealRemovedRow,
-} from "./restoreToken.js";
-import { type StoredRows, storedRowsAt, topLevelValueWith } from "./storedRows.js";
+} from "./restoreToken";
+import { type StoredRows, storedRowsAt, topLevelValueWith } from "./storedRows";
 
-import { holdsALocalizedField } from "../../shared/localizedFields.js";
-import { newRowId } from "../../shared/rowId.js";
+import { holdsALocalizedField } from "../../shared/localizedFields";
+import { newRowId } from "../../shared/rowId";
 import {
   readRowOperation,
   readRowsField,
   ROWS_CHANGED,
   ROWS_NOT_EDITABLE,
   rowsFieldAddressOf,
-} from "../../shared/rowOperation.js";
-import {
-  declaredBlocksOf,
-  listOf,
-  namedFieldIn,
-  slugOfBlock,
-} from "../../shared/rowsFieldSchema.js";
-import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint.js";
-import { withExplicitValues } from "./explicitRowValues.js";
-import { optionsOf } from "./rowOptions.js";
-import { rowsOfTheUser } from "./rowsOfTheUser.js";
+} from "../../shared/rowOperation";
+import { declaredBlocksOf, listOf, namedFieldIn, slugOfBlock } from "../../shared/rowsFieldSchema";
+import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint";
+import { withExplicitValues } from "./explicitRowValues";
+import { optionsOf } from "./rowOptions";
+import { rowsOfTheUser } from "./rowsOfTheUser";
 
 export type RowEndpointOptions = {
   blockTemplates: BlockTemplates | undefined;

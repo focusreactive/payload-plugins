@@ -1,4 +1,4 @@
-import { type BadgeSide, placeBadge } from "../overlay/editBadge.js";
+import { type BadgeSide, placeBadge } from "../overlay/editBadge";
 
 export type Box = Pick<DOMRect, "top" | "right" | "bottom" | "left">;
 

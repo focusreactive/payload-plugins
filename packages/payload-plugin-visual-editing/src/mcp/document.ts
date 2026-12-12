@@ -2,8 +2,8 @@ import { GuardError } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 import { z } from "zod";
 
-import type { SignedInRequest } from "../server/fieldEdit/draftField.js";
-import type { VeDocument } from "../shared/protocol.js";
+import type { SignedInRequest } from "../server/fieldEdit/draftField";
+import type { VeDocument } from "../shared/protocol";
 
 export const MAX_SLUG = 100;
 export const MAX_ID = 64;

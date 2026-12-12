@@ -1,4 +1,4 @@
-import { PACKAGE_NAME } from "../../shared/packageName.js";
+import { PACKAGE_NAME } from "../../shared/packageName";
 
 const ID_RADIX = 36;
 const FRACTION_PREFIX = "0.";

@@ -3,10 +3,10 @@ import {
   OPAQUE_ORIGIN,
   VE_FRAME_HELLO_TYPE,
   VE_FRAME_SETTINGS_TYPE,
-} from "../shared/protocol.js";
+} from "../shared/protocol";
 
-import { frameVisualEditingOf } from "../shared/frameVisualEditing.js";
-import { adminOriginOf, hearTheAdmin, isFramedByAdmin } from "./adminWindow.js";
+import { frameVisualEditingOf } from "../shared/frameVisualEditing";
+import { adminOriginOf, hearTheAdmin, isFramedByAdmin } from "./adminWindow";
 
 export const hearNothing = (): void => undefined;
 

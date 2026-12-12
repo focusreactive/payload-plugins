@@ -1,6 +1,6 @@
 import type { ClientField, Field } from "payload";
 
-import { type PlainObject, isPlainObject } from "../plainObject.js";
+import { type PlainObject, isPlainObject } from "../plainObject";
 
 export type SchemaField = ClientField | Field;
 

@@ -1,7 +1,7 @@
-import { type SaveRefusal, CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
-import type { EditStatus } from "./editTransport.js";
+import { type SaveRefusal, CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit";
+import type { EditStatus } from "./editTransport";
 
-import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants";
 
 export type SavedDocument = { name: string; href: string; open(event: MouseEvent): void };
 

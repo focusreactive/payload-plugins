@@ -1,8 +1,8 @@
-import { type BuildAdminEditUrl, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import { type VisualEditingMode, STORAGE_KEY } from "./visualEditingMode.js";
+import { type BuildAdminEditUrl, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import { type VisualEditingMode, STORAGE_KEY } from "./visualEditingMode";
 
-import { findAdminWindow } from "./adminWindow.js";
-import { hearFrameSettings, isTurnedOffByItsFrame } from "./frameSettings.js";
+import { findAdminWindow } from "./adminWindow";
+import { hearFrameSettings, isTurnedOffByItsFrame } from "./frameSettings";
 
 export type SessionOptions = {
   available?: boolean;

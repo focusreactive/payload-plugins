@@ -1,4 +1,4 @@
-import type { KeepsShape } from "../liveFields.js";
+import type { KeepsShape } from "../liveFields";
 
 export type SavedRichTextShapes = {
   keeps: KeepsShape;

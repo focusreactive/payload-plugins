@@ -1,4 +1,4 @@
-import { PLUGIN_NAME } from "../server/guarded.js";
+import { PLUGIN_NAME } from "../server/guarded";
 
 const tool = (name: string) => `${PLUGIN_NAME}_${name}`;
 

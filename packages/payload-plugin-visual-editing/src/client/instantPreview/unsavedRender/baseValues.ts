@@ -3,15 +3,15 @@ import {
   type VeFieldPatchMessage,
   VE_DOCUMENT_SAVED_TYPE,
   VE_FIELD_PATCH_TYPE,
-} from "../../../shared/protocol.js";
-import type { ValueSource } from "./valueSource.js";
+} from "../../../shared/protocol";
+import type { ValueSource } from "./valueSource";
 
-import { isPlainObject } from "../../../shared/plainObject.js";
-import { rootOf } from "../../../shared/richText/editorNodes.js";
-import { fieldKeyOfRichTextNode } from "../../../shared/richText/nodeKey.js";
-import { hasReferences } from "../../../shared/richText/references.js";
-import { fieldAddressOf, isVeDocument, keyedFieldAddressOf } from "../../../shared/veDocument.js";
-import { hearTheAdmin } from "../../adminWindow.js";
+import { isPlainObject } from "../../../shared/plainObject";
+import { rootOf } from "../../../shared/richText/editorNodes";
+import { fieldKeyOfRichTextNode } from "../../../shared/richText/nodeKey";
+import { hasReferences } from "../../../shared/richText/references";
+import { fieldAddressOf, isVeDocument, keyedFieldAddressOf } from "../../../shared/veDocument";
+import { hearTheAdmin } from "../../adminWindow";
 
 export type Base = { base: unknown };
 

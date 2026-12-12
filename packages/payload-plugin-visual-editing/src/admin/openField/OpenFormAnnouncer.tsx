@@ -1,6 +1,6 @@
 "use client";
 
-import { useOpenFormAnnouncement } from "./useOpenFormAnnouncement.js";
+import { useOpenFormAnnouncement } from "./useOpenFormAnnouncement";
 
 export function OpenFormAnnouncer() {
   useOpenFormAnnouncement();

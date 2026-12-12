@@ -1,4 +1,4 @@
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 import {
   type VeAdminCapability,
   type VeDocument,
@@ -8,10 +8,10 @@ import {
   VE_ADMIN_UNLOADED_TYPE,
   VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
-import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { adminOriginOf, findAdminWindow, hearTheAdmin, isFramedByAdmin } from "../adminWindow.js";
+import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument";
+import { adminOriginOf, findAdminWindow, hearTheAdmin, isFramedByAdmin } from "../adminWindow";
 
 export type AdminFormRoute = "form" | "endpoint" | "admin" | "unknown";
 

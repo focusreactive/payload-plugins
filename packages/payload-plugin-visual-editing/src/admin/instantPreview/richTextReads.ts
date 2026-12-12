@@ -1,13 +1,13 @@
-import type { VeDocument } from "../../shared/protocol.js";
-import type { FormField } from "./formFields.js";
+import type { VeDocument } from "../../shared/protocol";
+import type { FormField } from "./formFields";
 
-import { isRichTextNodeKey, richTextNodeKeyOf } from "../../shared/richText/nodeKey.js";
-import { shapeOf } from "../../shared/richText/shapeOf.js";
-import { textLeavesOf } from "../../shared/richText/textLeaves.js";
-import { rootOf } from "../../shared/richText/editorNodes.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { fieldAddressOf } from "../../shared/veDocument.js";
-import { valueAtSteps } from "../../shared/fieldKey.js";
+import { isRichTextNodeKey, richTextNodeKeyOf } from "../../shared/richText/nodeKey";
+import { shapeOf } from "../../shared/richText/shapeOf";
+import { textLeavesOf } from "../../shared/richText/textLeaves";
+import { rootOf } from "../../shared/richText/editorNodes";
+import { isPlainObject } from "../../shared/plainObject";
+import { fieldAddressOf } from "../../shared/veDocument";
+import { valueAtSteps } from "../../shared/fieldKey";
 
 type RichTextField = { current: unknown; document: VeDocument; fieldKey: string; saved: unknown };
 

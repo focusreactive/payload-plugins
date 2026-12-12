@@ -1,6 +1,6 @@
-import { hasMarker, withoutMarker } from "../../shared/stegaText.js";
-import { withoutNestedRoots } from "./mutationPipeline.js";
-import { isVisibleText, markedAttributesIn, visibleTextNodesIn } from "./pageNodes.js";
+import { hasMarker, withoutMarker } from "../../shared/stegaText";
+import { withoutNestedRoots } from "./mutationPipeline";
+import { isVisibleText, markedAttributesIn, visibleTextNodesIn } from "./pageNodes";
 
 export interface MarkerCleaner {
   dispose(): void;

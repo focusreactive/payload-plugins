@@ -1,5 +1,5 @@
-import { type Point, type TargetGeometry, holds } from "./targetGeometry.js";
-import type { IsShown } from "./targetSelector.js";
+import { type Point, type TargetGeometry, holds } from "./targetGeometry";
+import type { IsShown } from "./targetSelector";
 
 type Measured = {
   geometry: TargetGeometry;

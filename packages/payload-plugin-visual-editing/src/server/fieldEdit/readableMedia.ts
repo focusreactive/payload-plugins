@@ -1,8 +1,8 @@
 import type { CollectionSlug } from "payload";
 
-import type { SignedInRequest } from "./draftField.js";
+import type { SignedInRequest } from "./draftField";
 
-import { callerOf, idOfCollection } from "../storedDocument.js";
+import { callerOf, idOfCollection } from "../storedDocument";
 
 export const readableMediaIdOf = async (
   { payload, user }: SignedInRequest,

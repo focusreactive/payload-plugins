@@ -1,11 +1,11 @@
 import type { FormState, SanitizedDocumentPermissions } from "payload";
 
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import { type FieldHolder, type IsOfKind, textWrittenInto } from "../../shared/fieldWrite.js";
-import type { VeFieldEdit, VeLiveDocument } from "../../shared/protocol.js";
-import { type FormField, readFormFields } from "../instantPreview/formFields.js";
+import type { EditableSchema } from "../../shared/editableSchema/editableSchema";
+import { type FieldHolder, type IsOfKind, textWrittenInto } from "../../shared/fieldWrite";
+import type { VeFieldEdit, VeLiveDocument } from "../../shared/protocol";
+import { type FormField, readFormFields } from "../instantPreview/formFields";
 
-import { mayUpdateFieldAt } from "./fieldPermissions.js";
+import { mayUpdateFieldAt } from "./fieldPermissions";
 
 export type FormEdit = { path: string; value: unknown };
 

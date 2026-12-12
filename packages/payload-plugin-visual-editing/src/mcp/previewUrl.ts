@@ -1,8 +1,8 @@
 import type { Locale, Payload, PayloadRequest, TypedUser } from "payload";
 
-import { defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import type { VeDocument } from "../shared/protocol.js";
-import type { StoredDocument } from "../server/storedDocument.js";
+import { defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import type { VeDocument } from "../shared/protocol";
+import type { StoredDocument } from "../server/storedDocument";
 
 type LivePreviewUrl = NonNullable<
   NonNullable<NonNullable<Payload["config"]["admin"]>["livePreview"]>["url"]

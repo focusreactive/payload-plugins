@@ -1,25 +1,25 @@
 import { type ReactNode, startTransition, useContext, useRef, useState } from "react";
 
-import type { LiveRichTextRequest } from "../../shared/protocol.js";
-import type { LiveRichTextIdentity } from "../instantPreview/liveRichTextOf.js";
+import type { LiveRichTextRequest } from "../../shared/protocol";
+import type { LiveRichTextIdentity } from "../instantPreview/liveRichTextOf";
 import {
   type LiveRichText,
   shownWithoutLiveRichText,
-} from "../instantPreview/unsavedRender/liveRichText.js";
+} from "../instantPreview/unsavedRender/liveRichText";
 import type {
   RenderedOnThePage,
   RichTextRenders,
-} from "../instantPreview/unsavedRender/renderSources.js";
+} from "../instantPreview/unsavedRender/renderSources";
 import {
   type RenderOfShape,
   type UnsavedRenderState,
   NOTHING_TOLD,
-} from "../instantPreview/unsavedRender/unsavedRender.js";
+} from "../instantPreview/unsavedRender/unsavedRender";
 
-import { OverlayScopeContext } from "./overlayContext.js";
-import { startLiveRichText } from "../overlayScope.js";
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
-import { useRenderSources, useVisualEditing } from "./VisualEditingProvider.js";
+import { OverlayScopeContext } from "./overlayContext";
+import { startLiveRichText } from "../overlayScope";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
+import { useRenderSources, useVisualEditing } from "./VisualEditingProvider";
 
 export type LiveRichTextRender = (
   request: LiveRichTextRequest,

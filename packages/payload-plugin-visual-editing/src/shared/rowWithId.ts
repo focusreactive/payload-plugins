@@ -1,4 +1,4 @@
-import { type PlainObject, isPlainObject } from "./plainObject.js";
+import { type PlainObject, isPlainObject } from "./plainObject";
 
 export const rowWithId = (rows: unknown, rowId: string): PlainObject | undefined => {
   if (!Array.isArray(rows)) return undefined;

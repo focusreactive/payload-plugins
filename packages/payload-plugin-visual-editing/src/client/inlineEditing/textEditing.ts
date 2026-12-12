@@ -1,6 +1,6 @@
-import type { VeEditedField } from "../../shared/protocol.js";
-import { type TemplateEdges, edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
-import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
+import type { VeEditedField } from "../../shared/protocol";
+import { type TemplateEdges, edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue";
+import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker";
 import {
   type Point,
   caretOffsetIn,
@@ -8,13 +8,13 @@ import {
   placeCaret,
   placeCaretAtPoint,
   textNodesIn,
-} from "../caret.js";
-import type { FieldEdit } from "./editTransport.js";
+} from "../caret";
+import type { FieldEdit } from "./editTransport";
 
-import { keepGesturesInside } from "./gesturesInside.js";
-import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
-import { DEFAULT_ACCENT } from "../overlay/constants.js";
-import { showEditingFrame } from "./editingFrame.js";
+import { keepGesturesInside } from "./gesturesInside";
+import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit";
+import { DEFAULT_ACCENT } from "../overlay/constants";
+import { showEditingFrame } from "./editingFrame";
 
 export const DATA_VE_EDITING_ATTR = "data-ve-editing";
 

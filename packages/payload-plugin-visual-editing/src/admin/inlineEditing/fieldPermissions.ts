@@ -4,7 +4,7 @@ import type {
   SanitizedFieldsPermissions,
 } from "payload";
 
-import type { FieldStep } from "../../shared/fieldKey.js";
+import type { FieldStep } from "../../shared/fieldKey";
 
 type GrantedField = Exclude<SanitizedFieldPermissions, true>;
 

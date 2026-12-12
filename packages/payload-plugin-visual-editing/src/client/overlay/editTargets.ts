@@ -1,5 +1,5 @@
-import { type ActionOf, type OwnerOf, createEditBadge } from "./editBadge.js";
-import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
+import { type ActionOf, type OwnerOf, createEditBadge } from "./editBadge";
+import type { FieldMatch, FieldTracker } from "./fieldTracker";
 import {
   type TargetMark,
   CURSOR_STYLE,
@@ -7,8 +7,8 @@ import {
   DATA_VE_MARK_ATTR,
   DATA_VE_MODE_ATTR,
   LABEL_CLASS,
-} from "./constants.js";
-import { type Marker, groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
+} from "./constants";
+import { type Marker, groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor";
 import {
   type Measure,
   type Point,
@@ -21,20 +21,16 @@ import {
   liveMeasure,
   measureTargets,
   pointOf,
-} from "./targetGeometry.js";
-import {
-  type TargetConfig,
-  type TargetRegistryCtx,
-  createTargetRegistry,
-} from "./targetRegistry.js";
-import { type VeDocument, DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
+} from "./targetGeometry";
+import { type TargetConfig, type TargetRegistryCtx, createTargetRegistry } from "./targetRegistry";
+import { type VeDocument, DATA_VE_PATH_ATTR } from "../../shared/protocol";
 
-import { hasMarker } from "../../shared/stegaText.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { createFrameLayer } from "./frameLayer.js";
-import { createHoverController } from "./hoverController.js";
-import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector.js";
-import { createTargetsAtPoint } from "./targetsAtPoint.js";
+import { hasMarker } from "../../shared/stegaText";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { createFrameLayer } from "./frameLayer";
+import { createHoverController } from "./hoverController";
+import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector";
+import { createTargetsAtPoint } from "./targetsAtPoint";
 
 export const CLICK_LEFT_TO_THE_PAGE = "page";
 

@@ -3,7 +3,7 @@ import {
   DATA_VISUAL_EDITING_ADMIN_ATTR,
   DATA_VISUAL_EDITING_ATTR,
   LIVE_PREVIEW_FRAME_ID,
-} from "./protocol.js";
+} from "./protocol";
 
 const isFrameVisualEditing = (value: string | null): value is FrameVisualEditing =>
   value === "on" || value === "off";

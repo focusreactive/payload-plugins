@@ -3,17 +3,17 @@ import {
   isRichTextAt,
   textFieldTypeAt,
   uploadCollectionAt,
-} from "./editableSchema/editableSchema.js";
-import type { FieldStep } from "./fieldKey.js";
-import type { VeEditedField, VeEditorState } from "./protocol.js";
-import type { FixedNode } from "./richText/editableNodes.js";
-import type { VeRichTextFormats } from "./richText/formats.js";
+} from "./editableSchema/editableSchema";
+import type { FieldStep } from "./fieldKey";
+import type { VeEditedField, VeEditorState } from "./protocol";
+import type { FixedNode } from "./richText/editableNodes";
+import type { VeRichTextFormats } from "./richText/formats";
 
-import { editedTextOf } from "./fieldEdit.js";
-import { editedStateOf } from "./richText/editedState.js";
-import { rootOf } from "./richText/editorNodes.js";
-import { isEditorStateTree } from "./richText/editorStateTree.js";
-import { idOf } from "./veDocument.js";
+import { editedTextOf } from "./fieldEdit";
+import { editedStateOf } from "./richText/editedState";
+import { rootOf } from "./richText/editorNodes";
+import { isEditorStateTree } from "./richText/editorStateTree";
+import { idOf } from "./veDocument";
 
 export type HeldField = { steps: readonly FieldStep[]; value: unknown };
 

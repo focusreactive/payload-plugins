@@ -1,8 +1,8 @@
 import { useDocumentInfo, useForm } from "@payloadcms/ui";
 import { useContext, useEffect } from "react";
 
-import { openDocumentOf } from "./openDocument.js";
-import { OpenFormsContext } from "./openForms.js";
+import { openDocumentOf } from "./openDocument";
+import { OpenFormsContext } from "./openForms";
 
 export function useOpenFormAnnouncement(): void {
   const { getFields } = useForm();

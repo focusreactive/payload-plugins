@@ -1,4 +1,4 @@
-import type { VePickedMedia, VeShownMedia } from "../../shared/protocol.js";
+import type { VePickedMedia, VeShownMedia } from "../../shared/protocol";
 
 export type ImageSize = { width: number };
 

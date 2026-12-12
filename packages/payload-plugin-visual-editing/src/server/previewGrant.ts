@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { isPlainObject } from "../shared/plainObject.js";
+import { isPlainObject } from "../shared/plainObject";
 
 export const PREVIEW_GRANT_TTL_MS = 10 * 60 * 1000;
 

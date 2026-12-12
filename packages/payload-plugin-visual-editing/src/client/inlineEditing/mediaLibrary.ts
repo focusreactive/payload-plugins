@@ -1,14 +1,14 @@
-import type { MediaApi } from "../../shared/mediaApi.js";
+import type { MediaApi } from "../../shared/mediaApi";
 import type {
   VeEditedField,
   VeMediaOption,
   VeMediaOptions,
   VeMediaOptionsRequest,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
-import { NOT_EDITABLE, readSaveRefusal } from "../../shared/fieldEdit.js";
-import { mediaOptionOf, readMediaOptions } from "../../shared/mediaOption.js";
-import { isPlainObject } from "../../shared/plainObject.js";
+import { NOT_EDITABLE, readSaveRefusal } from "../../shared/fieldEdit";
+import { mediaOptionOf, readMediaOptions } from "../../shared/mediaOption";
+import { isPlainObject } from "../../shared/plainObject";
 
 export type UploadAnswer = { media: VeMediaOption } | { error: string };
 

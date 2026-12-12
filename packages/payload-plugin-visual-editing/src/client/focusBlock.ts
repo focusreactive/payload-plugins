@@ -1,16 +1,16 @@
-import type { PlainObject } from "../shared/plainObject.js";
-import type { VisualEditingMode } from "./visualEditingMode.js";
+import type { PlainObject } from "../shared/plainObject";
+import type { VisualEditingMode } from "./visualEditingMode";
 
-import { blockKeysToTry, keyIsInside } from "../shared/blockKey.js";
-import { readEditedField } from "../shared/fieldEdit.js";
+import { blockKeysToTry, keyIsInside } from "../shared/blockKey";
+import { readEditedField } from "../shared/fieldEdit";
 import {
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,
   DATA_VE_KEY_ATTR,
   DATA_VE_KIND_ATTR,
   VE_FOCUS_BLOCK_TYPE,
-} from "../shared/protocol.js";
-import { hearTheAdmin } from "./adminWindow.js";
+} from "../shared/protocol";
+import { hearTheAdmin } from "./adminWindow";
 import {
   activeBorderOf,
   DATA_VE_LAYER_ATTR,
@@ -18,10 +18,10 @@ import {
   FRAME_ACTIVE_WIDTH,
   FRAME_RADIUS,
   type TargetMark,
-} from "./overlay/constants.js";
-import { placeFrame } from "./overlay/frameLayer.js";
-import { measureTargets } from "./overlay/targetGeometry.js";
-import { type Bars, isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility.js";
+} from "./overlay/constants";
+import { placeFrame } from "./overlay/frameLayer";
+import { measureTargets } from "./overlay/targetGeometry";
+import { type Bars, isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility";
 
 const MARGIN_PX = 16;
 const FRAME_SHOWN_MS = 1200;

@@ -1,18 +1,14 @@
-import type { PlainObject } from "../../shared/plainObject.js";
-import { type VeRowOptions, type VeRowsField, VE_ROW_OPTIONS_PATH } from "../../shared/protocol.js";
-import {
-  type SignedInRequest,
-  BODY_UNREADABLE,
-  signedInEndpoint,
-} from "../fieldEdit/draftField.js";
-import { type DraftRead, storedDocumentOf } from "../storedDocument.js";
-import { type RowEndpointOptions, referencedBlocksOf } from "./rowOperationEndpoint.js";
-import { type StoredRows, storedRowsAt } from "./storedRows.js";
+import type { PlainObject } from "../../shared/plainObject";
+import { type VeRowOptions, type VeRowsField, VE_ROW_OPTIONS_PATH } from "../../shared/protocol";
+import { type SignedInRequest, BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField";
+import { type DraftRead, storedDocumentOf } from "../storedDocument";
+import { type RowEndpointOptions, referencedBlocksOf } from "./rowOperationEndpoint";
+import { type StoredRows, storedRowsAt } from "./storedRows";
 
-import { readRowsField } from "../../shared/rowOperation.js";
-import { projectLocaleOf } from "../localeCodesKeyingValues.js";
-import { optionsOf } from "./rowOptions.js";
-import { rowsOfTheUser } from "./rowsOfTheUser.js";
+import { readRowsField } from "../../shared/rowOperation";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
+import { optionsOf } from "./rowOptions";
+import { rowsOfTheUser } from "./rowsOfTheUser";
 
 type OptionsAnswer = { options: VeRowOptions | null };
 

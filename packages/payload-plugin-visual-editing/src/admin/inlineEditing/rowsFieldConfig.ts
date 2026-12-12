@@ -1,18 +1,18 @@
 import type { FormState } from "payload";
 
-import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeRowsKind } from "../../shared/protocol.js";
+import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeRowsKind } from "../../shared/protocol";
 
-import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
-import { holdsALocalizedField } from "../../shared/localizedFields.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey";
+import { holdsALocalizedField } from "../../shared/localizedFields";
 import {
   declaredBlocksOf,
   holdsNamedFields,
   holdsRows,
   listOf,
-} from "../../shared/rowsFieldSchema.js";
-import { namedFieldAt } from "./fieldInTheSchema.js";
+} from "../../shared/rowsFieldSchema";
+import { namedFieldAt } from "./fieldInTheSchema";
 
 export type RowsFieldConfig = {
   kind: VeRowsKind;

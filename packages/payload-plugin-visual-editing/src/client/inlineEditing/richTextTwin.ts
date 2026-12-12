@@ -1,9 +1,9 @@
-import type { VeEditorState } from "../../shared/protocol.js";
+import type { VeEditorState } from "../../shared/protocol";
 
-import { isEditableNode } from "../../shared/richText/editableNodes.js";
-import { childrenOf, rootOf } from "../../shared/richText/editorNodes.js";
-import { ACCENT_VAR, DEFAULT_ACCENT } from "../overlay/constants.js";
-import { DATA_VE_EDITING_ATTR } from "./textEditing.js";
+import { isEditableNode } from "../../shared/richText/editableNodes";
+import { childrenOf, rootOf } from "../../shared/richText/editorNodes";
+import { ACCENT_VAR, DEFAULT_ACCENT } from "../overlay/constants";
+import { DATA_VE_EDITING_ATTR } from "./textEditing";
 
 export const DATA_VE_EDITED_ATTR = "data-ve-edited";
 

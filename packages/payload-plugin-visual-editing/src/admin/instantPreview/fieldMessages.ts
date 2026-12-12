@@ -6,11 +6,11 @@ import {
   type VeLiveDocument,
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
-} from "../../shared/protocol.js";
-import type { FormField } from "./formFields.js";
-import type { RichTextNodeText } from "./richTextReads.js";
+} from "../../shared/protocol";
+import type { FormField } from "./formFields";
+import type { RichTextNodeText } from "./richTextReads";
 
-import { valueAtSteps } from "../../shared/fieldKey.js";
+import { valueAtSteps } from "../../shared/fieldKey";
 
 export const REMEMBERED_TYPED_TEXTS = 128;
 

@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 
-import { type FollowingSession, startSessionToggle } from "../sessionOverlay.js";
+import { type FollowingSession, startSessionToggle } from "../sessionOverlay";
 
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
-import { useVisualEditing } from "./VisualEditingProvider.js";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
+import { useVisualEditing } from "./VisualEditingProvider";
 
 export function VisualEditingToggle(): null {
   const session = useVisualEditing();

@@ -1,11 +1,11 @@
 import type { PayloadRequest } from "payload";
 
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeBlockOption, VeRowOptions } from "../../shared/protocol.js";
-import type { StoredRows } from "./storedRows.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeBlockOption, VeRowOptions } from "../../shared/protocol";
+import type { StoredRows } from "./storedRows";
 
-import { slugOfBlock } from "../../shared/rowsFieldSchema.js";
-import { urlOnTheServer } from "../rowTemplates/blockTemplates.js";
+import { slugOfBlock } from "../../shared/rowsFieldSchema";
+import { urlOnTheServer } from "../rowTemplates/blockTemplates";
 
 const DEFAULT_LANGUAGE = "en";
 

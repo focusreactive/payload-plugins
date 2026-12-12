@@ -1,8 +1,8 @@
-import type { VeEditedField } from "../../shared/protocol.js";
-import { type OpenForm, fieldsOfForm } from "./formEdit.js";
+import type { VeEditedField } from "../../shared/protocol";
+import { type OpenForm, fieldsOfForm } from "./formEdit";
 
-import { uploadOf } from "../../shared/fieldWrite.js";
-import { mediaDocumentAddressOf } from "../../shared/mediaApi.js";
+import { uploadOf } from "../../shared/fieldWrite";
+import { mediaDocumentAddressOf } from "../../shared/mediaApi";
 
 export type MediaPick = { collection: string; field: VeEditedField; path: string };
 

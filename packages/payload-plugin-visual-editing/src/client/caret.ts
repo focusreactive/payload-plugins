@@ -1,6 +1,6 @@
-import type { Point } from "./overlay/targetGeometry.js";
+import type { Point } from "./overlay/targetGeometry";
 
-import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
+import { DATA_VE_LAYER_ATTR } from "./overlay/constants";
 
 export type { Point };
 

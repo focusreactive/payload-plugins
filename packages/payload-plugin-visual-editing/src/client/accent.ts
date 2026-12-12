@@ -3,7 +3,7 @@ import {
   ACCENT_GLOBAL_VAR,
   ACCENT_TEXT_VAR,
   ACCENT_VAR,
-} from "./overlay/constants.js";
+} from "./overlay/constants";
 
 export type AccentOptions = {
   /**

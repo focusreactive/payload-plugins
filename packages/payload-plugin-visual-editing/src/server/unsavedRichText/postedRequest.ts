@@ -1,17 +1,17 @@
 import type { Payload } from "payload";
 
-import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
-import { type StoredDocument, storedDocumentOf } from "../storedDocument.js";
+import type { LiveRichTextField, VeEditorState } from "../../shared/protocol";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument";
 
-import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
-import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { projectLocaleOf } from "../localeCodesKeyingValues.js";
-import { mayPreview } from "../previewers.js";
-import { schemaCacheOf } from "../schemaCache.js";
-import { readJsonBody } from "./jsonBody.js";
-import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
+import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema";
+import { isPlainObject } from "../../shared/plainObject";
+import { isRichTextNodeKey } from "../../shared/richText/nodeKey";
+import { isVeDocument, veDocumentOf } from "../../shared/veDocument";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
+import { mayPreview } from "../previewers";
+import { schemaCacheOf } from "../schemaCache";
+import { readJsonBody } from "./jsonBody";
+import { readPostedEditorState } from "../../shared/richText/postedEditorState";
 
 const MAX_BYTES_PER_CHARACTER = 3;
 const MAX_REQUEST_ENVELOPE_BYTES = 4096;

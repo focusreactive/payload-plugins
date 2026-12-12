@@ -1,44 +1,35 @@
-import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type { BadgeAction, OwnerOf } from "../overlay/editBadge.js";
-import type { VeEditedField, VeDocument } from "../../shared/protocol.js";
-import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
-import { type ClickTaken, CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
-import { type EditStatus, createEditTransport } from "./editTransport.js";
-import { type OwnerOptions, createOwners } from "../documents/owners.js";
-import type { TargetMark } from "../overlay/constants.js";
-import type { TargetConfig } from "../overlay/targetRegistry.js";
-import {
-  type OpenForms,
-  type OtherDocuments,
-  createPageFields,
-  isPageField,
-} from "./pageFields.js";
-import type { RichTextEditorLoader } from "./richTextEditor.js";
+import type { SaveRefusal } from "../../shared/fieldEdit";
+import type { BadgeAction, OwnerOf } from "../overlay/editBadge";
+import type { VeEditedField, VeDocument } from "../../shared/protocol";
+import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker";
+import { type ClickTaken, CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets";
+import { type EditStatus, createEditTransport } from "./editTransport";
+import { type OwnerOptions, createOwners } from "../documents/owners";
+import type { TargetMark } from "../overlay/constants";
+import type { TargetConfig } from "../overlay/targetRegistry";
+import { type OpenForms, type OtherDocuments, createPageFields, isPageField } from "./pageFields";
+import type { RichTextEditorLoader } from "./richTextEditor";
 import {
   type KeptClear,
   type SavedDocument,
   type SaveStatus,
   createSaveStatus,
-} from "./saveStatus.js";
-import { type BuildAdminEditUrl, adminUrlIn } from "../../shared/buildAdminEditUrl.js";
-import type { BuildImageUrl } from "./shownImage.js";
-import {
-  type RowInTheAdmin,
-  type RowOperations,
-  createRowOperations,
-} from "../rows/rowOperations.js";
+} from "./saveStatus";
+import { type BuildAdminEditUrl, adminUrlIn } from "../../shared/buildAdminEditUrl";
+import type { BuildImageUrl } from "./shownImage";
+import { type RowInTheAdmin, type RowOperations, createRowOperations } from "../rows/rowOperations";
 
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { createDocuments } from "../documents/documents.js";
-import { createAdminEditChannel } from "./adminEditChannel.js";
-import { createAdminForms } from "./adminForms.js";
-import { createEditRoutes, endpointsOf } from "./editRoutes.js";
-import { createImageReplacement } from "./imageReplacement.js";
-import { createOpeningLoader } from "./openingLoader.js";
-import { createRichTextEditing } from "./richTextEditing.js";
-import { buildOverlayClickHandler } from "../overlayClickHandler.js";
-import { opensInTheAdmin } from "../visualEditingField.js";
-import { type InterruptedTextEdit, createTextEditing } from "./textEditing.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { createDocuments } from "../documents/documents";
+import { createAdminEditChannel } from "./adminEditChannel";
+import { createAdminForms } from "./adminForms";
+import { createEditRoutes, endpointsOf } from "./editRoutes";
+import { createImageReplacement } from "./imageReplacement";
+import { createOpeningLoader } from "./openingLoader";
+import { createRichTextEditing } from "./richTextEditing";
+import { buildOverlayClickHandler } from "../overlayClickHandler";
+import { opensInTheAdmin } from "../visualEditingField";
+import { type InterruptedTextEdit, createTextEditing } from "./textEditing";
 
 export type InlineEditingCtx = OwnerOptions & {
   adminOrigin: string;

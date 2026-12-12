@@ -1,15 +1,15 @@
-import { type VeRichTextValue, VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
+import { type VeRichTextValue, VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol";
 import {
   type DraftField,
   DOCUMENT_NOT_UPDATABLE,
   draftFieldEndpoint,
   FIELD_NOT_EDITABLE,
-} from "./draftField.js";
+} from "./draftField";
 
-import { readEditedField } from "../../shared/fieldEdit.js";
-import { allowedFormatsOf } from "../../shared/richText/formats.js";
-import { missingRowOf, shownRichTextOf } from "./editedField.js";
-import { formatsOfField } from "./richTextFormats.js";
+import { readEditedField } from "../../shared/fieldEdit";
+import { allowedFormatsOf } from "../../shared/richText/formats";
+import { missingRowOf, shownRichTextOf } from "./editedField";
+import { formatsOfField } from "./richTextFormats";
 
 const NOTHING_TO_EDIT: VeRichTextValue = { formats: null, value: null };
 

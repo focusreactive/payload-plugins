@@ -6,8 +6,8 @@ import {
   DATA_VE_KIND_ATTR,
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
-} from "../../shared/protocol.js";
-import { type VeIdentity, veIdentityOf } from "../../shared/shared.js";
+} from "../../shared/protocol";
+import { type VeIdentity, veIdentityOf } from "../../shared/shared";
 
 export type Marker = VeIdentity;
 

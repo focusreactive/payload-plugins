@@ -7,20 +7,20 @@ import {
   type VeEditedField,
   VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MEDIA_PICKED_TYPE,
-} from "../../shared/protocol.js";
-import { type MediaPick, fetchPickedMedia, mediaPickOf } from "./mediaPick.js";
-import { type OpenDocumentForm, useOpenDocumentForm } from "./useOpenDocumentForm.js";
+} from "../../shared/protocol";
+import { type MediaPick, fetchPickedMedia, mediaPickOf } from "./mediaPick";
+import { type OpenDocumentForm, useOpenDocumentForm } from "./useOpenDocumentForm";
 
-import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit";
 import {
   DEFAULT_IMAGE_DESCRIPTION_FIELD,
   descriptionFieldOf,
   pickedMediaOf,
-} from "../../shared/mediaOption.js";
-import { idOf } from "../../shared/veDocument.js";
-import { MediaLibraryReceiver } from "./MediaLibraryReceiver.js";
-import { chosenMediaOf, pickOfDocument } from "./pageMessages.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
+} from "../../shared/mediaOption";
+import { idOf } from "../../shared/veDocument";
+import { MediaLibraryReceiver } from "./MediaLibraryReceiver";
+import { chosenMediaOf, pickOfDocument } from "./pageMessages";
+import { useAdminApiUrl } from "../useAdminApiUrl";
 
 type AskedPick = MediaPick & { request: number };
 

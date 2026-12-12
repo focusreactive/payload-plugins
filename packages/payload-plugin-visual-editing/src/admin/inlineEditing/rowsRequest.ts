@@ -4,11 +4,11 @@ import {
   VE_ROW_OPTIONS_ANSWER_TYPE,
   type VeRowOperation,
   type VeRowsField,
-} from "../../shared/protocol.js";
-import type { RowsRequest } from "./pageMessages.js";
-import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+} from "../../shared/protocol";
+import type { RowsRequest } from "./pageMessages";
+import type { OpenDocumentForm } from "./useOpenDocumentForm";
 
-import { NO_ROW_ANSWER, refusedRows, ROWS_NOT_EDITABLE } from "../../shared/rowOperation.js";
+import { NO_ROW_ANSWER, refusedRows, ROWS_NOT_EDITABLE } from "../../shared/rowOperation";
 import type { FormState } from "payload";
 
 import {
@@ -17,10 +17,10 @@ import {
   operateOnRows,
   rowOptionsOf,
   turnOfARowOperation,
-} from "./rowOperation.js";
-import type { UnsavedRowOperation, UnsavedRowOperations } from "./unsavedRowOperations.js";
+} from "./rowOperation";
+import type { UnsavedRowOperation, UnsavedRowOperations } from "./unsavedRowOperations";
 
-import { hasFormRendered } from "./settlingRows.js";
+import { hasFormRendered } from "./settlingRows";
 
 const NO_FORM_STATE: FormState = {};
 

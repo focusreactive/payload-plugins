@@ -1,4 +1,4 @@
-import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
+import type { VeRichTextFormats } from "../../../shared/richText/formats";
 import {
   type BlockType,
   type ShownLink,
@@ -6,15 +6,15 @@ import {
   blockTypesOf,
   PARAGRAPH,
   textFormatsOf,
-} from "./formatting.js";
-import { type IconName, ICONS } from "./icons.js";
-import type { EditorSelection } from "./pageEditor.js";
+} from "./formatting";
+import { type IconName, ICONS } from "./icons";
+import type { EditorSelection } from "./pageEditor";
 
-import { isAllowedLinkUrl, linkUrlOf } from "../../../shared/richText/linkUrls.js";
-import { DATA_VE_LAYER_ATTR } from "../../overlay/constants.js";
-import { zoomOf } from "../../overlay/zoom.js";
-import { DATA_VE_TOGGLE_ATTR } from "../../toggle.js";
-import { TOOLBAR_STYLE } from "./toolbarStyle.js";
+import { isAllowedLinkUrl, linkUrlOf } from "../../../shared/richText/linkUrls";
+import { DATA_VE_LAYER_ATTR } from "../../overlay/constants";
+import { zoomOf } from "../../overlay/zoom";
+import { DATA_VE_TOGGLE_ATTR } from "../../toggle";
+import { TOOLBAR_STYLE } from "./toolbarStyle";
 
 export type ToolbarEvents = {
   onFormat(format: TextFormat): void;

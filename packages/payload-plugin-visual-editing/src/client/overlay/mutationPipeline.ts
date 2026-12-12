@@ -1,6 +1,6 @@
-import { VE_IDENTITY_ATTRS } from "../../shared/protocol.js";
-import { hasMarker } from "../../shared/stegaText.js";
-import { isOverlayLabel } from "./constants.js";
+import { VE_IDENTITY_ATTRS } from "../../shared/protocol";
+import { hasMarker } from "../../shared/stegaText";
+import { isOverlayLabel } from "./constants";
 
 export type MutationPipelineCallbacks = {
   onRoots(roots: Element[]): void;

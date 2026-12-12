@@ -4,10 +4,10 @@ import {
   OPAQUE_ORIGIN,
   VE_FRAME_HELLO_TYPE,
   VE_FRAME_SETTINGS_TYPE,
-} from "../shared/protocol.js";
+} from "../shared/protocol";
 
-import { frameVisualEditingOf } from "../shared/frameVisualEditing.js";
-import { isPlainObject } from "../shared/plainObject.js";
+import { frameVisualEditingOf } from "../shared/frameVisualEditing";
+import { isPlainObject } from "../shared/plainObject";
 
 const ANY_ORIGIN = "*";
 

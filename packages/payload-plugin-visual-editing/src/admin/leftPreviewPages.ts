@@ -8,14 +8,14 @@ import {
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
-} from "../shared/protocol.js";
-import type { PreviewPage } from "./previewPages.js";
+} from "../shared/protocol";
+import type { PreviewPage } from "./previewPages";
 
-import { isMessageFrom } from "../shared/messageSource.js";
-import { isPlainObject } from "../shared/plainObject.js";
-import { isVeDocument, veDocumentOf } from "../shared/veDocument.js";
-import { answerEndpointRequest } from "./inlineEditing/endpointProxy.js";
-import { endpointRequestOf } from "./inlineEditing/pageMessages.js";
+import { isMessageFrom } from "../shared/messageSource";
+import { isPlainObject } from "../shared/plainObject";
+import { isVeDocument, veDocumentOf } from "../shared/veDocument";
+import { answerEndpointRequest } from "./inlineEditing/endpointProxy";
+import { endpointRequestOf } from "./inlineEditing/pageMessages";
 
 export const ROW_CAPABILITIES: readonly VeAdminCapability[] = [
   "rows",

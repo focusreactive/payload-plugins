@@ -1,8 +1,8 @@
-export { VisualEditingBridgeProvider } from "./VisualEditingBridgeProvider.js";
-export { InstantPreviewBroadcaster } from "./InstantPreviewBroadcaster.js";
-export { OpenFormAnnouncer } from "./openField/OpenFormAnnouncer.js";
-export { PreviewPageBridge } from "./PreviewPageBridge.js";
-export { InlineEditReceiver } from "./inlineEditing/InlineEditReceiver.js";
-export { MediaPickReceiver } from "./inlineEditing/MediaPickReceiver.js";
-export { RichTextEditReceiver } from "./inlineEditing/RichTextEditReceiver.js";
-export { FormFocusSync } from "./FormFocusSync.js";
+export { VisualEditingBridgeProvider } from "./VisualEditingBridgeProvider";
+export { InstantPreviewBroadcaster } from "./InstantPreviewBroadcaster";
+export { OpenFormAnnouncer } from "./openField/OpenFormAnnouncer";
+export { PreviewPageBridge } from "./PreviewPageBridge";
+export { InlineEditReceiver } from "./inlineEditing/InlineEditReceiver";
+export { MediaPickReceiver } from "./inlineEditing/MediaPickReceiver";
+export { RichTextEditReceiver } from "./inlineEditing/RichTextEditReceiver";
+export { FormFocusSync } from "./FormFocusSync";

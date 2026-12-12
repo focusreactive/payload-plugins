@@ -1,6 +1,6 @@
-import { type EditorNode, childrenOf, rootOf } from "./editorNodes.js";
+import { type EditorNode, childrenOf, rootOf } from "./editorNodes";
 
-import { isTextLeaf } from "./textLeaves.js";
+import { isTextLeaf } from "./textLeaves";
 
 const FNV_OFFSET_BASIS = 0x81_1c_9d_c5;
 const FNV_PRIME = 0x01_00_01_93;

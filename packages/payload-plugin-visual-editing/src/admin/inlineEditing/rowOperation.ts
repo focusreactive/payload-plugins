@@ -1,7 +1,7 @@
 import type { FormState, Row, SanitizedDocumentPermissions } from "payload";
 
-import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields.js";
-import { type FieldStep, FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
+import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields";
+import { type FieldStep, FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey";
 import type {
   VeBlockOption,
   VeBlockTemplateData,
@@ -13,11 +13,11 @@ import type {
   VeRowPlace,
   VeRowRefusal,
   VeRowsField,
-} from "../../shared/protocol.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { PreparedRows } from "./preparedRows.js";
-import type { RemovedRow, RemovedRows } from "./removedRows.js";
-import { type RowsFieldConfig, rowsFieldConfigAt } from "./rowsFieldConfig.js";
+} from "../../shared/protocol";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { PreparedRows } from "./preparedRows";
+import type { RemovedRow, RemovedRows } from "./removedRows";
+import { type RowsFieldConfig, rowsFieldConfigAt } from "./rowsFieldConfig";
 
 import {
   refusedRows,
@@ -28,18 +28,18 @@ import {
   ROWS_NOT_EDITABLE,
   ROWS_STILL_LOADING,
   shapeOfRowsPath,
-} from "../../shared/rowOperation.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { formPathOfKey } from "../openField/formPathOfKey.js";
-import { mayUpdateFieldAt } from "./fieldPermissions.js";
+} from "../../shared/rowOperation";
+import { documentAddressOf } from "../../shared/veDocument";
+import { formPathOfKey } from "../openField/formPathOfKey";
+import { mayUpdateFieldAt } from "./fieldPermissions";
 import {
   isRichText,
   RENDERED_STATE,
   stateOfANewRow,
   withFreshNodeIds,
   withoutWhatTheAdminRendered,
-} from "./newRowState.js";
-import { showOrHide, visibilityOfRows } from "./rowVisibility.js";
+} from "./newRowState";
+import { showOrHide, visibilityOfRows } from "./rowVisibility";
 import {
   type Deadline,
   type UntilRendered,
@@ -52,7 +52,7 @@ import {
   ROW_OPERATION_TIME_LIMIT_MS,
   TIMED_OUT,
   withinDeadline,
-} from "./settlingRows.js";
+} from "./settlingRows";
 
 export type RowActions = {
   set(args: { path: string; value: unknown }): void;
