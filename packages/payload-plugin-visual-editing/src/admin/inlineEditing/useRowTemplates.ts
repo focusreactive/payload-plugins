@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 
-import type { VeBlockTemplateData } from "../../shared/protocol.js";
+import { type VeBlockTemplateData, VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol.js";
 import type { PreparedRowState, RowTemplates } from "./rowOperation.js";
 
 import { createPreparedRows } from "./preparedRows.js";
 
 import { jsonOf } from "../../shared/endpointAnswer.js";
 import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol.js";
 import { useAdminApiUrl } from "../useAdminApiUrl.js";
 import { useRowStateBuilder } from "./useRowStateBuilder.js";
 

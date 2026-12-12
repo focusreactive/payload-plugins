@@ -1,7 +1,11 @@
-import type { VeFrameHelloMessage } from "../shared/protocol.js";
+import {
+  type VeFrameHelloMessage,
+  OPAQUE_ORIGIN,
+  VE_FRAME_HELLO_TYPE,
+  VE_FRAME_SETTINGS_TYPE,
+} from "../shared/protocol.js";
 
 import { frameVisualEditingOf } from "../shared/frameVisualEditing.js";
-import { OPAQUE_ORIGIN, VE_FRAME_HELLO_TYPE, VE_FRAME_SETTINGS_TYPE } from "../shared/protocol.js";
 import { adminOriginOf, hearTheAdmin, isFramedByAdmin } from "./adminWindow.js";
 
 export const hearNothing = (): void => undefined;

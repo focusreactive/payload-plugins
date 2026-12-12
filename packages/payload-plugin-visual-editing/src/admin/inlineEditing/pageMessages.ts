@@ -1,17 +1,12 @@
-import type {
-  VeEditedField,
-  VeEditorState,
-  VeFieldEdit,
-  VeLiveDocument,
-  VeMediaOptionsRequest,
-  VeNewRow,
-  VeRowOperation,
-  VeRowsField,
-} from "../../shared/protocol.js";
-
-import { readEditedField, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit.js";
-import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  type VeEditedField,
+  type VeEditorState,
+  type VeFieldEdit,
+  type VeLiveDocument,
+  type VeMediaOptionsRequest,
+  type VeNewRow,
+  type VeRowOperation,
+  type VeRowsField,
   VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENTS_PATH,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -35,6 +30,9 @@ import {
   VE_ROW_OPTIONS_REQUEST_TYPE,
   VE_ROW_PREPARE_TYPE,
 } from "../../shared/protocol.js";
+
+import { readEditedField, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit.js";
+import { isPlainObject } from "../../shared/plainObject.js";
 import { readRowOperation, readRowsField } from "../../shared/rowOperation.js";
 import { documentAddressOf, idOf } from "../../shared/veDocument.js";
 

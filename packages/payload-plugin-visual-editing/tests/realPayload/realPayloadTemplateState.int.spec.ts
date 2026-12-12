@@ -1,20 +1,28 @@
-import type { Block, CollectionConfig, FormState, Payload, PayloadRequest } from "payload";
+import {
+  type Block,
+  type CollectionConfig,
+  type FormState,
+  type Payload,
+  type PayloadRequest,
+  createLocalReq,
+} from "payload";
 
 import { BlocksFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
 import { fieldSchemasToFormState } from "@payloadcms/ui/forms/fieldSchemasToFormState";
 import { buildFieldSchemaMap } from "@payloadcms/ui/utilities/buildFieldSchemaMap/index";
-import { createLocalReq } from "payload";
 import { reduceFieldsToValues } from "payload/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { RowsForm, RowTemplates } from "../../src/admin/inlineEditing/rowOperation";
+import {
+  type RowsForm,
+  type RowTemplates,
+  operateOnRows,
+} from "../../src/admin/inlineEditing/rowOperation";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
-import type { PayloadForm } from "../support/payloadForm";
+import { type PayloadForm, payloadFormOf, turnOf } from "../support/payloadForm";
 
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import { operateOnRows } from "../../src/admin/inlineEditing/rowOperation";
 
-import { payloadFormOf, turnOf } from "../support/payloadForm";
 import { richText, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
 const LANDINGS = "landings";

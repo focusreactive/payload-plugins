@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { RowsOfAField, RowWrite, StoredRow, WrittenRows } from "../../src/shared/rowWrite";
+import {
+  type RowsOfAField,
+  type RowWrite,
+  type StoredRow,
+  type WrittenRows,
+  applyRowOperation,
+  rowWriteOf,
+} from "../../src/shared/rowWrite";
 
 import { newRowId } from "../../src/shared/rowId";
-import { applyRowOperation, rowWriteOf } from "../../src/shared/rowWrite";
 
 const BLOCKS: RowsOfAField = {
   blockSlugs: ["hero", "grid", "plain"],

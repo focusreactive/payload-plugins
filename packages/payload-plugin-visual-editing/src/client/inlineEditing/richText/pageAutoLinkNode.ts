@@ -1,8 +1,6 @@
-import type { SerializedPageLink } from "./pageLinkNode.js";
+import { type SerializedPageLink, linkFieldsOf, PageLinkNode } from "./pageLinkNode.js";
 
 import { $applyNodeReplacement } from "lexical";
-
-import { linkFieldsOf, PageLinkNode } from "./pageLinkNode.js";
 
 const AUTO_LINK_NODE_TYPE = "autolink";
 

@@ -1,16 +1,17 @@
-import type {
-  Block,
-  BlocksField,
-  Field,
-  FieldAffectingData,
-  FieldHook,
-  FieldHookArgs,
-  FlattenedField,
-  Payload,
-  PayloadRequest,
+import {
+  type Block,
+  type BlocksField,
+  type Field,
+  type FieldAffectingData,
+  type FieldHook,
+  type FieldHookArgs,
+  type FlattenedField,
+  type Payload,
+  type PayloadRequest,
+  APIError,
+  flattenAllFields,
 } from "payload";
 
-import { APIError, flattenAllFields } from "payload";
 import {
   fieldAffectsData,
   fieldIsVirtual,
@@ -18,11 +19,10 @@ import {
   tabHasName,
 } from "payload/shared";
 
-import type { PlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 import type { VeDocument } from "../../shared/protocol.js";
 
 import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
-import { isPlainObject } from "../../shared/plainObject.js";
 import { rowWithId } from "../../shared/rowWithId.js";
 import { isSameValue } from "../../shared/sameValue.js";
 import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument.js";
@@ -80,19 +80,6 @@ const blockOf = (
   );
 };
 
-const holderInLocale = (
-  req: PayloadRequest,
-  holder: unknown,
-  fields: Field[],
-  parentIsLocalized: boolean
-): unknown => {
-  if (!isPlainObject(holder)) return holder;
-  const inLocale = flattenAllFields({ cache: true, fields })
-    .filter(({ name }) => Object.hasOwn(holder, name))
-    .map((field) => [field.name, valueInLocale(req, holder[field.name], field, parentIsLocalized)]);
-  return { ...holder, ...Object.fromEntries(inLocale) };
-};
-
 const inLocaleOf = (req: PayloadRequest, stored: unknown): unknown => {
   const locale = localeOf(req);
   return isPlainObject(stored) && locale ? stored[locale] : undefined;
@@ -109,19 +96,24 @@ const valueInLocale = (
     fieldShouldBeLocalized({ field, parentIsLocalized });
   const value = isKeyedByLocale ? inLocaleOf(req, stored) : stored;
   const isLocalized = parentIsLocalized || Boolean("localized" in field && field.localized);
+  const holderInLocale = (holder: unknown, fields: Field[]): unknown => {
+    if (!isPlainObject(holder)) return holder;
+    const inLocale = flattenAllFields({ cache: true, fields })
+      .filter(({ name }) => Object.hasOwn(holder, name))
+      .map((held) => [held.name, valueInLocale(req, holder[held.name], held, isLocalized)]);
+    return { ...holder, ...Object.fromEntries(inLocale) };
+  };
   if (field.type === "group" || field.type === "tab") {
-    return holderInLocale(req, value, field.fields, isLocalized);
+    return holderInLocale(value, field.fields);
   }
   if (field.type === "array") {
-    return Array.isArray(value)
-      ? value.map((row) => holderInLocale(req, row, field.fields, isLocalized))
-      : value;
+    return Array.isArray(value) ? value.map((row) => holderInLocale(row, field.fields)) : value;
   }
   if (field.type === "blocks") {
     return Array.isArray(value)
       ? value.map((row) => {
           const block = isPlainObject(row) ? blockOf(req.payload, field, row.blockType) : undefined;
-          return block ? holderInLocale(req, row, block.fields, isLocalized) : row;
+          return block ? holderInLocale(row, block.fields) : row;
         })
       : value;
   }

@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OverlayScope } from "../../src/client/overlayScope";
-import type { PageState, SessionOptions } from "../../src/client/session";
-import type { FollowingSession } from "../../src/client/sessionOverlay";
+import { type OverlayScope, savedShapesWithin } from "../../src/client/overlayScope";
+import { type PageState, type SessionOptions, sessionOf } from "../../src/client/session";
+import {
+  type FollowingSession,
+  startSessionOverlay,
+  startSessionToggle,
+} from "../../src/client/sessionOverlay";
 
 import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { savedShapesWithin } from "../../src/client/overlayScope";
-import { sessionOf } from "../../src/client/session";
-import { startSessionOverlay, startSessionToggle } from "../../src/client/sessionOverlay";
 import { DATA_VE_TOGGLE_ATTR } from "../../src/client/toggle";
 import { VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
 import { markedText } from "../support/markedData";

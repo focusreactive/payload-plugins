@@ -1,8 +1,6 @@
 import type { ClientField, Field } from "payload";
 
-import type { PlainObject } from "../plainObject.js";
-
-import { isPlainObject } from "../plainObject.js";
+import { type PlainObject, isPlainObject } from "../plainObject.js";
 
 export type SchemaField = ClientField | Field;
 
@@ -132,65 +130,65 @@ const mergeFields = (
   fields: readonly unknown[],
   build: Build
 ): PlainObject => {
+  const blockSchemaOf = (block: BlockRecord): PlainObject => {
+    const alreadyBuilt = build.blockSchemas.get(block);
+    if (alreadyBuilt) return alreadyBuilt;
+
+    const blockSchema: PlainObject = {};
+    build.blockSchemas.set(block, blockSchema);
+    return mergeFields(blockSchema, withNameEditableInHeader(block), build);
+  };
+
+  const valueOf = (field: PlainObject): unknown => {
+    const { type } = field;
+
+    if (type === "blocks") {
+      const schemaBySlug: PlainObject = {};
+      for (const block of declaredBlocks(field, build.referencedBlocks)) {
+        if (!block.slug) continue;
+        schemaBySlug[block.slug] = blockSchemaOf(block);
+      }
+      return schemaBySlug;
+    }
+
+    if ((type === "array" || type === "group") && holdsFields(field)) {
+      return mergeFields({}, field.fields, build);
+    }
+
+    return stringOf(type) ?? "unknown";
+  };
+
+  const mergeField = (field: PlainObject): void => {
+    const { type } = field;
+    const name = stringOf(field.name);
+
+    if (
+      (type === "row" || type === "collapsible" || (type === "group" && !name)) &&
+      holdsFields(field)
+    ) {
+      mergeFields(schema, field.fields, build);
+      return;
+    }
+
+    if (type === "tabs") {
+      for (const tab of listOf(field.tabs).filter(holdsFields)) {
+        const tabName = stringOf(tab.name);
+        if (tabName) {
+          addNamedField(schema, tabName, mergeFields({}, tab.fields, build), tab);
+        } else {
+          mergeFields(schema, tab.fields, build);
+        }
+      }
+      return;
+    }
+
+    if (name) addNamedField(schema, name, valueOf(field), field);
+  };
+
   for (const field of fields) {
-    if (isEditable(field, build)) mergeField(schema, field, build);
+    if (isEditable(field, build)) mergeField(field);
   }
   return schema;
-};
-
-const mergeField = (schema: PlainObject, field: PlainObject, build: Build): void => {
-  const { type } = field;
-  const name = stringOf(field.name);
-
-  if (
-    (type === "row" || type === "collapsible" || (type === "group" && !name)) &&
-    holdsFields(field)
-  ) {
-    mergeFields(schema, field.fields, build);
-    return;
-  }
-
-  if (type === "tabs") {
-    for (const tab of listOf(field.tabs).filter(holdsFields)) {
-      const tabName = stringOf(tab.name);
-      if (tabName) {
-        addNamedField(schema, tabName, mergeFields({}, tab.fields, build), tab);
-      } else {
-        mergeFields(schema, tab.fields, build);
-      }
-    }
-    return;
-  }
-
-  if (name) addNamedField(schema, name, valueOf(field, build), field);
-};
-
-const valueOf = (field: PlainObject, build: Build): unknown => {
-  const { type } = field;
-
-  if (type === "blocks") {
-    const schema: PlainObject = {};
-    for (const block of declaredBlocks(field, build.referencedBlocks)) {
-      if (!block.slug) continue;
-      schema[block.slug] = blockSchemaOf(block, build);
-    }
-    return schema;
-  }
-
-  if ((type === "array" || type === "group") && holdsFields(field)) {
-    return mergeFields({}, field.fields, build);
-  }
-
-  return stringOf(type) ?? "unknown";
-};
-
-const blockSchemaOf = (block: BlockRecord, build: Build): PlainObject => {
-  const alreadyBuilt = build.blockSchemas.get(block);
-  if (alreadyBuilt) return alreadyBuilt;
-
-  const schema: PlainObject = {};
-  build.blockSchemas.set(block, schema);
-  return mergeFields(schema, withNameEditableInHeader(block), build);
 };
 
 export const schemaOfFields = (fields: readonly SchemaField[], rules: SchemaRules): PlainObject =>

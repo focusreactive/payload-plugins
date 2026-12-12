@@ -1,9 +1,7 @@
-import type { MockInstance } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BadgeAction } from "../../src/client/overlay/editBadge";
-import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
+import { type FieldTracker, createFieldTracker } from "../../src/client/overlay/fieldTracker";
 
 import {
   DATA_VE_ACTION_ATTR,
@@ -12,7 +10,6 @@ import {
   LABEL_CLASS,
 } from "../../src/client/overlay/constants";
 import { createEditTargets } from "../../src/client/overlay/editTargets";
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { DATA_VE_COLLECTION_ATTR, DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";

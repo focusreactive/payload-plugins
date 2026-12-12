@@ -1,7 +1,6 @@
-import type { DocKind, VeDocument } from "../shared/protocol.js";
-import type { PageDocument } from "./documents/owners.js";
-
 import {
+  type DocKind,
+  type VeDocument,
   DATA_VE_ROW_ATTR,
   DATA_VE_ROW_COLLECTION_ATTR,
   DATA_VE_ROW_DOC_ID_ATTR,
@@ -17,7 +16,7 @@ import {
   DATA_VE_ROWS_KIND_ATTR,
   DATA_VE_ROWS_LOCALE_ATTR,
 } from "../shared/protocol.js";
-import { veDocumentOfPage } from "./documents/owners.js";
+import { type PageDocument, veDocumentOfPage } from "./documents/owners.js";
 
 export type VisualEditingRowOptions = { locale?: string; hidden?: boolean; key?: string };
 

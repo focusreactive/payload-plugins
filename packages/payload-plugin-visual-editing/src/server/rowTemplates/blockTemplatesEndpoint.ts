@@ -1,22 +1,31 @@
 import type { RegisterEndpoint } from "../guarded.js";
 
-import type {
-  VeBlockTemplateData,
-  VeBlockTemplateOption,
-  VeRowsField,
+import {
+  type VeBlockTemplateData,
+  type VeBlockTemplateOption,
+  type VeRowsField,
+  VE_BLOCK_TEMPLATE_PATH,
+  VE_BLOCK_TEMPLATES_PATH,
 } from "../../shared/protocol.js";
-import type { SignedInRequest } from "../fieldEdit/draftField.js";
-import type { BlockTemplate, BlockTemplates } from "./blockTemplates.js";
+import {
+  type SignedInRequest,
+  BODY_UNREADABLE,
+  signedInEndpoint,
+} from "../fieldEdit/draftField.js";
+import {
+  type BlockTemplate,
+  type BlockTemplates,
+  blockTemplatesOf,
+  offeredTemplates,
+  withoutData,
+} from "./blockTemplates.js";
 
 import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_BLOCK_TEMPLATE_PATH, VE_BLOCK_TEMPLATES_PATH } from "../../shared/protocol.js";
 import { readRowsField } from "../../shared/rowOperation.js";
 import { blockSlugsAt } from "../../shared/rowsFieldSchema.js";
 import { veDocumentOf } from "../../shared/veDocument.js";
-import { BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField.js";
 import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { storedDocumentOf } from "../storedDocument.js";
-import { blockTemplatesOf, offeredTemplates, withoutData } from "./blockTemplates.js";
 
 type AskedTemplate = { field: VeRowsField; templateId: string };
 

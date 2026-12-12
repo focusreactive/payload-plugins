@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Marker } from "../../src/client/overlay/markerExtractor";
-import type { TargetRegistryCtx } from "../../src/client/overlay/targetRegistry";
+import {
+  type TargetRegistryCtx,
+  createTargetRegistry,
+} from "../../src/client/overlay/targetRegistry";
 
-import { createTargetRegistry } from "../../src/client/overlay/targetRegistry";
 import { DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
 import { ADMIN_ORIGIN } from "../support/previewWindow";

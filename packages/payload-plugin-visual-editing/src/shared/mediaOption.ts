@@ -1,4 +1,4 @@
-import type { PlainObject } from "./plainObject.js";
+import { type PlainObject, isPlainObject } from "./plainObject.js";
 import type {
   VeEditedField,
   VeMediaOption,
@@ -8,7 +8,6 @@ import type {
 } from "./protocol.js";
 
 import { readEditedField } from "./fieldEdit.js";
-import { isPlainObject } from "./plainObject.js";
 import { idOf } from "./veDocument.js";
 
 export const DEFAULT_IMAGE_DESCRIPTION_FIELD = "alt";

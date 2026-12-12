@@ -1,10 +1,9 @@
 import type { FormState, Row } from "payload";
 
-import type { EditorNode } from "../../shared/richText/editorNodes.js";
+import { type EditorNode, mapEditorNodes, rootOf } from "../../shared/richText/editorNodes.js";
 
 import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
 import { isPlainObject } from "../../shared/plainObject.js";
-import { mapEditorNodes, rootOf } from "../../shared/richText/editorNodes.js";
 
 const ROW_ID_FIELD = "id";
 

@@ -17,12 +17,11 @@ import {
   FRAME_RADIUS,
   OWNER_SHOWN_DISPLAY,
   OWNER_STYLES,
+  type TargetMark,
 } from "./constants.js";
-import type { TargetMark } from "./constants.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import { placeFrame } from "./frameLayer.js";
-import type { Measure } from "./targetGeometry.js";
-import { liveMeasure, measureTargets } from "./targetGeometry.js";
+import { type Measure, liveMeasure, measureTargets } from "./targetGeometry.js";
 import { rectInZoomOf, zoomOf } from "./zoom.js";
 
 type EditBadgeConfig = {

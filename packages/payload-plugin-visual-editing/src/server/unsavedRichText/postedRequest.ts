@@ -1,7 +1,7 @@
 import type { Payload } from "payload";
 
 import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
-import type { StoredDocument } from "../storedDocument.js";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument.js";
 
 import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -10,7 +10,6 @@ import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
 import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { mayPreview } from "../previewers.js";
 import { schemaCacheOf } from "../schemaCache.js";
-import { storedDocumentOf } from "../storedDocument.js";
 import { readJsonBody } from "./jsonBody.js";
 import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 

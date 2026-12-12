@@ -1,18 +1,15 @@
-import type {
-  VeFieldPatchMessage,
-  VeFieldSnapshotMessage,
-  VeLiveDocument,
-  VeRichTextStructureMessage,
-} from "../../shared/protocol.js";
-import type { PlainObject } from "../../shared/plainObject.js";
-
 import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotMessage,
+  type VeLiveDocument,
+  type VeRichTextStructureMessage,
   VE_ANNOUNCE_REQUEST_TYPE,
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../shared/protocol.js";
-import { isPlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+
 import { isVeDocument } from "../../shared/veDocument.js";
 
 const isOptionalString = (value: unknown) => value === undefined || typeof value === "string";

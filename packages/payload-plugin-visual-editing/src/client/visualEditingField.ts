@@ -1,7 +1,6 @@
-import type { PageDocument } from "./documents/owners.js";
+import { type PageDocument, veDocumentOfPage } from "./documents/owners.js";
 
 import { DATA_VE_OPENS_ATTR, VE_OPENS_IN_ADMIN } from "../shared/protocol.js";
-import { veDocumentOfPage } from "./documents/owners.js";
 import { identityAttrsOf } from "./withVisualEditingPath.js";
 
 export type VisualEditingFieldOptions = { key?: string; locale?: string };

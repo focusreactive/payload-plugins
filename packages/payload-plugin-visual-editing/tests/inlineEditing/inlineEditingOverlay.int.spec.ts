@@ -1,10 +1,16 @@
-import type { Mock, MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-
-import { createOverlay } from "../../src/client/createOverlay";
 import { TARGET_REGISTERED_WITHIN_MS } from "../../src/client/overlay/editTargets";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import {

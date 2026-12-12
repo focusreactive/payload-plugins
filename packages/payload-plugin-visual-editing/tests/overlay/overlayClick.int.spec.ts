@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildOverlayClickHandler } from "../../src/client/overlayClickHandler";
-import type { OverlayClickContext } from "../../src/client/overlayClickHandler";
+import {
+  buildOverlayClickHandler,
+  type OverlayClickContext,
+} from "../../src/client/overlayClickHandler";
 import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 
 beforeEach(() => {

@@ -58,8 +58,9 @@ function findButtonOrAnchor(start: Element | null, boundary: Element): Element |
 }
 
 function lowestCommonAncestor(nodes: readonly Node[]): Element | null {
-  if (nodes.length === 0) return null;
-  const firstParent = nodes[0]!.parentElement;
+  const [first] = nodes;
+  if (first === undefined) return null;
+  const firstParent = first.parentElement;
   if (nodes.length === 1 || !firstParent) return firstParent;
   const otherSets = nodes.slice(1).map((n) => {
     const set = new Set<Element>();
@@ -67,7 +68,8 @@ function lowestCommonAncestor(nodes: readonly Node[]): Element | null {
     return set;
   });
   for (let p: Element | null = firstParent; p; p = p.parentElement) {
-    if (otherSets.every((s) => s.has(p!))) return p;
+    const ancestor = p;
+    if (otherSets.every((s) => s.has(ancestor))) return ancestor;
   }
   return null;
 }

@@ -1,16 +1,21 @@
-import type { VeEditedField, VeEditorState } from "../../shared/protocol.js";
-import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-import type { OpenForm } from "./formEdit.js";
+import {
+  type VeEditedField,
+  type VeEditorState,
+  VE_RICH_TEXT_VALUE_PATH,
+} from "../../shared/protocol.js";
+import {
+  type VeRichTextFormats,
+  allowedFormatsOf,
+  readFormats,
+} from "../../shared/richText/formats.js";
+import { type OpenForm, fieldsOfForm } from "./formEdit.js";
 import type { PostedRichTextEdit } from "./pageMessages.js";
 
 import { richTextOf, richTextWrittenInto } from "../../shared/fieldWrite.js";
 import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
 import { withoutBlockFields } from "../../shared/richText/blockNodes.js";
 import { fixedNodesOf } from "../../shared/richText/editableNodes.js";
-import { allowedFormatsOf, readFormats } from "../../shared/richText/formats.js";
 import { editedFieldAddressOf } from "../../shared/veDocument.js";
-import { fieldsOfForm } from "./formEdit.js";
 
 export type RichTextOfForm = { path: string; value: VeEditorState };
 

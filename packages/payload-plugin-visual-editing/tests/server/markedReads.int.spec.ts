@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { Enrichment, MarkedReadRequest } from "../../src/server/markedReads";
+import {
+  type Enrichment,
+  type MarkedReadRequest,
+  createMarkedReads,
+} from "../../src/server/markedReads";
 
-import { createMarkedReads } from "../../src/server/markedReads";
 import { VE_READ_HEADER } from "../../src/shared/protocol";
 
 const EDITOR = { collection: "users", id: 1 } as unknown as MarkedReadRequest["user"];

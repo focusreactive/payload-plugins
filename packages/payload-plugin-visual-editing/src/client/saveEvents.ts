@@ -1,7 +1,6 @@
 import type { PlainObject } from "../shared/plainObject.js";
-import type { VeLiveDocument } from "../shared/protocol.js";
+import { type VeLiveDocument, VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
 
-import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
 import { isVeDocument, veDocumentOf } from "../shared/veDocument.js";
 import { hearTheAdmin } from "./adminWindow.js";
 

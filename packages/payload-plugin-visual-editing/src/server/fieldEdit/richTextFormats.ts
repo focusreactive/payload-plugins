@@ -1,12 +1,9 @@
 import type { Payload } from "payload";
 
 import type { FieldStep } from "../../shared/fieldKey.js";
-import type { PlainObject } from "../../shared/plainObject.js";
-import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-import type { StoredDocument } from "../storedDocument.js";
-
-import { isPlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 import {
+  type VeRichTextFormats,
   BOLD_FORMAT,
   BULLET_LIST,
   CHECK_LIST,
@@ -19,6 +16,7 @@ import {
   SUPERSCRIPT_FORMAT,
   UNDERLINE_FORMAT,
 } from "../../shared/richText/formats.js";
+import type { StoredDocument } from "../storedDocument.js";
 
 type Features = ReadonlyMap<unknown, unknown>;
 

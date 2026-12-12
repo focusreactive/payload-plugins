@@ -1,6 +1,5 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BlockTemplate, BlockTemplatesArgs } from "../../src/index";

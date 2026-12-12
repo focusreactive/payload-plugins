@@ -1,6 +1,12 @@
-import type { CollectionConfig, Config, Payload, PayloadRequest, TypedUser } from "payload";
+import {
+  type CollectionConfig,
+  type Config,
+  type Payload,
+  type PayloadRequest,
+  type TypedUser,
+  createLocalReq,
+} from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { withoutMarker } from "../../src/shared/stegaText";

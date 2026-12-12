@@ -2,15 +2,15 @@ import type { Payload, PayloadRequest } from "payload";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { DraftField } from "../../src/server/fieldEdit/draftField";
-import type { VeEditedField } from "../../src/shared/protocol";
-
 import {
+  type DraftField,
   DOCUMENT_NOT_UPDATABLE,
   draftFieldEndpoint,
   FIELD_CHANGED_SINCE_SHOWN,
   FIELD_NOT_EDITABLE,
 } from "../../src/server/fieldEdit/draftField";
+import type { VeEditedField } from "../../src/shared/protocol";
+
 import { readEditedField } from "../../src/shared/fieldEdit";
 
 import { endpointOf } from "../support/accessPolicy";

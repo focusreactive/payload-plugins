@@ -3,15 +3,14 @@
 import { useAllFormFields, useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { GrantedPage } from "./instantPreview/previewGrants.js";
-import type { AdminState } from "./instantPreview/previewSession.js";
-
 import {
+  type GrantedPage,
   createPreviewGrants,
   fetchGrantFrom,
   GRANT_RENEWAL_INTERVAL_MS,
 } from "./instantPreview/previewGrants.js";
-import { createPreviewSession } from "./instantPreview/previewSession.js";
+import { type AdminState, createPreviewSession } from "./instantPreview/previewSession.js";
+
 import { useEditableSchema } from "./instantPreview/useEditableSchema.js";
 import { usePreviewPage } from "./instantPreview/usePreviewPage.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";

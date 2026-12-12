@@ -1,20 +1,20 @@
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { MediaLibrary, UploadAnswer } from "../../src/client/inlineEditing/mediaLibrary";
-
-import { FIELD_REFUSED } from "../../src/client/inlineEditing/mediaLibrary";
-import type { MediaPicker } from "../../src/client/inlineEditing/mediaPicker";
-import type { VeMediaOption, VeMediaOptions } from "../../src/shared/protocol";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type MediaLibrary,
+  type UploadAnswer,
+  FIELD_REFUSED,
+} from "../../src/client/inlineEditing/mediaLibrary";
+
+import {
+  type MediaPicker,
   createMediaPicker,
   DATA_VE_MEDIA_PICKER_ATTR,
   MEDIA_NOT_LOADED,
   NO_MEDIA_FOUND,
   SEARCH_PAUSE_MS,
 } from "../../src/client/inlineEditing/mediaPicker";
+import type { VeMediaOption, VeMediaOptions } from "../../src/shared/protocol";
 
 import { declarationsFor } from "../support/shadowStyles";
 import { flushMutations, waitFor } from "../support/time";

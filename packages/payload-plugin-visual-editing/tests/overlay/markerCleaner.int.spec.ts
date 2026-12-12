@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MarkerCleaner } from "../../src/client/overlay/markerCleaner";
+import { type MarkerCleaner, cleanPageAround } from "../../src/client/overlay/markerCleaner";
 
-import { cleanPageAround } from "../../src/client/overlay/markerCleaner";
 import { markedText } from "../support/markedData";
 import { flushMutations } from "../support/time";
 

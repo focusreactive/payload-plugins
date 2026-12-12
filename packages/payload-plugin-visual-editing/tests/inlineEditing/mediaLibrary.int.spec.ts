@@ -1,23 +1,19 @@
-import type { Mock } from "vitest";
-
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { MediaLibrary } from "../../src/client/inlineEditing/mediaLibrary";
-import type { MediaApi } from "../../src/shared/mediaApi";
+import { type Mock, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type MediaLibrary,
   createMediaLibrary,
   FIELD_REFUSED,
   UPLOAD_REFUSED,
 } from "../../src/client/inlineEditing/mediaLibrary";
 import {
+  type MediaApi,
   MEDIA_REFUSED,
   payloadMediaApi,
   uploadingOnlyIntoTheCollectionOfTheField,
 } from "../../src/shared/mediaApi";
 
-import type { MediaApiInMemory } from "../support/mediaApi";
-import { mediaApiInMemory, UNREACHABLE } from "../support/mediaApi";
+import { type MediaApiInMemory, mediaApiInMemory, UNREACHABLE } from "../support/mediaApi";
 
 const PAYLOAD_API = "https://cms.example.com/api";
 

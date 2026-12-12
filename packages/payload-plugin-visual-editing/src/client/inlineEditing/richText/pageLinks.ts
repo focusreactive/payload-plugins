@@ -1,6 +1,4 @@
-import type { ElementNode, LexicalNode, RangeSelection } from "lexical";
-
-import { $isTextNode } from "lexical";
+import { type ElementNode, type LexicalNode, type RangeSelection, $isTextNode } from "lexical";
 
 import { $isPageLinkNode, PageLinkNode } from "./pageLinkNode.js";
 

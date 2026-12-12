@@ -1,6 +1,19 @@
-import type { VeEdit } from "../../shared/protocol.js";
-import type { DraftField, SignedInRequest } from "./draftField.js";
-import type { EditedField } from "./editedField.js";
+import { type VeEdit, VE_FIELD_EDIT_PATH } from "../../shared/protocol.js";
+import {
+  type DraftField,
+  type SignedInRequest,
+  DOCUMENT_NOT_UPDATABLE,
+  draftFieldEndpoint,
+  FIELD_CHANGED_SINCE_SHOWN,
+  FIELD_NOT_EDITABLE,
+} from "./draftField.js";
+import {
+  type EditedField,
+  showsText,
+  shownRichTextOf,
+  shownUploadCollectionOf,
+  storedFieldsOf,
+} from "./editedField.js";
 
 import { isRichTextEdit, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit.js";
 import { valueAtKey } from "../../shared/fieldKey.js";
@@ -9,25 +22,12 @@ import {
   textWrittenInto,
   uploadWrittenInto,
 } from "../../shared/fieldWrite.js";
-import { VE_FIELD_EDIT_PATH } from "../../shared/protocol.js";
 import { rootOf } from "../../shared/richText/editorNodes.js";
 import { NO_FORMATS } from "../../shared/richText/formats.js";
 import { isSameValue } from "../../shared/sameValue.js";
 import { withoutMarker } from "../../shared/stegaText.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { idOf } from "../../shared/veDocument.js";
-import {
-  DOCUMENT_NOT_UPDATABLE,
-  draftFieldEndpoint,
-  FIELD_CHANGED_SINCE_SHOWN,
-  FIELD_NOT_EDITABLE,
-} from "./draftField.js";
-import {
-  showsText,
-  shownRichTextOf,
-  shownUploadCollectionOf,
-  storedFieldsOf,
-} from "./editedField.js";
 import { readableMediaIdOf } from "./readableMedia.js";
 import { formatsOfField } from "./richTextFormats.js";
 

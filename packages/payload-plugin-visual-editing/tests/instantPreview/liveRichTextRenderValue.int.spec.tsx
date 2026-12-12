@@ -1,17 +1,15 @@
-import type { ReactNode } from "react";
-import type { Root } from "react-dom/client";
+import { type ReactNode, act } from "react";
+import { type Root, createRoot } from "react-dom/client";
 
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { LiveRichTextIdentity } from "../../src/client/instantPreview/liveRichTextOf";
-import type { EditorNode } from "../../src/shared/richText/editorNodes";
+import {
+  type LiveRichTextIdentity,
+  liveRichTextOf,
+} from "../../src/client/instantPreview/liveRichTextOf";
+import { type EditorNode, childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 
 import { LiveRichText } from "../../src/client/react/LiveRichText";
-import { liveRichTextOf } from "../../src/client/instantPreview/liveRichTextOf";
 import { optimisticValueOf } from "../../src/client/instantPreview/unsavedRender/optimisticValue";
 import {
   SERVER_CHECK_PAUSE_MS,
@@ -25,7 +23,6 @@ import {
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../src/shared/protocol";
 import { withoutBlockFields } from "../../src/shared/richText/blockNodes";
-import { childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 import { markTextLeaves } from "../../src/shared/richText/markTextLeaves";
 import { richTextNodeKeyOf } from "../../src/shared/richText/nodeKey";
 import { shapeOf } from "../../src/shared/richText/shapeOf";

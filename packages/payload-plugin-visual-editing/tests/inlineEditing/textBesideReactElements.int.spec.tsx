@@ -1,11 +1,9 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay } from "../../src/client/createOverlay";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
 
-import { createOverlay } from "../../src/client/createOverlay";
 import { withoutMarker } from "../../src/shared/stegaText";
 
 import { markedText } from "../support/markedData";

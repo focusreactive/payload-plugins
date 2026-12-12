@@ -1,12 +1,11 @@
 import type { FormState } from "payload";
 
 import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields.js";
-import type { PlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 import type { VeRowsKind } from "../../shared/protocol.js";
 
 import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
 import { holdsALocalizedField } from "../../shared/localizedFields.js";
-import { isPlainObject } from "../../shared/plainObject.js";
 import {
   declaredBlocksOf,
   holdsNamedFields,

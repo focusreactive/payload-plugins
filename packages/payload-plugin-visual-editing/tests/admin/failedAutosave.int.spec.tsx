@@ -1,11 +1,10 @@
 import type { FormState } from "payload";
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { PayloadForm } from "../support/payloadForm";
+import { type PayloadForm, payloadFormOf } from "../support/payloadForm";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
 import { ROWS_SETTLE_CHECK_MS } from "../../src/admin/inlineEditing/settlingRows";
@@ -14,7 +13,6 @@ import {
   VE_ROW_OPERATION_ANSWER_TYPE,
   VE_ROW_OPERATION_TYPE,
 } from "../../src/shared/protocol";
-import { payloadFormOf } from "../support/payloadForm";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
 

@@ -1,8 +1,11 @@
 import type { CollectionSlug, Payload } from "payload";
 
 import { PACKAGE_NAME } from "../shared/packageName.js";
-import { buildEditableSchema } from "../shared/editableSchema/editableSchema.js";
-import type { EditableSchema, SchemaField } from "../shared/editableSchema/editableSchema.js";
+import {
+  buildEditableSchema,
+  type EditableSchema,
+  type SchemaField,
+} from "../shared/editableSchema/editableSchema.js";
 import type { ReferencedBlocks } from "../shared/editableSchema/schemaOfFields.js";
 import { isPlainObject } from "../shared/plainObject.js";
 

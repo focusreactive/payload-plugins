@@ -1,10 +1,14 @@
 import type { VeEditorState } from "../protocol.js";
-import type { PlainObject } from "../plainObject.js";
-import type { EditorNode } from "./editorNodes.js";
+import { type PlainObject, isPlainObject } from "../plainObject.js";
+import {
+  type EditorNode,
+  childrenOf,
+  forEachEditorNode,
+  mapEditorNodes,
+  rootOf,
+} from "./editorNodes.js";
 
-import { isPlainObject } from "../plainObject.js";
 import { idOf } from "../veDocument.js";
-import { childrenOf, forEachEditorNode, mapEditorNodes, rootOf } from "./editorNodes.js";
 import { BLOCK_NODE_TYPES, LINK_NODE_TYPES, RELATED_VALUE_NODE_TYPES } from "./nodeTypes.js";
 import { TARGET_FIELDS_OF_A_LINK } from "./savedNodeFields.js";
 

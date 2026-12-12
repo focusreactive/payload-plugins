@@ -1,32 +1,28 @@
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
-import type { EditRoutes } from "../../src/client/inlineEditing/editRoutes";
-import type {
-  EditTransport,
-  FieldEdit,
-  ShownImage,
-} from "../../src/client/inlineEditing/editTransport";
-import type { EndpointReply } from "../../src/shared/endpointCaller";
-import type { VeEditedField, VeEditorState } from "../../src/shared/protocol";
-import type { EndpointsInMemory } from "../support/endpoints";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type AdminEditChannel,
   createAdminEditChannel,
   MEDIA_PICK_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/adminEditChannel";
-import { createAdminForms } from "../../src/client/inlineEditing/adminForms";
-import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
+import { type AdminForms, createAdminForms } from "../../src/client/inlineEditing/adminForms";
 import {
+  type EditRoutes,
+  createEditRoutes,
+  endpointsOf,
+} from "../../src/client/inlineEditing/editRoutes";
+import {
+  type EditTransport,
+  type FieldEdit,
+  type ShownImage,
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
   EDIT_SEND_PAUSE_MS,
 } from "../../src/client/inlineEditing/editTransport";
-import { KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
+import { type EndpointReply, KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
 import {
+  type VeEditedField,
+  type VeEditorState,
   VE_DOCUMENT_SAVED_TYPE,
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
@@ -41,9 +37,9 @@ import {
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
 } from "../../src/shared/protocol";
+import { type EndpointsInMemory, endpointsInMemory } from "../support/endpoints";
 
 import { editorState, paragraph, textNode } from "../support/editorState";
-import { endpointsInMemory } from "../support/endpoints";
 
 import {
   ADMIN_ORIGIN,

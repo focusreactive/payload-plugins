@@ -1,20 +1,18 @@
-import type {
-  VeAdminCapability,
-  VeAdminUnloadedMessage,
-  VeDocument,
-  VeDocumentSavedMessage,
-  VeOpenFormsMessage,
-} from "../shared/protocol.js";
-import type { PreviewPage } from "./previewPages.js";
-
-import { isMessageFrom } from "../shared/messageSource.js";
-import { isPlainObject } from "../shared/plainObject.js";
 import {
+  type VeAdminCapability,
+  type VeAdminUnloadedMessage,
+  type VeDocument,
+  type VeDocumentSavedMessage,
+  type VeOpenFormsMessage,
   VE_DOCUMENT_SAVED_TYPE,
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
 } from "../shared/protocol.js";
+import type { PreviewPage } from "./previewPages.js";
+
+import { isMessageFrom } from "../shared/messageSource.js";
+import { isPlainObject } from "../shared/plainObject.js";
 import { isVeDocument, veDocumentOf } from "../shared/veDocument.js";
 import { answerEndpointRequest } from "./inlineEditing/endpointProxy.js";
 import { endpointRequestOf } from "./inlineEditing/pageMessages.js";

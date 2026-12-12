@@ -1,19 +1,17 @@
 import type { EndpointCaller } from "../../shared/endpointCaller.js";
-import type {
-  VeBlockTemplateOption,
-  VeRowOperationAnswer,
-  VeRowOptions,
-  VeRowRefusal,
-  VeRowsField,
-} from "../../shared/protocol.js";
-import type { RowExecutor } from "./rowExecutor.js";
-
-import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  type VeBlockTemplateOption,
+  type VeRowOperationAnswer,
+  type VeRowOptions,
+  type VeRowRefusal,
+  type VeRowsField,
   VE_BLOCK_TEMPLATES_PATH,
   VE_ROW_OPERATION_PATH,
   VE_ROW_OPTIONS_PATH,
 } from "../../shared/protocol.js";
+import type { RowExecutor } from "./rowExecutor.js";
+
+import { isPlainObject } from "../../shared/plainObject.js";
 import { newRowId } from "../../shared/rowId.js";
 import {
   readBlockTemplateOptions,
@@ -94,10 +92,16 @@ export function endpointRowExecutor(
     const answer = askOptions(field);
     const asked = { answer, until: Date.now() + ROW_OPTIONS_KEPT_MS };
     keptOptions.set(address, asked);
-    void answer.then((options) => {
-      if (options === null) asked.until = Date.now() + UNANSWERED_ROW_OPTIONS_KEPT_MS;
-    });
+    const keepBrieflyIfUnanswered = async () => {
+      if ((await answer) === null) asked.until = Date.now() + UNANSWERED_ROW_OPTIONS_KEPT_MS;
+    };
+    void keepBrieflyIfUnanswered();
     return answer;
+  };
+
+  const askTemplates = async (field: VeRowsField): Promise<VeBlockTemplateOption[] | null> => {
+    const { answer, ok } = await caller.post(VE_BLOCK_TEMPLATES_PATH, field);
+    return ok ? readBlockTemplateOptions(answer) : null;
   };
 
   const baseOf = async (field: VeRowsField): Promise<string[] | VeRowRefusal> => {
@@ -147,9 +151,7 @@ export function endpointRowExecutor(
       const address = rowsFieldAddressOf(field);
       const kept = keptAnswerOf(keptTemplates, address);
       if (kept) return kept;
-      const answer = caller
-        .post(VE_BLOCK_TEMPLATES_PATH, field)
-        .then(({ answer: templates, ok }) => (ok ? readBlockTemplateOptions(templates) : null));
+      const answer = askTemplates(field);
       keptTemplates.set(address, { answer, until: Date.now() + BLOCK_TEMPLATES_KEPT_MS });
       return answer;
     },

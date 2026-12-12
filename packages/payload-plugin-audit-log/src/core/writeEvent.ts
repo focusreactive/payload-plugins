@@ -1,5 +1,4 @@
-import { createLocalReq } from "payload";
-import type { CollectionSlug, Payload, PayloadRequest } from "payload";
+import { createLocalReq, type CollectionSlug, type Payload, type PayloadRequest } from "payload";
 import { CUSTOM_CONFIG_KEY } from "../constants";
 import { auditSystemOf } from "./auditSystem";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
@@ -7,8 +6,7 @@ import { logError } from "../utils/logError";
 import { type ClientIpSource, clientInfoOf } from "./clientInfo";
 import { failOpenInsert } from "./failOpenInsert";
 import { getRequestId } from "./requestState";
-import type { ReqLike, ResolvedActor } from "./resolveActor";
-import { resolveActor } from "./resolveActor";
+import { type ReqLike, type ResolvedActor, resolveActor } from "./resolveActor";
 
 export type AuditEventArgs = {
   action: AuditAction;
@@ -60,10 +58,9 @@ export function buildEvent(
 
 function buildEventOrLog(
   payload: Payload,
-  req: ReqLike & { locale?: unknown },
+  { req, headers }: { req: ReqLike & { locale?: unknown }; headers?: Headers },
   args: OperationEventArgs,
-  settings: EventSettings,
-  headers?: Headers
+  settings: EventSettings
 ): AuditEvent | undefined {
   try {
     const event = buildEvent(req, args);
@@ -99,7 +96,7 @@ export async function recordAuditEvent(
   settings: EventSettings,
   args: OperationEventArgs
 ): Promise<void> {
-  const event = buildEventOrLog(req.payload, req, args, settings);
+  const event = buildEventOrLog(req.payload, { req }, args, settings);
   if (event) await writeAuditEvent(req.payload, settings.slug, event, req);
 }
 
@@ -108,7 +105,7 @@ export async function recordAuditEventOutsideTransaction(
   settings: EventSettings,
   args: AuditEventArgs
 ): Promise<void> {
-  const event = buildEventOrLog(req.payload, req, args, settings);
+  const event = buildEventOrLog(req.payload, { req }, args, settings);
   if (event) await writeAuditEvent(req.payload, settings.slug, event);
 }
 
@@ -118,6 +115,11 @@ export async function logAuditEvent(
 ): Promise<void> {
   const settings = payload.config?.custom?.[CUSTOM_CONFIG_KEY] as EventSettings | undefined;
   if (!settings) return;
-  const event = buildEventOrLog(payload, req ?? standaloneLocalReq(), args, settings, headers);
+  const event = buildEventOrLog(
+    payload,
+    { req: req ?? standaloneLocalReq(), headers },
+    args,
+    settings
+  );
   if (event) await writeAuditEvent(payload, settings.slug, event, req);
 }

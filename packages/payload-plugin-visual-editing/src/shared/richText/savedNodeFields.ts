@@ -1,10 +1,8 @@
 import type { VeEditorState } from "../protocol.js";
-import type { EditorNode } from "./editorNodes.js";
-import type { PlainObject } from "../plainObject.js";
+import { type EditorNode, forEachEditorNode, mapEditorNodes, rootOf } from "./editorNodes.js";
+import { type PlainObject, isPlainObject } from "../plainObject.js";
 
 import { LINK_NODE_TYPES, UPLOAD_NODE_TYPE } from "./nodeTypes.js";
-import { forEachEditorNode, mapEditorNodes, rootOf } from "./editorNodes.js";
-import { isPlainObject } from "../plainObject.js";
 
 export const TARGET_FIELDS_OF_A_LINK: readonly string[] = ["doc", "linkType", "newTab", "url"];
 

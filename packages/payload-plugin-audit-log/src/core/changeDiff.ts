@@ -3,8 +3,7 @@ import { TRUNCATED_MARKER } from "../constants";
 import { failOpen } from "../utils/failOpen";
 import type { FieldPathPattern, StoredValuesOf } from "../utils/fields";
 import { isRecord } from "../utils/isRecord";
-import { localeOfSave } from "../utils/locales";
-import type { LocaleOfRequest } from "../utils/locales";
+import { localeOfSave, type LocaleOfRequest } from "../utils/locales";
 import { ComparedAsWhole, createdPaths, diffPaths, isLexicalRichText } from "./diffPaths";
 import { mapAtPaths, matchingRowOf, valueAt } from "./fieldPaths";
 import { withStoredLocalizedValues } from "./storedLocalizedValues";
@@ -52,9 +51,7 @@ const storedValueMissingFromDoc: ComparedValueOf = (_before, doc, stored, key) =
   doc[key] === undefined && stored[key] !== undefined ? stored[key] : doc[key];
 
 const withSavedValuesAt = (
-  before: Doc | undefined,
-  after: Doc,
-  saved: Doc,
+  { before, after, saved }: { before: Doc | undefined; after: Doc; saved: Doc },
   patterns: readonly FieldPathPattern[],
   comparedValueOf: ComparedValueOf
 ): Doc =>
@@ -72,7 +69,12 @@ export const withStoredValuesOfFieldsMissingFrom = (
   doc: Doc,
   stored: Doc,
   patterns: readonly FieldPathPattern[]
-): Doc => withSavedValuesAt(undefined, doc, stored, patterns, storedValueMissingFromDoc);
+): Doc =>
+  withSavedValuesAt(
+    { before: undefined, after: doc, saved: stored },
+    patterns,
+    storedValueMissingFromDoc
+  );
 
 function withOnlyValuesSelectedIn(before: unknown, after: unknown): unknown {
   if (isLexicalRichText(before) || isLexicalRichText(after)) return before;
@@ -161,9 +163,7 @@ export function createChangeDiff({
     const comparable = (before: Doc | undefined, doc: Doc) => {
       const storedBefore = before && stored(before);
       const after = withSavedValuesAt(
-        storedBefore,
-        storedAfter(doc),
-        submittedData,
+        { before: storedBefore, after: storedAfter(doc), saved: submittedData },
         readRestrictedFields,
         restrictedValueToCompare
       );
@@ -185,9 +185,7 @@ export function createChangeDiff({
       const storedBefore = before && stored(before);
       const readableAfter = withoutFieldsMissingFromAfter(stored(after), doc, readRestrictedFields);
       const comparedAfter = withSavedValuesAt(
-        storedBefore,
-        readableAfter ?? {},
-        submitted,
+        { before: storedBefore, after: readableAfter ?? {}, saved: submitted },
         readRestrictedFields,
         restrictedValueToCompare
       );

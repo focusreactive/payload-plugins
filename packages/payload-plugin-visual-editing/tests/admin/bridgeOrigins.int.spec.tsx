@@ -1,11 +1,9 @@
 import { act, useContext, useEffect } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpenFormsContext } from "../../src/admin/openField/openForms";
-import { PreviewPagesContext } from "../../src/admin/previewPages";
-import type { PreviewPage } from "../../src/admin/previewPages";
+import { PreviewPagesContext, type PreviewPage } from "../../src/admin/previewPages";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
 import {
   DATA_VISUAL_EDITING_ADMIN_ATTR,
@@ -15,8 +13,8 @@ import {
   VE_FRAME_HELLO_TYPE,
   VE_FRAME_SETTINGS_TYPE,
   VE_MESSAGE_TYPE,
+  type VeOpenFieldMessage,
 } from "../../src/shared/protocol";
-import type { VeOpenFieldMessage } from "../../src/shared/protocol";
 
 vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({

@@ -1,6 +1,5 @@
-import type { MarkedValue } from "./shared.js";
+import { type MarkedValue, leadingWhitespaceOfPayload, valueLengthOfPayload } from "./shared.js";
 
-import { leadingWhitespaceOfPayload, valueLengthOfPayload } from "./shared.js";
 import { payloadOf, textAfterMarker, withoutMarker } from "./stegaText.js";
 
 export type TemplateEdges = { before: string; after: string };

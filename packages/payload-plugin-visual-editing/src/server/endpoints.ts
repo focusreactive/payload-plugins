@@ -1,7 +1,11 @@
 import type { CollectionSlug, PayloadRequest, TypedUser } from "payload";
 
-import type { LiveRichTextField } from "../shared/protocol.js";
-import type { RegisterEndpoint, VisualEditingGuard } from "./guarded.js";
+import {
+  type LiveRichTextField,
+  VE_PREVIEW_GRANT_PATH,
+  VE_UNSAVED_RICH_TEXT_PATH,
+} from "../shared/protocol.js";
+import { type RegisterEndpoint, type VisualEditingGuard, pathInPlugin } from "./guarded.js";
 import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser.js";
 
 import { project } from "@focus-reactive/payload-plugin-guard";
@@ -15,10 +19,8 @@ import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint.js";
 import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint.js";
 import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint.js";
 import { richTextValueEndpoint } from "./fieldEdit/richTextValueEndpoint.js";
-import { pathInPlugin } from "./guarded.js";
 import { readUnsaved } from "./unsavedRichText/postedRequest.js";
 import { isPlainObject } from "../shared/plainObject.js";
-import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../shared/protocol.js";
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument.js";
 import { mayPreview } from "./previewers.js";
 import { PREVIEW_GRANT_TTL_MS, readPreviewGrant, signPreviewGrant } from "./previewGrant.js";

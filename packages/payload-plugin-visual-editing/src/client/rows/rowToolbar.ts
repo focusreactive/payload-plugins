@@ -1,5 +1,5 @@
 import type { BadgeSide } from "../overlay/editBadge.js";
-import type { Measure } from "../overlay/targetGeometry.js";
+import { type Measure, hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
 import type { RowAvailability, RowVisibilityChange } from "./rowAvailability.js";
 
 import {
@@ -11,11 +11,9 @@ import {
 } from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
 import { DATA_VE_TOGGLE_ATTR } from "../toggle.js";
-import { hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
 import type { VeRowSide } from "../../shared/protocol.js";
-import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
+import { type EdgeOfTheFrame, isFreeFor, placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
 
-import { isFreeFor, placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
 export type RowToolbarState = Omit<RowAvailability, "visibility"> & {

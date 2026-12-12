@@ -1,6 +1,4 @@
-import type { Timings } from "./serverTiming.js";
-
-import { SERVER_TIMING_HEADER } from "./serverTiming.js";
+import { type Timings, SERVER_TIMING_HEADER } from "./serverTiming.js";
 
 export const json = (body: unknown, status: number, timings?: Timings): Response =>
   Response.json(body, {

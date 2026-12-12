@@ -2,18 +2,19 @@ import type { Field, FormState, SanitizedDocumentPermissions } from "payload";
 
 import { describe, expect, it } from "vitest";
 
-import type { FieldHolder, HeldField } from "../../src/shared/fieldWrite";
-
-import { fieldsOfForm } from "../../src/admin/inlineEditing/formEdit";
-import { storedFieldsOf } from "../../src/server/fieldEdit/editedField";
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
-import { valueAtKey } from "../../src/shared/fieldKey";
 import {
+  type FieldHolder,
+  type HeldField,
   richTextWrittenInto,
   textWrittenInto,
   uploadOf,
   uploadWrittenInto,
 } from "../../src/shared/fieldWrite";
+
+import { fieldsOfForm } from "../../src/admin/inlineEditing/formEdit";
+import { storedFieldsOf } from "../../src/server/fieldEdit/editedField";
+import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
+import { valueAtKey } from "../../src/shared/fieldKey";
 
 const FILTERED = { alt: { exists: true } };
 

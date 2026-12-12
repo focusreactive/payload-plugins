@@ -1,8 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-
-import { Component } from "react";
+import { type ReactNode, Component } from "react";
 
 type Props = {
   children: ReactNode;

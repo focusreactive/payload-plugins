@@ -1,11 +1,31 @@
-import type { Mock, MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VeBlockTemplateOption,
+  type VeRowOptions,
+  VE_BLOCK_TEMPLATES_PATH,
+  VE_DOCUMENT_WRITTEN_TYPE,
+  VE_DOCUMENTS_PATH,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_TYPE,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_PATH,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
+} from "../../src/shared/protocol";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-import type { VeBlockTemplateOption, VeRowOptions } from "../../src/shared/protocol";
-
-import { createOverlay } from "../../src/client/createOverlay";
 import {
   BLOCK_TEMPLATES_KEPT_MS,
   ROW_OPTIONS_KEPT_MS,
@@ -21,19 +41,6 @@ import {
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
 import { applyVisualEditingRow } from "../../src/client/visualEditingRow";
-import {
-  VE_BLOCK_TEMPLATES_PATH,
-  VE_DOCUMENT_WRITTEN_TYPE,
-  VE_DOCUMENTS_PATH,
-  VE_ENDPOINT_ANSWER_TYPE,
-  VE_ENDPOINT_REQUEST_TYPE,
-  VE_MESSAGE_TYPE,
-  VE_OPEN_FORMS_TYPE,
-  VE_ROW_OPERATION_PATH,
-  VE_ROW_OPERATION_TYPE,
-  VE_ROW_OPTIONS_PATH,
-  VE_ROW_OPTIONS_REQUEST_TYPE,
-} from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";

@@ -1,7 +1,6 @@
-import type { Payload, TypedUser } from "payload";
+import { type Payload, type TypedUser, createLocalReq } from "payload";
 
 import { holdsCapability } from "@focus-reactive/payload-plugin-guard";
-import { createLocalReq } from "payload";
 
 import { PLUGIN_NAME } from "./guarded.js";
 

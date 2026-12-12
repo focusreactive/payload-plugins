@@ -1,10 +1,7 @@
 import type { FormState } from "payload";
 
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import type { FieldStep } from "../../shared/fieldKey.js";
-
-import { isMarkable } from "../../shared/editableSchema/editableSchema.js";
-import { FIELD_PATH_SEPARATOR, fieldKeyOf } from "../../shared/fieldKey.js";
+import { type EditableSchema, isMarkable } from "../../shared/editableSchema/editableSchema.js";
+import { type FieldStep, FIELD_PATH_SEPARATOR, fieldKeyOf } from "../../shared/fieldKey.js";
 
 export type FormField = {
   formPath: string;

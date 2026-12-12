@@ -1,19 +1,18 @@
 import type { PlainObject } from "../../shared/plainObject.js";
-import type { VeRowOptions, VeRowsField } from "../../shared/protocol.js";
-import type { SignedInRequest } from "../fieldEdit/draftField.js";
-import type { DraftRead } from "../storedDocument.js";
-import type { RowEndpointOptions } from "./rowOperationEndpoint.js";
-import type { StoredRows } from "./storedRows.js";
+import { type VeRowOptions, type VeRowsField, VE_ROW_OPTIONS_PATH } from "../../shared/protocol.js";
+import {
+  type SignedInRequest,
+  BODY_UNREADABLE,
+  signedInEndpoint,
+} from "../fieldEdit/draftField.js";
+import { type DraftRead, storedDocumentOf } from "../storedDocument.js";
+import { type RowEndpointOptions, referencedBlocksOf } from "./rowOperationEndpoint.js";
+import { type StoredRows, storedRowsAt } from "./storedRows.js";
 
-import { VE_ROW_OPTIONS_PATH } from "../../shared/protocol.js";
 import { readRowsField } from "../../shared/rowOperation.js";
-import { BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField.js";
 import { projectLocaleOf } from "../localeCodesKeyingValues.js";
-import { storedDocumentOf } from "../storedDocument.js";
-import { referencedBlocksOf } from "./rowOperationEndpoint.js";
 import { optionsOf } from "./rowOptions.js";
 import { rowsOfTheUser } from "./rowsOfTheUser.js";
-import { storedRowsAt } from "./storedRows.js";
 
 type OptionsAnswer = { options: VeRowOptions | null };
 
@@ -54,13 +53,10 @@ const answerOf = async (
   const document = storedDocumentOf(req.payload, field);
   if (!document) return NO_OPTIONS;
   const find = (stored: unknown) =>
-    storedRowsAt(
-      document.schemaFields(),
-      stored,
-      field,
-      referencedBlocksOf(req),
-      rowVisibilityField ?? null
-    );
+    storedRowsAt(document.schemaFields(), stored, field, {
+      referencedBlocks: referencedBlocksOf(req),
+      visibilityField: rowVisibilityField ?? null,
+    });
   const read: DraftRead = { depth: 0, locale: field.locale, user: req.user };
   const readByTheEditor = await document.readAsTheEditor(read);
   const shown = readByTheEditor === null ? null : find(readByTheEditor);

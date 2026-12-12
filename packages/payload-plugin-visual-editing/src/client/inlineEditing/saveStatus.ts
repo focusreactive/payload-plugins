@@ -1,7 +1,6 @@
-import type { SaveRefusal } from "../../shared/fieldEdit.js";
+import { type SaveRefusal, CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import type { EditStatus } from "./editTransport.js";
 
-import { CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 
 export type SavedDocument = { name: string; href: string; open(event: MouseEvent): void };
@@ -306,6 +305,10 @@ const toneOf = ({ hasFailed, isPending, staysUntilDismissed }: StatusNotice): To
   return staysUntilDismissed ? "info" : "success";
 };
 
+const placeInTheCorner = (placed: HTMLElement) => {
+  for (const property of PLACED_PROPERTIES) placed.style.removeProperty(property);
+};
+
 export function createSaveStatus(
   doc: Document,
   onRetry: () => void,
@@ -328,11 +331,7 @@ export function createSaveStatus(
   let isUnderThePointer = false;
   const view = doc.defaultView ?? window;
 
-  const placeInTheCorner = (placed: HTMLElement) => {
-    for (const property of PLACED_PROPERTIES) placed.style.removeProperty(property);
-  };
-
-  const clearOfWhatIsTaken = (wanted: Place, box: DOMRect, edited: DOMRect): Place | null => {
+  const clearOfWhatIsTaken = (wanted: Place, box: DOMRect, editedRect: DOMRect): Place | null => {
     const taken = keptClear();
     const fitsTheView = ({ left, top }: Place): boolean =>
       left >= GAP_PX &&
@@ -346,10 +345,10 @@ export function createSaveStatus(
       .flatMap((rect) => placesBeside(rect, wanted, box))
       .filter((at) => fitsTheView(at) && isFree(at));
     const inside = new DOMRect(
-      edited.left + GAP_PX,
-      edited.top + GAP_PX,
-      Math.max(0, edited.width - GAP_PX * 2),
-      Math.max(0, edited.height - GAP_PX * 2)
+      editedRect.left + GAP_PX,
+      editedRect.top + GAP_PX,
+      Math.max(0, editedRect.width - GAP_PX * 2),
+      Math.max(0, editedRect.height - GAP_PX * 2)
     );
     return beside.find((at) => !liesOver(at, box, inside)) ?? beside[0] ?? null;
   };

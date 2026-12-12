@@ -1,8 +1,7 @@
-import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
+import { type BuildAdminEditUrl, adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { Marker } from "./markerExtractor.js";
 
-import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { spreadVeIdentity } from "../../shared/shared.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
@@ -35,34 +34,34 @@ export interface TargetRegistry {
   disposeAll(): void;
 }
 
+const buildBindings = (marker: Marker, ctx: TargetRegistryCtx) => {
+  const locale = marker.locale ?? ctx.locale;
+  const href = adminUrlIn(
+    ctx.adminOrigin,
+    ctx.buildAdminEditUrl({
+      ...spreadVeIdentity(marker),
+      ...(marker.key !== undefined && { key: marker.key }),
+      locale,
+      adminBasePath: ctx.adminBasePath,
+    })
+  );
+  const clickHandler = buildOverlayClickHandler({
+    ...spreadVeIdentity(marker),
+    key: marker.key,
+    href,
+    adminOrigin: ctx.adminOrigin,
+    locale,
+    opensInANewTab: () => ctx.opensInANewTab?.(veDocumentOf(marker)) ?? false,
+  });
+  return { href, clickHandler };
+};
+
+const clearTarget = (target: HTMLElement) => {
+  target.removeAttribute(DATA_VE_TARGET_ATTR);
+};
+
 export function createTargetRegistry(): TargetRegistry {
   const configs = new Map<HTMLElement, TargetConfig>();
-
-  const buildBindings = (marker: Marker, ctx: TargetRegistryCtx) => {
-    const locale = marker.locale ?? ctx.locale;
-    const href = adminUrlIn(
-      ctx.adminOrigin,
-      ctx.buildAdminEditUrl({
-        ...spreadVeIdentity(marker),
-        ...(marker.key !== undefined && { key: marker.key }),
-        locale,
-        adminBasePath: ctx.adminBasePath,
-      })
-    );
-    const clickHandler = buildOverlayClickHandler({
-      ...spreadVeIdentity(marker),
-      key: marker.key,
-      href,
-      adminOrigin: ctx.adminOrigin,
-      locale,
-      opensInANewTab: () => ctx.opensInANewTab?.(veDocumentOf(marker)) ?? false,
-    });
-    return { href, clickHandler };
-  };
-
-  const clearTarget = (target: HTMLElement) => {
-    target.removeAttribute(DATA_VE_TARGET_ATTR);
-  };
 
   return {
     upsert(target, marker, ctx) {

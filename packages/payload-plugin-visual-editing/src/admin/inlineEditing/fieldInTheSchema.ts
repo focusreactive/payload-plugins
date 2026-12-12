@@ -1,8 +1,7 @@
-import type { PlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 
 import { getFieldPaths } from "payload/shared";
 
-import { isPlainObject } from "../../shared/plainObject.js";
 import { listOf } from "../../shared/rowsFieldSchema.js";
 
 export type FieldInTheSchema = { field: PlainObject; schemaPath: string };

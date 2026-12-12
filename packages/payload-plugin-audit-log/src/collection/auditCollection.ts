@@ -1,9 +1,9 @@
-import { Forbidden } from "payload";
-import type {
-  CollectionBeforeOperationHook,
-  CollectionConfig,
-  Field,
-  HookOperationType,
+import {
+  Forbidden,
+  type CollectionBeforeOperationHook,
+  type CollectionConfig,
+  type Field,
+  type HookOperationType,
 } from "payload";
 import {
   ACTOR_SOURCES,

@@ -2,7 +2,12 @@ import type { SelectType } from "payload";
 
 import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
 import type { Unsaved, User } from "./postedRequest.js";
-import type { SavedReferencesOnly, UnsavedRichText } from "./readContext.js";
+import {
+  type SavedReferencesOnly,
+  type UnsavedRichText,
+  SAVED_REFERENCES_ONLY_CONTEXT_KEY,
+  UNSAVED_RICH_TEXT_CONTEXT_KEY,
+} from "./readContext.js";
 
 import { FIELD_PATH_SEPARATOR, valueAtKey } from "../../shared/fieldKey.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -10,7 +15,6 @@ import { rootOf } from "../../shared/richText/editorNodes.js";
 import { shapeOf } from "../../shared/richText/shapeOf.js";
 import { isMetaInfo, META_KEY } from "../../shared/shared.js";
 import { documentAddressOf, keyedFieldAddressOf } from "../../shared/veDocument.js";
-import { SAVED_REFERENCES_ONLY_CONTEXT_KEY, UNSAVED_RICH_TEXT_CONTEXT_KEY } from "./readContext.js";
 import { withHeldReferences } from "./savedReferences.js";
 
 export type UnsavedRichTextDepth = number | ((field: LiveRichTextField) => number | undefined);

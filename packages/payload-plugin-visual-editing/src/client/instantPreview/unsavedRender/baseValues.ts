@@ -1,8 +1,12 @@
-import type { LiveRichTextField, VeFieldPatchMessage } from "../../../shared/protocol.js";
+import {
+  type LiveRichTextField,
+  type VeFieldPatchMessage,
+  VE_DOCUMENT_SAVED_TYPE,
+  VE_FIELD_PATCH_TYPE,
+} from "../../../shared/protocol.js";
 import type { ValueSource } from "./valueSource.js";
 
 import { isPlainObject } from "../../../shared/plainObject.js";
-import { VE_DOCUMENT_SAVED_TYPE, VE_FIELD_PATCH_TYPE } from "../../../shared/protocol.js";
 import { rootOf } from "../../../shared/richText/editorNodes.js";
 import { fieldKeyOfRichTextNode } from "../../../shared/richText/nodeKey.js";
 import { hasReferences } from "../../../shared/richText/references.js";

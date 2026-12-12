@@ -3,30 +3,42 @@
 import { useConfig } from "@payloadcms/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { VeDocument } from "../shared/protocol.js";
-
-import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import { announceOpenField } from "../shared/openFieldEvent.js";
 import {
+  type VeDocument,
   VE_ADMIN_UNLOADED_TYPE,
   VE_FOCUS_KEY_PARAM,
   VE_FOCUS_PARAM,
   VE_MESSAGE_TYPE,
+  type DocKind,
+  type VeAdminUnloadedMessage,
+  type VeOpenFieldMessage,
 } from "../shared/protocol.js";
+
+import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
+import { announceOpenField } from "../shared/openFieldEvent.js";
 import { documentAddressOf } from "../shared/veDocument.js";
-import type { DocKind, VeAdminUnloadedMessage } from "../shared/protocol.js";
-import type { VeOpenFieldMessage } from "../shared/protocol.js";
 import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
 import { answerFrameHellos } from "./frameSettings.js";
 import { createLeftPreviewPages, ROW_CAPABILITIES } from "./leftPreviewPages.js";
 import { openDocumentOf } from "./openField/openDocument.js";
-import { createOpenForms, currentFormPathOf, OpenFormsContext } from "./openField/openForms.js";
-import type { OpenForms } from "./openField/openForms.js";
+import {
+  createOpenForms,
+  currentFormPathOf,
+  OpenFormsContext,
+  type OpenForms,
+} from "./openField/openForms.js";
 import { parseFieldPath } from "./parseFieldPath.js";
-import { isFromAdminOrPreviewPage, PreviewPagesContext } from "./previewPages.js";
-import type { AnnouncePreviewPage, PreviewPage } from "./previewPages.js";
-import { resolveContainerChain } from "./resolveContainerChain.js";
-import type { ContainerInstruction, ResolverField } from "./resolveContainerChain.js";
+import {
+  isFromAdminOrPreviewPage,
+  PreviewPagesContext,
+  type AnnouncePreviewPage,
+  type PreviewPage,
+} from "./previewPages.js";
+import {
+  resolveContainerChain,
+  type ContainerInstruction,
+  type ResolverField,
+} from "./resolveContainerChain.js";
 import { useAdminApiUrl } from "./useAdminApiUrl.js";
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
@@ -89,8 +101,7 @@ type FocusTarget = { docId?: string; locale?: string; takesFocus?: boolean };
 
 const focusFieldPath = async (
   path: string,
-  kind: DocKind,
-  slug: string,
+  { kind, slug }: { kind: DocKind; slug: string },
   getFields: EntityFieldsLookup,
   target: FocusTarget = {}
 ): Promise<void> => {
@@ -134,9 +145,14 @@ const focusFieldOnceFormIsOpen = async (
       type: VE_MESSAGE_TYPE,
     };
     const formPath = currentFormPathOf(message, openForms.forms);
-    await focusFieldPath(formPath, document.kind, document.collectionSlug, getFields, {
-      ...(document.docId === undefined ? {} : { docId: document.docId }),
-    });
+    await focusFieldPath(
+      formPath,
+      { kind: document.kind, slug: document.collectionSlug },
+      getFields,
+      {
+        ...(document.docId === undefined ? {} : { docId: document.docId }),
+      }
+    );
   } finally {
     forgetFocusParam();
   }
@@ -240,8 +256,7 @@ export function VisualEditingBridgeProvider({
     const focusInTheDrawer = (message: VeOpenFieldMessage, takesFocus: boolean) =>
       focusFieldPath(
         currentFormPathOf(message, openForms.forms),
-        message.kind,
-        message.collectionSlug,
+        { kind: message.kind, slug: message.collectionSlug },
         getFields,
         {
           ...(message.docId === undefined ? {} : { docId: message.docId }),
@@ -273,8 +288,7 @@ export function VisualEditingBridgeProvider({
         }
         void focusFieldPath(
           currentFormPathOf(data, openForms.forms),
-          "collection",
-          data.collectionSlug,
+          { kind: "collection", slug: data.collectionSlug },
           getFields,
           { docId: current.id, locale: data.locale, takesFocus }
         );
@@ -289,8 +303,7 @@ export function VisualEditingBridgeProvider({
         }
         void focusFieldPath(
           currentFormPathOf(data, openForms.forms),
-          "global",
-          data.collectionSlug,
+          { kind: "global", slug: data.collectionSlug },
           getFields,
           { locale: data.locale, takesFocus }
         );

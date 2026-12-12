@@ -1,13 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
-import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
+import { type RenderRow, type RowRenderer, createRowRenderer } from "../rows/rowRenderer.js";
 
-import { createRowRenderer } from "../rows/rowRenderer.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 
 type ShownRow = { id: number; into: HTMLElement; rendered: ReactNode; shown: () => void };
@@ -35,10 +33,10 @@ export function useRenderedRows(renderRow: RenderRow<ReactNode> | undefined): Re
     let shownRows = 0;
     return createRowRenderer<ReactNode>(
       async (row) => (await latestRenderRow.current?.(row)) ?? null,
-      (into, rendered, shown) => {
+      (into, rendered, onShown) => {
         shownRows += 1;
         const id = shownRows;
-        setShown((rows) => [...rows, { id, into, rendered, shown }]);
+        setShown((rows) => [...rows, { id, into, rendered, shown: onShown }]);
         return () => setShown((rows) => rows.filter((row) => row.id !== id));
       }
     );

@@ -1,7 +1,6 @@
-import type { PlainObject } from "./plainObject.js";
+import { type PlainObject, isPlainObject } from "./plainObject.js";
 
 import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey.js";
-import { isPlainObject } from "./plainObject.js";
 
 export type BlocksBySlug = Readonly<Record<string, unknown>>;
 

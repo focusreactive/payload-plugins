@@ -1,6 +1,13 @@
 import { createHmac } from "node:crypto";
-import { AuthenticationError, LockedAuth, formatNames, toWords } from "payload";
-import type { AfterErrorHook, Payload, PayloadRequest } from "payload";
+import {
+  AuthenticationError,
+  LockedAuth,
+  formatNames,
+  toWords,
+  type AfterErrorHook,
+  type Payload,
+  type PayloadRequest,
+} from "payload";
 import {
   FAILED_LOGIN_REPEAT_THRESHOLD,
   FAILED_LOGIN_REPEAT_RESERVE,

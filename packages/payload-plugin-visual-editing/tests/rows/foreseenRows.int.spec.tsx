@@ -2,13 +2,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
-import type { ForeseenRows, LayoutOf } from "../../src/client/rows/foreseenRows";
-import type { RowTargets } from "../../src/client/rows/rowTargets";
-import type { VeRowOptions } from "../../src/shared/protocol";
-
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
+import { type FieldTracker, createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import {
+  type ForeseenRows,
+  type LayoutOf,
   createForeseenRows,
   DATA_VE_FORESEEN_ATTR,
   DATA_VE_FORESEEN_GROW_ATTR,
@@ -20,9 +17,10 @@ import {
   FORESEEN_MOVE_MS,
   FORESEEN_SHOWN,
 } from "../../src/client/rows/foreseenRows";
-import { createRowTargets } from "../../src/client/rows/rowTargets";
+import { type RowTargets, createRowTargets } from "../../src/client/rows/rowTargets";
+import { type VeRowOptions, DATA_VE_ROW_ATTR } from "../../src/shared/protocol";
+
 import { applyVisualEditingRow, visualEditingRow } from "../../src/client/visualEditingRow";
-import { DATA_VE_ROW_ATTR } from "../../src/shared/protocol";
 import { rowsFieldAddressOf } from "../../src/shared/rowOperation";
 
 import { markedText } from "../support/markedData";

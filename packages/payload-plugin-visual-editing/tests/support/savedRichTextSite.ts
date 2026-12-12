@@ -1,14 +1,11 @@
-import type { Access, Payload, PayloadRequest } from "payload";
-
-import { createLocalReq } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
 import type { VisualEditingPluginConfig } from "../../src/index";
-import type { Pages } from "./richTextPages";
+import { type Pages, seedPages } from "./richTextPages";
 
 import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../../src/shared/protocol";
 
 import { startRealPayload } from "./realPayload";
-import { seedPages } from "./richTextPages";
 import { EDITOR, OUTSIDER, signIn } from "./unsavedRichTextRequests";
 import { withBody } from "./accessPolicy";
 

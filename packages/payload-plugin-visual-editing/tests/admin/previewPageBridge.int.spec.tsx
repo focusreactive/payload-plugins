@@ -1,14 +1,12 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ReportedSaves } from "../../src/admin/reportedSaves";
+import { type ReportedSaves, createReportedSaves } from "../../src/admin/reportedSaves";
 
 import { useOpenDocumentForm } from "../../src/admin/inlineEditing/useOpenDocumentForm";
 import { PreviewPageBridge } from "../../src/admin/PreviewPageBridge";
-import { createReportedSaves } from "../../src/admin/reportedSaves";
 import { VE_DOCUMENT_SAVED_TYPE, VE_DOCUMENT_WRITTEN_TYPE } from "../../src/shared/protocol";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";

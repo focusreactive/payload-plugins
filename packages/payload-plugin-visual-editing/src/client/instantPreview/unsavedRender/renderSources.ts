@@ -1,15 +1,13 @@
 import type { LiveRichTextRequest } from "../../../shared/protocol.js";
 import type { LiveRichTextIdentity } from "../liveRichTextOf.js";
-import type { BaseValues } from "./baseValues.js";
+import { type BaseValues, createBaseValues } from "./baseValues.js";
 import type { RenderUnsavedRichText, RenderUnsavedRichTextOnThePage } from "./liveRichText.js";
-import type { ValueSource } from "./valueSource.js";
+import { type ValueSource, valueSourceOf } from "./valueSource.js";
 
 import { isMetaInfo } from "../../../shared/shared.js";
 import { keyedFieldAddressOf } from "../../../shared/veDocument.js";
 import { listenToPreviewGrants } from "../../previewGrant.js";
-import { createBaseValues } from "./baseValues.js";
 import { optimisticValueOf } from "./optimisticValue.js";
-import { valueSourceOf } from "./valueSource.js";
 
 export type RenderValue<Node> = (
   value: unknown,

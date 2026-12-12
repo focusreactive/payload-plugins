@@ -1,14 +1,15 @@
-import type { Overlay, OverlayCtx } from "./createOverlay.js";
-import type {
-  LiveRichText,
-  LiveRichTextOptions,
+import { type Overlay, type OverlayCtx, createOverlay } from "./createOverlay.js";
+import {
+  type LiveRichText,
+  type LiveRichTextOptions,
+  createLiveRichText,
 } from "./instantPreview/unsavedRender/liveRichText.js";
-import type { SavedRichTextShapes } from "./instantPreview/unsavedRender/savedShapes.js";
+import {
+  type SavedRichTextShapes,
+  createSavedRichTextShapes,
+} from "./instantPreview/unsavedRender/savedShapes.js";
 
 import { adminOriginOf } from "./adminWindow.js";
-import { createOverlay } from "./createOverlay.js";
-import { createLiveRichText } from "./instantPreview/unsavedRender/liveRichText.js";
-import { createSavedRichTextShapes } from "./instantPreview/unsavedRender/savedShapes.js";
 
 export type OverlayScope = { locale: string | undefined; savedShapes: SavedRichTextShapes };
 

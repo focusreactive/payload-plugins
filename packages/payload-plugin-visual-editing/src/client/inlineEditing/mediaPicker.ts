@@ -1,9 +1,8 @@
 import type { VeEditedField, VeMediaOption } from "../../shared/protocol.js";
-import type { MediaLibrary } from "./mediaLibrary.js";
+import { type MediaLibrary, FIELD_REFUSED } from "./mediaLibrary.js";
 
 import { focusedElementOf } from "../focusedElement.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
-import { FIELD_REFUSED } from "./mediaLibrary.js";
 
 export interface MediaPicker {
   open(field: VeEditedField, onUse: (media: VeMediaOption) => void, onRefused: () => void): void;

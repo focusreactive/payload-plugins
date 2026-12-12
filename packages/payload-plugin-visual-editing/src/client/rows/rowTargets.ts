@@ -1,8 +1,12 @@
-import type { VeDocument } from "../../shared/protocol.js";
+import {
+  type VeDocument,
+  DATA_VE_ROW_ATTR,
+  DATA_VE_ROWS_ATTR,
+  VE_ROW_ATTRS,
+} from "../../shared/protocol.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
 
 import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
-import { DATA_VE_ROW_ATTR, DATA_VE_ROWS_ATTR, VE_ROW_ATTRS } from "../../shared/protocol.js";
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
@@ -100,6 +104,9 @@ const elementHolding = (nodes: readonly Text[]): HTMLElement | null => {
   while (holder && !nodes.every((node) => holder?.contains(node))) holder = holder.parentElement;
   return holder;
 };
+
+const addsAFieldOfRows = (parent: Element, root: Element): boolean =>
+  [...parent.querySelectorAll(MARKED_FIELD_OF_ROWS)].some((field) => !root.contains(field));
 
 export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowTargets {
   const matches = new Set<FieldMatch>();
@@ -205,9 +212,6 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
     const addsMarkedContent = (parent: Element, holder: Element): boolean =>
       texts.some(({ textNode }) => parent.contains(textNode) && !holder.contains(textNode)) ||
       marked.some(({ root }) => parent.contains(root) && !holder.contains(root));
-
-    const addsAFieldOfRows = (parent: Element, root: Element): boolean =>
-      [...parent.querySelectorAll(MARKED_FIELD_OF_ROWS)].some((field) => !root.contains(field));
 
     const rootAroundMarkers = ({ row, textNodes }: RowWithMarkers): HTMLElement | null => {
       const holder = elementHolding(textNodes);

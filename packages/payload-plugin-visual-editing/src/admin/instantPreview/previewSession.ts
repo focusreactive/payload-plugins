@@ -1,24 +1,34 @@
 import type { FormState } from "payload";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import type { PlainObject } from "../../shared/plainObject.js";
-import type {
-  VeFieldPatchMessage,
-  VeFieldSnapshotMessage,
-  VeLiveDocument,
-  VeRenderedFields,
-  VeRichTextStructureMessage,
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotMessage,
+  type VeLiveDocument,
+  type VeRenderedFields,
+  type VeRichTextStructureMessage,
+  VE_FIELDS_RENDERED_TYPE,
+  VE_RICH_TEXT_RENDERED_TYPE,
 } from "../../shared/protocol.js";
-import type { FieldsRead, FieldValues, NodeTexts } from "./fieldMessages.js";
-import type { FieldAddresses, ToldStructures } from "./unsavedStructures.js";
+import {
+  type FieldsRead,
+  type FieldValues,
+  type NodeTexts,
+  patchOf,
+  snapshotEntriesOf,
+  snapshotOf,
+  textsSinceSaveOf,
+} from "./fieldMessages.js";
+import {
+  type FieldAddresses,
+  type ToldStructures,
+  createUnsavedStructures,
+} from "./unsavedStructures.js";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_FIELDS_RENDERED_TYPE, VE_RICH_TEXT_RENDERED_TYPE } from "../../shared/protocol.js";
 import { fieldAddressOf, isVeDocument } from "../../shared/veDocument.js";
-import { patchOf, snapshotEntriesOf, snapshotOf, textsSinceSaveOf } from "./fieldMessages.js";
 import { readFormFields } from "./formFields.js";
 import { createRichTextFieldReads } from "./richTextReads.js";
-import { createUnsavedStructures } from "./unsavedStructures.js";
 
 export { REMEMBERED_TYPED_TEXTS } from "./fieldMessages.js";
 

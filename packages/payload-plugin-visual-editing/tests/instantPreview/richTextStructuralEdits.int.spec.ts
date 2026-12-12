@@ -1,24 +1,21 @@
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { AdminState } from "../../src/admin/instantPreview/previewSession";
-import type { Overlay } from "../../src/client/createOverlay";
-import type {
-  VE_FIELDS_RENDERED_TYPE,
-  VeDocument,
-  VeRenderedMessage,
-} from "../../src/shared/protocol";
-
-import { createPreviewSession } from "../../src/admin/instantPreview/previewSession";
-import { createOverlay } from "../../src/client/createOverlay";
 import {
+  type AdminState,
+  createPreviewSession,
+} from "../../src/admin/instantPreview/previewSession";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VE_FIELDS_RENDERED_TYPE,
+  type VeDocument,
+  type VeRenderedMessage,
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,
   DATA_VE_KIND_ATTR,
   DATA_VE_PATH_ATTR,
   VE_ANNOUNCE_REQUEST_TYPE,
 } from "../../src/shared/protocol";
+
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markTextLeaves } from "../../src/shared/richText/markTextLeaves";
 import { richTextNodeKeyOf } from "../../src/shared/richText/nodeKey";
@@ -26,9 +23,8 @@ import { shapeOf } from "../../src/shared/richText/shapeOf";
 import { textLeavesOf } from "../../src/shared/richText/textLeaves";
 import { fieldAddressOf } from "../../src/shared/veDocument";
 
-import type { EditorState } from "../support/editorState";
+import { type EditorState, paragraphsOf } from "../support/editorState";
 
-import { paragraphsOf } from "../support/editorState";
 import { overlayCtx } from "../support/overlay";
 import {
   postAllFromAdmin,

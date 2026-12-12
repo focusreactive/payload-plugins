@@ -1,8 +1,12 @@
-import type { VeEditedField, VeMediaApiAnswer, VeMediaOptionsRequest } from "./protocol.js";
+import {
+  type VeEditedField,
+  type VeMediaApiAnswer,
+  type VeMediaOptionsRequest,
+  VE_MEDIA_OPTIONS_PATH,
+} from "./protocol.js";
 
 import { jsonOf } from "./endpointAnswer.js";
 import { NOT_EDITABLE } from "./fieldEdit.js";
-import { VE_MEDIA_OPTIONS_PATH } from "./protocol.js";
 
 export interface MediaApi {
   list(request: VeMediaOptionsRequest): Promise<VeMediaApiAnswer>;

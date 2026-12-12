@@ -2,14 +2,13 @@ import type { Payload } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Rest } from "../support/restRequests";
+import { type Rest, postOfJson, restOf } from "../support/restRequests";
 
 import { readUnsavedRichText } from "../../src/index";
 import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../../src/shared/protocol";
 
 import { valueAt } from "../support/markedData";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { postOfJson, restOf } from "../support/restRequests";
 import { page } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 

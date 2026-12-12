@@ -17,10 +17,14 @@ import {
   localizedFieldPaths,
   readRestrictedFieldPaths,
   storedValuesOf,
+  type SanitizedFieldsShape,
 } from "../utils/fields";
-import type { SanitizedFieldsShape } from "../utils/fields";
-import { configuredLocalesOf, localeOfSave, readsWithFallbackLocale } from "../utils/locales";
-import type { LocaleOfRequest } from "../utils/locales";
+import {
+  configuredLocalesOf,
+  localeOfSave,
+  readsWithFallbackLocale,
+  type LocaleOfRequest,
+} from "../utils/locales";
 import { hasAutosave, hasDrafts } from "../utils/versions";
 import { trackGlobalOperations } from "./globalOperationTracking";
 

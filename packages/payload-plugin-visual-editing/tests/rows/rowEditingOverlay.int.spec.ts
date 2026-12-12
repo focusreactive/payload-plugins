@@ -1,15 +1,24 @@
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-import type {
-  VeBlockTemplateOption,
-  VeRowOperationMessage,
-  VeRowOptions,
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VeBlockTemplateOption,
+  type VeRowOperationMessage,
+  type VeRowOptions,
+  VE_BLOCK_TEMPLATES_PATH,
+  VE_DOCUMENT_NOT_SAVED_TYPE,
+  VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_TYPE,
+  VE_ROW_OPERATION_ANSWER_TYPE,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_ANSWER_TYPE,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../src/shared/protocol";
 
-import { createOverlay } from "../../src/client/createOverlay";
 import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
@@ -38,20 +47,6 @@ import {
   FORESEEN_HIDDEN,
 } from "../../src/client/rows/foreseenRows";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
-import {
-  VE_BLOCK_TEMPLATES_PATH,
-  VE_DOCUMENT_NOT_SAVED_TYPE,
-  VE_DOCUMENT_SAVED_TYPE,
-  VE_ENDPOINT_ANSWER_TYPE,
-  VE_ENDPOINT_REQUEST_TYPE,
-  VE_MESSAGE_TYPE,
-  VE_OPEN_FORMS_TYPE,
-  VE_ROW_OPERATION_ANSWER_TYPE,
-  VE_ROW_OPERATION_TYPE,
-  VE_ROW_OPTIONS_ANSWER_TYPE,
-  VE_ROW_OPTIONS_REQUEST_TYPE,
-  VE_ROW_PREPARE_TYPE,
-} from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";

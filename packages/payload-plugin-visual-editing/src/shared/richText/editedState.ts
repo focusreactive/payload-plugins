@@ -1,13 +1,7 @@
-import type { PlainObject } from "../plainObject.js";
+import { type PlainObject, isPlainObject } from "../plainObject.js";
 import type { VeEditorState } from "../protocol.js";
-import type { FixedNode } from "./editableNodes.js";
-import type { EditorNode } from "./editorNodes.js";
-import type { VeRichTextFormats } from "./formats.js";
-
-import { isPlainObject } from "../plainObject.js";
-import { isSameValue } from "../sameValue.js";
-import { withoutBlockFields } from "./blockNodes.js";
 import {
+  type FixedNode,
   AUTO_LINK_NODE_TYPE,
   fixedNodesOf,
   forEachEditableNode,
@@ -25,14 +19,18 @@ import {
   TEXT_NODE_TYPE,
   withFixedNodes,
 } from "./editableNodes.js";
-import { rootOf } from "./editorNodes.js";
+import { type EditorNode, rootOf } from "./editorNodes.js";
 import {
+  type VeRichTextFormats,
   allowedFormatsOf,
   BULLET_LIST,
   CHECK_LIST,
   EVERY_TEXT_FORMAT,
   NUMBERED_LIST,
 } from "./formats.js";
+
+import { isSameValue } from "../sameValue.js";
+import { withoutBlockFields } from "./blockNodes.js";
 import { isAllowedLinkUrl } from "./linkUrls.js";
 import { BLOCK_NODE_TYPES } from "./nodeTypes.js";
 import { TARGET_FIELDS_OF_A_LINK } from "./savedNodeFields.js";

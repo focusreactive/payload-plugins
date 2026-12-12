@@ -1,10 +1,9 @@
 import type { VeEditorState } from "../../shared/protocol.js";
-import type { LengthOf, Point, TextPosition } from "../caret.js";
+import { type LengthOf, type Point, type TextPosition, textPositionAtPoint } from "../caret.js";
 
 import { isEditableNode } from "../../shared/richText/editableNodes.js";
 import { childrenOf, rootOf } from "../../shared/richText/editorNodes.js";
 import { withoutMarker } from "../../shared/stegaText.js";
-import { textPositionAtPoint } from "../caret.js";
 import { contentOf, DATA_VE_OPAQUE_ATTR } from "./richTextTwin.js";
 
 const BLOCK_TAGS: ReadonlySet<string> = new Set([

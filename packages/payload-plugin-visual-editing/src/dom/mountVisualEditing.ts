@@ -1,24 +1,28 @@
-import type { AccentOptions } from "../client/accent.js";
+import { type AccentOptions, applyAccent } from "../client/accent.js";
 import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEditor.js";
 import type { OwnerOptions } from "../client/documents/owners.js";
 import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
 import type { PreviewUrlOf } from "../client/overlay/linkGuard.js";
-import type { RenderRow } from "../client/rows/rowRenderer.js";
-import type { OverlayScope } from "../client/overlayScope.js";
-import type { SessionOptions } from "../client/session.js";
-import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
+import { type RenderRow, createRowRenderer } from "../client/rows/rowRenderer.js";
+import { type OverlayScope, savedShapesWithin } from "../client/overlayScope.js";
+import {
+  type SessionOptions,
+  createPageStore,
+  payloadApiOf,
+  sessionOf,
+} from "../client/session.js";
+import {
+  type RenderRichTextHtml,
+  type RenderRichTextValue,
+  startLiveRichTextElements,
+} from "./liveRichTextElements.js";
 
-import { applyAccent } from "../client/accent.js";
 import { hearFocusedBlock } from "../client/focusBlock.js";
 import { hearNothing } from "../client/frameSettings.js";
 import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources.js";
-import { savedShapesWithin } from "../client/overlayScope.js";
-import { createRowRenderer } from "../client/rows/rowRenderer.js";
 import { listenToSaves } from "../client/saveEvents.js";
-import { createPageStore, payloadApiOf, sessionOf } from "../client/session.js";
 import { startSessionOverlay, startSessionToggle } from "../client/sessionOverlay.js";
-import { startLiveRichTextElements } from "./liveRichTextElements.js";
 
 const showRowHtml = (into: HTMLElement, html: string, shown: () => void) => {
   // security-allow raw-html: the markup the site's own row renderer produced for a row the editor is adding
@@ -133,9 +137,14 @@ export function mountVisualEditing({
         payloadApi,
         rendersOnThePage: optimistic,
       });
-      const stopLiveRichTexts = startLiveRichTextElements(root, scope, adminOrigin, renderSources, {
-        render: renderRichText ?? renderSources.htmlOfPayload,
-        renderValue: renderRichTextValue,
+      const stopLiveRichTexts = startLiveRichTextElements(root, {
+        adminOrigin,
+        renders: {
+          render: renderRichText ?? renderSources.htmlOfPayload,
+          renderValue: renderRichTextValue,
+        },
+        scope,
+        sources: renderSources,
       });
       return () => {
         stopLiveRichTexts();

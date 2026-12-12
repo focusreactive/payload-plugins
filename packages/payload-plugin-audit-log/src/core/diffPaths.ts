@@ -107,7 +107,11 @@ export function diffPaths(
   const isIgnoredKey = (key: string, depth: number, isRow: boolean): boolean =>
     (depth === 0 && ignore.has(key)) || (isRow && key === ROW_ID_KEY);
 
-  const walk = (a: unknown, b: unknown, path: string, depth: number, isRow = false): void => {
+  const walk = (
+    a: unknown,
+    b: unknown,
+    { path, depth, isRow = false }: { path: string; depth: number; isRow?: boolean }
+  ): void => {
     if (truncated || Object.is(a, b) || isSameRelation(a, b)) return;
     const bothSameContainerKind =
       isContainer(a) && isContainer(b) && Array.isArray(a) === Array.isArray(b);
@@ -129,7 +133,11 @@ export function diffPaths(
       const { reshaped, pairs } = rowsPairedById(a, b as DocObject[]);
       if (path && reshaped) addPath(path);
       for (const { rowBefore, rowAfter, index } of pairs) {
-        walk(rowBefore, rowAfter, childPath(path, index), depth + 1, true);
+        walk(rowBefore, rowAfter, {
+          path: childPath(path, index),
+          depth: depth + 1,
+          isRow: true,
+        });
       }
       return;
     }
@@ -139,11 +147,15 @@ export function diffPaths(
     const keys = new Set([...Object.keys(aObject), ...Object.keys(bObject)]);
     for (const key of keys) {
       if (isIgnoredKey(key, depth, isRow)) continue;
-      walk(aObject[key], bObject[key], childPath(path, key), depth + 1, childrenAreRows);
+      walk(aObject[key], bObject[key], {
+        path: childPath(path, key),
+        depth: depth + 1,
+        isRow: childrenAreRows,
+      });
     }
   };
 
-  walk(before ?? {}, after ?? {}, "", 0);
+  walk(before ?? {}, after ?? {}, { path: "", depth: 0 });
   if (truncated) paths.push(TRUNCATED_MARKER);
   return paths;
 }

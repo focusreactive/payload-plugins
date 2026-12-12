@@ -1,10 +1,7 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { VisualEditingOverlay } from "../../src/client/react/VisualEditingOverlay";
 import { VisualEditingProvider } from "../../src/client/react/VisualEditingProvider";

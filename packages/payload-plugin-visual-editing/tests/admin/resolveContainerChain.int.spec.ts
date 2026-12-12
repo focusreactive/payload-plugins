@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveContainerChain } from "../../src/admin/resolveContainerChain";
-import type { ResolverField } from "../../src/admin/resolveContainerChain";
+import { resolveContainerChain, type ResolverField } from "../../src/admin/resolveContainerChain";
 
 describe("resolveContainerChain", () => {
   it("resolves a top-level leaf with no chain", () => {

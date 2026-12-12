@@ -1,14 +1,16 @@
-import type { ReactNode } from "react";
-import type { Root } from "react-dom/client";
+import { type ReactNode, act, startTransition, use, useState } from "react";
+import { type Root, createRoot } from "react-dom/client";
 
-import { act, startTransition, use, useState } from "react";
-import { createRoot } from "react-dom/client";
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveRichTextRender } from "../../src/client/react/useUnsavedRender";
-import type { LiveRichTextField, LiveRichTextRequest } from "../../src/shared/protocol";
+import {
+  type LiveRichTextField,
+  type LiveRichTextRequest,
+  VE_ANNOUNCE_REQUEST_TYPE,
+  VE_RICH_TEXT_RENDERED_TYPE,
+  VE_RICH_TEXT_STRUCTURE_TYPE,
+} from "../../src/shared/protocol";
 
 import { LiveRichText } from "../../src/client/react/LiveRichText";
 import { createSavedRichTextShapes } from "../../src/client/instantPreview/unsavedRender/savedShapes";
@@ -16,21 +18,16 @@ import { COMMIT_WAIT_MS } from "../../src/client/instantPreview/unsavedRender/un
 import { OverlayScopeContext } from "../../src/client/react/overlayContext";
 import { VisualEditingOverlay } from "../../src/client/react/VisualEditingOverlay";
 import { VisualEditingProvider } from "../../src/client/react/VisualEditingProvider";
-import {
-  VE_ANNOUNCE_REQUEST_TYPE,
-  VE_RICH_TEXT_RENDERED_TYPE,
-  VE_RICH_TEXT_STRUCTURE_TYPE,
-} from "../../src/shared/protocol";
 import { keyedFieldAddressOf } from "../../src/shared/veDocument";
 
-import type { AdminMessageOptions } from "../support/previewWindow";
-
 import {
+  type AdminMessageOptions,
   ADMIN_ORIGIN,
   postFromAdmin as dispatchFromAdmin,
   restorePreviewWindow,
   stubAdminWindow,
 } from "../support/previewWindow";
+
 import { flushMutations, settleStructure } from "../support/time";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
