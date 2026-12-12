@@ -17,6 +17,7 @@ const REMOVED = {
   after: "a",
   expiresAt: NOW + RESTORE_TOKEN_TTL_MS,
   inOtherLocales: { de: { blockType: "hero", id: "b", title: "Geheimnis" } },
+  tokenId: "3f0c5b7e-58a4-4f0e-9a51-0d1f2a6b7c8d",
   row: { blockType: "hero", concealed: "kept-from-the-page", id: "b", title: "Title of B" },
 };
 
@@ -26,7 +27,7 @@ const everyReadingOf = (token: string): string =>
   [token, Buffer.from(token, "base64url").toString("latin1")].join("\n");
 
 describe("the token that puts a removed row back", () => {
-  it("carries the row, its values of other locales, the row it came after and when it ends, and is opened with the secret at its place", () => {
+  it("carries the row, its values of other locales, the row it came after, its own id and when it ends, and is opened with the secret at its place", () => {
     expect(openRemovedRow(sealed(), PLACE, SECRET, NOW)).toEqual(REMOVED);
   });
 
@@ -64,6 +65,13 @@ describe("the token that puts a removed row back", () => {
 
     expect(openRemovedRow(token, PLACE, SECRET, REMOVED.expiresAt - 1)).not.toBeNull();
     expect(openRemovedRow(token, PLACE, SECRET, REMOVED.expiresAt)).toBeNull();
+  });
+
+  it("is not opened when it carries no id of its own", () => {
+    const { tokenId: _tokenId, ...withoutAnId } = REMOVED;
+    const token = String(sealRemovedRow(withoutAnId as never, PLACE, SECRET));
+
+    expect(openRemovedRow(token, PLACE, SECRET, NOW)).toBeNull();
   });
 
   it("is not made for a row too large to carry", () => {

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 import {
   type VeEditedField,
@@ -47,6 +49,7 @@ import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint";
 import { withExplicitValues } from "./explicitRowValues";
 import { optionsOf } from "./rowOptions";
 import { rowsOfTheUser } from "./rowsOfTheUser";
+import { isUsedRestoreToken, markRestoreTokenUsed } from "./usedRestoreTokens";
 
 export type RowEndpointOptions = {
   blockTemplates: BlockTemplates | undefined;
@@ -267,10 +270,11 @@ const answerOf = async (
 
   const place = placeOfTheField(asked.rowsField, req);
   const { operation } = asked;
-  const restored =
+  const opened =
     operation.type === "restore"
       ? openRemovedRow(operation.token, place, req.payload.secret)
       : null;
+  const restored = opened && !(await isUsedRestoreToken(req.payload, opened)) ? opened : null;
   const write = await writeOf(req, asked, options, restored);
   const written =
     "refusal" in write
@@ -294,6 +298,7 @@ const answerOf = async (
       {
         ...removed,
         expiresAt: Date.now() + RESTORE_TOKEN_TTL_MS,
+        tokenId: randomUUID(),
         ...(inOtherLocales && { inOtherLocales }),
       },
       place,
@@ -314,6 +319,7 @@ const answerOf = async (
     ? answeredBySave
     : find(await timings.measure("saved", () => field.readStored()));
   if (!isWrittenIn(saved)) return FIELD_NOT_EDITABLE;
+  if (restored) await markRestoreTokenUsed(req.payload, restored);
   const isRestoredInOneLocaleOnly =
     restored?.inOtherLocales !== undefined &&
     !(await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales));

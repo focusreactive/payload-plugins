@@ -5,6 +5,7 @@ import type { RestoredRow, StoredRow } from "../../shared/rowWrite";
 import { isPlainObject } from "../../shared/plainObject";
 
 export type RemovedRowOfAField = RestoredRow & {
+  tokenId: string;
   expiresAt: number;
   inOtherLocales?: Record<string, StoredRow>;
 };
@@ -74,9 +75,10 @@ export const openRemovedRow = (
   if (token.length > RESTORE_TOKEN_LIMIT_BYTES) return null;
   const removed = opened(token, boundTo, secret);
   if (!isPlainObject(removed) || !isPlainObject(removed.row)) return null;
-  const { after, expiresAt, row } = removed;
+  const { after, expiresAt, row, tokenId } = removed;
   if (after !== null && typeof after !== "string") return null;
+  if (typeof tokenId !== "string" || tokenId === "") return null;
   if (typeof expiresAt !== "number" || expiresAt <= now) return null;
   const inOtherLocales = rowsOfLocales(removed.inOtherLocales);
-  return { after, expiresAt, row, ...(inOtherLocales && { inOtherLocales }) };
+  return { after, expiresAt, row, tokenId, ...(inOtherLocales && { inOtherLocales }) };
 };
