@@ -1,6 +1,6 @@
 import { type CollectionConfig, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type VeRowOperation,
@@ -169,5 +169,18 @@ describe("a restore token on a document without an open form", () => {
     const restored = await operate({ token, type: "restore" });
 
     expect(restored.body).toMatchObject({ newRowId: "b", ok: true });
+  });
+
+  it("puts no row back when the use of the token cannot be kept", async () => {
+    const removed = await operate({ rowId: "b", type: "remove" });
+    const keeping = vi
+      .spyOn(payload.kv, "set")
+      .mockRejectedValueOnce(new Error("The store keeps nothing"));
+
+    const answered = await operate({ token: String(removed.body.restoreToken), type: "restore" });
+    keeping.mockRestore();
+
+    expect(answered.body).toMatchObject({ ok: false });
+    expect(labelsOf(await lines())).toEqual(["A"]);
   });
 });

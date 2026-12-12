@@ -40,7 +40,7 @@ The two row tools exist only when the project did not turn row operations off. W
    - \`{ type: "move", rowId, by: 1 or -1 }\`, one place down or up.
    - \`{ type: "duplicate", rowId }\`.
    - \`{ type: "remove", rowId }\`. The answer has a \`restoreToken\`.
-   - \`{ type: "restore", token }\` puts a removed row back. The token expires after a few minutes.
+   - \`{ type: "restore", token }\` puts a removed row back. The token works once and expires after a few minutes.
    - \`{ type: "setVisibility", rowId, hidden }\`, only for rows in \`hidableRowIds\`.
    - \`{ type: "add", beside: <row id or null>, side: "before" or "after", blockType }\`. \`blockType\` is a slug from \`blocks\` and is needed for a blocks field. A new row holds only default values: fill it in with \`${tool("editField")}\`, using its id from the answer's \`newRowId\`.
 3. The answer has the new \`rowIds\`. Do one operation, then read again before the next: another editor may have changed the rows, and then the tool refuses.

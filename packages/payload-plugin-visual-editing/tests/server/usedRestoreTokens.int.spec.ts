@@ -3,7 +3,9 @@ import { type Payload, InMemoryKVAdapter } from "payload";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  forgetRestoreTokensOverAt,
   isUsedRestoreToken,
+  markRestoreTokenUnused,
   markRestoreTokenUsed,
 } from "../../src/server/rowOperation/usedRestoreTokens";
 
@@ -29,24 +31,33 @@ describe("the restore tokens that were used", () => {
   });
 
   it("hold a token once it was used, and no other token", async () => {
-    await markRestoreTokenUsed(payload, TOKEN, NOW);
+    await markRestoreTokenUsed(payload, TOKEN);
 
     expect(await isUsedRestoreToken(payload, TOKEN)).toBe(true);
     expect(await isUsedRestoreToken(payload, LATER_TOKEN)).toBe(false);
   });
 
   it("are kept in the store of the project, so another server process knows them", async () => {
-    await markRestoreTokenUsed(payload, TOKEN, NOW);
+    await markRestoreTokenUsed(payload, TOKEN);
     const inAnotherProcess = { kv } as unknown as Payload;
 
     expect(await isUsedRestoreToken(inAnotherProcess, TOKEN)).toBe(true);
   });
 
-  it("forget the tokens whose time is over when the next one is used, and keep the rest of the store", async () => {
-    await kv.set(KEY_OF_ANOTHER_PLUGIN, true);
-    await markRestoreTokenUsed(payload, TOKEN, NOW);
+  it("do not hold a token whose use was taken back", async () => {
+    await markRestoreTokenUsed(payload, TOKEN);
 
-    await markRestoreTokenUsed(payload, LATER_TOKEN, TOKEN.expiresAt);
+    await markRestoreTokenUnused(payload, TOKEN);
+
+    expect(await isUsedRestoreToken(payload, TOKEN)).toBe(false);
+  });
+
+  it("forget the tokens whose time is over, and keep the rest of the store", async () => {
+    await kv.set(KEY_OF_ANOTHER_PLUGIN, true);
+    await markRestoreTokenUsed(payload, TOKEN);
+    await markRestoreTokenUsed(payload, LATER_TOKEN);
+
+    await forgetRestoreTokensOverAt(payload, TOKEN.expiresAt);
 
     expect(await isUsedRestoreToken(payload, TOKEN)).toBe(false);
     expect(await isUsedRestoreToken(payload, LATER_TOKEN)).toBe(true);
@@ -54,10 +65,11 @@ describe("the restore tokens that were used", () => {
     expect(await kv.has(KEY_OF_ANOTHER_PLUGIN)).toBe(true);
   });
 
-  it("still hold a used token when the expired ones cannot be listed", async () => {
+  it("keep every token when the store lists no keys, and say nothing", async () => {
     kv.keys = () => Promise.reject(new Error("The store lists no keys"));
+    await markRestoreTokenUsed(payload, TOKEN);
 
-    await markRestoreTokenUsed(payload, TOKEN, NOW);
+    await expect(forgetRestoreTokensOverAt(payload, TOKEN.expiresAt)).resolves.toBeUndefined();
 
     expect(await isUsedRestoreToken(payload, TOKEN)).toBe(true);
   });

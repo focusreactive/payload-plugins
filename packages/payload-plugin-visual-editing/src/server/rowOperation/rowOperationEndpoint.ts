@@ -49,7 +49,12 @@ import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint";
 import { withExplicitValues } from "./explicitRowValues";
 import { optionsOf } from "./rowOptions";
 import { rowsOfTheUser } from "./rowsOfTheUser";
-import { isUsedRestoreToken, markRestoreTokenUsed } from "./usedRestoreTokens";
+import {
+  forgetRestoreTokensOverAt,
+  isUsedRestoreToken,
+  markRestoreTokenUnused,
+  markRestoreTokenUsed,
+} from "./usedRestoreTokens";
 
 export type RowEndpointOptions = {
   blockTemplates: BlockTemplates | undefined;
@@ -306,6 +311,7 @@ const answerOf = async (
     );
   if (removed && !restoreToken) return FIELD_NOT_EDITABLE;
 
+  if (restored) await markRestoreTokenUsed(req.payload, restored);
   const answeredBySave = find(
     await timings.measure("save", () =>
       (restored ? field.saveAsStored : field.save)({
@@ -318,8 +324,11 @@ const answerOf = async (
   const saved = isWrittenIn(answeredBySave)
     ? answeredBySave
     : find(await timings.measure("saved", () => field.readStored()));
-  if (!isWrittenIn(saved)) return FIELD_NOT_EDITABLE;
-  if (restored) await markRestoreTokenUsed(req.payload, restored);
+  if (!isWrittenIn(saved)) {
+    if (restored) await markRestoreTokenUnused(req.payload, restored);
+    return FIELD_NOT_EDITABLE;
+  }
+  if (restored) void forgetRestoreTokensOverAt(req.payload, Date.now());
   const isRestoredInOneLocaleOnly =
     restored?.inOtherLocales !== undefined &&
     !(await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales));

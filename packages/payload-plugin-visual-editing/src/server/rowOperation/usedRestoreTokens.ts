@@ -17,7 +17,7 @@ const isOverAt = (key: string, now: number): boolean => {
   return Number(expiresAt) <= now;
 };
 
-const forgetTokensOverAt = async (payload: Payload, now: number): Promise<void> => {
+export const forgetRestoreTokensOverAt = async (payload: Payload, now: number): Promise<void> => {
   try {
     const keys = await payload.kv.keys();
     const over = keys.filter((key) => isOverAt(key, now));
@@ -30,11 +30,8 @@ const forgetTokensOverAt = async (payload: Payload, now: number): Promise<void> 
 export const isUsedRestoreToken = (payload: Payload, token: RestoreTokenUse): Promise<boolean> =>
   payload.kv.has(keyOf(token));
 
-export const markRestoreTokenUsed = async (
-  payload: Payload,
-  token: RestoreTokenUse,
-  now: number = Date.now()
-): Promise<void> => {
-  await payload.kv.set(keyOf(token), token.expiresAt);
-  await forgetTokensOverAt(payload, now);
-};
+export const markRestoreTokenUsed = (payload: Payload, token: RestoreTokenUse): Promise<void> =>
+  payload.kv.set(keyOf(token), token.expiresAt);
+
+export const markRestoreTokenUnused = (payload: Payload, token: RestoreTokenUse): Promise<void> =>
+  payload.kv.delete(keyOf(token));
