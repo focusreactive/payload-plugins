@@ -49,6 +49,8 @@ Packages use one of two builders, and relative imports follow the builder:
 
 Follow the existing style of the package you are editing.
 
+React Compiler runs at build time in `payload-plugin-visual-editing` and `payload-plugin-audit-log`, through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`. Visual-editing also runs it in its tests (`vitest.config.ts`), because its compiled components no longer memoize by hand. The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.
+
 ## Commands
 
 ```bash

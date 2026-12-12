@@ -1,5 +1,4 @@
 import { useConfig } from "@payloadcms/ui";
-import { useMemo } from "react";
 
 import {
   buildEditableSchema,
@@ -17,11 +16,9 @@ export function useEditableSchema(
   const { config, getEntityConfig } = useConfig();
   const referencedBlocks = config.blocksMap;
 
-  return useMemo(() => {
-    const collection = collectionSlug ? getEntityConfig({ collectionSlug }) : null;
-    const global = globalSlug ? getEntityConfig({ globalSlug }) : null;
-    const fields = collection?.auth ? null : (collection ?? global)?.fields;
-    if (!fields) return NOTHING_EDITABLE;
-    return buildEditableSchema(fields, { excludeFieldNames, referencedBlocks });
-  }, [collectionSlug, excludeFieldNames, getEntityConfig, globalSlug, referencedBlocks]);
+  const collection = collectionSlug ? getEntityConfig({ collectionSlug }) : null;
+  const global = globalSlug ? getEntityConfig({ globalSlug }) : null;
+  const fields = collection?.auth ? null : (collection ?? global)?.fields;
+  if (!fields) return NOTHING_EDITABLE;
+  return buildEditableSchema(fields, { excludeFieldNames, referencedBlocks });
 }

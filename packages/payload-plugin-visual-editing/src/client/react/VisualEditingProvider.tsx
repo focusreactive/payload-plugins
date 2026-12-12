@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -147,64 +146,41 @@ export function VisualEditingProvider({
     latestPreviewUrlOf.current = previewUrlOf;
   });
 
-  const value = useMemo((): VisualEditingContextType => {
-    const session = sessionOf(
-      {
-        adminBasePath,
-        adminOrigin,
-        available,
-        buildAdminEditUrl,
-        framedOnly,
-        inlineEditing,
-        instantPreview,
-        payloadApi: namedPayloadApi,
-      },
-      page
-    );
-    return {
-      ...session,
-      buildImageUrl: hasBuildImageUrl
-        ? (media, size) => latestBuildImageUrl.current?.(media, size)
-        : undefined,
-      document: pageDocumentKey ? (JSON.parse(pageDocumentKey) as PageDocument) : undefined,
-      documentBadge,
-      documentLabel: hasDocumentLabel
-        ? (info) => latestDocumentLabel.current?.(info) ?? null
-        : undefined,
-      onEdited: () => latestOnEdited.current?.(),
-      otherDocuments,
-      previewUrlOf: hasPreviewUrlOf ? (url) => latestPreviewUrlOf.current?.(url) : undefined,
-      richTextEditor: hasRichTextEditor
-        ? () => latestRichTextEditor.current?.() ?? Promise.reject(new Error(NO_EDITOR))
-        : undefined,
-      rowOperations,
-      openAddedRows,
-      rowRenderer,
-      setMode: pageStore.setMode,
-      toggleEnabled: () => pageStore.setMode(toggledMode(session.mode)),
-    };
-  }, [
-    adminBasePath,
-    adminOrigin,
-    available,
-    buildAdminEditUrl,
-    framedOnly,
-    inlineEditing,
-    instantPreview,
-    hasBuildImageUrl,
-    hasRichTextEditor,
+  const session = sessionOf(
+    {
+      adminBasePath,
+      adminOrigin,
+      available,
+      buildAdminEditUrl,
+      framedOnly,
+      inlineEditing,
+      instantPreview,
+      payloadApi: namedPayloadApi,
+    },
+    page
+  );
+  const value: VisualEditingContextType = {
+    ...session,
+    buildImageUrl: hasBuildImageUrl
+      ? (media, size) => latestBuildImageUrl.current?.(media, size)
+      : undefined,
+    document: pageDocumentKey ? (JSON.parse(pageDocumentKey) as PageDocument) : undefined,
     documentBadge,
-    hasDocumentLabel,
-    namedPayloadApi,
+    documentLabel: hasDocumentLabel
+      ? (info) => latestDocumentLabel.current?.(info) ?? null
+      : undefined,
+    onEdited: () => latestOnEdited.current?.(),
     otherDocuments,
-    hasPreviewUrlOf,
-    pageDocumentKey,
-    page,
-    pageStore,
+    previewUrlOf: hasPreviewUrlOf ? (url) => latestPreviewUrlOf.current?.(url) : undefined,
+    richTextEditor: hasRichTextEditor
+      ? () => latestRichTextEditor.current?.() ?? Promise.reject(new Error(NO_EDITOR))
+      : undefined,
     rowOperations,
     openAddedRows,
     rowRenderer,
-  ]);
+    setMode: pageStore.setMode,
+    toggleEnabled: () => pageStore.setMode(toggledMode(session.mode)),
+  };
 
   const payloadApi = payloadApiOf({ adminOrigin, payloadApi: namedPayloadApi });
   const [renderSources, setRenderSources] = useState(RENDER_SOURCES_OF_THE_PAGE_ALONE);

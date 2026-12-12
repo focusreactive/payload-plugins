@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { type OverlayScope, savedShapesWithin } from "../overlayScope";
 import { type FollowingSession, startSessionOverlay } from "../sessionOverlay";
@@ -20,7 +20,7 @@ export function VisualEditingOverlay({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const outerScope = useContext(OverlayScopeContext);
   const [savedShapes] = useState(() => savedShapesWithin(outerScope));
-  const scope = useMemo((): OverlayScope => ({ locale, savedShapes }), [locale, savedShapes]);
+  const scope: OverlayScope = { locale, savedShapes };
   const latest = useRef({ scope, session });
   const overlay = useRef<FollowingSession | null>(null);
 
