@@ -1,8 +1,10 @@
 import { useConfig } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import { buildEditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
+import {
+  buildEditableSchema,
+  type EditableSchema,
+} from "../../shared/editableSchema/editableSchema.js";
 
 type DocumentSlugs = { collectionSlug?: string; globalSlug?: string };
 

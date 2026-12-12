@@ -1,6 +1,5 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../src/shared/protocol";

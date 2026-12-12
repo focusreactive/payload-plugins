@@ -1,10 +1,9 @@
 import type { PayloadRequest } from "payload";
 
-import type { PlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 import type { VeBlockOption, VeRowOptions } from "../../shared/protocol.js";
 import type { StoredRows } from "./storedRows.js";
 
-import { isPlainObject } from "../../shared/plainObject.js";
 import { slugOfBlock } from "../../shared/rowsFieldSchema.js";
 import { urlOnTheServer } from "../rowTemplates/blockTemplates.js";
 

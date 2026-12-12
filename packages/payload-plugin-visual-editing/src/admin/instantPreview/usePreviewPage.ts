@@ -1,11 +1,14 @@
 import { useEffect } from "react";
 
-import type { VeAnnounceRequestMessage } from "../../shared/protocol.js";
+import {
+  type VeAnnounceRequestMessage,
+  VE_ANNOUNCE_REQUEST_TYPE,
+  VE_PREVIEW_GRANT_REQUEST_TYPE,
+} from "../../shared/protocol.js";
 import type { GrantedPage } from "./previewGrants.js";
 import type { PreviewSession } from "./previewSession.js";
 import type { PreviewWindow } from "./usePreviewWindow.js";
 
-import { VE_ANNOUNCE_REQUEST_TYPE, VE_PREVIEW_GRANT_REQUEST_TYPE } from "../../shared/protocol.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 
 const BLANK_PAGE_URL = "about:blank";

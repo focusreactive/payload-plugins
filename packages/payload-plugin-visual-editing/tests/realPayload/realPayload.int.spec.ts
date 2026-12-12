@@ -1,19 +1,16 @@
-import type { Payload } from "payload";
+import { type Payload, createLocalReq } from "payload";
 
 import { vercelStegaDecode } from "@vercel/stega";
-import { createLocalReq } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { ResolverField } from "../../src/admin/resolveContainerChain";
-import type { Site } from "../support/realPayload";
+import { type ResolverField, resolveContainerChain } from "../../src/admin/resolveContainerChain";
+import { type Site, seedSite, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
-import { resolveContainerChain } from "../../src/admin/resolveContainerChain";
 import { fromStegaPayload, valueLengthOfPayload } from "../../src/shared/shared";
 import { withoutMarker } from "../../src/shared/stegaText";
 
 import { everyMarkedTextIn, everyMetaIn, markersAt, metaAt, valueAt } from "../support/markedData";
-import { seedSite, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 
 const readHome = (payload: Payload, site: Site, depth: number) =>

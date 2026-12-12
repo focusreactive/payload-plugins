@@ -1,8 +1,7 @@
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 import type { Config } from "payload";
-import { vi } from "vitest";
+import { vi, type Mock } from "vitest";
 import { SYSTEM_CONFIG_KEY } from "../../src/constants";
-import type { Mock } from "vitest";
 
 type RecordedEvent = Record<string, any>;
 

@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { OwnerOptions } from "../../src/client/documents/owners";
+import { type OwnerOptions, createOwners } from "../../src/client/documents/owners";
 import type { VeDocument, VeDocumentInfo } from "../../src/shared/protocol";
 
-import { createOwners } from "../../src/client/documents/owners";
 import { createEditBadge } from "../../src/client/overlay/editBadge";
 import { DATA_VE_OWNER_ATTR } from "../../src/client/overlay/constants";
 

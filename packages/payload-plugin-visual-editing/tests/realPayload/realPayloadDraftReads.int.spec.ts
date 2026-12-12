@@ -1,7 +1,13 @@
-import type { Config, FieldHook, Payload, PayloadRequest } from "payload";
+import {
+  type Config,
+  type FieldHook,
+  type Payload,
+  type PayloadRequest,
+  createLocalReq,
+  getPayload,
+} from "payload";
 
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
-import { createLocalReq, getPayload } from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { visualEditingPlugin } from "../../src/index";

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Toggle } from "../../src/client/toggle";
-
 import {
+  type Toggle,
   createToggle,
   DATA_VE_TOGGLE_ATTR,
   TOGGLE_POSITION_STORAGE_KEY,
 } from "../../src/client/toggle";
+
 import { zoomEveryElement, zoomNoElement } from "../support/zoom";
 
 const PAGE_ZOOM = 1.25;

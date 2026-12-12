@@ -1,11 +1,11 @@
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { BaseValues } from "../../src/client/instantPreview/unsavedRender/baseValues";
+import {
+  type BaseValues,
+  createBaseValues,
+} from "../../src/client/instantPreview/unsavedRender/baseValues";
 import type { ValueSource } from "../../src/client/instantPreview/unsavedRender/valueSource";
 
-import { createBaseValues } from "../../src/client/instantPreview/unsavedRender/baseValues";
 import { rootOf } from "../../src/shared/richText/editorNodes";
 import { richTextNodeKeyOf } from "../../src/shared/richText/nodeKey";
 import { VE_DOCUMENT_SAVED_TYPE, VE_FIELD_PATCH_TYPE } from "../../src/shared/protocol";

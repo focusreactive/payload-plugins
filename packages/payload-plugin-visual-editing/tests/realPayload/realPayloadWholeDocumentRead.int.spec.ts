@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Site } from "../support/savedRichTextSite";
+import {
+  type Site,
+  fieldsOfTheLastRead,
+  readThroughEndpoint,
+  startSite,
+} from "../support/savedRichTextSite";
 
 import { START_TIMEOUT_MS } from "../support/realPayload";
 import { article, page, topLevelTypesOf } from "../support/richTextPages";
-import { fieldsOfTheLastRead, readThroughEndpoint, startSite } from "../support/savedRichTextSite";
 
 describe("the unsaved rich text endpoint of a plugin told to read the whole document", () => {
   let site: Site;

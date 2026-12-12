@@ -1,18 +1,15 @@
-import type { PlainObject } from "../../shared/plainObject.js";
-import type {
-  VeAdminCapability,
-  VeDocument,
-  VeLiveDocument,
-  VeOpenFormsRequestMessage,
-} from "../../shared/protocol.js";
-
-import { isPlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 import {
+  type VeAdminCapability,
+  type VeDocument,
+  type VeLiveDocument,
+  type VeOpenFormsRequestMessage,
   VE_ADMIN_CAPABILITIES,
   VE_ADMIN_UNLOADED_TYPE,
   VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
 } from "../../shared/protocol.js";
+
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
 import { adminOriginOf, findAdminWindow, hearTheAdmin, isFramedByAdmin } from "../adminWindow.js";
 
@@ -80,15 +77,26 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
   let isSilent = false;
   let askingAgain: ReturnType<typeof setInterval> | undefined;
 
-  const keepAsking = () => {
-    clearInterval(askingAgain);
-    askingAgain = opener ? setInterval(askTheOpener, OPENER_ASKED_EVERY_MS) : undefined;
-  };
-
   const forgetTheForms = () => {
     told = null;
     isSilent = true;
     for (const listener of listeners) listener();
+  };
+
+  const opener = isFramedByAdmin(win) ? null : findAdminWindow(win);
+  const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
+  const ask = () => opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
+
+  const askTheOpener = () => {
+    if (!opener || opener.closed) return;
+    if (told && unanswered >= ASKS_LEFT_UNANSWERED) forgetTheForms();
+    unanswered += 1;
+    ask();
+  };
+
+  const keepAsking = () => {
+    clearInterval(askingAgain);
+    askingAgain = opener ? setInterval(askTheOpener, OPENER_ASKED_EVERY_MS) : undefined;
   };
 
   const hearTheAdminUnload = (event: MessageEvent) => {
@@ -111,17 +119,6 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     keepAsking();
     if (isNews) for (const listener of listeners) listener();
   });
-
-  const opener = isFramedByAdmin(win) ? null : findAdminWindow(win);
-  const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
-  const ask = () => opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
-
-  const askTheOpener = () => {
-    if (!opener || opener.closed) return;
-    if (told && unanswered >= ASKS_LEFT_UNANSWERED) forgetTheForms();
-    unanswered += 1;
-    ask();
-  };
 
   askTheOpener();
   let asked = 1;

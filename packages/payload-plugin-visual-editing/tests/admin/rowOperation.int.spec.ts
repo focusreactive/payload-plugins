@@ -2,24 +2,25 @@ import type { FormState, SanitizedDocumentPermissions } from "payload";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import type {
-  PreparedRowState,
-  RowsForm,
-  RowStateBuilder,
-  RowTemplates,
-} from "../../src/admin/inlineEditing/rowOperation";
-import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
-import type { VeRowOperation } from "../../src/shared/protocol";
-import type { PayloadForm } from "../support/payloadForm";
-
-import { createRemovedRows, REMOVED_ROW_KEPT_MS } from "../../src/admin/inlineEditing/removedRows";
-import { createPreparedRows } from "../../src/admin/inlineEditing/preparedRows";
 import {
+  type RemovedRows,
+  createRemovedRows,
+  REMOVED_ROW_KEPT_MS,
+} from "../../src/admin/inlineEditing/removedRows";
+import {
+  type PreparedRowState,
+  type RowsForm,
+  type RowStateBuilder,
+  type RowTemplates,
   operateOnRows,
   prepareANewRow,
   rowOptionsOf,
 } from "../../src/admin/inlineEditing/rowOperation";
+import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
+import type { VeRowOperation } from "../../src/shared/protocol";
+import { type PayloadForm, payloadFormOf, turnOf } from "../support/payloadForm";
+
+import { createPreparedRows } from "../../src/admin/inlineEditing/preparedRows";
 import { rowsFieldConfigAt } from "../../src/admin/inlineEditing/rowsFieldConfig";
 import {
   ROW_ANSWER_TOLD_WITHIN_MS,
@@ -27,8 +28,6 @@ import {
   ROWS_SETTLE_CHECK_MS,
 } from "../../src/admin/inlineEditing/settlingRows";
 import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
-
-import { payloadFormOf, turnOf } from "../support/payloadForm";
 
 const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection", locale: "en" } as const;
 

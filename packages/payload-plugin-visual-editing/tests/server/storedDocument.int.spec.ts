@@ -1,11 +1,8 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { StoredDocument } from "../../src/server/storedDocument";
-
-import { storedDocumentOf } from "../../src/server/storedDocument";
+import { type StoredDocument, storedDocumentOf } from "../../src/server/storedDocument";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, READER, signIn, WRITER } from "../support/unsavedRichTextRequests";

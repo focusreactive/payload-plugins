@@ -1,14 +1,15 @@
-import type {
-  VeFieldPatch,
-  VeFieldPatchMessage,
-  VeFieldSnapshotEntry,
-  VeFieldSnapshotMessage,
-  VeLiveDocument,
+import {
+  type VeFieldPatch,
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotEntry,
+  type VeFieldSnapshotMessage,
+  type VeLiveDocument,
+  VE_FIELD_PATCH_TYPE,
+  VE_FIELD_SNAPSHOT_TYPE,
 } from "../../shared/protocol.js";
 import type { FormField } from "./formFields.js";
 import type { RichTextNodeText } from "./richTextReads.js";
 
-import { VE_FIELD_PATCH_TYPE, VE_FIELD_SNAPSHOT_TYPE } from "../../shared/protocol.js";
 import { valueAtSteps } from "../../shared/fieldKey.js";
 
 export const REMEMBERED_TYPED_TEXTS = 128;

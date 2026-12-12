@@ -1,7 +1,5 @@
-import type { LexicalEditor } from "lexical";
-import type { FieldAccess, Payload, PayloadRequest } from "payload";
-
 import {
+  type LexicalEditor,
   $createNodeSelection,
   $getRoot,
   $isTextNode,
@@ -9,20 +7,19 @@ import {
   KEY_BACKSPACE_COMMAND,
   UNDO_COMMAND,
 } from "lexical";
-import { createLocalReq } from "payload";
+import { type FieldAccess, type Payload, type PayloadRequest, createLocalReq } from "payload";
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VisualEditing } from "../../src/dom";
-import type { EditorNode } from "../../src/shared/richText/editorNodes";
+import { type VisualEditing, mountVisualEditing, richTextAttributes } from "../../src/dom";
+import { type EditorNode, childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import { DATA_VE_OPAQUE_ATTR } from "../../src/client/inlineEditing/richText/opaqueNode";
 import { DATA_VE_EDITED_ATTR } from "../../src/client/inlineEditing/richTextTwin";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import { STORAGE_KEY } from "../../src/client/visualEditingMode";
-import { mountVisualEditing, richTextAttributes } from "../../src/dom";
 import { VE_FIELD_EDIT_PATH, VE_READ_HEADER } from "../../src/shared/protocol";
-import { childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 import { isTextLeaf } from "../../src/shared/richText/textLeaves";
 
 import { valueAt } from "../support/markedData";

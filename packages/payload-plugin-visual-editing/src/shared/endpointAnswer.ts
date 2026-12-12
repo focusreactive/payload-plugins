@@ -1,6 +1,10 @@
-import type { SaveRefusal } from "./fieldEdit.js";
+import {
+  type SaveRefusal,
+  NOT_EDITABLE,
+  readSaveRefusal,
+  REQUEST_UNREADABLE,
+} from "./fieldEdit.js";
 
-import { NOT_EDITABLE, readSaveRefusal, REQUEST_UNREADABLE } from "./fieldEdit.js";
 import { isPlainObject } from "./plainObject.js";
 
 export type EndpointAnswer = { answer: unknown; refusal: SaveRefusal | null };

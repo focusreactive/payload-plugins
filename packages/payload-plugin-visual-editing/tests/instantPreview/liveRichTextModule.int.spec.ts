@@ -1,22 +1,23 @@
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type {
-  LiveRichText,
-  RenderUnsavedRichText,
-} from "../../src/client/instantPreview/unsavedRender/liveRichText";
-import type { RenderOfShape } from "../../src/client/instantPreview/unsavedRender/unsavedRender";
-import type { LiveRichTextField, LiveRichTextRequest } from "../../src/shared/protocol";
-
-import { createLiveRichText } from "../../src/client/instantPreview/unsavedRender/liveRichText";
-import { createSavedRichTextShapes } from "../../src/client/instantPreview/unsavedRender/savedShapes";
-import { STRUCTURE_SETTLE_MS } from "../../src/client/instantPreview/unsavedRender/unsavedRender";
 import {
+  type LiveRichText,
+  type RenderUnsavedRichText,
+  createLiveRichText,
+} from "../../src/client/instantPreview/unsavedRender/liveRichText";
+import {
+  type RenderOfShape,
+  STRUCTURE_SETTLE_MS,
+} from "../../src/client/instantPreview/unsavedRender/unsavedRender";
+import {
+  type LiveRichTextField,
+  type LiveRichTextRequest,
   VE_DOCUMENT_SAVED_TYPE,
   VE_RICH_TEXT_RENDERED_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../src/shared/protocol";
+
+import { createSavedRichTextShapes } from "../../src/client/instantPreview/unsavedRender/savedShapes";
 import { keyedFieldAddressOf } from "../../src/shared/veDocument";
 
 import {

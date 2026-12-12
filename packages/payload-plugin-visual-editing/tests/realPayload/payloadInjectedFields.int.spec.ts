@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { PayloadConfigs } from "../support/payloadConfig";
+import {
+  type PayloadConfigs,
+  buildPayloadConfigs,
+  fieldsOfCollection,
+} from "../support/payloadConfig";
 
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markRead } from "../../src/server/markRead";
-import { buildPayloadConfigs, fieldsOfCollection } from "../support/payloadConfig";
 import { markerIn } from "../support/markedData";
 
 describe("fields Payload adds to a config", () => {

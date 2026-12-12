@@ -1,33 +1,47 @@
 import type { CollectionConfig, FormState, Payload } from "payload";
 
-import type { Mock } from "vitest";
+import {
+  type Mock,
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { AdminState } from "../../src/admin/instantPreview/previewSession";
-import type { Overlay } from "../../src/client/createOverlay";
-import type {
-  VE_FIELDS_RENDERED_TYPE,
-  VeLiveDocument,
-  VeRenderedMessage,
+import {
+  type AdminState,
+  createPreviewSession,
+} from "../../src/admin/instantPreview/previewSession";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VE_FIELDS_RENDERED_TYPE,
+  type VeLiveDocument,
+  type VeRenderedMessage,
+  VE_FIELD_PATCH_TYPE,
+  VE_FIELD_SNAPSHOT_TYPE,
 } from "../../src/shared/protocol";
-import type { EditorNode } from "../../src/shared/richText/editorNodes";
-import type { Pages } from "../support/richTextPages";
+import { type EditorNode, childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
+import {
+  type Pages,
+  ARTICLE_TEXT_NODES,
+  readMarked,
+  readStored,
+  seedPages,
+} from "../support/richTextPages";
 
-import { createPreviewSession } from "../../src/admin/instantPreview/previewSession";
 import { hasMarker } from "../../src/shared/stegaText";
-import { createOverlay } from "../../src/client/createOverlay";
 import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
-import { VE_FIELD_PATCH_TYPE, VE_FIELD_SNAPSHOT_TYPE } from "../../src/shared/protocol";
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { isTextLeaf } from "../../src/shared/richText/textLeaves";
-import { childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 
 import { valueAt } from "../support/markedData";
 import { overlayCtx } from "../support/overlay";
 import { postFromAdmin, restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { ARTICLE_TEXT_NODES, readMarked, readStored, seedPages } from "../support/richTextPages";
 
 const pageFieldsOf = ({ fields, slug }: CollectionConfig) => (slug === "pages" ? fields : []);
 const LOCALE = "en";

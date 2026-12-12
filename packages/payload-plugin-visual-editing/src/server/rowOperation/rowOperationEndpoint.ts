@@ -1,22 +1,39 @@
-import type { PlainObject } from "../../shared/plainObject.js";
-import type {
-  VeEditedField,
-  VeRowOperation,
-  VeRowOperationAnswer,
-  VeRowOptions,
-  VeRowsField,
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+import {
+  type VeEditedField,
+  type VeRowOperation,
+  type VeRowOperationAnswer,
+  type VeRowOptions,
+  type VeRowsField,
+  VE_ROW_OPERATION_PATH,
 } from "../../shared/protocol.js";
-import type { RowWrite, RowWriteResult, StoredRow } from "../../shared/rowWrite.js";
-import type { DraftField, SignedInRequest } from "../fieldEdit/draftField.js";
+import {
+  type RowWrite,
+  type RowWriteResult,
+  type StoredRow,
+  applyRowOperation,
+  rowWriteOf,
+} from "../../shared/rowWrite.js";
+import {
+  type DraftField,
+  type SignedInRequest,
+  DOCUMENT_NOT_UPDATABLE,
+  draftFieldEndpoint,
+  FIELD_CHANGED_SINCE_SHOWN,
+  FIELD_NOT_EDITABLE,
+} from "../fieldEdit/draftField.js";
 import type { BlockTemplates } from "../rowTemplates/blockTemplates.js";
 import type { Timings } from "../serverTiming.js";
 import type { DraftRead } from "../storedDocument.js";
-import type { RemovedRowOfAField } from "./restoreToken.js";
-import type { StoredRows } from "./storedRows.js";
+import {
+  type RemovedRowOfAField,
+  openRemovedRow,
+  RESTORE_TOKEN_TTL_MS,
+  sealRemovedRow,
+} from "./restoreToken.js";
+import { type StoredRows, storedRowsAt, topLevelValueWith } from "./storedRows.js";
 
 import { holdsALocalizedField } from "../../shared/localizedFields.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_ROW_OPERATION_PATH } from "../../shared/protocol.js";
 import { newRowId } from "../../shared/rowId.js";
 import {
   readRowOperation,
@@ -31,19 +48,10 @@ import {
   namedFieldIn,
   slugOfBlock,
 } from "../../shared/rowsFieldSchema.js";
-import { applyRowOperation, rowWriteOf } from "../../shared/rowWrite.js";
-import {
-  DOCUMENT_NOT_UPDATABLE,
-  draftFieldEndpoint,
-  FIELD_CHANGED_SINCE_SHOWN,
-  FIELD_NOT_EDITABLE,
-} from "../fieldEdit/draftField.js";
 import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint.js";
 import { withExplicitValues } from "./explicitRowValues.js";
-import { openRemovedRow, RESTORE_TOKEN_TTL_MS, sealRemovedRow } from "./restoreToken.js";
 import { optionsOf } from "./rowOptions.js";
 import { rowsOfTheUser } from "./rowsOfTheUser.js";
-import { storedRowsAt, topLevelValueWith } from "./storedRows.js";
 
 export type RowEndpointOptions = {
   blockTemplates: BlockTemplates | undefined;
@@ -239,22 +247,17 @@ const isWritten = (
 };
 
 const answerOf = async (
-  field: DraftField,
-  asked: AskedRowOperation,
-  req: SignedInRequest,
+  { field, asked, req }: Omit<RowsOfADocument, "find">,
   options: RowEndpointOptions,
   timings: Timings
 ) => {
   if (field.shown === null) return DOCUMENT_NOT_UPDATABLE;
   const referencedBlocks = referencedBlocksOf(req);
   const find = (stored: unknown) =>
-    storedRowsAt(
-      field.document.schemaFields(),
-      stored,
-      asked.rowsField,
+    storedRowsAt(field.document.schemaFields(), stored, asked.rowsField, {
       referencedBlocks,
-      options.rowVisibilityField ?? null
-    );
+      visibilityField: options.rowVisibilityField ?? null,
+    });
   const rows: RowsOfADocument = { asked, field, find, req };
   const [stored, mayUpdate] = await Promise.all([
     timings.measure("stored", () => field.readStored()),
@@ -363,7 +366,7 @@ const answeredOnce = async <Answer extends object>(
 export const rowOperationEndpoint = (options: RowEndpointOptions) =>
   draftFieldEndpoint({
     answer: (field, asked: AskedRowOperation, req, timings) =>
-      answeredOnce(asked, req, () => answerOf(field, asked, req, options, timings)),
+      answeredOnce(asked, req, () => answerOf({ asked, field, req }, options, timings)),
     inTurnPerDocument: true,
     path: VE_ROW_OPERATION_PATH,
     readAsked,

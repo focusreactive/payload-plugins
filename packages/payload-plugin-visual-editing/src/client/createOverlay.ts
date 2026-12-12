@@ -5,18 +5,15 @@ import type { KeepsShape } from "./instantPreview/liveFields.js";
 import type { OwnerOptions } from "./documents/owners.js";
 import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
-import type { RowEditing } from "./rows/rowEditing.js";
+import { type RowEditing, createRowEditing } from "./rows/rowEditing.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
-import type { RowRenderer } from "./rows/rowRenderer.js";
-import type { PreviewUrlOf } from "./overlay/linkGuard.js";
-import { keepLinksInThePreview } from "./overlay/linkGuard.js";
+import { type RowRenderer, inTheLocaleOf } from "./rows/rowRenderer.js";
+import { type PreviewUrlOf, keepLinksInThePreview } from "./overlay/linkGuard.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
 import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
 import { createInstantPreview } from "./instantPreview/instantPreview.js";
-import { createRowEditing } from "./rows/rowEditing.js";
-import { inTheLocaleOf } from "./rows/rowRenderer.js";
 
 export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;

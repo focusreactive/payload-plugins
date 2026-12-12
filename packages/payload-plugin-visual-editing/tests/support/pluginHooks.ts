@@ -1,8 +1,7 @@
 import type { Config } from "payload";
 
-import type { VisualEditingPluginConfig } from "../../src/index";
+import { type VisualEditingPluginConfig, visualEditingPlugin } from "../../src/index";
 
-import { visualEditingPlugin } from "../../src/index";
 import { capabilitiesOfTheUsers } from "./accessPolicy";
 
 type Hook = (args: object) => unknown;

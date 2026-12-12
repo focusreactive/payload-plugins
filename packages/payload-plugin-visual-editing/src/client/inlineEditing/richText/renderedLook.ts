@@ -1,7 +1,13 @@
 import type { EditorThemeClasses } from "lexical";
 
 import type { VeEditorState } from "../../../shared/protocol.js";
-import type { RenderedLook } from "./pageEditor.js";
+import {
+  type RenderedLook,
+  ITALIC_CLASS,
+  STRIKETHROUGH_CLASS,
+  UNDERLINE_CLASS,
+  UNDERLINE_STRIKETHROUGH_CLASS,
+} from "./pageEditor.js";
 
 import { isEditableNode } from "../../../shared/richText/editableNodes.js";
 import { childrenOf, rootOf } from "../../../shared/richText/editorNodes.js";
@@ -9,12 +15,6 @@ import { hasMarker, withoutMarker } from "../../../shared/stegaText.js";
 import { DATA_VE_EDITED_ATTR } from "../richTextTwin.js";
 import { DATA_VE_EDITING_ATTR } from "../textEditing.js";
 import { DATA_VE_OPAQUE_ATTR } from "./opaqueNode.js";
-import {
-  ITALIC_CLASS,
-  STRIKETHROUGH_CLASS,
-  UNDERLINE_CLASS,
-  UNDERLINE_STRIKETHROUGH_CLASS,
-} from "./pageEditor.js";
 
 const PLACEHOLDER = `[${DATA_VE_OPAQUE_ATTR}]`;
 const LINE_BREAKING_PROPERTIES = ["word-break", "overflow-wrap", "line-break"] as const;

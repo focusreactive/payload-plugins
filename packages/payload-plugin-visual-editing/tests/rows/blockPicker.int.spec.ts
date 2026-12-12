@@ -1,10 +1,8 @@
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { BlockPicker, PickerSource } from "../../src/client/rows/blockPicker";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type BlockPicker,
+  type PickerSource,
   BLOCK_PICKER_LAYER,
   createBlockPicker,
   DATA_VE_BLOCK_PICKER_ATTR,

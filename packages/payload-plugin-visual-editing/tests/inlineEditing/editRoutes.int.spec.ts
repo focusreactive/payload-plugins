@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import type { AdminFormRoute, AdminForms } from "../../src/client/inlineEditing/adminForms";
-import type { EditRoutes, EditRoutesDeps } from "../../src/client/inlineEditing/editRoutes";
-import type { VeDocument, VeEditedField, VeRowOptions } from "../../src/shared/protocol";
-import type { EndpointsInMemory } from "../support/endpoints";
-
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 import {
+  type EditRoutes,
+  type EditRoutesDeps,
+  createEditRoutes,
+} from "../../src/client/inlineEditing/editRoutes";
+import {
+  type VeDocument,
+  type VeEditedField,
+  type VeRowOptions,
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_ROW_OPERATION_PATH,
   VE_ROW_OPTIONS_PATH,
 } from "../../src/shared/protocol";
-
-import { endpointsInMemory } from "../support/endpoints";
+import { type EndpointsInMemory, endpointsInMemory } from "../support/endpoints";
 
 const TITLE = { collectionSlug: "page", docId: "1", key: "title", kind: "collection" } as const;
 

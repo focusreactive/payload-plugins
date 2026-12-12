@@ -1,20 +1,19 @@
 import type { EditSession, EditSessionOptions } from "../richTextEditor.js";
-import type { EditorSelection } from "./pageEditor.js";
-import type { Toolbar } from "./toolbar.js";
-
-import { ACCENT_VAR, DEFAULT_ACCENT } from "../../overlay/constants.js";
-import { ADDED_LINE_STYLE, DATA_VE_EDITED_ATTR } from "../richTextTwin.js";
-import { addEditingStyle, DATA_VE_EDITING_ATTR } from "../textEditing.js";
 import {
+  type EditorSelection,
   createPageEditor,
   ITALIC_CLASS,
   STRIKETHROUGH_CLASS,
   UNDERLINE_CLASS,
   UNDERLINE_STRIKETHROUGH_CLASS,
 } from "./pageEditor.js";
+import { type Toolbar, createToolbar } from "./toolbar.js";
+
+import { ACCENT_VAR, DEFAULT_ACCENT } from "../../overlay/constants.js";
+import { ADDED_LINE_STYLE, DATA_VE_EDITED_ATTR } from "../richTextTwin.js";
+import { addEditingStyle, DATA_VE_EDITING_ATTR } from "../textEditing.js";
 import { DATA_VE_OPAQUE_SELECTED_ATTR } from "./opaqueNode.js";
 import { lookOf } from "./renderedLook.js";
-import { createToolbar } from "./toolbar.js";
 
 const STYLE_ID = "ve-rich-text-editing-style";
 const DATA_VE_RICH_TEXT_LOOK_ATTR = "data-ve-rich-text-look";
@@ -98,11 +97,8 @@ export function startEditSession({
     if (!toolbar?.closePopover()) onCancel();
   };
 
-  const editor = createPageEditor(
-    twin,
-    state,
-    formats,
-    {
+  const editor = createPageEditor({
+    events: {
       onCancel: cancelUnlessAPopoverCloses,
       onChange,
       onError: onCommit,
@@ -110,8 +106,11 @@ export function startEditSession({
       onToolbarKey: () => toolbar?.focus() ?? false,
       onSelection: showSelection,
     },
-    look
-  );
+    formats,
+    look,
+    state,
+    twin,
+  });
   if (!editor) {
     for (const [name, value] of editedAttrs) {
       if (value === null) twin.removeAttribute(name);

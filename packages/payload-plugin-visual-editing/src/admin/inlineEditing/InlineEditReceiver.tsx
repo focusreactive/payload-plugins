@@ -2,14 +2,20 @@
 
 import { useContext, useEffect, useState } from "react";
 
-import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
-import type { OpenForms } from "../openField/openForms.js";
-import type { HearPreviewPage, OpenDocumentForm } from "./useOpenDocumentForm.js";
+import {
+  type VeAdminCapability,
+  type VeLiveDocument,
+  VE_OPEN_FORMS_TYPE,
+} from "../../shared/protocol.js";
+import { type OpenForms, OpenFormsContext } from "../openField/openForms.js";
+import {
+  type HearPreviewPage,
+  type OpenDocumentForm,
+  useOpenDocumentForm,
+} from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
-import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
 import { ROW_CAPABILITIES } from "../leftPreviewPages.js";
-import { OpenFormsContext } from "../openField/openForms.js";
 import { useAdminApiUrl } from "../useAdminApiUrl.js";
 import { answerEndpointRequest } from "./endpointProxy.js";
 import { formEditOf } from "./formEdit.js";
@@ -25,7 +31,6 @@ import { prepareANewRow } from "./rowOperation.js";
 import { answerRowsRequest, takeBackUnsavedRows } from "./rowsRequest.js";
 import { createUnsavedRowOperations } from "./unsavedRowOperations.js";
 import { useFailedAutosaves } from "./useFailedAutosaves.js";
-import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];

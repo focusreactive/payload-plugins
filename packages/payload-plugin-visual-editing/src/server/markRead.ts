@@ -1,12 +1,11 @@
 import type { ValueExcludePredicate } from "../excludeValues.js";
-import type { EditableSchema, HolderField } from "../shared/editableSchema/editableSchema.js";
-import type { FieldStep } from "../shared/fieldKey.js";
-import type { PlainObject } from "../shared/plainObject.js";
-import type { VeDocument } from "../shared/protocol.js";
-import type { VeIdentity } from "../shared/shared.js";
-
-import { holderFieldAt } from "../shared/editableSchema/editableSchema.js";
 import {
+  type EditableSchema,
+  type HolderField,
+  holderFieldAt,
+} from "../shared/editableSchema/editableSchema.js";
+import {
+  type FieldStep,
   FIELD_PATH_SEPARATOR,
   fieldKeyOf,
   fieldKeyOfMarker,
@@ -14,11 +13,13 @@ import {
   pathOf,
   valueAtPath,
 } from "../shared/fieldKey.js";
+import { type PlainObject, isPlainObject } from "../shared/plainObject.js";
+import type { VeDocument } from "../shared/protocol.js";
+import { type VeIdentity, fieldReferenceOf, META_KEY, toStegaPayload } from "../shared/shared.js";
+
 import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "../shared/mediaOption.js";
-import { isPlainObject } from "../shared/plainObject.js";
 import { rootOf } from "../shared/richText/editorNodes.js";
 import { isRichTextNodeKey } from "../shared/richText/nodeKey.js";
-import { fieldReferenceOf, META_KEY, toStegaPayload } from "../shared/shared.js";
 import { markedValueOf } from "../shared/shownValue.js";
 import { withMarker, withoutMarker } from "../shared/stegaText.js";
 import { fieldAddressOf, idOf } from "../shared/veDocument.js";
@@ -105,7 +106,7 @@ const releaseSingleArrayOfNodes = (object: PlainObject, holders: Holders): void 
   if (arrayOfNodes === null || hasOtherContainer) return;
   for (const element of arrayOfNodes) {
     holders.delete(element);
-    delete element[META_KEY];
+    Reflect.deleteProperty(element, META_KEY);
   }
 };
 
@@ -256,7 +257,7 @@ const referenceField = (marking: Marking, valueField: ValueField): void => {
 };
 
 const resolveHolder = (marking: Marking, holder: Holder): void => {
-  delete holder.object[META_KEY];
+  Reflect.deleteProperty(holder.object, META_KEY);
   const field = fieldAt(marking, holder.segments);
   if (field !== null && embedText(marking, holder, field)) return;
 

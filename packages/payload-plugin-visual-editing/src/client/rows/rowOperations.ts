@@ -8,7 +8,11 @@ import type {
   VeRowRefusal,
   VeRowsField,
 } from "../../shared/protocol.js";
-import type { SavedDocument, StatusNotice } from "../inlineEditing/saveStatus.js";
+import {
+  type SavedDocument,
+  type StatusNotice,
+  NOTICE_SHOWN_MS,
+} from "../inlineEditing/saveStatus.js";
 import type { Foresight } from "./foreseenRows.js";
 import type { RowExecutor } from "./rowExecutor.js";
 
@@ -21,7 +25,6 @@ import {
 } from "../../shared/rowOperation.js";
 import { pathOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
-import { NOTICE_SHOWN_MS } from "../inlineEditing/saveStatus.js";
 
 export type RowsDone = { field: VeRowsField; rowId: string | null; isNew: boolean };
 
@@ -152,6 +155,11 @@ const affectedRowOf = (operation: VeRowOperation, answer: VeRowOperationAnswer):
   return answer.newRowId ?? null;
 };
 
+const newRowAddressOf = (field: VeRowsField, key: string): string =>
+  `${documentAddressOf(field)}|${key}`;
+
+const foreseeNothing: Foresee = () => UNFORESEEN;
+
 export function createRowOperations({
   executorOf,
   getLocale,
@@ -164,7 +172,7 @@ export function createRowOperations({
   const doneListeners = new Set<(done: RowsDone) => void>();
   const notSavedListeners = new Set<(document: VeDocument) => void>();
   const documentsChangedInTheForm = new Set<string>();
-  let foresee: Foresee = () => UNFORESEEN;
+  let foresee = foreseeNothing;
 
   const tellDone = (
     field: VeRowsField,
@@ -242,9 +250,6 @@ export function createRowOperations({
     { action: NonNullable<StatusNotice["action"]>; until: number }
   >();
 
-  const newRowAddressOf = (field: VeRowsField, key: string): string =>
-    `${documentAddressOf(field)}|${key}`;
-
   const undoOfTheNewRow = (field: VeRowsField, row: RowInTheAdmin) => {
     const address = newRowAddressOf(fieldInTheLocaleOfThePage(field), row.key);
     const kept = undoOfNewRows.get(address);
@@ -289,7 +294,7 @@ export function createRowOperations({
     foreseeWith(foreseeing) {
       foresee = foreseeing;
       return () => {
-        if (foresee === foreseeing) foresee = () => UNFORESEEN;
+        if (foresee === foreseeing) foresee = foreseeNothing;
       };
     },
     isOfferedFor: (document) => executorOf(document) !== null,

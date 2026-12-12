@@ -1,8 +1,7 @@
 import type { FormState } from "payload";
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";

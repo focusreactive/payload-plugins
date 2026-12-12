@@ -1,10 +1,13 @@
-import type { VeRichTextValue } from "../../shared/protocol.js";
-import type { DraftField } from "./draftField.js";
+import { type VeRichTextValue, VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
+import {
+  type DraftField,
+  DOCUMENT_NOT_UPDATABLE,
+  draftFieldEndpoint,
+  FIELD_NOT_EDITABLE,
+} from "./draftField.js";
 
 import { readEditedField } from "../../shared/fieldEdit.js";
-import { VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
 import { allowedFormatsOf } from "../../shared/richText/formats.js";
-import { DOCUMENT_NOT_UPDATABLE, draftFieldEndpoint, FIELD_NOT_EDITABLE } from "./draftField.js";
 import { missingRowOf, shownRichTextOf } from "./editedField.js";
 import { formatsOfField } from "./richTextFormats.js";
 

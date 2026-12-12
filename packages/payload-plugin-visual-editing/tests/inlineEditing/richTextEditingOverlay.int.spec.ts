@@ -1,11 +1,5 @@
-import type { LexicalEditor } from "lexical";
-import type { Mock, MockInstance } from "vitest";
-
 import {
-  DATA_VE_OPENING_ATTR,
-  OPENING_LOADER_DELAY_MS,
-} from "../../src/client/inlineEditing/openingLoader";
-import {
+  type LexicalEditor,
   $createNodeSelection,
   $getRoot,
   $getSelection,
@@ -15,11 +9,24 @@ import {
   KEY_BACKSPACE_COMMAND,
   UNDO_COMMAND,
 } from "lexical";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import {
+  DATA_VE_OPENING_ATTR,
+  OPENING_LOADER_DELAY_MS,
+} from "../../src/client/inlineEditing/openingLoader";
 
-import { createOverlay } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
+
 import {
   EDIT_SAVE_PAUSE_MS,
   EDIT_SEND_PAUSE_MS,

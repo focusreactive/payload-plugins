@@ -1,8 +1,7 @@
 import type { VeEdit, VeEditedField, VeFieldEdit, VeRichTextEdit } from "./protocol.js";
 
-import type { PlainObject } from "./plainObject.js";
+import { type PlainObject, isPlainObject } from "./plainObject.js";
 
-import { isPlainObject } from "./plainObject.js";
 import { readPostedEditorState } from "./richText/postedEditorState.js";
 import { withoutMarker } from "./stegaText.js";
 import { isVeDocument, veDocumentOf } from "./veDocument.js";

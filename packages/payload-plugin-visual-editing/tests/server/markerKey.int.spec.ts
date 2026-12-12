@@ -3,19 +3,19 @@ import type { FormState } from "payload";
 import { vercelStegaCombine, vercelStegaDecode } from "@vercel/stega";
 import { describe, expect, it } from "vitest";
 
-import type { VeIdentity } from "../../src/shared/shared";
-import type { PlainObject } from "../../src/shared/plainObject";
-
-import { createPreviewSession } from "../../src/admin/instantPreview/previewSession";
-import { markRead } from "../../src/server/markRead";
-import { VE_FIELD_SNAPSHOT_TYPE, VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
 import {
+  type VeIdentity,
   fromStegaPayload,
   leadingWhitespaceOfPayload,
   META_KEY,
   toStegaPayload,
   valueLengthOfPayload,
 } from "../../src/shared/shared";
+import type { PlainObject } from "../../src/shared/plainObject";
+
+import { createPreviewSession } from "../../src/admin/instantPreview/previewSession";
+import { markRead } from "../../src/server/markRead";
+import { VE_FIELD_SNAPSHOT_TYPE, VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
 
 const pagesSchema = {
   body: "richText",

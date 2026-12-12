@@ -3,9 +3,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Field } from "payload";
 
-import type { SchemaField } from "../../src/shared/editableSchema/editableSchema";
+import {
+  type SchemaField,
+  buildEditableSchema,
+} from "../../src/shared/editableSchema/editableSchema";
 
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markRead } from "../../src/server/markRead";
 import { META_KEY } from "../../src/shared/shared";
 

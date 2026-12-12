@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { VeIdentity } from "../../src/shared/shared";
+import { type VeIdentity, toStegaPayload } from "../../src/shared/shared";
 
-import { toStegaPayload } from "../../src/shared/shared";
 import {
   comparableText,
   edgesLeftIn,

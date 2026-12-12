@@ -31,11 +31,12 @@ export function useFailedAutosaves(
         }
         const document = form.document();
         if (!document) return;
-        const tellNotSaved = () => form.tell({ ...document, type: VE_DOCUMENT_NOT_SAVED_TYPE });
-        void latestTakeBack
-          .current(unsavedRows.takeNewestFirst())
-          .catch(() => undefined)
-          .then(tellNotSaved);
+        const takenBack = latestTakeBack.current(unsavedRows.takeNewestFirst());
+        const tellNotSavedOnceTakenBack = async () => {
+          await Promise.allSettled([takenBack]);
+          form.tell({ ...document, type: VE_DOCUMENT_NOT_SAVED_TYPE });
+        };
+        void tellNotSavedOnceTakenBack();
       },
       started() {
         unsavedAtTheStart.push(unsavedRows.count());

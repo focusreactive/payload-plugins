@@ -1,24 +1,18 @@
-import type { ActionOf, OwnerOf } from "./editBadge.js";
+import { type ActionOf, type OwnerOf, createEditBadge } from "./editBadge.js";
 import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
-import type { TargetMark } from "./constants.js";
-import type { Marker } from "./markerExtractor.js";
-import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
-import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
-import type { VeDocument } from "../../shared/protocol.js";
-
-import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
-import { hasMarker } from "../../shared/stegaText.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import {
+  type TargetMark,
   CURSOR_STYLE,
   CURSOR_STYLE_ID,
   DATA_VE_MARK_ATTR,
   DATA_VE_MODE_ATTR,
   LABEL_CLASS,
 } from "./constants.js";
-import { createEditBadge } from "./editBadge.js";
-import { createFrameLayer } from "./frameLayer.js";
+import { type Marker, groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
 import {
+  type Measure,
+  type Point,
+  type TargetGeometry,
   geometryOncePerFrame,
   grownBy,
   hasArea,
@@ -28,9 +22,17 @@ import {
   measureTargets,
   pointOf,
 } from "./targetGeometry.js";
+import {
+  type TargetConfig,
+  type TargetRegistryCtx,
+  createTargetRegistry,
+} from "./targetRegistry.js";
+import { type VeDocument, DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
+
+import { hasMarker } from "../../shared/stegaText.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { createFrameLayer } from "./frameLayer.js";
 import { createHoverController } from "./hoverController.js";
-import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
-import { createTargetRegistry } from "./targetRegistry.js";
 import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector.js";
 import { createTargetsAtPoint } from "./targetsAtPoint.js";
 
@@ -113,6 +115,12 @@ const showsAMarkerOfItsOwn = (element: Element): boolean =>
     (node) => node.nodeType === Node.TEXT_NODE && hasMarker(node.textContent ?? "")
   );
 
+const keepLinkFromNavigating = (event: MouseEvent) => {
+  if (!isPlainPrimaryClick(event)) return;
+  const element = elementOf(event);
+  if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
+  event.preventDefault();
+};
 export function createEditTargets(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -167,15 +175,15 @@ export function createEditTargets(
     const beneath = targetsAtPoint.innermostAt(point);
     return beneath && !beneath.contains(target) ? beneath : target;
   };
-  const hover = createHoverController(
+  const hover = createHoverController({
+    actionOf: (target) => getCtx().actionOf?.(target) ?? null,
     badge,
-    registry,
-    (target) => getCtx().actionOf?.(target) ?? null,
     isShown,
-    (target, at) => pointedTarget(target, at, measureNow()),
+    markOf: markOfTarget,
     measure,
-    markOfTarget
-  );
+    pointedTarget: (target, at) => pointedTarget(target, at, measureNow()),
+    registry,
+  });
   const frames =
     getCtx().mode === "always"
       ? createFrameLayer(main, isShownInThisFrame, measure, markOfTarget)
@@ -369,12 +377,6 @@ export function createEditTargets(
     if (hasTextSelection()) return;
     event.stopPropagation();
     config.clickHandler(event);
-  };
-  const keepLinkFromNavigating = (event: MouseEvent) => {
-    if (!isPlainPrimaryClick(event)) return;
-    const element = elementOf(event);
-    if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
-    event.preventDefault();
   };
   const cursorStyle = document.createElement("style");
   cursorStyle.id = CURSOR_STYLE_ID;

@@ -1,12 +1,18 @@
-import type { Payload } from "payload";
+import { type Payload, createPayloadRequest } from "payload";
 
 import { configToSchema } from "@payloadcms/graphql";
 import { GraphQL } from "@payloadcms/graphql/types";
-import { createPayloadRequest } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Pages } from "../support/richTextPages";
-import type { Rest } from "../support/restRequests";
+import {
+  type Pages,
+  article,
+  nodeMarkersOf,
+  page,
+  seedPages,
+  topLevelTypesOf,
+} from "../support/richTextPages";
+import { type Rest, API_URL, postOfJson, restOf } from "../support/restRequests";
 
 import {
   VE_PREVIEW_GRANT_PATH,
@@ -16,8 +22,6 @@ import {
 
 import { markersIn } from "../support/markedData";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { API_URL, postOfJson, restOf } from "../support/restRequests";
-import { article, nodeMarkersOf, page, seedPages, topLevelTypesOf } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
 const NAME = "http";

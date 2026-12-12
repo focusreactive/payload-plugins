@@ -2,14 +2,8 @@ import type { Payload } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Pages } from "../support/richTextPages";
-
-import { shapeOf } from "../../src/shared/richText/shapeOf";
-import { fieldAddressOf } from "../../src/shared/veDocument";
-
-import { metaAt, valueAt } from "../support/markedData";
-import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import {
+  type Pages,
   ARTICLE_TEXT_NODES,
   nodeMarkersOf,
   page,
@@ -18,6 +12,12 @@ import {
   seedPages,
   textOf,
 } from "../support/richTextPages";
+
+import { shapeOf } from "../../src/shared/richText/shapeOf";
+import { fieldAddressOf } from "../../src/shared/veDocument";
+
+import { metaAt, valueAt } from "../support/markedData";
+import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
 const shapeOfMarker = (marker: unknown) => (marker as { shape?: string }).shape;
 

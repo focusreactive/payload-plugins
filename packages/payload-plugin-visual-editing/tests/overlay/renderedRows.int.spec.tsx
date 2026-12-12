@@ -1,6 +1,5 @@
 import { act, createContext, useContext } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { RenderRow, RowRenderer, RowToRender } from "../../src/client/rows/rowRenderer";

@@ -1,6 +1,5 @@
-import type { CollectionConfig, Payload, PayloadRequest } from "payload";
+import { type CollectionConfig, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";

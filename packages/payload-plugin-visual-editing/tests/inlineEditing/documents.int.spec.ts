@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { EndpointCaller, EndpointReply } from "../../src/shared/endpointCaller";
-import type { VeDocument } from "../../src/shared/protocol";
+import { type VeDocument, VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../src/shared/protocol";
 
 import { createDocuments } from "../../src/client/documents/documents";
-import { VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../src/shared/protocol";
 
 const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
 const FOOTER = { collectionSlug: "footer", kind: "global" } as const;

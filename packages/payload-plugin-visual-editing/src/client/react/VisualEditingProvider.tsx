@@ -12,7 +12,7 @@ import {
 
 import type { PreviewUrlOf } from "../overlay/linkGuard.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
-import type { AccentOptions } from "../accent.js";
+import { type AccentOptions, applyAccent } from "../accent.js";
 import type { RichTextEditorLoader } from "../inlineEditing/richTextEditor.js";
 import type {
   DocumentBadge,
@@ -22,24 +22,23 @@ import type {
 } from "../documents/owners.js";
 import type { OtherDocuments } from "../inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
-import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
-import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
-import type { Session } from "../session.js";
-import type { VisualEditingMode } from "../visualEditingMode.js";
-
-import { applyAccent } from "../accent.js";
-import { listenToSaves } from "../saveEvents.js";
 import {
+  type RenderSources,
   listenToRenderSources,
   RENDER_SOURCES_OF_THE_PAGE_ALONE,
 } from "../instantPreview/unsavedRender/renderSources.js";
+import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
 import {
+  type Session,
   createPageStore,
   DETACHED_PAGE,
   payloadApiOf,
   sessionOf,
   toggledMode,
 } from "../session.js";
+import type { VisualEditingMode } from "../visualEditingMode.js";
+
+import { listenToSaves } from "../saveEvents.js";
 import { hearFocusedBlock } from "../focusBlock.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 import { useRenderedRows } from "./useRenderedRows.js";

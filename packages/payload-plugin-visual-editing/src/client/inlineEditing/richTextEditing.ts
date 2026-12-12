@@ -1,39 +1,41 @@
 import { keepGesturesInside } from "./gesturesInside.js";
 import type { OpeningLoader } from "./openingLoader.js";
-import type {
-  VeEditedField,
-  VeEditorState,
-  VeRichTextStateRequestMessage,
-} from "../../shared/protocol.js";
-import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-import type { FieldTracker } from "../overlay/fieldTracker.js";
-import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
-import type { Point, TextPosition } from "../caret.js";
-import type { AdminOfThePage, EditSender } from "./editRoutes.js";
-import type { FieldEdit } from "./editTransport.js";
-import type { PageFields } from "./pageFields.js";
-import type { EditSession, RichTextEditor, RichTextEditorLoader } from "./richTextEditor.js";
-
-import { answerOfReply } from "../../shared/endpointCaller.js";
-import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  type VeEditedField,
+  type VeEditorState,
+  type VeRichTextStateRequestMessage,
   DATA_VE_LIVE_RICH_TEXT_ATTR,
   DATA_VE_PATH_ATTR,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
 } from "../../shared/protocol.js";
+import { type VeRichTextFormats, readFormats } from "../../shared/richText/formats.js";
+import type { FieldTracker } from "../overlay/fieldTracker.js";
+import {
+  type AdminEditChannel,
+  type DocumentNews,
+  RICH_TEXT_STATE_TIME_LIMIT_MS,
+} from "./adminEditChannel.js";
+import { type Point, type TextPosition, letPointerThroughCovers } from "../caret.js";
+import type { AdminOfThePage, EditSender } from "./editRoutes.js";
+import type { FieldEdit } from "./editTransport.js";
+import { type PageFields, isPageField } from "./pageFields.js";
+import {
+  type EditSession,
+  type RichTextEditor,
+  type RichTextEditorLoader,
+  editorOf,
+} from "./richTextEditor.js";
+
+import { answerOfReply } from "../../shared/endpointCaller.js";
+import { isPlainObject } from "../../shared/plainObject.js";
 import { fixedNodesOf } from "../../shared/richText/editableNodes.js";
-import { readFormats } from "../../shared/richText/formats.js";
 import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
 import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument.js";
 import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
-import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
-import { isPageField } from "./pageFields.js";
-import { editorOf } from "./richTextEditor.js";
 import { readPositionAtPoint, rendersTheState } from "./readText.js";
-import { letPointerThroughCovers } from "../caret.js";
 import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin.js";
 
 export type RichTextEditingCtx = {
@@ -70,6 +72,14 @@ export const RICH_TEXT_STATE_FRESH_MS = 2000;
 export const RICH_TEXT_RENDER_TIME_LIMIT_MS = 4000;
 
 type Held = { field: VeEditedField; state: VeEditorState; formats: VeRichTextFormats };
+
+type SessionStart = {
+  twin: HTMLElement;
+  content: HTMLElement;
+  held: Held;
+  rendered: HTMLElement;
+  caret: TextPosition | null;
+};
 
 type ReadOnlyTwin = {
   twin: HTMLElement;
@@ -144,6 +154,14 @@ const clickWrapperInstead = (wrapper: HTMLElement, event: MouseEvent) => {
     detail,
   });
   if (!wrapper.dispatchEvent(click)) event.preventDefault();
+};
+
+const loadedEditorOf = async (load: RichTextEditorLoader): Promise<RichTextEditor | null> => {
+  try {
+    return editorOf(await load());
+  } catch {
+    return null;
+  }
 };
 
 export function createRichTextEditing({
@@ -310,13 +328,13 @@ export function createRichTextEditing({
   const caretAt = (shown: HTMLElement, point: Point): TextPosition | null =>
     readPositionAtPoint(shown, richTextLeaves, point);
 
-  const startSession = (
-    twin: HTMLElement,
-    content: HTMLElement,
-    { formats, state }: Held,
-    rendered: HTMLElement,
-    caret: TextPosition | null
-  ) => {
+  const startSession = ({
+    twin,
+    content,
+    held: { formats, state },
+    rendered,
+    caret,
+  }: SessionStart) => {
     try {
       return (
         editor?.startEditSession({
@@ -353,7 +371,13 @@ export function createRichTextEditing({
     const { content, root: twin } = twinOf(wrapper, ready.state);
     shown.after(twin);
     const showAgain = hide(shown);
-    const session = startSession(twin, content, ready, contentOf(shown, ready.state), caret);
+    const session = startSession({
+      caret,
+      content,
+      held: ready,
+      rendered: contentOf(shown, ready.state),
+      twin,
+    });
     if (!session) {
       twin.remove();
       showAgain();
@@ -387,14 +411,6 @@ export function createRichTextEditing({
     const { caret, openField, wrapper } = waitingClick;
     stopWaiting();
     if (!wrapper.isConnected || !begin(wrapper, ready, caret, null)) openField();
-  };
-
-  const loadedEditorOf = async (load: RichTextEditorLoader): Promise<RichTextEditor | null> => {
-    try {
-      return editorOf(await load());
-    } catch {
-      return null;
-    }
   };
 
   const takeLoadedEditor = async (load: RichTextEditorLoader) => {

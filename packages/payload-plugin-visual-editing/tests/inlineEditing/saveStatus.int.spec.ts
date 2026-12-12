@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SaveStatus } from "../../src/client/inlineEditing/saveStatus";
-
 import {
+  type SaveStatus,
   createSaveStatus,
   DATA_VE_SAVE_STATUS_ATTR,
   DISMISS_LABEL,

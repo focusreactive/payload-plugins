@@ -1,10 +1,25 @@
 import type { Payload } from "payload";
-import type { MockInstance } from "vitest";
-
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type MockInstance,
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type { LiveRichTextRequest } from "../../src/shared/protocol";
-import type { Pages } from "../support/richTextPages";
+import {
+  type Pages,
+  article,
+  page,
+  readMarked,
+  seedPages,
+  topLevelTypesOf,
+} from "../support/richTextPages";
 
 import { readUnsavedRichText } from "../../src/index";
 
@@ -16,7 +31,6 @@ import {
   START_TIMEOUT_MS,
   startRealPayload,
 } from "../support/realPayload";
-import { article, page, readMarked, seedPages, topLevelTypesOf } from "../support/richTextPages";
 import { EDITOR, postOf, signIn, streamedPostOf, WRITER } from "../support/unsavedRichTextRequests";
 import { waitFor } from "../support/time";
 

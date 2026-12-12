@@ -1,11 +1,12 @@
 import { vercelStegaSplit } from "@vercel/stega";
 import { describe, expect, it } from "vitest";
 
-import type { ValueExcludePredicate } from "../../src/excludeValues";
-import type { SchemaField } from "../../src/shared/editableSchema/editableSchema";
+import { type ValueExcludePredicate, defaultExcludeValues } from "../../src/excludeValues";
+import {
+  type SchemaField,
+  buildEditableSchema,
+} from "../../src/shared/editableSchema/editableSchema";
 
-import { defaultExcludeValues } from "../../src/excludeValues";
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markRead } from "../../src/server/markRead";
 import { markTextLeaves } from "../../src/shared/richText/markTextLeaves";
 import { shapeOf } from "../../src/shared/richText/shapeOf";

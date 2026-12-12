@@ -1,9 +1,11 @@
 import { vercelStegaSplit } from "@vercel/stega";
 import { describe, expect, it } from "vitest";
 
-import type { SchemaField } from "../../src/shared/editableSchema/editableSchema";
+import {
+  type SchemaField,
+  buildEditableSchema,
+} from "../../src/shared/editableSchema/editableSchema";
 
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markRead } from "../../src/server/markRead";
 import { isPlainObject } from "../../src/shared/plainObject";
 import { markerIn } from "../support/markedData";

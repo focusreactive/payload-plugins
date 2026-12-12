@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay } from "../../src/client/createOverlay";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
 
-import { createOverlay } from "../../src/client/createOverlay";
 import { DATA_VE_FRAME_ATTR, DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
 import {
   VE_DOCUMENTS_PATH,

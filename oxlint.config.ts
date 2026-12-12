@@ -251,6 +251,14 @@ const CMS_DAL_ONLY = {
     "App code reaches Payload through @/dal (getPayloadClient or a domain method), never getPayload directly.",
 };
 
+// Packages where every nudge of the root rules, and of the presets' correctness category that
+// applies to a plugin, is an error. Their one-closure modules are long by design, so the length of
+// a function is not counted there.
+const WARNING_FREE_PACKAGES = [
+  "packages/payload-plugin-visual-editing",
+  "packages/payload-plugin-audit-log",
+];
+
 export default defineConfig({
   extends: [core, next],
   ignorePatterns: [
@@ -462,6 +470,7 @@ export default defineConfig({
         "max-lines-per-function": "off",
         "typescript/no-non-null-assertion": "off",
         "typescript/no-explicit-any": "off",
+        "unicorn/consistent-function-scoping": "off",
       },
     },
     {
@@ -714,6 +723,56 @@ export default defineConfig({
     {
       files: [`${VISUAL_EDITING}/client/react/**`],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      files: WARNING_FREE_PACKAGES.map((name) => `${name}/**`),
+      rules: {
+        "typescript/no-non-null-assertion": "error",
+        "typescript/no-explicit-any": "error",
+        "no-duplicate-imports": "error",
+        "import/no-cycle": "error",
+        "no-empty": "error",
+        "typescript/no-dynamic-delete": "error",
+        "no-console": ["error", { allow: ["warn", "error"] }],
+        "max-lines-per-function": "off",
+        "max-depth": ["error", 4],
+        "max-params": ["error", 4],
+        "typescript/parameter-properties": "error",
+        "unicorn/consistent-function-scoping": "error",
+        "unicorn/prefer-default-parameters": "error",
+        "promise/prefer-await-to-then": "error",
+        "no-use-before-define": "error",
+        "require-unicode-regexp": "error",
+        "no-shadow": "error",
+        "no-unused-vars": "error",
+        "getter-return": "error",
+        "no-unreachable": "error",
+        "oxc/bad-match-all-arg": "error",
+      },
+    },
+    {
+      // applyVisualEditingRow is public API of ./dom; its five parameters cannot be regrouped
+      // without a breaking change.
+      files: [`${VISUAL_EDITING}/client/visualEditingRow.ts`],
+      rules: { "max-params": "off" },
+    },
+    {
+      files: WARNING_FREE_PACKAGES.flatMap((name) => [
+        `${name}/tests/**`,
+        `${name}/**/*.test.ts`,
+        `${name}/**/*.test.tsx`,
+        `${name}/**/*.spec.ts`,
+        `${name}/**/*.spec.tsx`,
+      ]),
+      rules: {
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-explicit-any": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "max-params": "off",
+        "no-console": "off",
+        "promise/prefer-await-to-then": "off",
+        "no-use-before-define": "off",
+      },
     },
   ],
 });

@@ -1,13 +1,13 @@
-import type { VeFrameSettingsMessage } from "../shared/protocol.js";
-
-import { frameVisualEditingOf } from "../shared/frameVisualEditing.js";
-import { isPlainObject } from "../shared/plainObject.js";
 import {
+  type VeFrameSettingsMessage,
   DATA_VISUAL_EDITING_ADMIN_ATTR,
   OPAQUE_ORIGIN,
   VE_FRAME_HELLO_TYPE,
   VE_FRAME_SETTINGS_TYPE,
 } from "../shared/protocol.js";
+
+import { frameVisualEditingOf } from "../shared/frameVisualEditing.js";
+import { isPlainObject } from "../shared/plainObject.js";
 
 const ANY_ORIGIN = "*";
 

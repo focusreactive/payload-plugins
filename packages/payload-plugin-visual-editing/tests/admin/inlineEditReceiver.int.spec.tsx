@@ -1,18 +1,10 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VeOpenFormsMessage } from "../../src/shared/protocol";
-
-import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
 import {
-  ROWS_SETTLE_CHECK_MS,
-  ROW_OPERATION_TIME_LIMIT_MS,
-} from "../../src/admin/inlineEditing/settlingRows";
-import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
-import {
+  type VeOpenFormsMessage,
   VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -25,6 +17,13 @@ import {
   VE_OPEN_FORMS_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
 } from "../../src/shared/protocol";
+
+import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
+import {
+  ROWS_SETTLE_CHECK_MS,
+  ROW_OPERATION_TIME_LIMIT_MS,
+} from "../../src/admin/inlineEditing/settlingRows";
+import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
 

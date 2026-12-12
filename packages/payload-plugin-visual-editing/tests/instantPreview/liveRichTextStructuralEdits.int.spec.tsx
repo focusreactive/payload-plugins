@@ -1,30 +1,31 @@
-import type { ReactNode } from "react";
-import type { Root } from "react-dom/client";
+import { type ReactNode, act } from "react";
+import { type Root, createRoot } from "react-dom/client";
 
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { AdminState, PreviewMessage } from "../../src/admin/instantPreview/previewSession";
+import {
+  type AdminState,
+  type PreviewMessage,
+  createPreviewSession,
+} from "../../src/admin/instantPreview/previewSession";
 import type { LiveRichTextRender } from "../../src/client/react/useUnsavedRender";
-import type { VeDocument } from "../../src/shared/protocol";
+import {
+  type VeDocument,
+  VE_RICH_TEXT_RENDERED_TYPE,
+  VE_RICH_TEXT_STRUCTURE_TYPE,
+} from "../../src/shared/protocol";
 
-import { createPreviewSession } from "../../src/admin/instantPreview/previewSession";
 import { LiveRichText } from "../../src/client/react/LiveRichText";
 import { liveRichTextOf } from "../../src/client/instantPreview/liveRichTextOf";
 import { VisualEditingOverlay } from "../../src/client/react/VisualEditingOverlay";
 import { VisualEditingProvider } from "../../src/client/react/VisualEditingProvider";
 import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
-import { VE_RICH_TEXT_RENDERED_TYPE, VE_RICH_TEXT_STRUCTURE_TYPE } from "../../src/shared/protocol";
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markTextLeaves } from "../../src/shared/richText/markTextLeaves";
 import { fieldAddressOf } from "../../src/shared/veDocument";
 
-import type { EditorState } from "../support/editorState";
+import { type EditorState, paragraphsWith as paragraphs } from "../support/editorState";
 
-import { paragraphsWith as paragraphs } from "../support/editorState";
 import {
   ADMIN_ORIGIN,
   postAllFromAdmin,

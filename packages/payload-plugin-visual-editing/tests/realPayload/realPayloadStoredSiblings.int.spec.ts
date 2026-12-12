@@ -12,11 +12,10 @@ import type {
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Rest } from "../support/restRequests";
+import { type Rest, postOfJson, restOf } from "../support/restRequests";
 
 import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { postOfJson, restOf } from "../support/restRequests";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
 const NAME = "stored-siblings";

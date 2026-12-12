@@ -1,15 +1,14 @@
-import type { FieldStep } from "../fieldKey.js";
-import type { PlainObject } from "../plainObject.js";
-import type { ReferencedBlocks, SchemaField } from "./schemaOfFields.js";
-
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "../fieldKey.js";
+import { type FieldStep, FIELD_PATH_SEPARATOR, isRowIndex } from "../fieldKey.js";
+import { type PlainObject, isPlainObject } from "../plainObject.js";
 import {
+  type ReferencedBlocks,
+  type SchemaField,
   DEFAULT_INTERNAL_FIELD_NAMES,
   isLocalizedField,
   schemaOfFields,
   uploadCollectionOf,
 } from "./schemaOfFields.js";
-import { isPlainObject } from "../plainObject.js";
+
 import { rowWithId } from "../rowWithId.js";
 
 export type { SchemaField } from "./schemaOfFields.js";

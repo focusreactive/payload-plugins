@@ -1,18 +1,8 @@
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { RowToolbar, RowToolbarActions } from "../../src/client/rows/rowToolbar";
-import type { VeRowOptions } from "../../src/shared/protocol";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  availabilityOf,
-  canAct,
-  NO_ROW_ACTIONS,
-  optionsAfter,
-  takesNewRow,
-} from "../../src/client/rows/rowAvailability";
-import {
+  type RowToolbar,
+  type RowToolbarActions,
   createRowToolbar,
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_FRAME_ATTR,
@@ -23,6 +13,15 @@ import {
   ROWS_LAYER,
   SHOW_LABEL,
 } from "../../src/client/rows/rowToolbar";
+import type { VeRowOptions } from "../../src/shared/protocol";
+
+import {
+  availabilityOf,
+  canAct,
+  NO_ROW_ACTIONS,
+  optionsAfter,
+  takesNewRow,
+} from "../../src/client/rows/rowAvailability";
 
 import { DATA_VE_ACTION_ATTR, LABEL_CLASS } from "../../src/client/overlay/constants";
 import { placeOnEdge, placeRowToolbar } from "../../src/client/rows/rowToolbarPlace";
