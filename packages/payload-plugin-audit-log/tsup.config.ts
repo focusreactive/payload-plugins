@@ -1,4 +1,5 @@
 import { defineConfig } from "tsup";
+import { reactCompilerForEsbuild } from "@repo/build-config/reactCompiler";
 
 export default defineConfig([
   {
@@ -17,7 +18,10 @@ export default defineConfig([
     sourcemap: true,
     splitting: false,
     clean: false,
-    external: ["react", "react/jsx-runtime"],
+    external: ["react", "react/jsx-runtime", "react/compiler-runtime"],
     banner: { js: '"use client";' },
+    esbuildPlugins: [
+      reactCompilerForEsbuild({ include: /\/src\/components\/.*\.tsx$/u, target: "19" }),
+    ],
   },
 ]);
