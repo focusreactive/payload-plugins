@@ -46,7 +46,7 @@ export const richTextAttributes = (value: unknown): Record<string, string> => {
   };
 };
 
-type LiveRichTextElements = {
+type LiveRichTextWiring = {
   scope: OverlayScope;
   adminOrigin: () => string;
   sources: RenderSources;
@@ -56,7 +56,7 @@ type LiveRichTextElements = {
 const startElement = (
   element: Element,
   identity: LiveRichTextIdentity,
-  { scope, adminOrigin, sources, renders }: LiveRichTextElements
+  { scope, adminOrigin, sources, renders }: LiveRichTextWiring
 ): (() => void) => {
   const saved = { node: element.innerHTML, shape: identity.shape };
   let live: LiveRichText<string> | null = null;
@@ -87,13 +87,13 @@ const startElement = (
 
 export function startLiveRichTextElements(
   root: HTMLElement,
-  elements: LiveRichTextElements
+  wiring: LiveRichTextWiring
 ): () => void {
-  if (!elements.sources.canShow(elements.renders)) return stopNothing;
+  if (!wiring.sources.canShow(wiring.renders)) return stopNothing;
   const stops = [...root.querySelectorAll(`[${DATA_VE_LIVE_RICH_TEXT_ATTR}]`)].flatMap(
     (element) => {
       const identity = identityOf(element);
-      return identity ? [startElement(element, identity, elements)] : [];
+      return identity ? [startElement(element, identity, wiring)] : [];
     }
   );
   return () => {
