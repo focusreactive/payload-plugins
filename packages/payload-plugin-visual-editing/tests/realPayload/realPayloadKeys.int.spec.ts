@@ -2,10 +2,9 @@ import type { Payload } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Site } from "../support/realPayload";
+import { type Site, seedSite, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
 import { markersAt, metaAt, valueAt } from "../support/markedData";
-import { seedSite, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 
 describe("a draft read through Payload with instantPreview", () => {

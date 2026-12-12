@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { AdminFormRoute } from "../../src/client/inlineEditing/adminForms";
-import type { OpenForms, PageFieldsDeps } from "../../src/client/inlineEditing/pageFields";
+import {
+  type OpenForms,
+  type PageFieldsDeps,
+  createPageFields,
+} from "../../src/client/inlineEditing/pageFields";
 
 import type { VeDocument, VeDocumentInfo } from "../../src/shared/protocol";
 
-import { createPageFields } from "../../src/client/inlineEditing/pageFields";
 import { editedFieldAddressOf } from "../../src/shared/veDocument";
 
 const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;

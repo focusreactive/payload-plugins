@@ -2,9 +2,8 @@ import type { Config, Payload, PayloadRequest, Plugin } from "payload";
 
 import { describe, expect, it } from "vitest";
 
-import type { BlockTemplates } from "../../src/index";
+import { type BlockTemplates, visualEditingPlugin } from "../../src/index";
 
-import { visualEditingPlugin } from "../../src/index";
 import {
   blockTemplatesOf,
   offeredTemplates,

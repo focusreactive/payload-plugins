@@ -1,6 +1,5 @@
-import type { FrameVisualEditing } from "./protocol.js";
-
 import {
+  type FrameVisualEditing,
   DATA_VISUAL_EDITING_ADMIN_ATTR,
   DATA_VISUAL_EDITING_ATTR,
   LIVE_PREVIEW_FRAME_ID,

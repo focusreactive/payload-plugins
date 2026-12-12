@@ -1,6 +1,5 @@
-import type { Payload, PayloadRequest } from "payload";
+import { type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { VE_DOCUMENTS_PATH, VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";

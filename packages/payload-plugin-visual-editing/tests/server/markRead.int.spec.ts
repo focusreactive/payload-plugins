@@ -1,15 +1,13 @@
 import { vercelStegaDecode } from "@vercel/stega";
 import { describe, expect, it } from "vitest";
 
-import type { ReadOfDocument } from "../../src/server/markRead";
-import type { PlainObject } from "../../src/shared/plainObject";
+import { type ReadOfDocument, markRead } from "../../src/server/markRead";
+import { type PlainObject, isPlainObject } from "../../src/shared/plainObject";
 
 import type { Field } from "payload";
 
 import { defaultExcludeValues, isUrl } from "../../src/excludeValues";
-import { markRead } from "../../src/server/markRead";
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
-import { isPlainObject } from "../../src/shared/plainObject";
 import {
   leadingWhitespaceOfPayload,
   META_KEY,

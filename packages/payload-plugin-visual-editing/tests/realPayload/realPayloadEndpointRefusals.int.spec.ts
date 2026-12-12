@@ -1,9 +1,14 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Credentials } from "../support/unsavedRichTextRequests";
+import {
+  type Credentials,
+  EDITOR,
+  OUTSIDER,
+  READER,
+  signIn,
+} from "../support/unsavedRichTextRequests";
 
 import { readUnsavedRichText } from "../../src/index";
 import {
@@ -18,7 +23,6 @@ import {
 import { withBody } from "../support/accessPolicy";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { article, page, seedPages } from "../support/richTextPages";
-import { EDITOR, OUTSIDER, READER, signIn } from "../support/unsavedRichTextRequests";
 
 const WITHOUT_PREVIEW: Credentials = { email: "no-preview@example.com", password: "no-preview" };
 const WITHOUT_EDITING: Credentials = { email: "no-editing@example.com", password: "no-editing" };

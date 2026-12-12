@@ -2,9 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-import type { FollowingSession } from "../sessionOverlay.js";
+import { type FollowingSession, startSessionToggle } from "../sessionOverlay.js";
 
-import { startSessionToggle } from "../sessionOverlay.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 import { useVisualEditing } from "./VisualEditingProvider.js";
 

@@ -22,8 +22,7 @@ import { buildFailedLoginHook } from "./hooks/failedLoginHook";
 import { withGlobalAudit } from "./hooks/globalHooks";
 import { AUDIT_SKILL } from "./mcp/skill";
 import { MAX_FILTER_LENGTH, parseQueryEventsInput, queryEvents } from "./mcp/queryEvents";
-import { normalizeOptions } from "./options";
-import type { ResolvedOptions } from "./options";
+import { normalizeOptions, type ResolvedOptions } from "./options";
 import { buildPurgeTask } from "./retention/purgeTask";
 import type { AuditLogPluginOptions } from "./types";
 

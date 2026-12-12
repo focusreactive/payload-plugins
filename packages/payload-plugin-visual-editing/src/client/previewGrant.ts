@@ -1,6 +1,9 @@
-import type { VePreviewGrantRequestMessage } from "../shared/protocol.js";
+import {
+  type VePreviewGrantRequestMessage,
+  VE_PREVIEW_GRANT_REQUEST_TYPE,
+  VE_PREVIEW_GRANT_TYPE,
+} from "../shared/protocol.js";
 
-import { VE_PREVIEW_GRANT_REQUEST_TYPE, VE_PREVIEW_GRANT_TYPE } from "../shared/protocol.js";
 import { adminOriginOf, findAdminWindow, hearTheAdmin } from "./adminWindow.js";
 import { pageLoadIdOf } from "./instantPreview/pageLoad.js";
 

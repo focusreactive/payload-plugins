@@ -6,8 +6,7 @@ import type {
   PayloadRequest,
 } from "payload";
 import { auditTarget } from "../core/auditTarget";
-import { labelOf } from "../core/resolveActor";
-import type { ResolvedActor } from "../core/resolveActor";
+import { labelOf, type ResolvedActor } from "../core/resolveActor";
 import type { AuditEventArgs } from "../core/writeEvent";
 import type { AuditActor } from "../types";
 import { failOpen } from "../utils/failOpen";

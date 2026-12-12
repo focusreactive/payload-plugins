@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VisualEditing } from "../../src/dom";
-import type { LiveRichTextRequest } from "../../src/shared/protocol";
-
-import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { STORAGE_KEY } from "../../src/client/visualEditingMode";
-import { mountVisualEditing, richTextAttributes, stripMarkers } from "../../src/dom";
 import {
+  type VisualEditing,
+  mountVisualEditing,
+  richTextAttributes,
+  stripMarkers,
+} from "../../src/dom";
+import {
+  type LiveRichTextRequest,
   VE_DOCUMENT_SAVED_TYPE,
   VE_PREVIEW_GRANT_REQUEST_TYPE,
   VE_PREVIEW_GRANT_TYPE,
@@ -15,6 +16,9 @@ import {
   VE_FRAME_SETTINGS_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../src/shared/protocol";
+
+import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
+import { STORAGE_KEY } from "../../src/client/visualEditingMode";
 import { markedText } from "../support/markedData";
 import {
   ADMIN_ORIGIN,

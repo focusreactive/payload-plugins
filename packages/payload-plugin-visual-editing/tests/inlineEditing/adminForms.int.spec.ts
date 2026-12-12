@@ -1,22 +1,21 @@
-import type { Mock } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
-import type { VeRowOptions, VeRowsField } from "../../src/shared/protocol";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type AdminForms,
   ASKS_LEFT_UNANSWERED,
   createAdminForms,
   OPENER_ASKED_EVERY_MS,
 } from "../../src/client/inlineEditing/adminForms";
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 import {
+  type VeRowOptions,
+  type VeRowsField,
   VE_ADMIN_UNLOADED_TYPE,
   VE_OPEN_FORMS_TYPE,
   VE_ROW_OPERATION_PATH,
   VE_ROW_OPTIONS_PATH,
 } from "../../src/shared/protocol";
+
+import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 import { endpointsInMemory } from "../support/endpoints";
 import { createWindowPair } from "../support/windowPair";
 

@@ -1,11 +1,9 @@
-import type { CollectionConfig, Payload, PayloadRequest } from "payload";
+import { type CollectionConfig, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { VeRowOperation } from "../../src/shared/protocol";
-
 import {
+  type VeRowOperation,
   VE_FIELD_EDIT_PATH,
   VE_ROW_OPERATION_PATH,
   VE_ROW_OPTIONS_PATH,

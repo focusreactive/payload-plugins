@@ -1,11 +1,7 @@
-import type { PlainObject } from "../../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
 import type { VeRowsField } from "../../shared/protocol.js";
-import type { BlocksBySlug } from "../../shared/rowsFieldSchema.js";
-import type { RowsOfAField, StoredRow } from "../../shared/rowWrite.js";
-
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "../../shared/fieldKey.js";
-import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  type BlocksBySlug,
   declaredBlocksOf,
   holdsNamedFields,
   holdsRows,
@@ -13,6 +9,9 @@ import {
   namedFieldIn,
   slugOfBlock,
 } from "../../shared/rowsFieldSchema.js";
+import type { RowsOfAField, StoredRow } from "../../shared/rowWrite.js";
+
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "../../shared/fieldKey.js";
 
 type StepToRows = string | number;
 
@@ -63,8 +62,7 @@ const intoARow = (
   walked: Walked,
   rowsField: PlainObject,
   segment: string,
-  isById: boolean,
-  referencedBlocks: BlocksBySlug
+  { isById, referencedBlocks }: { isById: boolean; referencedBlocks: BlocksBySlug }
 ): Walked | null => {
   const rows = rowsOf(walked.value);
   const index = rowAt(rows, segment, isById);
@@ -102,8 +100,10 @@ export const storedRowsAt = (
   fields: readonly unknown[],
   stored: unknown,
   { key, path }: VeRowsField,
-  referencedBlocks: BlocksBySlug,
-  visibilityField: string | null
+  {
+    referencedBlocks,
+    visibilityField,
+  }: { referencedBlocks: BlocksBySlug; visibilityField: string | null }
 ): StoredRows | null => {
   const isById = key !== undefined;
   let walked: Walked | null = {
@@ -117,7 +117,7 @@ export const storedRowsAt = (
   for (const segment of (key ?? path).split(FIELD_PATH_SEPARATOR)) {
     if (!walked) return null;
     walked = walked.rowsField
-      ? intoARow(walked, walked.rowsField, segment, isById, referencedBlocks)
+      ? intoARow(walked, walked.rowsField, segment, { isById, referencedBlocks })
       : intoAField(walked, segment);
   }
   const rowsField = walked?.rowsField;

@@ -1,4 +1,7 @@
-import type { LiveRichTextIdentity } from "../client/instantPreview/liveRichTextOf.js";
+import {
+  type LiveRichTextIdentity,
+  liveRichTextOf,
+} from "../client/instantPreview/liveRichTextOf.js";
 import type {
   LiveRichText,
   RenderUnsavedRichText,
@@ -7,10 +10,8 @@ import type {
   RenderSources,
   RichTextRenders,
 } from "../client/instantPreview/unsavedRender/renderSources.js";
-import type { OverlayScope } from "../client/overlayScope.js";
+import { type OverlayScope, startLiveRichText } from "../client/overlayScope.js";
 
-import { liveRichTextOf } from "../client/instantPreview/liveRichTextOf.js";
-import { startLiveRichText } from "../client/overlayScope.js";
 import { withVisualEditingPath } from "../client/withVisualEditingPath.js";
 import { isPlainObject } from "../shared/plainObject.js";
 import { DATA_VE_LIVE_RICH_TEXT_ATTR } from "../shared/protocol.js";
@@ -45,13 +46,17 @@ export const richTextAttributes = (value: unknown): Record<string, string> => {
   };
 };
 
+type LiveRichTextElements = {
+  scope: OverlayScope;
+  adminOrigin: () => string;
+  sources: RenderSources;
+  renders: RichTextRenders<string>;
+};
+
 const startElement = (
   element: Element,
   identity: LiveRichTextIdentity,
-  scope: OverlayScope,
-  adminOrigin: () => string,
-  sources: RenderSources,
-  renders: RichTextRenders<string>
+  { scope, adminOrigin, sources, renders }: LiveRichTextElements
 ): (() => void) => {
   const saved = { node: element.innerHTML, shape: identity.shape };
   let live: LiveRichText<string> | null = null;
@@ -82,18 +87,13 @@ const startElement = (
 
 export function startLiveRichTextElements(
   root: HTMLElement,
-  scope: OverlayScope,
-  adminOrigin: () => string,
-  sources: RenderSources,
-  renders: RichTextRenders<string>
+  elements: LiveRichTextElements
 ): () => void {
-  if (!sources.canShow(renders)) return stopNothing;
+  if (!elements.sources.canShow(elements.renders)) return stopNothing;
   const stops = [...root.querySelectorAll(`[${DATA_VE_LIVE_RICH_TEXT_ATTR}]`)].flatMap(
     (element) => {
       const identity = identityOf(element);
-      return identity
-        ? [startElement(element, identity, scope, adminOrigin, sources, renders)]
-        : [];
+      return identity ? [startElement(element, identity, elements)] : [];
     }
   );
   return () => {

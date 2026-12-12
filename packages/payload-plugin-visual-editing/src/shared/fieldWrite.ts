@@ -1,14 +1,14 @@
-import type { EditableSchema } from "./editableSchema/editableSchema.js";
+import {
+  type EditableSchema,
+  isRichTextAt,
+  textFieldTypeAt,
+  uploadCollectionAt,
+} from "./editableSchema/editableSchema.js";
 import type { FieldStep } from "./fieldKey.js";
 import type { VeEditedField, VeEditorState } from "./protocol.js";
 import type { FixedNode } from "./richText/editableNodes.js";
 import type { VeRichTextFormats } from "./richText/formats.js";
 
-import {
-  isRichTextAt,
-  textFieldTypeAt,
-  uploadCollectionAt,
-} from "./editableSchema/editableSchema.js";
 import { editedTextOf } from "./fieldEdit.js";
 import { editedStateOf } from "./richText/editedState.js";
 import { rootOf } from "./richText/editorNodes.js";

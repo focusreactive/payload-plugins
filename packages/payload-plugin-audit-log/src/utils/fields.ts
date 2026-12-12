@@ -136,42 +136,35 @@ function blocksOf(field: FieldShape, sharedBlocks: readonly BlockShape[]): Block
   return [...(field.blocks ?? []), ...resolved];
 }
 
+type FieldPathSearch = {
+  sharedBlocks: readonly BlockShape[];
+  matches: (field: FieldShape) => boolean;
+  paths: FieldPathPattern[];
+};
+
 function collectFieldPaths(
   fields: readonly FieldShape[],
-  sharedBlocks: readonly BlockShape[],
-  matches: (field: FieldShape) => boolean,
   prefix: FieldPathPattern,
-  paths: FieldPathPattern[]
+  search: FieldPathSearch
 ): FieldPathPattern[] {
+  const { sharedBlocks, matches, paths } = search;
   for (const f of fields) {
     if (!f.name) {
-      collectFieldPaths(subfieldsOfUnnamed(f), sharedBlocks, matches, prefix, paths);
+      collectFieldPaths(subfieldsOfUnnamed(f), prefix, search);
       continue;
     }
     const path = [...prefix, f.name];
     if (matches(f)) {
       paths.push(path);
     } else if (f.type === "array") {
-      collectFieldPaths(
-        fieldsOf(f.fields),
-        sharedBlocks,
-        matches,
-        [...path, { rows: true }],
-        paths
-      );
+      collectFieldPaths(fieldsOf(f.fields), [...path, { rows: true }], search);
     } else if (f.type === "blocks") {
       for (const block of blocksOf(f, sharedBlocks)) {
         const rowsOfBlock = { rows: true, blockType: block.slug } as const;
-        collectFieldPaths(
-          fieldsOf(block.fields),
-          sharedBlocks,
-          matches,
-          [...path, rowsOfBlock],
-          paths
-        );
+        collectFieldPaths(fieldsOf(block.fields), [...path, rowsOfBlock], search);
       }
     } else {
-      collectFieldPaths(fieldsOf(f.fields), sharedBlocks, matches, path, paths);
+      collectFieldPaths(fieldsOf(f.fields), path, search);
     }
   }
   return paths;
@@ -181,18 +174,20 @@ export const readRestrictedFieldPaths = (
   fields: readonly Field[] | undefined,
   sharedBlocks: readonly Block[] = []
 ): FieldPathPattern[] =>
-  collectFieldPaths(fieldsOf(fields), sharedBlocks, isReadRestricted, [], []);
+  collectFieldPaths(fieldsOf(fields), [], { sharedBlocks, matches: isReadRestricted, paths: [] });
 
 const isLocalized = (f: FieldShape): boolean => f.localized === true;
 
 export const localizedFieldPaths = (
   fields: readonly Field[] | undefined,
   sharedBlocks: readonly Block[] = []
-): FieldPathPattern[] => collectFieldPaths(fieldsOf(fields), sharedBlocks, isLocalized, [], []);
+): FieldPathPattern[] =>
+  collectFieldPaths(fieldsOf(fields), [], { sharedBlocks, matches: isLocalized, paths: [] });
 
 const isJson = (f: FieldShape): boolean => f.type === "json";
 
 export const jsonFieldPaths = (
   fields: readonly Field[] | undefined,
   sharedBlocks: readonly Block[] = []
-): FieldPathPattern[] => collectFieldPaths(fieldsOf(fields), sharedBlocks, isJson, [], []);
+): FieldPathPattern[] =>
+  collectFieldPaths(fieldsOf(fields), [], { sharedBlocks, matches: isJson, paths: [] });

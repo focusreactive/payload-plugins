@@ -1,10 +1,14 @@
 import { vercelStegaDecode, vercelStegaDecodeAll } from "@vercel/stega";
 
-import type { VeIdentity } from "../../src/shared/shared";
+import {
+  type VeIdentity,
+  fromStegaPayload,
+  META_KEY,
+  toStegaPayload,
+} from "../../src/shared/shared";
 
 import { isPlainObject } from "../../src/shared/plainObject";
 import { fromRichTextNodeMarker, toRichTextNodeMarker } from "../../src/shared/richText/nodeKey";
-import { fromStegaPayload, META_KEY, toStegaPayload } from "../../src/shared/shared";
 import { markedValueOf } from "../../src/shared/shownValue";
 import { withMarker } from "../../src/shared/stegaText";
 

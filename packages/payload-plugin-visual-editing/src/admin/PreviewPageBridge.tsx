@@ -5,9 +5,12 @@ import type { DocumentEvent } from "payload";
 import { useConfig, useDocumentEvents, useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { useCallback, useContext, useEffect, useRef } from "react";
 
-import type { VeDocument, VeDocumentSavedMessage } from "../shared/protocol.js";
+import {
+  type VeDocument,
+  type VeDocumentSavedMessage,
+  VE_DOCUMENT_SAVED_TYPE,
+} from "../shared/protocol.js";
 
-import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
 import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
 import { PreviewPagesContext } from "./previewPages.js";

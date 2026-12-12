@@ -1,9 +1,15 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TypographicCard } from "../support/typographicText";
+import {
+  type TypographicCard,
+  countObserverCallbacks,
+  markedAt,
+  PAGE_CARD_COUNT,
+  SETTLED_OBSERVER_CALLBACKS,
+  typographicCards,
+} from "../support/typographicText";
 
 import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
 import { VisualEditingOverlay } from "../../src/client/react/VisualEditingOverlay";
@@ -11,13 +17,6 @@ import { VisualEditingProvider } from "../../src/client/react/VisualEditingProvi
 import { STORAGE_KEY } from "../../src/client/visualEditingMode";
 import { ADMIN_ORIGIN, restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
 import { flushMutations } from "../support/time";
-import {
-  countObserverCallbacks,
-  markedAt,
-  PAGE_CARD_COUNT,
-  SETTLED_OBSERVER_CALLBACKS,
-  typographicCards,
-} from "../support/typographicText";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

@@ -1,4 +1,10 @@
-import type { Config, Endpoint, PayloadRequest, SanitizedConfig } from "payload";
+import {
+  type Config,
+  type Endpoint,
+  type PayloadRequest,
+  type SanitizedConfig,
+  buildConfig,
+} from "payload";
 
 import {
   createGuardedPlugin,
@@ -8,11 +14,8 @@ import {
   nobody,
   withAccessPolicy,
 } from "@focus-reactive/payload-plugin-guard";
-import { buildConfig } from "payload";
 
-import type { RegisterEndpoint } from "../../src/server/guarded";
-
-import { CAPABILITIES, PLUGIN_NAME } from "../../src/server/guarded";
+import { type RegisterEndpoint, CAPABILITIES, PLUGIN_NAME } from "../../src/server/guarded";
 
 type AccessFunction = (args: never) => unknown;
 

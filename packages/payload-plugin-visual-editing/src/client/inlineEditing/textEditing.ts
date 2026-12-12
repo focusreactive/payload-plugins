@@ -1,20 +1,19 @@
 import type { VeEditedField } from "../../shared/protocol.js";
-import type { TemplateEdges } from "../../shared/shownValue.js";
+import { type TemplateEdges, edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
-import type { Point } from "../caret.js";
-import type { FieldEdit } from "./editTransport.js";
-
-import { keepGesturesInside } from "./gesturesInside.js";
-import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
-import { edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
-import { DEFAULT_ACCENT } from "../overlay/constants.js";
 import {
+  type Point,
   caretOffsetIn,
   letPointerThroughCovers,
   placeCaret,
   placeCaretAtPoint,
   textNodesIn,
 } from "../caret.js";
+import type { FieldEdit } from "./editTransport.js";
+
+import { keepGesturesInside } from "./gesturesInside.js";
+import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
+import { DEFAULT_ACCENT } from "../overlay/constants.js";
 import { showEditingFrame } from "./editingFrame.js";
 
 export const DATA_VE_EDITING_ATTR = "data-ve-editing";
@@ -28,14 +27,10 @@ export type TextState = { text: string; caret: number };
 
 export type InterruptedTextEdit = TextState & { match: FieldMatch };
 
+export type TextEditStart = { point: Point; caret?: number; lastText?: string };
+
 export interface TextEditing {
-  begin(
-    match: FieldMatch,
-    field: VeEditedField,
-    point: Point,
-    caret?: number,
-    lastText?: string
-  ): boolean;
+  begin(match: FieldMatch, field: VeEditedField, start: TextEditStart): boolean;
   isEditing(holder: Element): boolean;
   isIdle(): boolean;
   commit(): void;
@@ -795,7 +790,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
   };
 
   return {
-    begin(match, field, point, caret, lastText) {
+    begin(match, field, { point, caret, lastText }) {
       if (editing?.match === match) return true;
       commit();
 

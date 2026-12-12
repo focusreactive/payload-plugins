@@ -1,8 +1,7 @@
 import type { VeEditorState } from "../protocol.js";
-import type { EditorNode } from "./editorNodes.js";
+import { type EditorNode, rootOf } from "./editorNodes.js";
 
 import { isPlainObject } from "../plainObject.js";
-import { rootOf } from "./editorNodes.js";
 
 export const ROOT_NODE_TYPE = "root";
 export const PARAGRAPH_NODE_TYPE = "paragraph";

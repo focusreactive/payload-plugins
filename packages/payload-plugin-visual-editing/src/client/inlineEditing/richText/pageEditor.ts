@@ -1,37 +1,12 @@
-import type {
-  EditorState,
-  EditorThemeClasses,
-  ElementNode,
-  LexicalEditor,
-  LexicalNode,
-  PointType,
-  RangeSelection,
-  TextNode as TextNodeOfLexical,
-} from "lexical";
-
-import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import {
-  $insertList,
-  $isListItemNode,
-  $isListNode,
-  ListItemNode,
-  ListNode,
-  registerList,
-} from "@lexical/list";
-import type { HeadingTagType } from "@lexical/rich-text";
-
-import {
-  $createHeadingNode,
-  $createQuoteNode,
-  $isHeadingNode,
-  $isQuoteNode,
-  HeadingNode,
-  QuoteNode,
-  registerRichText,
-} from "@lexical/rich-text";
-import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
-import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
-import {
+  type EditorState,
+  type EditorThemeClasses,
+  type ElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type PointType,
+  type RangeSelection,
+  type TextNode as TextNodeOfLexical,
   $addUpdateTag,
   $createNodeSelection,
   $createParagraphNode,
@@ -73,19 +48,42 @@ import {
   TextNode,
 } from "lexical";
 
-import type { VeEditorState } from "../../../shared/protocol.js";
-import type { EditorNode } from "../../../shared/richText/editorNodes.js";
-import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-import type { TextPosition } from "../../caret.js";
-import type { BlockType, ShownFormats, ShownLink, TextFormat } from "./formatting.js";
-
-import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin.js";
-
-import { forEachEditableNode } from "../../../shared/richText/editableNodes.js";
-import { rootOf } from "../../../shared/richText/editorNodes.js";
-import { BULLET_LIST, NUMBERED_LIST } from "../../../shared/richText/formats.js";
-import { stateForEditor, stateOfEditor } from "./editableState.js";
+import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import {
+  $insertList,
+  $isListItemNode,
+  $isListNode,
+  ListItemNode,
+  ListNode,
+  registerList,
+} from "@lexical/list";
+import {
+  type HeadingTagType,
+  $createHeadingNode,
+  $createQuoteNode,
+  $isHeadingNode,
+  $isQuoteNode,
+  HeadingNode,
+  QuoteNode,
+  registerRichText,
+} from "@lexical/rich-text";
+
+import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
+import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
+
+import type { VeEditorState } from "../../../shared/protocol.js";
+import { type EditorNode, rootOf } from "../../../shared/richText/editorNodes.js";
+import {
+  type VeRichTextFormats,
+  BULLET_LIST,
+  NUMBERED_LIST,
+} from "../../../shared/richText/formats.js";
+import type { TextPosition } from "../../caret.js";
+import {
+  type BlockType,
+  type ShownFormats,
+  type ShownLink,
+  type TextFormat,
   isHeadingType,
   isListType,
   NO_TEXT_FORMATS,
@@ -93,6 +91,11 @@ import {
   QUOTE,
   TEXT_FORMATS,
 } from "./formatting.js";
+
+import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin.js";
+
+import { forEachEditableNode } from "../../../shared/richText/editableNodes.js";
+import { stateForEditor, stateOfEditor } from "./editableState.js";
 import {
   $isOpaqueNode,
   DATA_VE_OPAQUE_ATTR,
@@ -113,6 +116,14 @@ export type PageEditorEvents = {
   onLinkKey(): void;
   onToolbarKey(): boolean;
   onError(): void;
+};
+
+export type PageEditorOptions = {
+  twin: HTMLElement;
+  state: VeEditorState;
+  formats: VeRichTextFormats;
+  events: PageEditorEvents;
+  look?: RenderedLook;
 };
 
 export interface PageEditor {
@@ -822,13 +833,13 @@ const $blockWithTheCaretOnItsAddedLine = (): string | null => {
   return isOnAnAddedLine ? block.getKey() : null;
 };
 
-export function createPageEditor(
-  twin: HTMLElement,
-  state: VeEditorState,
-  formats: VeRichTextFormats,
-  events: PageEditorEvents,
-  look: RenderedLook = { fixedNodes: null, theme: {} }
-): PageEditor | null {
+export function createPageEditor({
+  twin,
+  state,
+  formats,
+  events,
+  look = { fixedNodes: null, theme: {} },
+}: PageEditorOptions): PageEditor | null {
   let isLoaded = false;
   let hasFailedToLoad = false;
   let lastRange: RangeSelection | null = null;

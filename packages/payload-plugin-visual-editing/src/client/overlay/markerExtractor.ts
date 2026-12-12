@@ -1,7 +1,5 @@
-import type { DocKind } from "../../shared/protocol.js";
-import type { VeIdentity } from "../../shared/shared.js";
-
 import {
+  type DocKind,
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,
   DATA_VE_KEY_ATTR,
@@ -9,7 +7,7 @@ import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
 } from "../../shared/protocol.js";
-import { veIdentityOf } from "../../shared/shared.js";
+import { type VeIdentity, veIdentityOf } from "../../shared/shared.js";
 
 export type Marker = VeIdentity;
 

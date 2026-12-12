@@ -1,41 +1,44 @@
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type { BadgeAction } from "../overlay/editBadge.js";
-import type { VeEditedField } from "../../shared/protocol.js";
+import type { BadgeAction, OwnerOf } from "../overlay/editBadge.js";
+import type { VeEditedField, VeDocument } from "../../shared/protocol.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
-import type { ClickTaken } from "../overlay/editTargets.js";
-import type { EditStatus } from "./editTransport.js";
-import type { OwnerOptions } from "../documents/owners.js";
-import type { OwnerOf } from "../overlay/editBadge.js";
+import { type ClickTaken, CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
+import { type EditStatus, createEditTransport } from "./editTransport.js";
+import { type OwnerOptions, createOwners } from "../documents/owners.js";
 import type { TargetMark } from "../overlay/constants.js";
 import type { TargetConfig } from "../overlay/targetRegistry.js";
-import type { OpenForms, OtherDocuments } from "./pageFields.js";
+import {
+  type OpenForms,
+  type OtherDocuments,
+  createPageFields,
+  isPageField,
+} from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
-import type { KeptClear, SavedDocument, SaveStatus } from "./saveStatus.js";
-import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
-import type { VeDocument } from "../../shared/protocol.js";
+import {
+  type KeptClear,
+  type SavedDocument,
+  type SaveStatus,
+  createSaveStatus,
+} from "./saveStatus.js";
+import { type BuildAdminEditUrl, adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import type { BuildImageUrl } from "./shownImage.js";
-import type { RowInTheAdmin, RowOperations } from "../rows/rowOperations.js";
+import {
+  type RowInTheAdmin,
+  type RowOperations,
+  createRowOperations,
+} from "../rows/rowOperations.js";
 
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
-import { createOwners } from "../documents/owners.js";
-import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
 import { createAdminEditChannel } from "./adminEditChannel.js";
 import { createAdminForms } from "./adminForms.js";
 import { createEditRoutes, endpointsOf } from "./editRoutes.js";
-import { createEditTransport } from "./editTransport.js";
 import { createImageReplacement } from "./imageReplacement.js";
-import { createPageFields, isPageField } from "./pageFields.js";
 import { createOpeningLoader } from "./openingLoader.js";
 import { createRichTextEditing } from "./richTextEditing.js";
-import { createSaveStatus } from "./saveStatus.js";
-import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
-import { createRowOperations } from "../rows/rowOperations.js";
-import type { InterruptedTextEdit } from "./textEditing.js";
-
-import { createTextEditing } from "./textEditing.js";
+import { type InterruptedTextEdit, createTextEditing } from "./textEditing.js";
 
 export type InlineEditingCtx = OwnerOptions & {
   adminOrigin: string;
@@ -288,7 +291,7 @@ export function createInlineEditing(
     if (!textEditing.isIdle() || hasTheFocusMovedOn(rendered.holder)) return;
     const { left, top } = rendered.holder.getBoundingClientRect();
     const { caret, text } = interrupted;
-    textEditing.begin(rendered, field, { x: left, y: top }, caret, text);
+    textEditing.begin(rendered, field, { caret, lastText: text, point: { x: left, y: top } });
   };
 
   const stopTracking = tracker.subscribe({
@@ -337,7 +340,10 @@ export function createInlineEditing(
     caret?: number
   ): boolean => {
     richTextEditing.commit();
-    return textEditing.begin(match, field, { x: event.clientX, y: event.clientY }, caret);
+    return textEditing.begin(match, field, {
+      caret,
+      point: { x: event.clientX, y: event.clientY },
+    });
   };
 
   const editSplitTextInPlace = (target: HTMLElement, event: MouseEvent): boolean | null =>

@@ -1,6 +1,5 @@
-import type { EndpointAnswer } from "./endpointAnswer.js";
+import { type EndpointAnswer, answerOf } from "./endpointAnswer.js";
 
-import { answerOf } from "./endpointAnswer.js";
 import { readSaveRefusal } from "./fieldEdit.js";
 import { VE_BLOCK_TEMPLATES_PATH, VE_ROW_OPERATION_PATH, VE_ROW_OPTIONS_PATH } from "./protocol.js";
 

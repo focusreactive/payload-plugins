@@ -1,24 +1,26 @@
-import type {
-  Access,
-  Block,
-  CollectionConfig,
-  GlobalConfig,
-  Payload,
-  PayloadRequest,
+import {
+  type Access,
+  type Block,
+  type CollectionConfig,
+  type GlobalConfig,
+  type Payload,
+  type PayloadRequest,
+  createLocalReq,
 } from "payload";
 
 import { BlocksFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
-import { createLocalReq } from "payload";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { VeRowOperation } from "../../src/shared/protocol";
+import {
+  type VeRowOperation,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
+} from "../../src/shared/protocol";
 
 import { RESTORE_TOKEN_LIMIT_BYTES } from "../../src/server/rowOperation/restoreToken";
-import { VE_ROW_OPERATION_PATH, VE_ROW_OPTIONS_PATH } from "../../src/shared/protocol";
 import { withoutMarker } from "../../src/shared/stegaText";
 
-import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { richText } from "../support/realPayload";
+import { START_TIMEOUT_MS, startRealPayload, richText } from "../support/realPayload";
 import { EDITOR, READER, signIn, WRITER } from "../support/unsavedRichTextRequests";
 import { withBody } from "../support/accessPolicy";
 

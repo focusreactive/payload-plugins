@@ -4,7 +4,17 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { LiveRichTextRequest } from "../../src/shared/protocol";
 import type { EditorNode } from "../../src/shared/richText/editorNodes";
-import type { Pages } from "../support/richTextPages";
+import {
+  type Pages,
+  article,
+  ARTICLE_TEXT_NODES,
+  nodeMarkersOf,
+  page,
+  readMarked,
+  readStored,
+  seedPages,
+  topLevelTypesOf,
+} from "../support/richTextPages";
 
 import { isUnsavedRichTextRead, readUnsavedRichText } from "../../src/index";
 import { shapeOf } from "../../src/shared/richText/shapeOf";
@@ -28,16 +38,6 @@ import {
   streamedPostOf,
   WRITER,
 } from "../support/unsavedRichTextRequests";
-import {
-  article,
-  ARTICLE_TEXT_NODES,
-  nodeMarkersOf,
-  page,
-  readMarked,
-  readStored,
-  seedPages,
-  topLevelTypesOf,
-} from "../support/richTextPages";
 import { waitFor } from "../support/time";
 
 const SETTINGS = { collectionSlug: "settings", kind: "global" } as const;

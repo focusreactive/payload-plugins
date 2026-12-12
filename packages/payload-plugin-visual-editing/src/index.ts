@@ -2,12 +2,11 @@ import type { CollectionConfig, Field, GlobalConfig } from "payload";
 
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
-import type { ValueExcludePredicate } from "./excludeValues.js";
+import { type ValueExcludePredicate, defaultExcludeValues } from "./excludeValues.js";
 import type { Enrichment } from "./server/markedReads.js";
 
 import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "./shared/mediaOption.js";
 import { PACKAGE_NAME } from "./shared/packageName.js";
-import { defaultExcludeValues } from "./excludeValues.js";
 import { createReadHooks } from "./server/hooks/readHooks.js";
 import {
   createGlobalUnsavedRichTextHook,
@@ -16,8 +15,7 @@ import {
 import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
 import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
 import { withStoredValuesKept } from "./server/hooks/storedValuesHook.js";
-import { registerVisualEditingEndpoints } from "./server/endpoints.js";
-import type { RenderHtml } from "./server/endpoints.js";
+import { registerVisualEditingEndpoints, type RenderHtml } from "./server/endpoints.js";
 import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
 import { VISUAL_EDITING_SKILL } from "./mcp/skill.js";
 import { registerPreviewTool } from "./mcp/tools.js";

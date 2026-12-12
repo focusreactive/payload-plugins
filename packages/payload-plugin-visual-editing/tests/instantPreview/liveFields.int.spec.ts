@@ -1,24 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { LiveFields } from "../../src/client/instantPreview/liveFields";
-import type { FieldMatch } from "../../src/client/overlay/fieldTracker";
-import type { VeIdentity } from "../../src/shared/shared";
-import type {
-  VeFieldPatchMessage,
-  VeFieldSnapshotEntry,
-  VeFieldSnapshotMessage,
-} from "../../src/shared/protocol";
-
 import {
+  type LiveFields,
   createLiveFields,
   REMEMBERED_SAVED_VALUES,
 } from "../../src/client/instantPreview/liveFields";
+import type { FieldMatch } from "../../src/client/overlay/fieldTracker";
+import type { VeIdentity } from "../../src/shared/shared";
 import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotEntry,
+  type VeFieldSnapshotMessage,
   DATA_VE_LIVE_ATTR,
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_LIVE_OFF,
 } from "../../src/shared/protocol";
+
 import { fieldAddressOf } from "../../src/shared/veDocument";
 
 const page = { collectionSlug: "page", kind: "collection", docId: "1" } as const;

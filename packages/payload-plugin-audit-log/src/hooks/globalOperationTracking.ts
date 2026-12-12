@@ -6,14 +6,13 @@ import type {
 } from "payload";
 import { GLOBALS_NAMESPACE } from "../constants";
 import { pushOpFlags, takeOpFlags } from "../core/requestState";
-import { flagsOfSave } from "../core/saveFlags";
-import type { OpFlags, SaveArgs } from "../core/saveFlags";
+import { flagsOfSave, type OpFlags, type SaveArgs } from "../core/saveFlags";
 import {
   closeMainGlobalCapture,
   openMainGlobalCapture,
   takeCapturedMainGlobal,
+  type CapturedMainGlobal,
 } from "../db/mainGlobalCapture";
-import type { CapturedMainGlobal } from "../db/mainGlobalCapture";
 import { failOpen } from "../utils/failOpen";
 import { hasAutosave } from "../utils/versions";
 

@@ -1,24 +1,20 @@
-import type { Payload, PayloadRequest } from "payload";
+import { type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRefusal } from "../../src/shared/fieldEdit";
-import type { VeEditorState } from "../../src/shared/protocol";
-import type {
-  EditStatus,
-  EditTransport,
-  EditValue,
-  FieldEdit,
+import { type VeEditorState, VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
+import {
+  type EditStatus,
+  type EditTransport,
+  type EditValue,
+  type FieldEdit,
+  createEditTransport,
+  EDIT_SAVE_PAUSE_MS,
 } from "../../src/client/inlineEditing/editTransport";
 
 import { createAdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
 import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
-import {
-  createEditTransport,
-  EDIT_SAVE_PAUSE_MS,
-} from "../../src/client/inlineEditing/editTransport";
-import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 
 import { START_TIMEOUT_MS, richText, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";

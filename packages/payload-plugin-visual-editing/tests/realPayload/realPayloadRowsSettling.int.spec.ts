@@ -1,19 +1,22 @@
-import type { CollectionConfig, FormState, Payload, PayloadRequest } from "payload";
+import {
+  type CollectionConfig,
+  type FormState,
+  type Payload,
+  type PayloadRequest,
+  createLocalReq,
+} from "payload";
 
 import { fieldSchemasToFormState } from "@payloadcms/ui/forms/fieldSchemasToFormState";
 import { buildFieldSchemaMap } from "@payloadcms/ui/utilities/buildFieldSchemaMap/index";
-import { createLocalReq } from "payload";
 import { reduceFieldsToValues } from "payload/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { RowsForm } from "../../src/admin/inlineEditing/rowOperation";
+import { type RowsForm, operateOnRows } from "../../src/admin/inlineEditing/rowOperation";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
-import type { PayloadForm } from "../support/payloadForm";
+import { type PayloadForm, payloadFormOf, turnOf } from "../support/payloadForm";
 
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import { operateOnRows } from "../../src/admin/inlineEditing/rowOperation";
 
-import { payloadFormOf, turnOf } from "../support/payloadForm";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
 const NOTES = "notes";

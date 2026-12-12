@@ -1,6 +1,4 @@
-import type { Payload } from "payload";
-
-import { handleEndpoints } from "payload";
+import { type Payload, handleEndpoints } from "payload";
 
 export const API_URL = "http://cms.example/api";
 

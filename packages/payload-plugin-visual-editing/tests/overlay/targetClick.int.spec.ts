@@ -1,10 +1,16 @@
-import type { Mock, MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { createOverlay } from "../../src/client/createOverlay";
 import {
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,

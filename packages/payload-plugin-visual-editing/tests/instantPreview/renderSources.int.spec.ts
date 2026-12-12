@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LiveRichTextIdentity } from "../../src/client/instantPreview/liveRichTextOf";
-import type {
-  RenderSources,
-  RenderSourcesOptions,
-} from "../../src/client/instantPreview/unsavedRender/renderSources";
-
-import { liveRichTextOf } from "../../src/client/instantPreview/liveRichTextOf";
 import {
+  type LiveRichTextIdentity,
+  liveRichTextOf,
+} from "../../src/client/instantPreview/liveRichTextOf";
+import {
+  type RenderSources,
+  type RenderSourcesOptions,
   listenToRenderSources,
   RENDER_SOURCES_OF_THE_PAGE_ALONE,
 } from "../../src/client/instantPreview/unsavedRender/renderSources";
+
 import { VE_DOCUMENT_SAVED_TYPE, VE_PREVIEW_GRANT_TYPE } from "../../src/shared/protocol";
 import { withoutBlockFields } from "../../src/shared/richText/blockNodes";
 import { childrenOf, rootOf } from "../../src/shared/richText/editorNodes";

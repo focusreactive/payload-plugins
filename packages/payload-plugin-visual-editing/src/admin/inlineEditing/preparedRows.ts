@@ -18,13 +18,7 @@ export function createPreparedRows<Built>(now: () => number = Date.now): Prepare
     for (const [key, { until }] of kept) if (now() >= until) kept.delete(key);
   };
 
-  const buildNext = () => {
-    const waited = waiting;
-    waiting = null;
-    if (waited && !kept.has(waited.key)) start(waited);
-  };
-
-  const keepUntilBuilt = async (key: string, built: Promise<Built>) => {
+  const keepUntilBuilt = async (key: string, built: Promise<Built>, buildNext: () => void) => {
     try {
       await built;
     } catch {
@@ -34,12 +28,16 @@ export function createPreparedRows<Built>(now: () => number = Date.now): Prepare
     buildNext();
   };
 
-  function start({ build, key }: Waiting<Built>) {
+  const start = ({ build, key }: Waiting<Built>): void => {
     isBuilding = true;
     const built = build();
     kept.set(key, { built, until: now() + PREPARED_ROW_KEPT_MS });
-    void keepUntilBuilt(key, built);
-  }
+    void keepUntilBuilt(key, built, () => {
+      const waited = waiting;
+      waiting = null;
+      if (waited && !kept.has(waited.key)) start(waited);
+    });
+  };
 
   return {
     prepare(key, build) {

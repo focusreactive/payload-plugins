@@ -1,10 +1,11 @@
-import type { Mock } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type FieldMatch,
+  type FieldTracker,
+  createFieldTracker,
+} from "../../src/client/overlay/fieldTracker";
 
-import type { FieldMatch, FieldTracker } from "../../src/client/overlay/fieldTracker";
-
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { withoutMarker } from "../../src/shared/stegaText";
 
 import { markedText } from "../support/markedData";

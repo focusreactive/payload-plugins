@@ -1,13 +1,13 @@
-import type {
-  VeDocument,
-  VeRowOperation,
-  VeRowOperationAnswer,
-  VeRowOptions,
+import {
+  type VeDocument,
+  type VeRowOperation,
+  type VeRowOperationAnswer,
+  type VeRowOptions,
+  DATA_VE_ROW_HIDDEN_ATTR,
 } from "../../shared/protocol.js";
 import type { RowRenderer } from "./rowRenderer.js";
 import type { PageRow, RowTargets } from "./rowTargets.js";
 
-import { DATA_VE_ROW_HIDDEN_ATTR } from "../../shared/protocol.js";
 import { rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { withoutMarker } from "../../shared/stegaText.js";
@@ -293,6 +293,13 @@ const STYLE = (isStill: boolean, moves: readonly string[], grows: readonly strin
 ${moves.join("\n")}
 `;
 
+const rowsOfThePage = (shown: readonly PageRow[]): StoredRows => ({
+  hidden: new Set(
+    shown.filter(({ root }) => root.hasAttribute(DATA_VE_ROW_HIDDEN_ATTR)).map(({ rowId }) => rowId)
+  ),
+  order: shown.map(({ rowId }) => rowId),
+});
+
 export function createForeseenRows(
   targets: RowTargets,
   layoutOf: LayoutOf = pageBoxOf,
@@ -369,15 +376,6 @@ export function createForeseenRows(
 
   const expectedOf = (view: FieldView, upTo = view.steps.length): StoredRows =>
     view.steps.slice(0, upTo).reduce((rows, step) => applied(rows, step, removals), view.base);
-
-  const rowsOfThePage = (shown: readonly PageRow[]): StoredRows => ({
-    hidden: new Set(
-      shown
-        .filter(({ root }) => root.hasAttribute(DATA_VE_ROW_HIDDEN_ATTR))
-        .map(({ rowId }) => rowId)
-    ),
-    order: shown.map(({ rowId }) => rowId),
-  });
 
   const showsThe = (view: FieldView, expected: StoredRows, shown: readonly PageRow[]): boolean => {
     const shownIds = shown.map(({ rowId }) => rowId);

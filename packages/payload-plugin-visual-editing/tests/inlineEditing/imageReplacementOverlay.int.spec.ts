@@ -1,12 +1,18 @@
-import type { Mock, MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
 import type { ImageSize } from "../../src/client/inlineEditing/shownImage";
 
-import { createOverlay } from "../../src/client/createOverlay";
 import { MEDIA_API_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import { THUMBNAIL_SIZE } from "../../src/client/inlineEditing/imageReplacement";
 import { DATA_VE_MEDIA_PICKER_ATTR } from "../../src/client/inlineEditing/mediaPicker";

@@ -1,22 +1,25 @@
-import type { DefaultValue, Payload, PayloadRequest } from "payload";
+import {
+  type DefaultValue,
+  type Payload,
+  type PayloadRequest,
+  createLocalReq,
+  getDefaultValue,
+} from "payload";
 
 import { holdsCapability } from "@focus-reactive/payload-plugin-guard";
-import { createLocalReq, getDefaultValue } from "payload";
 
-import type { PlainObject } from "./shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "./shared/plainObject.js";
 import type { VeRowsField } from "./shared/protocol.js";
 import type { SignedInRequest } from "./server/fieldEdit/draftField.js";
 import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
-import type { RowsOfTheUser } from "./server/rowOperation/rowsOfTheUser.js";
+import { type RowsOfTheUser, rowsOfTheUser } from "./server/rowOperation/rowsOfTheUser.js";
 
-import { isPlainObject } from "./shared/plainObject.js";
 import { readRowsField } from "./shared/rowOperation.js";
 import { newRowId } from "./shared/rowId.js";
 import { listOf, slugOfBlock } from "./shared/rowsFieldSchema.js";
 import { PLUGIN_NAME } from "./server/guarded.js";
 import { projectLocaleOf } from "./server/localeCodesKeyingValues.js";
 import { referencedBlocksOf } from "./server/rowOperation/rowOperationEndpoint.js";
-import { rowsOfTheUser } from "./server/rowOperation/rowsOfTheUser.js";
 import { storedRowsAt } from "./server/rowOperation/storedRows.js";
 import { templatesFor } from "./server/rowTemplates/blockTemplatesEndpoint.js";
 import { storedDocumentOf } from "./server/storedDocument.js";
@@ -135,7 +138,10 @@ export const newRowOf = async ({
     document.readAsStored({ depth: 0, locale: asked.locale, user }),
     document.mayUpdate(req),
   ]);
-  const found = storedRowsAt(document.schemaFields(), stored, asked, referencedBlocksOf(req), null);
+  const found = storedRowsAt(document.schemaFields(), stored, asked, {
+    referencedBlocks: referencedBlocksOf(req),
+    visibilityField: null,
+  });
   if (!mayUpdate || !found || found.readOnly) return null;
   const held = await rowsOfTheUser(found, { data: stored, req });
   const fields = held.mayUpdateTheField ? fieldsOfTheRow(held, asked.blockType) : null;

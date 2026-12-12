@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { RowToRender } from "../../src/client/rows/rowRenderer";
-
-import { FORESEEN_MOVE_MS } from "../../src/client/rows/foreseenRows";
-
 import {
+  type RowToRender,
   createRowRenderer,
   inTheLocaleOf,
   RENDERED_ROW_KEPT_MS,
 } from "../../src/client/rows/rowRenderer";
+
+import { FORESEEN_MOVE_MS } from "../../src/client/rows/foreseenRows";
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 

@@ -1,6 +1,5 @@
-import type { Payload, PayloadRequest } from "payload";
+import { type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { readUnsavedRichText } from "../../src/index";

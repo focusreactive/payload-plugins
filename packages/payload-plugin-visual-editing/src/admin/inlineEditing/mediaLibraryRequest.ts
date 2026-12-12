@@ -1,18 +1,19 @@
-import type { MediaApi } from "../../shared/mediaApi.js";
-import type {
-  VeMediaApiAnswer,
-  VeMediaOptionsAnswerMessage,
-  VeMediaUploadAnswerMessage,
-} from "../../shared/protocol.js";
-import type { MediaLibraryRequest } from "./pageMessages.js";
-import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
-
-import { MEDIA_REFUSED, uploadingOnlyIntoTheCollectionOfTheField } from "../../shared/mediaApi.js";
 import {
+  type MediaApi,
+  MEDIA_REFUSED,
+  uploadingOnlyIntoTheCollectionOfTheField,
+} from "../../shared/mediaApi.js";
+import {
+  type VeMediaApiAnswer,
+  type VeMediaOptionsAnswerMessage,
+  type VeMediaUploadAnswerMessage,
   VE_MEDIA_OPTIONS_ANSWER_TYPE,
   VE_MEDIA_UPLOAD_ANSWER_TYPE,
   VE_MEDIA_UPLOAD_TYPE,
 } from "../../shared/protocol.js";
+import type { MediaLibraryRequest } from "./pageMessages.js";
+import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+
 import { mediaPickOf } from "./mediaPick.js";
 
 const UNANSWERED: VeMediaApiAnswer = { answer: null, ok: false };

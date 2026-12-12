@@ -65,11 +65,12 @@ const markedOf = (
   return { key: asked.key, marked, scope: message.scope === "field" ? "field" : "row" };
 };
 
+const keyOf = (element: Element) => element.getAttribute(DATA_VE_KEY_ATTR) ?? "";
+
 const stagesOf = (doc: Document, message: PlainObject): Element[][] => {
   const asked = markedOf(doc, message);
   if (!asked) return [];
   const { key, marked, scope } = asked;
-  const keyOf = (element: Element) => element.getAttribute(DATA_VE_KEY_ATTR) ?? "";
   const exact =
     scope === "field" ? marked.filter((element) => keyOf(element) === key).map((one) => [one]) : [];
   const rows = blockKeysToTry(key).map((candidate) =>

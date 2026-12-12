@@ -13,36 +13,34 @@ import { getAutosaveInterval } from "payload/shared";
 import { useEffect, useRef, useState } from "react";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import type { FormTurns, WriteInTurn } from "./settlingRows.js";
+import { type FormTurns, type WriteInTurn, formTurnsOf, writesInTurnOf } from "./settlingRows.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type {
-  VeEditedField,
-  VeDocumentNotSavedMessage,
-  VeEndpointAnswerMessage,
-  VeFieldEditRefusedMessage,
-  VeLiveDocument,
-  VeMediaOptionsAnswerMessage,
-  VeMediaPickCancelledMessage,
-  VeMediaPickedMessage,
-  VeMediaUploadAnswerMessage,
-  VeOpenFormsMessage,
-  VeRichTextStateMessage,
-  VeRichTextStateRefusedMessage,
-  VeRowOperationAnswerMessage,
-  VeRowOptionsAnswerMessage,
+import {
+  type VeEditedField,
+  type VeDocumentNotSavedMessage,
+  type VeEndpointAnswerMessage,
+  type VeFieldEditRefusedMessage,
+  type VeLiveDocument,
+  type VeMediaOptionsAnswerMessage,
+  type VeMediaPickCancelledMessage,
+  type VeMediaPickedMessage,
+  type VeMediaUploadAnswerMessage,
+  type VeOpenFormsMessage,
+  type VeRichTextStateMessage,
+  type VeRichTextStateRefusedMessage,
+  type VeRowOperationAnswerMessage,
+  type VeRowOptionsAnswerMessage,
+  VE_FIELD_EDIT_REFUSED_TYPE,
 } from "../../shared/protocol.js";
-import type { PreviewWindow } from "../instantPreview/usePreviewWindow.js";
+import { type PreviewWindow, usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import type { OpenForm } from "./formEdit.js";
 import type { RowsForm } from "./rowOperation.js";
 
-import { VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { isSameValue } from "../../shared/sameValue.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
-import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 import { createRemovedRows } from "./removedRows.js";
-import { formTurnsOf, writesInTurnOf } from "./settlingRows.js";
 
 export type VeToldToThePage =
   | VeDocumentNotSavedMessage
