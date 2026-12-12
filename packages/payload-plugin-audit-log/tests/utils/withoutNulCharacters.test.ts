@@ -26,4 +26,11 @@ describe("withoutNulCharacters", () => {
     expect(withoutNulCharacters(event)).toEqual(event);
     expect(withoutNulCharacters(event).occurredAt).toBe(occurredAt);
   });
+
+  it("keeps a value of a class as it is, so it is written the way the class says", () => {
+    const address = new URL("https://example.com/a");
+    const metadata = { address, label: "Ho\u0000me" };
+    expect(withoutNulCharacters(metadata)).toEqual({ address, label: "Home" });
+    expect(withoutNulCharacters(metadata).address).toBe(address);
+  });
 });

@@ -1,5 +1,6 @@
 import { createLocalReq, type CollectionSlug, type Payload, type PayloadRequest } from "payload";
 import { CUSTOM_CONFIG_KEY } from "../constants";
+import { inLocale } from "./auditTarget";
 import { auditSystemOf } from "./auditSystem";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
 import { configuredLocale, configuredLocalesOf } from "../utils/locales";
@@ -33,10 +34,7 @@ export type EventSettings = {
 
 export const standaloneLocalReq = (): ReqLike => ({ context: {}, payloadAPI: "local" });
 
-const targetInLocale = (
-  { locale: _unchecked, ...target }: AuditTarget,
-  locale: string | undefined
-): AuditTarget => (locale ? { ...target, locale } : target);
+const withoutLocale = ({ locale: _unchecked, ...target }: AuditTarget): AuditTarget => target;
 
 export function buildEvent(
   req: ReqLike & { locale?: unknown },
@@ -53,7 +51,7 @@ export function buildEvent(
     status: args.status ?? "success",
     actor: who.actor,
     via: who.via,
-    target: targetInLocale(args.target, locale),
+    target: inLocale(withoutLocale(args.target), locale),
     requestId: getRequestId(req),
   };
   if (who.onBehalfOf) event.onBehalfOf = who.onBehalfOf;

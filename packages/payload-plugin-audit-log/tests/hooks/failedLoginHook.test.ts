@@ -165,7 +165,7 @@ describe("failed login hook", () => {
     expect(b.create).not.toHaveBeenCalled();
   });
 
-  it.each(["%6Cogin", "%6c%6Fgin", "l%6Fgin"])(
+  it.each(["%6Cogin", "%6c%6Fgin", "l%6Fgin", "LOGIN", "Log%49n", "login/", "%6Cogin//"])(
     "records a failed login whose path is written as %s, like the plain path",
     async (lastSegment) => {
       const plain = setup(new AuthenticationError());

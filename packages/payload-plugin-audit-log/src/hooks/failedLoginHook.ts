@@ -59,14 +59,16 @@ const failureReasonOf = (error: unknown): string | undefined => {
 
 const LOGIN_SEGMENT = "login";
 
-const decodedLastSegmentOf = (url: string | undefined): string => {
-  const { pathname } = new URL(url ?? "/", "http://x/");
-  return decodeURIComponent(pathname.slice(pathname.lastIndexOf("/") + 1));
+const TRAILING_SLASHES = /\/+$/u;
+
+const lastSegmentAsMatched = (url: string | undefined): string => {
+  const pathname = new URL(url ?? "/", "http://x/").pathname.replace(TRAILING_SLASHES, "");
+  return decodeURIComponent(pathname.slice(pathname.lastIndexOf("/") + 1)).toLowerCase();
 };
 
 const isLoginPath = (url: string | undefined): boolean => {
   try {
-    return decodedLastSegmentOf(url) === LOGIN_SEGMENT;
+    return lastSegmentAsMatched(url) === LOGIN_SEGMENT;
   } catch {
     return false;
   }

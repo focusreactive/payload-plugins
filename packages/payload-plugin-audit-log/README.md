@@ -124,7 +124,7 @@ export default withAccessPolicy(
   The other 10 are kept for identifiers that failed at least 3 times in the same minute.
   So while a flood of different identifiers fills the first 20, attempts on one account are recorded from its third attempt in that minute, up to 10 a minute for all such accounts together.
   One or two attempts a minute on an account are not recorded during such a flood, only counted.
-  Payload's own lockout (`maxLoginAttempts` in the collection's `auth` config) is what limits such slow guessing.
+  Payload's own lockout (`maxLoginAttempts` in the collection's `auth` config) is what limits repeated attempts on one account.
   The first one recorded after a pause carries `metadata.notRecordedBefore` with the number that were left out.
 - GraphQL login mutations are recorded whether they are sent under their own name or an alias, with the identifier inline or as a variable.
 
@@ -247,7 +247,7 @@ With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two
   Each event has `id`, `occurredAt`, `action`, `status`, `via`, `actor`, `target` and up to 50 `changes`; it never returns IP addresses, user agents or metadata.
   Labels (`actor.label`, `onBehalfOf.label`, `target.label`) are wrapped in `<untrusted>` tags, because people using the CMS wrote them.
   So is a document id (`actor.docId`, `target.docId`) that is not a number, an ObjectId or a UUID: such an id was typed by somebody.
-  The id itself is the text between the tags.
+  The id itself is the text between the tags, except that a tag written inside an id is removed.
   Each query writes an `audit.export` event with `metadata.format: "mcp"`.
 - The `audit-log` skill, short instructions for agents.
   The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
