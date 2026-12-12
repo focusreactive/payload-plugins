@@ -251,9 +251,6 @@ const CMS_DAL_ONLY = {
     "App code reaches Payload through @/dal (getPayloadClient or a domain method), never getPayload directly.",
 };
 
-// Packages where every nudge of the root rules, and of the presets' correctness category that
-// applies to a plugin, is an error. Their one-closure modules are long by design, so the length of
-// a function is not counted there.
 const WARNING_FREE_PACKAGES = [
   "packages/payload-plugin-visual-editing",
   "packages/payload-plugin-audit-log",
@@ -751,8 +748,6 @@ export default defineConfig({
       },
     },
     {
-      // applyVisualEditingRow is public API of ./dom; its five parameters cannot be regrouped
-      // without a breaking change.
       files: [`${VISUAL_EDITING}/client/visualEditingRow.ts`],
       rules: { "max-params": "off" },
     },
