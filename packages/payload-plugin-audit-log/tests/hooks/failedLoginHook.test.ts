@@ -164,6 +164,52 @@ describe("failed login hook", () => {
     await hook(b.args as never);
     expect(b.create).not.toHaveBeenCalled();
   });
+
+  it.each(["%6Cogin", "%6c%6Fgin", "l%6Fgin"])(
+    "records a failed login whose path is written as %s, like the plain path",
+    async (lastSegment) => {
+      const plain = setup(new AuthenticationError());
+      await hook(plain.args as never);
+      const encoded = setup(
+        new AuthenticationError(),
+        `https://example.com/api/users/${lastSegment}`
+      );
+      await hook(encoded.args as never);
+      expect(encoded.create).toHaveBeenCalledTimes(1);
+      expect(encoded.create.mock.calls[0]?.[0].data).toMatchObject({
+        action: "auth.login_failed",
+        target: { kind: "auth", slug: "users" },
+        metadata: plain.create.mock.calls[0]?.[0].data.metadata,
+      });
+    }
+  );
+
+  it("records a failed login whose url is only a path", async () => {
+    const { create, args } = setup(new AuthenticationError(), "/api/users/%6Cogin");
+    await hook(args as never);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["%6Cogout", "users%2Flogin", "login%2Fme", "%6Cogin%20"])(
+    "ignores a path whose last segment %s does not decode to login",
+    async (lastSegment) => {
+      const { create, args } = setup(
+        new AuthenticationError(),
+        `https://example.com/api/${lastSegment}`
+      );
+      await hook(args as never);
+      expect(create).not.toHaveBeenCalled();
+    }
+  );
+
+  it("records nothing and does not throw when the path has a malformed escape", async () => {
+    const { create, args } = setup(
+      new AuthenticationError(),
+      "https://example.com/api/users/%E0%A4%A"
+    );
+    await expect(hook(args as never)).resolves.toBeUndefined();
+    expect(create).not.toHaveBeenCalled();
+  });
 });
 
 const variable = (name: string) => ({
