@@ -1,3 +1,5 @@
+## @focus-reactive/payload-plugin-visual-editing [3.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.2...@focus-reactive/payload-plugin-visual-editing@3.0.3) (2026-12-13)
+
 ## @focus-reactive/payload-plugin-visual-editing [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.1...@focus-reactive/payload-plugin-visual-editing@3.0.2) (2026-12-11)
 
 
