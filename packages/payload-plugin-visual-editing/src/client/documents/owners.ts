@@ -1,6 +1,6 @@
-import type { VeDocument, VeDocumentInfo } from "../../shared/protocol.js";
+import type { VeDocument, VeDocumentInfo } from "../../shared/protocol";
 
-import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument.js";
+import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument";
 
 export type DocumentBadge = "others" | "all" | "none";
 

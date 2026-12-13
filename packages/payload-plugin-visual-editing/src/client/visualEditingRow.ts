@@ -15,8 +15,8 @@ import {
   DATA_VE_ROWS_KEY_ATTR,
   DATA_VE_ROWS_KIND_ATTR,
   DATA_VE_ROWS_LOCALE_ATTR,
-} from "../shared/protocol.js";
-import { type PageDocument, veDocumentOfPage } from "./documents/owners.js";
+} from "../shared/protocol";
+import { type PageDocument, veDocumentOfPage } from "./documents/owners";
 
 export type VisualEditingRowOptions = { locale?: string; hidden?: boolean; key?: string };
 

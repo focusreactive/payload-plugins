@@ -1,5 +1,5 @@
-import { focusedElementOf } from "../focusedElement.js";
-import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
+import { focusedElementOf } from "../focusedElement";
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants";
 
 export type PickerItem = {
   id: string;

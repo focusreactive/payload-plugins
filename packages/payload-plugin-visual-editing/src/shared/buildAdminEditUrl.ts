@@ -1,6 +1,6 @@
-import type { VeIdentity } from "./shared.js";
+import type { VeIdentity } from "./shared";
 
-import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM } from "./protocol.js";
+import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM } from "./protocol";
 
 export type BuildAdminEditUrlArgs = VeIdentity & {
   locale?: string;

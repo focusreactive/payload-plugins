@@ -7,10 +7,10 @@ import {
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
-} from "../../shared/protocol.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+} from "../../shared/protocol";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 
-import { isVeDocument } from "../../shared/veDocument.js";
+import { isVeDocument } from "../../shared/veDocument";
 
 const isOptionalString = (value: unknown) => value === undefined || typeof value === "string";
 

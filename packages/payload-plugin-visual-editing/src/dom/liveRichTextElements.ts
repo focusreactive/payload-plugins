@@ -1,20 +1,17 @@
-import {
-  type LiveRichTextIdentity,
-  liveRichTextOf,
-} from "../client/instantPreview/liveRichTextOf.js";
+import { type LiveRichTextIdentity, liveRichTextOf } from "../client/instantPreview/liveRichTextOf";
 import type {
   LiveRichText,
   RenderUnsavedRichText,
-} from "../client/instantPreview/unsavedRender/liveRichText.js";
+} from "../client/instantPreview/unsavedRender/liveRichText";
 import type {
   RenderSources,
   RichTextRenders,
-} from "../client/instantPreview/unsavedRender/renderSources.js";
-import { type OverlayScope, startLiveRichText } from "../client/overlayScope.js";
+} from "../client/instantPreview/unsavedRender/renderSources";
+import { type OverlayScope, startLiveRichText } from "../client/overlayScope";
 
-import { withVisualEditingPath } from "../client/withVisualEditingPath.js";
-import { isPlainObject } from "../shared/plainObject.js";
-import { DATA_VE_LIVE_RICH_TEXT_ATTR } from "../shared/protocol.js";
+import { withVisualEditingPath } from "../client/withVisualEditingPath";
+import { isPlainObject } from "../shared/plainObject";
+import { DATA_VE_LIVE_RICH_TEXT_ATTR } from "../shared/protocol";
 
 export type RenderRichTextHtml = RenderUnsavedRichText<string>;
 

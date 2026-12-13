@@ -4,9 +4,9 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { createPortal } from "react-dom";
 
-import { type RenderRow, type RowRenderer, createRowRenderer } from "../rows/rowRenderer.js";
+import { type RenderRow, type RowRenderer, createRowRenderer } from "../rows/rowRenderer";
 
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 
 type ShownRow = { id: number; into: HTMLElement; rendered: ReactNode; shown: () => void };
 

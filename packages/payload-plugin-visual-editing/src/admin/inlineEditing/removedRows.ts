@@ -1,6 +1,6 @@
 import type { FormState } from "payload";
 
-import type { VeRowSide } from "../../shared/protocol.js";
+import type { VeRowSide } from "../../shared/protocol";
 
 export type RemovedRow = {
   formOf: string;

@@ -1,7 +1,7 @@
 import { GuardError } from "@focus-reactive/payload-plugin-guard";
 
-import type { Refusal } from "../server/fieldEdit/draftField.js";
-import type { SaveRefusal } from "../shared/fieldEdit.js";
+import type { Refusal } from "../server/fieldEdit/draftField";
+import type { SaveRefusal } from "../shared/fieldEdit";
 
 const REFUSED: Record<SaveRefusal, string> = {
   changed: "The field changed since you read it. Read it again and retry.",

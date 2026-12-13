@@ -2,9 +2,9 @@ import {
   type LiveRichTextField,
   type LiveRichTextRequest,
   VE_UNSAVED_RICH_TEXT_PATH,
-} from "../../../shared/protocol.js";
+} from "../../../shared/protocol";
 
-import { isPlainObject } from "../../../shared/plainObject.js";
+import { isPlainObject } from "../../../shared/plainObject";
 
 export type SavedRichTextRequest = { field: LiveRichTextField; locale?: string };
 

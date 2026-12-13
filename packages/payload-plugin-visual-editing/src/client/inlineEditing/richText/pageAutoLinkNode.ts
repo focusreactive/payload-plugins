@@ -1,4 +1,4 @@
-import { type SerializedPageLink, linkFieldsOf, PageLinkNode } from "./pageLinkNode.js";
+import { type SerializedPageLink, linkFieldsOf, PageLinkNode } from "./pageLinkNode";
 
 import { $applyNodeReplacement } from "lexical";
 

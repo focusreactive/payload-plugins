@@ -3,14 +3,14 @@ import {
   DATA_VE_ROW_ATTR,
   DATA_VE_ROWS_ATTR,
   VE_ROW_ATTRS,
-} from "../../shared/protocol.js";
-import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
+} from "../../shared/protocol";
+import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker";
 
-import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
-import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
-import { readMarkedRow, readMarkedRows } from "../visualEditingRow.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey";
+import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants";
+import { readMarkedRow, readMarkedRows } from "../visualEditingRow";
 
 export type PageRow = VeDocument & {
   path: string;

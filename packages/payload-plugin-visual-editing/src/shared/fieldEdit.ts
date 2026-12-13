@@ -1,10 +1,10 @@
-import type { VeEdit, VeEditedField, VeFieldEdit, VeRichTextEdit } from "./protocol.js";
+import type { VeEdit, VeEditedField, VeFieldEdit, VeRichTextEdit } from "./protocol";
 
-import { type PlainObject, isPlainObject } from "./plainObject.js";
+import { type PlainObject, isPlainObject } from "./plainObject";
 
-import { readPostedEditorState } from "./richText/postedEditorState.js";
-import { withoutMarker } from "./stegaText.js";
-import { isVeDocument, veDocumentOf } from "./veDocument.js";
+import { readPostedEditorState } from "./richText/postedEditorState";
+import { withoutMarker } from "./stegaText";
+import { isVeDocument, veDocumentOf } from "./veDocument";
 
 const MULTILINE_FIELD_TYPE = "textarea";
 

@@ -1,8 +1,8 @@
 import type { Payload, PayloadRequest } from "payload";
 
-import type { VeBlockTemplateOption, VeDocument } from "../../shared/protocol.js";
+import type { VeBlockTemplateOption, VeDocument } from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
+import { isPlainObject } from "../../shared/plainObject";
 
 export type BlockTemplate = VeBlockTemplateOption & {
   data: Record<string, unknown>;

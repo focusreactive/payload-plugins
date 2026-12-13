@@ -1,7 +1,7 @@
-import type { VeNewRow, VeRowsField } from "../../shared/protocol.js";
+import type { VeNewRow, VeRowsField } from "../../shared/protocol";
 
-import { rowsFieldAddressOf } from "../../shared/rowOperation.js";
-import { FORESEEN_MOVE_MS } from "./foreseenRows.js";
+import { rowsFieldAddressOf } from "../../shared/rowOperation";
+import { FORESEEN_MOVE_MS } from "./foreseenRows";
 
 export type RowToRender = VeRowsField & VeNewRow;
 

@@ -1,8 +1,8 @@
-import type { VeEditorState } from "../../../shared/protocol.js";
-import type { EditorNode } from "../../../shared/richText/editorNodes.js";
+import type { VeEditorState } from "../../../shared/protocol";
+import type { EditorNode } from "../../../shared/richText/editorNodes";
 
-import { isPlainObject } from "../../../shared/plainObject.js";
-import { ROOT_NODE_TYPE, withFixedNodes } from "../../../shared/richText/editableNodes.js";
+import { isPlainObject } from "../../../shared/plainObject";
+import { ROOT_NODE_TYPE, withFixedNodes } from "../../../shared/richText/editableNodes";
 
 export const OPAQUE_NODE_TYPE = "ve-opaque";
 

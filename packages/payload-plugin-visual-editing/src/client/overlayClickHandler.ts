@@ -1,8 +1,8 @@
-import { type VeIdentity, veIdentityOf } from "../shared/shared.js";
+import { type VeIdentity, veIdentityOf } from "../shared/shared";
 
-import { adminUrlIn } from "../shared/buildAdminEditUrl.js";
-import { VE_MESSAGE_TYPE, type VeOpenFieldMessage } from "../shared/protocol.js";
-import { findAdminWindow } from "./adminWindow.js";
+import { adminUrlIn } from "../shared/buildAdminEditUrl";
+import { VE_MESSAGE_TYPE, type VeOpenFieldMessage } from "../shared/protocol";
+import { findAdminWindow } from "./adminWindow";
 
 export type OverlayClickContext = VeIdentity & {
   href: string;

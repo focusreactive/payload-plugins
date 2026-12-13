@@ -1,4 +1,4 @@
-import type { VeDocument } from "../../shared/protocol.js";
+import type { VeDocument } from "../../shared/protocol";
 
 export type AutosaveWatch = {
   document(): VeDocument | null;

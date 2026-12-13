@@ -4,17 +4,17 @@ import {
   type VePickedMedia,
   DATA_VE_LIVE_RICH_TEXT_ATTR,
   DATA_VE_VALUE_ID_ATTR,
-} from "../../shared/protocol.js";
-import type { BadgeAction } from "../overlay/editBadge.js";
-import type { FieldTracker } from "../overlay/fieldTracker.js";
-import type { ImageEdit, ShownImage } from "./editTransport.js";
-import { type MediaApiOf, createMediaLibrary } from "./mediaLibrary.js";
-import { type PageFields, isPageField } from "./pageFields.js";
-import { type BuildImageUrl, absoluteUrlOf, showMedia } from "./shownImage.js";
+} from "../../shared/protocol";
+import type { BadgeAction } from "../overlay/editBadge";
+import type { FieldTracker } from "../overlay/fieldTracker";
+import type { ImageEdit, ShownImage } from "./editTransport";
+import { type MediaApiOf, createMediaLibrary } from "./mediaLibrary";
+import { type PageFields, isPageField } from "./pageFields";
+import { type BuildImageUrl, absoluteUrlOf, showMedia } from "./shownImage";
 
-import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
-import { opensInTheAdmin } from "../visualEditingField.js";
-import { createMediaPicker } from "./mediaPicker.js";
+import { readMarkerFromAttrs } from "../overlay/markerExtractor";
+import { opensInTheAdmin } from "../visualEditingField";
+import { createMediaPicker } from "./mediaPicker";
 
 export type ImageReplacementCtx = {
   payloadApi: string;

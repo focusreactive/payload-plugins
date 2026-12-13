@@ -1,7 +1,7 @@
-import { type EditorNode, childrenOf, rootOf } from "./editorNodes.js";
+import { type EditorNode, childrenOf, rootOf } from "./editorNodes";
 
-import { FIELD_PATH_SEPARATOR } from "../fieldKey.js";
-import { TEXT_NODE_TYPES } from "./nodeTypes.js";
+import { FIELD_PATH_SEPARATOR } from "../fieldKey";
+import { TEXT_NODE_TYPES } from "./nodeTypes";
 
 export type TextLeaf = { address: string; text: string };
 

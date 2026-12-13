@@ -5,19 +5,19 @@ import type {
   PayloadRequest,
 } from "payload";
 
-import type { ValueExcludePredicate } from "../../excludeValues.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
-import type { VeDocument } from "../../shared/protocol.js";
+import type { ValueExcludePredicate } from "../../excludeValues";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { VeDocument } from "../../shared/protocol";
 import {
   type MarkedReadsOptions,
   createMarkedReads,
   isCollectionVersionRead,
-} from "../markedReads.js";
-import { type ReadOfDocument, markRead } from "../markRead.js";
-import type { SchemaCache } from "../schemaCache.js";
+} from "../markedReads";
+import { type ReadOfDocument, markRead } from "../markRead";
+import type { SchemaCache } from "../schemaCache";
 
-import { collectionDocumentOf, idOf } from "../../shared/veDocument.js";
-import { localeCodesKeyingValues } from "../localeCodesKeyingValues.js";
+import { collectionDocumentOf, idOf } from "../../shared/veDocument";
+import { localeCodesKeyingValues } from "../localeCodesKeyingValues";
 
 export type ReadHooksOptions = MarkedReadsOptions & {
   schemaCache: SchemaCache;

@@ -3,11 +3,11 @@ import {
   type VeLiveDocument,
   type VeRichTextStructureMessage,
   VE_RICH_TEXT_STRUCTURE_TYPE,
-} from "../../shared/protocol.js";
-import { type RichTextNodeText, type RichTextRead, createRichTextReads } from "./richTextReads.js";
+} from "../../shared/protocol";
+import { type RichTextNodeText, type RichTextRead, createRichTextReads } from "./richTextReads";
 
-import { withoutBlockFields } from "../../shared/richText/blockNodes.js";
-import { isPlainObject } from "../../shared/plainObject.js";
+import { withoutBlockFields } from "../../shared/richText/blockNodes";
+import { isPlainObject } from "../../shared/plainObject";
 
 export type FieldAddresses = ReadonlySet<string>;
 

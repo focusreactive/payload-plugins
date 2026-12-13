@@ -1,5 +1,5 @@
-import { type FieldStep, FIELD_PATH_SEPARATOR, isRowIndex } from "../fieldKey.js";
-import { type PlainObject, isPlainObject } from "../plainObject.js";
+import { type FieldStep, FIELD_PATH_SEPARATOR, isRowIndex } from "../fieldKey";
+import { type PlainObject, isPlainObject } from "../plainObject";
 import {
   type ReferencedBlocks,
   type SchemaField,
@@ -7,11 +7,11 @@ import {
   isLocalizedField,
   schemaOfFields,
   uploadCollectionOf,
-} from "./schemaOfFields.js";
+} from "./schemaOfFields";
 
-import { rowWithId } from "../rowWithId.js";
+import { rowWithId } from "../rowWithId";
 
-export type { SchemaField } from "./schemaOfFields.js";
+export type { SchemaField } from "./schemaOfFields";
 
 export type EditableSchema = PlainObject;
 

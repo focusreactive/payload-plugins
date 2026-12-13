@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 
-import { type VeBlockTemplateData, VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol.js";
-import type { PreparedRowState, RowTemplates } from "./rowOperation.js";
+import { type VeBlockTemplateData, VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol";
+import type { PreparedRowState, RowTemplates } from "./rowOperation";
 
-import { createPreparedRows } from "./preparedRows.js";
+import { createPreparedRows } from "./preparedRows";
 
-import { jsonOf } from "../../shared/endpointAnswer.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
-import { useRowStateBuilder } from "./useRowStateBuilder.js";
+import { jsonOf } from "../../shared/endpointAnswer";
+import { isPlainObject } from "../../shared/plainObject";
+import { useAdminApiUrl } from "../useAdminApiUrl";
+import { useRowStateBuilder } from "./useRowStateBuilder";
 
 export const readTemplateData = (answer: unknown): VeBlockTemplateData | null => {
   const template = isPlainObject(answer) ? answer.template : null;

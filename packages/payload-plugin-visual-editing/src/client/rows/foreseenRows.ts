@@ -4,14 +4,14 @@ import {
   type VeRowOperationAnswer,
   type VeRowOptions,
   DATA_VE_ROW_HIDDEN_ATTR,
-} from "../../shared/protocol.js";
-import type { RowRenderer } from "./rowRenderer.js";
-import type { PageRow, RowTargets } from "./rowTargets.js";
+} from "../../shared/protocol";
+import type { RowRenderer } from "./rowRenderer";
+import type { PageRow, RowTargets } from "./rowTargets";
 
-import { rowsFieldAddressOf } from "../../shared/rowOperation.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { withoutMarker } from "../../shared/stegaText.js";
-import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
+import { rowsFieldAddressOf } from "../../shared/rowOperation";
+import { documentAddressOf } from "../../shared/veDocument";
+import { withoutMarker } from "../../shared/stegaText";
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants";
 
 export type FieldOfForeseenRows = VeDocument & { path: string };
 

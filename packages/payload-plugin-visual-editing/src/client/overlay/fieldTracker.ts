@@ -1,10 +1,10 @@
-import { type Point, offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "../caret.js";
+import { type Point, offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "../caret";
 import {
   type RichTextNodeMarker,
   fromRichTextNodeMarker,
   richTextNodeKeyOf,
-} from "../../shared/richText/nodeKey.js";
-import { type VeIdentity, fromStegaPayload } from "../../shared/shared.js";
+} from "../../shared/richText/nodeKey";
+import { type VeIdentity, fromStegaPayload } from "../../shared/shared";
 import {
   type EditEdges,
   type TemplateEdges,
@@ -15,21 +15,21 @@ import {
   showsTheWholeValue,
   templateEdgesOf,
   valueShownIn,
-} from "../../shared/shownValue.js";
+} from "../../shared/shownValue";
 
 import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
   DATA_VE_VALUE_ID_ATTR,
   VE_IDENTITY_ATTRS,
-} from "../../shared/protocol.js";
-import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
-import { hasMarker, payloadOf, withoutMarker } from "../../shared/stegaText.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { identityAttrsOf } from "../withVisualEditingPath.js";
-import { readMarkerFromAttrs } from "./markerExtractor.js";
-import { createMutationPipeline } from "./mutationPipeline.js";
-import { markedAttributesIn, visibleTextNodesIn } from "./pageNodes.js";
+} from "../../shared/protocol";
+import { fieldKeyOfMarker } from "../../shared/fieldKey";
+import { hasMarker, payloadOf, withoutMarker } from "../../shared/stegaText";
+import { documentAddressOf } from "../../shared/veDocument";
+import { identityAttrsOf } from "../withVisualEditingPath";
+import { readMarkerFromAttrs } from "./markerExtractor";
+import { createMutationPipeline } from "./mutationPipeline";
+import { markedAttributesIn, visibleTextNodesIn } from "./pageNodes";
 
 export type RichTextShape = { fieldKey: string; shape: string };
 

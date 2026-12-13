@@ -1,10 +1,10 @@
 "use client";
 
-import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { answerMediaLibraryRequest } from "./mediaLibraryRequest.js";
-import { mediaLibraryRequestOf } from "./pageMessages.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
-import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
+import { payloadMediaApi } from "../../shared/mediaApi";
+import { answerMediaLibraryRequest } from "./mediaLibraryRequest";
+import { mediaLibraryRequestOf } from "./pageMessages";
+import { useAdminApiUrl } from "../useAdminApiUrl";
+import { useOpenDocumentForm } from "./useOpenDocumentForm";
 
 export function MediaLibraryReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const apiUrl = useAdminApiUrl();

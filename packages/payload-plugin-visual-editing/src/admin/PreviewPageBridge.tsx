@@ -9,14 +9,14 @@ import {
   type VeDocument,
   type VeDocumentSavedMessage,
   VE_DOCUMENT_SAVED_TYPE,
-} from "../shared/protocol.js";
+} from "../shared/protocol";
 
-import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument.js";
-import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
-import { PreviewPagesContext } from "./previewPages.js";
-import { reportedSaves, savedAtOf } from "./reportedSaves.js";
-import { useAdminApiUrl } from "./useAdminApiUrl.js";
-import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments.js";
+import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument";
+import { usePreviewWindow } from "./instantPreview/usePreviewWindow";
+import { PreviewPagesContext } from "./previewPages";
+import { reportedSaves, savedAtOf } from "./reportedSaves";
+import { useAdminApiUrl } from "./useAdminApiUrl";
+import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments";
 
 type SavedEvent = Pick<DocumentEvent, "entitySlug" | "id">;
 

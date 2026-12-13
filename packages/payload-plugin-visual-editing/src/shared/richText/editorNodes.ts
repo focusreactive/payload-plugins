@@ -1,4 +1,4 @@
-import { type PlainObject, isPlainObject } from "../plainObject.js";
+import { type PlainObject, isPlainObject } from "../plainObject";
 
 export type EditorNode = PlainObject;
 

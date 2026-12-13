@@ -4,35 +4,32 @@ import {
   type LiveRichTextField,
   VE_PREVIEW_GRANT_PATH,
   VE_UNSAVED_RICH_TEXT_PATH,
-} from "../shared/protocol.js";
-import { type RegisterEndpoint, type VisualEditingGuard, pathInPlugin } from "./guarded.js";
-import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser.js";
+} from "../shared/protocol";
+import { type RegisterEndpoint, type VisualEditingGuard, pathInPlugin } from "./guarded";
+import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser";
 
 import { project } from "@focus-reactive/payload-plugin-guard";
 
-import {
-  DEFAULT_MAX_UNSAVED_STATE_LENGTH,
-  readUnsavedRichTextFor,
-} from "../readUnsavedRichText.js";
-import { json } from "./endpointJson.js";
-import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint.js";
-import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint.js";
-import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint.js";
-import { richTextValueEndpoint } from "./fieldEdit/richTextValueEndpoint.js";
-import { readUnsaved } from "./unsavedRichText/postedRequest.js";
-import { isPlainObject } from "../shared/plainObject.js";
-import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument.js";
-import { mayPreview } from "./previewers.js";
-import { PREVIEW_GRANT_TTL_MS, readPreviewGrant, signPreviewGrant } from "./previewGrant.js";
-import { rowOperationEndpoint } from "./rowOperation/rowOperationEndpoint.js";
-import { rowOptionsEndpoint } from "./rowOperation/rowOptionsEndpoint.js";
-import type { BlockTemplates } from "./rowTemplates/blockTemplates.js";
+import { DEFAULT_MAX_UNSAVED_STATE_LENGTH, readUnsavedRichTextFor } from "../readUnsavedRichText";
+import { json } from "./endpointJson";
+import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint";
+import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint";
+import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint";
+import { richTextValueEndpoint } from "./fieldEdit/richTextValueEndpoint";
+import { readUnsaved } from "./unsavedRichText/postedRequest";
+import { isPlainObject } from "../shared/plainObject";
+import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument";
+import { mayPreview } from "./previewers";
+import { PREVIEW_GRANT_TTL_MS, readPreviewGrant, signPreviewGrant } from "./previewGrant";
+import { rowOperationEndpoint } from "./rowOperation/rowOperationEndpoint";
+import { rowOptionsEndpoint } from "./rowOperation/rowOptionsEndpoint";
+import type { BlockTemplates } from "./rowTemplates/blockTemplates";
 import {
   blockTemplateEndpoint,
   blockTemplatesEndpoint,
-} from "./rowTemplates/blockTemplatesEndpoint.js";
-import { registerEditingTools } from "../mcp/tools.js";
-import { idOfCollection, storedDocumentOf } from "./storedDocument.js";
+} from "./rowTemplates/blockTemplatesEndpoint";
+import { registerEditingTools } from "../mcp/tools";
+import { idOfCollection, storedDocumentOf } from "./storedDocument";
 
 export type RenderHtml = (args: {
   value: unknown;

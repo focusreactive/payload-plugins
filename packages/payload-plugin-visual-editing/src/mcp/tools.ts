@@ -1,10 +1,10 @@
 import { GuardError } from "@focus-reactive/payload-plugin-guard";
 import { z } from "zod";
 
-import type { Operation, SignedInRequest } from "../server/fieldEdit/draftField.js";
-import type { VisualEditingGuard } from "../server/guarded.js";
-import { storedDocumentOf } from "../server/storedDocument.js";
-import { settled } from "./answer.js";
+import type { Operation, SignedInRequest } from "../server/fieldEdit/draftField";
+import type { VisualEditingGuard } from "../server/guarded";
+import { storedDocumentOf } from "../server/storedDocument";
+import { settled } from "./answer";
 import {
   documentShape,
   fieldsOf,
@@ -16,8 +16,8 @@ import {
   signedIn,
   optionalTextOf,
   textOf,
-} from "./document.js";
-import { editUrlOf, previewUrlOf } from "./previewUrl.js";
+} from "./document";
+import { editUrlOf, previewUrlOf } from "./previewUrl";
 
 const MAX_VALUE_CHARS = 50_000;
 const MAX_TOKEN_CHARS = 64_000;

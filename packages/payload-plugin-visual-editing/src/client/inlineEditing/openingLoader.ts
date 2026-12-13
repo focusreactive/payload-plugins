@@ -1,4 +1,4 @@
-import { ACCENT_VAR, DATA_VE_LAYER_ATTR, DEFAULT_ACCENT } from "../overlay/constants.js";
+import { ACCENT_VAR, DATA_VE_LAYER_ATTR, DEFAULT_ACCENT } from "../overlay/constants";
 
 export interface OpeningLoader {
   start(element: Element): () => void;

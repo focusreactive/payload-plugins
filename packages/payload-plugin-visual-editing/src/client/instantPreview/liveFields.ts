@@ -6,12 +6,12 @@ import {
   DATA_VE_LIVE_ATTR,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_LIVE_OFF,
-} from "../../shared/protocol.js";
-import type { FieldMatch, RichTextShape } from "../overlay/fieldTracker.js";
+} from "../../shared/protocol";
+import type { FieldMatch, RichTextShape } from "../overlay/fieldTracker";
 
-import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
-import { comparableText } from "../../shared/shownValue.js";
-import { documentAddressOf, fieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { fieldKeyOfMarker } from "../../shared/fieldKey";
+import { comparableText } from "../../shared/shownValue";
+import { documentAddressOf, fieldAddressOf, veDocumentOf } from "../../shared/veDocument";
 
 export const REMEMBERED_SAVED_VALUES = 8;
 

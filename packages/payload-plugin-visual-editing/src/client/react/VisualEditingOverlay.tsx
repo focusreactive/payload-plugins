@@ -2,12 +2,12 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { type OverlayScope, savedShapesWithin } from "../overlayScope.js";
-import { type FollowingSession, startSessionOverlay } from "../sessionOverlay.js";
+import { type OverlayScope, savedShapesWithin } from "../overlayScope";
+import { type FollowingSession, startSessionOverlay } from "../sessionOverlay";
 
-import { OverlayScopeContext } from "./overlayContext.js";
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
-import { useVisualEditing } from "./VisualEditingProvider.js";
+import { OverlayScopeContext } from "./overlayContext";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
+import { useVisualEditing } from "./VisualEditingProvider";
 
 export function VisualEditingOverlay({
   locale,

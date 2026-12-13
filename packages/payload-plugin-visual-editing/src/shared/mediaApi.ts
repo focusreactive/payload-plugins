@@ -3,10 +3,10 @@ import {
   type VeMediaApiAnswer,
   type VeMediaOptionsRequest,
   VE_MEDIA_OPTIONS_PATH,
-} from "./protocol.js";
+} from "./protocol";
 
-import { jsonOf } from "./endpointAnswer.js";
-import { NOT_EDITABLE } from "./fieldEdit.js";
+import { jsonOf } from "./endpointAnswer";
+import { NOT_EDITABLE } from "./fieldEdit";
 
 export interface MediaApi {
   list(request: VeMediaOptionsRequest): Promise<VeMediaApiAnswer>;

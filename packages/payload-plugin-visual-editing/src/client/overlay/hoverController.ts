@@ -1,7 +1,7 @@
-import type { TargetMark } from "./constants.js";
-import type { ActionOf, EditBadge } from "./editBadge.js";
-import type { TargetRegistry } from "./targetRegistry.js";
-import { type IsShown, findTargetAncestor } from "./targetSelector.js";
+import type { TargetMark } from "./constants";
+import type { ActionOf, EditBadge } from "./editBadge";
+import type { TargetRegistry } from "./targetRegistry";
+import { type IsShown, findTargetAncestor } from "./targetSelector";
 import {
   type Measure,
   type Point,
@@ -12,7 +12,7 @@ import {
   liveMeasure,
   measureTargets,
   pointOf,
-} from "./targetGeometry.js";
+} from "./targetGeometry";
 
 export type PointedTarget = (target: HTMLElement, at: Point) => HTMLElement;
 

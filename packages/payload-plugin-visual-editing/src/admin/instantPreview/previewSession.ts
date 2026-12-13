@@ -1,7 +1,7 @@
 import type { FormState } from "payload";
 
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import { type PlainObject, isPlainObject } from "../../shared/plainObject.js";
+import type { EditableSchema } from "../../shared/editableSchema/editableSchema";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 import {
   type VeFieldPatchMessage,
   type VeFieldSnapshotMessage,
@@ -10,7 +10,7 @@ import {
   type VeRichTextStructureMessage,
   VE_FIELDS_RENDERED_TYPE,
   VE_RICH_TEXT_RENDERED_TYPE,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 import {
   type FieldsRead,
   type FieldValues,
@@ -19,18 +19,18 @@ import {
   snapshotEntriesOf,
   snapshotOf,
   textsSinceSaveOf,
-} from "./fieldMessages.js";
+} from "./fieldMessages";
 import {
   type FieldAddresses,
   type ToldStructures,
   createUnsavedStructures,
-} from "./unsavedStructures.js";
+} from "./unsavedStructures";
 
-import { fieldAddressOf, isVeDocument } from "../../shared/veDocument.js";
-import { readFormFields } from "./formFields.js";
-import { createRichTextFieldReads } from "./richTextReads.js";
+import { fieldAddressOf, isVeDocument } from "../../shared/veDocument";
+import { readFormFields } from "./formFields";
+import { createRichTextFieldReads } from "./richTextReads";
 
-export { REMEMBERED_TYPED_TEXTS } from "./fieldMessages.js";
+export { REMEMBERED_TYPED_TEXTS } from "./fieldMessages";
 
 export type AdminState = {
   document: VeLiveDocument;

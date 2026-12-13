@@ -1,12 +1,12 @@
-import type { VeEditorState } from "../../../shared/protocol.js";
+import type { VeEditorState } from "../../../shared/protocol";
 
-import { withBlockFieldsOf } from "../../../shared/richText/blockNodes.js";
-import { isEditorStateTree } from "../../../shared/richText/editorStateTree.js";
-import { markTextLeaves } from "../../../shared/richText/markTextLeaves.js";
-import { referencesIn } from "../../../shared/richText/references.js";
-import { withRelatedDocumentsAsIds } from "../../../shared/richText/relatedIds.js";
-import { withSavedNodeFieldsOf } from "../../../shared/richText/savedNodeFields.js";
-import { META_KEY } from "../../../shared/shared.js";
+import { withBlockFieldsOf } from "../../../shared/richText/blockNodes";
+import { isEditorStateTree } from "../../../shared/richText/editorStateTree";
+import { markTextLeaves } from "../../../shared/richText/markTextLeaves";
+import { referencesIn } from "../../../shared/richText/references";
+import { withRelatedDocumentsAsIds } from "../../../shared/richText/relatedIds";
+import { withSavedNodeFieldsOf } from "../../../shared/richText/savedNodeFields";
+import { META_KEY } from "../../../shared/shared";
 
 export type OptimisticField = { fieldAddress: string; meta: unknown };
 

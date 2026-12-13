@@ -1,6 +1,6 @@
 import type { CollectionConfig, Config, CustomComponent, GlobalConfig } from "payload";
 
-import { PACKAGE_NAME } from "../shared/packageName.js";
+import { PACKAGE_NAME } from "../shared/packageName";
 
 const PREVIEW_PAGE_BRIDGE_PATH = `${PACKAGE_NAME}/admin#PreviewPageBridge`;
 const INSTANT_PREVIEW_COMPONENT_PATH = `${PACKAGE_NAME}/admin#InstantPreviewBroadcaster`;

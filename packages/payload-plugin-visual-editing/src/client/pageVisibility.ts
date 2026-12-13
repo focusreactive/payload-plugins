@@ -1,6 +1,6 @@
-import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
-import { DATA_VE_COVER_ATTR, hasArea } from "./overlay/targetGeometry.js";
-import { DATA_VE_TOGGLE_ATTR } from "./toggle.js";
+import { DATA_VE_LAYER_ATTR } from "./overlay/constants";
+import { DATA_VE_COVER_ATTR, hasArea } from "./overlay/targetGeometry";
+import { DATA_VE_TOGGLE_ATTR } from "./toggle";
 
 export type Bars = { top: DOMRect[]; bottom: DOMRect[]; topInset: number; bottomInset: number };
 

@@ -1,6 +1,6 @@
-import type { LiveRichTextField, LiveRichTextRequest } from "../../../shared/protocol.js";
-import { type AdminPage, listenToAdmin } from "../adminChannel.js";
-import type { SavedRichTextShapes } from "./savedShapes.js";
+import type { LiveRichTextField, LiveRichTextRequest } from "../../../shared/protocol";
+import { type AdminPage, listenToAdmin } from "../adminChannel";
+import type { SavedRichTextShapes } from "./savedShapes";
 import {
   type RenderOfShape,
   type UnsavedRenderState,
@@ -8,17 +8,13 @@ import {
   heldSavedOf,
   inPlaceOfSaved,
   NOTHING_TOLD,
-} from "./unsavedRender.js";
+} from "./unsavedRender";
 
-import { type SavedDocument, listenToSaves } from "../../saveEvents.js";
+import { type SavedDocument, listenToSaves } from "../../saveEvents";
 
-import {
-  documentAddressOf,
-  keyedFieldAddressOf,
-  veDocumentOf,
-} from "../../../shared/veDocument.js";
-import { isForAnotherLocale, readRichTextStructure } from "../liveMessages.js";
-import { announceLiveRichText } from "./announcer.js";
+import { documentAddressOf, keyedFieldAddressOf, veDocumentOf } from "../../../shared/veDocument";
+import { isForAnotherLocale, readRichTextStructure } from "../liveMessages";
+import { announceLiveRichText } from "./announcer";
 
 export type RenderUnsavedRichText<Node> = (
   request: LiveRichTextRequest,

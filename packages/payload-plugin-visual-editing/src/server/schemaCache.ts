@@ -1,13 +1,13 @@
 import type { CollectionSlug, Payload } from "payload";
 
-import { PACKAGE_NAME } from "../shared/packageName.js";
+import { PACKAGE_NAME } from "../shared/packageName";
 import {
   buildEditableSchema,
   type EditableSchema,
   type SchemaField,
-} from "../shared/editableSchema/editableSchema.js";
-import type { ReferencedBlocks } from "../shared/editableSchema/schemaOfFields.js";
-import { isPlainObject } from "../shared/plainObject.js";
+} from "../shared/editableSchema/editableSchema";
+import type { ReferencedBlocks } from "../shared/editableSchema/schemaOfFields";
+import { isPlainObject } from "../shared/plainObject";
 
 type CustomConfig = Record<string, unknown> | undefined;
 

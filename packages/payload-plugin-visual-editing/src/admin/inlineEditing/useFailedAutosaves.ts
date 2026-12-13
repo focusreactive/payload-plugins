@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 
-import type { UnsavedRowOperation, UnsavedRowOperations } from "./unsavedRowOperations.js";
-import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+import type { UnsavedRowOperation, UnsavedRowOperations } from "./unsavedRowOperations";
+import type { OpenDocumentForm } from "./useOpenDocumentForm";
 
-import { VE_DOCUMENT_NOT_SAVED_TYPE } from "../../shared/protocol.js";
-import { watchAutosaves } from "./autosaveResponses.js";
+import { VE_DOCUMENT_NOT_SAVED_TYPE } from "../../shared/protocol";
+import { watchAutosaves } from "./autosaveResponses";
 
 type TakeBack = (operations: readonly UnsavedRowOperation[]) => Promise<void>;
 

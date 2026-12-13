@@ -1,25 +1,25 @@
 import type { Payload, PayloadRequest } from "payload";
 
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
+import type { EditableSchema } from "../../shared/editableSchema/editableSchema";
 import {
   type SaveRefusal,
   CHANGED_ELSEWHERE,
   NOT_EDITABLE,
   REQUEST_UNREADABLE,
   SAVE_FAILED,
-} from "../../shared/fieldEdit.js";
-import type { VeEditedField } from "../../shared/protocol.js";
-import { type RegisterEndpoint, pathInPlugin } from "../guarded.js";
-import { type StoredDocument, storedDocumentOf } from "../storedDocument.js";
+} from "../../shared/fieldEdit";
+import type { VeEditedField } from "../../shared/protocol";
+import { type RegisterEndpoint, pathInPlugin } from "../guarded";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument";
 
-import { topLevelNameOf } from "../../shared/fieldKey.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { json } from "../endpointJson.js";
-import { isFromTheOriginOfTheServer } from "../requestOrigin.js";
-import { projectLocaleOf } from "../localeCodesKeyingValues.js";
-import { schemaCacheOf } from "../schemaCache.js";
-import { timingsOf, type Timings } from "../serverTiming.js";
-import { holdsRowAt } from "./editedField.js";
+import { topLevelNameOf } from "../../shared/fieldKey";
+import { documentAddressOf } from "../../shared/veDocument";
+import { json } from "../endpointJson";
+import { isFromTheOriginOfTheServer } from "../requestOrigin";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
+import { schemaCacheOf } from "../schemaCache";
+import { timingsOf, type Timings } from "../serverTiming";
+import { holdsRowAt } from "./editedField";
 
 export type SignedInRequest = PayloadRequest & { user: NonNullable<PayloadRequest["user"]> };
 

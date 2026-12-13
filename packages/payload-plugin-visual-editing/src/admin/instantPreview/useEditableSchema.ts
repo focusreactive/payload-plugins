@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import {
   buildEditableSchema,
   type EditableSchema,
-} from "../../shared/editableSchema/editableSchema.js";
+} from "../../shared/editableSchema/editableSchema";
 
 type DocumentSlugs = { collectionSlug?: string; globalSlug?: string };
 

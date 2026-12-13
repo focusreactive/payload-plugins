@@ -1,6 +1,6 @@
-import type { BadgeSide } from "../overlay/editBadge.js";
-import { type Measure, hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
-import type { RowAvailability, RowVisibilityChange } from "./rowAvailability.js";
+import type { BadgeSide } from "../overlay/editBadge";
+import { type Measure, hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry";
+import type { RowAvailability, RowVisibilityChange } from "./rowAvailability";
 
 import {
   ACCENT_TEXT_VAR,
@@ -8,13 +8,13 @@ import {
   DATA_VE_ACTION_ATTR,
   DATA_VE_LAYER_ATTR,
   LABEL_CLASS,
-} from "../overlay/constants.js";
-import { placeFrame } from "../overlay/frameLayer.js";
-import { DATA_VE_TOGGLE_ATTR } from "../toggle.js";
-import type { VeRowSide } from "../../shared/protocol.js";
-import { type EdgeOfTheFrame, isFreeFor, placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
+} from "../overlay/constants";
+import { placeFrame } from "../overlay/frameLayer";
+import { DATA_VE_TOGGLE_ATTR } from "../toggle";
+import type { VeRowSide } from "../../shared/protocol";
+import { type EdgeOfTheFrame, isFreeFor, placeOnEdge, placeRowToolbar } from "./rowToolbarPlace";
 
-import { zoomOf } from "../overlay/zoom.js";
+import { zoomOf } from "../overlay/zoom";
 
 export type RowToolbarState = Omit<RowAvailability, "visibility"> & {
   hasParent: boolean;

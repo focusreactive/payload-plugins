@@ -1,9 +1,9 @@
-import type { ValueExcludePredicate } from "../excludeValues.js";
+import type { ValueExcludePredicate } from "../excludeValues";
 import {
   type EditableSchema,
   type HolderField,
   holderFieldAt,
-} from "../shared/editableSchema/editableSchema.js";
+} from "../shared/editableSchema/editableSchema";
 import {
   type FieldStep,
   FIELD_PATH_SEPARATOR,
@@ -12,18 +12,18 @@ import {
   isRowIndex,
   pathOf,
   valueAtPath,
-} from "../shared/fieldKey.js";
-import { type PlainObject, isPlainObject } from "../shared/plainObject.js";
-import type { VeDocument } from "../shared/protocol.js";
-import { type VeIdentity, fieldReferenceOf, META_KEY, toStegaPayload } from "../shared/shared.js";
+} from "../shared/fieldKey";
+import { type PlainObject, isPlainObject } from "../shared/plainObject";
+import type { VeDocument } from "../shared/protocol";
+import { type VeIdentity, fieldReferenceOf, META_KEY, toStegaPayload } from "../shared/shared";
 
-import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "../shared/mediaOption.js";
-import { rootOf } from "../shared/richText/editorNodes.js";
-import { isRichTextNodeKey } from "../shared/richText/nodeKey.js";
-import { markedValueOf } from "../shared/shownValue.js";
-import { withMarker, withoutMarker } from "../shared/stegaText.js";
-import { fieldAddressOf, idOf } from "../shared/veDocument.js";
-import { markTextLeaves } from "../shared/richText/markTextLeaves.js";
+import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "../shared/mediaOption";
+import { rootOf } from "../shared/richText/editorNodes";
+import { isRichTextNodeKey } from "../shared/richText/nodeKey";
+import { markedValueOf } from "../shared/shownValue";
+import { withMarker, withoutMarker } from "../shared/stegaText";
+import { fieldAddressOf, idOf } from "../shared/veDocument";
+import { markTextLeaves } from "../shared/richText/markTextLeaves";
 
 export type ReadOfDocument = {
   identity: VeDocument;

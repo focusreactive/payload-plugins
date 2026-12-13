@@ -2,10 +2,10 @@ import {
   type VePreviewGrantRequestMessage,
   VE_PREVIEW_GRANT_REQUEST_TYPE,
   VE_PREVIEW_GRANT_TYPE,
-} from "../shared/protocol.js";
+} from "../shared/protocol";
 
-import { adminOriginOf, findAdminWindow, hearTheAdmin } from "./adminWindow.js";
-import { pageLoadIdOf } from "./instantPreview/pageLoad.js";
+import { adminOriginOf, findAdminWindow, hearTheAdmin } from "./adminWindow";
+import { pageLoadIdOf } from "./instantPreview/pageLoad";
 
 export interface PreviewGrantListener {
   current(): string | null;

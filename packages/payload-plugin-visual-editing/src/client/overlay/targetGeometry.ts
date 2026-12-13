@@ -1,13 +1,13 @@
-import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
-import { DATA_VE_LAYER_ATTR, DATA_VE_TARGET_ATTR } from "./constants.js";
-import { hidesItsContent, hidesItsText, isAtMostAPixel, isSqueezedToAPixel } from "./drawnText.js";
+import { DATA_VE_PATH_ATTR } from "../../shared/protocol";
+import { DATA_VE_LAYER_ATTR, DATA_VE_TARGET_ATTR } from "./constants";
+import { hidesItsContent, hidesItsText, isAtMostAPixel, isSqueezedToAPixel } from "./drawnText";
 import {
   PSEUDO_ELEMENTS,
   isVisibleColor,
   paints,
   paintsAnImageOfItsOwn,
   pseudoElementPaints,
-} from "./paint.js";
+} from "./paint";
 
 export const DATA_VE_COVER_ATTR = "data-ve-cover";
 

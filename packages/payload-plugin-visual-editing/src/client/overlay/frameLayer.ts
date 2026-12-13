@@ -5,7 +5,7 @@ import {
   FRAME_IDLE_WIDTH,
   FRAME_RADIUS,
   idleBorderOf,
-} from "./constants.js";
+} from "./constants";
 import {
   type Measure,
   type TargetGeometry,
@@ -14,11 +14,11 @@ import {
   isPinned,
   liveMeasure,
   measureTargets,
-} from "./targetGeometry.js";
-import type { ShownInAFrame } from "./targetSelector.js";
+} from "./targetGeometry";
+import type { ShownInAFrame } from "./targetSelector";
 
-import { clipUnderCovers } from "./covers.js";
-import { rectInZoomOf } from "./zoom.js";
+import { clipUnderCovers } from "./covers";
+import { rectInZoomOf } from "./zoom";
 
 export const placeFrame = (
   box: HTMLElement,

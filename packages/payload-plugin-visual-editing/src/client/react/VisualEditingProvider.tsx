@@ -10,24 +10,19 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import type { PreviewUrlOf } from "../overlay/linkGuard.js";
-import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
-import { type AccentOptions, applyAccent } from "../accent.js";
-import type { RichTextEditorLoader } from "../inlineEditing/richTextEditor.js";
-import type {
-  DocumentBadge,
-  DocumentLabel,
-  OwnerOptions,
-  PageDocument,
-} from "../documents/owners.js";
-import type { OtherDocuments } from "../inlineEditing/pageFields.js";
-import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
+import type { PreviewUrlOf } from "../overlay/linkGuard";
+import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl";
+import { type AccentOptions, applyAccent } from "../accent";
+import type { RichTextEditorLoader } from "../inlineEditing/richTextEditor";
+import type { DocumentBadge, DocumentLabel, OwnerOptions, PageDocument } from "../documents/owners";
+import type { OtherDocuments } from "../inlineEditing/pageFields";
+import type { BuildImageUrl } from "../inlineEditing/shownImage";
 import {
   type RenderSources,
   listenToRenderSources,
   RENDER_SOURCES_OF_THE_PAGE_ALONE,
-} from "../instantPreview/unsavedRender/renderSources.js";
-import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
+} from "../instantPreview/unsavedRender/renderSources";
+import type { RenderRow, RowRenderer } from "../rows/rowRenderer";
 import {
   type Session,
   createPageStore,
@@ -35,13 +30,13 @@ import {
   payloadApiOf,
   sessionOf,
   toggledMode,
-} from "../session.js";
-import type { VisualEditingMode } from "../visualEditingMode.js";
+} from "../session";
+import type { VisualEditingMode } from "../visualEditingMode";
 
-import { listenToSaves } from "../saveEvents.js";
-import { hearFocusedBlock } from "../focusBlock.js";
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
-import { useRenderedRows } from "./useRenderedRows.js";
+import { listenToSaves } from "../saveEvents";
+import { hearFocusedBlock } from "../focusBlock";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
+import { useRenderedRows } from "./useRenderedRows";
 
 type VisualEditingContextType = Session &
   OwnerOptions & {

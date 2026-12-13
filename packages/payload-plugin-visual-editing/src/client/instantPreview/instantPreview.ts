@@ -2,13 +2,13 @@ import {
   type VeDocument,
   type VeRenderedFields,
   VE_FIELDS_RENDERED_TYPE,
-} from "../../shared/protocol.js";
-import type { FieldTracker } from "../overlay/fieldTracker.js";
-import { type KeepsShape, createLiveFields } from "./liveFields.js";
+} from "../../shared/protocol";
+import type { FieldTracker } from "../overlay/fieldTracker";
+import { type KeepsShape, createLiveFields } from "./liveFields";
 
-import { announceToAdmin, listenToAdmin } from "./adminChannel.js";
-import { adminOriginOf } from "../adminWindow.js";
-import { readFieldPatches, readFieldSnapshot } from "./liveMessages.js";
+import { announceToAdmin, listenToAdmin } from "./adminChannel";
+import { adminOriginOf } from "../adminWindow";
+import { readFieldPatches, readFieldSnapshot } from "./liveMessages";
 
 export type InstantPreviewCtx = {
   adminOrigin: string;

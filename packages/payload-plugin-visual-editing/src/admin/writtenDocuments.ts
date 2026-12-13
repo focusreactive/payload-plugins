@@ -1,11 +1,11 @@
 import type { DocumentEvent } from "payload";
 
-import { type PlainObject, isPlainObject } from "../shared/plainObject.js";
-import { type VeLiveDocument, VE_DOCUMENT_WRITTEN_TYPE } from "../shared/protocol.js";
+import { type PlainObject, isPlainObject } from "../shared/plainObject";
+import { type VeLiveDocument, VE_DOCUMENT_WRITTEN_TYPE } from "../shared/protocol";
 
-import { jsonOf } from "../shared/endpointAnswer.js";
-import { isVeDocument, veDocumentOf } from "../shared/veDocument.js";
-import { savedAtOf } from "./reportedSaves.js";
+import { jsonOf } from "../shared/endpointAnswer";
+import { isVeDocument, veDocumentOf } from "../shared/veDocument";
+import { savedAtOf } from "./reportedSaves";
 
 type Fetch = typeof fetch;
 

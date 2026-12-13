@@ -80,11 +80,8 @@
     }
   },
   "scripts": {
-    "build": "bun run clean && bun run build:swc && bun run build:types",
-    "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
-    "build:types": "tsc --emitDeclarationOnly --outDir dist",
-    "clean": "rm -rf dist",
-    "dev": "bun run build:swc -- --watch",
+    "build": "tsup && tsc --emitDeclarationOnly --outDir dist && tsc-alias --resolve-full-paths",
+    "dev": "tsup --watch",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
@@ -121,8 +118,6 @@
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/translations": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.8.2",
-    "@swc/core": "1.16.30",
     "@testing-library/react": "^16.3.3",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
@@ -134,6 +129,8 @@
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1",
+    "tsc-alias": "1.9.12",
+    "tsup": "8.0.0",
     "typescript": "5.9.2",
     "vitest": "^5.1.2"
   },

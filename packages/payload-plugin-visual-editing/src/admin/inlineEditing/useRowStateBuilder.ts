@@ -3,7 +3,7 @@ import type { FormState } from "payload";
 import { useDocumentInfo, useServerFunctions } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import type { RowStateBuilder } from "./rowOperation.js";
+import type { RowStateBuilder } from "./rowOperation";
 
 type BuiltFormState = { state?: FormState | null };
 

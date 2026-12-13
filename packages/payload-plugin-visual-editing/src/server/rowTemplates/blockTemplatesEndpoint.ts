@@ -1,4 +1,4 @@
-import type { RegisterEndpoint } from "../guarded.js";
+import type { RegisterEndpoint } from "../guarded";
 
 import {
   type VeBlockTemplateData,
@@ -6,26 +6,22 @@ import {
   type VeRowsField,
   VE_BLOCK_TEMPLATE_PATH,
   VE_BLOCK_TEMPLATES_PATH,
-} from "../../shared/protocol.js";
-import {
-  type SignedInRequest,
-  BODY_UNREADABLE,
-  signedInEndpoint,
-} from "../fieldEdit/draftField.js";
+} from "../../shared/protocol";
+import { type SignedInRequest, BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField";
 import {
   type BlockTemplate,
   type BlockTemplates,
   blockTemplatesOf,
   offeredTemplates,
   withoutData,
-} from "./blockTemplates.js";
+} from "./blockTemplates";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { readRowsField } from "../../shared/rowOperation.js";
-import { blockSlugsAt } from "../../shared/rowsFieldSchema.js";
-import { veDocumentOf } from "../../shared/veDocument.js";
-import { projectLocaleOf } from "../localeCodesKeyingValues.js";
-import { storedDocumentOf } from "../storedDocument.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { readRowsField } from "../../shared/rowOperation";
+import { blockSlugsAt } from "../../shared/rowsFieldSchema";
+import { veDocumentOf } from "../../shared/veDocument";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
+import { storedDocumentOf } from "../storedDocument";
 
 type AskedTemplate = { field: VeRowsField; templateId: string };
 

@@ -12,34 +12,34 @@ import {
   type DocKind,
   type VeAdminUnloadedMessage,
   type VeOpenFieldMessage,
-} from "../shared/protocol.js";
+} from "../shared/protocol";
 
-import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import { announceOpenField } from "../shared/openFieldEvent.js";
-import { documentAddressOf } from "../shared/veDocument.js";
-import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
-import { answerFrameHellos } from "./frameSettings.js";
-import { createLeftPreviewPages, ROW_CAPABILITIES } from "./leftPreviewPages.js";
-import { openDocumentOf } from "./openField/openDocument.js";
+import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import { announceOpenField } from "../shared/openFieldEvent";
+import { documentAddressOf } from "../shared/veDocument";
+import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus";
+import { answerFrameHellos } from "./frameSettings";
+import { createLeftPreviewPages, ROW_CAPABILITIES } from "./leftPreviewPages";
+import { openDocumentOf } from "./openField/openDocument";
 import {
   createOpenForms,
   currentFormPathOf,
   OpenFormsContext,
   type OpenForms,
-} from "./openField/openForms.js";
-import { parseFieldPath } from "./parseFieldPath.js";
+} from "./openField/openForms";
+import { parseFieldPath } from "./parseFieldPath";
 import {
   isFromAdminOrPreviewPage,
   PreviewPagesContext,
   type AnnouncePreviewPage,
   type PreviewPage,
-} from "./previewPages.js";
+} from "./previewPages";
 import {
   resolveContainerChain,
   type ContainerInstruction,
   type ResolverField,
-} from "./resolveContainerChain.js";
-import { useAdminApiUrl } from "./useAdminApiUrl.js";
+} from "./resolveContainerChain";
+import { useAdminApiUrl } from "./useAdminApiUrl";
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 

@@ -4,19 +4,19 @@ import {
   type VeMediaOptions,
   type VeMediaOptionsRequest,
   VE_MEDIA_OPTIONS_PATH,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 import {
   type SignedInRequest,
   DOCUMENT_NOT_UPDATABLE,
   draftFieldEndpoint,
   FIELD_NOT_EDITABLE,
-} from "./draftField.js";
+} from "./draftField";
 
-import { readEditedField } from "../../shared/fieldEdit.js";
-import { descriptionFieldOf, mediaOptionOf } from "../../shared/mediaOption.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { callerOf } from "../storedDocument.js";
-import { shownUploadCollectionOf } from "./editedField.js";
+import { readEditedField } from "../../shared/fieldEdit";
+import { descriptionFieldOf, mediaOptionOf } from "../../shared/mediaOption";
+import { isPlainObject } from "../../shared/plainObject";
+import { callerOf } from "../storedDocument";
+import { shownUploadCollectionOf } from "./editedField";
 
 export const MEDIA_PAGE_SIZE = 24;
 

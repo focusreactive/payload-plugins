@@ -1,6 +1,6 @@
-import { type PlainObject, isPlainObject } from "../shared/plainObject.js";
+import { type PlainObject, isPlainObject } from "../shared/plainObject";
 
-import { isMessageFrom } from "../shared/messageSource.js";
+import { isMessageFrom } from "../shared/messageSource";
 
 export const adminOriginOf = (adminOrigin: string, win: Window): string =>
   adminOrigin || win.location.origin;

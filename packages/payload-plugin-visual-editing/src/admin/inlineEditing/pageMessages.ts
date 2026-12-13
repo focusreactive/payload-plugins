@@ -29,12 +29,12 @@ import {
   VE_ROW_OPERATION_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
   VE_ROW_PREPARE_TYPE,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
-import { readEditedField, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { readRowOperation, readRowsField } from "../../shared/rowOperation.js";
-import { documentAddressOf, idOf } from "../../shared/veDocument.js";
+import { readEditedField, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit";
+import { isPlainObject } from "../../shared/plainObject";
+import { readRowOperation, readRowsField } from "../../shared/rowOperation";
+import { documentAddressOf, idOf } from "../../shared/veDocument";
 
 type JsonRequest = { requestId: string; path: string; body: unknown };
 

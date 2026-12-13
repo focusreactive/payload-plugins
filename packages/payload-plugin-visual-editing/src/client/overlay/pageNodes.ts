@@ -1,4 +1,4 @@
-import { hasMarker } from "../../shared/stegaText.js";
+import { hasMarker } from "../../shared/stegaText";
 
 const SKIP_TEXT_PARENT_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
 

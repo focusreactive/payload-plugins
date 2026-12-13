@@ -1,10 +1,10 @@
-import type { VeEditorState } from "../protocol.js";
-import { type EditorNode, mapEditorNodes } from "./editorNodes.js";
+import type { VeEditorState } from "../protocol";
+import { type EditorNode, mapEditorNodes } from "./editorNodes";
 
-import { LINK_NODE_TYPES, RELATED_VALUE_NODE_TYPES } from "./nodeTypes.js";
-import { type PlainObject, isPlainObject } from "../plainObject.js";
+import { LINK_NODE_TYPES, RELATED_VALUE_NODE_TYPES } from "./nodeTypes";
+import { type PlainObject, isPlainObject } from "../plainObject";
 
-import { idOf } from "../veDocument.js";
+import { idOf } from "../veDocument";
 
 const withValueAsId = (holder: PlainObject): PlainObject =>
   isPlainObject(holder.value) ? { ...holder, value: idOf(holder.value.id) } : holder;

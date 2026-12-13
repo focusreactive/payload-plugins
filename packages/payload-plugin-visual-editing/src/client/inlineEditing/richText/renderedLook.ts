@@ -1,20 +1,20 @@
 import type { EditorThemeClasses } from "lexical";
 
-import type { VeEditorState } from "../../../shared/protocol.js";
+import type { VeEditorState } from "../../../shared/protocol";
 import {
   type RenderedLook,
   ITALIC_CLASS,
   STRIKETHROUGH_CLASS,
   UNDERLINE_CLASS,
   UNDERLINE_STRIKETHROUGH_CLASS,
-} from "./pageEditor.js";
+} from "./pageEditor";
 
-import { isEditableNode } from "../../../shared/richText/editableNodes.js";
-import { childrenOf, rootOf } from "../../../shared/richText/editorNodes.js";
-import { hasMarker, withoutMarker } from "../../../shared/stegaText.js";
-import { DATA_VE_EDITED_ATTR } from "../richTextTwin.js";
-import { DATA_VE_EDITING_ATTR } from "../textEditing.js";
-import { DATA_VE_OPAQUE_ATTR } from "./opaqueNode.js";
+import { isEditableNode } from "../../../shared/richText/editableNodes";
+import { childrenOf, rootOf } from "../../../shared/richText/editorNodes";
+import { hasMarker, withoutMarker } from "../../../shared/stegaText";
+import { DATA_VE_EDITED_ATTR } from "../richTextTwin";
+import { DATA_VE_EDITING_ATTR } from "../textEditing";
+import { DATA_VE_OPAQUE_ATTR } from "./opaqueNode";
 
 const PLACEHOLDER = `[${DATA_VE_OPAQUE_ATTR}]`;
 const LINE_BREAKING_PROPERTIES = ["word-break", "overflow-wrap", "line-break"] as const;

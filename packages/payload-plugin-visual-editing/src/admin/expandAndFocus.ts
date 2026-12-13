@@ -1,11 +1,6 @@
-import type { ContainerInstruction } from "./resolveContainerChain.js";
+import type { ContainerInstruction } from "./resolveContainerChain";
 
-import {
-  arrayFieldIdOfRow,
-  FIELD_ID_PREFIX,
-  FIELD_ID_SEPARATOR,
-  fieldDomIdOf,
-} from "./fieldDomId.js";
+import { arrayFieldIdOfRow, FIELD_ID_PREFIX, FIELD_ID_SEPARATOR, fieldDomIdOf } from "./fieldDomId";
 
 const RICH_TEXT_EDITOR_SELECTOR = '[data-lexical-editor="true"]';
 const FOCUS_SELECTOR = `${RICH_TEXT_EDITOR_SELECTOR}, input:not([type="hidden"]), textarea`;

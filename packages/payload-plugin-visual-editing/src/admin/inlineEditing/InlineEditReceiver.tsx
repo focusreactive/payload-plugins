@@ -6,19 +6,19 @@ import {
   type VeAdminCapability,
   type VeLiveDocument,
   VE_OPEN_FORMS_TYPE,
-} from "../../shared/protocol.js";
-import { type OpenForms, OpenFormsContext } from "../openField/openForms.js";
+} from "../../shared/protocol";
+import { type OpenForms, OpenFormsContext } from "../openField/openForms";
 import {
   type HearPreviewPage,
   type OpenDocumentForm,
   useOpenDocumentForm,
-} from "./useOpenDocumentForm.js";
+} from "./useOpenDocumentForm";
 
-import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
-import { ROW_CAPABILITIES } from "../leftPreviewPages.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
-import { answerEndpointRequest } from "./endpointProxy.js";
-import { formEditOf } from "./formEdit.js";
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit";
+import { ROW_CAPABILITIES } from "../leftPreviewPages";
+import { useAdminApiUrl } from "../useAdminApiUrl";
+import { answerEndpointRequest } from "./endpointProxy";
+import { formEditOf } from "./formEdit";
 import {
   editOfAnotherDocument,
   editOfDocument,
@@ -26,12 +26,12 @@ import {
   isAnnouncedByThePage,
   rowPreparationOf,
   rowsRequestOf,
-} from "./pageMessages.js";
-import { prepareANewRow } from "./rowOperation.js";
-import { answerRowsRequest, takeBackUnsavedRows } from "./rowsRequest.js";
-import { createUnsavedRowOperations } from "./unsavedRowOperations.js";
-import { useFailedAutosaves } from "./useFailedAutosaves.js";
-import { useRowTemplates } from "./useRowTemplates.js";
+} from "./pageMessages";
+import { prepareANewRow } from "./rowOperation";
+import { answerRowsRequest, takeBackUnsavedRows } from "./rowsRequest";
+import { createUnsavedRowOperations } from "./unsavedRowOperations";
+import { useFailedAutosaves } from "./useFailedAutosaves";
+import { useRowTemplates } from "./useRowTemplates";
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
 

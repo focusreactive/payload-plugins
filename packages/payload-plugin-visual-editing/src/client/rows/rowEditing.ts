@@ -7,16 +7,16 @@ import {
   type VeRowSide,
   type VeDocument,
   DATA_VE_ROW_ACTIVE_ATTR,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 import {
   type PickedItem,
   type PickerItem,
   type PickerSource,
   createBlockPicker,
-} from "./blockPicker.js";
-import type { RowRenderer } from "./rowRenderer.js";
+} from "./blockPicker";
+import type { RowRenderer } from "./rowRenderer";
 
-import type { FieldTracker } from "../overlay/fieldTracker.js";
+import type { FieldTracker } from "../overlay/fieldTracker";
 import {
   type Measure,
   type Point,
@@ -25,7 +25,7 @@ import {
   isOfTheOverlay,
   liveMeasure,
   pointOf,
-} from "../overlay/targetGeometry.js";
+} from "../overlay/targetGeometry";
 import {
   type RowAvailability,
   availabilityOf,
@@ -33,10 +33,10 @@ import {
   isHiddenIn,
   optionsAfter,
   takesNewRow,
-} from "./rowAvailability.js";
-import { type Foresight, createForeseenRows, FORESEEN_MOVE_MS } from "./foreseenRows.js";
-import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
-import { type PageRow, type PageRows, createRowTargets } from "./rowTargets.js";
+} from "./rowAvailability";
+import { type Foresight, createForeseenRows, FORESEEN_MOVE_MS } from "./foreseenRows";
+import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations";
+import { type PageRow, type PageRows, createRowTargets } from "./rowTargets";
 
 import {
   refusedRows,
@@ -45,12 +45,12 @@ import {
   ROWS_CHANGED,
   ROWS_STILL_LOADING,
   rowsFieldAddressOf,
-} from "../../shared/rowOperation.js";
-import { FIELD_PATH_SEPARATOR, pathOf } from "../../shared/fieldKey.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
-import { createRowToolbar } from "./rowToolbar.js";
-import { distanceTo, isOnTheWayTo } from "./toolbarAim.js";
+} from "../../shared/rowOperation";
+import { FIELD_PATH_SEPARATOR, pathOf } from "../../shared/fieldKey";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing";
+import { createRowToolbar } from "./rowToolbar";
+import { distanceTo, isOnTheWayTo } from "./toolbarAim";
 
 export type RowEditingDeps = {
   operations: RowOperations;

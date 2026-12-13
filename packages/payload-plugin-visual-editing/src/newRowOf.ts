@@ -8,21 +8,21 @@ import {
 
 import { holdsCapability } from "@focus-reactive/payload-plugin-guard";
 
-import { type PlainObject, isPlainObject } from "./shared/plainObject.js";
-import type { VeRowsField } from "./shared/protocol.js";
-import type { SignedInRequest } from "./server/fieldEdit/draftField.js";
-import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
-import { type RowsOfTheUser, rowsOfTheUser } from "./server/rowOperation/rowsOfTheUser.js";
+import { type PlainObject, isPlainObject } from "./shared/plainObject";
+import type { VeRowsField } from "./shared/protocol";
+import type { SignedInRequest } from "./server/fieldEdit/draftField";
+import type { BlockTemplates } from "./server/rowTemplates/blockTemplates";
+import { type RowsOfTheUser, rowsOfTheUser } from "./server/rowOperation/rowsOfTheUser";
 
-import { readRowsField } from "./shared/rowOperation.js";
-import { newRowId } from "./shared/rowId.js";
-import { listOf, slugOfBlock } from "./shared/rowsFieldSchema.js";
-import { PLUGIN_NAME } from "./server/guarded.js";
-import { projectLocaleOf } from "./server/localeCodesKeyingValues.js";
-import { referencedBlocksOf } from "./server/rowOperation/rowOperationEndpoint.js";
-import { storedRowsAt } from "./server/rowOperation/storedRows.js";
-import { templatesFor } from "./server/rowTemplates/blockTemplatesEndpoint.js";
-import { storedDocumentOf } from "./server/storedDocument.js";
+import { readRowsField } from "./shared/rowOperation";
+import { newRowId } from "./shared/rowId";
+import { listOf, slugOfBlock } from "./shared/rowsFieldSchema";
+import { PLUGIN_NAME } from "./server/guarded";
+import { projectLocaleOf } from "./server/localeCodesKeyingValues";
+import { referencedBlocksOf } from "./server/rowOperation/rowOperationEndpoint";
+import { storedRowsAt } from "./server/rowOperation/storedRows";
+import { templatesFor } from "./server/rowTemplates/blockTemplatesEndpoint";
+import { storedDocumentOf } from "./server/storedDocument";
 
 export type NewRow = Record<string, unknown> & { id: string; blockType?: string };
 

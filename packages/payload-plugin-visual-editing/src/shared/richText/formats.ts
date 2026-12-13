@@ -1,5 +1,5 @@
-import type { VeRichTextFormats } from "../protocol.js";
-import type { EditorNode } from "./editorNodes.js";
+import type { VeRichTextFormats } from "../protocol";
+import type { EditorNode } from "./editorNodes";
 
 import {
   AUTO_LINK_NODE_TYPE,
@@ -10,9 +10,9 @@ import {
   QUOTE_NODE_TYPE,
   TAB_NODE_TYPE,
   TEXT_NODE_TYPE,
-} from "./editableNodes.js";
+} from "./editableNodes";
 
-export type { VeRichTextFormats } from "../protocol.js";
+export type { VeRichTextFormats } from "../protocol";
 
 export const BOLD_FORMAT = 1;
 export const ITALIC_FORMAT = 2;

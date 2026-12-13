@@ -1,12 +1,12 @@
-import type { LiveRichTextField } from "../../shared/protocol.js";
-import { type MetaInfo, isMetaInfo, META_KEY } from "../../shared/shared.js";
+import type { LiveRichTextField } from "../../shared/protocol";
+import { type MetaInfo, isMetaInfo, META_KEY } from "../../shared/shared";
 
-import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
-import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
-import { hasReferences } from "../../shared/richText/references.js";
-import { shapeOf } from "../../shared/richText/shapeOf.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { keyedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { fieldKeyOfMarker } from "../../shared/fieldKey";
+import { isRichTextNodeKey } from "../../shared/richText/nodeKey";
+import { hasReferences } from "../../shared/richText/references";
+import { shapeOf } from "../../shared/richText/shapeOf";
+import { isPlainObject } from "../../shared/plainObject";
+import { keyedFieldAddressOf, veDocumentOf } from "../../shared/veDocument";
 
 export type LiveRichTextIdentity = {
   field: LiveRichTextField;

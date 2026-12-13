@@ -1,4 +1,4 @@
-import type { EditSession, EditSessionOptions } from "../richTextEditor.js";
+import type { EditSession, EditSessionOptions } from "../richTextEditor";
 import {
   type EditorSelection,
   createPageEditor,
@@ -6,14 +6,14 @@ import {
   STRIKETHROUGH_CLASS,
   UNDERLINE_CLASS,
   UNDERLINE_STRIKETHROUGH_CLASS,
-} from "./pageEditor.js";
-import { type Toolbar, createToolbar } from "./toolbar.js";
+} from "./pageEditor";
+import { type Toolbar, createToolbar } from "./toolbar";
 
-import { ACCENT_VAR, DEFAULT_ACCENT } from "../../overlay/constants.js";
-import { ADDED_LINE_STYLE, DATA_VE_EDITED_ATTR } from "../richTextTwin.js";
-import { addEditingStyle, DATA_VE_EDITING_ATTR } from "../textEditing.js";
-import { DATA_VE_OPAQUE_SELECTED_ATTR } from "./opaqueNode.js";
-import { lookOf } from "./renderedLook.js";
+import { ACCENT_VAR, DEFAULT_ACCENT } from "../../overlay/constants";
+import { ADDED_LINE_STYLE, DATA_VE_EDITED_ATTR } from "../richTextTwin";
+import { addEditingStyle, DATA_VE_EDITING_ATTR } from "../textEditing";
+import { DATA_VE_OPAQUE_SELECTED_ATTR } from "./opaqueNode";
+import { lookOf } from "./renderedLook";
 
 const STYLE_ID = "ve-rich-text-editing-style";
 const DATA_VE_RICH_TEXT_LOOK_ATTR = "data-ve-rich-text-look";

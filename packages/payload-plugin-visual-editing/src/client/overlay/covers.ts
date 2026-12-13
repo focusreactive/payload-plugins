@@ -1,6 +1,6 @@
-import { rectInZoomOf, zoomOf } from "./zoom.js";
+import { rectInZoomOf, zoomOf } from "./zoom";
 
-import type { Point } from "./targetGeometry.js";
+import type { Point } from "./targetGeometry";
 
 type Edges = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
 

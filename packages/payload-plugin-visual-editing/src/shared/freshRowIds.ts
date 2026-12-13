@@ -1,7 +1,7 @@
-import { type PlainObject, isPlainObject } from "./plainObject.js";
-import { type BlocksBySlug, declaredBlocksOf, listOf, slugOfBlock } from "./rowsFieldSchema.js";
+import { type PlainObject, isPlainObject } from "./plainObject";
+import { type BlocksBySlug, declaredBlocksOf, listOf, slugOfBlock } from "./rowsFieldSchema";
 
-import { mapEditorNodes, rootOf } from "./richText/editorNodes.js";
+import { mapEditorNodes, rootOf } from "./richText/editorNodes";
 
 export type FreshIds = { newId(): string; referencedBlocks: BlocksBySlug };
 
