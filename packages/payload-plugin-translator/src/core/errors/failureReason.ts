@@ -9,6 +9,12 @@ export const REASONS = [
   "translation-damaged",
   "translation-incomplete",
   "translation-not-configured",
+  "rate-limited",
+  "key-rejected",
+  "service-error",
+  "service-timed-out",
+  "schema-rejected",
+  "model-no-structured-output",
 ] as const;
 
 /** A failure cause safe to name to an end user. */

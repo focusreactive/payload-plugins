@@ -2,6 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import { REASONS, markFailureReason, readFailureReason } from "../failureReason.js";
 
+describe("REASONS", () => {
+  it("names every reason", () => {
+    expect([...REASONS].sort()).toEqual(
+      [
+        "source-unreadable",
+        "model-unavailable",
+        "permission-denied",
+        "requester-missing",
+        "permission-check-failed",
+        "service-no-answer",
+        "service-unreachable",
+        "translation-damaged",
+        "translation-incomplete",
+        "translation-not-configured",
+        "rate-limited",
+        "key-rejected",
+        "service-error",
+        "service-timed-out",
+        "schema-rejected",
+        "model-no-structured-output",
+      ].sort()
+    );
+  });
+});
+
 describe("markFailureReason / readFailureReason", () => {
   for (const reason of REASONS) {
     it(`round-trips "${reason}"`, () => {

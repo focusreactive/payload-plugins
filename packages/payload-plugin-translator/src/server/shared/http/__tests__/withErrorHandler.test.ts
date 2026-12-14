@@ -4,6 +4,7 @@ import { markFailureReason } from "../../../../core/errors/failureReason.js";
 import type { PayloadRequest } from "payload";
 
 import { withErrorHandler } from "../withErrorHandler.js";
+import { reasonText } from "../toClientErrorMessage.js";
 import { ServerResponse } from "../ServerResponse.js";
 
 const req = { headers: new Headers() } as unknown as PayloadRequest;
@@ -105,6 +106,6 @@ describe("withErrorHandler", () => {
 
     expect(message).not.toContain("gpt-5.4-mini");
     expect(message).not.toContain("[translator:");
-    expect(message).toContain("`model`");
+    expect(message).toBe(reasonText("model-unavailable"));
   });
 });
