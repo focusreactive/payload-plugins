@@ -44,7 +44,11 @@ export default function SideDrawer(props: SideDrawerProps) {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       const inPanel = event.target instanceof Node && panel.current?.contains(event.target);
-      if (modeless && !tucked && !inPanel) return;
+      const inAnotherDialog =
+        !inPanel &&
+        event.target instanceof Element &&
+        event.target.closest('dialog, [role="dialog"]') !== null;
+      if (modeless && (inAnotherDialog || (!tucked && !inPanel))) return;
       close.current();
     };
     document.addEventListener("keydown", closeOnEscape);

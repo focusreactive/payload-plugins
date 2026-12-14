@@ -217,6 +217,25 @@ describe("the side drawer and Escape", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["a dialog element", "dialog"],
+    ["an element with the dialog role", "div"],
+  ])("leaves an Escape pressed in another modal, %s, to that modal while tucked", (_, tag) => {
+    const { onClose } = sideDrawer({ tucked: true });
+    const modal = document.createElement(tag);
+    if (tag === "dialog") modal.setAttribute("open", "");
+    else modal.setAttribute("role", "dialog");
+    const confirm = document.createElement("button");
+    confirm.textContent = "Delete";
+    modal.append(confirm);
+    document.body.append(modal);
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    modal.remove();
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("still closes from the restore button while tucked", () => {
     const { onClose } = sideDrawer({ tucked: true });
 
