@@ -326,8 +326,17 @@ const answerOf = async (
       : find(await timings.measure("saved", () => field.readStored()));
   };
   if (restored) await markRestoreTokenUsed(req.payload, restored);
+  const isWrittenDespiteTheFailure = async (): Promise<boolean> => {
+    try {
+      return isWrittenIn(find(await field.readStored()));
+    } catch {
+      return true;
+    }
+  };
   const saved = await rowsAfterSave().catch(async (error: unknown) => {
-    if (restored) await markRestoreTokenUnused(req.payload, restored);
+    if (restored && !(await isWrittenDespiteTheFailure())) {
+      await markRestoreTokenUnused(req.payload, restored);
+    }
     throw error;
   });
   if (!isWrittenIn(saved)) {

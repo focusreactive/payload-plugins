@@ -187,6 +187,25 @@ describe("a restore token on a document without an open form", () => {
     expect(labelsOf(await lines())).toEqual(["A", "B"]);
   });
 
+  it("keeps a token used when the save failed after the row was written", async () => {
+    const removed = await operate({ rowId: "b", type: "remove" });
+    const token = String(removed.body.restoreToken);
+    const update = payload.update.bind(payload) as (options: unknown) => Promise<unknown>;
+    const saving = vi.spyOn(payload, "update").mockImplementationOnce((async (options: unknown) => {
+      await update(options);
+      throw new Error("A hook failed after the save");
+    }) as never);
+
+    const failed = await operate({ token, type: "restore" });
+    saving.mockRestore();
+    await operate({ rowId: "b", type: "remove" });
+    const again = await operate({ token, type: "restore" });
+
+    expect(failed.body).toMatchObject({ ok: false });
+    expect(again.status).toBe(412);
+    expect(labelsOf(await lines())).toEqual(["A"]);
+  });
+
   it("puts no row back when the use of the token cannot be kept", async () => {
     const removed = await operate({ rowId: "b", type: "remove" });
     const keeping = vi
