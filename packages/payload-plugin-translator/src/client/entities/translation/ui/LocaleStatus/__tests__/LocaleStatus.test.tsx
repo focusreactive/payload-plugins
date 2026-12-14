@@ -71,7 +71,7 @@ describe("a locale behind its source", () => {
   };
 
   it("summarises its fields by the tags the tree shows", () => {
-    expect(textOf({ changed: 2, empty: 1, added: 3 })).toBe("2 Changed · ! 1 Empty · 3 New");
+    expect(textOf({ changed: 2, empty: 1, added: 3 })).toBe("2 Changed ! 1 Empty 3 New");
   });
 
   it("summarises only the tags some field carries", () => {

@@ -157,6 +157,7 @@ describe("the toolbar toggle", () => {
     fireEvent.click(button);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
   });
 
   it("is plain 'Translate' with nothing selected", async () => {
@@ -166,19 +167,22 @@ describe("the toolbar toggle", () => {
     expect(screen.queryByRole("button", { name: /Translate · /u })).toBeNull();
   });
 
-  it("keeps aria-expanded true while the panel is tucked, and the toggle brings it back", async () => {
+  it("closes a tucked panel in one press", async () => {
     show({ stored: entriesOf(["1"]) });
     const button = await screen.findByRole("button", { name: "Translate · 1" });
     fireEvent.click(button);
     await screen.findByRole("dialog");
 
     fireEvent.pointerDown(screen.getByRole("button", { name: "In the list" }));
+    await screen.findByRole("button", { name: "Show · 1 selected" });
     expect(button.getAttribute("aria-expanded")).toBe("true");
     fireEvent.pointerDown(button);
     fireEvent.click(button);
 
     expect(screen.queryByRole("button", { name: "Show · 1 selected" })).toBeNull();
-    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
   });
 });
 
@@ -226,6 +230,48 @@ describe("tucking the panel aside", () => {
     const panel = within(await screen.findByRole("dialog"));
 
     fireEvent.keyDown(panel.getByRole("button", { name: "Close panel" }), { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("offers a Close button beside the restore button, other than the panel's own close", async () => {
+    show({ stored: entriesOf(["1"]) });
+    const panel = await openPanel();
+    expect(panel.queryByRole("button", { name: "Close" })).toBeNull();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "In the list" }));
+
+    await screen.findByRole("button", { name: "Show · 1 selected" });
+    const strip = screen.getByRole("button", { name: "Close" });
+    const own = screen.getByRole("button", { name: "Close panel", hidden: true });
+    expect(strip).not.toBe(own);
+  });
+
+  it("closes a tucked panel from its Close button, and gives focus back to the toggle", async () => {
+    show({ stored: entriesOf(["1"]) });
+    const button = await screen.findByRole("button", { name: "Translate · 1" });
+    fireEvent.click(button);
+    await screen.findByRole("dialog");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "In the list" }));
+    await screen.findByRole("button", { name: "Show · 1 selected" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("closes a tucked panel on Escape pressed in the list, and gives focus back to the toggle", async () => {
+    show({ stored: entriesOf(["1"]) });
+    const button = await screen.findByRole("button", { name: "Translate · 1" });
+    fireEvent.click(button);
+    await screen.findByRole("dialog");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "In the list" }));
+    await screen.findByRole("button", { name: "Show · 1 selected" });
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "In the list" }), { key: "Escape" });
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(button);
