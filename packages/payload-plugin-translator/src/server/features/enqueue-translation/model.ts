@@ -6,6 +6,7 @@ import { isObject } from "../../../core/kernel/utils/isObject.js";
 
 import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { EnqueueAssignment } from "../../modules/task-runner/types.js";
+import type { DocumentStalenessFactory } from "../../modules/provenance/index.js";
 import {
   DocumentIndependentFilterSchema,
   TranslationFilterSchema,
@@ -156,6 +157,7 @@ export type EnqueueConfig = {
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
   mayPublish(req: PayloadRequest): Promise<boolean>;
+  stalenessFactory?: DocumentStalenessFactory;
 };
 
 export type EnqueueAssignmentOutput = {

@@ -56,7 +56,10 @@ export function createTranslationRoutes({
 
   return [
     ...createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
-    createEnqueueListRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
+    createEnqueueListRoute(taskRunnerFactory, runRecordStoreFactory, {
+      ...enqueueConfig,
+      stalenessFactory: state.provenance?.stalenessFactory,
+    }),
     ...(run
       ? createRunRoute(
           { managed, mayManageJobs: checks.mayManageJobs },
