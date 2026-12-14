@@ -1,8 +1,11 @@
 import { createLocalReq, type CollectionSlug, type Payload, type PayloadRequest } from "payload";
 import { CUSTOM_CONFIG_KEY } from "../constants";
+import { inLocale } from "./auditTarget";
 import { auditSystemOf } from "./auditSystem";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
+import { configuredLocale, configuredLocalesOf } from "../utils/locales";
 import { logError } from "../utils/logError";
+import { withoutNulCharacters } from "../utils/withoutNulCharacters";
 import { type ClientIpSource, clientInfoOf } from "./clientInfo";
 import { failOpenInsert } from "./failOpenInsert";
 import { getRequestId } from "./requestState";
@@ -31,21 +34,24 @@ export type EventSettings = {
 
 export const standaloneLocalReq = (): ReqLike => ({ context: {}, payloadAPI: "local" });
 
+const withoutLocale = ({ locale: _unchecked, ...target }: AuditTarget): AuditTarget => target;
+
 export function buildEvent(
   req: ReqLike & { locale?: unknown },
-  args: OperationEventArgs
+  args: OperationEventArgs,
+  configuredLocales: readonly string[]
 ): AuditEvent {
   const resolved = resolveActor(req);
   const who = args.actorOverride ? { ...resolved, ...args.actorOverride } : resolved;
-  const locale =
-    args.localized !== false && typeof req.locale === "string" ? req.locale : undefined;
+  const requestLocale = args.localized === false ? undefined : req.locale;
+  const locale = configuredLocale(args.target.locale || requestLocale, configuredLocales);
   const event: AuditEvent = {
     occurredAt: args.occurredAt ?? new Date().toISOString(),
     action: args.action,
     status: args.status ?? "success",
     actor: who.actor,
     via: who.via,
-    target: locale && !args.target.locale ? { ...args.target, locale } : args.target,
+    target: inLocale(withoutLocale(args.target), locale),
     requestId: getRequestId(req),
   };
   if (who.onBehalfOf) event.onBehalfOf = who.onBehalfOf;
@@ -63,7 +69,7 @@ function buildEventOrLog(
   settings: EventSettings
 ): AuditEvent | undefined {
   try {
-    const event = buildEvent(req, args);
+    const event = buildEvent(req, args, configuredLocalesOf({ payload }));
     if (!settings.recordIpAndUserAgent) return event;
     return { ...event, ...clientInfoOf(headers ?? req.headers, settings.clientIp) };
   } catch (err) {
@@ -77,7 +83,7 @@ const detachedReq = (payload: Payload) => createLocalReq({}, payload);
 const insertEvent = (req: PayloadRequest, slug: string, event: AuditEvent) =>
   auditSystemOf(req, "appends an event to the audit log, which nobody may write").insertRow({
     collection: slug as CollectionSlug,
-    data: event,
+    data: withoutNulCharacters(event),
   });
 
 export async function writeAuditEvent(

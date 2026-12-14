@@ -20,6 +20,8 @@ const ownedByAuditLog = await createGuardedPlugin<object, never>({
   }),
 })({ access: {} })({} as Config);
 
+const LOCALIZATION = { localeCodes: ["en", "de", "fr"] };
+
 export const guardedConfig = () => ({ custom: ownedByAuditLog.custom ?? {} });
 
 export function fakeRequest(overrides: Record<string, unknown> = {}) {
@@ -32,7 +34,7 @@ export function fakeRequest(overrides: Record<string, unknown> = {}) {
     payloadAPI: "local",
     headers: new Headers(),
     query: {},
-    payload: { db, logger: { error }, config: guardedConfig() },
+    payload: { db, logger: { error }, config: { ...guardedConfig(), localization: LOCALIZATION } },
     ...overrides,
   };
   return { req, db, create, error };

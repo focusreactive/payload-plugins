@@ -1308,6 +1308,28 @@ describe("collection hooks", () => {
       expect(event?.target.locale).toBe("fr");
     });
 
+    it.each(["\u0000", "xx", "en\u0000"])(
+      "records no locale for a publish limited to %j, which the project does not have",
+      async (publishSpecificLocale) => {
+        const event = await saveReadInGermanAfterwards({ publishSpecificLocale });
+        expect(event).toMatchObject({
+          action: "doc.update",
+          target: { slug: "pages", docId: "1" },
+        });
+        expect(event?.target).not.toHaveProperty("locale");
+      }
+    );
+
+    it("records no locale for a save in a locale the project does not have", async () => {
+      const { req, create } = fakeRequest({ locale: "\u0000" });
+      await runUpdate(localizedPages.hooks, req, {
+        previousDoc: { id: 1, title: "A" },
+        doc: { id: 1, title: "B" },
+        collection: pagesCollection,
+      });
+      expect(firstEvent(create)?.target).toEqual({ kind: "collection", slug: "pages", docId: "1" });
+    });
+
     it("records the locale a bulk update wrote, which Payload does not limit to the publish locale", async () => {
       const event = await saveReadInGermanAfterwards({
         id: undefined,

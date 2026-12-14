@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { type PlainObject, isPlainObject } from "../../shared/plainObject";
 import {
   type VeEditedField,
@@ -47,6 +49,12 @@ import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint";
 import { withExplicitValues } from "./explicitRowValues";
 import { optionsOf } from "./rowOptions";
 import { rowsOfTheUser } from "./rowsOfTheUser";
+import {
+  forgetRestoreTokensOverAt,
+  isUsedRestoreToken,
+  markRestoreTokenUnused,
+  markRestoreTokenUsed,
+} from "./usedRestoreTokens";
 
 export type RowEndpointOptions = {
   blockTemplates: BlockTemplates | undefined;
@@ -267,10 +275,11 @@ const answerOf = async (
 
   const place = placeOfTheField(asked.rowsField, req);
   const { operation } = asked;
-  const restored =
+  const opened =
     operation.type === "restore"
       ? openRemovedRow(operation.token, place, req.payload.secret)
       : null;
+  const restored = opened && !(await isUsedRestoreToken(req.payload, opened)) ? opened : null;
   const write = await writeOf(req, asked, options, restored);
   const written =
     "refusal" in write
@@ -294,6 +303,7 @@ const answerOf = async (
       {
         ...removed,
         expiresAt: Date.now() + RESTORE_TOKEN_TTL_MS,
+        tokenId: randomUUID(),
         ...(inOtherLocales && { inOtherLocales }),
       },
       place,
@@ -301,19 +311,39 @@ const answerOf = async (
     );
   if (removed && !restoreToken) return FIELD_NOT_EDITABLE;
 
-  const answeredBySave = find(
-    await timings.measure("save", () =>
-      (restored ? field.saveAsStored : field.save)({
-        [held.topLevelName]: valueToSave(rows, stored, held, written.rows),
-      })
-    )
-  );
   const isWrittenIn = (saved: StoredRows | null): saved is StoredRows =>
     saved !== null && "type" in write && isWritten(saved, written, write, asked.base);
-  const saved = isWrittenIn(answeredBySave)
-    ? answeredBySave
-    : find(await timings.measure("saved", () => field.readStored()));
-  if (!isWrittenIn(saved)) return FIELD_NOT_EDITABLE;
+  const rowsAfterSave = async (): Promise<StoredRows | null> => {
+    const answeredBySave = find(
+      await timings.measure("save", () =>
+        (restored ? field.saveAsStored : field.save)({
+          [held.topLevelName]: valueToSave(rows, stored, held, written.rows),
+        })
+      )
+    );
+    return isWrittenIn(answeredBySave)
+      ? answeredBySave
+      : find(await timings.measure("saved", () => field.readStored()));
+  };
+  if (restored) await markRestoreTokenUsed(req.payload, restored);
+  const isWrittenDespiteTheFailure = async (): Promise<boolean> => {
+    try {
+      return isWrittenIn(find(await field.readStored()));
+    } catch {
+      return true;
+    }
+  };
+  const saved = await rowsAfterSave().catch(async (error: unknown) => {
+    if (restored && !(await isWrittenDespiteTheFailure())) {
+      await markRestoreTokenUnused(req.payload, restored);
+    }
+    throw error;
+  });
+  if (!isWrittenIn(saved)) {
+    if (restored) await markRestoreTokenUnused(req.payload, restored);
+    return FIELD_NOT_EDITABLE;
+  }
+  if (restored) void forgetRestoreTokensOverAt(req.payload, Date.now());
   const isRestoredInOneLocaleOnly =
     restored?.inOtherLocales !== undefined &&
     !(await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales));

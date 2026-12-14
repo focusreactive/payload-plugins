@@ -29,11 +29,15 @@ describe("buildEvent", () => {
       headers: new Headers({ referer: "https://example.com/admin" }),
       locale: "en",
     };
-    const e = buildEvent(req, {
-      action: "doc.update",
-      target: { kind: "collection", slug: "posts", docId: "9" },
-      changes: ["title"],
-    });
+    const e = buildEvent(
+      req,
+      {
+        action: "doc.update",
+        target: { kind: "collection", slug: "posts", docId: "9" },
+        changes: ["title"],
+      },
+      ["en"]
+    );
     expect(e).toMatchObject({
       occurredAt: "2026-11-04T10:00:00.000Z",
       action: "doc.update",
@@ -55,9 +59,33 @@ describe("buildEvent", () => {
         action: "doc.create",
         target: { kind: "collection", slug: "posts", docId: "9" },
         occurredAt: "2026-11-04T10:00:00.000Z",
-      }
+      },
+      []
     );
     expect(e.occurredAt).toBe("2026-11-04T10:00:00.000Z");
+  });
+
+  const targetOf = (requestLocale: unknown, targetLocale?: string) =>
+    buildEvent(
+      { context: {}, payloadAPI: "local", locale: requestLocale },
+      {
+        action: "doc.update",
+        target: { kind: "collection", slug: "posts", docId: "9", locale: targetLocale },
+      },
+      ["en", "de"]
+    ).target;
+
+  it("keeps a locale of the project, from the target or else from the request", () => {
+    expect(targetOf("en").locale).toBe("en");
+    expect(targetOf("en", "de").locale).toBe("de");
+    expect(targetOf("all").locale).toBe("all");
+  });
+
+  it("records no locale when the target or the request names one the project does not have", () => {
+    expect(targetOf("xx")).not.toHaveProperty("locale");
+    expect(targetOf("\u0000")).not.toHaveProperty("locale");
+    expect(targetOf("en", "xx")).not.toHaveProperty("locale");
+    expect(targetOf(undefined, "\u0000")).not.toHaveProperty("locale");
   });
 });
 
@@ -85,6 +113,26 @@ describe("writeAuditEvent", () => {
 });
 
 describe("recordAuditEvent", () => {
+  it("writes text without the NUL characters a database refuses", async () => {
+    const create = vi.fn().mockResolvedValue({});
+    const req = {
+      context: {},
+      payloadAPI: "REST",
+      payload: { db: { create }, config: guardedConfig() },
+    };
+    await recordAuditEvent(req as never, SETTINGS, {
+      action: "doc.update",
+      target: { kind: "collection", slug: "posts", docId: "9\u0000", label: "Pri\u0000cing" },
+      changes: ["ti\u0000tle"],
+      metadata: { note: "a\u0000b" },
+    });
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      target: { kind: "collection", slug: "posts", docId: "9", label: "Pricing" },
+      changes: ["title"],
+      metadata: { note: "ab" },
+    });
+  });
+
   it("logs and skips an event that cannot be built instead of throwing", async () => {
     const create = vi.fn();
     const error = vi.fn();

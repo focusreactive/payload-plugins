@@ -149,6 +149,11 @@ const whereOf = ({ from, to, collection, userId, action }: QueryEventsInput): Wh
 
 const fence = (value: unknown) => (typeof value === "string" ? fenceUntrusted(value) : value);
 
+const GENERATED_ID = /^(?:\d+|[\da-f]{24}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/iu;
+
+const fenceUnlessGenerated = (id: unknown) =>
+  typeof id === "string" && GENERATED_ID.test(id) ? id : fence(id);
+
 const objectOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 
 const projectEvent = (row: EventRow) => {
@@ -161,14 +166,14 @@ const projectEvent = (row: EventRow) => {
     via: row.via,
     actor: {
       type: objectOf(actor).type,
-      docId: objectOf(actor).docId,
+      docId: fenceUnlessGenerated(objectOf(actor).docId),
       label: fence(objectOf(actor).label),
     },
     onBehalfOf: onBehalfOf ? { label: fence(objectOf(onBehalfOf).label) } : undefined,
     target: {
       kind: objectOf(target).kind,
       slug: objectOf(target).slug,
-      docId: objectOf(target).docId,
+      docId: fenceUnlessGenerated(objectOf(target).docId),
       label: fence(objectOf(target).label),
     },
     changes: Array.isArray(changes) ? changes.slice(0, MCP_MAX_CHANGES) : undefined,

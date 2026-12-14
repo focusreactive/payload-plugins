@@ -105,6 +105,8 @@ export default withAccessPolicy(
   Array and block rows are matched by id: an edited row gives `items.2.title`, an added row `items.2`, a removed or reordered row `items`.
   JSON and rich text fields are reported by their own path.
 - When the changed paths cannot be worked out, the event is still recorded, with `changes: ["…"]`, and the cause is logged.
+- `target.locale` is a locale code from the project's `localization` config, or `all` for an operation on all locales.
+  A request that names any other locale is recorded without one.
 - Event fields: `occurredAt`, `action`, `status`, `actor`, `onBehalfOf`, `agent`, `via`, `target` (`kind`, `slug`, `docId`, `label`, `locale`), `changes`, `overrideAccess`, `requestId`, `ip`, `userAgent`, `metadata`.
 - `via` is `admin` for a REST request of a user of the admin user collection signed in with the admin panel's session cookie.
   It is `rest` for any other REST request, such as one with an API key, a token in the `Authorization` header, a user of another auth collection or no user.
@@ -119,7 +121,10 @@ export default withAccessPolicy(
   The actor is `anonymous`, without a label.
 - At most 30 failed logins a minute are recorded per server process.
   20 of the 30 go to the first attempts that arrive.
-  The other 10 are kept for identifiers that failed at least 3 times in the same minute, so a flood of different identifiers cannot hide repeated attempts on one account.
+  The other 10 are kept for identifiers that failed at least 3 times in the same minute.
+  So while a flood of different identifiers fills the first 20, attempts on one account are recorded from its third attempt in that minute, up to 10 a minute for all such accounts together.
+  One or two attempts a minute on an account are not recorded during such a flood, only counted.
+  Payload's own lockout (`maxLoginAttempts` in the collection's `auth` config) is what limits repeated attempts on one account.
   The first one recorded after a pause carries `metadata.notRecordedBefore` with the number that were left out.
 - GraphQL login mutations are recorded whether they are sent under their own name or an alias, with the identifier inline or as a variable.
 
@@ -240,7 +245,9 @@ With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two
   Arguments, all optional: `from` and `to` (ISO dates; the range is at most 31 days and defaults to the last 7), `collection` (the target slug), `userId` (the actor's id), `action` (one of the actions in [Events](#events)), `limit` (1 to 100, default 50) and `cursor` (the `nextCursor` of the previous answer).
   It answers `{ untrustedText, from, to, nextCursor, events }`; `nextCursor` is present when more events match.
   Each event has `id`, `occurredAt`, `action`, `status`, `via`, `actor`, `target` and up to 50 `changes`; it never returns IP addresses, user agents or metadata.
-  Labels are wrapped in `<untrusted>` tags, because people using the CMS wrote them.
+  Labels (`actor.label`, `onBehalfOf.label`, `target.label`) are wrapped in `<untrusted>` tags, because people using the CMS wrote them.
+  So is a document id (`actor.docId`, `target.docId`) that is not a number, an ObjectId or a UUID: such an id was typed by somebody.
+  The id itself is the text between the tags, except that a tag written inside an id is removed.
   Each query writes an `audit.export` event with `metadata.format: "mcp"`.
 - The `audit-log` skill, short instructions for agents.
   The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
@@ -274,6 +281,7 @@ Without retention, events are kept forever.
 ## Limitations
 
 - Writes outside Payload operations, such as raw SQL, `payload.db` or direct database access, are not audited, by design.
+- Writing an event never blocks the user's operation: if the write fails, the operation succeeds without an event and the cause is in the server log.
 - There is no hash chain, so anyone with database access can change rows.
 - Without a transaction, a failed save keeps what it already wrote.
   A change may have no event, or an event may remain for a failed save.
