@@ -1,3 +1,12 @@
+## @focus-reactive/payload-plugin-translator [2.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.2...@focus-reactive/payload-plugin-translator@2.0.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **translator:** an Escape in a Payload modal no longer closes the tucked bulk panel ([d4793be](https://github.com/focusreactive/payload-plugins/commit/d4793bee938b77e371e18a112bffa80fa9e9dd17))
+* **translator:** let a tucked bulk panel close from its strip and on Escape ([97d59fa](https://github.com/focusreactive/payload-plugins/commit/97d59fa92904d910dc50f2e989897722b70c9346))
+* **translator:** plainer drift tags, an info icon for help, and a toggle that closes the bulk panel ([3c42643](https://github.com/focusreactive/payload-plugins/commit/3c4264372a72aae773a839ef03b467acb74c4e88))
+
 ## @focus-reactive/payload-plugin-translator [2.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.1...@focus-reactive/payload-plugin-translator@2.0.2) (2026-12-14)
 
 
