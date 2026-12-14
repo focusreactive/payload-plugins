@@ -311,19 +311,25 @@ const answerOf = async (
     );
   if (removed && !restoreToken) return FIELD_NOT_EDITABLE;
 
-  if (restored) await markRestoreTokenUsed(req.payload, restored);
-  const answeredBySave = find(
-    await timings.measure("save", () =>
-      (restored ? field.saveAsStored : field.save)({
-        [held.topLevelName]: valueToSave(rows, stored, held, written.rows),
-      })
-    )
-  );
   const isWrittenIn = (saved: StoredRows | null): saved is StoredRows =>
     saved !== null && "type" in write && isWritten(saved, written, write, asked.base);
-  const saved = isWrittenIn(answeredBySave)
-    ? answeredBySave
-    : find(await timings.measure("saved", () => field.readStored()));
+  const rowsAfterSave = async (): Promise<StoredRows | null> => {
+    const answeredBySave = find(
+      await timings.measure("save", () =>
+        (restored ? field.saveAsStored : field.save)({
+          [held.topLevelName]: valueToSave(rows, stored, held, written.rows),
+        })
+      )
+    );
+    return isWrittenIn(answeredBySave)
+      ? answeredBySave
+      : find(await timings.measure("saved", () => field.readStored()));
+  };
+  if (restored) await markRestoreTokenUsed(req.payload, restored);
+  const saved = await rowsAfterSave().catch(async (error: unknown) => {
+    if (restored) await markRestoreTokenUnused(req.payload, restored);
+    throw error;
+  });
   if (!isWrittenIn(saved)) {
     if (restored) await markRestoreTokenUnused(req.payload, restored);
     return FIELD_NOT_EDITABLE;

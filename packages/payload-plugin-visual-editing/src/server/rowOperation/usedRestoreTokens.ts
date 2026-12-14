@@ -17,7 +17,18 @@ const isOverAt = (key: string, now: number): boolean => {
   return Number(expiresAt) <= now;
 };
 
+const FORGET_AT_MOST_EVERY_MS = 10 * 60 * 1000;
+
+const lastForgotAt = new WeakMap<object, number>();
+
+const isForgottenLately = (store: object, now: number): boolean => {
+  const last = lastForgotAt.get(store);
+  return last !== undefined && now - last < FORGET_AT_MOST_EVERY_MS;
+};
+
 export const forgetRestoreTokensOverAt = async (payload: Payload, now: number): Promise<void> => {
+  if (isForgottenLately(payload.kv, now)) return;
+  lastForgotAt.set(payload.kv, now);
   try {
     const keys = await payload.kv.keys();
     const over = keys.filter((key) => isOverAt(key, now));

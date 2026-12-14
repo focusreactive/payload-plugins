@@ -1,6 +1,6 @@
 import { type Payload, InMemoryKVAdapter } from "payload";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   forgetRestoreTokensOverAt,
@@ -63,6 +63,18 @@ describe("the restore tokens that were used", () => {
     expect(await isUsedRestoreToken(payload, LATER_TOKEN)).toBe(true);
     expect(await kv.keys()).toHaveLength(2);
     expect(await kv.has(KEY_OF_ANOTHER_PLUGIN)).toBe(true);
+  });
+
+  it("look through the store again only after ten minutes", async () => {
+    const MINUTE_MS = 60 * 1000;
+    const listed = vi.spyOn(kv, "keys");
+
+    await forgetRestoreTokensOverAt(payload, TOKEN.expiresAt);
+    await forgetRestoreTokensOverAt(payload, TOKEN.expiresAt + 9 * MINUTE_MS);
+    expect(listed).toHaveBeenCalledTimes(1);
+
+    await forgetRestoreTokensOverAt(payload, TOKEN.expiresAt + 10 * MINUTE_MS);
+    expect(listed).toHaveBeenCalledTimes(2);
   });
 
   it("keep every token when the store lists no keys, and say nothing", async () => {

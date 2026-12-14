@@ -171,6 +171,22 @@ describe("a restore token on a document without an open form", () => {
     expect(restored.body).toMatchObject({ newRowId: "b", ok: true });
   });
 
+  it("keeps a token usable when the save of the restore failed", async () => {
+    const removed = await operate({ rowId: "b", type: "remove" });
+    const token = String(removed.body.restoreToken);
+    const saving = vi.spyOn(payload, "update").mockRejectedValueOnce(new Error("Nothing is saved"));
+
+    const failed = await operate({ token, type: "restore" });
+    const isSaveAsked = saving.mock.calls.length > 0;
+    saving.mockRestore();
+    const restored = await operate({ token, type: "restore" });
+
+    expect(isSaveAsked).toBe(true);
+    expect(failed.body).toMatchObject({ ok: false });
+    expect(restored.body).toMatchObject({ newRowId: "b", ok: true });
+    expect(labelsOf(await lines())).toEqual(["A", "B"]);
+  });
+
   it("puts no row back when the use of the token cannot be kept", async () => {
     const removed = await operate({ rowId: "b", type: "remove" });
     const keeping = vi
