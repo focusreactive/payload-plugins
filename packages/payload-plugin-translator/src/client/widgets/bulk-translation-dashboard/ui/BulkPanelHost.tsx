@@ -57,7 +57,7 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
           ref={toggle}
           count={count}
           expanded={mode !== "closed"}
-          onToggle={() => (mode === "open" ? close() : setMode("open"))}
+          onToggle={() => (mode === "closed" ? setMode("open") : close())}
         />
       )}
       <SideDrawer

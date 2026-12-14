@@ -157,6 +157,7 @@ describe("the toolbar toggle", () => {
     fireEvent.click(button);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
   });
 
   it("is plain 'Translate' with nothing selected", async () => {
@@ -166,19 +167,22 @@ describe("the toolbar toggle", () => {
     expect(screen.queryByRole("button", { name: /Translate · /u })).toBeNull();
   });
 
-  it("keeps aria-expanded true while the panel is tucked, and the toggle brings it back", async () => {
+  it("closes a tucked panel in one press", async () => {
     show({ stored: entriesOf(["1"]) });
     const button = await screen.findByRole("button", { name: "Translate · 1" });
     fireEvent.click(button);
     await screen.findByRole("dialog");
 
     fireEvent.pointerDown(screen.getByRole("button", { name: "In the list" }));
+    await screen.findByRole("button", { name: "Show · 1 selected" });
     expect(button.getAttribute("aria-expanded")).toBe("true");
     fireEvent.pointerDown(button);
     fireEvent.click(button);
 
     expect(screen.queryByRole("button", { name: "Show · 1 selected" })).toBeNull();
-    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
   });
 });
 

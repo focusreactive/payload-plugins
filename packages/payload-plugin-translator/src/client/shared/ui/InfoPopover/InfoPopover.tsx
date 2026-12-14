@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 
-import { QuestionCircleIcon } from "../../lib/assets/icons/QuestionCircleIcon.js";
+import { InfoCircleIcon } from "../../lib/assets/icons/InfoCircleIcon.js";
 import hit from "../HitArea/styles.module.scss";
 
 import styles from "./styles.module.scss";
@@ -43,7 +43,7 @@ export default function InfoPopover({
           className={`${styles.trigger} ${styles.help} ${hit.hitArea} ${className ?? ""}`}
           aria-label={label}
         >
-          <QuestionCircleIcon />
+          <InfoCircleIcon />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
