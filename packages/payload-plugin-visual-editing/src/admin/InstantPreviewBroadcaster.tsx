@@ -1,7 +1,7 @@
 "use client";
 
 import { useAllFormFields, useDocumentInfo, useLocale } from "@payloadcms/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type GrantedPage,
@@ -28,29 +28,21 @@ export function InstantPreviewBroadcaster({ excludeFieldNames }: { excludeFieldN
   const apiUrl = useAdminApiUrl();
   const [grants] = useState(() => createPreviewGrants(fetchGrantFrom(apiUrl)));
   const latestPageId = useRef<string | null>(null);
-  const openDocument = useMemo(
-    () => openDocumentOf({ collectionSlug, globalSlug, id }),
-    [collectionSlug, globalSlug, id]
-  );
+  const openDocument = openDocumentOf({ collectionSlug, globalSlug, id });
 
-  const postGrantToPage = useCallback(
-    (page: GrantedPage) => {
-      if (!openDocument) return;
-      latestPageId.current = page.pageId;
-      const sendGrant = async () => {
-        const message = await grants.forPage(openDocument, page);
-        if (message) postToPreview([message]);
-      };
-      void sendGrant();
-    },
-    [grants, openDocument, postToPreview]
-  );
+  const postGrantToPage = (page: GrantedPage) => {
+    if (!openDocument) return;
+    latestPageId.current = page.pageId;
+    const sendGrant = async () => {
+      const message = await grants.forPage(openDocument, page);
+      if (message) postToPreview([message]);
+    };
+    void sendGrant();
+  };
 
-  const admin = useMemo((): AdminState | null => {
-    const document = openDocumentOf({ collectionSlug, globalSlug, id });
-    if (!document) return null;
-    return { document: { ...document, locale }, editableSchema, formState, savedDocument };
-  }, [collectionSlug, editableSchema, formState, globalSlug, id, locale, savedDocument]);
+  const admin: AdminState | null = openDocument
+    ? { document: { ...openDocument, locale }, editableSchema, formState, savedDocument }
+    : null;
 
   usePreviewPage(preview, session, postGrantToPage);
 

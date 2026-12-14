@@ -1,5 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { reactCompilerForVite } from "@repo/build-config/reactCompiler";
+import { COMPILED_BY_REACT_COMPILER } from "./tsup.config";
 
 const SPECS_THAT_RUN_PAYLOAD = ["tests/realPayload/**/*.int.spec.ts"];
 
@@ -25,7 +27,7 @@ const SPECS_THAT_RUN_PAYLOAD_NEXT_TO_A_DOM = [
 const SPECS_IN_NODE = [...SPECS_THAT_RUN_PAYLOAD, ...SPECS_OF_SERVER_CODE, ...SPECS_WITHOUT_A_DOM];
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [reactCompilerForVite(COMPILED_BY_REACT_COMPILER), react()],
   test: {
     globals: false,
     testTimeout: 60_000,

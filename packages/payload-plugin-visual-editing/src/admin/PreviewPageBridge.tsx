@@ -3,7 +3,7 @@
 import type { DocumentEvent } from "payload";
 
 import { useConfig, useDocumentEvents, useDocumentInfo, useLocale } from "@payloadcms/ui";
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 
 import {
   type VeDocument,
@@ -46,14 +46,11 @@ export function PreviewPageBridge() {
   const savedAt = savedAtOf(data);
   const storedVersion = useRef<StoredVersion | null>(null);
 
-  const reportOnce = useCallback(
-    (saved: SavedEvent, savedAtOfTheSave: string) => {
-      const document = savedDocumentOf(saved);
-      if (reportedSaves.isReported(document, savedAtOfTheSave)) return;
-      if (post([savedMessageOf(saved, locale)])) reportedSaves.remember(document, savedAtOfTheSave);
-    },
-    [locale, post]
-  );
+  const reportOnce = (saved: SavedEvent, savedAtOfTheSave: string) => {
+    const document = savedDocumentOf(saved);
+    if (reportedSaves.isReported(document, savedAtOfTheSave)) return;
+    if (post([savedMessageOf(saved, locale)])) reportedSaves.remember(document, savedAtOfTheSave);
+  };
 
   useEffect(() => {
     if (!origin) return;
