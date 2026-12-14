@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-audit-log [3.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-audit-log@3.0.2...@focus-reactive/payload-plugin-audit-log@3.0.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **visual-editing, audit-log:** a restore token works once, and audit events survive unusual requests ([#390](https://github.com/focusreactive/payload-plugins/issues/390)) ([05319cf](https://github.com/focusreactive/payload-plugins/commit/05319cfe9293ec33c0ef708d1c7847088a163e91))
+
 ## @focus-reactive/payload-plugin-audit-log [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-audit-log@3.0.1...@focus-reactive/payload-plugin-audit-log@3.0.2) (2026-12-14)
 
 ## @focus-reactive/payload-plugin-audit-log [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-audit-log@3.0.0...@focus-reactive/payload-plugin-audit-log@3.0.1) (2026-12-10)
