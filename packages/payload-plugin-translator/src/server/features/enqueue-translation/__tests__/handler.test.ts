@@ -178,7 +178,7 @@ describe("EnqueueTranslationHandler", () => {
   });
 
   describe("multi-target fan-out", () => {
-    it("fans out one task per (document x target) — 2 docs x 2 targets = 4 (AC3)", async () => {
+    it("fans out one task per (document x target) when no rule narrows the run — 2 docs x 2 targets = 4 (AC3)", async () => {
       const req = createLocalizedRequest({
         target_lng: ["de", "fr"],
         collection_slug: "posts",

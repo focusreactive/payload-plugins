@@ -43,6 +43,7 @@ export type EnqueueResponse = {
   queued: number;
   refused?: readonly DocumentId[];
   busy?: readonly DocumentId[];
+  up_to_date?: readonly Pick<EnqueueAssignmentBody, "collection_id" | "target_lng">[];
   assignments?: readonly EnqueueAssignmentBody[];
 };
 
@@ -67,7 +68,10 @@ export type FieldTranslationRequest = {
 type WithoutCollection<Body> = Omit<Body, "collection_slug" | "collection_id">;
 
 export type EnqueueGlobalRequest = WithoutCollection<EnqueueDocumentRequest>;
-export type EnqueueGlobalResponse = Omit<EnqueueResponse, "refused" | "busy" | "assignments"> & {
+export type EnqueueGlobalResponse = Omit<
+  EnqueueResponse,
+  "refused" | "busy" | "up_to_date" | "assignments"
+> & {
   refused?: true;
   busy?: true;
   assignments?: readonly Omit<EnqueueAssignmentBody, "collection_slug" | "collection_id">[];

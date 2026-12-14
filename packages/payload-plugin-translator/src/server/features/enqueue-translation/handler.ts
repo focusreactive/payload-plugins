@@ -27,6 +27,7 @@ import { scopesByLocale } from "./scopesByLocale.js";
 import { localesHoldingNothing } from "./localesHoldingNothing.js";
 import type { ScopesAsked } from "./ScopesByLocale.types.js";
 import { answerOf } from "./answerOf.js";
+import { leaveUpToDate } from "./leaveUpToDate.js";
 import { documentsAsked, documentsNamedBy, liveRunsOf, logSlugOf, refusalOf } from "./subject.js";
 import type { Subject, WhichDocuments } from "./Subject.types.js";
 
@@ -158,9 +159,18 @@ export class EnqueueTranslationHandler {
     });
     if (unwritten.length > 0) return ServerResponse.badRequest(wholeDocumentOnly(unwritten));
 
-    const inFlight = await liveRunsOf(runs, subject, authorised);
+    const { behind, upToDate } = this.config.stalenessFactory
+      ? await leaveUpToDate(
+          authorised,
+          this.config.stalenessFactory(req.payload),
+          req.user,
+          req.payload.logger
+        )
+      : { behind: authorised, upToDate: [] };
+
+    const inFlight = await liveRunsOf(runs, subject, behind);
     const { admitted, busyDocuments } = admitWork({
-      work: authorised,
+      work: behind,
       inFlight: inFlight.map((row) => ({ document: addressOfRun(row) })),
     });
 
@@ -171,6 +181,7 @@ export class EnqueueTranslationHandler {
       queued: admitted.length,
       refused,
       busy: busyDocuments,
+      upToDate,
       assigned,
     });
   }

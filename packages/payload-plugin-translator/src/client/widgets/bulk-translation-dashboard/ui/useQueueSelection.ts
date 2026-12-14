@@ -20,17 +20,21 @@ export function useQueueSelection({ sent, leave, onAllQueued }: QueueSelection) 
   const queue = useQueueListTranslation();
   const { error, run } = useActionError();
   const [notQueued, setNotQueued] = useState(0);
+  const [upToDate, setUpToDate] = useState({ count: 0, queued: 0, notQueued: 0 });
 
   const send = (body: EnqueueBody) => {
     setNotQueued(0);
+    setUpToDate({ count: 0, queued: 0, notQueued: 0 });
     run(async () => {
       const answer = await queue.mutateAsync(body);
       const left = queuedDocuments(sent, answer);
       leave(left.queued);
       setNotQueued(left.notQueued);
-      if (left.notQueued === 0) onAllQueued();
+      const upToDateCount = answer.up_to_date?.length ?? 0;
+      setUpToDate({ count: upToDateCount, queued: answer.queued, notQueued: left.notQueued });
+      if (left.notQueued === 0 && upToDateCount === 0) onAllQueued();
     });
   };
 
-  return { error, pending: queue.isPending, notQueued, send };
+  return { error, pending: queue.isPending, notQueued, upToDate, send };
 }
