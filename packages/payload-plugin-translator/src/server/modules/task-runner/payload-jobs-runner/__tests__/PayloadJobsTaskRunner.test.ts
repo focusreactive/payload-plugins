@@ -69,6 +69,7 @@ describe("PayloadJobsTaskRunner", () => {
         limit: 50,
       },
       staleJobTimeoutMs: 300_000,
+      oneAtATime: false,
     };
     runner = new PayloadJobsTaskRunner(mockPayload as unknown as Payload, config, testContext);
   });

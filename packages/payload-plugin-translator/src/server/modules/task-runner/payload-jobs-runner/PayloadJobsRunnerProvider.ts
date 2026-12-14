@@ -1,4 +1,3 @@
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import type { Config, Payload, WorkflowConfig } from "payload";
 
 import type { TaskRunner } from "../TaskRunner.interface.js";
@@ -9,10 +8,13 @@ import { chain, contribute } from "../../../shared/payload/contribute.js";
 import { pointerOf, TaskInputSchema, toPayloadFields, WorkflowInputSchema } from "./store/index.js";
 import type { StoredWorkflowInput, TaskStatusByLocale } from "./store/index.js";
 import {
+  assertHostCanHoldOneAtATime,
   attemptsBefore,
+  concurrencyOf,
   deliveredLocales,
   owedIfGaveUp,
   retryLimitOf,
+  staleJobTimeoutOf,
   whatALocalesThrowMeans,
   WhatOurHandlerDid,
 } from "./model/index.js";
@@ -71,12 +73,10 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
   constructor(options?: PayloadJobsRunnerOptions) {
     const autoRun = resolveAutoRun(options?.autoRun);
 
-    const staleJobTimeoutMs = options?.staleJobTimeoutMs ?? defaultValues.staleJobTimeoutMs;
-    if (!Number.isFinite(staleJobTimeoutMs) || staleJobTimeoutMs <= 0) {
-      throw new TranslatorConfigError(
-        `[payload-plugin-translator] staleJobTimeoutMs must be a positive finite number (got ${staleJobTimeoutMs})`
-      );
-    }
+    const staleJobTimeoutMs = staleJobTimeoutOf(
+      options?.staleJobTimeoutMs,
+      defaultValues.staleJobTimeoutMs
+    );
 
     this.config = {
       taskName: options?.taskName ?? defaultValues.taskName,
@@ -85,6 +85,7 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
       autoRun,
       staleJobTimeoutMs,
       retries: options?.retries ?? defaultValues.retries,
+      oneAtATime: options?.oneAtATime ?? false,
     };
   }
 
@@ -97,6 +98,7 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
     const did = new WhatOurHandlerDid();
 
     return (config) => {
+      assertHostCanHoldOneAtATime(this.config, config);
       config.jobs ??= {};
       const ourTask = this.translateOneLocale(context, did);
 
@@ -168,6 +170,7 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
       slug: workflowName,
       inputSchema: toPayloadFields(WorkflowInputSchema),
       retries,
+      ...concurrencyOf(this.config),
       handler: async ({ job, req, tasks }) => {
         const runLocale = tasks[taskName];
         const pointer = pointerOf(job);
