@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-translator [2.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.1...@focus-reactive/payload-plugin-translator@2.0.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **translator:** leave an up-to-date locale out of a bulk run ([2d48265](https://github.com/focusreactive/payload-plugins/commit/2d48265167f16d470b1f84b722cb12e03ff15c15))
+
 ## @focus-reactive/payload-plugin-translator [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.0...@focus-reactive/payload-plugin-translator@2.0.1) (2026-12-11)
 
 
