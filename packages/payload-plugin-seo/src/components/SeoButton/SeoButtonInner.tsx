@@ -8,8 +8,7 @@ import { SeoDrawer } from "../SeoDrawer";
 import { useLinkSuggestions } from "../SeoDrawer/links/useLinkSuggestions";
 import { useAnalysis } from "../SeoDrawer/useAnalysis";
 import type { SeoThresholds } from "../../types/config";
-import { useKeyphrases } from "../SeoDrawer/useKeyphrases";
-import type { RemoteKeyphrases } from "../SeoDrawer/useKeyphrases";
+import { useKeyphrases, type RemoteKeyphrases } from "../SeoDrawer/useKeyphrases";
 import { useLiveDocument } from "../SeoDrawer/useLiveDocument";
 
 export interface SeoButtonProps {

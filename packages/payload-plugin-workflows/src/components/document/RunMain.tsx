@@ -18,9 +18,7 @@ const list = (items: string[]) => items.join(", ");
 const turnText = (
   turn: Turn,
   view: InstanceView,
-  people: People,
-  t: T,
-  language: string
+  { people, t, language }: { people: People; t: T; language: string }
 ): { title: string; body: string } => {
   const stage = view.stage.title;
   const last = lastStepOf(view);
@@ -183,7 +181,7 @@ export const RunMain = ({
   const { t, language } = useWorkflowsT();
   const turnRef = useFocusAfter(busy, pending);
   const turn = turnOf(view, people.me);
-  const text = turnText(turn, view, people, t, language);
+  const text = turnText(turn, view, { people, t, language });
   const active = view.status === "active" && !view.stuck;
   const primary = primaryActionOf(view);
   // A stage with plain `actions` has one activity named after it: no heading of its own.

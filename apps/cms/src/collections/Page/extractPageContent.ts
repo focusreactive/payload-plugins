@@ -1,9 +1,11 @@
-import { heading, html, paragraph } from "@focus-reactive/payload-plugin-seo/content";
-import type {
-  ContentExtractor,
-  ContentNode,
-  DocQuery,
-  DocStore,
+import {
+  heading,
+  html,
+  paragraph,
+  type ContentExtractor,
+  type ContentNode,
+  type DocQuery,
+  type DocStore,
 } from "@focus-reactive/payload-plugin-seo/content";
 
 import { collectGlobalBlockIds, isPublishedGlobalBlock } from "@/collections/GlobalBlock/slots";
@@ -18,8 +20,11 @@ import {
   richTextToContent,
   sectionHeadingContent,
   uploadImage,
+  type ImageGroup,
+  type LinkResolveCtx,
+  type LinkValue,
+  type Upload,
 } from "@/lib/contentExtraction";
-import type { ImageGroup, LinkResolveCtx, LinkValue, Upload } from "@/lib/contentExtraction";
 import type { GlobalBlock, HeroBlock, Page, SectionHeadingFields } from "@/payload-types";
 
 type Block = Page["blocks"][number];

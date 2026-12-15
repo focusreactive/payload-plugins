@@ -55,9 +55,9 @@ export function useAbExperimentHeaderQuery(manifestKey: string | null, base: Ana
       : [...analyticsKeys.all, "abHeader", "__disabled__"],
     enabled: Boolean(query),
     queryFn: ({ signal }) =>
-      analyticsFetch<AbExperimentQuery, AbExperimentHeaderResponse>(
+      analyticsFetch<AbExperimentQuery | null, AbExperimentHeaderResponse>(
         ANALYTICS_ENDPOINT_PATHS.abExperimentHeader,
-        query!,
+        query,
         { signal }
       ),
   });
@@ -72,9 +72,9 @@ export function useAbExperimentExposureQuery(manifestKey: string | null, base: A
       : [...analyticsKeys.all, "abExposure", "__disabled__"],
     enabled: Boolean(query),
     queryFn: ({ signal }) =>
-      analyticsFetch<AbExperimentQuery, AbExposureResponse>(
+      analyticsFetch<AbExperimentQuery | null, AbExposureResponse>(
         ANALYTICS_ENDPOINT_PATHS.abExperimentExposure,
-        query!,
+        query,
         {
           signal,
         }
@@ -91,9 +91,9 @@ export function useAbExperimentOutcomeQuery(manifestKey: string | null, base: An
       : [...analyticsKeys.all, "abOutcome", "__disabled__"],
     enabled: Boolean(query),
     queryFn: ({ signal }) =>
-      analyticsFetch<AbExperimentQuery, AbOutcomeResponse>(
+      analyticsFetch<AbExperimentQuery | null, AbOutcomeResponse>(
         ANALYTICS_ENDPOINT_PATHS.abExperimentOutcome,
-        query!,
+        query,
         {
           signal,
         }
@@ -110,9 +110,9 @@ export function useAbExperimentTimeSeriesQuery(manifestKey: string | null, base:
       : [...analyticsKeys.all, "abTimeSeries", "__disabled__"],
     enabled: Boolean(query),
     queryFn: ({ signal }) =>
-      analyticsFetch<AbExperimentQuery, AbTimeSeriesResponse>(
+      analyticsFetch<AbExperimentQuery | null, AbTimeSeriesResponse>(
         ANALYTICS_ENDPOINT_PATHS.abExperimentTimeSeries,
-        query!,
+        query,
         {
           signal,
         }
@@ -132,9 +132,9 @@ export function useAbExperimentLeadBreakdownQuery(
       : [...analyticsKeys.all, "abLeadBreakdown", "__disabled__"],
     enabled: Boolean(query),
     queryFn: ({ signal }) =>
-      analyticsFetch<AbExperimentQuery, AbLeadBreakdownResponse>(
+      analyticsFetch<AbExperimentQuery | null, AbLeadBreakdownResponse>(
         ANALYTICS_ENDPOINT_PATHS.abExperimentLeadBreakdown,
-        query!,
+        query,
         { signal }
       ),
   });

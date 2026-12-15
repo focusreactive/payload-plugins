@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { clamp } from "./clamp";
 import { measureLineRects } from "./measureLineRects";
 
@@ -35,24 +34,24 @@ export function useStrikethroughAnimation(
     const el = contentRect.current;
     if (!el) return;
 
-    const lineRects = measureLineRects(contentRect);
-    const lineContentRect = el.getBoundingClientRect();
+    const measuredLineRects = measureLineRects(contentRect);
+    const measuredContentRect = el.getBoundingClientRect();
 
     const precomputeCumulativePixelStartPerLine = () => {
       let acc = 0;
 
-      return lineRects.map((rect) => {
+      return measuredLineRects.map((rect) => {
         const start = acc;
         acc += rect.width;
         return start;
       });
     };
 
-    lineRectsRef.current = lineRects;
+    lineRectsRef.current = measuredLineRects;
     cumulativePixelStartPerLineRef.current = precomputeCumulativePixelStartPerLine();
 
-    setLineRects(lineRects);
-    setLineContentRect(lineContentRect);
+    setLineRects(measuredLineRects);
+    setLineContentRect(measuredContentRect);
   };
 
   const updateLines = (progress: number) => {

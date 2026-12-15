@@ -7,12 +7,9 @@ import type { TranslationModule } from "../plugin-config/index.js";
 
 import { provenanceModule } from "./Provenance.module.js";
 
-import { ProvenanceRecorder } from "./ProvenanceRecorder.service.js";
-import type { RecorderIo } from "./ProvenanceRecorder.service.js";
-import { DocumentStaleness } from "./DocumentStaleness.service.js";
-import type { DocumentStalenessIo } from "./DocumentStaleness.service.js";
-import { PayloadProvenanceStore } from "./Provenance.store.js";
-import type { ProvenanceStoreFactory } from "./Provenance.store.js";
+import { ProvenanceRecorder, type RecorderIo } from "./ProvenanceRecorder.service.js";
+import { DocumentStaleness, type DocumentStalenessIo } from "./DocumentStaleness.service.js";
+import { PayloadProvenanceStore, type ProvenanceStoreFactory } from "./Provenance.store.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import type { SourceDocumentReader } from "./Provenance.shapes.js";

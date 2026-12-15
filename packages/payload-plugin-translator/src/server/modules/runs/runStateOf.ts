@@ -3,8 +3,7 @@ import type { DocumentRun } from "../../../types/wire/DocumentRunState.js";
 import type { RunState } from "../../../types/wire/RunState.js";
 import { toClientErrorMessage } from "../../shared/http/index.js";
 
-import { lastTouched } from "./runStatus.js";
-import type { ReportedRun } from "./runStatus.js";
+import { lastTouched, type ReportedRun } from "./runStatus.js";
 
 const isNewer = (candidate: ReportedRun, current: ReportedRun): boolean =>
   candidate.row.queuedAt !== current.row.queuedAt

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { countHeadingWarnings } from "../src/components/SeoDrawer/components/HeadingsSection/HeadingTree/headingTreeView";
-import { buildHeadingTree } from "../src/engine/runAnalysis/services/derive-vitals/heading-tree";
-import type { FlatHeading } from "../src/engine/runAnalysis/services/derive-vitals/heading-tree";
+import {
+  buildHeadingTree,
+  type FlatHeading,
+} from "../src/engine/runAnalysis/services/derive-vitals/heading-tree";
 
 const h = (level: FlatHeading["level"], text = ""): FlatHeading => ({ level, text });
 

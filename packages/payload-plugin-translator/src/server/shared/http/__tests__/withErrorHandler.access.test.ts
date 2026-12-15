@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { APIError } from "payload";
-
-import type { PayloadRequest } from "payload";
+import { APIError, type PayloadRequest } from "payload";
 
 import { withErrorHandler } from "../withErrorHandler.js";
 

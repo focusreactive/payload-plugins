@@ -9,8 +9,9 @@ import {
   ASCENDING_BANDS,
   findUnorderedBands,
   mergeThresholds,
+  type ThresholdCheck,
+  type ThresholdField,
 } from "../../engine/thresholds/mergeThresholds";
-import type { ThresholdCheck, ThresholdField } from "../../engine/thresholds/mergeThresholds";
 import { isRecord } from "../isRecord";
 
 interface ThresholdRule<Field extends string> {

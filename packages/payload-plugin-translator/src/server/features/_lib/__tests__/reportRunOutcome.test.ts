@@ -4,8 +4,7 @@ import {
   answered,
   unanswered,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import { reportRunOutcome } from "../reportRunOutcome.js";
-import type { NothingSentBecause } from "../reportRunOutcome.js";
+import { reportRunOutcome, type NothingSentBecause } from "../reportRunOutcome.js";
 
 const target = {
   document: { kind: "collection", collection: "docs", id: "42" },

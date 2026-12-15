@@ -5,8 +5,7 @@ import {
   MAX_LINK_TEXT_CHARS,
 } from "../../constants";
 import { siteOf, toPath } from "../../links/toPath";
-import { docTargetKey } from "../../keyphrases/docTarget";
-import type { DocTarget } from "../../keyphrases/docTarget";
+import { docTargetKey, type DocTarget } from "../../keyphrases/docTarget";
 import { readDocTarget } from "../keyphrases/docRef";
 
 export interface LinkedHref {

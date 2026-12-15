@@ -1,5 +1,4 @@
-import type { CollectionSlug, Payload } from "payload";
-import { APIError } from "payload";
+import { type CollectionSlug, type Payload, APIError } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";

@@ -1,8 +1,7 @@
 import { APIError } from "payload";
 import { describe, expect, it } from "vitest";
 
-import type { ChainMember } from "../index.js";
-import { runAfterSave, runBeforeTranslation } from "../index.js";
+import { type ChainMember, runAfterSave, runBeforeTranslation } from "../index.js";
 
 import { PluginFailure } from "./fixtures/failures.js";
 import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run.js";

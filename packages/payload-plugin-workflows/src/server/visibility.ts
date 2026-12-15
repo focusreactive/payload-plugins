@@ -4,8 +4,7 @@
 
 import type { PayloadRequest } from "payload";
 
-import { RUNS, systemOf } from "./guarded.js";
-import { settingsOf } from "./operations.js";
+import { RUNS, settingsOf, systemOf } from "./guarded.js";
 import type { InstanceDoc, Subject } from "./store.js";
 import { writing } from "./transaction.js";
 

@@ -4,8 +4,7 @@ import { useRef } from "react";
 import type { AnalysisResult, CategoryResult } from "../../../engine/types/analysis";
 import type { KeyphraseEntry } from "../keyphraseState";
 import type { CardState } from "./keyphrase/KeyphraseCard";
-import { KeyphraseDetail } from "./keyphrase/KeyphraseDetail";
-import type { DetailAnalysis } from "./keyphrase/KeyphraseDetail";
+import { KeyphraseDetail, type DetailAnalysis } from "./keyphrase/KeyphraseDetail";
 import { KeyphraseRail } from "./keyphrase/KeyphraseRail";
 import { KeyphraseUsage } from "./keyphrase/KeyphraseUsageNotice";
 

@@ -55,6 +55,15 @@ const blank = (from: string, to: string, kind: EdgeKind): Edge => ({
   underName: null,
 });
 
+const forwardsNames = (edge: Edge, clause: ts.NamedExports): Edge => {
+  for (const element of clause.elements) {
+    const source = (element.propertyName ?? element.name).text;
+    edge.names.push(source);
+    edge.carriedAs.set(source, [...(edge.carriedAs.get(source) ?? []), element.name.text]);
+  }
+  return edge;
+};
+
 const isBarrel = (file: string): boolean => /\/index\.tsx?$/u.test(file);
 const label = (file: string): string => path.relative(SRC, file);
 const isInside = (importer: string, barrel: string): boolean =>
@@ -103,9 +112,9 @@ const readGraph = () => {
         const edge = blank(file.fileName, to, "takes-names");
         if (clause.name) edge.names.push("default");
         if (bound && ts.isNamedImports(bound)) {
-          for (const element of bound.elements) {
-            edge.names.push((element.propertyName ?? element.name).text);
-          }
+          edge.names.push(
+            ...bound.elements.map((element) => (element.propertyName ?? element.name).text)
+          );
         }
         edges.push(edge);
       } else if (ts.isExportDeclaration(statement)) {
@@ -113,13 +122,7 @@ const readGraph = () => {
         if (!to) continue;
         const clause = statement.exportClause;
         if (clause && ts.isNamedExports(clause)) {
-          const edge = blank(file.fileName, to, "forwards-names");
-          for (const element of clause.elements) {
-            const source = (element.propertyName ?? element.name).text;
-            edge.names.push(source);
-            edge.carriedAs.set(source, [...(edge.carriedAs.get(source) ?? []), element.name.text]);
-          }
-          edges.push(edge);
+          edges.push(forwardsNames(blank(file.fileName, to, "forwards-names"), clause));
         } else if (clause && ts.isNamespaceExport(clause)) {
           const edge = blank(file.fileName, to, "forwards-everything");
           edge.underName = clause.name.text;
@@ -167,11 +170,18 @@ const wantedNames = (published: Map<string, string[]>, edges: Edge[]) => {
     for (const name of published.get(entry) ?? []) want(entry, name);
 
   let growing = true;
+  const spread = (file: string, names: string[]): void => {
+    for (const name of names) if (want(file, name)) growing = true;
+  };
+  const spreadCarried = (edge: Edge, mine: Set<string> | undefined): void => {
+    for (const name of edge.names) {
+      const aliases = edge.carriedAs.get(name) ?? [name];
+      if (aliases.some((alias) => mine?.has(alias))) spread(edge.to, [name]);
+    }
+  };
+
   while (growing) {
     growing = false;
-    const spread = (file: string, names: string[]): void => {
-      for (const name of names) if (want(file, name)) growing = true;
-    };
 
     for (const edge of edges) {
       const theirs = published.get(edge.to) ?? [];
@@ -182,10 +192,7 @@ const wantedNames = (published: Map<string, string[]>, edges: Edge[]) => {
       } else if (edge.kind === "takes-everything") {
         if (!isInside(edge.from, edge.to)) spread(edge.to, theirs);
       } else if (edge.kind === "forwards-names") {
-        for (const name of edge.names) {
-          const aliases = edge.carriedAs.get(name) ?? [name];
-          if (aliases.some((alias) => mine?.has(alias))) spread(edge.to, [name]);
-        }
+        spreadCarried(edge, mine);
       } else if (edge.underName !== null) {
         if (mine?.has(edge.underName)) spread(edge.to, theirs);
       } else {

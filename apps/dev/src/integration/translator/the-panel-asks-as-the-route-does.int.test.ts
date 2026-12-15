@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "@focus-reactive/payload-plugin-translator";
-import { documentTranslation } from "@focus-reactive/payload-plugin-translator";
+import {
+  type TranslatorGate,
+  documentTranslation,
+} from "@focus-reactive/payload-plugin-translator";
 
-import { bootTestPayload, everyDocumentRightOpen } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, everyDocumentRightOpen, type TestPayload } from "./bootTestPayload";
 import {
   callRoute,
   livePanelCollaborators,

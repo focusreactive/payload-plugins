@@ -133,8 +133,9 @@ const assertPinnable = () => {
   }
 };
 
+const tooLarge = () => new GuardError(413, "The response is too large");
+
 const limitBody = (response: Response, maxBytes: number) => {
-  const tooLarge = () => new GuardError(413, "The response is too large");
   if (Number(response.headers.get("content-length")) > maxBytes) {
     void response.body?.cancel();
     throw tooLarge();

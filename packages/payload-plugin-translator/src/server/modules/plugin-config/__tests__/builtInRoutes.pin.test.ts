@@ -129,7 +129,7 @@ describe("the routes each built-in module serves, and the right each one asks", 
   });
 
   it("says what moving a route costs", () => {
-    expect(WHEN_IT_FAILS).toMatch(/major/);
-    expect(WHEN_IT_FAILS).toMatch(/same right/);
+    expect(WHEN_IT_FAILS).toMatch(/major/u);
+    expect(WHEN_IT_FAILS).toMatch(/same right/u);
   });
 });

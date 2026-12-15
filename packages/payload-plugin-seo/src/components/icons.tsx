@@ -15,8 +15,8 @@ import {
   Clock,
   FileText,
   Film,
+  type LucideIcon,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 type CheckIconsMap = Record<string, LucideIcon> & {
   _default: LucideIcon;

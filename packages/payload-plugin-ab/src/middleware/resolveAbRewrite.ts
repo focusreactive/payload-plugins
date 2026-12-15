@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import type { ResolveAbRewriteConfig } from "./types";
 import { pickWeightedBucket } from "./utils/pickWeightedBucket";
 import { pickUniformBucket } from "./utils/pickUniformBucket";
@@ -65,7 +64,7 @@ export function createResolveAbRewrite<TVariantData extends object>(
     });
     if (variants.length === 0) return null;
 
-    const bucketCookieName = `${bucketCookiePrefix}_${manifestKey.replace(/^\//, "").split("/").map(cookieSafe).join("_")}`;
+    const bucketCookieName = `${bucketCookiePrefix}_${manifestKey.replace(/^\//u, "").split("/").map(cookieSafe).join("_")}`;
     const cookieOptions = (maxAge: number) => ({
       path: "/",
       sameSite: "lax" as const,

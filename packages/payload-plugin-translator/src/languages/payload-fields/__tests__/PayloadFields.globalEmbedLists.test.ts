@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { projectFieldsToFieldLike } from "../../../core/kernel/field-traversal/index.js";
+import {
+  type BlockLike,
+  type FieldLike,
+  projectFieldsToFieldLike,
+} from "../../../core/kernel/field-traversal/index.js";
 import { block, paragraph, text, tree, walkDocument } from "../../__tests__/fixtures/lexical.js";
 import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText.js";
 

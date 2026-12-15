@@ -1,7 +1,6 @@
 "use client";
 
-import { useId } from "react";
-import type { RefObject } from "react";
+import { useId, type RefObject } from "react";
 
 import { useCrumbFit } from "../hooks/useCrumbFit.js";
 import { useHiddenLevelsMenu } from "../hooks/useHiddenLevelsMenu.js";

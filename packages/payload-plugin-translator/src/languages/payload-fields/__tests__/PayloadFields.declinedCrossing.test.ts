@@ -4,8 +4,7 @@ import { collectTranslationTargets } from "../../../traversal/index.js";
 import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import type { ContentCrossing, ContentOffer } from "../../contentCrossing.js";
 import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
-import type { Tree } from "../../__tests__/fixtures/lexical.js";
-import { text, tree } from "../../__tests__/fixtures/lexical.js";
+import { type Tree, text, tree } from "../../__tests__/fixtures/lexical.js";
 
 type Body = { body: Tree };
 

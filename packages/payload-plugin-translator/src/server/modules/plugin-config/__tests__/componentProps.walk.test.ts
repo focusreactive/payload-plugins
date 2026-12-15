@@ -58,6 +58,6 @@ describe("a JavaScript host's props are walked at startup", () => {
   });
 
   it("reaches the walk's error for a bigint, never JSON.stringify's", async () => {
-    await expect(withProps({ big: 10n })).rejects.not.toThrow(/serialize/);
+    await expect(withProps({ big: 10n })).rejects.not.toThrow(/serialize/u);
   });
 });

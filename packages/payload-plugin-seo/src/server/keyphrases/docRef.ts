@@ -1,5 +1,4 @@
-import type { DocTarget } from "../../keyphrases/docTarget";
-import { readDocId } from "../../keyphrases/docTarget";
+import { type DocTarget, readDocId } from "../../keyphrases/docTarget";
 
 export function readDocTarget(source: unknown, allowedCollections: string[]): DocTarget | null {
   if (typeof source !== "object" || source === null) return null;

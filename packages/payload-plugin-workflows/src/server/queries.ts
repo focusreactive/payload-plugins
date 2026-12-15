@@ -29,7 +29,7 @@ import type {
 import { labelText } from "../vocabulary.js";
 import { hiddenCollectionsOf, readWorkflows } from "./access.js";
 import { readEvents } from "./events.js";
-import { RUNS } from "./guarded.js";
+import { RUNS, settingsOf } from "./guarded.js";
 import {
   actingRequest,
   allowedBy,
@@ -41,7 +41,6 @@ import {
   mayAuthorize,
   presentRun,
   requireUser,
-  settingsOf,
   titleIn,
   titleOf,
   viaOf,
@@ -194,7 +193,9 @@ export const getWorkflowState = async (
     b.createdAt.localeCompare(a.createdAt)
   );
   const via = await viaOf(req, args.via);
-  const instances = await Promise.all(docs.map((entry) => presentRun(req, entry, doc, user, via)));
+  const instances = await Promise.all(
+    docs.map((entry) => presentRun(req, entry, doc, { user, via }))
+  );
   const running = new Set(active.map((entry) => entry.workflow));
   const settings = settingsOf(payload);
   const available: WorkflowState["available"] = [];

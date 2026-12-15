@@ -1,14 +1,17 @@
 import { PermissionCheckFailed } from "./PermissionCheckFailed.js";
 import { RequesterMissing } from "./RequesterMissing.js";
-import type { CollectionSlug, Payload } from "payload";
-import { createLocalReq, NotFound } from "payload";
+import { type CollectionSlug, type Payload, createLocalReq, NotFound } from "payload";
 
 import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 import type { Grant } from "./DocPermissions.types.js";
 import { evaluateAccess } from "./docAccess.js";
 
-import type { ActingScope, RequestScope, Requester } from "../payload/RequestScope.shapes.js";
-import { freshReq } from "../payload/RequestScope.shapes.js";
+import {
+  type ActingScope,
+  type RequestScope,
+  type Requester,
+  freshReq,
+} from "../payload/RequestScope.shapes.js";
 
 /**
  * A user read back from storage. `collection` is required because Payload resolves the auth
@@ -156,7 +159,10 @@ export async function mayInitiate(
   if (!user) return true;
 
   const req = await buildLocalRequest({ user, req: freshReq({}), locale: targetLocale }, payload);
-  return evaluateAccess({ payload, document, data: {}, req })
-    .then((permissions) => isGranted(permissions.read) && isGranted(permissions.update))
-    .catch(absenceIsNotARefusal);
+  try {
+    const permissions = await evaluateAccess({ payload, document, data: {}, req });
+    return isGranted(permissions.read) && isGranted(permissions.update);
+  } catch (error) {
+    return absenceIsNotARefusal(error);
+  }
 }

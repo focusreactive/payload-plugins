@@ -69,11 +69,11 @@ const rowsOn = (fields: FormFields, path: string) => {
   return { ids, field };
 };
 
-const reveal = (path: string, located: ReturnType<typeof locateRow>) =>
-  located.then(({ target, opened }) => {
-    if (target) return revealRow(target, opened);
-    console.warn(`Click-to-edit: nothing found for ${path} - has the admin's markup changed?`);
-  });
+const reveal = async (path: string, located: ReturnType<typeof locateRow>) => {
+  const { target, opened } = await located;
+  if (target) return revealRow(target, opened);
+  console.warn(`Click-to-edit: nothing found for ${path} - has the admin's markup changed?`);
+};
 
 type Preferences = { fields?: Record<string, { tabIndex?: number } | undefined> } | null;
 

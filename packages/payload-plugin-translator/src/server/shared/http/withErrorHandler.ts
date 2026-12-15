@@ -1,5 +1,4 @@
-import { APIError } from "payload";
-import type { PayloadRequest } from "payload";
+import { APIError, type PayloadRequest } from "payload";
 
 import { ServerResponse } from "./ServerResponse.js";
 import { failureReasonText, toClientErrorMessage } from "./toClientErrorMessage.js";

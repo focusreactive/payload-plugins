@@ -1,14 +1,12 @@
-import type { VariantProps } from "class-variance-authority";
-import { cva } from "class-variance-authority";
+import { type VariantProps, cva } from "class-variance-authority";
 import React from "react";
 
 import { cn } from "@/components/utils";
 import { Button, ButtonVariant } from "@/components/button";
-import { Link } from "@/components/shared";
+import { Link } from "@/components/shared/Link";
 import type { LinkFieldValue } from "@/lib/adapters/prepareLinkProps";
 import { I18N_CONFIG } from "@/lib/config/i18n";
-import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
-import type { CustomPageKey } from "@/lib/config/customPages";
+import { CUSTOM_PAGES_CONFIG, type CustomPageKey } from "@/lib/config/customPages";
 import { getDocumentPath } from "@/lib/utils/path/getDocumentPath";
 import type { LinkAppearances } from "@/lib/fields/link";
 

@@ -16,8 +16,9 @@ import {
   rest,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 const LOCALES = ["en", "de"] as const;
 const PUBLISHED = { _status: "published" } as const;

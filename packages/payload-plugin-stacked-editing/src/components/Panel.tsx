@@ -4,8 +4,7 @@ import { Drawer, RenderFields, XIcon } from "@payloadcms/ui";
 
 import { buildBreadcrumbs } from "../lib/breadcrumbs.js";
 import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE, PANEL_BODY_CLASS } from "../lib/constants.js";
-import { blockLabelOf } from "../lib/labels.js";
-import type { Translate } from "../lib/labels.js";
+import { blockLabelOf, type Translate } from "../lib/labels.js";
 import type { RowLevel } from "../lib/resolveRowChain.js";
 import { usePanelModal } from "../hooks/usePanelModal.js";
 import { Breadcrumbs } from "./Breadcrumbs.js";

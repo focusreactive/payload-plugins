@@ -3,8 +3,10 @@ import type { CollectionAfterChangeHook, CollectionSlug, Field } from "payload";
 
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { TaskRunnerFactory } from "../../task-runner/TaskRunnerProvider.interface.js";
-import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
+import {
+  makeCollectionPolicyResolver,
+  type NormalizedAutoTranslatePolicy,
+} from "../AutoTranslate.policy.js";
 import { makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook.js";
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";

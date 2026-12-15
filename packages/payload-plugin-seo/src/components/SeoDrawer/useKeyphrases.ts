@@ -15,8 +15,7 @@ import {
 } from "./keyphraseStorage";
 import { createRemoteSaver } from "./remoteSaver";
 import { useFlushPendingSave } from "./useFlushPendingSave";
-import { useRemoteSync } from "./useRemoteSync";
-import type { PendingSync } from "./useRemoteSync";
+import { useRemoteSync, type PendingSync } from "./useRemoteSync";
 
 export interface RemoteKeyphrases {
   apiRoute: string;

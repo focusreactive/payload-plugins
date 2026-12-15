@@ -7,6 +7,15 @@ type BaseField = Field & {
   name?: string | null | undefined;
 };
 
+type InjectableField = {
+  type: string;
+  fields?: Field[];
+  tabs?: { name?: string; fields: Field[] }[];
+  blocks?: { fields: Field[] }[];
+  admin?: { components?: Record<string, unknown> };
+  [key: string]: unknown;
+};
+
 const LABELED_FIELD_TYPES = new Set([
   "text",
   "number",
@@ -38,31 +47,35 @@ function injectIntoField(field: Field, parentPath: string): Field {
   const { name } = f;
   const currentPath = name ? buildPath(parentPath, name) : parentPath;
 
-  let result: any = { ...f };
+  let result: InjectableField = { ...f };
 
   if (Array.isArray(result.fields)) {
-    result = { ...result, fields: injectIntoFields(result.fields, currentPath) };
+    result = {
+      ...result,
+      fields: result.fields.map((child) => injectIntoField(child, currentPath)),
+    };
   }
 
   if (result.type === "tabs" && Array.isArray(result.tabs)) {
     result = {
       ...result,
-      tabs: result.tabs.map((tab: { name?: string; fields: Field[] }) => ({
-        ...tab,
-        fields: injectIntoFields(
-          tab.fields,
-          tab.name ? buildPath(currentPath, tab.name) : currentPath
-        ),
-      })),
+      tabs: result.tabs.map((tab) => {
+        const tabPath = tab.name ? buildPath(currentPath, tab.name) : currentPath;
+
+        return {
+          ...tab,
+          fields: tab.fields.map((child) => injectIntoField(child, tabPath)),
+        };
+      }),
     };
   }
 
   if (result.type === "blocks" && Array.isArray(result.blocks)) {
     result = {
       ...result,
-      blocks: result.blocks.map((block: { fields: Field[] }) => ({
+      blocks: result.blocks.map((block) => ({
         ...block,
-        fields: injectIntoFields(block.fields, currentPath),
+        fields: block.fields.map((child) => injectIntoField(child, currentPath)),
       })),
     };
   }

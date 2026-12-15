@@ -5,8 +5,7 @@ import { Button, CheckboxInput, FieldLabel, TextInput, XIcon } from "@payloadcms
 import { toWords } from "payload/shared";
 import { IconButton } from "./IconButton.js";
 import { JsonInput } from "./JsonInput.js";
-import { holdsFields } from "../field/typedJson.js";
-import type { Leaf, TypedNode } from "../field/typedJson.js";
+import { holdsFields, type Leaf, type TypedNode } from "../field/typedJson.js";
 
 type Settings = { node: TypedNode; onChange: (node: TypedNode) => void };
 

@@ -44,9 +44,11 @@ const activity = stage.activities![0]!;
 const action = (name: string) =>
   activity.actions.find((entry) => entry.name === name) as CallerActionDef;
 const verdict = (who: Caller, name: string) =>
-  verdictFor(begun(), stage, activity, action(name), who, env());
+  verdictFor(begun(), { stage, activity, action: action(name) }, { caller: who, env: env() });
 const viewed = (who: Caller, name: string) =>
-  view(def, begun(), who, env()).activities[0]!.actions.find((entry) => entry.name === name)!;
+  view(def, begun(), { caller: who, env: env() }).activities[0]!.actions.find(
+    (entry) => entry.name === name
+  )!;
 
 describe('agents: "deny"', () => {
   it("refuses an agent and no one else", () => {
@@ -76,14 +78,19 @@ describe('agents: "deny"', () => {
     expect(viewed(as("u1", "admin"), "approve")).toMatchObject({ allowed: true });
     let refused: unknown;
     try {
-      fire(def, begun(), { action: "approve" }, as("u1", "agent"), env());
+      fire(def, begun(), { action: "approve" }, { caller: as("u1", "agent"), env: env() });
     } catch (error) {
       refused = error;
     }
     expect(refused).toBeInstanceOf(WorkflowError);
     expect((refused as WorkflowError).code).toBe("not-allowed");
     expect(statusOf("not-allowed")).toBe(403);
-    const done = fire(def, begun(), { action: "approve" }, as("u1", "admin"), env()).state;
+    const done = fire(
+      def,
+      begun(),
+      { action: "approve" },
+      { caller: as("u1", "admin"), env: env() }
+    ).state;
     expect(done.stage).toBe("done");
   });
 });

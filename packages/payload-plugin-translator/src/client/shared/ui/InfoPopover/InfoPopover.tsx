@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 
 import { InfoCircleIcon } from "../../lib/assets/icons/InfoCircleIcon.js";

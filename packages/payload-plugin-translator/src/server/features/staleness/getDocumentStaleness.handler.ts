@@ -16,8 +16,7 @@ import {
   type ReadableDocument,
 } from "../_lib/index.js";
 
-import { asStalenessBody } from "./model.js";
-import type { StalenessConfig } from "./model.js";
+import { asStalenessBody, type StalenessConfig } from "./model.js";
 
 const NO_LOCALES = { locales: [] };
 

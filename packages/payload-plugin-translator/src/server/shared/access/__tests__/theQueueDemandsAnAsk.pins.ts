@@ -3,8 +3,7 @@
 import type { TaskRunner } from "../../../modules/task-runner/TaskRunner.interface.js";
 import type { TaskInput } from "../../../modules/task-runner/types.js";
 import type { AuthorisedHandle, AuthorisedWork } from "../authorised.js";
-import { requesterOf } from "../../payload/identityOf.js";
-import type { Identity } from "../../payload/identityOf.js";
+import { requesterOf, type Identity } from "../../payload/identityOf.js";
 
 declare const runner: TaskRunner;
 declare const work: TaskInput[];

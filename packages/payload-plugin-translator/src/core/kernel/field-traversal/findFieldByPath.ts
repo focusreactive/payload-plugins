@@ -17,60 +17,7 @@ type FieldPathResult =
   | { status: "own-row-missing" }
   | { status: "not-found" };
 
-function find(fields: FieldLike[], segments: string[], data: unknown, walk: Walk): FieldPathResult {
-  const [head, ...rest] = segments;
-  if (head === undefined) return { status: "not-found" };
-
-  for (const field of fields) {
-    const found = findInField(classifyField(field), [head, ...rest], data, walk);
-    if (found) return found;
-  }
-
-  return { status: "not-found" };
-}
-
-function findInGroupOrTab(
-  object: { fields: FieldLike[]; localized?: boolean },
-  rest: string[],
-  data: unknown,
-  walk: Walk
-): FieldPathResult {
-  if (rest.length === 0) return { status: "container" };
-  return find(
-    object.fields,
-    rest,
-    data,
-    deeper(walk, 1, walk.perLocale || object.localized === true)
-  );
-}
-
 type ListStructure = Extract<FieldStructure, { kind: "array" | "blocks" }>;
-
-function findInList(
-  structure: ListStructure,
-  rest: string[],
-  rows: { list: unknown; hasData: boolean },
-  walk: Walk
-): FieldPathResult {
-  if (rest.length === 0) return { status: "container" };
-  const isBlocks = structure.kind === "blocks";
-  const [next, ...tail] = rest;
-  if (!isIndexSegment(next)) {
-    return isBlocks
-      ? { status: "inside-blocks" }
-      : find(structure.fields, rest, rows.list, deeper(walk, 1));
-  }
-  const item = childData(rows.list, next);
-  const row = intoRow(
-    walk,
-    { localized: structure.field.localized, isBlocks },
-    { hasData: rows.hasData, item }
-  );
-  if (row === "missing") return { status: "own-row-missing" };
-  const fields = isBlocks ? resolveBlockFields(structure.field, item) : structure.fields;
-  if (!fields) return { status: "inside-blocks" };
-  return tail.length === 0 ? { status: "container" } : find(fields, tail, item, row);
-}
 
 type PassToSibling = null;
 type FieldAnswer = FieldPathResult | PassToSibling;
@@ -79,54 +26,109 @@ const unlessNotFound = (found: FieldPathResult): FieldAnswer => {
   return found.status === "not-found" ? null : found;
 };
 
-function findInTabs(
-  field: TabsFieldLike,
-  segments: [string, ...string[]],
-  data: unknown,
-  walk: Walk
-): FieldAnswer {
-  const [head, ...rest] = segments;
-  for (const scope of tabScopes(field)) {
-    if (!scope.named) {
-      const found = unlessNotFound(find(scope.fields, segments, data, walk));
-      if (found) return found;
-    } else if (scope.tab.name === head) {
-      return findInGroupOrTab(scope.tab, rest, childData(data, head), walk);
-    }
-  }
-  return null;
-}
+class FieldPathFinder {
+  find(fields: FieldLike[], segments: string[], data: unknown, walk: Walk): FieldPathResult {
+    const [head, ...rest] = segments;
+    if (head === undefined) return { status: "not-found" };
 
-function findInField(
-  structure: FieldStructure,
-  segments: [string, ...string[]],
-  data: unknown,
-  walk: Walk
-): FieldAnswer {
-  const [head, ...rest] = segments;
-  switch (structure.kind) {
-    case "tabs":
-      return findInTabs(structure.field, segments, data, walk);
-    case "transparent":
-      return unlessNotFound(find(structure.fields, segments, data, walk));
-    case "presentational":
-      return null;
-    case "group":
-      if (structure.name !== head) return null;
-      return findInGroupOrTab(structure.field, rest, childData(data, head), walk);
-    case "array":
-    case "blocks": {
-      if (structure.name !== head) return null;
-      const rows = { list: childData(data, head), hasData: data !== undefined };
-      return findInList(structure, rest, rows, walk);
+    for (const field of fields) {
+      const found = this.findInField(classifyField(field), [head, ...rest], data, walk);
+      if (found) return found;
     }
-    case "leaf":
-      if (structure.name !== head) return null;
-      if (rest.length > 0) return { status: "not-found" };
-      return { status: "leaf", field: structure.field, ownRows: walk.ownRows };
-    default: {
-      const exhaustive: never = structure;
-      throw new TranslatorBug(`unhandled field structure: ${String(exhaustive)}`);
+
+    return { status: "not-found" };
+  }
+
+  private findInGroupOrTab(
+    object: { fields: FieldLike[]; localized?: boolean },
+    rest: string[],
+    data: unknown,
+    walk: Walk
+  ): FieldPathResult {
+    if (rest.length === 0) return { status: "container" };
+    return this.find(
+      object.fields,
+      rest,
+      data,
+      deeper(walk, 1, walk.perLocale || object.localized === true)
+    );
+  }
+
+  private findInList(
+    structure: ListStructure,
+    rest: string[],
+    rows: { list: unknown; hasData: boolean },
+    walk: Walk
+  ): FieldPathResult {
+    if (rest.length === 0) return { status: "container" };
+    const isBlocks = structure.kind === "blocks";
+    const [next, ...tail] = rest;
+    if (!isIndexSegment(next)) {
+      return isBlocks
+        ? { status: "inside-blocks" }
+        : this.find(structure.fields, rest, rows.list, deeper(walk, 1));
+    }
+    const item = childData(rows.list, next);
+    const row = intoRow(
+      walk,
+      { localized: structure.field.localized, isBlocks },
+      { hasData: rows.hasData, item }
+    );
+    if (row === "missing") return { status: "own-row-missing" };
+    const fields = isBlocks ? resolveBlockFields(structure.field, item) : structure.fields;
+    if (!fields) return { status: "inside-blocks" };
+    return tail.length === 0 ? { status: "container" } : this.find(fields, tail, item, row);
+  }
+
+  private findInTabs(
+    field: TabsFieldLike,
+    segments: [string, ...string[]],
+    data: unknown,
+    walk: Walk
+  ): FieldAnswer {
+    const [head, ...rest] = segments;
+    for (const scope of tabScopes(field)) {
+      if (!scope.named) {
+        const found = unlessNotFound(this.find(scope.fields, segments, data, walk));
+        if (found) return found;
+      } else if (scope.tab.name === head) {
+        return this.findInGroupOrTab(scope.tab, rest, childData(data, head), walk);
+      }
+    }
+    return null;
+  }
+
+  private findInField(
+    structure: FieldStructure,
+    segments: [string, ...string[]],
+    data: unknown,
+    walk: Walk
+  ): FieldAnswer {
+    const [head, ...rest] = segments;
+    switch (structure.kind) {
+      case "tabs":
+        return this.findInTabs(structure.field, segments, data, walk);
+      case "transparent":
+        return unlessNotFound(this.find(structure.fields, segments, data, walk));
+      case "presentational":
+        return null;
+      case "group":
+        if (structure.name !== head) return null;
+        return this.findInGroupOrTab(structure.field, rest, childData(data, head), walk);
+      case "array":
+      case "blocks": {
+        if (structure.name !== head) return null;
+        const rows = { list: childData(data, head), hasData: data !== undefined };
+        return this.findInList(structure, rest, rows, walk);
+      }
+      case "leaf":
+        if (structure.name !== head) return null;
+        if (rest.length > 0) return { status: "not-found" };
+        return { status: "leaf", field: structure.field, ownRows: walk.ownRows };
+      default: {
+        const exhaustive: never = structure;
+        throw new TranslatorBug(`unhandled field structure: ${String(exhaustive)}`);
+      }
     }
   }
 }
@@ -143,5 +145,9 @@ export function findFieldByPath(
   segments: string[],
   data?: unknown
 ): FieldPathResult {
-  return find(fields, segments, data, { next: 0, perLocale: false, ownRows: [] });
+  return new FieldPathFinder().find(fields, segments, data, {
+    next: 0,
+    perLocale: false,
+    ownRows: [],
+  });
 }

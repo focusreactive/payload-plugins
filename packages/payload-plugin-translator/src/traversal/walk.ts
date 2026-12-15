@@ -11,8 +11,7 @@ import {
   TooManyCrossingsError,
   TraversalCycleError,
 } from "./errors/index.js";
-import { createRegistry } from "./registry.js";
-import type { Registry } from "./registry.js";
+import { createRegistry, type Registry } from "./registry.js";
 
 type LeafVisit = {
   language: RegisteredLanguage;
@@ -68,16 +67,19 @@ function enterOrFail(
   return entered;
 }
 
-function activate(
-  registry: Registry,
-  crossing: Crossing,
-  value: unknown,
-  visit: Visitor,
-  path: IdPath,
-  crossings: number,
-  maxCrossings: number,
-  foldPath: FoldAddress | null = null
-): void {
+type Activation = {
+  registry: Registry;
+  crossing: Crossing;
+  value: unknown;
+  visit: Visitor;
+  path: IdPath;
+  crossings: number;
+  maxCrossings: number;
+  foldPath: FoldAddress | null;
+};
+
+function activate(activation: Activation): void {
+  const { registry, crossing, value, visit, path, crossings, maxCrossings, foldPath } = activation;
   if (crossings > maxCrossings) throw new TooManyCrossingsError(path, maxCrossings);
 
   const language = registry.get(crossing.languageId);
@@ -116,7 +118,16 @@ function activate(
         foldPath: folded,
         crossings,
         cross: (next) =>
-          activate(registry, next, step.value, visit, idPath, crossings + 1, maxCrossings, folded),
+          activate({
+            registry,
+            crossing: next,
+            value: step.value,
+            visit,
+            path: idPath,
+            crossings: crossings + 1,
+            maxCrossings,
+            foldPath: folded,
+          }),
       });
     }
   };
@@ -127,5 +138,14 @@ function activate(
 export function walkLanguages(options: WalkOptions): void {
   const registry = createRegistry(options.languages);
   const maxCrossings = options.maxCrossings ?? DEFAULT_MAX_CROSSINGS;
-  activate(registry, options.entry, undefined, options.visit, [], 0, maxCrossings);
+  activate({
+    registry,
+    crossing: options.entry,
+    value: undefined,
+    visit: options.visit,
+    path: [],
+    crossings: 0,
+    maxCrossings,
+    foldPath: null,
+  });
 }

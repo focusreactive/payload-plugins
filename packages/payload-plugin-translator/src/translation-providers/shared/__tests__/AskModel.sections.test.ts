@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createTranslationProvider } from "../AskModel.provider.js";
+import { createTranslationProvider, type ModelRequest } from "../AskModel.provider.js";
 import { KeySetMismatchError } from "../errors/index.js";
 import { inlineMarksInstruction } from "../wire/index.js";
 import { recordingAsk } from "./fixtures/askModel.js";
-import type { ModelRequest } from "../AskModel.provider.js";
 import type {
   TranslationInput,
   TranslationRequest,

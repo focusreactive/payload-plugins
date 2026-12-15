@@ -37,8 +37,7 @@ import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
-import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { type WithEditedRows, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { CardsGridBlock } from "@/payload-types";
 
 import {

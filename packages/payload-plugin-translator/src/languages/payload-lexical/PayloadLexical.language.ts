@@ -1,10 +1,13 @@
 import { elementSegment } from "../../core/domain/content-projection/idPath.js";
 import { carriesOwnText, checkSegments } from "../../core/kernel/lexical/checkSegments.js";
-import type { InlineFragment } from "../../core/kernel/lexical/collectInlineFragments.js";
-import { collectInlineFragments } from "../../core/kernel/lexical/collectInlineFragments.js";
-import { foldAnswerIntoContainer } from "../../core/kernel/lexical/foldAnswerIntoContainer.js";
-import type { SerializedLexicalNode, SerializedTextNode } from "../../core/kernel/lexical/index.js";
 import {
+  type InlineFragment,
+  collectInlineFragments,
+} from "../../core/kernel/lexical/collectInlineFragments.js";
+import { foldAnswerIntoContainer } from "../../core/kernel/lexical/foldAnswerIntoContainer.js";
+import {
+  type SerializedLexicalNode,
+  type SerializedTextNode,
   collectSerializedLexicalTextNodes,
   hasChildren,
   isSerializedLexicalRoot,

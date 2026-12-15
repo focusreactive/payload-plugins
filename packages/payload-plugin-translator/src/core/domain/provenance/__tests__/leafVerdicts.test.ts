@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints.js";
-import type { RecordedFingerprints } from "../SourceFingerprint.js";
-import { UNANSWERED } from "../SourceFingerprint.js";
+import { type RecordedFingerprints, UNANSWERED } from "../SourceFingerprint.js";
 import { asHash } from "./fixtures/claims.js";
 import { leafVerdicts } from "../leafVerdicts.js";
 import { driftedAddresses } from "../staleness.js";

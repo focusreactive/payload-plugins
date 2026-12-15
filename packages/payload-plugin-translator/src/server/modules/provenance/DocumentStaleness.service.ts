@@ -6,13 +6,16 @@ import {
 import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
 import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
-import { isRecordStale } from "../../../core/domain/provenance/index.js";
-import type { ProvenanceKey, ProvenanceStore } from "../../../core/domain/provenance/index.js";
-import { driftedAddresses, keptFingerprint } from "../../../core/domain/provenance/index.js";
+import {
+  isRecordStale,
+  type ProvenanceKey,
+  type ProvenanceStore,
+  driftedAddresses,
+  keptFingerprint,
+} from "../../../core/domain/provenance/index.js";
 import type { LocaleCode } from "../../../types/wire/primitives.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { BestEffort } from "./bestEffortIn.js";
-import { bestEffortIn } from "./bestEffortIn.js";
+import { type BestEffort, bestEffortIn } from "./bestEffortIn.js";
 import type { ProvenanceLogger, SourceDocumentReader } from "./Provenance.shapes.js";
 
 /** What one translated locale of a document is measured to be, as the domain says it. */

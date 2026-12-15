@@ -5,8 +5,7 @@ import type { GlobalAddress } from "../../../core/domain/document-address/Docume
 import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
 
-import type { RequestScope } from "./RequestScope.shapes.js";
-import { freshReq } from "./RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "./RequestScope.shapes.js";
 import { latestOf } from "./worldOfCollection.js";
 
 /**

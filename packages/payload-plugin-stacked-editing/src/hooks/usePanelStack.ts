@@ -11,8 +11,9 @@ import {
   rowPathsOf,
   rowsOf,
   withRowCollapsed,
+  type OpenRows,
+  type RowState,
 } from "../lib/formRows.js";
-import type { OpenRows, RowState } from "../lib/formRows.js";
 import type { ResolveRowChainArgs, RowLevel } from "../lib/resolveRowChain.js";
 import type { ResolveRowChain } from "./useRowChainResolver.js";
 import { refreshDetachedEditors } from "../lib/staleEditors.js";

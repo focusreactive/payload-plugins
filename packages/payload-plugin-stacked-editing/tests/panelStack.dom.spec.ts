@@ -3,10 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { FormState } from "payload";
-import { act, createElement, useCallback, useReducer, useRef } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { act, createElement, useCallback, useReducer, useRef, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PanelStack } from "../src/hooks/usePanelStack.js";

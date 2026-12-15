@@ -1,10 +1,20 @@
-import { heading, paragraph } from "@focus-reactive/payload-plugin-seo/content";
-import type { ContentExtractor, DocStore } from "@focus-reactive/payload-plugin-seo/content";
+import {
+  heading,
+  paragraph,
+  type ContentExtractor,
+  type DocStore,
+} from "@focus-reactive/payload-plugin-seo/content";
 
 import { extractPageBlockContent } from "@/collections/Page/extractPageContent";
 import { I18N_CONFIG } from "@/lib/config/i18n";
-import { asArray, buildRefQueries, richTextToContent, uploadImage } from "@/lib/contentExtraction";
-import type { LinkResolveCtx, Upload } from "@/lib/contentExtraction";
+import {
+  asArray,
+  buildRefQueries,
+  richTextToContent,
+  uploadImage,
+  type LinkResolveCtx,
+  type Upload,
+} from "@/lib/contentExtraction";
 import type { Page, Post } from "@/payload-types";
 
 type PageBlock = Page["blocks"][number];

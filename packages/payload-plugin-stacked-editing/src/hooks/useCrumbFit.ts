@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { fitCrumbs } from "../lib/breadcrumbs.js";
-import type { Crumb, CrumbFit } from "../lib/breadcrumbs.js";
+import { fitCrumbs, type Crumb, type CrumbFit } from "../lib/breadcrumbs.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 
 const showAll = (crumbs: readonly Crumb[]): CrumbFit => ({

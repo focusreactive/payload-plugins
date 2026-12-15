@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { collectTranslationTargets } from "../collect.js";
 import { TraversalCycleError } from "../errors/index.js";
-import type { FieldLike } from "./fixtures/payloadFields.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "./fixtures/payloadFields.js";
-import type { PmNode } from "./fixtures/prosemirror.js";
-import { PROSEMIRROR_ID, prosemirrorLanguage } from "./fixtures/prosemirror.js";
+import {
+  type FieldLike,
+  PAYLOAD_FIELDS_ID,
+  payloadFieldsLanguage,
+} from "./fixtures/payloadFields.js";
+import { type PmNode, PROSEMIRROR_ID, prosemirrorLanguage } from "./fixtures/prosemirror.js";
 import { sentTextsOf } from "./fixtures/sentText.js";
 
 /** Fails with whatever else was thrown — a stack overflow included. */

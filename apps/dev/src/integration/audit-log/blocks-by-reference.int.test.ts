@@ -6,8 +6,9 @@ import {
   events,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 const GERMAN = { locale: "de" } as const;
 

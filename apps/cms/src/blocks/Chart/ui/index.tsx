@@ -9,8 +9,8 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from "recharts";
-import type { TooltipContentProps } from "recharts";
 
 import { cn } from "@/components/utils";
 

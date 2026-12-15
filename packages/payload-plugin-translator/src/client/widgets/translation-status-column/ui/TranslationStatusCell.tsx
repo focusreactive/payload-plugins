@@ -5,8 +5,11 @@ import type { DefaultCellComponentProps } from "payload";
 import { useMemo } from "react";
 
 import { useSelectedIds } from "../../../entities/bulk-selection/index.js";
-import type { ListChip } from "../../../entities/translation/index.js";
-import { listChipOf, useListTranslationState } from "../../../entities/translation/index.js";
+import {
+  type ListChip,
+  listChipOf,
+  useListTranslationState,
+} from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
 import { timeAgo } from "../../../shared/lib/time/timeAgo.js";

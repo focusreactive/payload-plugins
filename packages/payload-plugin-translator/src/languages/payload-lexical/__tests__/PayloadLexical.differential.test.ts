@@ -8,12 +8,11 @@ import {
   sentOf,
   sentTextOf,
 } from "../../../traversal/__tests__/fixtures/sentText.js";
-import { applyTranslations } from "../../../traversal/index.js";
-import type { TranslationTarget } from "../../../traversal/index.js";
+import { applyTranslations, type TranslationTarget } from "../../../traversal/index.js";
 import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import { addressesOf } from "../../__tests__/addresses.js";
-import type { Doc } from "../../__tests__/fixtures/lexical.js";
 import {
+  type Doc,
   block,
   claimsNothing,
   dig,

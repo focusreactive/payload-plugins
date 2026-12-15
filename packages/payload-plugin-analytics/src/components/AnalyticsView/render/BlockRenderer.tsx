@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
-import type { ComponentType } from "react";
+import { useMemo, type ComponentType } from "react";
 import { ErrorTile } from "../ui/ErrorTile";
 import { BUILTIN_BLOCK_COMPONENTS } from "../blocks/builtInRegistry";
 import { useCustomBlockQuery } from "../hooks/queries/useCustomBlockQuery";

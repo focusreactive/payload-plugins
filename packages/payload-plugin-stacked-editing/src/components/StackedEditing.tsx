@@ -16,8 +16,7 @@ import { STYLE_HREF } from "../lib/constants.js";
 import type { DefaultMode } from "../lib/headerClick.js";
 import { STACKED_EDITING_CSS } from "../styles/index.js";
 import { Panel } from "./Panel.js";
-import { PanelStackContext } from "./PanelStackContext.js";
-import type { PanelStackContextValue } from "./PanelStackContext.js";
+import { PanelStackContext, type PanelStackContextValue } from "./PanelStackContext.js";
 
 export const StackedEditing = ({ defaultMode = "panel" }: { defaultMode?: DefaultMode }) => {
   const ownerId = useId().replaceAll(/[^a-zA-Z0-9]/gu, "");

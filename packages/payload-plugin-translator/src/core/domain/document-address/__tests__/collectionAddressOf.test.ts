@@ -11,6 +11,6 @@ describe("the collection address of a document address", () => {
 
   it("refuses a global as a bug, naming it", () => {
     expect(() => collectionAddressOf({ kind: "global", global: "header" })).toThrow(TranslatorBug);
-    expect(() => collectionAddressOf({ kind: "global", global: "header" })).toThrow(/header/);
+    expect(() => collectionAddressOf({ kind: "global", global: "header" })).toThrow(/header/u);
   });
 });

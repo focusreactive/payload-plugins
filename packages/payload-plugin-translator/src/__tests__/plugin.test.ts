@@ -178,12 +178,12 @@ describe("translatorPlugin — the listed surfaces", () => {
       GuardedTargetExport
     );
     expect(posts.admin.components.edit.beforeDocumentControls[0].serverProps.target.path).toMatch(
-      /TranslateDocument\.server$/
+      /TranslateDocument\.server$/u
     );
     expect(posts.admin.components.beforeListTable).toHaveLength(1);
     expect(posts.admin.components.beforeListTable[0]).toBeInstanceOf(GuardedTargetExport);
     expect(posts.admin.components.beforeListTable[0].serverProps.target.path).toMatch(
-      /BulkTranslationDashboard\.server$/
+      /BulkTranslationDashboard\.server$/u
     );
   });
 

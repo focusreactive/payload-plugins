@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
 import { wireTranslateRunner } from "../wireTranslateRunner.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import { RunRecordMissing } from "../../../modules/runs/index.js";
 import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";

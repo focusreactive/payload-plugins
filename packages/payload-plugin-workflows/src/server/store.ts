@@ -421,8 +421,7 @@ const queueEffects = async (
 const approvalOf = async (
   req: PayloadRequest,
   def: WorkflowDefinition | undefined,
-  before: InstanceState | null,
-  after: InstanceState,
+  { before, after }: { before: InstanceState | null; after: InstanceState },
   subject: Subject
 ): Promise<{ approved?: ApprovedVersion | null }> =>
   def &&
@@ -456,9 +455,15 @@ export const createRun = async (
   req: PayloadRequest,
   def: WorkflowDefinition,
   result: Result,
-  subject: Subject,
-  visibility: Record<string, unknown> = {},
-  recheck?: (inserted: InstanceDoc) => Promise<Record<string, unknown> | undefined>
+  {
+    subject,
+    visibility = {},
+    recheck,
+  }: {
+    subject: Subject;
+    visibility?: Record<string, unknown>;
+    recheck?: (inserted: InstanceDoc) => Promise<Record<string, unknown> | undefined>;
+  }
 ): Promise<Committed> => {
   const began = await transactionOf(req);
   try {
@@ -469,7 +474,7 @@ export const createRun = async (
         data: {
           ...visibility,
           ...toData(result.state, def, subject),
-          ...(await approvalOf(req, def, null, result.state, subject)),
+          ...(await approvalOf(req, def, { before: null, after: result.state }, subject)),
           revision: 1,
         } as never,
         depth: 0,
@@ -516,8 +521,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export const mutateRun = async (
   req: PayloadRequest,
-  def: WorkflowDefinition | undefined,
-  from: JobId | InstanceDoc,
+  { def, from }: { def: WorkflowDefinition | undefined; from: JobId | InstanceDoc },
   compute: (state: InstanceState) => Result | null,
   attempts = ATTEMPTS
 ): Promise<Committed> => {
@@ -534,7 +538,12 @@ export const mutateRun = async (
       if (!result || result.state === state) {
         return { doc, jobs: [] };
       }
-      const approval = await approvalOf(req, def, state, result.state, subjectOf(doc));
+      const approval = await approvalOf(
+        req,
+        def,
+        { before: state, after: result.state },
+        subjectOf(doc)
+      );
       // SQL: a single conditional UPDATE (no read-then-write), `null` when the revision moved.
       const updated = await writing(req, () =>
         systemOf(req, "move a workflow run").updateRowIf({

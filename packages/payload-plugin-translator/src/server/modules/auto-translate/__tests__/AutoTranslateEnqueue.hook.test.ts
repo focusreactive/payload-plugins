@@ -1,7 +1,6 @@
 import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { CollectionSlug, Field } from "payload";
-import { APIError } from "payload";
+import { type CollectionSlug, type Field, APIError } from "payload";
 
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
@@ -11,8 +10,10 @@ import {
   getAutoTranslateConfig,
 } from "../../../../core/domain/auto-translate/index.js";
 
-import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
+import {
+  makeCollectionPolicyResolver,
+  type NormalizedAutoTranslatePolicy,
+} from "../AutoTranslate.policy.js";
 import {
   makeAutoTranslateHook,
   propagateAutoTranslateCustom,

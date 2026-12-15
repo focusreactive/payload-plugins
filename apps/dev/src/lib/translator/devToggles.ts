@@ -5,12 +5,10 @@ import {
   askOpenAI,
   documentTranslation,
   fieldTranslation,
-} from "@focus-reactive/payload-plugin-translator";
-import type {
-  AskModel,
-  TaskRunnerProvider,
-  TranslationProvider,
-  TranslatorPluginConfig,
+  type AskModel,
+  type TaskRunnerProvider,
+  type TranslationProvider,
+  type TranslatorPluginConfig,
 } from "@focus-reactive/payload-plugin-translator";
 
 import { fakeAsk, failingAsk } from "./fakeAsk";

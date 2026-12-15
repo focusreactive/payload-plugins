@@ -2,8 +2,7 @@ import type { Config, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider.js";
-import type { TaskHandlerInput } from "../../TaskRunnerProvider.interface.js";
-import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
+import type { TaskHandlerInput, TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
 
 const TASK_SLUG = "translate_document";
 

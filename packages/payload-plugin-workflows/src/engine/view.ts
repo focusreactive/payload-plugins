@@ -94,8 +94,7 @@ export interface ViewInput {
 export const view = (
   def: WorkflowDefinition,
   state: InstanceState,
-  caller: Caller,
-  env: Env,
+  { caller, env }: { caller: Caller; env: Env },
   { events, language }: ViewInput = { events: [] }
 ): InstanceView => {
   const text = (label: Label | undefined) => labelText(label, language);
@@ -140,7 +139,7 @@ export const view = (
               reasonCode?: ViewAction["reasonCode"];
             };
             try {
-              verdict = verdictFor(state, stage, activity, callable, caller, env);
+              verdict = verdictFor(state, { stage, activity, action: callable }, { caller, env });
             } catch (error) {
               // `fire` would fail with the same condition error; the button just stays disabled.
               verdict = { allowed: false, reason: (error as Error).message, reasonCode: "error" };

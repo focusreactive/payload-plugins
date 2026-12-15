@@ -1,4 +1,4 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
 import type { ConfigTimeContext, ProvenanceAccess } from "../modules/plugin-config/index.js";
 import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types.js";

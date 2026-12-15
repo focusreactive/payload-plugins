@@ -1,7 +1,9 @@
 import type { CollectionConfig, GlobalConfig } from "payload";
 
-import type { AutoTranslateConfig } from "./core/domain/auto-translate/index.js";
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "./core/domain/auto-translate/index.js";
+import {
+  type AutoTranslateConfig,
+  AUTO_TRANSLATE_CUSTOM_KEY,
+} from "./core/domain/auto-translate/index.js";
 
 export type { AutoTranslateConfig };
 

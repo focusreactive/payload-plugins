@@ -6,8 +6,7 @@ import {
 import type { SeoThresholds } from "../../types/config";
 import { definedOnly } from "../../utils/definedOnly";
 import { commonJsDefault } from "../helpers/commonjs-default";
-import { getResearcherConfig } from "../researcherAdapter";
-import type { YoastResearcher } from "../researcherAdapter";
+import { getResearcherConfig, type YoastResearcher } from "../researcherAdapter";
 
 interface KeyphraseLengthConfig {
   defaultAnalysis?: { parameters?: { recommendedMaximum?: number; acceptableMaximum?: number } };

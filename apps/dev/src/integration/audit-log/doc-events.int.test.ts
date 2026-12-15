@@ -14,8 +14,9 @@ import {
   rest,
   timestampAfterEverythingSoFar,
   targetEvents,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 let ctx: AuditTestPayload;
 beforeAll(async () => {
@@ -236,7 +237,7 @@ describe("bulk publishing", () => {
     });
     const byActionThenGivenIdOrder = (a: AuditEventRow, b: AuditEventRow) =>
       String(a.action).localeCompare(String(b.action)) ||
-      ids.indexOf(a.target.docId) - ids.indexOf(b.target.docId);
+      ids.indexOf(a.target.docId ?? "") - ids.indexOf(b.target.docId ?? "");
     return log
       .sort(byActionThenGivenIdOrder)
       .map((event) => [event.target.docId, event.action, event.changes]);

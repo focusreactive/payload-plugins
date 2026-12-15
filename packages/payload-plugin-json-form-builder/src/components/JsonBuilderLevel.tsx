@@ -14,8 +14,7 @@ import {
 import { IconButton } from "./IconButton.js";
 import { labelOf } from "./JsonNode.js";
 import { KINDS } from "../field/kinds.js";
-import { holdsFields } from "../field/typedJson.js";
-import type { NodeType, TypedNode } from "../field/typedJson.js";
+import { holdsFields, type NodeType, type TypedNode } from "../field/typedJson.js";
 
 const marks = (node: TypedNode) =>
   [

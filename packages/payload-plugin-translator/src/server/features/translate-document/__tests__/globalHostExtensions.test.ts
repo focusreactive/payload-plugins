@@ -74,7 +74,7 @@ describe("a run on a global, seen by what a host plugs in", () => {
 
   it("hands a run module the same address before the run and after the save", async () => {
     const targets: DocumentAddress[] = [];
-    const module: ChainMember = {
+    const auditing: ChainMember = {
       name: "audit",
       beforeTranslation: async ({ target }) => {
         targets.push(target.document);
@@ -89,7 +89,7 @@ describe("a run on a global, seen by what a host plugs in", () => {
     };
 
     await translateDocument(
-      { translationProvider: provider, schemaMap, modules: [module] },
+      { translationProvider: provider, schemaMap, modules: [auditing] },
       payloadDouble(),
       input,
       {}

@@ -1,7 +1,6 @@
 import { cn } from "@/components/utils";
 import { proseVariants } from "./proseVariants";
-import { AlignVariant } from "./types";
-import type { IRichTextProps } from "./types";
+import { AlignVariant, type IRichTextProps } from "./types";
 
 export function RichText({
   className,

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CollectionSlug, Field, GlobalAfterChangeHook } from "payload";
-import { APIError } from "payload";
+import { type CollectionSlug, type Field, type GlobalAfterChangeHook, APIError } from "payload";
 
 import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";

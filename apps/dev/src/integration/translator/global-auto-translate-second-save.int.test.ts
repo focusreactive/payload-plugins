@@ -5,8 +5,7 @@ import {
   withAutoTranslate,
 } from "@focus-reactive/payload-plugin-translator";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 const header: GlobalConfig = {
   slug: "auto-header",

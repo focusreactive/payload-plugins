@@ -36,7 +36,7 @@ export function DonutChartInner({
               isAnimationActive={false}
             >
               {data.map((_, i) => (
-                <Cell key={i} fill={COLORS[i % COLORS.length]!} />
+                <Cell key={i} fill={COLORS[i % COLORS.length]} />
               ))}
             </Pie>
           </PieChart>

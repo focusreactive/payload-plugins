@@ -1,7 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { HeadingNode } from "../../../../../engine/types/analysis";
 
 interface VerticalRail {

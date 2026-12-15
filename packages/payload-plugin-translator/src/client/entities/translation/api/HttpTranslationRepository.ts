@@ -11,8 +11,7 @@ import type {
 } from "../../../../types/wire/ActionBodies.js";
 import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
-import type { EndpointName } from "../../../../types/wire/endpoints.js";
+import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints.js";
 import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { ApiRequest } from "../../../shared/api/createRequest.js";

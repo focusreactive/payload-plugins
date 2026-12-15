@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Endpoint } from "payload";
-
-import { APIError } from "payload";
+import { type Endpoint, APIError } from "payload";
 
 import type { TranslationModule } from "../TranslationModule.interface.js";
 import type { ModuleRoute } from "../ModuleRoute.types.js";

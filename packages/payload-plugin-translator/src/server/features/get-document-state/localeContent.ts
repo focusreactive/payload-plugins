@@ -1,6 +1,5 @@
 import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
-import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
-import { leafVerdicts } from "../../../core/domain/provenance/index.js";
+import { type ProvenanceReceipt, leafVerdicts } from "../../../core/domain/provenance/index.js";
 import type { ContentState } from "../../../types/wire/DocumentTranslationState.js";
 
 type LocaleContentQuestion = {

@@ -62,7 +62,7 @@ export default async function RootLayout({ children, params }: Props) {
     <html lang={locale} data-theme="light" className={`${inter.variable} ${ibmPlexMono.variable}`}>
       <head />
       <body>
-        <AnalyticsProviderClient measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID!}>
+        <AnalyticsProviderClient measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? ""}>
           <Providers locale={locale as Locale} messages={messages}>
             {draft ? (
               <VisualEditingSession isEditorSignedIn={isEditorSignedIn}>

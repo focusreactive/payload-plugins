@@ -2,8 +2,12 @@ import { storedKeyOf } from "../../../core/domain/document-address/index.js";
 import { describe, expect, it, vi } from "vitest";
 import type { Field } from "payload";
 
-import type { ProvenanceStore, RecordedFingerprints } from "../../domain/provenance/index.js";
-import { changedLeaves, UNANSWERED } from "../../domain/provenance/index.js";
+import {
+  type ProvenanceStore,
+  type RecordedFingerprints,
+  changedLeaves,
+  UNANSWERED,
+} from "../../domain/provenance/index.js";
 import { asHash } from "../../domain/provenance/__tests__/fixtures/claims.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import { ProvenanceRecorder } from "../../../server/modules/provenance/ProvenanceRecorder.service.js";

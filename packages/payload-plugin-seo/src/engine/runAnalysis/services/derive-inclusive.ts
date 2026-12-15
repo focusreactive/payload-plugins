@@ -1,7 +1,5 @@
-import type { Paper } from "yoastseo";
-import { assessors } from "yoastseo";
-import { scoreInclusive } from "../../inclusiveScore";
-import type { InclusiveResult, RawInclusiveFlag } from "../../inclusiveScore";
+import { type Paper, assessors } from "yoastseo";
+import { scoreInclusive, type InclusiveResult, type RawInclusiveFlag } from "../../inclusiveScore";
 import { makeResearcher } from "../../researcherAdapter";
 import type { InclusiveCategoryId } from "../../types/analysis";
 
@@ -43,15 +41,8 @@ interface YoastInclusiveAssessor {
   getAssessment: (identifier: string) => YoastInclusiveAssessment | undefined;
 }
 
-export function deriveInclusive(paper: InstanceType<typeof Paper>): InclusiveResult {
-  const assessor: YoastInclusiveAssessor = new InclusiveLanguageAssessor(makeResearcher(paper));
-  assessor.assess(paper);
-
-  return scoreInclusive(extractInclusiveFlags(assessor), INCLUSIVE_CATEGORIES_IN_DISPLAY_ORDER);
-}
-
 function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, "").trim();
+  return html.replace(/<[^>]+>/gu, "").trim();
 }
 
 function extractInclusiveFlags(assessor: YoastInclusiveAssessor): RawInclusiveFlag[] {
@@ -78,4 +69,11 @@ function extractInclusiveFlags(assessor: YoastInclusiveAssessor): RawInclusiveFl
       location: found.sentence,
     }));
   });
+}
+
+export function deriveInclusive(paper: InstanceType<typeof Paper>): InclusiveResult {
+  const assessor: YoastInclusiveAssessor = new InclusiveLanguageAssessor(makeResearcher(paper));
+  assessor.assess(paper);
+
+  return scoreInclusive(extractInclusiveFlags(assessor), INCLUSIVE_CATEGORIES_IN_DISPLAY_ORDER);
 }

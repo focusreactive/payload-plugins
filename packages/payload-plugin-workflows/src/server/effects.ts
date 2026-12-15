@@ -8,7 +8,8 @@ import { EFFECT_TASK, TICK_TASK } from "../constants.js";
 import { recordEffect } from "../engine/engine.js";
 import { isWorkflowError } from "../engine/errors.js";
 import type { WorkflowDefinition } from "../types.js";
-import { loadSubject, presentRun, settingsOf, tickWorkflows } from "./operations.js";
+import { settingsOf } from "./guarded.js";
+import { loadSubject, presentRun, tickWorkflows } from "./operations.js";
 import { loadRun, mutateRun, subjectOf } from "./store.js";
 
 interface EffectInput {
@@ -43,8 +44,13 @@ const record = (
   req: PayloadRequest,
   def: WorkflowDefinition | undefined,
   input: EffectInput & { job: string },
-  outcome: Parameters<typeof recordEffect>[3],
-  subject: Record<string, unknown> | null
+  {
+    outcome,
+    subject,
+  }: {
+    outcome: Parameters<typeof recordEffect>[2]["outcome"];
+    subject: Record<string, unknown> | null;
+  }
 ) => {
   // One time for the outcome and what it moves, so the history reads them as one step.
   const env = {
@@ -60,9 +66,8 @@ const record = (
   };
   return mutateRun(
     req,
-    def,
-    input.instanceId,
-    (state) => recordEffect(def, state, effect, outcome, env),
+    { def, from: input.instanceId },
+    (state) => recordEffect(def, state, { effect, outcome }, env),
     RECORD_ATTEMPTS
   );
 };
@@ -96,7 +101,7 @@ const runEffect = async (
     result = await handler({
       payload,
       req,
-      instance: await presentRun(req, doc, subject, null),
+      instance: await presentRun(req, doc, subject, { user: null }),
       doc: subject,
       effect: {
         name: input.effect,
@@ -108,7 +113,10 @@ const runEffect = async (
     });
   } catch (error) {
     try {
-      await record(req, def, input, { status: "failed", error: failureOf(error) }, subject);
+      await record(req, def, input, {
+        outcome: { status: "failed", error: failureOf(error) },
+        subject,
+      });
     } catch (recordError) {
       // Never hide the handler's error behind ours: it is what the job's log must show.
       unrecorded(recordError, "the failure");
@@ -116,13 +124,10 @@ const runEffect = async (
     throw error;
   }
   try {
-    await record(
-      req,
-      def,
-      input,
-      { status: "done", ...(result?.set ? { set: result.set } : {}) },
-      subject
-    );
+    await record(req, def, input, {
+      outcome: { status: "done", ...(result?.set ? { set: result.set } : {}) },
+      subject,
+    });
   } catch (error) {
     if (isWorkflowError(error) && error.code === "conflict") {
       unrecorded(error, "the outcome");
@@ -134,7 +139,10 @@ const runEffect = async (
       msg: `workflows: effect "${input.effect}" could not apply its result`,
     });
     try {
-      await record(req, def, input, { status: "failed", error: failureOf(error) }, subject);
+      await record(req, def, input, {
+        outcome: { status: "failed", error: failureOf(error) },
+        subject,
+      });
     } catch (recordError) {
       unrecorded(recordError, "the failure");
     }

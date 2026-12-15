@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useField, useTranslation, ShimmerEffect } from "@payloadcms/ui";
-import { EmptyPlaceholder } from "./shared/index.js";
-import type { MediaData } from "./shared/index.js";
+import { EmptyPlaceholder, type MediaData } from "./shared/index.js";
 import { usePresetsConfig } from "./usePresetsConfig.js";
 
 import "./PresetAdminComponent.scss";
@@ -34,17 +33,20 @@ export const PresetAdminComponentPreview: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
-    fetch(`/api/${mediaCollection}/${mediaId}`)
-      .then((res) => res.json())
-      .then((data) => {
+    const loadMedia = async () => {
+      try {
+        const res = await fetch(`/api/${mediaCollection}/${mediaId}`);
+        const data = await res.json();
         setMedia(data);
         setIsLoading(false);
-      })
-      .catch(() => {
+      } catch {
         setMedia(null);
         setIsLoading(false);
-      });
+      }
+    };
+
+    setIsLoading(true);
+    void loadMedia();
   }, [mediaId, value, mediaCollection]);
 
   if (isLoading) {

@@ -1,15 +1,12 @@
 import type { CollectionSlug, Payload, Where } from "payload";
 
 import type { StoredDocumentKey } from "../../../core/domain/document-address/index.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
-import type {
-  ProvenanceKey,
-  ProvenanceStore,
-  RecordedFingerprints,
-  ProvenanceReceipt,
-} from "../../../core/domain/provenance/index.js";
+import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes.js";
 import {
+  type ProvenanceKey,
+  type ProvenanceStore,
+  type RecordedFingerprints,
+  type ProvenanceReceipt,
   parseSourceFingerprint,
   serializeSourceFingerprint,
 } from "../../../core/domain/provenance/index.js";

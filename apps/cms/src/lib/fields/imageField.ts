@@ -40,7 +40,7 @@ export function imageField(
     type: "upload",
     ...(withDefaultMedia
       ? {
-          defaultValue: async () => getDefaultMediaId(),
+          defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
         }
       : {}),
   };

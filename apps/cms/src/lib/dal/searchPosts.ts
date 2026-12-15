@@ -39,13 +39,19 @@ function emptyResult(page: number, limit: number): PostsResult {
   };
 }
 
-async function searchPostsQuery(
-  query: string,
-  page: number,
-  limit: number,
-  locale: Locale,
-  category: string | undefined
-): Promise<PostsResult> {
+async function searchPostsQuery({
+  query,
+  page,
+  limit,
+  locale,
+  category,
+}: {
+  query: string;
+  page: number;
+  limit: number;
+  locale: Locale;
+  category: string | undefined;
+}): Promise<PostsResult> {
   const payload = await getPayloadClient();
   const embedding = await generateEmbedding(query);
   const { ids, total } = await runPostSemanticSearch({
@@ -110,7 +116,7 @@ const searchPostsCached = cache(
     category: string | undefined
   ) =>
     scopedCache(
-      () => searchPostsQuery(query, page, limit, locale, category),
+      () => searchPostsQuery({ category, limit, locale, page, query }),
       ["searchPosts", query, page.toString(), limit.toString(), locale, category ?? ""],
       {
         tags: [cacheTag({ locale, type: "postsList" })],

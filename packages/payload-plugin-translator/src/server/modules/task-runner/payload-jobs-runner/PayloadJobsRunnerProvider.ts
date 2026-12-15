@@ -2,11 +2,17 @@ import type { Config, Payload, WorkflowConfig } from "payload";
 
 import type { TaskRunner } from "../TaskRunner.interface.js";
 import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config.js";
-import type { StoredTaskInput } from "./store/index.js";
+import {
+  type StoredTaskInput,
+  pointerOf,
+  TaskInputSchema,
+  toPayloadFields,
+  WorkflowInputSchema,
+  type StoredWorkflowInput,
+  type TaskStatusByLocale,
+} from "./store/index.js";
 import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner.js";
 import { chain, contribute } from "../../../shared/payload/contribute.js";
-import { pointerOf, TaskInputSchema, toPayloadFields, WorkflowInputSchema } from "./store/index.js";
-import type { StoredWorkflowInput, TaskStatusByLocale } from "./store/index.js";
 import {
   assertHostCanHoldOneAtATime,
   attemptsBefore,
@@ -213,7 +219,13 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
               continue;
             }
 
-            const owed = owedIfGaveUp(job, taskName, target, retryLimit, pointer.locales);
+            const owed = owedIfGaveUp({
+              job,
+              taskName,
+              target,
+              retryLimit,
+              locales: pointer.locales,
+            });
             for (const dead of owed) {
               await reportFor(
                 dead,

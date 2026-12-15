@@ -105,7 +105,7 @@ describe("a slot", () => {
     const attempt = bootComponents([slotOf({ right: { module: "translator", right: "nothing" } })]);
 
     await expect(attempt).rejects.toThrow(TranslatorConfigError);
-    await expect(attempt).rejects.toThrow(/ExportButton.*translator\.nothing/);
+    await expect(attempt).rejects.toThrow(/ExportButton.*translator\.nothing/u);
   });
 
   it("refuses a right of a module that is not listed", async () => {
@@ -113,7 +113,7 @@ describe("a slot", () => {
       modules: [documentTranslation({ access: everyoneInDocuments })],
     });
 
-    await expect(attempt).rejects.toThrow(/audit\.export/);
+    await expect(attempt).rejects.toThrow(/audit\.export/u);
   });
 
   it("accepts a right of any listed module, with or without `needs`", async () => {
@@ -187,6 +187,6 @@ describe("a column", () => {
 
     await expect(
       bootComponents([column(), column({ cell: { path: "/components/Other" } })])
-    ).rejects.toThrow(/two components add the column "audit"/);
+    ).rejects.toThrow(/two components add the column "audit"/u);
   });
 });

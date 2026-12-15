@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 const PROV = "translator-provenance";
@@ -176,7 +175,7 @@ describe("the stored receipt", () => {
       "title",
     ]);
     expect(stored.title, "seen but not sent: recorded at its current source hash").toMatch(
-      /^[0-9a-f]{16}$/
+      /^[0-9a-f]{16}$/u
     );
     expect(stored.note).toEqual(expect.any(String));
 

@@ -1,13 +1,12 @@
 import type { Field, RichTextField, TextareaField, TextField } from "payload";
 
-import type { FieldTranslationConfig } from "./core/domain/field-config/index.js";
 import {
+  type FieldTranslationConfig,
   TRANSLATE_KIT_CUSTOM_KEY,
   getFieldTranslationConfig,
 } from "./core/domain/field-config/index.js";
 import { TranslateFieldControlExport } from "./client/widgets/translate-field-control/ui/TranslateFieldControl.export.js";
-import type { FieldControlPositioner } from "./field-actions.js";
-import { beforeInputPositioner } from "./field-actions.js";
+import { type FieldControlPositioner, beforeInputPositioner } from "./field-actions.js";
 
 export type { FieldTranslationConfig };
 

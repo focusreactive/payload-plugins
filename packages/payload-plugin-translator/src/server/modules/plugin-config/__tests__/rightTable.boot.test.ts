@@ -79,7 +79,7 @@ describe("a reference the plugin cannot resolve", () => {
     };
     await expect(
       boot({ modules: [other, audit({}, route({ module: "terms", right: "read" }))] })
-    ).rejects.toThrow(/own name or "translator"/);
+    ).rejects.toThrow(/own name or "translator"/u);
   });
 
   it("refuses an unknown right", async () => {
@@ -89,7 +89,7 @@ describe("a reference the plugin cannot resolve", () => {
           audit({ exportAudit: () => true }, route({ module: "audit", right: "exportAudit2" })),
         ],
       })
-    ).rejects.toThrow(/exportAudit2/);
+    ).rejects.toThrow(/exportAudit2/u);
   });
 
   it("refuses an unknown right asked through rightCheck", async () => {
@@ -101,7 +101,7 @@ describe("a reference the plugin cannot resolve", () => {
           }),
         ],
       })
-    ).rejects.toThrow(/exprtAudit/);
+    ).rejects.toThrow(/exprtAudit/u);
   });
 
   it("refuses a rightCheck on another module's right", async () => {

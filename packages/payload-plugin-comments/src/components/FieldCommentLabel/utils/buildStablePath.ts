@@ -8,7 +8,7 @@ export function buildStablePath(
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i] ?? "";
 
-    if (/^\d+$/.test(seg)) {
+    if (/^\d+$/u.test(seg)) {
       const positionalParent = segments.slice(0, i).join(".");
       const idPath = positionalParent ? `${positionalParent}.${seg}.id` : `${seg}.id`;
 

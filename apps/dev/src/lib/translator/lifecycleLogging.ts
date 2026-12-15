@@ -9,10 +9,16 @@ const whereOf = (task: TranslationTask): string => {
 };
 
 export const loggingLifecycle: TranslationLifecycleCallbacks = {
-  onQueued: (task) =>
-    console.info(`[lifecycle] queued    ${whereOf(task)} ${task.sourceLng}→${task.targetLng}`),
-  onCompleted: (task) =>
-    console.info(`[lifecycle] completed ${whereOf(task)} ${task.sourceLng}→${task.targetLng}`),
+  onQueued: (task) => {
+    process.stdout.write(
+      `[lifecycle] queued    ${whereOf(task)} ${task.sourceLng}→${task.targetLng}\n`
+    );
+  },
+  onCompleted: (task) => {
+    process.stdout.write(
+      `[lifecycle] completed ${whereOf(task)} ${task.sourceLng}→${task.targetLng}\n`
+    );
+  },
   onFailed: (task, error) =>
     console.error(
       `[lifecycle] failed    ${whereOf(task)}:`,

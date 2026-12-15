@@ -52,7 +52,7 @@ describe("the built-in modules", () => {
       boot({
         modules: [{ ...documentTranslation({ access: everyoneInDocuments }) }, fieldTranslation()],
       })
-    ).rejects.toThrow(/copied/);
+    ).rejects.toThrow(/copied/u);
   });
 
   it("refuse a renamed spread through the copied setup", async () => {
@@ -61,7 +61,7 @@ describe("the built-in modules", () => {
       name: "x-audit",
     };
 
-    await expect(boot({ modules: [renamed] })).rejects.toThrow(/copied/);
+    await expect(boot({ modules: [renamed] })).rejects.toThrow(/copied/u);
   });
 
   it("refuse a module in the translator space the registry did not mint", async () => {

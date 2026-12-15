@@ -1,6 +1,14 @@
 import type { Field } from "payload";
-import { ZodArray, ZodBoolean, ZodDefault, ZodNullable, ZodOptional } from "zod";
-import type { ZodObject, ZodRawShape, ZodTypeAny } from "zod";
+import {
+  ZodArray,
+  ZodBoolean,
+  ZodDefault,
+  ZodNullable,
+  ZodOptional,
+  type ZodObject,
+  type ZodRawShape,
+  type ZodTypeAny,
+} from "zod";
 
 const unwrapped = (schema: ZodTypeAny): ZodTypeAny => {
   let current = schema;

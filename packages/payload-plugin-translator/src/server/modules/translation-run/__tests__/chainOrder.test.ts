@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ChainMember } from "../index.js";
-import { runAfterSave, runBeforeTranslation } from "../index.js";
+import { type ChainMember, runAfterSave, runBeforeTranslation } from "../index.js";
 
 import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run.js";
 

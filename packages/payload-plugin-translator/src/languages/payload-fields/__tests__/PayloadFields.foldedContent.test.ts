@@ -5,8 +5,7 @@ import { translatableFields } from "../../../core/domain/content-projection/tran
 import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import { payloadLexicalContent, payloadLexicalLanguage } from "../../payload-lexical/index.js";
 import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../index.js";
-import { block, paragraph, text, tree } from "../../__tests__/fixtures/lexical.js";
-import type { Doc } from "../../__tests__/fixtures/lexical.js";
+import { block, paragraph, text, tree, type Doc } from "../../__tests__/fixtures/lexical.js";
 
 const cta: BlockLike = {
   slug: "cta",

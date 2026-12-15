@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Collapsible } from "@payloadcms/ui";
 
 type Props = Pick<
