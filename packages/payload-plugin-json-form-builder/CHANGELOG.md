@@ -1,3 +1,5 @@
+## @focus-reactive/payload-plugin-json-form-builder [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@3.0.0...@focus-reactive/payload-plugin-json-form-builder@3.0.1) (2026-12-15)
+
 # @focus-reactive/payload-plugin-json-form-builder [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@2.2.0...@focus-reactive/payload-plugin-json-form-builder@3.0.0) (2026-12-09)
 
 
