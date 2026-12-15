@@ -5,25 +5,30 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { gate, nobody, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
-import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
-import type { AuditLogPluginOptions } from "@focus-reactive/payload-plugin-audit-log";
+import {
+  auditLogPlugin,
+  type AuditEvent,
+  type AuditLogPluginOptions,
+} from "@focus-reactive/payload-plugin-audit-log";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
-import { buildConfig, getPayload, handleEndpoints } from "payload";
-import type {
-  Block,
-  CollectionAfterChangeHook,
-  CollectionAfterOperationHook,
-  CollectionConfig,
-  DatabaseAdapterObj,
-  GlobalBeforeChangeHook,
-  GlobalBeforeValidateHook,
-  GlobalConfig,
-  Payload,
-  PayloadRequest,
-  Plugin,
-  SanitizedConfig,
+import {
+  buildConfig,
+  getPayload,
+  handleEndpoints,
+  type Block,
+  type CollectionAfterChangeHook,
+  type CollectionAfterOperationHook,
+  type CollectionConfig,
+  type DatabaseAdapterObj,
+  type GlobalBeforeChangeHook,
+  type GlobalBeforeValidateHook,
+  type GlobalConfig,
+  type Payload,
+  type PayloadRequest,
+  type Plugin,
+  type SanitizedConfig,
 } from "payload";
 import type { MockInstance } from "vitest";
 
@@ -36,7 +41,7 @@ export type AuditTestPayload = {
   settingsAfterChangeHookCalls: () => number;
 };
 
-export type AuditEventRow = Record<string, any>;
+export type AuditEventRow = AuditEvent & { id: string | number };
 
 export const AUDIT_SLUG = "audit-events";
 export const PASSWORD = "password123";

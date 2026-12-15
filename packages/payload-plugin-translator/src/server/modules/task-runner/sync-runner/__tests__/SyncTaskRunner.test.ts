@@ -1,6 +1,5 @@
-import { APIError } from "payload";
+import { APIError, type Payload } from "payload";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload } from "payload";
 
 import { TransportError } from "../../../../../translation-providers/shared/errors/index.js";
 import { SyncTaskRunner } from "../SyncTaskRunner.js";

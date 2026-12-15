@@ -1,13 +1,21 @@
-import { GuardError, principalOf } from "@focus-reactive/payload-plugin-guard";
-import type { Gate, Guard, HookArgs } from "@focus-reactive/payload-plugin-guard";
-import { getDefaultValue } from "payload";
-import type { CollectionSlug, FieldHook, GlobalSlug, PayloadRequest } from "payload";
-import { CONFIG_KEY } from "../config.js";
-import type { JsonFormClientConfig, JsonFormServer } from "../config.js";
+import {
+  GuardError,
+  principalOf,
+  type Gate,
+  type Guard,
+  type HookArgs,
+} from "@focus-reactive/payload-plugin-guard";
+import {
+  getDefaultValue,
+  type CollectionSlug,
+  type FieldHook,
+  type GlobalSlug,
+  type PayloadRequest,
+} from "payload";
+import { CONFIG_KEY, type JsonFormClientConfig, type JsonFormServer } from "../config.js";
 import { follows, reconcile } from "../library/reconcileSection.js";
 import { changesOnlyContent } from "./form.js";
-import { MARKER } from "./index.js";
-import type { Mark } from "./index.js";
+import { MARKER, type Mark } from "./index.js";
 import { sanitizeRichText } from "./sanitize.js";
 import { isShaped, shaped } from "./shaped.js";
 import { flatten, uploadUrls } from "./typedJson.js";

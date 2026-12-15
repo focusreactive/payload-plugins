@@ -3,8 +3,11 @@ import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
 import { GetCollectionStatusHandler } from "../handler.js";
 import type { GetCollectionStatusConfig } from "../model.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
 const THREE_DAYS = 259_200_000;
 

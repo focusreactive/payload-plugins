@@ -17,8 +17,7 @@ import {
   isoFromGa4Date,
 } from "../../utils/ga4";
 import { runQuery } from "../analyticsService/runQuery";
-import { aggregateSessions } from "./kpiRecompute/aggregateSessions";
-import type { KpiSessionEventRow } from "./kpiRecompute/aggregateSessions";
+import { aggregateSessions, type KpiSessionEventRow } from "./kpiRecompute/aggregateSessions";
 
 const METRICS = [
   { name: "sessions" },

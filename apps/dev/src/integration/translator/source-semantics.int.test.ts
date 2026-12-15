@@ -1,8 +1,7 @@
 import type { CollectionConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // Booted with `fallback: true`: a host with fallbacks on must still translate from the original alone.

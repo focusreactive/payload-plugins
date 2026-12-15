@@ -9,8 +9,7 @@ import {
   parentFieldPathOf,
   rowPathFromToggle,
 } from "../lib/domPath.js";
-import { classifyHeaderClick } from "../lib/headerClick.js";
-import type { DefaultMode } from "../lib/headerClick.js";
+import { classifyHeaderClick, type DefaultMode } from "../lib/headerClick.js";
 import { useLatest } from "./useLatest.js";
 
 const isPlainPrimaryClick = (event: MouseEvent): event is MouseEvent & { target: Element } =>

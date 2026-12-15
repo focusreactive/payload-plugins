@@ -1,8 +1,7 @@
 import type { Block, Field } from "payload";
 
 import { CARD_LABEL_COMPONENT } from "./constants.js";
-import { mapBlockTree, mapFieldTree } from "./mapFieldTree.js";
-import type { FieldTreeTransform } from "./mapFieldTree.js";
+import { mapBlockTree, mapFieldTree, type FieldTreeTransform } from "./mapFieldTree.js";
 
 const cardLabels: FieldTreeTransform = {
   array: (field) =>

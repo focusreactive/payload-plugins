@@ -24,6 +24,56 @@ interface Props {
   buildUrl?: (doc: BaseDocument, locale?: Locale) => string | null;
 }
 
+function shouldIncludeSummaryField(
+  payload: Payload,
+  collection: CollectionSlug,
+  fieldName: string,
+  value: unknown
+) {
+  if (!isScalar(value)) {
+    return false;
+  }
+
+  const field = findCollectionField(payload, collection, fieldName);
+  if (!field || !("type" in field)) {
+    return true;
+  }
+
+  return true;
+}
+
+function buildSummaryFields({
+  payload,
+  collection,
+  doc,
+  tableFields,
+  titleField,
+}: {
+  payload: Payload;
+  collection: CollectionSlug;
+  doc: BaseDocument;
+  tableFields: string[];
+  titleField?: string;
+}) {
+  const summary: Record<string, unknown> = {};
+
+  for (const fieldName of tableFields) {
+    if (fieldName === "id" || fieldName === titleField) {
+      continue;
+    }
+
+    const value = doc[fieldName];
+
+    if (!shouldIncludeSummaryField(payload, collection, fieldName, value)) {
+      continue;
+    }
+
+    summary[fieldName] = value;
+  }
+
+  return summary;
+}
+
 export function buildDocumentsContent({
   docs,
   totalDocs,
@@ -51,7 +101,7 @@ export function buildDocumentsContent({
       adminUrl,
       blockLabels,
       collectionSlug: String(collection),
-      extractedDoc: buildSummaryFields(payload, collection, raw, tableFields, titleField),
+      extractedDoc: buildSummaryFields({ collection, doc: raw, payload, tableFields, titleField }),
       fieldLabels,
       fieldRelationTo,
       id: raw.id as string,
@@ -71,48 +121,4 @@ export function buildDocumentsContent({
   const body = [documents, pagination, followUp].join("\n\n");
 
   return [{ text: PRE_FORMATTED_CONTENT_INSTRUCTION + body, type: "text" }];
-}
-
-function shouldIncludeSummaryField(
-  payload: Payload,
-  collection: CollectionSlug,
-  fieldName: string,
-  value: unknown
-) {
-  if (!isScalar(value)) {
-    return false;
-  }
-
-  const field = findCollectionField(payload, collection, fieldName);
-  if (!field || !("type" in field)) {
-    return true;
-  }
-
-  return true;
-}
-
-function buildSummaryFields(
-  payload: Payload,
-  collection: CollectionSlug,
-  doc: BaseDocument,
-  tableFields: string[],
-  titleField?: string
-) {
-  const summary: Record<string, unknown> = {};
-
-  for (const fieldName of tableFields) {
-    if (fieldName === "id" || fieldName === titleField) {
-      continue;
-    }
-
-    const value = doc[fieldName];
-
-    if (!shouldIncludeSummaryField(payload, collection, fieldName, value)) {
-      continue;
-    }
-
-    summary[fieldName] = value;
-  }
-
-  return summary;
 }

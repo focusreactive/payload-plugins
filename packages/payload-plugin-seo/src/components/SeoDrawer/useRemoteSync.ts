@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
-import type { RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import type { KeyphraseEntry } from "./keyphraseState";
 import { entriesOrBlank } from "./keyphraseStorage";
 import type { RemoteSaver } from "./remoteSaver";

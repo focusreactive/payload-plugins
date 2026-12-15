@@ -2,11 +2,14 @@
 
 import type { IdPath, RegisteredLanguage } from "../../contract.js";
 import { collectTranslationTargets } from "../../collect.js";
-import type { Doc, FieldLike } from "./payloadFields.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "./payloadFields.js";
+import {
+  type Doc,
+  type FieldLike,
+  PAYLOAD_FIELDS_ID,
+  payloadFieldsLanguage,
+} from "./payloadFields.js";
 import { PROSEMIRROR_ID, prosemirrorLanguage } from "./prosemirror.js";
-import type { Blok, ComponentRegistry } from "./storyblok.js";
-import { STORYBLOK_ID, storyblokLanguage } from "./storyblok.js";
+import { type Blok, type ComponentRegistry, STORYBLOK_ID, storyblokLanguage } from "./storyblok.js";
 
 export const LEVELS = 5;
 /** Into the rich text, and back out into the embed. */

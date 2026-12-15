@@ -1,6 +1,5 @@
 import type { PayloadRequest } from "payload";
-import type { DocTarget } from "../../keyphrases/docTarget";
-import { docTargetKey } from "../../keyphrases/docTarget";
+import { type DocTarget, docTargetKey } from "../../keyphrases/docTarget";
 import type { UsageDoc } from "../../keyphrases/usage";
 import { findReadableDocs } from "../docTargets";
 

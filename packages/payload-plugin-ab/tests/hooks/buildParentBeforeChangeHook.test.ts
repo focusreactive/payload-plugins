@@ -108,7 +108,7 @@ describe("buildParentBeforeChangeHook", () => {
       })
     ).rejects.toMatchObject({
       name: "ValidationError",
-      data: { errors: [{ message: expect.stringMatching(/100%/) }] },
+      data: { errors: [{ message: expect.stringMatching(/100%/u) }] },
     });
     expect(context[AB_PENDING_CONTEXT_KEY]).toBeUndefined();
   });
@@ -137,7 +137,7 @@ describe("buildParentBeforeChangeHook", () => {
       })
     ).rejects.toMatchObject({
       name: "ValidationError",
-      data: { errors: [{ message: expect.stringMatching(/49%/) }] },
+      data: { errors: [{ message: expect.stringMatching(/49%/u) }] },
     });
   });
 

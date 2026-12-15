@@ -7,11 +7,9 @@ import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js"
 import type { RunTarget } from "../../modules/translation-run/index.js";
 import type { TranslateDocumentInput } from "./TranslateDocument.types.js";
 import type { ActingScope } from "../../shared/payload/RequestScope.shapes.js";
-import { openTargetDocument } from "./targetDocument.js";
-import type { TargetDocument } from "./targetDocument.js";
+import { openTargetDocument, type TargetDocument } from "./targetDocument.js";
 import { worldOfRegistered } from "../../shared/payload/worldOfCollection.js";
-import { layerOf } from "./targetLayer.js";
-import type { TargetLayer } from "./targetLayer.js";
+import { layerOf, type TargetLayer } from "./targetLayer.js";
 
 export type Run = {
   readonly payload: Payload;

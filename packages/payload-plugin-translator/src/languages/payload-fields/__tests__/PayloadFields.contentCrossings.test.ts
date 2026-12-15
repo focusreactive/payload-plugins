@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { applyTranslations, collectTranslationTargets } from "../../../traversal/index.js";
-import type { Language } from "../../../traversal/index.js";
+import {
+  applyTranslations,
+  collectTranslationTargets,
+  type Language,
+} from "../../../traversal/index.js";
 import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import { isEmpty } from "../../../core/kernel/utils/isEmpty.js";
 import { isObject } from "../../../core/kernel/utils/isObject.js";

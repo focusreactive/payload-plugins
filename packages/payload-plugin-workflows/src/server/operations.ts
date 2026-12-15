@@ -33,7 +33,6 @@ import type {
   WorkflowAccessArgs,
   WorkflowOperation,
   WorkflowsCapability,
-  WorkflowsSettings,
 } from "../plugin.js";
 import type {
   Actor,
@@ -52,7 +51,7 @@ import type {
 import { labelText } from "../vocabulary.js";
 import { readWorkflows } from "./access.js";
 import { readEvents } from "./events.js";
-import { isStoredID, RUNS, systemOf } from "./guarded.js";
+import { isStoredID, RUNS, settingsOf, systemOf } from "./guarded.js";
 import {
   createRun,
   isRunning,
@@ -103,14 +102,6 @@ export const userRefOf = (
 const STEP: Cause = { kind: "step" };
 
 // ---- Settings, users and access -----------------------------------------------------------------
-
-export const settingsOf = (payload: Payload): WorkflowsSettings => {
-  const settings = payload.config.custom?.workflows as WorkflowsSettings | undefined;
-  if (!settings) {
-    throw new Error("payload-plugin-workflows: workflowsPlugin() is not installed in this config.");
-  }
-  return settings;
-};
 
 const definitionOf = (payload: Payload, name: string): WorkflowDefinition => {
   const def = settingsOf(payload).workflows.find((entry) => entry.name === name);
@@ -255,8 +246,7 @@ const mayStop = async (
   req: PayloadRequest,
   doc: InstanceDoc,
   subject: Record<string, unknown> | null,
-  user: TypedUser,
-  via: Via
+  { user, via }: { user: TypedUser; via: Via }
 ): Promise<boolean> => {
   const { payload } = req;
   const def = definitionOrStandIn(payload, doc);
@@ -469,8 +459,7 @@ export const presentRun = async (
   req: PayloadRequest,
   doc: InstanceDoc,
   subject: Record<string, unknown> | null,
-  user: TypedUser | null,
-  via: Via = "api"
+  { user, via = "api" }: { user: TypedUser | null; via?: Via }
 ): Promise<InstanceView> => {
   const { payload } = req;
   const def = definitionOrStandIn(payload, doc);
@@ -479,8 +468,7 @@ export const presentRun = async (
   const projected = view(
     def,
     toState(doc),
-    participant,
-    { doc: subject, now: new Date() },
+    { caller: participant, env: { doc: subject, now: new Date() } },
     { events, language: languageOf(req) }
   );
   const title = titleOf(payload, doc.subjectCollection, subject);
@@ -489,7 +477,7 @@ export const presentRun = async (
   const canAbort =
     doc.status === "active" && user
       ? (await mayAuthorize(req, "abort", subjectOf(doc))) &&
-        (await mayStop(req, doc, subject, user, via))
+        (await mayStop(req, doc, subject, { user, via }))
       : false;
   return {
     ...(fireRefused ? withActionsRefused(projected) : projected),
@@ -504,12 +492,11 @@ const answer = async (
   req: PayloadRequest,
   committed: Committed,
   subject: Record<string, unknown> | null,
-  user: TypedUser | null,
-  via: Via
+  { user, via }: { user: TypedUser | null; via: Via }
 ): Promise<InstanceView> => {
   const ran = (await canRunInline(req)) && (await runJobsInline(req.payload, committed.jobs));
   const doc = ran ? await loadRun(req, committed.doc.id) : committed.doc;
-  return presentRun(req, doc, subject, user, via);
+  return presentRun(req, doc, subject, { user, via });
 };
 
 // ---- Start --------------------------------------------------------------------------------------
@@ -594,8 +581,8 @@ export const startRun = async (
           return latest && !sameValues(valuesOfRun(inserted, latest), latest) ? latest : undefined;
         }
       : undefined;
-  const committed = await createRun(req, def, result, subject, visible, recheck);
-  return answer(req, committed, doc, args.user, via);
+  const committed = await createRun(req, def, result, { subject, visibility: visible, recheck });
+  return answer(req, committed, doc, { user: args.user, via });
 };
 
 /** Starts a run of `workflow` on a document, as `user`. */
@@ -672,10 +659,12 @@ export const fireWorkflowAction = async (
       // The run as just read is the compare-and-swap's only attempt: a lost one reads everything again.
       committed = await mutateRun(
         req,
-        def,
-        existing,
+        { def, from: existing },
         (state) =>
-          fire(def, state, input, participant, { doc: subject, now: new Date(), cause: STEP }),
+          fire(def, state, input, {
+            caller: participant,
+            env: { doc: subject, now: new Date(), cause: STEP },
+          }),
         1
       );
     } catch (error) {
@@ -684,7 +673,7 @@ export const fireWorkflowAction = async (
       }
       continue;
     }
-    return answer(req, committed, subject, user, via);
+    return answer(req, committed, subject, { user, via });
   }
 };
 
@@ -705,10 +694,9 @@ const requireMayStop = async (
   req: PayloadRequest,
   run: InstanceDoc,
   subject: Record<string, unknown> | null,
-  user: TypedUser,
-  via: Via
+  { user, via }: { user: TypedUser; via: Via }
 ): Promise<void> => {
-  if (await mayStop(req, run, subject, user, via)) {
+  if (await mayStop(req, run, subject, { user, via })) {
     return;
   }
   const { payload } = req;
@@ -740,7 +728,7 @@ export const abortRun = async (
     ({ run: existing, subject } = await readableRun(req, args.instanceId));
     await authorize(req, "abort", subjectOf(existing));
     requireState("abort", existing);
-    await requireMayStop(req, existing, subject, args.user, via);
+    await requireMayStop(req, existing, subject, { user: args.user, via });
   } else {
     existing = await loadRun(req, args.instanceId);
     subject = await loadSubject(req, subjectOf(existing), "system");
@@ -748,10 +736,10 @@ export const abortRun = async (
   const actor = args.user ? callerOf(payload, args.user, via).actor : SYSTEM;
   const def = settingsOf(payload).workflows.find((entry) => entry.name === existing.workflow);
   const cause = args.user ? STEP : args.cause;
-  const committed = await mutateRun(req, def, existing, (state) =>
+  const committed = await mutateRun(req, { def, from: existing }, (state) =>
     abort(state, { reason: args.reason, actor }, { doc: subject, now: new Date(), cause })
   );
-  return answer(req, committed, subject, args.user, via);
+  return answer(req, committed, subject, { user: args.user, via });
 };
 
 /** Ends an active run, as `user`. */
@@ -770,19 +758,18 @@ export const settleRun = async (
   req: PayloadRequest,
   doc: InstanceDoc,
   subject: Record<string, unknown> | null,
-  cause: Cause,
-  now = new Date()
+  cause: Cause
 ): Promise<{ advanced: boolean; jobs: JobId[] }> => {
   const def = settingsOf(req.payload).workflows.find((entry) => entry.name === doc.workflow);
   if (!def) {
     return { advanced: false, jobs: [] };
   }
-  const env = { doc: subject, now, cause };
+  const env = { doc: subject, now: new Date(), cause };
   const read = toState(doc);
   if (settle(def, read, env).state === read) {
     return { advanced: false, jobs: [] };
   }
-  const committed = await mutateRun(req, def, doc, (state) => settle(def, state, env));
+  const committed = await mutateRun(req, { def, from: doc }, (state) => settle(def, state, env));
   return { advanced: committed.doc.revision !== doc.revision, jobs: committed.jobs };
 };
 
@@ -799,7 +786,7 @@ export const traceBypass = async (
   const def = settingsOf(req.payload).workflows.find((entry) => entry.name === doc.workflow);
   const guards = input.guards.map((guard) => guard.name);
   const actor = await writerOf(req);
-  await mutateRun(req, def, doc, (state) =>
+  await mutateRun(req, { def, from: doc }, (state) =>
     recordBypass(
       state,
       { operation: input.operation, guards, actor },

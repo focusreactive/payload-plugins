@@ -9,7 +9,7 @@ export const metadata = {
 
 export default async function RootLayout(props: { children: React.ReactNode }) {
   const { children } = props;
-  const measurementId = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID!;
+  const measurementId = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? "";
 
   return (
     <html lang="en">

@@ -1,6 +1,10 @@
 import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import { StubWorld, globalRef } from "./stub-world/model/index.js";
-import type { WorldLocales, WorldRules } from "./stub-world/model/index.js";
+import {
+  StubWorld,
+  globalRef,
+  type WorldLocales,
+  type WorldRules,
+} from "./stub-world/model/index.js";
 import { SCENARIOS } from "./stub-world/scenarios/index.js";
 import type {
   CancelResponse,

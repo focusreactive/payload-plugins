@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 // Postgres only: the other adapters do not isolate a transaction, so the spec would assert nothing.
 const POSTGRES = process.env.DB_ADAPTER === "postgres";

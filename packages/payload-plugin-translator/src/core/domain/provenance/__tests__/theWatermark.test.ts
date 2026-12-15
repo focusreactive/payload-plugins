@@ -11,9 +11,9 @@ import {
   parseSourceFingerprint,
   serializeSourceFingerprint,
   UNANSWERED,
+  type RecordedFingerprints,
 } from "../SourceFingerprint.js";
 import type { ProvenanceReceipt } from "../ProvenanceStore.interface.js";
-import type { RecordedFingerprints } from "../SourceFingerprint.js";
 import { asHash } from "./fixtures/claims.js";
 import { storeDouble } from "./fixtures/provenanceStore.js";
 import { fingerprintsOf } from "../../../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";

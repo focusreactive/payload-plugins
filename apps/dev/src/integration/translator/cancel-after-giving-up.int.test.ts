@@ -1,12 +1,10 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 type Seen = { targetLng: string };
-type Assignment = { target_lng: string; handle: string };
 
 const ONE_ATTEMPT_SO_THE_RUN_GIVES_UP_AT_ONCE = 1;
 /** Enough passes that the run is finished one way or another before anything is read. */

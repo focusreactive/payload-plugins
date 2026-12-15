@@ -10,8 +10,10 @@ import {
   linkRefKey,
   linkToContentNode,
   toResolvedLinkDoc,
+  type LinkResolveCtx,
+  type LinkValue,
+  type ResolvedLinkDoc,
 } from "@/lib/contentExtraction";
-import type { LinkResolveCtx, LinkValue, ResolvedLinkDoc } from "@/lib/contentExtraction";
 import { extractPageBlockContent } from "@/collections/Page/extractPageContent";
 
 function ctx(docs: Array<[string, ResolvedLinkDoc]> = [], locale = "en"): LinkResolveCtx {

@@ -2,8 +2,7 @@
 
 import { useAuth } from "@payloadcms/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import type { PropsWithChildren } from "react";
+import { useMemo, useState, type PropsWithChildren } from "react";
 
 import type { TranslateKitConfig } from "../../../types/wire/TranslateKitConfig.js";
 import { userKey } from "../../../types/wire/userKey.js";

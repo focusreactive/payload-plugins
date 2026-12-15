@@ -1,7 +1,15 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
-import { FlaskConical, Split, Activity, Zap, Clock, AlertOctagon, Trophy } from "lucide-react";
+import {
+  type LucideIcon,
+  FlaskConical,
+  Split,
+  Activity,
+  Zap,
+  Clock,
+  AlertOctagon,
+  Trophy,
+} from "lucide-react";
 import { formatNumber } from "../../numberFormatters";
 import { cn } from "../../../../utils/style";
 import type { AbKpisResponse } from "../../../../types/ab";

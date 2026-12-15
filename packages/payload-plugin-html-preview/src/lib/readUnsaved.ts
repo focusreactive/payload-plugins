@@ -1,5 +1,9 @@
-import { afterReadTraverseFields } from "payload";
-import type { CollectionSlug, JsonObject, PayloadRequest } from "payload";
+import {
+  afterReadTraverseFields,
+  type CollectionSlug,
+  type JsonObject,
+  type PayloadRequest,
+} from "payload";
 
 // What `findByID` does to a stored document — relationships populated, `afterRead` hooks run — done
 // to the unsaved form data instead, so the site renders it like a saved one. Payload's own

@@ -8,10 +8,10 @@ import {
   documentPanelStatus,
   PanelStatusMarker,
   useDocumentTranslationState,
+  type LocaleChoice,
 } from "../../../entities/translation/index.js";
 import SideDrawer from "../../../shared/ui/SideDrawer/index.js";
 import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
 import { TranslationsPanel } from "./TranslationsPanel.js";
 import { useRefetchOnSave } from "./useRefetchOnSave.js";
 

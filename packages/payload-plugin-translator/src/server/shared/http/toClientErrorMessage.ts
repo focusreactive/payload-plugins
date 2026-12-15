@@ -1,5 +1,7 @@
-import type { UserFacingFailureReason } from "../../../core/errors/failureReason.js";
-import { readFailureReason } from "../../../core/errors/failureReason.js";
+import {
+  type UserFacingFailureReason,
+  readFailureReason,
+} from "../../../core/errors/failureReason.js";
 
 /** Re-authored here, never taken from the error: only text this file owns is free of vendor detail. */
 const REASON_TEXT: Record<UserFacingFailureReason, string> = {

@@ -1,6 +1,5 @@
 import { cn } from "@/components/utils";
-import type { SectionHeadingContent } from "@/components/SectionHeading";
-import { SectionHeading } from "@/components/SectionHeading";
+import { type SectionHeadingContent, SectionHeading } from "@/components/SectionHeading";
 
 export type ContentLayout = "stacked" | "image-text" | "text-image";
 

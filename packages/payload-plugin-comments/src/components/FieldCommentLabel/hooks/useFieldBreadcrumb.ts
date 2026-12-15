@@ -21,7 +21,7 @@ function buildBreadcrumb(positionPath: string, leafLabel: string, schemaFields: 
     const seg = segments[i] ?? "";
     const isLast = i === segments.length - 1;
 
-    if (/^\d+$/.test(seg)) {
+    if (/^\d+$/u.test(seg)) {
       parts.push(`#${parseInt(seg, 10) + 1}`);
       continue;
     }

@@ -36,7 +36,9 @@ export async function analyticsFetch<TBody, TRes>(
       const raw = (await res.json()) as { error?: unknown };
 
       if (typeof raw?.error === "string") message = raw.error;
-    } catch {}
+    } catch {
+      message = res.statusText;
+    }
 
     throw new AnalyticsHttpError(res.status, message);
   }

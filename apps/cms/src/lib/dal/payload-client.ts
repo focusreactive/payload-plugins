@@ -1,7 +1,6 @@
 import { site } from "@focus-reactive/payload-plugin-guard";
 import configPromise from "@payload-config";
-import { getPayload } from "payload";
-import type { Payload } from "payload";
+import { getPayload, type Payload } from "payload";
 import { cache } from "react";
 
 /**

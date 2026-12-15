@@ -4,8 +4,7 @@ import type {
 } from "../content-projection/computeFieldFingerprints.js";
 import type { LeafAddress } from "../content-projection/idPath.js";
 
-import type { RecordedClaim, RecordedFingerprints } from "./SourceFingerprint.js";
-import { UNANSWERED } from "./SourceFingerprint.js";
+import { type RecordedClaim, type RecordedFingerprints, UNANSWERED } from "./SourceFingerprint.js";
 
 /**
  * How one leaf of a translated locale stands against its source. `types/wire/DocumentTranslationState.ts`

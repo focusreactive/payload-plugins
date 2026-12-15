@@ -1,8 +1,7 @@
 "use client";
 
 import { useDrawerSlug, useModal } from "@payloadcms/ui";
-import { createContext, useContext, useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 import { COMMENTS_DRAWER_BASE_SLUG } from "../../constants";
 

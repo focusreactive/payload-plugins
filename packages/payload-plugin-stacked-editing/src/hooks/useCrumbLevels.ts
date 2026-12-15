@@ -5,8 +5,7 @@ import { useCallback } from "react";
 
 import type { CrumbLevel } from "../lib/breadcrumbs.js";
 import { rowCountOf } from "../lib/formRows.js";
-import { blockLabelOf, fieldLabelOf, rowLabelOf } from "../lib/labels.js";
-import type { Translate } from "../lib/labels.js";
+import { blockLabelOf, fieldLabelOf, rowLabelOf, type Translate } from "../lib/labels.js";
 import type { RowLevel } from "../lib/resolveRowChain.js";
 import { useDocumentEntity } from "./useRowChainResolver.js";
 

@@ -4,17 +4,16 @@ import type {
   SourceHash,
 } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
 import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
-import type {
-  ProvenanceKey,
-  ProvenanceStore,
-  RecordedClaim,
-  RecordedFingerprints,
+import {
+  type ProvenanceKey,
+  type ProvenanceStore,
+  type RecordedClaim,
+  type RecordedFingerprints,
+  UNANSWERED,
 } from "../../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../../core/domain/provenance/index.js";
 import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { BestEffort } from "./bestEffortIn.js";
-import { bestEffortIn } from "./bestEffortIn.js";
+import { type BestEffort, bestEffortIn } from "./bestEffortIn.js";
 import type { ProvenanceLogger } from "./Provenance.shapes.js";
 
 /**

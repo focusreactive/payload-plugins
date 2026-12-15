@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 import { RUNS_SLUG } from "../../constants.js";
 import { isWorkflowError } from "../../engine/errors.js";
-import { settingsOf } from "../../server/operations.js";
+import { settingsOf } from "../../server/guarded.js";
 import {
   listWorkflowInstances,
   workflowBoards,

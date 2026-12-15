@@ -9,8 +9,11 @@ import { readLocales } from "../_lib/readLocales.js";
 import { refusalOfUnavailable } from "../_lib/refusalOfUnavailable.js";
 import { routeAddress } from "../_lib/routeAddress.js";
 
-import { DismissGlobalStalenessInputSchema, DismissStalenessInputSchema } from "./model.js";
-import type { StalenessConfig } from "./model.js";
+import {
+  DismissGlobalStalenessInputSchema,
+  DismissStalenessInputSchema,
+  type StalenessConfig,
+} from "./model.js";
 
 export class DismissStalenessHandler {
   private readonly config: StalenessConfig;

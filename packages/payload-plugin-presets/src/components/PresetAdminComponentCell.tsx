@@ -1,8 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { EmptyPlaceholder } from "./shared/index.js";
-import type { MediaData } from "./shared/index.js";
+import { EmptyPlaceholder, type MediaData } from "./shared/index.js";
 import { ShimmerEffect, useTranslation } from "@payloadcms/ui";
 
 import "./PresetAdminComponent.scss";

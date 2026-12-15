@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldFingerprints } from "../../../../core/domain/content-projection/computeFieldFingerprints.js";
-import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../../../core/domain/provenance/index.js";
+import { type ProvenanceReceipt, UNANSWERED } from "../../../../core/domain/provenance/index.js";
 import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import { localeContentOf } from "../localeContent.js";
 

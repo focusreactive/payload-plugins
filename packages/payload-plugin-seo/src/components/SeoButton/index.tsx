@@ -3,8 +3,7 @@
 import { useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { isExistingDocument } from "./isExistingDocument";
 import { RemoteKeyphrasesGate } from "./RemoteKeyphrasesGate";
-import { SeoButtonInner } from "./SeoButtonInner";
-import type { SeoButtonProps } from "./SeoButtonInner";
+import { SeoButtonInner, type SeoButtonProps } from "./SeoButtonInner";
 
 export type { SeoButtonProps };
 

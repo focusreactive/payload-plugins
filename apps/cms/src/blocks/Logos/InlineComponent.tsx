@@ -1,6 +1,5 @@
 import { Logos } from "./ui";
-import { AlignVariant } from "./ui/types";
-import type { ILogoItem } from "./ui/types";
+import { AlignVariant, type ILogoItem } from "./ui/types";
 
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";

@@ -2,8 +2,7 @@ import { withFieldTranslation } from "@focus-reactive/payload-plugin-translator"
 import type { CollectionConfig, GlobalConfig, Where } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 const LINK = "translatorKitSource";

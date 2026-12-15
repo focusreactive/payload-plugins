@@ -228,9 +228,7 @@ const checkActivity = (
 const checkStage = (
   issues: Issue[],
   def: WorkflowDefinition,
-  stage: StageDef,
-  path: string,
-  known: string[]
+  { stage, path, known }: { stage: StageDef; path: string; known: string[] }
 ) => {
   checkNamed(issues, stage, path, "stage");
   const transitions = stage.transitions ?? [];
@@ -383,7 +381,7 @@ export const definitionIssues = (def: WorkflowDefinition): string[] => {
       message: `initial stage "${def.initialStage}" is not a declared stage. Known stages: ${quoted(known)}`,
     });
   }
-  stages.forEach((stage, i) => checkStage(issues, def, stage, `stages[${i}]`, known));
+  stages.forEach((stage, i) => checkStage(issues, def, { stage, path: `stages[${i}]`, known }));
   if (known.includes(def.initialStage)) {
     const seen = reachable(def);
     stages.forEach((stage, i) => {

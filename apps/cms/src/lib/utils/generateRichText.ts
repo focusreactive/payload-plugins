@@ -1,5 +1,5 @@
-import type { FeatureProviderServer } from "@payloadcms/richtext-lexical";
 import {
+  type FeatureProviderServer,
   FixedToolbarFeature,
   HeadingFeature,
   InlineToolbarFeature,

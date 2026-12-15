@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import type { RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { READ_DWELL_MS, READ_OBSERVER_THRESHOLD } from "../../constants";
 import { useMarkCommentReadMutation } from "../../api/mutations/useMarkCommentReadMutation";
 

@@ -6,9 +6,10 @@ import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
 import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
 import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
-import { injectAutoTranslateHook, makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook.js";
-import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
+import {
+  type NormalizedAutoTranslatePolicy,
+  makeCollectionPolicyResolver,
+} from "../AutoTranslate.policy.js";
 import {
   injectAutoTranslateGlobalHook,
   makeAutoTranslateGlobalHook,

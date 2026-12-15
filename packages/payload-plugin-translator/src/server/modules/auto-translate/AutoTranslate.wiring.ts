@@ -18,8 +18,8 @@ import type {
 import {
   makeCollectionPolicyResolver,
   normalizeAutoTranslateConfig,
+  type NormalizedAutoTranslatePolicy,
 } from "./AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "./AutoTranslate.policy.js";
 import {
   dropLocalesTheProjectDoesNotHave,
   refuseAnotherSource,

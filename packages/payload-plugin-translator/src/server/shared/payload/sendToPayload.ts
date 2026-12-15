@@ -4,8 +4,7 @@ import type { DocumentAddress } from "../../../core/domain/document-address/inde
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext.js";
 
 import type { ApprovedWrite } from "./ApprovedWrite.js";
-import type { RequestScope } from "./RequestScope.shapes.js";
-import { freshReq } from "./RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "./RequestScope.shapes.js";
 import type { WriteDestination } from "./WriteDestination.types.js";
 
 type Requester = Record<string, unknown>;

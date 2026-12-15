@@ -45,7 +45,6 @@ import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
 import { editorialReview } from "@/lib/plugins/workflows/editorialReview";
-import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
 import { validateRedirectPath } from "@/lib/utils/redirectUrl";
@@ -445,10 +444,10 @@ export const plugins: Plugin[] = [
   analyticsPlugin({
     access: accessPolicy.plugins.analytics,
     ga4: {
-      measurementId: process.env.GA4_MEASUREMENT_ID!,
-      propertyId: process.env.GA4_PROPERTY_ID!,
+      measurementId: process.env.GA4_MEASUREMENT_ID ?? "",
+      propertyId: process.env.GA4_PROPERTY_ID ?? "",
       serviceAccount: {
-        clientEmail: process.env.GA4_CLIENT_EMAIL!,
+        clientEmail: process.env.GA4_CLIENT_EMAIL ?? "",
         privateKey: (process.env.GA4_PRIVATE_KEY ?? "").replace(/\\n/gu, "\n"),
       },
     },

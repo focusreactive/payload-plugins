@@ -3,8 +3,7 @@
 import "./jsonForm.scss";
 
 import { clsx as cn } from "clsx";
-import type { ComponentProps } from "react";
-import { useCallback, useState } from "react";
+import { type ComponentProps, useCallback, useState } from "react";
 import {
   Button,
   ConfirmationModal,
@@ -30,8 +29,7 @@ import { followed } from "../library/reconcileSection.js";
 import { useJsonFormConfig } from "../useJsonFormConfig.js";
 import { useRowSections } from "../useRowSections.js";
 import { faults, jsonErrors, schemaErrors } from "../field/checks.js";
-import { isObject, isTyped, visible } from "../field/typedJson.js";
-import type { TypedNode, TypedRoot } from "../field/typedJson.js";
+import { isTyped, visible, type TypedNode, type TypedRoot } from "../field/typedJson.js";
 
 type Props = ComponentProps<JSONFieldClientComponent> & {
   library?: boolean;

@@ -1,5 +1,5 @@
 const PROBE_WITH_EVERY_CHARACTER_KIND = "Aa0-._~%20";
-const PURE_PARAMETER = /^(?::\w+|)(?:\((.*)\))?[*+?]?$/;
+const PURE_PARAMETER = /^(?::\w+|)(?:\((.*)\))?[*+?]?$/u;
 
 function acceptsAnySegment(pattern: string | undefined): boolean {
   if (pattern === undefined) return true;
@@ -11,7 +11,7 @@ function acceptsAnySegment(pattern: string | undefined): boolean {
 }
 
 function isOpenSegment(segment: string): boolean {
-  if (!/[:()*+?]/.test(segment)) return true;
+  if (!/[:()*+?]/u.test(segment)) return true;
   const pure = PURE_PARAMETER.exec(segment);
   if (!pure) return false;
   return acceptsAnySegment(pure[1]);

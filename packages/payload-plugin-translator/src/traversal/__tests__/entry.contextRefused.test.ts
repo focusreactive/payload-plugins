@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { collectTranslationTargets } from "../collect.js";
 import type { Language } from "../contract.js";
 import { CannotEnterLanguageError } from "../errors/index.js";
-import type { Doc, FieldLike } from "./fixtures/payloadFields.js";
-import { payloadFieldsLanguage } from "./fixtures/payloadFields.js";
+import { type Doc, type FieldLike, payloadFieldsLanguage } from "./fixtures/payloadFields.js";
 import { sentTextsOf } from "./fixtures/sentText.js";
 
 const schema: FieldLike[] = [{ type: "text", name: "title", localized: true }];

@@ -4,8 +4,7 @@ import { Plus } from "lucide-react";
 import { MAX_KEYPHRASES } from "../../../../constants";
 import { Notice } from "../../../../ui/Notice";
 import type { KeyphraseEntry } from "../../keyphraseState";
-import { KeyphraseCard } from "./KeyphraseCard";
-import type { CardState } from "./KeyphraseCard";
+import { KeyphraseCard, type CardState } from "./KeyphraseCard";
 import { useSeoTranslation } from "../../../../translations/useSeoTranslation";
 
 interface KeyphraseRailProps {

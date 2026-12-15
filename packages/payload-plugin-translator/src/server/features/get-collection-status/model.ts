@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
 
 /**
  * Input validation schema

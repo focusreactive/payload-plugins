@@ -73,7 +73,7 @@ describe("json-form-builder over MCP", () => {
       Array.from({ length: 150 }, (_, at) =>
         group(
           `g${at}`,
-          Array.from({ length: 20 }, (_, n) => text(`t${n}`))
+          Array.from({ length: 20 }, (_field, n) => text(`t${n}`))
         )
       ),
     ]) {

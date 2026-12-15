@@ -1,15 +1,14 @@
-import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
-import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
+import {
+  createGuardedPlugin,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
 import type { Config, Field, GlobalConfig, JSONField, Plugin, RichTextField } from "payload";
 import { anchorField } from "./field/anchorField.js";
-import { jsonLibraryField } from "./library/jsonLibraryField.js";
-import type { JsonLibraryOptions } from "./library/jsonLibraryField.js";
-import { MARKER } from "./field/index.js";
-import type { Mark } from "./field/index.js";
+import { jsonLibraryField, type JsonLibraryOptions } from "./library/jsonLibraryField.js";
+import { MARKER, type Mark } from "./field/index.js";
 import type { Holds } from "./field/htmlToLexical.js";
 import { jsonFormServer } from "./field/server.js";
-import { CONFIG_KEY } from "./config.js";
-import type { JsonFormClientConfig } from "./config.js";
+import { CONFIG_KEY, type JsonFormClientConfig } from "./config.js";
 import type { TypedNode } from "./field/typedJson.js";
 import { registerJsonFormTools } from "./mcp/tools.js";
 
@@ -94,7 +93,7 @@ export const jsonFormPlugin: (
 
     let library: JsonFormClientConfig["library"] = null;
 
-    const attach = (fields: Field[], global = "") => {
+    const attach = (fields: Field[], owner = "") => {
       walk(fields, (field, inRow) => {
         const own = marked(field);
         if (!own) return;
@@ -103,8 +102,8 @@ export const jsonFormPlugin: (
             console.warn(
               `[json-form-builder] the library field is mounted more than once; keeping global.${library.global}.${library.field}`
             );
-          } else if (global) {
-            library = { global, field: field.name };
+          } else if (owner) {
+            library = { global: owner, field: field.name };
           } else {
             console.warn(
               "[json-form-builder] the library field belongs in a global; this one is ignored"

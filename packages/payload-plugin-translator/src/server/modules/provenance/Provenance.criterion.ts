@@ -1,6 +1,5 @@
 import { storedKeyOf } from "../../../core/domain/document-address/index.js";
-import { driftedAddresses } from "../../../core/domain/provenance/index.js";
-import type { ProvenanceKey } from "../../../core/domain/provenance/index.js";
+import { driftedAddresses, type ProvenanceKey } from "../../../core/domain/provenance/index.js";
 import { TranslatorConfigError } from "../../../core/errors/index.js";
 import type { Criterion, RunTarget } from "../translation-run/index.js";
 

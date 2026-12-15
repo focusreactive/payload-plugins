@@ -1,5 +1,5 @@
-import type { RichText } from "./lexical";
 import {
+  type RichText,
   BOLD,
   CODE,
   ITALIC,

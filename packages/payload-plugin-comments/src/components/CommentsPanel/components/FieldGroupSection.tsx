@@ -3,14 +3,12 @@
 import { useRef, useEffect } from "react";
 import { useTranslation } from "@payloadcms/ui";
 import type { Comment } from "../../../types/comment";
-import { CollapsibleGroup } from "./CollapsibleGroup";
-import type { CollapsibleGroupHandle } from "./CollapsibleGroup";
+import { CollapsibleGroup, type CollapsibleGroupHandle } from "./CollapsibleGroup";
 import { CommentItem } from "../../CommentItem";
 import { createCollapsibleGroupKey } from "../utils/createCollapsibleGroupKey";
 import { resolveFieldLabel } from "../utils/resolveFieldLabel";
 import { useComments } from "../../../providers/CommentsProvider";
-import { CommentEditor } from "../../CommentEditor";
-import type { CommentEditorHandle } from "../../CommentEditor";
+import { CommentEditor, type CommentEditorHandle } from "../../CommentEditor";
 import { useCommentsDrawer } from "../../../providers/CommentsDrawerProvider";
 import { useFieldLabelsQuery } from "../../../api/queries/useFieldLabelsQuery";
 import { DRAWER_OPENING_TIME } from "../../../constants";

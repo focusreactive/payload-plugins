@@ -1,5 +1,5 @@
-const REDIRECT_PATH_REGEX = /^[a-zA-Z0-9/\-_.~]*$/;
-const REDIRECT_URL_REGEX = /^[a-zA-Z0-9/\-_.~:%]*$/;
+const REDIRECT_PATH_REGEX = /^[a-zA-Z0-9/\-_.~]*$/u;
+const REDIRECT_URL_REGEX = /^[a-zA-Z0-9/\-_.~:%]*$/u;
 
 export function validateRedirectPath(
   value: string | null | undefined,
@@ -12,7 +12,7 @@ export function validateRedirectPath(
   if (s === "") {
     return true;
   }
-  if (/\s/.test(s)) {
+  if (/\s/u.test(s)) {
     return "Spaces are not allowed. Use only Latin letters, numbers, / - _ . ~ (and : % for full URLs).";
   }
   const re = opts?.allowUrl ? REDIRECT_URL_REGEX : REDIRECT_PATH_REGEX;
@@ -41,7 +41,7 @@ export function normalizeRedirectToUrl(value: string | null | undefined): string
     return "";
   }
   const s = String(value).trim();
-  if (/^https?:\/\//i.test(s)) {
+  if (/^https?:\/\//iu.test(s)) {
     return s.toLowerCase();
   }
   return normalizeRedirectPath(s);

@@ -3,8 +3,7 @@ import type { ResolvedSeoThresholds } from "../types/config";
 import formatNumberModule from "yoastseo/build/helpers/formatNumber";
 import keyphraseLengthFactorModule from "yoastseo/build/scoring/helpers/assessments/keyphraseLengthFactor";
 import { commonJsDefault } from "./helpers/commonjs-default";
-import { getResearch, getResearcherConfig } from "./researcherAdapter";
-import type { YoastResearcher } from "./researcherAdapter";
+import { getResearch, getResearcherConfig, type YoastResearcher } from "./researcherAdapter";
 import { getTitleProgressGuarded } from "./helpers/title-progress";
 import type { PaperLike } from "./types/paper";
 

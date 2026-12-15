@@ -1,6 +1,5 @@
-import { clsx } from "clsx";
+import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
-import type { ClassValue } from "clsx";
 
 const twMerge = extendTailwindMerge({ prefix: "frseo" });
 

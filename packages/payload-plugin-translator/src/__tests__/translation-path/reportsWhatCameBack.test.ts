@@ -4,8 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
 import type { Field } from "payload";
 
-import type { ProvenanceStore } from "../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../core/domain/provenance/index.js";
+import { type ProvenanceStore, UNANSWERED } from "../../core/domain/provenance/index.js";
 import { asHash } from "../../core/domain/provenance/__tests__/fixtures/claims.js";
 import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
 import { ProvenanceRecorder } from "../../server/modules/provenance/ProvenanceRecorder.service.js";

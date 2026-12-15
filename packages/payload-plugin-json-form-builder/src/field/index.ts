@@ -1,6 +1,5 @@
 import type { FieldHook, JSONField, PayloadRequest } from "payload";
-import { CONFIG_KEY } from "../config.js";
-import type { JsonFormServer } from "../config.js";
+import { CONFIG_KEY, type JsonFormServer } from "../config.js";
 import { jsonErrors } from "./checks.js";
 import { deepMerge } from "./deepMerge.js";
 

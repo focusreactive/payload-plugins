@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import type { RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 
 import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE } from "../lib/constants.js";
 import type { DefaultMode } from "../lib/headerClick.js";

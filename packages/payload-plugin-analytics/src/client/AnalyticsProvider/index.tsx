@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Suspense, useContext, useEffect, useMemo } from "react";
+import { type ReactNode, Suspense, useContext, useEffect, useMemo } from "react";
 import type { AnalyticsProvider as AnalyticsProviderAdapter } from "../../types/provider";
 import type { AutoTrackLeadActionsConfig } from "../../types/config";
 import type { LeadActionType } from "../../types/leadActions";

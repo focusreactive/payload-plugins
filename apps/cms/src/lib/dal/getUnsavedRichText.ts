@@ -1,5 +1,7 @@
-import { readUnsavedRichText } from "@focus-reactive/payload-plugin-visual-editing";
-import type { LiveRichTextField } from "@focus-reactive/payload-plugin-visual-editing";
+import {
+  readUnsavedRichText,
+  type LiveRichTextField,
+} from "@focus-reactive/payload-plugin-visual-editing";
 import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
 import { draftMode, headers } from "next/headers";
 import type { CollectionSlug } from "payload";

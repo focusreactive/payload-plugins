@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { DayPicker } from "react-day-picker";
-import type { DateRange as DPRange } from "react-day-picker";
+import { DayPicker, type DateRange as DPRange } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import type { DateRange, DateRangePreset } from "../../../types/query";
-import { PRESETS } from "./DateRangeDropdown";
+import { PRESETS } from "./dateRangePresets";
 
 function isoToDate(s: string) {
   return new Date(`${s}T00:00:00Z`);

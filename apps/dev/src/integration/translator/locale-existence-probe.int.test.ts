@@ -1,8 +1,7 @@
 import type { CollectionConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 /**
  * Can Payload answer "has this locale ever been written?" without walking the document?

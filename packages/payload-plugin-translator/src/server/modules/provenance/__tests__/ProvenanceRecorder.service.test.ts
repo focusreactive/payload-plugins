@@ -1,15 +1,13 @@
 import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { describe, it, expect, vi } from "vitest";
-import type { Field } from "payload";
-import { APIError } from "payload";
+import { type Field, APIError } from "payload";
 
 import { TranslatorBug } from "../../../../core/errors/index.js";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { LeafOutcome } from "../../../../core/translation-pipeline/types/index.js";
 
-import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
-import type { RecorderIo } from "../ProvenanceRecorder.service.js";
+import { ProvenanceRecorder, type RecorderIo } from "../ProvenanceRecorder.service.js";
 import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import { makeIdPath } from "../../../../core/domain/content-projection/idPath.js";
 import { UNANSWERED } from "../../../../core/domain/provenance/SourceFingerprint.js";

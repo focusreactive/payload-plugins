@@ -1,7 +1,5 @@
-import { createEntry, pruneEmpties } from "./keyphraseState";
-import type { KeyphraseEntry } from "./keyphraseState";
-import { sanitizeStoredKeyphrases } from "../../keyphrases/stored";
-import type { StoredKeyphrase } from "../../keyphrases/stored";
+import { createEntry, pruneEmpties, type KeyphraseEntry } from "./keyphraseState";
+import { sanitizeStoredKeyphrases, type StoredKeyphrase } from "../../keyphrases/stored";
 
 const PREFIX = "seo-kw";
 const UNSAVED_PREFIX = "seo-kw-unsaved";

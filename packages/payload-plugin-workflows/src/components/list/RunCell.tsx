@@ -1,7 +1,7 @@
 import { Pill } from "@payloadcms/ui";
 import type { DefaultServerCellComponentProps } from "payload";
 
-import { settingsOf } from "../../server/operations.js";
+import { settingsOf } from "../../server/guarded.js";
 import { NAMESPACE } from "../../translations.js";
 import { labelText } from "../../vocabulary.js";
 import { PILL_STYLE, type RunTone } from "../shared/indicator.js";

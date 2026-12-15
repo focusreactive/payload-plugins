@@ -1,9 +1,7 @@
-import { link } from "@focus-reactive/payload-plugin-seo/content";
-import type { ContentNode, DocStore } from "@focus-reactive/payload-plugin-seo/content";
+import { link, type ContentNode, type DocStore } from "@focus-reactive/payload-plugin-seo/content";
 import type { ResolveUrl } from "@focus-reactive/payload-plugin-seo";
 
-import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
-import type { CustomPageKey } from "@/lib/config/customPages";
+import { CUSTOM_PAGES_CONFIG, type CustomPageKey } from "@/lib/config/customPages";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 import type { Page } from "@/payload-types";
 

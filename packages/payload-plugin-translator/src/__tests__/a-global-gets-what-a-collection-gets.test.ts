@@ -1,5 +1,12 @@
-import { sanitizeConfig } from "payload";
-import type { Block, CollectionConfig, Config, Field, GlobalConfig, Payload } from "payload";
+import {
+  sanitizeConfig,
+  type Block,
+  type CollectionConfig,
+  type Config,
+  type Field,
+  type GlobalConfig,
+  type Payload,
+} from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { withAutoTranslate } from "../auto-translate-config.js";

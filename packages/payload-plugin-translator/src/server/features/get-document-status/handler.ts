@@ -8,7 +8,11 @@ import {
 } from "../../../core/domain/document-address/index.js";
 import { ServerResponse } from "../../shared/index.js";
 import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import {
+  type RunRecordStoreFactory,
+  latestPerTargetLocale,
+  reportedRuns,
+} from "../../modules/runs/index.js";
 import {
   readLocales,
   refusalOfUnavailable,
@@ -17,10 +21,7 @@ import {
   type ReadableDocument,
 } from "../_lib/index.js";
 
-import { latestPerTargetLocale, reportedRuns } from "../../modules/runs/index.js";
-
-import { runToStatusItem } from "./model.js";
-import type { GetDocumentStatusConfig } from "./model.js";
+import { runToStatusItem, type GetDocumentStatusConfig } from "./model.js";
 
 /** What each locale of a document is doing. */
 export class GetDocumentStatusHandler {

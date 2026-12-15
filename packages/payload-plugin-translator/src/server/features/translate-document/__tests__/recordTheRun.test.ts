@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
 import { wireTranslateRunner } from "../wireTranslateRunner.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index.js";
 import { authorisedByTheSave } from "../../../shared/access/authorised.js";
 import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";

@@ -10,8 +10,8 @@ import { approvingStages } from "../define.js";
 import { findStage, recordBypass, recordPublish } from "../engine/engine.js";
 import { isWorkflowError } from "../engine/errors.js";
 import type { WorkflowDefinition } from "../types.js";
-import { RUNS, systemOf } from "./guarded.js";
-import { settingsOf, titleIn, userRefOf, writerOf } from "./operations.js";
+import { RUNS, settingsOf, systemOf } from "./guarded.js";
+import { titleIn, userRefOf, writerOf } from "./operations.js";
 import {
   latestVersionOf,
   mutateRun,
@@ -172,13 +172,15 @@ export const usePublish = async (
     }
     if (check.refusal) {
       // Only with the bypass flag: the trace of what it let through.
-      await mutateRun(req, workflow, run, (state) =>
+      await mutateRun(req, { def: workflow, from: run }, (state) =>
         recordBypass(state, { operation: "publish", guards: ["requiredToPublish"], actor }, env)
       );
       continue;
     }
     try {
-      await mutateRun(req, workflow, run, (state) => recordPublish(state, { actor }, env));
+      await mutateRun(req, { def: workflow, from: run }, (state) =>
+        recordPublish(state, { actor }, env)
+      );
     } catch (error) {
       if (bypassed || !isWorkflowError(error) || error.code !== "instance-not-active") {
         throw error;

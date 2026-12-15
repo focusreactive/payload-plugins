@@ -4,8 +4,7 @@ import { useConfig, useDebounce, useDocumentInfo, useLocale, usePayloadAPI } fro
 import { useState } from "react";
 import { KEYPHRASE_USAGE_ENDPOINT_PATH } from "../../../../constants";
 import { docTargetKey } from "../../../../keyphrases/docTarget";
-import { adminDocHref } from "../../../../keyphrases/usage";
-import type { UsageDoc } from "../../../../keyphrases/usage";
+import { adminDocHref, type UsageDoc } from "../../../../keyphrases/usage";
 import { useSeoTranslation } from "../../../../translations/useSeoTranslation";
 import { Notice } from "../../../../ui/Notice";
 

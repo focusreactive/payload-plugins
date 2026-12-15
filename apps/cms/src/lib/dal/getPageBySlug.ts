@@ -17,7 +17,7 @@ export async function getPageBySlugQuery(
   { draft, user }: SiteReader
 ): Promise<RequiredDataFromCollectionSlug<"page"> | null> {
   const targetUrl = `/${pathSegmentsNorm.join("/")}`;
-  const lastSegment = pathSegmentsNorm.at(-1)!;
+  const lastSegment = pathSegmentsNorm.at(-1);
 
   const docs = await getAllDocuments("page", {
     depth: PAGE_RENDER_DEPTH,

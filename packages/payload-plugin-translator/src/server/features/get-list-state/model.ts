@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
 
 import { MOST_IDS_A_PAGE_MAY_ASK_ABOUT } from "../../../types/wire/ListTranslationState.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";

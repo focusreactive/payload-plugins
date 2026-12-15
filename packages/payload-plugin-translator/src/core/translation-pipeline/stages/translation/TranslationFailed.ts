@@ -1,6 +1,5 @@
 import { TranslatorError } from "../../../errors/index.js";
-import { markFailureReason } from "../../../errors/failureReason.js";
-import type { UserFacingFailureReason } from "../../../errors/failureReason.js";
+import { markFailureReason, type UserFacingFailureReason } from "../../../errors/failureReason.js";
 import type { TranslationFailureCode } from "../../../domain/translation-providers/index.js";
 
 const REASON_FOR_CODE: Record<TranslationFailureCode, UserFacingFailureReason> = {

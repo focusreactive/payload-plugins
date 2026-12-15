@@ -1,6 +1,7 @@
-import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
-
-import { visualEditingField } from "@focus-reactive/payload-plugin-visual-editing/client";
+import {
+  type PageDocument,
+  visualEditingField,
+} from "@focus-reactive/payload-plugin-visual-editing/client";
 
 export type LabelAttrs = Record<string, string>;
 

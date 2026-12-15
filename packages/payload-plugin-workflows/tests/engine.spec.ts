@@ -399,7 +399,7 @@ describe("assignment and availability", () => {
     ],
   };
   const allowed = (state: InstanceState, who: Caller, activity: string, action: string) =>
-    view(def, state, who, env())
+    view(def, state, { caller: who, env: env() })
       .activities.find((a) => a.name === activity)
       ?.actions.find((a) => a.name === action)?.allowed;
 
@@ -416,7 +416,7 @@ describe("assignment and availability", () => {
     expect(allowed(state, caller("u1", []), "pooled", "do")).toBe(true);
     expect(allowed(state, caller("u2", ["editor"]), "pooled", "do")).toBe(false);
     expect(allowed(state, caller("u2", []), "byField", "do")).toBe(false);
-    const v = view(def, state, caller("u2", ["editor"]), env());
+    const v = view(def, state, { caller: caller("u2", ["editor"]), env: env() });
     expect(v.activities[0]?.assignee).toBe("u1");
     expect(v.waitingOn).toEqual({ users: ["u1"], roles: [] });
   });
@@ -432,7 +432,7 @@ describe("assignment and availability", () => {
 
   it("waitingOn lists roles of unheld activities and drops resolved ones", () => {
     const { state } = start(def, { actor: { system: true } }, env());
-    expect(view(def, state, caller("x"), env()).waitingOn).toEqual({
+    expect(view(def, state, { caller: caller("x"), env: env() }).waitingOn).toEqual({
       users: [],
       roles: ["editor"],
     });
@@ -440,18 +440,24 @@ describe("assignment and availability", () => {
       def,
       state,
       { activity: "pooled", action: "do" },
-      caller("x", ["editor"]),
-      env()
+      { caller: caller("x", ["editor"]), env: env() }
     );
-    expect(view(def, after.state, caller("x"), env()).waitingOn).toEqual({ users: [], roles: [] });
+    expect(view(def, after.state, { caller: caller("x"), env: env() }).waitingOn).toEqual({
+      users: [],
+      roles: [],
+    });
   });
 });
 
 describe("fire rejections", () => {
   const base = () => start(editorialReview, { actor: { system: true } }, env()).state;
   const inReview = () =>
-    fire(editorialReview, base(), { activity: "drafting", action: "submit" }, caller("a"), env())
-      .state;
+    fire(
+      editorialReview,
+      base(),
+      { activity: "drafting", action: "submit" },
+      { caller: caller("a"), env: env() }
+    ).state;
 
   it("instance-not-active", () => {
     const aborted = abort(base(), { actor: { system: true } }, env()).state;
@@ -461,8 +467,7 @@ describe("fire rejections", () => {
           editorialReview,
           aborted,
           { activity: "drafting", action: "submit" },
-          caller("a"),
-          env()
+          { caller: caller("a"), env: env() }
         )
       )
     ).toBe("instance-not-active");
@@ -472,10 +477,15 @@ describe("fire rejections", () => {
     const stuck = { ...base(), stage: "gone" };
     expect(
       codeOf(() =>
-        fire(editorialReview, stuck, { activity: "drafting", action: "submit" }, caller("a"), env())
+        fire(
+          editorialReview,
+          stuck,
+          { activity: "drafting", action: "submit" },
+          { caller: caller("a"), env: env() }
+        )
       )
     ).toBe("unknown-stage");
-    const v = view(editorialReview, stuck, caller("a"), env());
+    const v = view(editorialReview, stuck, { caller: caller("a"), env: env() });
     expect(v.stuck).toBe("unknown-stage");
     expect(v.activities).toEqual([]);
     expect(settle(editorialReview, stuck, env()).state).toBe(stuck);
@@ -486,29 +496,49 @@ describe("fire rejections", () => {
     const state = inReview();
     expect(
       codeOf(() =>
-        fire(editorialReview, state, { activity: "nope", action: "x" }, caller("a"), env())
+        fire(
+          editorialReview,
+          state,
+          { activity: "nope", action: "x" },
+          { caller: caller("a"), env: env() }
+        )
       )
     ).toBe("unknown-activity");
     expect(
       codeOf(() =>
-        fire(editorialReview, state, { activity: "review", action: "nope" }, caller("a"), env())
+        fire(
+          editorialReview,
+          state,
+          { activity: "review", action: "nope" },
+          { caller: caller("a"), env: env() }
+        )
       )
     ).toBe("unknown-action");
     expect(
       codeOf(() =>
-        fire(editorialReview, state, { activity: "review", action: "reset" }, caller("a"), env())
+        fire(
+          editorialReview,
+          state,
+          { activity: "review", action: "reset" },
+          { caller: caller("a"), env: env() }
+        )
       )
     ).toBe("not-callable");
   });
 
   it("fires on the stage's only activity when none is named; asks for one when there are several", () => {
-    const state = fire(editorialReview, base(), { action: "submit" }, caller("a"), env()).state;
+    const state = fire(
+      editorialReview,
+      base(),
+      { action: "submit" },
+      { caller: caller("a"), env: env() }
+    ).state;
     expect(state.stage).toBe("review");
     const two = filteredDef(true);
     const begun = start(two, { actor: { system: true } }, env({ doc: { sensitive: true } })).state;
     const error = (() => {
       try {
-        fire(two, begun, { action: "ok" }, caller("a"), env());
+        fire(two, begun, { action: "ok" }, { caller: caller("a"), env: env() });
       } catch (caught) {
         return caught as WorkflowError;
       }
@@ -540,11 +570,12 @@ describe("fire rejections", () => {
       def,
       start(def, { actor: { system: true } }, env()).state,
       { activity: "x", action: "ok" },
-      caller("a"),
-      env()
+      { caller: caller("a"), env: env() }
     );
     expect(
-      codeOf(() => fire(def, once.state, { activity: "x", action: "ok" }, caller("a"), env()))
+      codeOf(() =>
+        fire(def, once.state, { activity: "x", action: "ok" }, { caller: caller("a"), env: env() })
+      )
     ).toBe("activity-not-active");
   });
 
@@ -552,7 +583,12 @@ describe("fire rejections", () => {
     const state = inReview();
     const error = (() => {
       try {
-        fire(editorialReview, state, { activity: "review", action: "approve" }, caller("a"), env());
+        fire(
+          editorialReview,
+          state,
+          { activity: "review", action: "approve" },
+          { caller: caller("a"), env: env() }
+        );
       } catch (caught) {
         return caught as WorkflowError;
       }
@@ -567,7 +603,12 @@ describe("fire rejections", () => {
     const ed = caller("e", ["editor"]);
     expect(
       codeOf(() =>
-        fire(editorialReview, state, { activity: "review", action: "reject" }, ed, env())
+        fire(
+          editorialReview,
+          state,
+          { activity: "review", action: "reject" },
+          { caller: ed, env: env() }
+        )
       )
     ).toBe("invalid-params");
     expect(
@@ -576,8 +617,7 @@ describe("fire rejections", () => {
           editorialReview,
           state,
           { activity: "review", action: "reject", params: { reason: 3 } },
-          ed,
-          env()
+          { caller: ed, env: env() }
         )
       )
     ).toBe("invalid-params");
@@ -587,8 +627,7 @@ describe("fire rejections", () => {
           editorialReview,
           state,
           { activity: "review", action: "approve", params: { extra: 1 } },
-          ed,
-          env()
+          { caller: ed, env: env() }
         )
       )
     ).toBe("invalid-params");
@@ -598,7 +637,12 @@ describe("fire rejections", () => {
     const state = inReview();
     expect(
       codeOf(() =>
-        fire(editorialReview, state, { activity: "review", action: "reject" }, caller("a"), env())
+        fire(
+          editorialReview,
+          state,
+          { activity: "review", action: "reject" },
+          { caller: caller("a"), env: env() }
+        )
       )
     ).toBe("not-allowed");
   });
@@ -621,7 +665,9 @@ describe("fire rejections", () => {
     };
     const state = start(def, { actor: { system: true } }, env()).state;
     expect(
-      codeOf(() => fire(def, state, { activity: "w", action: "ok" }, caller("a"), env()))
+      codeOf(() =>
+        fire(def, state, { activity: "w", action: "ok" }, { caller: caller("a"), env: env() })
+      )
     ).toBe("invalid-patch");
   });
 
@@ -653,7 +699,9 @@ describe("fire rejections", () => {
     const state = start(def, { actor: { system: true } }, env()).state;
     const before = structuredClone(state);
     expect(
-      codeOf(() => fire(def, state, { activity: "w", action: "ok" }, caller("a"), env()))
+      codeOf(() =>
+        fire(def, state, { activity: "w", action: "ok" }, { caller: caller("a"), env: env() })
+      )
     ).toBe("condition-error");
     expect(state).toEqual(before);
   });
@@ -697,8 +745,7 @@ describe("params", () => {
         def,
         start(def, { actor: { system: true } }, env()).state,
         { activity: "w", action: "go", params },
-        caller("a"),
-        env()
+        { caller: caller("a"), env: env() }
       )
     );
 
@@ -708,8 +755,7 @@ describe("params", () => {
       def,
       start(def, { actor: { system: true } }, env()).state,
       { activity: "w", action: "go", params: { n: 1, s: "x", d: "" } },
-      caller("a"),
-      env()
+      { caller: caller("a"), env: env() }
     );
     expect(result.state.fields.out).toEqual({ n: 1, s: "x" });
   });
@@ -744,27 +790,27 @@ describe("view and fire agree", () => {
     let checked = 0;
     for (const state of states) {
       for (const who of callers) {
-        const v = view(editorialReview, state, who, env());
-        for (const activity of v.activities) {
-          for (const action of activity.actions) {
-            const params = action.params.length > 0 ? { reason: "because" } : undefined;
-            const code = codeOf(() =>
-              fire(
-                editorialReview,
-                state,
-                { activity: activity.name, action: action.name, params },
-                who,
-                env()
-              )
-            );
-            expect(code === undefined, `${activity.name}/${action.name} for ${who.actor.id}`).toBe(
-              action.allowed
-            );
-            if (!action.allowed) {
-              expect(action.reason).toBeTruthy();
-            }
-            checked += 1;
+        const v = view(editorialReview, state, { caller: who, env: env() });
+        const actions = v.activities.flatMap((activity) =>
+          activity.actions.map((action) => ({ activity, action }))
+        );
+        for (const { activity, action } of actions) {
+          const params = action.params.length > 0 ? { reason: "because" } : undefined;
+          const code = codeOf(() =>
+            fire(
+              editorialReview,
+              state,
+              { activity: activity.name, action: action.name, params },
+              { caller: who, env: env() }
+            )
+          );
+          expect(code === undefined, `${activity.name}/${action.name} for ${who.actor.id}`).toBe(
+            action.allowed
+          );
+          if (!action.allowed) {
+            expect(action.reason).toBeTruthy();
           }
+          checked += 1;
         }
       }
     }
@@ -1038,8 +1084,7 @@ describe("immutability", () => {
       editorialReview,
       state,
       { activity: "drafting", action: "submit" },
-      caller("a"),
-      env()
+      { caller: caller("a"), env: env() }
     ).state;
     expect(state).toEqual(frozen);
     const reviewCopy = structuredClone(review);
@@ -1047,20 +1092,19 @@ describe("immutability", () => {
       editorialReview,
       review,
       { activity: "review", action: "claim" },
-      caller("e", ["editor"]),
-      env()
+      { caller: caller("e", ["editor"]), env: env() }
     );
     fire(
       editorialReview,
       review,
       { activity: "review", action: "reject", params: { reason: "r" } },
-      caller("e", ["editor"]),
-      env()
+      { caller: caller("e", ["editor"]), env: env() }
     );
     patchFields(editorialReview, review, { decision: "approved" }, env());
     abort(review, { actor: { system: true } }, env());
     settle(editorialReview, review, env({ now: new Date() }));
-    view(editorialReview, review, caller("e", ["editor"]), env()).fields.decision = "mutated";
+    view(editorialReview, review, { caller: caller("e", ["editor"]), env: env() }).fields.decision =
+      "mutated";
     expect(review).toEqual(reviewCopy);
   });
 });
@@ -1158,8 +1202,7 @@ describe("field types", () => {
           typed,
           base(),
           { activity: "work", action: "write", params: { value: "x" } },
-          caller("u"),
-          env()
+          { caller: caller("u"), env: env() }
         )
       )
     ).toBe("invalid-patch");
@@ -1196,7 +1239,12 @@ describe("definition drift", () => {
         { name: "b" },
       ],
     };
-    const moved = fire(after, entered, { activity: "keep", action: "do" }, caller("u"), env());
+    const moved = fire(
+      after,
+      entered,
+      { activity: "keep", action: "do" },
+      { caller: caller("u"), env: env() }
+    );
     expect(moved.state.status).toBe("completed");
   });
 
@@ -1225,10 +1273,15 @@ describe("definition drift", () => {
         { name: "b" },
       ],
     };
-    const done = fire(added, entered, { activity: "keep", action: "do" }, caller("u"), env()).state;
+    const done = fire(
+      added,
+      entered,
+      { activity: "keep", action: "do" },
+      { caller: caller("u"), env: env() }
+    ).state;
     // Without "legal" counted, finishing "keep" would have completed the run.
     expect(done.status).toBe("active");
-    const seen = view(added, done, caller("l", ["legal"]), env());
+    const seen = view(added, done, { caller: caller("l", ["legal"]), env: env() });
     expect(seen.activities.find((a) => a.name === "legal")?.status).toBe("active");
     expect(seen.activities.find((a) => a.name === "legal")?.actions[0]?.allowed).toBe(true);
     expect(seen.waitingOn.roles).toEqual(["legal"]);
@@ -1236,8 +1289,7 @@ describe("definition drift", () => {
       added,
       done,
       { activity: "legal", action: "ok" },
-      caller("l", ["legal"]),
-      env()
+      { caller: caller("l", ["legal"]), env: env() }
     );
     expect(finished.state.status).toBe("completed");
   });
@@ -1376,16 +1428,20 @@ describe("a numeric user id holds an assignment (fails closed)", () => {
     // As if stored before ids were normalised: a raw number in the run's fields.
     const state: InstanceState = { ...sim.state, fields: { reviewer: 7 } };
     const allowed = (id: string) =>
-      view(owned, state, caller(id, ["editor"]), env()).activities[0]?.actions[0]?.allowed;
+      view(owned, state, { caller: caller(id, ["editor"]), env: env() }).activities[0]?.actions[0]
+        ?.allowed;
     expect(allowed("7")).toBe(true);
     expect(allowed("999")).toBe(false);
     expect(
-      codeOf(() => fire(owned, state, { action: "approve" }, caller("999", ["editor"]), env()))
+      codeOf(() =>
+        fire(owned, state, { action: "approve" }, { caller: caller("999", ["editor"]), env: env() })
+      )
     ).toBe("not-allowed");
     // Unset (or empty) holds nothing: the role pool decides.
     const open: InstanceState = { ...sim.state, fields: { reviewer: "" } };
     expect(
-      view(owned, open, caller("999", ["editor"]), env()).activities[0]?.actions[0]?.allowed
+      view(owned, open, { caller: caller("999", ["editor"]), env: env() }).activities[0]?.actions[0]
+        ?.allowed
     ).toBe(true);
   });
 });
@@ -1420,19 +1476,18 @@ describe("an effect's outcome (recordEffect)", () => {
   const sys = caller("u1");
   const inReview = () => {
     const started = start(checked, { actor: { system: true } }, env()).state;
-    return fire(checked, started, { action: "submit" }, sys, env()).state;
+    return fire(checked, started, { action: "submit" }, { caller: sys, env: env() }).state;
   };
   const pass = { status: "done" as const, set: { verdict: "pass" } };
 
   it("applies `set` while the run is still in the visit that queued it", () => {
-    const queued = fire(checked, inReview(), { action: "check" }, sys, env());
+    const queued = fire(checked, inReview(), { action: "check" }, { caller: sys, env: env() });
     const [effect] = queued.effects;
     expect(effect).toMatchObject({ name: "verify", stage: "review", visit: 1 });
     const { state, events } = recordEffect(
       checked,
       queued.state,
-      { ...effect!, job: "42" },
-      pass,
+      { effect: { ...effect!, job: "42" }, outcome: pass },
       env()
     );
     expect(state.stage).toBe("passed");
@@ -1442,30 +1497,60 @@ describe("an effect's outcome (recordEffect)", () => {
   });
 
   it("ignores `set` once the run was sent back before the effect ran, and says so", () => {
-    const queued = fire(checked, inReview(), { action: "check" }, sys, env());
-    const back = fire(checked, queued.state, { action: "reject" }, sys, env()).state;
+    const queued = fire(checked, inReview(), { action: "check" }, { caller: sys, env: env() });
+    const back = fire(
+      checked,
+      queued.state,
+      { action: "reject" },
+      { caller: sys, env: env() }
+    ).state;
     expect(back.stage).toBe("drafting");
-    const { state, events } = recordEffect(checked, back, queued.effects[0]!, pass, env());
+    const { state, events } = recordEffect(
+      checked,
+      back,
+      { effect: queued.effects[0]!, outcome: pass },
+      env()
+    );
     expect(state.stage).toBe("drafting");
     expect(state.fields.verdict).toBeUndefined();
     expect(events.at(-1)).toMatchObject({ type: "effect", status: "done", stale: true });
   });
 
   it("ignores `set` from an earlier visit of the same stage (a loop back)", () => {
-    const queued = fire(checked, inReview(), { action: "check" }, sys, env());
-    const back = fire(checked, queued.state, { action: "reject" }, sys, env()).state;
-    const again = fire(checked, back, { action: "submit" }, sys, env()).state;
+    const queued = fire(checked, inReview(), { action: "check" }, { caller: sys, env: env() });
+    const back = fire(
+      checked,
+      queued.state,
+      { action: "reject" },
+      { caller: sys, env: env() }
+    ).state;
+    const again = fire(checked, back, { action: "submit" }, { caller: sys, env: env() }).state;
     expect(again.stage).toBe("review");
-    const { state, events } = recordEffect(checked, again, queued.effects[0]!, pass, env());
+    const { state, events } = recordEffect(
+      checked,
+      again,
+      { effect: queued.effects[0]!, outcome: pass },
+      env()
+    );
     expect(state.stage).toBe("review");
     expect(state.fields.verdict).toBeUndefined();
     expect(events.at(-1)).toMatchObject({ stale: true });
   });
 
   it("records an outcome without `set` plainly, whatever the run did since", () => {
-    const queued = fire(checked, inReview(), { action: "check" }, sys, env());
-    const back = fire(checked, queued.state, { action: "reject" }, sys, env()).state;
-    const done = recordEffect(checked, back, queued.effects[0]!, { status: "done" }, env());
+    const queued = fire(checked, inReview(), { action: "check" }, { caller: sys, env: env() });
+    const back = fire(
+      checked,
+      queued.state,
+      { action: "reject" },
+      { caller: sys, env: env() }
+    ).state;
+    const done = recordEffect(
+      checked,
+      back,
+      { effect: queued.effects[0]!, outcome: { status: "done" } },
+      env()
+    );
     expect(done.events.at(-1)).not.toHaveProperty("stale");
     expect(done.state.nextSeq).toBe(back.nextSeq + 1);
   });
@@ -1687,7 +1772,9 @@ describe("recordPublish (requiredToPublish)", () => {
     expect(result.events).toEqual([
       { seq: state.nextSeq, at: NOW.toISOString(), actor, type: "published", stage: "approved" },
     ]);
-    expect(view(editorialReview, result.state, { actor, roles: [] }, env())).toMatchObject({
+    expect(
+      view(editorialReview, result.state, { caller: { actor, roles: [] }, env: env() })
+    ).toMatchObject({
       publishedAt: NOW.toISOString(),
     });
   });
@@ -1706,12 +1793,12 @@ describe("recordPublish (requiredToPublish)", () => {
   it("the view says whether the workflow is required", () => {
     const required = defineWorkflow({ ...editorialReview, requiredToPublish: "approved" });
     const { state } = start(required, { actor: { system: true } }, env());
-    expect(view(required, state, { actor, roles: [] }, env()).requiredToPublish).toEqual([
-      "approved",
-    ]);
-    expect(view(editorialReview, state, { actor, roles: [] }, env())).not.toHaveProperty(
-      "requiredToPublish"
-    );
+    expect(
+      view(required, state, { caller: { actor, roles: [] }, env: env() }).requiredToPublish
+    ).toEqual(["approved"]);
+    expect(
+      view(editorialReview, state, { caller: { actor, roles: [] }, env: env() })
+    ).not.toHaveProperty("requiredToPublish");
   });
 });
 
@@ -1774,7 +1861,7 @@ describe("definition version on the run", () => {
       fields: [...(editorialReview.fields ?? []), { name: "note", type: "text" }],
     });
     const projected = (def: WorkflowDefinition) =>
-      view(def, sim.state, caller("u"), env(), { events: sim.events });
+      view(def, sim.state, { caller: caller("u"), env: env() }, { events: sim.events });
     expect(projected(retitled).definitionChanged).toBe(false);
     expect(projected(grown)).toMatchObject({
       definitionChanged: true,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { Language } from "../../../traversal/index.js";
 import {
+  type Language,
   CannotEnterLanguageError,
   TooManyCrossingsError,
   applyTranslations,
@@ -11,8 +11,7 @@ import {
 import type { ContentCrossing } from "../../contentCrossing.js";
 import { payloadLexicalContent, payloadLexicalLanguage } from "../../payload-lexical/index.js";
 import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
-import type { Tree } from "../../__tests__/fixtures/lexical.js";
-import { dig, text, tree } from "../../__tests__/fixtures/lexical.js";
+import { type Tree, dig, text, tree } from "../../__tests__/fixtures/lexical.js";
 import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText.js";
 
 type Body = { body: Tree };

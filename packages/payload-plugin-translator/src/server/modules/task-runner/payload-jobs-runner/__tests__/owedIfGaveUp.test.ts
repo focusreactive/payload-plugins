@@ -19,7 +19,7 @@ const tried = (locale: string, totalTried: number) => ({ [TASK]: { [locale]: { t
 const RUN_LOCALES = ["de", "fr", "es"];
 
 const locales = (job: PayloadJob, target: string, limit: number) =>
-  owedIfGaveUp(job, TASK, target, limit, RUN_LOCALES);
+  owedIfGaveUp({ job, taskName: TASK, target, retryLimit: limit, locales: RUN_LOCALES });
 
 describe("owedIfGaveUp", () => {
   it("says nothing while the run still has an attempt left for the locale", () => {

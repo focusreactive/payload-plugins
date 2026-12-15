@@ -1,5 +1,4 @@
-import { getResearch } from "../../../researcherAdapter";
-import type { YoastResearcher } from "../../../researcherAdapter";
+import { getResearch, type YoastResearcher } from "../../../researcherAdapter";
 import type { HeadingLevel } from "../../../types/analysis";
 import type { FlatHeading } from "./heading-tree";
 

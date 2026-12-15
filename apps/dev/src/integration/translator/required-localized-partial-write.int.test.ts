@@ -1,8 +1,7 @@
 import type { CollectionConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 /**
  * Payload refuses a write into a target locale that leaves a REQUIRED localized field empty, and

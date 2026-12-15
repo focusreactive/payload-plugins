@@ -4,14 +4,14 @@ const character = (code: number) => (code <= MAX_CODE_POINT ? String.fromCodePoi
 
 export const decode = (value: string) =>
   value
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => character(Number.parseInt(code, 16)))
-    .replace(/&#(\d+);/g, (_, code: string) => character(Number(code)))
-    .replace(/&rsquo;/g, "\u2019")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&");
+    .replace(/&#x([0-9a-f]+);/giu, (_, code: string) => character(Number.parseInt(code, 16)))
+    .replace(/&#(\d+);/gu, (_, code: string) => character(Number(code)))
+    .replace(/&rsquo;/gu, "\u2019")
+    .replace(/&lt;/gu, "<")
+    .replace(/&gt;/gu, ">")
+    .replace(/&quot;/gu, '"')
+    .replace(/&nbsp;/gu, " ")
+    .replace(/&amp;/gu, "&");
 
 export type HtmlNode = { tag?: string; attrs?: string; text?: string; children?: HtmlNode[] };
 
@@ -21,9 +21,11 @@ const MAX_DEPTH = 100;
 const NAME = /[a-zA-Z0-9]+/uy;
 const CLOSING = /\s*>/uy;
 
+type Parent = HtmlNode & { children: HtmlNode[] };
+
 export const parseHtml = (html: string): HtmlNode[] => {
-  const root: HtmlNode = { children: [] };
-  const stack: HtmlNode[] = [root];
+  const root: Parent = { children: [] };
+  const stack: Parent[] = [root];
   const open = new Map<string, number>();
   let gt = -2;
 
@@ -46,7 +48,7 @@ export const parseHtml = (html: string): HtmlNode[] => {
     if (html[i] !== "<") {
       const end = html.indexOf("<", i);
       const stop = end === -1 ? html.length : end;
-      stack[stack.length - 1].children!.push({ text: decode(html.slice(i, stop)) });
+      stack[stack.length - 1].children.push({ text: decode(html.slice(i, stop)) });
       i = stop;
       continue;
     }
@@ -81,18 +83,18 @@ export const parseHtml = (html: string): HtmlNode[] => {
     if (stack.length > MAX_DEPTH) continue;
 
     const raw = html.slice(nameEnd, end);
-    const node: HtmlNode = { tag, attrs: raw.endsWith("/") ? raw.slice(0, -1) : raw, children: [] };
-    stack[stack.length - 1].children!.push(node);
+    const node: Parent = { tag, attrs: raw.endsWith("/") ? raw.slice(0, -1) : raw, children: [] };
+    stack[stack.length - 1].children.push(node);
     if (!VOID.has(tag)) {
       stack.push(node);
       open.set(tag, (open.get(tag) ?? 0) + 1);
     }
   }
-  return root.children!;
+  return root.children;
 };
 
 export const attribute = (attrs = "", name: string) => {
-  const raw = attrs.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`))?.[1];
+  const raw = attrs.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "u"))?.[1];
   return raw === undefined ? undefined : decode(raw);
 };
 
@@ -152,8 +154,8 @@ const DROPPED = new Set([
   "xmp",
 ]);
 
-const SAFE_SCHEME = /^(https?|mailto|tel):/i;
-const ANY_SCHEME = /^[^/?#]*:/;
+const SAFE_SCHEME = /^(https?|mailto|tel):/u;
+const ANY_SCHEME = /^[^/?#]*:/u;
 const SPACE = 0x20;
 const DELETE = 0x7f;
 const LAST_CONTROL = 0x9f;
@@ -165,7 +167,7 @@ const visible = (char: string) => {
 
 export const safeUrl = (url: string): string | undefined => {
   const bare = [...url].filter(visible).join("");
-  return ANY_SCHEME.test(bare) && !SAFE_SCHEME.test(bare) ? undefined : url.trim();
+  return ANY_SCHEME.test(bare) && !SAFE_SCHEME.test(bare.toLowerCase()) ? undefined : url.trim();
 };
 
 const DECORATIONS = ["underline", "line-through"];

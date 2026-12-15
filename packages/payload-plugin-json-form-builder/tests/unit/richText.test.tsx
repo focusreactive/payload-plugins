@@ -17,7 +17,8 @@ const HOSTILE = [
   "&lt;script&gt;alert(9)&lt;/script&gt;",
 ].join("");
 
-const SCRIPTABLE = /<script|<img|<svg|<iframe|onerror|onload|onclick|javascript:|data:|background/i;
+const SCRIPTABLE =
+  /<script|<img|<svg|<iframe|onerror|onload|onclick|javascript:|data:|background/iu;
 
 describe("stored rich text", () => {
   it("renders in the admin without script, handlers or script urls", () => {

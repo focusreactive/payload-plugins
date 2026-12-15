@@ -1,8 +1,7 @@
 import React, { Fragment } from "react";
 
-import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
-
 import {
+  type PageDocument,
   visualEditingRow,
   visualEditingRows,
 } from "@focus-reactive/payload-plugin-visual-editing/client";

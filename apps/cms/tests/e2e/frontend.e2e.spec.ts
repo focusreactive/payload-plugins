@@ -17,8 +17,8 @@ test.describe("the admin", () => {
     const response = await page.goto("/admin");
 
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveTitle(/Login|Create first user/);
+    await expect(page).toHaveTitle(/Login|Create first user/u);
     await expect(page.getByLabel("Email")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: /^(New )?Password/ })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^(New )?Password/u })).toBeVisible();
   });
 });

@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import type { World } from "../../../../core/domain/world/index.js";
 import { payloadWithBoth } from "./fixtures/payloadWithBoth.js";
-import { latestOf, worldOfCollection, worldOfRegistered } from "../worldOfCollection.js";
-import type { CollectionVersions, VersionRead } from "../worldOfCollection.js";
+import {
+  latestOf,
+  worldOfCollection,
+  worldOfRegistered,
+  type CollectionVersions,
+  type VersionRead,
+} from "../worldOfCollection.js";
 
 const LATEST = { draft: true, fallbackLocale: false };
 const PUBLISHED = { draft: false, fallbackLocale: false };

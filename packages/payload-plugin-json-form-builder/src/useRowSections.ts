@@ -2,8 +2,7 @@
 
 import { useForm } from "@payloadcms/ui";
 import { blankSection, reworn } from "./field/edits.js";
-import { isTyped } from "./field/typedJson.js";
-import type { TypedNode, TypedRoot } from "./field/typedJson.js";
+import { isTyped, type TypedNode, type TypedRoot } from "./field/typedJson.js";
 
 const rowOf = (path: string) => {
   const keys = path.split(".");

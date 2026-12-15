@@ -5,8 +5,12 @@ import type { ClientField } from "payload";
 import { useCallback } from "react";
 
 import { blockTypeOf } from "../lib/formRows.js";
-import { resolveRowChain } from "../lib/resolveRowChain.js";
-import type { FieldsPermissions, ResolveRowChainArgs, RowChain } from "../lib/resolveRowChain.js";
+import {
+  resolveRowChain,
+  type FieldsPermissions,
+  type ResolveRowChainArgs,
+  type RowChain,
+} from "../lib/resolveRowChain.js";
 
 export type ResolveRowChain = (
   rowPath: string,

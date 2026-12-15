@@ -1,10 +1,12 @@
-import type { RecordedFingerprints } from "../SourceFingerprint.js";
+import {
+  type RecordedFingerprints,
+  UNANSWERED,
+  parseSourceFingerprint,
+  serializeSourceFingerprint,
+} from "../SourceFingerprint.js";
 import { asHash } from "../__tests__/fixtures/claims.js";
 import { SOURCE_HASH_PATTERN } from "../../content-projection/computeFieldFingerprints.js";
-import { UNANSWERED } from "../SourceFingerprint.js";
 import { describe, expect, it } from "vitest";
-
-import { parseSourceFingerprint, serializeSourceFingerprint } from "../SourceFingerprint.js";
 
 const SHA256_HEX_LENGTH = 64;
 const LEGACY = "a".repeat(SHA256_HEX_LENGTH);

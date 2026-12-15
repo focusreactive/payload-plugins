@@ -49,7 +49,7 @@ describe("two routes some URL reaches on both", () => {
       boot({
         modules: [adding({ method: "get", path: "/export" }, { method: "get", path: "/export" })],
       })
-    ).rejects.toThrow(/overlaps/);
+    ).rejects.toThrow(/overlaps/u);
   });
 
   it("refuses a parameter against a literal of the same shape", async () => {
@@ -57,7 +57,7 @@ describe("two routes some URL reaches on both", () => {
       boot({
         modules: [adding({ method: "get", path: "/:x/:y" }, { method: "get", path: "/a/:y" })],
       })
-    ).rejects.toThrow(/overlaps/);
+    ).rejects.toThrow(/overlaps/u);
   });
 
   it("allows the same path under another method", async () => {

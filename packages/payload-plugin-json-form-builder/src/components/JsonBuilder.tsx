@@ -1,8 +1,7 @@
 "use client";
 
 import { clsx as cn } from "clsx";
-import { useEffect, useState } from "react";
-import type { ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import {
   Banner,
   Button,
@@ -19,7 +18,14 @@ import {
 import { IconButton } from "./IconButton.js";
 import { JsonBuilderLevel } from "./JsonBuilderLevel.js";
 import { followed, following } from "../library/reconcileSection.js";
-import { isTyped } from "../field/typedJson.js";
+import {
+  isTyped,
+  blankNode,
+  TYPES,
+  type NodeType,
+  type TypedNode,
+  type TypedRoot,
+} from "../field/typedJson.js";
 import { JsonBuilderSettings } from "./JsonBuilderSettings.js";
 import { labelOf } from "./JsonNode.js";
 import { schemaErrors } from "../field/checks.js";
@@ -33,12 +39,10 @@ import {
   renameSection,
   shapeOf,
   withShape,
+  type Spot,
 } from "../field/edits.js";
-import type { Spot } from "../field/edits.js";
 import { GROUPS, KINDS } from "../field/kinds.js";
 import { useJsonFormConfig } from "../useJsonFormConfig.js";
-import { blankNode, TYPES } from "../field/typedJson.js";
-import type { NodeType, TypedNode, TypedRoot } from "../field/typedJson.js";
 
 const holds = (node: TypedNode | undefined, missing: readonly NodeType[]): readonly NodeType[] =>
   node?.type === "tabs"
@@ -102,26 +106,24 @@ export const JsonBuilder = ({
   useEffect(() => {
     if (!(showing && shares && held)) return;
     const request = new AbortController();
-    fetch(`${config.routes.api}/globals/${held.global}?depth=0`, {
-      credentials: "include",
-      signal: request.signal,
-    })
-      .then((answer) => answer.json())
-      .then((doc) => {
+    const load = async () => {
+      try {
+        const answer = await fetch(`${config.routes.api}/globals/${held.global}?depth=0`, {
+          credentials: "include",
+          signal: request.signal,
+        });
+        const doc = await answer.json();
         const value = (doc as Record<string, unknown>)?.[held.field];
         setShared(isTyped(value) ? (value as TypedRoot) : []);
-      })
-      .catch(() => setShared([]));
+      } catch {
+        setShared([]);
+      }
+    };
+    void load();
     return () => request.abort();
   }, [held, config.routes.api, shares, showing]);
 
   const take = (node: TypedNode) => setDraft([...draft, following(node, node.name ?? "")]);
-
-  const dropSection = (spot: Spot) => {
-    remove(spot);
-    setCurrent("");
-    setAt([]);
-  };
 
   const drop = (entry: string) => {
     setDraft(draft.filter((node) => (node.name || "") !== entry));
@@ -165,12 +167,12 @@ export const JsonBuilder = ({
     openModal(formSlug);
   };
 
-  const addShape = (shape: string, fields: TypedNode[]) =>
+  const addShape = (shape: string, added: TypedNode[]) =>
     setDraft(
       addManyAt(
         draft,
         here,
-        fields.map((field) => ({ ...field, shape }))
+        added.map((field) => ({ ...field, shape }))
       )
     );
 
@@ -198,8 +200,8 @@ export const JsonBuilder = ({
       setAt([]);
     } else if (making === "field") setDraft(addAt(draft, here, { ...edited, name: key }));
     else if (picked && isSection) {
-      const kept = editAt(draft, picked, () => edited);
-      setDraft(key === current ? kept : renameSection(kept, current, key));
+      const next = editAt(draft, picked, () => edited);
+      setDraft(key === current ? next : renameSection(next, current, key));
       setCurrent(key);
     } else if (picked) setDraft(editAt(draft, picked, () => ({ ...edited, name: key })));
     shut();
@@ -211,6 +213,12 @@ export const JsonBuilder = ({
   const remove = (spot: Spot) => {
     setDraft(editAt(draft, spot, () => undefined));
     setPicked(null);
+  };
+
+  const dropSection = (spot: Spot) => {
+    remove(spot);
+    setCurrent("");
+    setAt([]);
   };
 
   const leave = () => (dirty ? openModal(leaveSlug) : closeModal(slug));
@@ -253,19 +261,19 @@ export const JsonBuilder = ({
       <div className={cn("json-builder", attachOnly && "json-builder--attach")}>
         <aside className="json-builder__sections">
           <h5 className="json-builder__group">Sections</h5>
-          {sections.map((held, index) => {
-            const entry = held.name || `#${index + 1}`;
-            if (followed(held)) return null;
+          {sections.map((node, index) => {
+            const entry = node.name || `#${index + 1}`;
+            if (followed(node)) return null;
             if (attachOnly)
               return (
                 <div className="json-builder__row" key={entry}>
                   <span
                     className={cn(
                       "json-builder__section-name",
-                      held.hidden && "json-builder__struck"
+                      node.hidden && "json-builder__struck"
                     )}
                   >
-                    {held.label || entry}
+                    {node.label || entry}
                   </span>
                 </div>
               );
@@ -274,7 +282,7 @@ export const JsonBuilder = ({
                 className={cn(
                   "json-builder__row",
                   "json-builder__row--act",
-                  entry === current && "json-builder__row--held"
+                  entry === current && "json-builder__row--node"
                 )}
                 key={entry}
                 onClick={() => walk(entry)}
@@ -283,10 +291,10 @@ export const JsonBuilder = ({
                 <span
                   className={cn(
                     "json-builder__section-name",
-                    held.hidden && "json-builder__struck"
+                    node.hidden && "json-builder__struck"
                   )}
                 >
-                  {held.label || entry}
+                  {node.label || entry}
                 </span>
               </button>
             );
@@ -446,11 +454,11 @@ export const JsonBuilder = ({
               {section && Object.keys(shapes).length > 0 && holder?.type !== "tabs" && (
                 <div className="json-builder__palette">
                   <h5 className="json-builder__group">Custom</h5>
-                  {Object.entries(shapes).map(([name, fields]) => (
+                  {Object.entries(shapes).map(([name, added]) => (
                     <button
                       className="json-builder__kind-card"
                       key={name}
-                      onClick={() => addShape(name, fields)}
+                      onClick={() => addShape(name, added)}
                       type="button"
                     >
                       <span className="json-builder__tile json-builder__tile--custom">◆</span>

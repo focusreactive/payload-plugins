@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import type {
-  SentSegment,
-  AnsweredSegment,
+import {
+  type SentSegment,
+  type AnsweredSegment,
+  checkSegments,
 } from "../../../../core/kernel/lexical/checkSegments.js";
-import { checkSegments } from "../../../../core/kernel/lexical/checkSegments.js";
 import { decodeSegments, encodeSegments, markTokensOf } from "../inlineMarks.js";
 
 const fragment = (id: number, text: string | null): SentSegment => ({ id, text });

@@ -8,10 +8,10 @@ import { hasOnlyOpenSegments } from "./openSegments.js";
 import type { Route } from "./Route.types.js";
 
 const PROBE_SEGMENT = "probe-segment";
-const PARAMETER = /:\w+(?:\([^)]*\))?[*+?]?|\([^)]*\)[*+?]?/g;
+const PARAMETER = /:\w+(?:\([^)]*\))?[*+?]?|\([^)]*\)[*+?]?/gu;
 
 const hasCustomPattern = (path: string): boolean => {
-  return /[()]/.test(path);
+  return /[()]/u.test(path);
 };
 
 const asUrl = (path: string): string => {

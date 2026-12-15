@@ -1,11 +1,11 @@
 import type { Field, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import type {
-  ProvenanceReceipt,
-  ProvenanceStore,
+import {
+  type ProvenanceReceipt,
+  type ProvenanceStore,
+  UNANSWERED,
 } from "../../../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../../../core/domain/provenance/index.js";
 import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
 import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";

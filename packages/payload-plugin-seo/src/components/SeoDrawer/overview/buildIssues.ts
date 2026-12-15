@@ -42,16 +42,6 @@ export interface IssueBreakdown {
 
 const URGENCY: Record<Status, number> = { bad: 0, warn: 1, good: 2 };
 
-export function splitChecks(category: IssueCategory, checks: CheckResult[]) {
-  const issues = fromChecks(category, checks);
-  return {
-    open: issues
-      .filter((issue) => issue.status !== "good")
-      .sort((a, b) => URGENCY[a.status] - URGENCY[b.status]),
-    passed: issues.filter((issue) => issue.status === "good"),
-  };
-}
-
 function fromChecks(category: IssueCategory, checks: CheckResult[]): Issue[] {
   return checks.map((check) => ({
     kind: "check",
@@ -62,6 +52,15 @@ function fromChecks(category: IssueCategory, checks: CheckResult[]): Issue[] {
   }));
 }
 
+export function splitChecks(category: IssueCategory, checks: CheckResult[]) {
+  const issues = fromChecks(category, checks);
+  return {
+    open: issues
+      .filter((issue) => issue.status !== "good")
+      .sort((a, b) => URGENCY[a.status] - URGENCY[b.status]),
+    passed: issues.filter((issue) => issue.status === "good"),
+  };
+}
 export function buildIssues(result: AnalysisResult): IssueBreakdown {
   const hasKeyphrase = result.keyphraseText.trim().length > 0;
 

@@ -1,5 +1,4 @@
-import { APIError } from "payload";
-import type { CollectionBeforeDeleteHook } from "payload";
+import { APIError, type CollectionBeforeDeleteHook } from "payload";
 
 import { findPagesUsingGlobalBlock } from "../findPagesUsingGlobalBlock";
 

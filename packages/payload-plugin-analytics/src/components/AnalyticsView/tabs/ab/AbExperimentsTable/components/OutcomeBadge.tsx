@@ -1,9 +1,7 @@
-import type { LucideIcon } from "lucide-react";
-import { AlertOctagon, Trophy, Minus, CircleDot } from "lucide-react";
+import { type LucideIcon, AlertOctagon, Trophy, Minus, CircleDot } from "lucide-react";
 import { cn } from "../../../../../../utils/style";
 import type { AbExperimentOutcome } from "../../../../../../types/ab";
-import { outcomeBadgeVariants } from "../variants";
-import type { OutcomeBadgeTone } from "../variants";
+import { outcomeBadgeVariants, type OutcomeBadgeTone } from "../variants";
 
 const OUTCOME_META: Record<
   AbExperimentOutcome,

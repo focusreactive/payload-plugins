@@ -2,8 +2,7 @@ import type { CollectionSlug, GlobalSlug, Payload } from "payload";
 
 import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
 
-import type { RequestScope } from "./RequestScope.shapes.js";
-import { freshReq } from "./RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "./RequestScope.shapes.js";
 import { enforcedAtTheRead } from "./enforcedAtTheRead.js";
 import { latestOf } from "./worldOfCollection.js";
 

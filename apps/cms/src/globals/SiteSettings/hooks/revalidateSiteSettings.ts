@@ -1,7 +1,7 @@
 import type { GlobalAfterChangeHook } from "payload";
 
 import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
-import { revalidateGlobalTags } from "@/dal/getGlobals";
+import { revalidateGlobalTags } from "@/dal/globalCacheTags";
 
 export const revalidateSiteSettings: GlobalAfterChangeHook = async ({ doc, req }) => {
   const { payload, context } = req;

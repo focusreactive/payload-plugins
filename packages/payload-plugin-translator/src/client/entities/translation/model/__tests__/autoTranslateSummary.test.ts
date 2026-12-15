@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../../core/domain/auto-translate/index.js";
-import type { AutoTranslateConfig } from "../../../../../core/domain/auto-translate/index.js";
+import {
+  AUTO_TRANSLATE_CUSTOM_KEY,
+  type AutoTranslateConfig,
+} from "../../../../../core/domain/auto-translate/index.js";
 
 import { resolveAutoTranslateSummary } from "../autoTranslateSummary.server.js";
 
