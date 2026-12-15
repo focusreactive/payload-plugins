@@ -46,8 +46,8 @@ const DEBUG_ENVS = new Set(["development", "test"]);
  * Collapse a server-side error message to something safe to send to the browser.
  *
  * Provider/runtime errors (e.g. `401 Incorrect API key provided: sk-proj-…`) leak implementation
- * detail — and sometimes secrets — so the client must not see them in production. The full error
- * still lives in the run record and server logs for debugging. Fail-safe: outside
+ * detail — and sometimes secrets — so the client must not see them in production. The provider's
+ * own error stays on `cause`, which only a host's `onFailed` receives. Fail-safe: outside
  * `development`/`test` (including an unset `NODE_ENV`) the raw message never leaves this function.
  * A message carrying a failure reason is answered from this file's own catalogue instead, in every
  * environment, and its tail is never shown.

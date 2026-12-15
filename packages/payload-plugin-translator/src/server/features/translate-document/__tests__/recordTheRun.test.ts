@@ -2,6 +2,7 @@ import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, Payload } from "payload";
 
+import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import { markFailureReason } from "../../../../core/errors/failureReason.js";
 import { TranslationFailed } from "../../../../core/translation-pipeline/stages/translation/TranslationFailed.js";
 import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
@@ -227,6 +228,10 @@ describe("the plugin's own record of a run", () => {
           collection: "posts",
           id: "doc-1",
           targetLng: "de",
+          errors: [
+            { name: "TransportError", code: "transport", message: expect.any(String) },
+            { name: "Error" },
+          ],
           msg: expect.any(String),
         });
       });
@@ -237,6 +242,44 @@ describe("the plugin's own record of a run", () => {
         expect(logged).toHaveBeenCalledWith(
           expect.objectContaining({ reason: null, status: 429, requestId: "req_abc" })
         );
+      });
+
+      it("names every failure of ours down the chain, and only the class of a foreign one", async () => {
+        await failWith(new TranslationFailed("transport", rateLimited()));
+
+        const [line] = logged.mock.calls[0];
+        expect(line.errors).toEqual([
+          { name: "TranslationFailed", code: "transport", message: expect.any(String) },
+          { name: "TransportError", code: "transport", message: expect.any(String) },
+          { name: "Error" },
+        ]);
+        expect(JSON.stringify(line)).not.toContain("sk-proj");
+      });
+
+      it("keeps the message of a configuration failure, which names what the host got wrong", async () => {
+        await failWith(new TranslatorConfigError('Collection "posts" not found in schemaMap'));
+
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({
+            reason: null,
+            errors: [
+              {
+                name: "TranslatorConfigError",
+                message: 'Collection "posts" not found in schemaMap',
+              },
+            ],
+          })
+        );
+      });
+
+      it("names a foreign failure by its class and never logs its message", async () => {
+        await failWith(
+          new TypeError("Cannot read properties of undefined (reading 'sk-proj-9f3a')")
+        );
+
+        const [line] = logged.mock.calls[0];
+        expect(line.errors).toEqual([{ name: "TypeError" }]);
+        expect(JSON.stringify(line)).not.toContain("sk-proj");
       });
 
       it("names a global by its slug", async () => {

@@ -1,4 +1,4 @@
-import { TranslatorBug, factsOf } from "../../../core/errors/index.js";
+import { TranslatorBug, factsOf, traceOf } from "../../../core/errors/index.js";
 import {
   readFailureReason,
   type UserFacingFailureReason,
@@ -61,6 +61,7 @@ const failureLine = (
     requestId,
     ...(task === null ? {} : documentOfTask(task)),
     targetLng,
+    errors: traceOf(error),
     msg: "translator: translation failed",
   };
 };
