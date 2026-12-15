@@ -43,7 +43,7 @@ export type OpenAIStructuredOutput = "json_schema" | "json_object";
 
 const SCHEMA_NAME = "translation";
 
-type SchemaRejection = "model-does-not-support" | "schema-rejected";
+type SchemaRejection = "model-does-not-support" | "schema-too-large";
 
 /**
  * Did the service reject the request over the schema envelope, and if so, why? The match stays
@@ -62,7 +62,7 @@ function classifySchemaRejection(cause: unknown): SchemaRejection | null {
   }
 
   // Observed 2026-09: "Invalid schema for response_format 'translation': object has too many properties."
-  if (text.includes("invalid schema")) return "schema-rejected";
+  if (text.includes("invalid schema")) return "schema-too-large";
 
   return null;
 }
@@ -93,7 +93,7 @@ const ADVICE: Record<ActionableFailure, (model: string) => string> = {
     ),
   "model-does-not-support": (model) =>
     `The model "${model}" does not support the json_schema response format. Pass structuredOutput: "json_object", or choose a model that supports structured outputs.`,
-  "schema-rejected": () =>
+  "schema-too-large": () =>
     'OpenAI rejected the generated response schema. This usually means the document has more translatable fields than a strict schema allows. Declare capabilities.callBudget on the provider so the plugin divides the document across several calls, or pass structuredOutput: "json_object", which declares no schema to overflow.',
 };
 

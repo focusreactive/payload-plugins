@@ -1,7 +1,8 @@
 import type { LocaleCode } from "../../../types/wire/primitives";
 import type { DocumentRun } from "../../../types/wire/DocumentRunState";
 import type { RunState } from "../../../types/wire/RunState";
-import { toClientErrorMessage } from "../../shared/http/index";
+import { storedReasonOf } from "../../../core/errors/failureReason";
+import { reasonText } from "../../shared/http/index";
 
 import { lastTouched, type ReportedRun } from "./runStatus";
 
@@ -38,7 +39,7 @@ function firstToFail(siblings: readonly ReportedRun[]): ReportedRun | undefined 
 }
 
 const failureOf = (run: ReportedRun): { message: string } => ({
-  message: toClientErrorMessage(run.row.error ?? undefined),
+  message: reasonText(storedReasonOf(run.row.error)),
 });
 
 type RunStateQuestion = {

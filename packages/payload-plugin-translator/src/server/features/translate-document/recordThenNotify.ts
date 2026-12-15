@@ -1,4 +1,8 @@
-import { TranslatorBug } from "../../../core/errors/index";
+import { TranslatorBug, factsOf, traceOf } from "../../../core/errors/index";
+import {
+  readFailureReason,
+  type UserFacingFailureReason,
+} from "../../../core/errors/failureReason";
 import { storedKeyOf } from "../../../core/domain/document-address/index";
 import {
   LifecycleNotifier,
@@ -14,7 +18,6 @@ import {
 } from "../../modules/runs/index";
 import type { RunOutcome } from "../../modules/runs/RunRecord.types";
 import type { TaskRunnerContext } from "../../modules/task-runner/index";
-import { toClientErrorMessage } from "../../shared/http/index";
 import { askOf } from "../../shared/access/authorised";
 
 import { now, writeOrLog } from "./runRecordWrites";
@@ -31,6 +34,35 @@ const taskFromRow = (row: RunRecord): TranslationTask => {
     sourceLng: row.sourceLng,
     targetLng: row.targetLng,
     handle: row.handle,
+  };
+};
+
+const failureReasonOf = (error: unknown): UserFacingFailureReason | null => {
+  const message = messageOf(error);
+  return message === undefined ? null : readFailureReason(message);
+};
+
+const documentOfTask = (task: TranslationTask) => {
+  return task.kind === "global"
+    ? { global: task.global }
+    : { collection: task.collection, id: task.id };
+};
+
+const failureLine = (
+  reason: UserFacingFailureReason | null,
+  error: unknown,
+  targetLng: string,
+  task: TranslationTask | null
+) => {
+  const { status, requestId } = factsOf(error);
+  return {
+    reason,
+    status,
+    requestId,
+    ...(task === null ? {} : documentOfTask(task)),
+    targetLng,
+    errors: traceOf(error),
+    msg: "translator: translation failed",
   };
 };
 
@@ -79,9 +111,12 @@ export const recordThenNotify = (
       case "delivered":
         await settle("delivered", null);
         return await (task === null ? undefined : notifier.completed(task));
-      case "failed":
-        await settle("failed", toClientErrorMessage(messageOf(event.error)));
+      case "failed": {
+        const reason = failureReasonOf(event.error);
+        await settle("failed", reason);
+        payload.logger.error(failureLine(reason, event.error, run.targetLng, task));
         return await (task === null ? undefined : notifier.failed(task, event.error));
+      }
       case "abandoned":
         await settle("abandoned", null);
         return await (task === null ? undefined : notifier.abandoned(task));

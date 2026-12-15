@@ -9,6 +9,9 @@ export const REASONS = [
   "translation-damaged",
   "translation-incomplete",
   "translation-not-configured",
+  "rate-limited",
+  "service-error",
+  "service-timed-out",
 ] as const;
 
 /** A failure cause safe to name to an end user. */
@@ -30,4 +33,8 @@ export function readFailureReason(message: string): UserFacingFailureReason | nu
   const match = MARKER.exec(message);
   const reason = match?.[1];
   return reason !== undefined && isUserFacingFailureReason(reason) ? reason : null;
+}
+
+export function storedReasonOf(stored: string | null): UserFacingFailureReason | null {
+  return stored !== null && isUserFacingFailureReason(stored) ? stored : null;
 }

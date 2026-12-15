@@ -285,7 +285,7 @@ describe("askOpenAI", () => {
       expect(readFailureReason(failure.message)).toBe("model-unavailable");
     });
 
-    it("leaves the schema rejections unmarked — the panel has no copy for them", async () => {
+    it("leaves the schema rejections unmarked, so they read the generic text", async () => {
       const client = throwingClient(() => {
         throw new Error(
           "400 'response_format' of type 'json_schema' is not supported with this model."

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index";
+import { GENERIC_TRANSLATION_ERROR, reasonText } from "../../../shared/http/index";
 import { reportedRuns } from "../runStatus";
 import { documentRunStateOf, documentRunStatusOf } from "../runStateOf";
 
@@ -85,8 +85,18 @@ describe("the document's run", () => {
 
   it("is failed at the locale that failed first by time, not first in the project's order", () => {
     const rows = [
-      runRow({ targetLng: "de", outcome: "failed", settledAt: LATER_SETTLED, error: "late" }),
-      runRow({ targetLng: "fr", outcome: "failed", settledAt: FIRST_SETTLED, error: "early" }),
+      runRow({
+        targetLng: "de",
+        outcome: "failed",
+        settledAt: LATER_SETTLED,
+        error: "service-error",
+      }),
+      runRow({
+        targetLng: "fr",
+        outcome: "failed",
+        settledAt: FIRST_SETTLED,
+        error: "rate-limited",
+      }),
       runRow({ targetLng: "es", outcome: "abandoned", settledAt: LATER_SETTLED }),
     ];
 
@@ -96,7 +106,7 @@ describe("the document's run", () => {
       queuedAt: QUEUED_AT,
       undelivered: ["de", "fr", "es"],
       failedLocale: "fr",
-      message: "early",
+      message: reasonText("rate-limited"),
     });
   });
 

@@ -3,6 +3,7 @@ import { APIError, type PayloadRequest } from "payload";
 import { markFailureReason } from "../../../../core/errors/failureReason";
 
 import { withErrorHandler } from "../withErrorHandler";
+import { reasonText } from "../toClientErrorMessage";
 import { ServerResponse } from "../ServerResponse";
 
 const req = { headers: new Headers() } as unknown as PayloadRequest;
@@ -104,6 +105,6 @@ describe("withErrorHandler", () => {
 
     expect(message).not.toContain("gpt-5.4-mini");
     expect(message).not.toContain("[translator:");
-    expect(message).toContain("`model`");
+    expect(message).toBe(reasonText("model-unavailable"));
   });
 });

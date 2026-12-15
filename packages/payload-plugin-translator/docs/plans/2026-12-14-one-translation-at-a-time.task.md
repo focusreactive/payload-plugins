@@ -19,7 +19,7 @@ A bulk translation queues one job per document, and nothing limits how many run 
 - R7 (in) The README states that `lifecycle.onQueued` fires once per document and target locale, so it is not a place to start a queue drain from.
 - R8 (out) A sequential default for the plugin's own `autoRun`.
 - R9 (out) An in-plugin rate limiter.
-- R10 (out) Naming a 429 as a rate limit and keeping its details (separate plan `2026-12-14-provider-failures-say-what-happened.md`).
+- R10 (out) Naming a 429 as a rate limit and keeping its details (separate plan `2026-12-15-provider-failure-reason.md`).
 - R11 (in) [inferred] The new option is annotated `@since 2.1.0` in its JSDoc and `Since v2.1.0` in the README - rests on: package CLAUDE.md "Documenting feature versions" for every new public API; latest tag is 2.0.2 and a `feat` gives a minor.
 
 Non-functional scan: performance - relevant, the whole point is to cut provider burst, no in-plugin cost; security/access - N/A (no new endpoint, no Local API call; the policy file is untouched); accessibility - N/A (no UI); i18n - N/A; observability - relevant only as the boot error text, which must name the flag.

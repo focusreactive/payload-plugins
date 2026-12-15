@@ -11,7 +11,7 @@ import {
   type TranslatorPluginConfig,
 } from "@focus-reactive/payload-plugin-translator";
 
-import { fakeAsk, failingAsk } from "./fakeAsk";
+import { fakeAsk, failingAsk, rateLimitedAsk } from "./fakeAsk";
 
 // See apps/dev/docs/multi-db-verification.md.
 
@@ -62,12 +62,16 @@ export function resolveTranslatorRunner(): TaskRunnerProvider {
 }
 
 /**
- * `TRANSLATOR_DRY_RUN=1`, `TRANSLATOR_DRY_RUN=fail`, or no `OPENAI_API_KEY` — each keeps this
+ * `TRANSLATOR_DRY_RUN=1`, `=fail`, `=rate-limit`, or no `OPENAI_API_KEY` — each keeps this
  * sandbox on a local fake and off the paid API.
  */
 export function resolveTranslationProvider(): TranslationProvider {
   if (process.env.TRANSLATOR_DRY_RUN === "fail") {
     return createTranslationProvider({ askModel: failingAsk });
+  }
+
+  if (process.env.TRANSLATOR_DRY_RUN === "rate-limit") {
+    return createTranslationProvider({ askModel: rateLimitedAsk });
   }
 
   if (process.env.TRANSLATOR_DRY_RUN === "1" || !process.env.OPENAI_API_KEY) {

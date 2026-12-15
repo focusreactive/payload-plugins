@@ -99,7 +99,10 @@ describe("what a translation writes into the run record", () => {
     const byLocale = new Map(rows.map((row) => [row.targetLng, row]));
     expect(byLocale.get("de")?.outcome).toBe("delivered");
     expect(byLocale.get("es")?.outcome).toBe("failed");
-    expect(byLocale.get("es")?.error, "a failure says something").toBeTruthy();
+    expect(
+      byLocale.get("es")?.error,
+      "a failure with no named reason stores none, and never the provider's message"
+    ).toBeNull();
   });
 
   it("names the run the same way the enqueue answer did", async () => {
