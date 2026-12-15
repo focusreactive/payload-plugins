@@ -5,13 +5,16 @@
  * Payload-free and read-only: it never mutates the document and never captures write handles.
  */
 
-import type { ChildCursor, FieldWalker } from "../../kernel/field-traversal/index.js";
-import { resolveBlockFields, walkFields } from "../../kernel/field-traversal/index.js";
-import type { FieldLike } from "../../kernel/field-traversal/types.js";
-import { isObject } from "../../kernel/utils/isObject.js";
-import type { IdPath, PathSegment } from "./idPath.js";
-import { elementSegment, makeIdPath } from "./idPath.js";
-import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf.js";
+import {
+  type ChildCursor,
+  type FieldWalker,
+  resolveBlockFields,
+  walkFields,
+} from "../../kernel/field-traversal/index";
+import type { FieldLike } from "../../kernel/field-traversal/types";
+import { isObject } from "../../kernel/utils/isObject";
+import { type IdPath, type PathSegment, elementSegment, makeIdPath } from "./idPath";
+import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf";
 
 interface ProjectionEntry {
   idPath: IdPath;

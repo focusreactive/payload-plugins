@@ -1,17 +1,15 @@
 import type { PayloadRequest } from "payload";
 
-import type { CollectionStatus } from "../../../types/wire/CollectionStatus.js";
-import { ServerResponse } from "../../shared/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { reportedRuns } from "../../modules/runs/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
-import { retryableForCaller } from "../_lib/retryableForCaller.js";
-import type { RetryableQuery } from "../_lib/retryableForCaller.types.js";
-import type { AuthorisedHandle } from "../../shared/access/authorised.js";
-import { visibleIds } from "../../shared/payload/collections.js";
+import type { CollectionStatus } from "../../../types/wire/CollectionStatus";
+import { ServerResponse } from "../../shared/index";
+import { type RunRecordStoreFactory, reportedRuns } from "../../modules/runs/index";
+import { isCollectionAvailable } from "../_lib/collection-utils";
+import { retryableForCaller } from "../_lib/retryableForCaller";
+import type { RetryableQuery } from "../_lib/retryableForCaller.types";
+import type { AuthorisedHandle } from "../../shared/access/authorised";
+import { visibleIds } from "../../shared/payload/collections";
 
-import { GetCollectionStatusInputSchema } from "./model.js";
-import type { GetCollectionStatusConfig } from "./model.js";
+import { GetCollectionStatusInputSchema, type GetCollectionStatusConfig } from "./model";
 
 /** What a collection is doing: runs in flight, plus failures inside the configured window. */
 export class GetCollectionStatusHandler {

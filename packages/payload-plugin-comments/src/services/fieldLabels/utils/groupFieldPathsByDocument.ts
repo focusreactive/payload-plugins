@@ -8,19 +8,21 @@ export function groupFieldPathsByDocument(comments: Comment[]) {
   for (const { collectionSlug, documentId, fieldPath } of comments) {
     if (!collectionSlug || !documentId || !fieldPath) continue;
 
-    if (!fieldPathsMap.has(collectionSlug)) {
-      fieldPathsMap.set(collectionSlug, new Map());
-    }
+    let fieldPathsMapByDocument = fieldPathsMap.get(collectionSlug);
 
-    const fieldPathsMapByDocument = fieldPathsMap.get(collectionSlug)!;
+    if (!fieldPathsMapByDocument) {
+      fieldPathsMapByDocument = new Map();
+      fieldPathsMap.set(collectionSlug, fieldPathsMapByDocument);
+    }
 
     const docId = Number(documentId);
 
-    if (!fieldPathsMapByDocument.has(docId)) {
-      fieldPathsMapByDocument.set(docId, new Set());
-    }
+    let fieldPaths = fieldPathsMapByDocument.get(docId);
 
-    const fieldPaths = fieldPathsMapByDocument.get(docId)!;
+    if (!fieldPaths) {
+      fieldPaths = new Set();
+      fieldPathsMapByDocument.set(docId, fieldPaths);
+    }
 
     fieldPaths.add(fieldPath);
   }

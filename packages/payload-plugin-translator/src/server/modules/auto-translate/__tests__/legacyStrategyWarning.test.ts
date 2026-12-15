@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TaskRunnerFactory } from "../../task-runner/index.js";
-import { configureAutoTranslate } from "../AutoTranslate.wiring.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { saveRuntime } from "./fixtures/saveRuntime.js";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { TaskRunnerFactory } from "../../task-runner/index";
+import { configureAutoTranslate } from "../AutoTranslate.wiring";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { saveRuntime } from "./fixtures/saveRuntime";
 
 const runner = { create: vi.fn() } as unknown as TaskRunnerFactory;
 const schemaMap = new Map() as CollectionSchemaMap;

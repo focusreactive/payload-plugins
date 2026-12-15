@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface.js";
-import type { SelectionEntry, UserId } from "../model/SelectionEntry.types.js";
+import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface";
+import type { SelectionEntry, UserId } from "../model/SelectionEntry.types";
 
 /**
  * Every `forUser` call must share one backing, as two users in one browser tab do.

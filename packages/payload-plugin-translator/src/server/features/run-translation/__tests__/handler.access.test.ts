@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type Payload, type PayloadRequest, type CollectionSlug } from "payload";
 
-import type { TaskRunner } from "../../../modules/task-runner/index.js";
-import type { RunRecord } from "../../../modules/runs/index.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import type { TaskRunner } from "../../../modules/task-runner/index";
+import type { RunRecord } from "../../../modules/runs/index";
+import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { RunTranslationHandler } = await import("../handler.js");
-const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
+const { RunTranslationHandler } = await import("../handler");
+const { refusedTargets } = await import("../../../shared/access/refusedTargets");
 
 const ANNA = { id: "anna", collection: "users" };
 const AVAILABLE = {

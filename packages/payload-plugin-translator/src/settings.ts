@@ -1,5 +1,5 @@
-import { TranslatorConfigError } from "./core/errors/index.js";
-import { normalizePath } from "./server/shared/index.js";
+import { TranslatorConfigError } from "./core/errors/index";
+import { normalizePath } from "./server/shared/index";
 
 /**
  * The plugin options that resolve to a value rather than wire a dependency. They are declared here,

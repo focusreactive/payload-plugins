@@ -1,5 +1,4 @@
-import { canUseGtag } from "./canUseGtag";
-import type { WindowWithGtag } from "./canUseGtag";
+import { canUseGtag, type WindowWithGtag } from "./canUseGtag";
 
 type GtagFn = WindowWithGtag["gtag"];
 

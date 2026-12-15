@@ -319,7 +319,7 @@ See [Limitations](#limitations).
 ## Development
 
 ```bash
-bun run build        # swc + d.ts
+bun run build        # tsup + d.ts
 bun run test         # vitest: DOM path parsing, schema walking, breadcrumbs, editor re-sync
 bun run check-types
 bun run lint

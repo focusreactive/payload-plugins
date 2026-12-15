@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { managedDocumentsOf, managedSetOf } from "../managedDocuments.js";
+import { managedDocumentsOf, managedSetOf } from "../managedDocuments";
 import {
   collectionHeader,
   collectionPosts,
@@ -8,7 +8,7 @@ import {
   globalHeader,
   managedBoth,
   sourceWithBothKinds,
-} from "./managedSource.js";
+} from "./managedSource";
 
 describe("managedDocumentsOf", () => {
   it("yields a collection and a global of the same slug as two entries", () => {

@@ -1,7 +1,6 @@
 "use client";
 
-import { useImperativeHandle } from "react";
-import type { ReactNode, RefObject } from "react";
+import { useImperativeHandle, type ReactNode, type RefObject } from "react";
 import { ChevronDown } from "lucide-react";
 import { cva } from "class-variance-authority";
 import { useCollapseState } from "../hooks/useCollapseState";

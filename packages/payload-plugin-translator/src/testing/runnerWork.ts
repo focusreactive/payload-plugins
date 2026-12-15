@@ -2,8 +2,8 @@ import {
   authorisedByTheSave,
   type AuthorisedHandle,
   type AuthorisedWork,
-} from "../server/shared/access/authorised.js";
-import { DEFAULT_LIST_POLICY } from "../core/domain/row-pairing/index.js";
+} from "../server/shared/access/authorised";
+import { DEFAULT_LIST_POLICY } from "../core/domain/row-pairing/index";
 
 const SLUG = "posts";
 

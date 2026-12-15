@@ -1,5 +1,5 @@
-import type { DocumentAddress } from "../../../../core/domain/document-address/index.js";
-import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
+import type { DocumentAddress } from "../../../../core/domain/document-address/index";
+import { askOf, type AuthorisedWork } from "../../../shared/access/authorised";
 
 type RunGroup = {
   document: DocumentAddress;

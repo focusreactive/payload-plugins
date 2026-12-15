@@ -1,13 +1,13 @@
 import type { PayloadRequest } from "payload";
 
-import type { CollectionRetryResponse } from "../../../types/wire/ActionBodies.js";
-import { ServerResponse } from "../../shared/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable, putBackOnTheQueue, retryableForCaller } from "../_lib/index.js";
+import type { CollectionRetryResponse } from "../../../types/wire/ActionBodies";
+import { ServerResponse } from "../../shared/index";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import { isCollectionAvailable, putBackOnTheQueue, retryableForCaller } from "../_lib/index";
 
-import { CollectionRetryInputSchema, RUNNER_CANNOT_RETRY } from "./model.js";
-import type { CollectionRetryConfig } from "./RetryConfig.types.js";
+import { CollectionRetryInputSchema, RUNNER_CANNOT_RETRY } from "./model";
+import type { CollectionRetryConfig } from "./RetryConfig.types";
 
 export class RetryCollectionHandler {
   private readonly config: CollectionRetryConfig;

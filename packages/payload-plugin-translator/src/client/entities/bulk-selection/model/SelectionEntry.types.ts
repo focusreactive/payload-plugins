@@ -1,4 +1,4 @@
-import type { ViewDocument } from "../../../../types/wire/ViewDocuments.js";
+import type { ViewDocument } from "../../../../types/wire/ViewDocuments";
 
 export type UserId = string;
 

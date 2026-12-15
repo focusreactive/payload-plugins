@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { chain, chainBefore, contribute } from "../contribute.js";
+import { chain, chainBefore, contribute } from "../contribute";
 
 type Entry = { id: string; note?: string };
 

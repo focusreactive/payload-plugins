@@ -12,13 +12,9 @@ import {
 } from "@focus-reactive/payload-plugin-guard";
 import { z } from "zod";
 
-import { isWorkflowError } from "./engine/errors.js";
-import { fireWorkflowAction, requireUser, startWorkflow } from "./server/operations.js";
-import {
-  getWorkflowState,
-  listWorkflowDefinitions,
-  listWorkflowInstances,
-} from "./server/queries.js";
+import { isWorkflowError } from "./engine/errors";
+import { fireWorkflowAction, requireUser, startWorkflow } from "./server/operations";
+import { getWorkflowState, listWorkflowDefinitions, listWorkflowInstances } from "./server/queries";
 
 /** What a tool's answer is when it refused: readable, and `code` is the stable part. */
 export interface ToolError {

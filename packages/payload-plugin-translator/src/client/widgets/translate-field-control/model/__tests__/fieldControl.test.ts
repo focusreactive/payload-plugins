@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldTranslationNotice } from "../../../../../types/wire/field-translation.js";
-import { fieldControlView, localePairOf, outcomeOf } from "../fieldControl.js";
-import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
-import type { ControlOutcome, FieldControlView } from "../FieldControl.types.js";
+import type { FieldTranslationNotice } from "../../../../../types/wire/field-translation";
+import { fieldControlView, localePairOf, outcomeOf } from "../fieldControl";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
+import type { ControlOutcome, FieldControlView } from "../FieldControl.types";
 
 const LOCALES = [
   { code: "en", label: "English" },

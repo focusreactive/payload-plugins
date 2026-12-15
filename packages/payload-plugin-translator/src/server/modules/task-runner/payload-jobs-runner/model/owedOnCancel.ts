@@ -1,6 +1,6 @@
-import type { PayloadJob } from "../store/index.js";
+import type { PayloadJob } from "../store/index";
 
-import { stillOwed } from "./stillOwed.js";
+import { stillOwed } from "./stillOwed";
 
 /**
  * Which of a run's locales stopping it still owes an answer about.

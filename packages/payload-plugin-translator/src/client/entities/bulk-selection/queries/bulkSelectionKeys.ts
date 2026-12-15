@@ -1,5 +1,5 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import type { UserId } from "../model/SelectionEntry.types.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import type { UserId } from "../model/SelectionEntry.types";
 
 const all = ["bulk-selection"] as const;
 

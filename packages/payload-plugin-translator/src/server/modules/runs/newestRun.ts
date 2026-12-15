@@ -1,4 +1,4 @@
-import type { RunRecord } from "./RunRecord.types.js";
+import type { RunRecord } from "./RunRecord.types";
 
 export function newestRun(rows: readonly RunRecord[]): RunRecord[] {
   const newest = rows.reduce<RunRecord | undefined>(

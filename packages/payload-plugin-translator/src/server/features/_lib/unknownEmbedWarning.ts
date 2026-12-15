@@ -1,8 +1,8 @@
 import type { Payload } from "payload";
 
-import type { ReportUnknownEmbed } from "../../../languages/index.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import { chainBefore } from "../../shared/payload/contribute.js";
+import type { ReportUnknownEmbed } from "../../../languages/index";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import { chainBefore } from "../../shared/payload/contribute";
 
 const LEFT_UNTRANSLATED =
   "translator: rich text embeds a block the plugin was not given, so its text is left untranslated — declare it in buildConfig({ blocks }) or pass it in the plugin's `embeds` option";

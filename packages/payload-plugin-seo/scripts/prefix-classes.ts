@@ -27,6 +27,13 @@ type Replacement = {
   text: string;
 };
 
+function propName(name: ts.PropertyName): string | undefined {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
+    return name.text;
+  }
+  return undefined;
+}
+
 export function transformSource(
   code: string,
   fileName: string
@@ -104,11 +111,32 @@ export function transformSource(
     // Calls, identifiers, property access, etc.: never descend.
   };
 
-  const propName = (name: ts.PropertyName): string | undefined => {
-    if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
-      return name.text;
+  const transformVariants = (variants: ts.ObjectLiteralExpression): void => {
+    for (const group of variants.properties) {
+      if (ts.isPropertyAssignment(group) && ts.isObjectLiteralExpression(group.initializer)) {
+        for (const option of group.initializer.properties) {
+          if (ts.isPropertyAssignment(option)) {
+            transformClassSubtree(option.initializer);
+          }
+        }
+      }
     }
-    return undefined;
+  };
+
+  const transformCompoundVariants = (compoundVariants: ts.ArrayLiteralExpression): void => {
+    for (const entry of compoundVariants.elements) {
+      if (!ts.isObjectLiteralExpression(entry)) {
+        continue;
+      }
+      for (const entryProp of entry.properties) {
+        if (
+          ts.isPropertyAssignment(entryProp) &&
+          (propName(entryProp.name) === "class" || propName(entryProp.name) === "className")
+        ) {
+          transformClassSubtree(entryProp.initializer);
+        }
+      }
+    }
   };
 
   const transformCva = (call: ts.CallExpression): void => {
@@ -125,30 +153,10 @@ export function transformSource(
       }
       const key = propName(prop.name);
       if (key === "variants" && ts.isObjectLiteralExpression(prop.initializer)) {
-        for (const group of prop.initializer.properties) {
-          if (ts.isPropertyAssignment(group) && ts.isObjectLiteralExpression(group.initializer)) {
-            for (const option of group.initializer.properties) {
-              if (ts.isPropertyAssignment(option)) {
-                transformClassSubtree(option.initializer);
-              }
-            }
-          }
-        }
+        transformVariants(prop.initializer);
       }
       if (key === "compoundVariants" && ts.isArrayLiteralExpression(prop.initializer)) {
-        for (const entry of prop.initializer.elements) {
-          if (!ts.isObjectLiteralExpression(entry)) {
-            continue;
-          }
-          for (const entryProp of entry.properties) {
-            if (
-              ts.isPropertyAssignment(entryProp) &&
-              (propName(entryProp.name) === "class" || propName(entryProp.name) === "className")
-            ) {
-              transformClassSubtree(entryProp.initializer);
-            }
-          }
-        }
+        transformCompoundVariants(prop.initializer);
       }
     }
   };

@@ -1,1 +1,1 @@
-export { createRetryRoute } from "./route.js";
+export { createRetryRoute } from "./route";

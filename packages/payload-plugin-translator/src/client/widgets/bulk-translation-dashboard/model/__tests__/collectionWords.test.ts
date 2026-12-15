@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { collectionWords } from "../collectionWords.js";
+import { collectionWords } from "../collectionWords";
 
 describe("the words a collection is named by", () => {
   it("uses the collection's own labels in a sentence, never its slug", () => {

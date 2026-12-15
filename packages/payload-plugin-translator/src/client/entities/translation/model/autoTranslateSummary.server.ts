@@ -1,6 +1,6 @@
-import { getAutoTranslateConfig } from "../../../../core/domain/auto-translate/index.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { AutoTranslateFacts } from "../../../../types/wire/TranslateKitConfig.js";
+import { getAutoTranslateConfig } from "../../../../core/domain/auto-translate/index";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { AutoTranslateFacts } from "../../../../types/wire/TranslateKitConfig";
 
 export function resolveAutoTranslateSummary(
   collection: { custom?: Record<string, unknown> },

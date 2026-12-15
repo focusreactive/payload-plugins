@@ -1,7 +1,7 @@
 import type { CollectionSlug, GlobalSlug, Where } from "payload";
 
-import type { PreviousPublishedAsk } from "./PreviousPublished.types.js";
-import { freshReq } from "./RequestScope.shapes.js";
+import type { PreviousPublishedAsk } from "./PreviousPublished.types";
+import { freshReq } from "./RequestScope.shapes";
 
 const PUBLISHED = { "version._status": { equals: "published" } } as const;
 

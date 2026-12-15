@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import type { Theme } from "@/lib/themes";
-import { themeStyle } from "@/lib/themes";
+import { type Theme, themeStyle } from "@/lib/themes";
 
 export interface NavLink {
   label: string;

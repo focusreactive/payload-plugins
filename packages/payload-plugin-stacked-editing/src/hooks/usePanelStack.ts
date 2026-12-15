@@ -11,12 +11,13 @@ import {
   rowPathsOf,
   rowsOf,
   withRowCollapsed,
-} from "../lib/formRows.js";
-import type { OpenRows, RowState } from "../lib/formRows.js";
-import type { ResolveRowChainArgs, RowLevel } from "../lib/resolveRowChain.js";
-import type { ResolveRowChain } from "./useRowChainResolver.js";
-import { refreshDetachedEditors } from "../lib/staleEditors.js";
-import { useLatest } from "./useLatest.js";
+  type OpenRows,
+  type RowState,
+} from "../lib/formRows";
+import type { ResolveRowChainArgs, RowLevel } from "../lib/resolveRowChain";
+import type { ResolveRowChain } from "./useRowChainResolver";
+import { refreshDetachedEditors } from "../lib/staleEditors";
+import { useLatest } from "./useLatest";
 
 export type PanelStack = {
   readonly levels: RowLevel[];

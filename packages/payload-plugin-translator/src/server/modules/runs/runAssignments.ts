@@ -1,7 +1,7 @@
-import type { RunAssignment } from "../task-runner/types.js";
+import type { RunAssignment } from "../task-runner/types";
 
-import { addressOfRun } from "./addressOfRun.js";
-import type { RunRecord } from "./RunRecord.types.js";
+import { addressOfRun } from "./addressOfRun";
+import type { RunRecord } from "./RunRecord.types";
 
 function requesterOf(row: RunRecord): RunAssignment["startedBy"] {
   if (row.requesterId === null || row.requesterCollection === null) return null;

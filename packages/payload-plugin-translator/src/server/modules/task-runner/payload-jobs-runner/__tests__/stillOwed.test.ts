@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import type { PayloadJob } from "../store/types.js";
-import { stillOwed } from "../model/stillOwed.js";
+import type { PayloadJob } from "../store/types";
+import { stillOwed } from "../model/stillOwed";
 
 const LOCALES = ["de", "fr"];
 

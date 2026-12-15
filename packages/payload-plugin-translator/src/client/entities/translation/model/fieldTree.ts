@@ -1,5 +1,5 @@
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
 
 export function addressesOf(node: TreeNode): LeafAddress[] {
   if (node.kind === "leaf") return [node.address];

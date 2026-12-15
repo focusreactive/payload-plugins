@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
-import {
-  checkStateOf,
-  initialSelection,
-  selectedInTreeOrder,
-  toggleNode,
-} from "../fieldSelection.js";
-import { addressesOf, filterTree } from "../fieldTree.js";
-import { lockedAddresses, reachedNodes, withWholeParts } from "../wholeParts.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState";
+import { checkStateOf, initialSelection, selectedInTreeOrder, toggleNode } from "../fieldSelection";
+import { addressesOf, filterTree } from "../fieldTree";
+import { lockedAddresses, reachedNodes, withWholeParts } from "../wholeParts";
 
 const title: TreeNode = { kind: "leaf", label: "Title", address: "title", required: true };
 const summary: TreeNode = { kind: "leaf", label: "Summary", address: "summary", required: false };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
-import { collectionsThatCanHoldText, schemaLeaves } from "../schemaLeaves.js";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index";
+import { collectionsThatCanHoldText, schemaLeaves } from "../schemaLeaves";
 
 const text = (name: string, over: Partial<FieldLike> = {}): FieldLike => ({
   name,

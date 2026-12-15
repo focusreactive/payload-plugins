@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
-import { DocumentIdSchema } from "../../shared/index.js";
-import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
-import type { DocumentStalenessFactory, LocaleStaleness } from "../../modules/provenance/index.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
+import { DocumentIdSchema } from "../../shared/index";
+import type { LeafAddress } from "../../../core/domain/content-projection/idPath";
+import type { DocumentStalenessFactory, LocaleStaleness } from "../../modules/provenance/index";
 
 export const DismissStalenessInputSchema = z.object({
   collection_id: DocumentIdSchema,

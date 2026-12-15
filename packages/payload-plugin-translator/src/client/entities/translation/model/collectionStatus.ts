@@ -1,9 +1,9 @@
 import type {
   CollectionStatus,
   CollectionStatusEntry,
-} from "../../../../types/wire/CollectionStatus.js";
-import type { CollectionRuns } from "./CollectionRuns.types.js";
-import type { DocumentId } from "../../../../types/wire/primitives.js";
+} from "../../../../types/wire/CollectionStatus";
+import type { CollectionRuns } from "./CollectionRuns.types";
+import type { DocumentId } from "../../../../types/wire/primitives";
 
 const isLive = ({ status }: CollectionStatusEntry): boolean => {
   return status === "pending" || status === "running";

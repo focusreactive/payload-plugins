@@ -2,7 +2,7 @@
 
 import { type ComponentProps, useId } from "react";
 
-import Button from "../Button/index.js";
+import Button from "../Button/index";
 
 export type DisabledReason = string | null;
 

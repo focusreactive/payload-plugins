@@ -1,13 +1,12 @@
 import type { CollectionConfig, GlobalConfig, Payload } from "payload";
 import { hasAutosaveEnabled, hasDraftsEnabled, hasLocalizeStatusEnabled } from "payload/shared";
 
-import type { World } from "../../../core/domain/world/index.js";
-import { resolveWorld } from "../../../core/domain/world/index.js";
-import type { PreviousPublishedAsk } from "./PreviousPublished.types.js";
+import { type World, resolveWorld } from "../../../core/domain/world/index";
+import type { PreviousPublishedAsk } from "./PreviousPublished.types";
 
-import { previousPublished } from "./previousPublished.js";
-import type { RegisteredTarget } from "./RegisteredConfig.types.js";
-import { registeredConfigOf } from "./registeredConfigOf.js";
+import { previousPublished } from "./previousPublished";
+import type { RegisteredTarget } from "./RegisteredConfig.types";
+import { registeredConfigOf } from "./registeredConfigOf";
 
 declare const minted: unique symbol;
 

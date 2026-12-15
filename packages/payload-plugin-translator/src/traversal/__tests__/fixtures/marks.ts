@@ -1,4 +1,4 @@
-import type { SlotWrite } from "../../contract.js";
+import type { SlotWrite } from "../../contract";
 
 /** How a leaf is cut into units. */
 export type UnitCut = "per-text-node" | "whole-container";

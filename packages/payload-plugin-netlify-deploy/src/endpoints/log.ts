@@ -1,7 +1,7 @@
 import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import type { DeployLog, NetlifyDeployOptions } from "../types.js";
-import { deployOf, type DeployInput, openSite, type ToolArgs } from "./target.js";
+import type { DeployLog, NetlifyDeployOptions } from "../types";
+import { deployOf, type DeployInput, openSite, type ToolArgs } from "./target";
 
 export const readLog =
   (options: NetlifyDeployOptions) =>

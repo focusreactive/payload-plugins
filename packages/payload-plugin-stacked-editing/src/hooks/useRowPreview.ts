@@ -3,12 +3,10 @@
 import { useConfig, useFormFields } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import { rowCountOf } from "../lib/formRows.js";
-import { rowTypeLabelOf } from "../lib/labels.js";
-import type { Translate } from "../lib/labels.js";
-import { previewConfigOf, resolvePreview } from "../lib/preview.js";
-import type { Preview } from "../lib/preview.js";
-import type { RowLevel } from "../lib/resolveRowChain.js";
+import { rowCountOf } from "../lib/formRows";
+import { rowTypeLabelOf, type Translate } from "../lib/labels";
+import { previewConfigOf, resolvePreview, type Preview } from "../lib/preview";
+import type { RowLevel } from "../lib/resolveRowChain";
 
 const useImageCollections = (): Set<string> => {
   const { config } = useConfig();

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isolateObjectProperty, type PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "../../../../types/TranslatorAccess.types.js";
-import { granting } from "./fixtures/saveRuntime.js";
-import { logger, saveArgs, saveHook, saveRequest } from "./fixtures/saveHook.js";
+import type { TranslatorGate } from "../../../../types/TranslatorAccess.types";
+import { granting } from "./fixtures/saveRuntime";
+import { logger, saveArgs, saveHook, saveRequest } from "./fixtures/saveHook";
 
 const NEW = { id: "1", title: "NEW", _status: "published" };
 const OLD = { id: "1", title: "OLD", _status: "published" };

@@ -1,6 +1,6 @@
 "use client";
 
-import IconButton from "../../../shared/ui/IconButton/index.js";
+import IconButton from "../../../shared/ui/IconButton/index";
 
 import styles from "./styles.module.scss";
 

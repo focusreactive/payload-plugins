@@ -26,14 +26,14 @@ export function isFieldPathExists(fields: Field[], path: string): boolean {
       const { tabs } = field as unknown as TabsFieldLike;
 
       for (const tab of tabs) {
-        if (tab.name) {
-          if (tab.name === head) {
-            if (rest.length === 0) return true;
+        if (!tab.name && isFieldPathExists(tab.fields, path)) return true;
 
-            if (isFieldPathExists(tab.fields, rest.join("."))) return true;
-          }
-        } else {
-          if (isFieldPathExists(tab.fields, path)) return true;
+        if (
+          tab.name &&
+          tab.name === head &&
+          (rest.length === 0 || isFieldPathExists(tab.fields, rest.join(".")))
+        ) {
+          return true;
         }
       }
     }

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface.js";
-import type { EnqueueAssignment } from "../server/modules/task-runner/types.js";
-import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
-import { handlesOf, isTerminal } from "./runReports.js";
-import type { Reported } from "./runReports.types.js";
-import { asHandle } from "./runnerWork.js";
+import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface";
+import type { EnqueueAssignment } from "../server/modules/task-runner/types";
+import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised";
+import { handlesOf, isTerminal } from "./runReports";
+import type { Reported } from "./runReports.types";
+import { asHandle } from "./runnerWork";
 
 type RetrySubject = {
   runner: () => TaskRunner;

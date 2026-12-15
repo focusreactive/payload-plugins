@@ -1,3 +1,3 @@
 "use client";
 
-export { ClickToEditListener } from "./components/ClickToEditListener.js";
+export { ClickToEditListener } from "./components/ClickToEditListener";

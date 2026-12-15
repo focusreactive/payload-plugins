@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { fieldLabelOf } from "../fieldLabel.js";
-import type { LabelledField } from "../FieldLabel.shapes.js";
+import { fieldLabelOf } from "../fieldLabel";
+import type { LabelledField } from "../FieldLabel.shapes";
 
 const GERMAN_EDITOR = { language: "de", fallbackLanguage: "en" };
 

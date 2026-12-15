@@ -1,10 +1,10 @@
-import type { ListPolicy } from "../../domain/row-pairing/index.js";
-import type { IdPath, LeafAddress } from "../../domain/content-projection/idPath.js";
-import type { DocumentAddress } from "../../domain/document-address/index.js";
-import type { TranslatableValue } from "../../domain/translation-providers/index.js";
-import type { FieldLike } from "../../kernel/field-traversal/index.js";
-import type { CollectedContent, RegisteredLanguage } from "../../../traversal/index.js";
-import type { SettledAnswer } from "./Pipeline.js";
+import type { ListPolicy } from "../../domain/row-pairing/index";
+import type { IdPath, LeafAddress } from "../../domain/content-projection/idPath";
+import type { DocumentAddress } from "../../domain/document-address/index";
+import type { TranslatableValue } from "../../domain/translation-providers/index";
+import type { FieldLike } from "../../kernel/field-traversal/index";
+import type { CollectedContent, RegisteredLanguage } from "../../../traversal/index";
+import type { SettledAnswer } from "./Pipeline";
 
 export type PipelineContext = {
   readonly schema: FieldLike[];

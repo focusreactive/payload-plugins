@@ -1,4 +1,4 @@
-import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
+import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler";
 
 export function delayed(handler: RouteHandler, latencyMs: number): RouteHandler {
   if (latencyMs <= 0) return handler;

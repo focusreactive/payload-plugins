@@ -5,29 +5,29 @@ import {
   type CollectionAddress,
   type DocumentAddress,
   type GlobalAddress,
-} from "../../../core/domain/document-address/index.js";
+} from "../../../core/domain/document-address/index";
 
-import { ServerResponse } from "../../shared/index.js";
-import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
-import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
-import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
+import { ServerResponse } from "../../shared/index";
+import { NO_LOCALIZATION } from "../../shared/http/readRefusals";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index";
+import { authorisedToStart } from "../../shared/access/authorisedToStart";
 import {
   assignmentsFromRows,
   documentRunStatusOf,
   newestRun,
   reportedRuns,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+} from "../../modules/runs/index";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
 import {
   readLocales,
   refusalOfUnavailable,
   requireReadableDocument,
   routeAddress,
   type ReadableDocument,
-} from "../_lib/index.js";
+} from "../_lib/index";
 
-import type { RunConfig } from "./model.js";
+import type { RunConfig } from "./model";
 
 const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
 const NO_RETRY = "This run can no longer be retried — start the translation again.";

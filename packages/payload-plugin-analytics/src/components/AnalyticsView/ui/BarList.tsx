@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "../../../utils/style";
 import { formatNumber } from "../numberFormatters";
 import { Metric } from "./Metric";

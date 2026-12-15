@@ -1,5 +1,10 @@
-import { createLocalReq, executeAuthStrategies, handleEndpoints, type Payload } from "payload";
-import type { PayloadRequest } from "payload";
+import {
+  createLocalReq,
+  executeAuthStrategies,
+  handleEndpoints,
+  type Payload,
+  type PayloadRequest,
+} from "payload";
 
 import type { TranslatorGate } from "@focus-reactive/payload-plugin-translator";
 
@@ -44,14 +49,13 @@ export async function renderGuardedProbe(
   payload: Payload,
   guardedTarget: GuardedTarget,
   gate: TranslatorGate,
-  collaborators: unknown = livePanelCollaborators(),
-  extra: Record<string, unknown> = {}
+  collaborators: unknown = livePanelCollaborators()
 ): Promise<unknown> {
   (payload as unknown as { importMap: unknown }).importMap = {
     [`${PROBE_TARGET}#default`]: async () => null,
   };
   return await guardedTarget(
-    { target: { path: PROBE_TARGET }, gate, props: {}, payload, ...extra },
+    { target: { path: PROBE_TARGET }, gate, props: {}, payload },
     collaborators
   );
 }

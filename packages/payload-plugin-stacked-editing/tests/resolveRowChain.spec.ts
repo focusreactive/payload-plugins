@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveRowChain } from "../src/lib/resolveRowChain.js";
-import { blockRowPermissions, namedTabPermissions } from "../src/lib/rowPermissions.js";
-import { blocksMap, documentFields, getBlockType } from "./fixtures.js";
+import { resolveRowChain } from "../src/lib/resolveRowChain";
+import { blockRowPermissions, namedTabPermissions } from "../src/lib/rowPermissions";
+import { blocksMap, documentFields, getBlockType } from "./fixtures";
 
 const resolve = (rowPath: string, extra: Partial<Parameters<typeof resolveRowChain>[0]> = {}) =>
   resolveRowChain({

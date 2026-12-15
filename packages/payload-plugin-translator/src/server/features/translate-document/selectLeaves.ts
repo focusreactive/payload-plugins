@@ -1,14 +1,17 @@
-import type { SelectionEmptyBecause } from "../_lib/index.js";
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
-import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
-import type { LanguageTable } from "../../../traversal/index.js";
-import { narrowSelection } from "../../../core/domain/selection/index.js";
-import type { LeafAnswer, TranslationFilter } from "../../../core/domain/selection/index.js";
-import type { RuleName } from "../../../core/domain/selection/TranslationFilter.js";
-import type { Criteria, CriterionQuestion } from "../../modules/translation-run/index.js";
-import type { Run } from "./run.js";
-import type { ApprovedSource } from "./targetDocument.js";
+import type { SelectionEmptyBecause } from "../_lib/index";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import type { LeafAddress } from "../../../core/domain/content-projection/idPath";
+import { translatableFields } from "../../../core/domain/content-projection/translatableFields";
+import type { LanguageTable } from "../../../traversal/index";
+import {
+  narrowSelection,
+  type LeafAnswer,
+  type TranslationFilter,
+} from "../../../core/domain/selection/index";
+import type { RuleName } from "../../../core/domain/selection/TranslationFilter";
+import type { Criteria, CriterionQuestion } from "../../modules/translation-run/index";
+import type { Run } from "./run";
+import type { ApprovedSource } from "./targetDocument";
 
 type Owed = {
   readonly addresses: readonly LeafAddress[];

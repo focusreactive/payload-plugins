@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import { hasSourceContentChanged } from "../../core/domain/auto-translate/index.js";
-import { isRecordStale } from "../../core/domain/provenance/index.js";
-import type { ProvenanceReceipt } from "../../core/domain/provenance/index.js";
-import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
-import { translationLanguages } from "../../server/features/_lib/index.js";
-import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index.js";
-import { block, paragraph, text, tree } from "../../languages/__tests__/fixtures/lexical.js";
+import { hasSourceContentChanged } from "../../core/domain/auto-translate/index";
+import { isRecordStale, type ProvenanceReceipt } from "../../core/domain/provenance/index";
+import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter";
+import { translationLanguages } from "../../server/features/_lib/index";
+import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index";
+import { block, paragraph, text, tree } from "../../languages/__tests__/fixtures/lexical";
 
 const COLLECTION = "posts" as CollectionSlug;
 

@@ -3,10 +3,10 @@ import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { SeededRun } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model.js";
-import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
+import type { SeededRun } from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
+import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
 import {
   CONTENTS,
   EVERY_ABILITY,
@@ -18,7 +18,7 @@ import {
   show,
   tracked,
   world,
-} from "./panel.fixture.js";
+} from "./panel.fixture";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
 

@@ -1,4 +1,4 @@
-const ZERO_WIDTH_SPACE = /\u200b/g;
+const ZERO_WIDTH_SPACE = /\u200b/gu;
 
 function serializeNode(node: ChildNode, output: string[]): void {
   if (node.nodeType === Node.TEXT_NODE) {

@@ -4,9 +4,9 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { CollectionDocumentsProvider } from "../api/CollectionDocumentsContext.js";
-import { useDocumentTitles } from "../queries/useDocumentTitles.js";
-import { InMemoryCollectionDocumentsRepository } from "./InMemoryCollectionDocumentsRepository.fixture.js";
+import { CollectionDocumentsProvider } from "../api/CollectionDocumentsContext";
+import { useDocumentTitles } from "../queries/useDocumentTitles";
+import { InMemoryCollectionDocumentsRepository } from "./InMemoryCollectionDocumentsRepository.fixture";
 
 const DOCUMENTS = {
   pages: [

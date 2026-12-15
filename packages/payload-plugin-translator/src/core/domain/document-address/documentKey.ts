@@ -1,7 +1,7 @@
-import { TranslatorBug } from "../../errors/index.js";
+import { TranslatorBug } from "../../errors/index";
 
-import type { DocumentAddress } from "./DocumentAddress.types.js";
-import type { StoredDocumentKey } from "./StoredDocumentKey.types.js";
+import type { DocumentAddress } from "./DocumentAddress.types";
+import type { StoredDocumentKey } from "./StoredDocumentKey.types";
 
 const GLOBAL_PREFIX = "global:";
 const GLOBAL_ID = "global";

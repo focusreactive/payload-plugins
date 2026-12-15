@@ -1,11 +1,15 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
-import { GetDocumentStatusHandler } from "../handler.js";
-import type { GetDocumentStatusConfig } from "../model.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { GetDocumentStatusHandler } from "../handler";
+import type { GetDocumentStatusConfig } from "../model";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index";
 
 const everyDocumentIsVisible = () => vi.fn(async ({ id }: { id: string }) => ({ id }));
 
@@ -204,22 +208,59 @@ describe("GetDocumentStatusHandler", () => {
       });
     });
 
-    it("hands the stored failure text on as it was stored, with no second cleaning", async () => {
-      vi.stubEnv("NODE_ENV", "production");
+    const failedRowWith = (error: string | null) => {
+      return runRow({ outcome: "failed", settledAt: "2026-10-27T10:05:00.000Z", error });
+    };
+
+    it.each(["production", "development"])(
+      "tells a stored reason in its own text in %s",
+      async (env) => {
+        vi.stubEnv("NODE_ENV", env);
+        runs.findByDocument.mockResolvedValue([failedRowWith("rate-limited")]);
+
+        const { body } = await answered(aboutDoc123());
+
+        expect(body.data[0].status).toBe("failed");
+        expect(body.data[0].error).toEqual({
+          message:
+            "The translation service is receiving too many requests right now. Wait a few minutes and try again.",
+        });
+      }
+    );
+
+    it("gives a failed row that kept no reason the generic text, and does not drop its error", async () => {
+      runs.findByDocument.mockResolvedValue([failedRowWith(null)]);
+
+      const { body } = await answered(aboutDoc123());
+
+      expect(body.data[0].error).toEqual({ message: GENERIC_TRANSLATION_ERROR });
+    });
+
+    it.each([
+      ["an old sentence", "The model refused with sk-proj-9f3a"],
+      ["the old marker form", "[translator:service-no-answer] upstream detail"],
+      ["an empty string", ""],
+      ["a reason in another case", "Rate-Limited"],
+    ])("gives %s the generic text, in every environment", async (_name, stored) => {
+      runs.findByDocument.mockResolvedValue([failedRowWith(stored)]);
+
+      for (const env of ["production", "development", "test"]) {
+        vi.stubEnv("NODE_ENV", env);
+
+        const { body } = await answered(aboutDoc123());
+
+        expect(body.data[0].error).toEqual({ message: GENERIC_TRANSLATION_ERROR });
+      }
+    });
+
+    it("carries no error for a row that did not fail", async () => {
       runs.findByDocument.mockResolvedValue([
-        runRow({
-          outcome: "failed",
-          settledAt: "2026-10-27T10:05:00.000Z",
-          error: "The configured translation model is not available to this API key.",
-        }),
+        runRow({ outcome: "delivered", settledAt: "2026-10-27T10:05:00.000Z" }),
       ]);
 
       const { body } = await answered(aboutDoc123());
 
-      expect(body.data[0].status).toBe("failed");
-      expect(body.data[0].error).toEqual({
-        message: "The configured translation model is not available to this API key.",
-      });
+      expect(body.data[0]).not.toHaveProperty("error");
     });
 
     it("hides a document the caller may not read", async () => {

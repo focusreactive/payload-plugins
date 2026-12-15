@@ -1,10 +1,10 @@
 import type { CollectionConfig, GlobalConfig } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import { schemaKeyOf } from "../schemaKeyOf.js";
-import { schemaMapOf } from "../schemaMapOf.js";
-import type { ManagedDocument } from "../ManagedDocuments.types.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
+import { schemaKeyOf } from "../schemaKeyOf";
+import { schemaMapOf } from "../schemaMapOf";
+import type { ManagedDocument } from "../ManagedDocuments.types";
 
 type Document = ManagedDocument<CollectionConfig, GlobalConfig>;
 

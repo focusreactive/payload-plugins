@@ -10,6 +10,17 @@ import type {
 import type { FieldLabelSegment } from "../../../types";
 import { findFieldByName, getLabelString } from "./schemaUtils";
 
+function getRowFields(field: ArrayField | BlocksField, rowItem: Record<string, unknown>): Field[] {
+  if (field.type !== "blocks") return field.fields;
+
+  const blockType = rowItem["blockType"] as string | undefined;
+  if (!blockType) return [];
+
+  const blockConfig = field.blocks.find((b) => b.slug === blockType);
+
+  return blockConfig?.fields ?? [];
+}
+
 export function resolveFieldPath(
   segments: string[],
   schemaFields: Field[],
@@ -36,20 +47,7 @@ export function resolveFieldPath(
           position = idx;
           const rowItem = arrayData[idx] as Record<string, unknown>;
           currentData = rowItem;
-
-          if (awaitingRowForField.type === "blocks") {
-            const blockType = rowItem["blockType"] as string | undefined;
-            if (blockType) {
-              const blockConfig = (awaitingRowForField as BlocksField).blocks.find(
-                (b) => b.slug === blockType
-              );
-              currentFields = blockConfig?.fields ?? [];
-            } else {
-              currentFields = [];
-            }
-          } else {
-            currentFields = (awaitingRowForField as ArrayField).fields;
-          }
+          currentFields = getRowFields(awaitingRowForField, rowItem);
         }
       }
 

@@ -2,9 +2,9 @@
 
 import { Fragment } from "react";
 
-import type { Drift, DriftCounts } from "../../model/drift.js";
-import { plural } from "../../../../shared/lib/text/plural.js";
-import { Tag } from "../Tag/index.js";
+import type { Drift, DriftCounts } from "../../model/drift";
+import { plural } from "../../../../shared/lib/text/plural";
+import { Tag } from "../Tag/index";
 
 import styles from "./styles.module.scss";
 
@@ -44,11 +44,7 @@ export function DriftSummary({ counts }: { counts: DriftCounts }) {
     <span className={styles.summary}>
       {shown.map((drift, index) => (
         <Fragment key={drift}>
-          {index > 0 && (
-            <span className={styles.separator} aria-hidden="true">
-              {" · "}
-            </span>
-          )}
+          {index > 0 && " "}
           <DriftTag drift={drift} fieldCount={counts[drift]} />
         </Fragment>
       ))}

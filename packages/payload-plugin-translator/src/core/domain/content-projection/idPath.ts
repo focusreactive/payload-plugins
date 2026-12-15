@@ -1,5 +1,5 @@
-import { TranslatorBug } from "../../errors/index.js";
-import { isObject } from "../../kernel/utils/isObject.js";
+import { TranslatorBug } from "../../errors/index";
+import { isObject } from "../../kernel/utils/isObject";
 
 /**
  * `IdPath` — the stable, location-based identity of a translatable leaf (slice 6 design,

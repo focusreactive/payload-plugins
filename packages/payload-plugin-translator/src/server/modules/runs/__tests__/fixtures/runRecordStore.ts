@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import type { RunRecordStore } from "../../RunRecordStore.interface.js";
-import type { RunRecord } from "../../RunRecord.types.js";
+import type { RunRecordStore } from "../../RunRecordStore.interface";
+import type { RunRecord } from "../../RunRecord.types";
 
 export type RunRecordStoreDouble = {
   [K in keyof RunRecordStore]: ReturnType<typeof vi.fn>;

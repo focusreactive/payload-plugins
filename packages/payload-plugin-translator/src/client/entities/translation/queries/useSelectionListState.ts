@@ -4,12 +4,12 @@ import { useEffect, useRef } from "react";
 import {
   MOST_IDS_A_PAGE_MAY_ASK_ABOUT,
   type ListTranslationState,
-} from "../../../../types/wire/ListTranslationState.js";
-import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
-import { chunksOf } from "../../../shared/utils/chunksOf.js";
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import { pollWhileRunning } from "./polling.js";
-import { translationKeys } from "./translationKeys.js";
+} from "../../../../types/wire/ListTranslationState";
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives";
+import { chunksOf } from "../../../shared/utils/chunksOf";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import { pollWhileRunning } from "./polling";
+import { translationKeys } from "./translationKeys";
 
 /**
  * `state` and `answeredIds` cover only the chunks that answered; an answered id missing from `state` is unknown to the server.

@@ -1,9 +1,9 @@
 import { type PayloadRequest, commitTransaction, initTransaction, killTransaction } from "payload";
 
-import type { RunResult } from "../../modules/task-runner/types.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { RunResult } from "../../modules/task-runner/types";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
 
-import type { PutBack } from "./putBackOnTheQueue.types.js";
+import type { PutBack } from "./putBackOnTheQueue.types";
 
 const COULD_NOT: RunResult = { success: false, error: "could_not_retry" };
 

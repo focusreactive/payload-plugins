@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { CannotEnterLanguageError, collectTranslationTargets } from "../../../traversal/index.js";
-import type { ContentCrossing } from "../../contentCrossing.js";
-import { PAYLOAD_LEXICAL_ID, payloadLexicalLanguage } from "../PayloadLexical.language.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../payload-fields/index.js";
-import {
-  claimsNothing,
-  paragraph,
-  text,
-  tree,
-  walkTree,
-} from "../../__tests__/fixtures/lexical.js";
-import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText.js";
+import { CannotEnterLanguageError, collectTranslationTargets } from "../../../traversal/index";
+import type { ContentCrossing } from "../../contentCrossing";
+import { PAYLOAD_LEXICAL_ID, payloadLexicalLanguage } from "../PayloadLexical.language";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../payload-fields/index";
+import { claimsNothing, paragraph, text, tree, walkTree } from "../../__tests__/fixtures/lexical";
+import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText";
 
 const refusalFrom = (run: () => unknown): CannotEnterLanguageError => {
   try {

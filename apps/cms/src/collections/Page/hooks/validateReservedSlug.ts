@@ -1,5 +1,4 @@
-import { APIError } from "payload";
-import type { CollectionBeforeChangeHook } from "payload";
+import { APIError, type CollectionBeforeChangeHook } from "payload";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
@@ -11,9 +10,9 @@ const RESERVED_SLUGS: readonly string[] = [BLOG_CONFIG.slug];
 const generateErrorMessage = (slug: string) =>
   `Slug "${slug}" is reserved and cannot be used for pages`;
 
-export const validateReservedSlug: CollectionBeforeChangeHook<Page> = ({ data }) => {
+export const validateReservedSlug: CollectionBeforeChangeHook<Page> = ({ data, req }) => {
   if (!data?.slug) {
-    console.log("No slug provided");
+    req.payload?.logger?.info?.("No slug provided");
     return data;
   }
 

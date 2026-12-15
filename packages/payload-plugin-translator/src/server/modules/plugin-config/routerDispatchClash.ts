@@ -1,4 +1,4 @@
-import type { DispatchClash, OwnedRoute } from "./routerDispatchClash.types.js";
+import type { DispatchClash, OwnedRoute } from "./routerDispatchClash.types";
 
 const GLOBALS = "globals";
 

@@ -1,6 +1,6 @@
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import type { RunRecordStore } from "../../modules/runs/index.js";
+import type { RunRecordStore } from "../../modules/runs/index";
 
 export type RetryableQuery = {
   req: PayloadRequest;

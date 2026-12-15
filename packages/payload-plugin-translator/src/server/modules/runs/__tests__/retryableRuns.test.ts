@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { retryableRuns } from "../retryableRuns.js";
-import { runRow } from "./fixtures/runRecordStore.js";
+import { retryableRuns } from "../retryableRuns";
+import { runRow } from "./fixtures/runRecordStore";
 
 const settled = (over: Parameters<typeof runRow>[0]) => {
   return runRow({ settledAt: "2026-10-27T10:00:00.000Z", ...over });

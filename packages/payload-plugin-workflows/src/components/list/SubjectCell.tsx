@@ -4,7 +4,7 @@ import { Link, useConfig, useListRelationships } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
 import { useEffect } from "react";
 
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 /**
  * The workflows list's document cell: the run's document by its title, linked to its edit view

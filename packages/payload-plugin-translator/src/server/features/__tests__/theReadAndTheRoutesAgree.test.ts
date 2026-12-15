@@ -1,27 +1,27 @@
 import type { PayloadRequest } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { inMemoryRunRecordStore } from "../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import type { RunRecord } from "../../modules/runs/index.js";
+import { inMemoryRunRecordStore } from "../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore";
+import type { RunRecord } from "../../modules/runs/index";
 import {
   at,
   everyoneMayReadAndStart,
   failure,
   supersededBy,
   world,
-} from "../_lib/__tests__/fixtures.retryPlan.js";
-import { aRetryingRunner } from "../_lib/__tests__/fixtures/aRetryingRunner.js";
-import { aRunnerFactory, AVAILABLE } from "../retry-translation/__tests__/fixtures.js";
+} from "../_lib/__tests__/fixtures.retryPlan";
+import { aRetryingRunner } from "../_lib/__tests__/fixtures/aRetryingRunner";
+import { aRunnerFactory, AVAILABLE } from "../retry-translation/__tests__/fixtures";
 
-vi.mock("../../shared/payload/collections.js", () => ({
+vi.mock("../../shared/payload/collections", () => ({
   visibleIds: (...args: unknown[]) => world.visible(...args),
 }));
-vi.mock("../../shared/access/authorisedToStart.js", () => ({
+vi.mock("../../shared/access/authorisedToStart", () => ({
   authorisedToStart: (...args: unknown[]) => world.access(...args),
 }));
 
-const { RetryCollectionHandler } = await import("../retry-translation/collectionHandler.js");
-const { GetCollectionStatusHandler } = await import("../get-collection-status/handler.js");
+const { RetryCollectionHandler } = await import("../retry-translation/collectionHandler");
+const { GetCollectionStatusHandler } = await import("../get-collection-status/handler");
 
 const HOURS = 3_600_000;
 const WINDOW = 3 * 24 * HOURS;

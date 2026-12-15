@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import { TRANSLATE, TRANSLATE_IN_BULK } from "../../../modules/plugin-config/rights.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { createRetryRoute } from "../route.js";
+import { TRANSLATE, TRANSLATE_IN_BULK } from "../../../modules/plugin-config/rights";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { createRetryRoute } from "../route";
 
 const routes = (globals: string[]) => {
   return createRetryRoute(

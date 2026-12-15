@@ -1,5 +1,5 @@
-import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
-import { describeTranslationRepositoryContract } from "./TranslationRepository.contract.js";
+import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture";
+import { describeTranslationRepositoryContract } from "./TranslationRepository.contract";
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 

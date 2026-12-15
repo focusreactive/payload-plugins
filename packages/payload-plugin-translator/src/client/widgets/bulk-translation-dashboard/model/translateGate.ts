@@ -1,6 +1,6 @@
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { TranslateGate } from "./TranslateGate.types.js";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import type { TranslateGate } from "./TranslateGate.types";
 
 type TranslateScope = {
   targets: readonly LocaleCode[];

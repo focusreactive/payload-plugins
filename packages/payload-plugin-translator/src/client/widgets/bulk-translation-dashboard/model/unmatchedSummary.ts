@@ -1,7 +1,7 @@
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { UnmatchedSummary } from "./UnmatchedSummary.types.js";
-import { unmatchedListsOf } from "./unmatchedListsOf.js";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import type { UnmatchedSummary } from "./UnmatchedSummary.types";
+import { unmatchedListsOf } from "./unmatchedListsOf";
 
 const largestOf = (found: readonly (number | null)[]) => Math.max(0, ...found.map((n) => n ?? 0));
 

@@ -1,9 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createLocalReq, docAccessOperationGlobal } from "payload";
-import type { GlobalConfig, Where } from "payload";
+import { createLocalReq, docAccessOperationGlobal, type GlobalConfig, type Where } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 let readRule: boolean | Where = true;
 

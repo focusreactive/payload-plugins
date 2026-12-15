@@ -1,11 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { markFailureReason } from "../../../../core/errors/failureReason.js";
-import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index.js";
-import { reportedRuns } from "../runStatus.js";
-import { runStateOf } from "../runStateOf.js";
+import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index";
+import { reportedRuns } from "../runStatus";
+import { runStateOf } from "../runStateOf";
 
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runRow } from "./fixtures/runRecordStore";
 
 const QUEUED_AT = "2026-10-27T10:00:00.000Z";
 const STARTED_AT = "2026-10-27T10:01:00.000Z";
@@ -68,19 +67,43 @@ describe("the run a locale is waiting on", () => {
 });
 
 describe("a run that failed", () => {
-  it("carries the re-authored text of a named reason, not the detail stored beside it", () => {
-    const stored = markFailureReason("service-no-answer", "upstream timeout at 10.0.0.3:443");
-    const rows = [runRow({ outcome: "failed", settledAt: SETTLED_AT, error: stored })];
-
-    const message = (stateOf(rows, "de") as { message: string }).message;
-    expect(message).toBe("The translation service did not respond. Try again in a moment.");
-    expect(message).not.toContain("10.0.0.3");
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it("says the generic line where the row kept no reason at all", () => {
-    const rows = [runRow({ outcome: "failed", settledAt: SETTLED_AT, error: null })];
+  const failedWith = (error: string | null) => {
+    return [runRow({ outcome: "failed", settledAt: SETTLED_AT, error })];
+  };
+  const messageOf = (error: string | null) => {
+    return (stateOf(failedWith(error), "de") as { message: string }).message;
+  };
 
-    expect(stateOf(rows, "de")).toMatchObject({ message: GENERIC_TRANSLATION_ERROR });
+  it.each(["production", "development"])(
+    "carries the re-authored text of a stored reason in %s",
+    (env) => {
+      vi.stubEnv("NODE_ENV", env);
+
+      expect(messageOf("rate-limited")).toBe(
+        "The translation service is receiving too many requests right now. Wait a few minutes and try again."
+      );
+    }
+  );
+
+  it("says the generic line where the row kept no reason at all", () => {
+    expect(messageOf(null)).toBe(GENERIC_TRANSLATION_ERROR);
+  });
+
+  it.each([
+    ["an old sentence", "The model refused with sk-proj-9f3a"],
+    ["the old marker form", "[translator:service-no-answer] upstream timeout"],
+    ["an empty string", ""],
+    ["a reason in another case", "Rate-Limited"],
+  ])("says the generic line for %s, in every environment", (_name, stored) => {
+    for (const env of ["production", "development", "test"]) {
+      vi.stubEnv("NODE_ENV", env);
+
+      expect(messageOf(stored)).toBe(GENERIC_TRANSLATION_ERROR);
+    }
   });
 });
 

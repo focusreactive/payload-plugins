@@ -1,16 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type {
-  AskModel,
-  ModelRequest,
-} from "../../translation-providers/shared/AskModel.provider.js";
-import { CORPUS } from "./corpus.js";
-import type { CorpusDocument } from "./Corpus.types.js";
-import { echoingModel } from "./echoingModel.js";
-import type { Verdicts } from "./Judgement.types.js";
-import { judgeDocument } from "./judgeDocument.js";
-import { runMeasurement } from "./runMeasurement.js";
-import { readSavedReplies, replaying } from "./savedReplies.js";
-import type { SavedReply } from "./SavedReply.types.js";
+import type { AskModel, ModelRequest } from "../../translation-providers/shared/AskModel.provider";
+import { CORPUS } from "./corpus";
+import type { CorpusDocument } from "./Corpus.types";
+import { echoingModel } from "./echoingModel";
+import type { Verdicts } from "./Judgement.types";
+import { judgeDocument } from "./judgeDocument";
+import { runMeasurement } from "./runMeasurement";
+import { readSavedReplies, replaying } from "./savedReplies";
+import type { SavedReply } from "./SavedReply.types";
 
 type Edit = (encoded: string) => string;
 

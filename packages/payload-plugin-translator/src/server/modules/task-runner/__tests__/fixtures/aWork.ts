@@ -1,7 +1,7 @@
-import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
-import { authorisedByTheSave, type AuthorisedWork } from "../../../../shared/access/authorised.js";
-import type { Requester } from "../../../../shared/payload/RequestScope.shapes.js";
-import type { TaskInput } from "../../types.js";
+import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index";
+import { authorisedByTheSave, type AuthorisedWork } from "../../../../shared/access/authorised";
+import type { Requester } from "../../../../shared/payload/RequestScope.shapes";
+import type { TaskInput } from "../../types";
 
 export const aWork = (
   overrides: Partial<TaskInput> = {},

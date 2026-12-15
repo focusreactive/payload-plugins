@@ -1,4 +1,4 @@
-import type { TranslationLifecycleCallbacks, TranslationTask } from "./types.js";
+import type { TranslationLifecycleCallbacks, TranslationTask } from "./types";
 
 /** Minimal logger surface used for swallowed callback errors (Payload's `payload.logger` satisfies it). */
 type LifecycleLogger = { error: (obj: unknown) => void };
@@ -31,17 +31,7 @@ export class LifecycleNotifier {
 
   async failed(task: TranslationTask, error: unknown): Promise<void> {
     const callback = this.callbacks.onFailed;
-    if (!callback) {
-      this.logger.error({
-        err: error,
-        ...(task.kind === "global"
-          ? { global: task.global }
-          : { collection: task.collection, id: task.id }),
-        targetLng: task.targetLng,
-        msg: "translator: translation failed",
-      });
-      return;
-    }
+    if (!callback) return;
     await this.safe("lifecycle.onFailed", () => callback(task, error));
   }
 

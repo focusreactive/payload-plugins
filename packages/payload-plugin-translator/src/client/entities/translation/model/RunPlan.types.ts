@@ -1,10 +1,10 @@
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { TranslationScope } from "./DocumentEnqueue.types.js";
-import type { CheckState } from "./FieldSelection.types.js";
-import type { LocaleRow } from "./localeRow.js";
-import type { LocalePick, RunDraft } from "./RunDraft.types.js";
-import type { OfferAbilities } from "./RunOffer.types.js";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { TranslationScope } from "./DocumentEnqueue.types";
+import type { CheckState } from "./FieldSelection.types";
+import type { LocaleRow } from "./localeRow";
+import type { LocalePick, RunDraft } from "./RunDraft.types";
+import type { OfferAbilities } from "./RunOffer.types";
 
 export type RunScope = Exclude<TranslationScope, { kind: "anew" }>;
 

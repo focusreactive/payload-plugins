@@ -3,13 +3,13 @@
 import { useRowLabel } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import { useRowChainResolver } from "../hooks/useRowChainResolver.js";
-import { useRowPreview } from "../hooks/useRowPreview.js";
-import { useTranslate } from "../hooks/useTranslate.js";
-import { STYLE_HREF } from "../lib/constants.js";
-import { padRowNumber, rowTypeLabelOf } from "../lib/labels.js";
-import { STACKED_EDITING_CSS } from "../styles/index.js";
-import { CardThumbnail } from "./CardThumbnail.js";
+import { useRowChainResolver } from "../hooks/useRowChainResolver";
+import { useRowPreview } from "../hooks/useRowPreview";
+import { useTranslate } from "../hooks/useTranslate";
+import { STYLE_HREF } from "../lib/constants";
+import { padRowNumber, rowTypeLabelOf } from "../lib/labels";
+import { STACKED_EDITING_CSS } from "../styles/index";
+import { CardThumbnail } from "./CardThumbnail";
 
 const BASE = "stacked-editing-card";
 

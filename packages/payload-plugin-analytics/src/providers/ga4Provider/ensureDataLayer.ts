@@ -7,7 +7,7 @@ declare global {
 
 function gtag() {
   // eslint-disable-next-line prefer-rest-params
-  window.dataLayer!.push(arguments);
+  window.dataLayer?.push(arguments);
 }
 
 export function ensureDataLayer() {

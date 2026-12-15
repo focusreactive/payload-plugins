@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { article, articleSchema } from "./fixtures/documents.js";
-import { collect } from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { article, articleSchema } from "./fixtures/documents";
+import { collect } from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 describe("a schema-outside language", () => {
   it("collects every selected leaf, in document order", () => {

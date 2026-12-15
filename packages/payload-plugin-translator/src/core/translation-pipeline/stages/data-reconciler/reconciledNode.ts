@@ -1,7 +1,7 @@
-import { ROW_LINK_FIELD } from "../../../domain/row-pairing/index.js";
-import type { FieldWalker } from "../../../kernel/field-traversal/index.js";
-import type { ListEntry, ReconcileCursor, RowOrigin } from "./DataReconciler.types.js";
-import type { ReconciledNode } from "./ReconciledNode.types.js";
+import { ROW_LINK_FIELD } from "../../../domain/row-pairing/index";
+import type { FieldWalker } from "../../../kernel/field-traversal/index";
+import type { ListEntry, ReconcileCursor, RowOrigin } from "./DataReconciler.types";
+import type { ReconciledNode } from "./ReconciledNode.types";
 
 type Children = Parameters<FieldWalker<ReconcileCursor, ReconciledNode>["combine"]>[1];
 

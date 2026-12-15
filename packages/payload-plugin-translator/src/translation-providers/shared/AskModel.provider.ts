@@ -4,22 +4,17 @@ import type {
   TranslationOutput,
   TranslationProvider,
   TranslationRequest,
-} from "../../core/domain/translation-providers/index.js";
-import { buildResponseSchema, type JsonSchemaObject } from "./buildResponseSchema.js";
-import { buildSystemPrompt, type SystemPromptBuilder } from "./buildSystemPrompt.js";
+} from "../../core/domain/translation-providers/index";
+import { buildResponseSchema, type JsonSchemaObject } from "./buildResponseSchema";
+import { buildSystemPrompt, type SystemPromptBuilder } from "./buildSystemPrompt";
 import {
   KeySetMismatchError,
   NoContentError,
   ProviderConfigurationError,
   asTranslatorError,
-} from "./errors/index.js";
-import { parseAndValidateReply } from "./parseAndValidateReply.js";
-import {
-  fromSections,
-  inlineMarksInstruction,
-  toSections,
-  type SectionsJson,
-} from "./wire/index.js";
+} from "./errors/index";
+import { parseAndValidateReply } from "./parseAndValidateReply";
+import { fromSections, inlineMarksInstruction, toSections, type SectionsJson } from "./wire/index";
 
 /**
  * One question for a language model. Every field is already built: send it as it is, never rebuild

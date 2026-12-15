@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import { latestPerTargetLocale } from "../runStateOf.js";
-import { reportedRuns } from "../runStatus.js";
+import { latestPerTargetLocale } from "../runStateOf";
+import { reportedRuns } from "../runStatus";
 
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runRow } from "./fixtures/runRecordStore";
 
 const runs = (...rows: ReturnType<typeof runRow>[]) => reportedRuns(rows);
 
@@ -48,7 +48,7 @@ describe("one row per locale, out of every run of a document", () => {
 
 describe("where it lives", () => {
   it("is no longer the status feature's to hand out, now that three readers need it", async () => {
-    const statusFeature = await import("../../../features/get-document-status/model.js");
+    const statusFeature = await import("../../../features/get-document-status/model");
 
     expect(Object.keys(statusFeature)).not.toContain("latestPerTargetLocale");
   });

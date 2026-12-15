@@ -1,5 +1,5 @@
-import { tooManyLine } from "./freezeLine.js";
-import type { SelectAllMode } from "./tickChanges.types.js";
+import { tooManyLine } from "./freezeLine";
+import type { SelectAllMode } from "./tickChanges.types";
 
 type OverLimit = { selectAll: SelectAllMode; totalDocs: number | undefined; limit: number };
 

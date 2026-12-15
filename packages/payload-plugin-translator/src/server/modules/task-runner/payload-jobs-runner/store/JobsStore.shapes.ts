@@ -1,7 +1,7 @@
 import type { Where } from "payload";
 
-import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes.js";
-import type { JOBS_COLLECTION } from "../config.js";
+import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes";
+import type { JOBS_COLLECTION } from "../config";
 
 export type JobsStore = {
   update(args: {

@@ -1,7 +1,6 @@
 import { Stats } from "./ui";
 import { SectionContainer } from "@/components/shared";
-import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { type WithEditedRows, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { StatsBlock } from "@/payload-types";
 
 export const StatsBlockComponent: React.FC<WithEditedRows<StatsBlock>> = ({

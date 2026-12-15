@@ -1,5 +1,4 @@
-import type { SourceHash } from "../../../content-projection/computeFieldFingerprints.js";
-import { HASH_LENGTH } from "../../../content-projection/computeFieldFingerprints.js";
+import { type SourceHash, HASH_LENGTH } from "../../../content-projection/computeFieldFingerprints";
 
 const SEED_PATTERN = new RegExp(`^[0-9a-f]{1,${HASH_LENGTH}}$`, "u");
 

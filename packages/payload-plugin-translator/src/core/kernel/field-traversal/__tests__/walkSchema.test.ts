@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldLike } from "../types.js";
-import { ARRAY_ELEMENT, blockElement, inlineBlocks, walkSchema } from "../walkSchema.js";
+import type { FieldLike } from "../types";
+import { ARRAY_ELEMENT, blockElement, inlineBlocks, walkSchema } from "../walkSchema";
 
 const visitsOf = (fields: FieldLike[]): string[] => {
   const seen: string[] = [];

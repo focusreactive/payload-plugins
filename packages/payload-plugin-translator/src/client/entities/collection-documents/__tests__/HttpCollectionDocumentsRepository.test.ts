@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments.js";
-import { createRequest } from "../../../shared/api/createRequest.js";
-import { HttpCollectionDocumentsRepository } from "../api/HttpCollectionDocumentsRepository.js";
+import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments";
+import { createRequest } from "../../../shared/api/createRequest";
+import { HttpCollectionDocumentsRepository } from "../api/HttpCollectionDocumentsRepository";
 import {
   CONTRACT_DOCUMENTS,
   CONTRACT_LIMIT,
   describeCollectionDocumentsContract,
-} from "./CollectionDocumentsRepository.contract.js";
-import { InMemoryCollectionDocumentsRepository } from "./InMemoryCollectionDocumentsRepository.fixture.js";
+} from "./CollectionDocumentsRepository.contract";
+import { InMemoryCollectionDocumentsRepository } from "./InMemoryCollectionDocumentsRepository.fixture";
 
 type Fetch = typeof globalThis.fetch;
 

@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { CommentsFilters } from "../../types/filters";
 
 interface CommentsFilterContextProps {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { lastTouched, reportedRuns, statusOf } from "../runStatus.js";
+import { lastTouched, reportedRuns, statusOf } from "../runStatus";
 
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runRow } from "./fixtures/runRecordStore";
 
 const SOME_MOMENT = "2026-10-27T10:01:00.000Z";
 const A_LATER_MOMENT = "2026-10-27T10:02:00.000Z";

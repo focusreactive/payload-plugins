@@ -16,7 +16,7 @@ export function useScrollToTargetFieldGroup() {
 
       while (scrollContainer && scrollContainer !== document.documentElement) {
         const { overflow, overflowY } = getComputedStyle(scrollContainer);
-        if (/auto|scroll/.test(overflow + overflowY)) break;
+        if (/auto|scroll/u.test(overflow + overflowY)) break;
         scrollContainer = scrollContainer.parentElement;
       }
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { LocaleState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { RunState } from "../../../../types/wire/RunState.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
-import { liveIdsOf } from "../model/collectionStatus.js";
-import type { TranslationRepository } from "../model/TranslationRepository.js";
+import type { LocaleState } from "../../../../types/wire/DocumentTranslationState";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import type { RunState } from "../../../../types/wire/RunState";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
+import { liveIdsOf } from "../model/collectionStatus";
+import type { TranslationRepository } from "../model/TranslationRepository";
 
 export type ContractLocales = { source: LocaleCode; targets: readonly LocaleCode[] };
 

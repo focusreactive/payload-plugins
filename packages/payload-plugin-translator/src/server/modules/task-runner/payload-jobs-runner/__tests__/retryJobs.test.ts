@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { retryJobs } from "../retryJobs.js";
-import { aJob, WORKFLOW, type FakeJob } from "./fixtures/aJob.js";
-import { aJobsCollection } from "./fixtures/aJobsCollection.js";
+import { retryJobs } from "../retryJobs";
+import { aJob, WORKFLOW, type FakeJob } from "./fixtures/aJob";
+import { aJobsCollection } from "./fixtures/aJobsCollection";
 
 const forHandle = (handle: string, over: Partial<FakeJob> = {}): FakeJob => {
   return aJob({ id: `job-${handle}`, input: { handle, locales: ["de"] }, ...over });

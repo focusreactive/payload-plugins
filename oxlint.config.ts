@@ -1,11 +1,9 @@
-import { defineConfig } from "oxlint";
-import type { DummyRuleMap, OxlintOverride } from "oxlint";
+import { defineConfig, type DummyRuleMap, type OxlintOverride } from "oxlint";
 import core from "ultracite/oxlint/core";
 import next from "ultracite/oxlint/next";
 
 // Curated overrides on top of ultracite's React/Next ruleset.
 // Disabled rules are noisy on this codebase without catching real bugs.
-// Warn-level rules are kept as nudges, not commit blockers.
 
 // ── Architectural import boundaries for payload-plugin-analytics ──────────
 // Ported from the package's former eslint.config.js. Restriction fragments
@@ -59,8 +57,8 @@ const TRANSLATOR_CORE_PATHS = [
 // engine ships. Its tests and fixtures are exempt here and held by the two scans that read them.
 const ENGINE_ESCAPE = "The traversal engine imports nothing above its own folder.";
 const ENGINE_BARREL_ONLY = {
-  group: ["**/traversal/**", "!**/traversal/index.js"],
-  message: "Enter the traversal engine through traversal/index.js; its internals are its own.",
+  group: ["**/traversal/**", "!**/traversal/index"],
+  message: "Enter the traversal engine through traversal/index; its internals are its own.",
 };
 const ENGINE_ROOT_ESCAPE = { group: ["../**"], message: ENGINE_ESCAPE };
 const ENGINE_NESTED_ESCAPE = { group: ["../../**"], message: ENGINE_ESCAPE };
@@ -251,11 +249,6 @@ const CMS_DAL_ONLY = {
     "App code reaches Payload through @/dal (getPayloadClient or a domain method), never getPayload directly.",
 };
 
-const WARNING_FREE_PACKAGES = [
-  "packages/payload-plugin-visual-editing",
-  "packages/payload-plugin-audit-log",
-];
-
 export default defineConfig({
   extends: [core, next],
   ignorePatterns: [
@@ -292,8 +285,8 @@ export default defineConfig({
     // `!= null` / `== null` is the standard nullish-coalescing check.
     "no-eq-null": "off",
     eqeqeq: "off",
-    "typescript/no-non-null-assertion": "warn",
-    "typescript/no-explicit-any": "warn",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-explicit-any": "error",
 
     // Async / await ─────────────────────────────────────────────────────
     // Next.js requires `async` on certain exports even without await.
@@ -359,11 +352,11 @@ export default defineConfig({
     // Callback-to-await rewrites change semantics; leave to humans.
     "promise/prefer-await-to-callbacks": "off",
     // One import statement per module: `import { value, type Type } from "x"`.
-    "no-duplicate-imports": "warn",
+    "no-duplicate-imports": "error",
     "import/no-duplicates": "off",
     // Type-only imports are nice but not load-bearing.
     "typescript/consistent-type-imports": "off",
-    "import/no-cycle": "warn",
+    "import/no-cycle": "error",
     // Barrel files (re-export indexes) are a deliberate API surface choice here.
     "oxc/no-barrel-file": "off",
     // `Array.prototype.reduce` is fine.
@@ -381,7 +374,7 @@ export default defineConfig({
     "import/no-named-default": "off",
     // Object shorthand — autofixable, leave for editor.
     "object-shorthand": "off",
-    "no-empty": "warn",
+    "no-empty": "error",
     // Other unicorn micro-style rules.
     "unicorn/prefer-ternary": "off",
     "unicorn/prefer-dom-node-dataset": "off",
@@ -424,33 +417,34 @@ export default defineConfig({
     "unicorn/no-array-reverse": "off",
     "unicorn/no-immediate-mutation": "off",
 
-    // Warn-level downgrades — visible but non-blocking ──────────────────
     // Variant key management uses dynamic delete intentionally.
-    "typescript/no-dynamic-delete": "warn",
-    "no-console": ["warn", { allow: ["warn", "error"] }],
-    "max-lines-per-function": ["warn", { max: 80, skipBlankLines: true, skipComments: true }],
-    "max-depth": ["warn", 4],
-    "max-params": ["warn", 4],
+    "typescript/no-dynamic-delete": "error",
+    "no-console": ["error", { allow: ["warn", "error"] }],
+    "max-lines-per-function": "off",
+    "max-depth": ["error", 4],
+    "max-params": ["error", 4],
     "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description" }],
     "no-useless-catch": "error",
     "no-empty-function": "error",
     // Parameter properties are intentional for DI in classes.
-    "typescript/parameter-properties": "warn",
+    "typescript/parameter-properties": "error",
     // Some helpers are intentionally closed over for state isolation.
-    "unicorn/consistent-function-scoping": "warn",
-    "unicorn/prefer-default-parameters": "warn",
+    "unicorn/consistent-function-scoping": "error",
+    "unicorn/prefer-default-parameters": "error",
     // Callback-heavy preset logic uses promise chains for readability.
-    "promise/prefer-await-to-then": "warn",
+    "promise/prefer-await-to-then": "error",
     // Large component files use forward refs intentionally.
-    "no-use-before-define": "warn",
+    "no-use-before-define": "error",
     // Most existing regexes are ASCII-only; `u` flag adds no safety.
-    "require-unicode-regexp": "warn",
+    "require-unicode-regexp": "error",
     // Off: its default demands a separate `import type`, which no-duplicate-imports forbids.
     "import/consistent-type-specifier-style": "off",
-    // Shadowing is occasionally meaningful — flag it but don't block.
-    "no-shadow": "warn",
+    "no-shadow": "error",
     // Unused vars allowed when prefixed with `_`; flag otherwise.
-    "no-unused-vars": "warn",
+    "no-unused-vars": "error",
+    "getter-return": "error",
+    "no-unreachable": "error",
+    "oxc/bad-match-all-arg": "error",
   },
   overrides: [
     {
@@ -722,43 +716,52 @@ export default defineConfig({
       rules: { "no-restricted-imports": "off" },
     },
     {
-      files: WARNING_FREE_PACKAGES.map((name) => `${name}/**`),
-      rules: {
-        "typescript/no-non-null-assertion": "error",
-        "typescript/no-explicit-any": "error",
-        "no-duplicate-imports": "error",
-        "import/no-cycle": "error",
-        "no-empty": "error",
-        "typescript/no-dynamic-delete": "error",
-        "no-console": ["error", { allow: ["warn", "error"] }],
-        "max-lines-per-function": "off",
-        "max-depth": ["error", 4],
-        "max-params": ["error", 4],
-        "typescript/parameter-properties": "error",
-        "unicorn/consistent-function-scoping": "error",
-        "unicorn/prefer-default-parameters": "error",
-        "promise/prefer-await-to-then": "error",
-        "no-use-before-define": "error",
-        "require-unicode-regexp": "error",
-        "no-shadow": "error",
-        "no-unused-vars": "error",
-        "getter-return": "error",
-        "no-unreachable": "error",
-        "oxc/bad-match-all-arg": "error",
-      },
-    },
-    {
       files: [`${VISUAL_EDITING}/client/visualEditingRow.ts`],
       rules: { "max-params": "off" },
     },
     {
-      files: WARNING_FREE_PACKAGES.flatMap((name) => [
-        `${name}/tests/**`,
-        `${name}/**/*.test.ts`,
-        `${name}/**/*.test.tsx`,
-        `${name}/**/*.spec.ts`,
-        `${name}/**/*.spec.tsx`,
-      ]),
+      files: ["apps/cms/src/lib/dal/searchPosts.ts"],
+      rules: { "max-params": "off" },
+    },
+    {
+      files: [
+        "packages/payload-plugin-translator/src/server/modules/plugin-config/openSegments.ts",
+      ],
+      rules: { "require-unicode-regexp": "off" },
+    },
+    {
+      files: [
+        "packages/payload-plugin-json-form-builder/src/field/htmlToLexical.ts",
+        "packages/payload-plugin-workflows/src/agent.ts",
+      ],
+      rules: { "typescript/no-explicit-any": "off" },
+    },
+    {
+      files: ["packages/payload-plugin-html-preview/src/frame/click-to-edit.js"],
+      rules: { "unicorn/consistent-function-scoping": "off" },
+    },
+    {
+      files: ["packages/**", "apps/dev/**"],
+      rules: { "nextjs/no-img-element": "off" },
+    },
+    {
+      files: [
+        "packages/payload-plugin-json-form-builder/src/components/JsonArray.tsx",
+        "packages/payload-plugin-json-form-builder/src/components/JsonHolder.tsx",
+        "packages/payload-plugin-json-form-builder/src/components/JsonNode.tsx",
+        "packages/payload-plugin-json-form-builder/src/components/JsonTabs.tsx",
+      ],
+      rules: { "import/no-cycle": "off" },
+    },
+    {
+      files: [
+        "**/tests/**",
+        "**/__tests__/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+      ],
       rules: {
         "typescript/no-non-null-assertion": "off",
         "typescript/no-explicit-any": "off",

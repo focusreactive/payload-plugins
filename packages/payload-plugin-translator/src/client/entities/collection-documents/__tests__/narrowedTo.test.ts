@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { narrowedTo } from "../model/narrowedTo.js";
+import { narrowedTo } from "../model/narrowedTo";
 
 describe("a query narrowed to the documents known to be live", () => {
   it("keeps the list's own where and adds the ids beside it", () => {

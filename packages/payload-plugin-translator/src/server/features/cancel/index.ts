@@ -1,1 +1,1 @@
-export { createCancelRoute } from "./route.js";
+export { createCancelRoute } from "./route";

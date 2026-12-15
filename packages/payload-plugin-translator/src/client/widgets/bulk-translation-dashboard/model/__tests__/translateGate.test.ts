@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ListTranslationState } from "../../../../../types/wire/ListTranslationState.js";
-import { translateGate } from "../translateGate.js";
+import type { ListTranslationState } from "../../../../../types/wire/ListTranslationState";
+import { translateGate } from "../translateGate";
 
 const LIST: ListTranslationState = { collection: "pages", docs: [] };
 

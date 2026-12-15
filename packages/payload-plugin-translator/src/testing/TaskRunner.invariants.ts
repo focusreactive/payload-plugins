@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface.js";
+import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface";
 import type {
   TaskRunnerContext,
   TaskRunnerProvider,
-} from "../server/modules/task-runner/TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment, RunRef } from "../server/modules/task-runner/types.js";
-import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
-import { assertRetryContract } from "./retry.invariants.js";
-import { asHandle, input } from "./runnerWork.js";
+} from "../server/modules/task-runner/TaskRunnerProvider.interface";
+import type { EnqueueAssignment, RunRef } from "../server/modules/task-runner/types";
+import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised";
+import { assertRetryContract } from "./retry.invariants";
+import { asHandle, input } from "./runnerWork";
 import {
   addressOf,
   cancelledAndStillDelivered,
@@ -18,8 +18,8 @@ import {
   runKey,
   settle,
   terminalsPerAssignment,
-} from "./runReports.js";
-import type { ReportState, Reported } from "./runReports.types.js";
+} from "./runReports";
+import type { ReportState, Reported } from "./runReports.types";
 
 export type MakeTaskRunner = (
   report: TaskRunnerContext["report"]
@@ -316,6 +316,16 @@ export function assertTaskRunnerContract(
         stop: stopping,
       })
     );
+    /**
+     * A handle this runner issued and then had cancelled — a made-up one would be rejected by
+     * the store rather than answered `not_found` (see `TaskRunner.interface.ts`).
+     */
+    const spent = async (): Promise<string | undefined> => {
+      const answer = await enqueued([input(documentForThisCheck(1), "de")]);
+      const handle = answer?.[0]?.handle;
+      if (handle) await stopping?.([asHandle(handle)]);
+      return handle;
+    };
 
     describe.runIf(stops)("stopping is answered, not refused", () => {
       it("answers an empty stop", async () => {
@@ -423,17 +433,6 @@ export function assertTaskRunnerContract(
     describe.runIf(stops && runs)(
       "a handle that no longer names anything is an answer, not a failure",
       () => {
-        /**
-         * A handle this runner issued and then had cancelled — a made-up one would be rejected by
-         * the store rather than answered `not_found` (see `TaskRunner.interface.ts`).
-         */
-        const spent = async (): Promise<string | undefined> => {
-          const answer = await enqueued([input(documentForThisCheck(1), "de")]);
-          const handle = answer?.[0]?.handle;
-          if (handle) await stopping?.([asHandle(handle)]);
-          return handle;
-        };
-
         it("answers run on a spent handle with not_found", async (ctx) => {
           const handle = await spent();
           if (!handle) {

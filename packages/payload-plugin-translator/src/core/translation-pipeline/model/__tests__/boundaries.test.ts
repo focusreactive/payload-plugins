@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { TranslatableValue } from "../../../domain/translation-providers/index.js";
-import { cutValue, sentenceParts, wordParts } from "../boundaries.js";
+import type { TranslatableValue } from "../../../domain/translation-providers/index";
+import { cutValue, sentenceParts, wordParts } from "../boundaries";
 
 const textOf = (value: TranslatableValue): string => {
   return value.kind === "text"

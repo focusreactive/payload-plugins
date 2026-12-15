@@ -2,8 +2,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 
 import { cn } from "@/components/utils";
-import { ButtonSize, ButtonVariant } from "./types";
-import type { ButtonProps } from "./types";
+import { ButtonSize, ButtonVariant, type ButtonProps } from "./types";
 
 export { ButtonVariant, ButtonSize } from "./types";
 
@@ -41,7 +40,7 @@ export const buttonVariants = cva(
 );
 
 export function Button({ className, variant, size, asChild, children, ...props }: ButtonProps) {
-  const Component = (asChild ? Slot : "button") as any;
+  const Component: React.ElementType = asChild ? Slot : "button";
 
   return (
     <Component

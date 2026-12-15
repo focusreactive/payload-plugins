@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 import {
   type BarState,
   type DocumentAddress,
@@ -10,12 +10,12 @@ import {
   useCancelTranslations,
   useQueueDocumentTranslation,
   useRunDocumentTranslation,
-} from "../../../entities/translation/index.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
-import type { RunCommand } from "./RunCommands.types.js";
-import { useRefusal } from "./useRefusal.js";
-import type { ReadStamp } from "./useRefusal.types.js";
+} from "../../../entities/translation/index";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
+import { useActionError } from "../../../shared/lib/utils/react/useActionError";
+import type { RunCommand } from "./RunCommands.types";
+import { useRefusal } from "./useRefusal";
+import type { ReadStamp } from "./useRefusal.types";
 
 const ANOTHER_STARTED = "Another translation of this document started first";
 const NO_ANSWER = "No answer from the server — showing what it now reports";

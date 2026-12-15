@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Payload } from "payload";
 
-import { getAllCollectionIds, visibleIds } from "../collections.js";
+import { getAllCollectionIds, visibleIds } from "../collections";
 
 /**
  * `authorisedByTheReadFilter` stamps whatever these two return as work the rules were asked about,

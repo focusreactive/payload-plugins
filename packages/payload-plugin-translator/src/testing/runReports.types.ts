@@ -1,4 +1,4 @@
-import type { RunRef, TaskEvent } from "../server/modules/task-runner/types.js";
+import type { RunRef, TaskEvent } from "../server/modules/task-runner/types";
 
 export type ReportState = TaskEvent["state"];
 

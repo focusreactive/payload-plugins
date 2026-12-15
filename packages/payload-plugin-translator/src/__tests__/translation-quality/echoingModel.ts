@@ -1,5 +1,5 @@
-import type { AskModel } from "../../translation-providers/shared/AskModel.provider.js";
-import type { Sections } from "../../translation-providers/shared/wire/sections.js";
+import type { AskModel } from "../../translation-providers/shared/AskModel.provider";
+import type { Sections } from "../../translation-providers/shared/wire/sections";
 
 type Edit = (value: string, key: string) => string;
 

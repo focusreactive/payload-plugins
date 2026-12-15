@@ -3,8 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { useId } from "react";
 
-import { LOCALES } from "./locales";
-import type { LocaleCode } from "./locales";
+import { LOCALES, type LocaleCode } from "./locales";
 
 // A native <select> keeps the OS picker on touch devices; `appearance: none` only removes the
 // chrome, so the arrow has to be drawn back in as a background image. Its colour is baked into the

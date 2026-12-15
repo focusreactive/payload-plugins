@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { PayloadRequest } from "payload";
 
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
-import { DocumentIdSchema } from "../../shared/index.js";
+import { DocumentIdSchema } from "../../shared/index";
 
 const NAME_THE_DOCUMENTS =
   "Name the documents to cancel in `collection_id`, or raise `select_all` for the whole collection.";

@@ -1,4 +1,4 @@
-import type { IsoDateTime } from "../../../../types/wire/primitives.js";
+import type { IsoDateTime } from "../../../../types/wire/primitives";
 
 const CLOCK = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false });
 

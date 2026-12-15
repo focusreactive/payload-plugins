@@ -1,3 +1,31 @@
+## @focus-reactive/payload-plugin-translator [2.1.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.1.1...@focus-reactive/payload-plugin-translator@2.1.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **translator:** failure texts tell an editor what happened and what to do ([d56afbb](https://github.com/focusreactive/payload-plugins/commit/d56afbb1c25825894969627b3312b8b82309fe54))
+* **translator:** name rate limits, server errors and timeouts of a provider ([0e3e9c1](https://github.com/focusreactive/payload-plugins/commit/0e3e9c124535ed92a391bed820701acfe9af12f3))
+* **translator:** name the failure chain in the failure log line ([c905402](https://github.com/focusreactive/payload-plugins/commit/c9054026cf5de4b6a1972c756fcf1f9c5cee3a1c))
+* **translator:** store the failure reason of a run and log it once ([1bdd6e6](https://github.com/focusreactive/payload-plugins/commit/1bdd6e6ab051af67ff7dee018265bfbe29ac9a29))
+
+## @focus-reactive/payload-plugin-translator [2.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.1.0...@focus-reactive/payload-plugin-translator@2.1.1) (2026-12-15)
+
+# @focus-reactive/payload-plugin-translator [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.3...@focus-reactive/payload-plugin-translator@2.1.0) (2026-12-15)
+
+
+### Features
+
+* **translator:** add oneAtATime option to run one translation per queue ([b7ebd8b](https://github.com/focusreactive/payload-plugins/commit/b7ebd8b0d9165e8cd55f0889bbb7689c208f7169))
+
+## @focus-reactive/payload-plugin-translator [2.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.2...@focus-reactive/payload-plugin-translator@2.0.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **translator:** an Escape in a Payload modal no longer closes the tucked bulk panel ([d4793be](https://github.com/focusreactive/payload-plugins/commit/d4793bee938b77e371e18a112bffa80fa9e9dd17))
+* **translator:** let a tucked bulk panel close from its strip and on Escape ([97d59fa](https://github.com/focusreactive/payload-plugins/commit/97d59fa92904d910dc50f2e989897722b70c9346))
+* **translator:** plainer drift tags, an info icon for help, and a toggle that closes the bulk panel ([3c42643](https://github.com/focusreactive/payload-plugins/commit/3c4264372a72aae773a839ef03b467acb74c4e88))
+
 ## @focus-reactive/payload-plugin-translator [2.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.1...@focus-reactive/payload-plugin-translator@2.0.2) (2026-12-14)
 
 

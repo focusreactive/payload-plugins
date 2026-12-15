@@ -5,12 +5,12 @@ import type {
   EnqueueGlobalRequest,
   EnqueueListRequest,
   EnqueueResponse,
-} from "../../../../types/wire/ActionBodies.js";
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import { translationKeys } from "../queries/translationKeys.js";
-import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
+} from "../../../../types/wire/ActionBodies";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import { translationKeys } from "../queries/translationKeys";
+import { useRefreshTranslation } from "../queries/useRefreshTranslation";
 
 type AnyIds = ReadonlyArray<string | number>;
 

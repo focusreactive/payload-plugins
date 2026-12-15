@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorBug } from "../../../errors/TranslatorBug.js";
-import type { IdPath } from "../../../domain/content-projection/idPath.js";
-import type { TranslatableValue } from "../../../domain/translation-providers/index.js";
-import type { CallPlan } from "../CallPlan.types.js";
-import { planCalls } from "../planCalls.js";
-import { weigh } from "../weigh.js";
+import { TranslatorBug } from "../../../errors/TranslatorBug";
+import type { IdPath } from "../../../domain/content-projection/idPath";
+import type { TranslatableValue } from "../../../domain/translation-providers/index";
+import type { CallPlan } from "../CallPlan.types";
+import { planCalls } from "../planCalls";
+import { weigh } from "../weigh";
 
 const at = (name: string): IdPath => {
   return name as IdPath;

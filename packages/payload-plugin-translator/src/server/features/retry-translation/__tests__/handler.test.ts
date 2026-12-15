@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import {
   runRow,
   type RunRecordStoreDouble,
-} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunResult } from "../../../modules/task-runner/types.js";
-import { aRetryingRunner } from "../../_lib/__tests__/fixtures/aRetryingRunner.js";
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { RunResult } from "../../../modules/task-runner/types";
+import { aRetryingRunner } from "../../_lib/__tests__/fixtures/aRetryingRunner";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { RetryTranslationHandler } = await import("../handler.js");
+const { RetryTranslationHandler } = await import("../handler");
 const { AVAILABLE, aRunnerFactory, documentRequest, failedRun, storeDouble } =
-  await import("./fixtures.js");
+  await import("./fixtures");
 
 const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
 const NO_RETRY = "This run can no longer be retried — start the translation again.";

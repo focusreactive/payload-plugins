@@ -7,14 +7,16 @@
  * {@link RunContribution} states what the chain reads without being able to refuse more.
  */
 
-// @ts-expect-error the seam is not part of the published surface
-import type { TranslationModule } from "../../../../index.js";
-// @ts-expect-error nor is the component contract
-import type { TranslationComponent } from "../../../../index.js";
-// The positive control. Without it a path that stops resolving would satisfy both directives above
-// with "cannot find module", and the two types could be published again unnoticed.
-import type { TranslatorAccess } from "../../../../index.js";
-import type { ChainMember } from "../index.js";
+import type {
+  // @ts-expect-error the seam is not part of the published surface
+  TranslationModule,
+  // @ts-expect-error nor is the component contract
+  TranslationComponent,
+  // The positive control. Without it a path that stops resolving would satisfy both directives above
+  // with "cannot find module", and the two types could be published again unnoticed.
+  TranslatorAccess,
+} from "../../../../index";
+import type { ChainMember } from "../index";
 
 const _contributesOnlyItsOwn: ChainMember = {
   name: "contributes",

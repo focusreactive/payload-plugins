@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../errors/TranslatorConfigError.js";
-import { readCallBudget } from "../readCallBudget.js";
+import { TranslatorConfigError } from "../../../errors/TranslatorConfigError";
+import { readCallBudget } from "../readCallBudget";
 
 describe("readCallBudget", () => {
   it("reads a provider that declares nothing as unlimited", () => {

@@ -1,8 +1,8 @@
 import type { PayloadRequest } from "payload";
 
-import { ServerResponse } from "../../shared/index.js";
-import { Locales } from "../../../core/domain/locales/index.js";
-import type { EnqueueAsk } from "./model.js";
+import { ServerResponse } from "../../shared/index";
+import { Locales } from "../../../core/domain/locales/index";
+import type { EnqueueAsk } from "./model";
 
 type RunLocales =
   | { resolved: true; sourceLng: string; targets: string[] }

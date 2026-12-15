@@ -1,5 +1,4 @@
-import { useRef } from "react";
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 
 export const useLatest = <T>(value: T): RefObject<T> => {
   const ref = useRef(value);

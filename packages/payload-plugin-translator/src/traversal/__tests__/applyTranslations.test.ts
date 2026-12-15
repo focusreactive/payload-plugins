@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyTranslations } from "../collect.js";
-import { article, articleSchema } from "./fixtures/documents.js";
-import { collect } from "./fixtures/harness.js";
-import { sentTextOf } from "./fixtures/sentText.js";
+import { applyTranslations } from "../collect";
+import { article, articleSchema } from "./fixtures/documents";
+import { collect } from "./fixtures/harness";
+import { sentTextOf } from "./fixtures/sentText";
 
 describe("write-back", () => {
   it("reaches the element with the matching id, not the one in that position", () => {

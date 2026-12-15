@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
-import { EnqueueTranslationHandler } from "../handler.js";
-import type { EnqueueConfig } from "../model.js";
-import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
-import type { LocaleStaleness } from "../../../modules/provenance/DocumentStaleness.service.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
-import { asAsked } from "./asAsked.js";
+import { EnqueueTranslationHandler } from "../handler";
+import type { EnqueueConfig } from "../model";
+import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index";
+import type { LocaleStaleness } from "../../../modules/provenance/DocumentStaleness.service";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
+import { asAsked } from "./asAsked";
 
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),

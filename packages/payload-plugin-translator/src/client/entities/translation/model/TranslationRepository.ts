@@ -8,13 +8,13 @@ import type {
   EnqueueListRequest,
   EnqueueResponse,
   FieldToTranslate,
-} from "../../../../types/wire/ActionBodies.js";
-import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "./DocumentAddress.types.js";
+} from "../../../../types/wire/ActionBodies";
+import type { CollectionStatus } from "../../../../types/wire/CollectionStatus";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import type { FieldTranslationResult } from "../../../../types/wire/field-translation";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives";
+import type { DocumentAddress } from "./DocumentAddress.types";
 
 export type EnqueueOneRequest =
   | EnqueueDocumentRequest

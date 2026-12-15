@@ -1,10 +1,12 @@
 import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
-import type { SectionHeadingContent } from "@/components/SectionHeading";
-import { SectionHeading, hasSectionHeading } from "@/components/SectionHeading";
+import {
+  type SectionHeadingContent,
+  SectionHeading,
+  hasSectionHeading,
+} from "@/components/SectionHeading";
 
 import { RichText } from "@/components/shared";
-import type { AccordionItemData } from "@/components/Accordion";
-import { Accordion } from "@/components/Accordion";
+import { type AccordionItemData, Accordion } from "@/components/Accordion";
 
 export interface FaqSectionItem {
   question: string;

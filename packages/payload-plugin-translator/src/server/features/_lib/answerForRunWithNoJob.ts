@@ -1,10 +1,6 @@
-import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/http/ServerResponse.js";
-import {
-  documentRunStatusOf,
-  reportedRuns,
-  type RunRecordStore,
-} from "../../modules/runs/index.js";
+import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/http/ServerResponse";
+import { documentRunStatusOf, reportedRuns, type RunRecordStore } from "../../modules/runs/index";
 
 const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
 const NO_RETRY = "This run can no longer be retried — start the translation again.";

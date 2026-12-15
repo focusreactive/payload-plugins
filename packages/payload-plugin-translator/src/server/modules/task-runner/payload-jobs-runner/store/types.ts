@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import type { TaskInputSchema, WorkflowInputSchema } from "./jobInput.schema.js";
+import type { TaskInputSchema, WorkflowInputSchema } from "./jobInput.schema";
 
 type TaskSlug = string;
 /** Payload keys each task of a run by the id it ran under, which for this plugin is the locale. */

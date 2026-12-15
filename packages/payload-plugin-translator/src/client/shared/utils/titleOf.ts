@@ -1,4 +1,4 @@
-import { ID_AS_TITLE } from "../../../types/wire/ViewDocuments.js";
+import { ID_AS_TITLE } from "../../../types/wire/ViewDocuments";
 
 export function titleOf(doc: Record<string, unknown>, field: string | undefined): string | null {
   const value = field && field !== ID_AS_TITLE ? doc[field] : undefined;

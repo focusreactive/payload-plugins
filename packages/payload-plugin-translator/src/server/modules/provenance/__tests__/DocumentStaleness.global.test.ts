@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Field } from "payload";
 
-import type { DocumentAddress } from "../../../../core/domain/document-address/index.js";
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
+import { type DocumentAddress, storedKeyOf } from "../../../../core/domain/document-address/index";
+import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
 
-import { DocumentStaleness } from "../DocumentStaleness.service.js";
-import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
-import { fingerprintsOf } from "./fixtures/fingerprinter.js";
+import { DocumentStaleness } from "../DocumentStaleness.service";
+import { ProvenanceRecorder } from "../ProvenanceRecorder.service";
+import { fingerprintsOf } from "./fixtures/fingerprinter";
 
 const GLOBAL: DocumentAddress = { kind: "global", global: "pages" };
 const COLLECTION: DocumentAddress = { kind: "collection", collection: "pages", id: "1" };

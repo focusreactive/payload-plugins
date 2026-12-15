@@ -1,10 +1,8 @@
 "use client";
 
-import type { RowLabelProps } from "@payloadcms/ui";
-import { useRowLabel, useTranslation } from "@payloadcms/ui";
+import { type RowLabelProps, useRowLabel, useTranslation } from "@payloadcms/ui";
 
-import { SOCIAL_PLATFORM_LABELS } from "@/components/SocialIcon/platforms";
-import type { SocialPlatform } from "@/components/SocialIcon/platforms";
+import { SOCIAL_PLATFORM_LABELS, type SocialPlatform } from "@/components/SocialIcon/platforms";
 import type { Header } from "@/payload-types";
 
 import { readPath } from "../readPath";

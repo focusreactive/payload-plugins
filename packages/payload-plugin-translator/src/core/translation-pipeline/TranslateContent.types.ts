@@ -1,10 +1,10 @@
-import type { LeafAddress } from "../domain/content-projection/idPath.js";
-import type { ListPolicy } from "../domain/row-pairing/index.js";
-import type { DocumentAddress } from "../domain/document-address/index.js";
-import type { LanguageCode, TranslationProvider } from "../domain/translation-providers/index.js";
-import type { FieldLike } from "../kernel/field-traversal/index.js";
-import type { RegisteredLanguage } from "../../traversal/index.js";
-import type { CallPolicy } from "./model/index.js";
+import type { LeafAddress } from "../domain/content-projection/idPath";
+import type { ListPolicy } from "../domain/row-pairing/index";
+import type { DocumentAddress } from "../domain/document-address/index";
+import type { LanguageCode, TranslationProvider } from "../domain/translation-providers/index";
+import type { FieldLike } from "../kernel/field-traversal/index";
+import type { RegisteredLanguage } from "../../traversal/index";
+import type { CallPolicy } from "./model/index";
 
 export type TranslateContentArgs = {
   schema: FieldLike[];

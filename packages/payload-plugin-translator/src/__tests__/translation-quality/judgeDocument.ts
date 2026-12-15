@@ -1,17 +1,17 @@
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
-import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import type { LeafOutcome } from "../../core/translation-pipeline/types/index.js";
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
+import { translateContent } from "../../core/translation-pipeline/translateContent";
+import type { LeafOutcome } from "../../core/translation-pipeline/types/index";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
 import {
   type AskModel,
   createTranslationProvider,
-} from "../../translation-providers/shared/AskModel.provider.js";
-import { everySelectableAddress } from "../translation-path/fixtures/selection.js";
-import { CORPUS_SCHEMA, PLAIN_FIELD } from "./corpus.js";
-import type { CorpusDocument } from "./Corpus.types.js";
-import type { Answer, Judgement, Verdicts } from "./Judgement.types.js";
-import { keepsMarkTokens, marksReordered } from "./marks.js";
-import { messageChain } from "./messageChain.js";
+} from "../../translation-providers/shared/AskModel.provider";
+import { everySelectableAddress } from "../translation-path/fixtures/selection";
+import { CORPUS_SCHEMA, PLAIN_FIELD } from "./corpus";
+import type { CorpusDocument } from "./Corpus.types";
+import type { Answer, Judgement, Verdicts } from "./Judgement.types";
+import { keepsMarkTokens, marksReordered } from "./marks";
+import { messageChain } from "./messageChain";
 
 type Exchange = { sent?: string; reply?: string };
 

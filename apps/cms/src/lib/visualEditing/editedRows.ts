@@ -1,6 +1,7 @@
-import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
-
-import { visualEditingRow } from "@focus-reactive/payload-plugin-visual-editing/client";
+import {
+  type PageDocument,
+  visualEditingRow,
+} from "@focus-reactive/payload-plugin-visual-editing/client";
 
 export type EditedRows = { document: PageDocument; path: string; key?: string };
 

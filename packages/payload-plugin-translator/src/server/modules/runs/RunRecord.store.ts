@@ -1,9 +1,9 @@
 import type { CollectionSlug, Payload, Where } from "payload";
 
-import type { ID, RunHandle } from "../task-runner/types.js";
-import { chunksOf } from "../../shared/utils/chunksOf.js";
+import type { ID, RunHandle } from "../task-runner/types";
+import { chunksOf } from "../../shared/utils/chunksOf";
 
-import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes";
 
 import type {
   RunDocument,
@@ -12,13 +12,13 @@ import type {
   RunRecordKey,
   RunSettlement,
   RunStart,
-} from "./RunRecord.types.js";
-import type { RunRecordStore } from "./RunRecordStore.interface.js";
-import { clearedByRequeue, clearedByRestart } from "./progressColumns.js";
-import { RETRYABLE_OUTCOMES } from "./retryableOutcomes.js";
-import type { RunRows } from "./RunRecordReads.types.js";
-import type { RunRecordDoc } from "./toRecord.types.js";
-import { toRecord } from "./toRecord.js";
+} from "./RunRecord.types";
+import type { RunRecordStore } from "./RunRecordStore.interface";
+import { clearedByRequeue, clearedByRestart } from "./progressColumns";
+import { RETRYABLE_OUTCOMES } from "./retryableOutcomes";
+import type { RunRows } from "./RunRecordReads.types";
+import type { RunRecordDoc } from "./toRecord.types";
+import { toRecord } from "./toRecord";
 
 /**
  * Nothing prunes this table, so every read states its own ceiling.

@@ -89,7 +89,7 @@ export const Posts: CollectionConfig<"posts"> = {
               type: "textarea",
             },
             {
-              defaultValue: async () => getDefaultMediaId(),
+              defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
               label: {
                 en: "Cover image",
                 es: "Imagen de portada",

@@ -1,1 +1,1 @@
-export { createGetDocumentStatusRoute } from "./route.js";
+export { createGetDocumentStatusRoute } from "./route";

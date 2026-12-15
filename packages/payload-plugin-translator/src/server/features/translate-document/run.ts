@@ -1,17 +1,15 @@
 import type { Payload } from "payload";
 
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { RunTarget } from "../../modules/translation-run/index.js";
-import type { TranslateDocumentInput } from "./TranslateDocument.types.js";
-import type { ActingScope } from "../../shared/payload/RequestScope.shapes.js";
-import { openTargetDocument } from "./targetDocument.js";
-import type { TargetDocument } from "./targetDocument.js";
-import { worldOfRegistered } from "../../shared/payload/worldOfCollection.js";
-import { layerOf } from "./targetLayer.js";
-import type { TargetLayer } from "./targetLayer.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { RunTarget } from "../../modules/translation-run/index";
+import type { TranslateDocumentInput } from "./TranslateDocument.types";
+import type { ActingScope } from "../../shared/payload/RequestScope.shapes";
+import { openTargetDocument, type TargetDocument } from "./targetDocument";
+import { worldOfRegistered } from "../../shared/payload/worldOfCollection";
+import { layerOf, type TargetLayer } from "./targetLayer";
 
 export type Run = {
   readonly payload: Payload;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { holdFocus } from "../src/lib/focusField.js";
+import { holdFocus } from "../src/lib/focusField";
 
 describe("holdFocus", () => {
   let target: HTMLInputElement;

@@ -101,7 +101,7 @@ export function VariantsField({
   const dropPending = (ids: string[]) => {
     if (!pendingPercentages) return;
     const next = { ...pendingPercentages };
-    for (const variantId of ids) delete next[variantId];
+    for (const variantId of ids) Reflect.deleteProperty(next, variantId);
     setPendingPercentages(Object.keys(next).length > 0 ? next : null);
   };
 
@@ -224,20 +224,21 @@ export function VariantsField({
               </span>
               <span className="ab-row__value">{originalPercentage}%</span>
             </li>
-            {variants.map((variant, index) => (
-              <VariantRow
-                key={variant.id}
-                variant={variant}
-                series={index + 1}
-                collectionSlug={slug!}
-                max={maxFor(variant.id)}
-                onPercentageChange={
-                  canSplitTraffic ? (value) => setPercentage(variant.id, value) : undefined
-                }
-                onDelete={canDeleteVariants ? () => deleteVariants([variant.id]) : undefined}
-                onSaved={fetchVariants}
-              />
-            ))}
+            {slug &&
+              variants.map((variant, index) => (
+                <VariantRow
+                  key={variant.id}
+                  variant={variant}
+                  series={index + 1}
+                  collectionSlug={slug}
+                  max={maxFor(variant.id)}
+                  onPercentageChange={
+                    canSplitTraffic ? (value) => setPercentage(variant.id, value) : undefined
+                  }
+                  onDelete={canDeleteVariants ? () => deleteVariants([variant.id]) : undefined}
+                  onSaved={fetchVariants}
+                />
+              ))}
           </ul>
           {hasUnsavedSplit && (
             <p className="ab-test__notice" role="status">

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Field } from "payload";
-import { DataReconciler } from "../DataReconciler.js";
+import { DataReconciler } from "../DataReconciler";
 
 const LINK = "translatorKitSource";
 

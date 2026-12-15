@@ -1,10 +1,10 @@
 import type { CollectionSlug } from "payload";
 
-import { chunksOf } from "../../shared/utils/chunksOf.js";
-import type { ID } from "../task-runner/types.js";
+import { chunksOf } from "../../shared/utils/chunksOf";
+import type { ID } from "../task-runner/types";
 
-import type { RunRecordStore } from "./RunRecordStore.interface.js";
-import type { RunRows } from "./RunRecordReads.types.js";
+import type { RunRecordStore } from "./RunRecordStore.interface";
+import type { RunRows } from "./RunRecordReads.types";
 
 const DOCUMENTS_PER_READ = 50;
 

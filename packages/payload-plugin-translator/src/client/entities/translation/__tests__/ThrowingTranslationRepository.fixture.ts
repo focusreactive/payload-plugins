@@ -1,4 +1,4 @@
-import type { TranslationRepository } from "../model/TranslationRepository.js";
+import type { TranslationRepository } from "../model/TranslationRepository";
 
 const notImplemented = (): never => {
   throw new Error("not implemented");

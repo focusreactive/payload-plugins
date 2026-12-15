@@ -42,7 +42,7 @@ export const Footer: CollectionConfig<"footer"> = {
       fields: [
         {
           admin: { width: "50%" },
-          defaultValue: async () => getDefaultMediaId(),
+          defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
           label: { en: "Logo", es: "Logo" },
           name: "logo",
           relationTo: "media",

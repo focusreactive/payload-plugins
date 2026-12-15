@@ -1,14 +1,14 @@
 "use client";
 
-import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState.js";
-import { ChoiceGroup } from "../../../../shared/ui/ChoiceGroup/index.js";
-import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
-import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
-import { pickedIn } from "../../model/fieldSelection.js";
-import { ANSWER_LABEL, consequenceOf } from "../../model/unmatchedBlockWords.js";
-import { BlockExample } from "../BlockExample/index.js";
+import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState";
+import { ChoiceGroup } from "../../../../shared/ui/ChoiceGroup/index";
+import InfoPopover from "../../../../shared/ui/InfoPopover/index";
+import type { ListAnswer } from "../../model/DocumentEnqueue.types";
+import { pickedIn } from "../../model/fieldSelection";
+import { ANSWER_LABEL, consequenceOf } from "../../model/unmatchedBlockWords";
+import { BlockExample } from "../BlockExample/index";
 
-import type { Hints, Picking } from "./FieldTree.types.js";
+import type { Hints, Picking } from "./FieldTree.types";
 import styles from "./styles.module.scss";
 
 const ANSWERS: readonly ListAnswer[] = ["append", "replace"];

@@ -1,4 +1,4 @@
-import { TranslationProviderError } from "./TranslationProviderError.js";
+import { TranslationProviderError } from "./TranslationProviderError";
 
 /**
  * Nothing in the reply could be applied — either its keys did not overlap the input's, or they did

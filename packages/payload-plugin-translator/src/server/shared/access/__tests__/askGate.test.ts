@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "../../../../types/TranslatorAccess.types.js";
-import { askGate } from "../askGate.js";
+import type { TranslatorGate } from "../../../../types/TranslatorAccess.types";
+import { askGate } from "../askGate";
 
 const req = { user: { id: "u1", _strategy: "local-jwt" } } as unknown as PayloadRequest;
 

@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CollectionDocumentsMissingError,
   CollectionDocumentsProvider,
-} from "../api/CollectionDocumentsContext.js";
-import { useMatchingDocuments } from "../queries/useMatchingDocuments.js";
-import { CONTRACT_DOCUMENTS, CONTRACT_LIMIT } from "./CollectionDocumentsRepository.contract.js";
-import { InMemoryCollectionDocumentsRepository } from "./InMemoryCollectionDocumentsRepository.fixture.js";
+} from "../api/CollectionDocumentsContext";
+import { useMatchingDocuments } from "../queries/useMatchingDocuments";
+import { CONTRACT_DOCUMENTS, CONTRACT_LIMIT } from "./CollectionDocumentsRepository.contract";
+import { InMemoryCollectionDocumentsRepository } from "./InMemoryCollectionDocumentsRepository.fixture";
 
 function Total({ enabled = true, search = "" }: { enabled?: boolean; search?: string }) {
   const { data } = useMatchingDocuments("pages", { locale: "en", search }, enabled);

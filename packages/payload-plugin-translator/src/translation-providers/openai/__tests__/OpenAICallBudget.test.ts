@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { assertCallBudgetIsHonest } from "../../../testing/index.js";
-import { readCallBudget } from "../../../core/translation-pipeline/model/index.js";
-import { createTranslationProvider } from "../../shared/index.js";
-import { OPENAI_CALL_BUDGET } from "../OpenAICallBudget.js";
+import { assertCallBudgetIsHonest } from "../../../testing/index";
+import { readCallBudget } from "../../../core/translation-pipeline/model/index";
+import { createTranslationProvider } from "../../shared/index";
+import { OPENAI_CALL_BUDGET } from "../OpenAICallBudget";
 
 describe("OPENAI_CALL_BUDGET", () => {
   it("ships a budget for each structured-output envelope", () => {

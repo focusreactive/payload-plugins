@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { tickChanges } from "../tickChanges.js";
-import type { SelectAllMode, TickBaseline, Ticks } from "../tickChanges.types.js";
+import { tickChanges } from "../tickChanges";
+import type { SelectAllMode, TickBaseline, Ticks } from "../tickChanges.types";
 
 const Q1 = { page: 1 };
 const Q2 = { page: 2 };

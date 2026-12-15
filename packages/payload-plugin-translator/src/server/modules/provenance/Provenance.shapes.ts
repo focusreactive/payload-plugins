@@ -1,6 +1,6 @@
 import type { CollectionAfterDeleteHook } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
 
 /**
  * The slice of a Payload collection provenance's config-time wiring reads and mutates. A real

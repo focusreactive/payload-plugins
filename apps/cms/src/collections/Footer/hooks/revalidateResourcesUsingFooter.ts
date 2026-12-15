@@ -3,7 +3,7 @@ import type { CollectionAfterChangeHook } from "payload";
 
 import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
 import { revalidatePageCache } from "@/lib/utils/revalidatePageCache";
-import { revalidateGlobalTags } from "@/dal/getGlobals";
+import { revalidateGlobalTags } from "@/dal/globalCacheTags";
 import type { Footer } from "@/payload-types";
 
 const relationId = (rel: number | Footer | null | undefined) =>

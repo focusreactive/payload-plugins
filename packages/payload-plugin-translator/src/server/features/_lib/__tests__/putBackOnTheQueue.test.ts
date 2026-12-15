@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { putBackOnTheQueue } from "../putBackOnTheQueue.js";
-import { inMemoryRunRecordStore } from "../../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import { runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStore } from "../../../modules/runs/index.js";
-import type { AuthorisedHandle } from "../../../shared/access/authorised.js";
-import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
-import { aRequestWithATransaction } from "./fixtures/aRequestWithATransaction.js";
-import { aRetryingRunner } from "./fixtures/aRetryingRunner.js";
+import { putBackOnTheQueue } from "../putBackOnTheQueue";
+import { inMemoryRunRecordStore } from "../../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore";
+import { runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { RunRecordStore } from "../../../modules/runs/index";
+import type { AuthorisedHandle } from "../../../shared/access/authorised";
+import type { RequestScope } from "../../../shared/payload/RequestScope.shapes";
+import { aRequestWithATransaction } from "./fixtures/aRequestWithATransaction";
+import { aRetryingRunner } from "./fixtures/aRetryingRunner";
 
 const failedRow = (handle: string, over: Parameters<typeof runRow>[0] = {}) => {
   return runRow({

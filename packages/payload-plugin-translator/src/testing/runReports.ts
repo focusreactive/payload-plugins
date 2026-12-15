@@ -1,8 +1,8 @@
-import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
-import type { EnqueueAssignment, RunRef, TaskEvent } from "../server/modules/task-runner/types.js";
-import { documentKeyText } from "../core/domain/document-address/index.js";
-import type { ReportState, Reported } from "./runReports.types.js";
-import { asHandle } from "./runnerWork.js";
+import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised";
+import type { EnqueueAssignment, RunRef, TaskEvent } from "../server/modules/task-runner/types";
+import { documentKeyText } from "../core/domain/document-address/index";
+import type { ReportState, Reported } from "./runReports.types";
+import { asHandle } from "./runnerWork";
 
 type Addressed = AuthorisedWork | EnqueueAssignment;
 

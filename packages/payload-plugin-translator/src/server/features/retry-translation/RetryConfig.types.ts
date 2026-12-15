@@ -1,6 +1,6 @@
 import type { PayloadRequest } from "payload";
 
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
 export type RetryConfig = {
   managed: ManagedDocuments;

@@ -5,8 +5,8 @@ import {
   RESERVED_MODULE_NAMES,
   FIRST_SEGMENTS_IN_USE,
   FIRST_SEGMENTS_HELD_BACK,
-} from "../builtInNames.js";
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
+} from "../builtInNames";
+import { ENDPOINTS } from "../../../../types/wire/endpoints";
 
 const PINNED = [
   "cancel",

@@ -1,11 +1,11 @@
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
 
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import { BUILT_IN_MODULE_NAMES } from "./builtInNames.js";
-import type { TranslationModule } from "./TranslationModule.interface.js";
-import type { BuiltInInternals, ModuleContext } from "./types.js";
-import type { ChainMember } from "../translation-run/index.js";
+import { BUILT_IN_MODULE_NAMES } from "./builtInNames";
+import type { TranslationModule } from "./TranslationModule.interface";
+import type { BuiltInInternals, ModuleContext } from "./types";
+import type { ChainMember } from "../translation-run/index";
 
 type BuiltIn = {
   setup(ctx: ModuleContext, internals: BuiltInInternals): void;

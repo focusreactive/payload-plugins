@@ -18,6 +18,26 @@ import {
 
 const FIELD_OF_KIND = { title: "seoTitle", description: "metaDescription" } as const;
 
+async function contentOf(
+  context: GenerationContext,
+  input: GenerateTarget & { contentHtml?: string },
+  extractor: ContentExtractor | undefined
+): Promise<string> {
+  if (input.contentHtml !== undefined) return input.contentHtml;
+  if (!(extractor && input.id)) {
+    throw new GuardError(400, "Pass contentHtml: this document cannot be read for content");
+  }
+  const doc = await context.caller.findByID({
+    collection: input.collection,
+    id: input.id,
+    locale: input.locale,
+    depth: 0,
+    draft: true,
+  });
+
+  return extractContentHtml(context.req, extractor, doc, input.locale);
+}
+
 export function registerGenerateTool(
   guard: SeoGuard,
   options: SeoPluginOptions,
@@ -62,24 +82,4 @@ export function registerGenerateTool(
       };
     },
   });
-}
-
-async function contentOf(
-  context: GenerationContext,
-  input: GenerateTarget & { contentHtml?: string },
-  extractor: ContentExtractor | undefined
-): Promise<string> {
-  if (input.contentHtml !== undefined) return input.contentHtml;
-  if (!(extractor && input.id)) {
-    throw new GuardError(400, "Pass contentHtml: this document cannot be read for content");
-  }
-  const doc = await context.caller.findByID({
-    collection: input.collection,
-    id: input.id,
-    locale: input.locale,
-    depth: 0,
-    draft: true,
-  });
-
-  return extractContentHtml(context.req, extractor, doc, input.locale);
 }

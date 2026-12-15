@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { applyTranslations, collectTranslationTargets } from "../collect.js";
-import type { Language, Step } from "../contract.js";
-import { CannotEnterLanguageError } from "../errors/index.js";
+import { applyTranslations, collectTranslationTargets } from "../collect";
+import type { Language, Step } from "../contract";
+import { CannotEnterLanguageError } from "../errors/index";
 
 type Doc = Record<string, unknown>;
 type Held = { text: string };

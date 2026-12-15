@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { GuardedTargetExport } from "../../../../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
-import { resolveSettings } from "../../../../settings.js";
-import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types.js";
-import { translationLanguages } from "../../../features/_lib/index.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { PluginConfigBuilder } from "../PluginConfigBuilder.js";
-import { setUpModules } from "../setUpModule.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
-import type { ModuleContext } from "../types.js";
+import { GuardedTargetExport } from "../../../../client/shared/ui/GuardedTarget/GuardedTarget.export";
+import { resolveSettings } from "../../../../settings";
+import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types";
+import { translationLanguages } from "../../../features/_lib/index";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { PluginConfigBuilder } from "../PluginConfigBuilder";
+import { setUpModules } from "../setUpModule";
+import type { TranslationModule } from "../TranslationModule.interface";
+import type { ModuleContext } from "../types";
 
 const builderOver = (managed: { collections: string[]; globals: string[] }) => {
   return new PluginConfigBuilder({

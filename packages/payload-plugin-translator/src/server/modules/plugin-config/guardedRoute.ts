@@ -1,11 +1,11 @@
 import type { Endpoint } from "payload";
 
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import { holdsGate } from "../../shared/access/holdsGate.js";
-import { ServerResponse } from "../../shared/http/ServerResponse.js";
-import { withErrorHandler } from "../../shared/http/withErrorHandler.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import { holdsGate } from "../../shared/access/holdsGate";
+import { ServerResponse } from "../../shared/http/ServerResponse";
+import { withErrorHandler } from "../../shared/http/withErrorHandler";
 
-import type { ModuleRoute } from "./ModuleRoute.types.js";
+import type { ModuleRoute } from "./ModuleRoute.types";
 
 const NO_RESPONSE = "The route answered nothing.";
 

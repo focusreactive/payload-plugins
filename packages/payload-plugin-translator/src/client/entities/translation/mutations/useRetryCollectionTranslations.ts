@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 
-import type { CollectionRetryResponse } from "../../../../types/wire/ActionBodies.js";
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
+import type { CollectionRetryResponse } from "../../../../types/wire/ActionBodies";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import { useRefreshTranslation } from "../queries/useRefreshTranslation";
 
 export function useRetryCollectionTranslations() {
   const repository = useTranslationRepository();

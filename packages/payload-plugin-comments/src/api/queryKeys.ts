@@ -21,13 +21,19 @@ export const QUERY_KEYS = {
   },
   mentionableUsers: () => ["mentionable-users"] as const,
   capabilities: (userId: number | string | undefined) => ["comments-capabilities", userId] as const,
-  unreadMentionsCount: (
-    mode: Mode,
-    collectionSlug: string | null | undefined,
-    documentId: number | null | undefined,
-    globalSlug: string | null,
-    locale: string | null | undefined
-  ) =>
+  unreadMentionsCount: ({
+    mode,
+    collectionSlug,
+    documentId,
+    globalSlug,
+    locale,
+  }: {
+    mode: Mode;
+    collectionSlug: string | null | undefined;
+    documentId: number | null | undefined;
+    globalSlug: string | null;
+    locale: string | null | undefined;
+  }) =>
     [
       "unread-mentions-count",
       mode,

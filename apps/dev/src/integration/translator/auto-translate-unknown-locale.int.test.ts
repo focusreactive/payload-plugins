@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 // R5 (unknown-locale drop) — in its OWN file because each spec file may boot Payload only once
 // (multiple boots per process collide on Payload's module singletons). "xx" is not a configured

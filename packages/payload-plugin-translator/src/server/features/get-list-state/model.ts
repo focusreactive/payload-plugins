@@ -1,10 +1,9 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
 
-import { MOST_IDS_A_PAGE_MAY_ASK_ABOUT } from "../../../types/wire/ListTranslationState.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { ProvenanceAccess } from "../../modules/plugin-config/index.js";
-import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
+import { MOST_IDS_A_PAGE_MAY_ASK_ABOUT } from "../../../types/wire/ListTranslationState";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { ProvenanceAccess } from "../../modules/plugin-config/index";
+import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText";
 
 export const GetListStateInputSchema = z.object({
   collection_slug: z.string().nonempty(),

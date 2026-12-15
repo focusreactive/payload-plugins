@@ -1,7 +1,7 @@
 // Runtime helpers over the vocabulary, safe in the client bundle (no Payload imports): titles in
 // the reader's language, and which history entries this version knows.
 
-import type { KnownWorkflowEvent, Label, WorkflowEvent } from "./types.js";
+import type { KnownWorkflowEvent, Label, WorkflowEvent } from "./types";
 
 /**
  * A title in `language`: a string as is; a per-language record in that language, else English,

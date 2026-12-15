@@ -5,20 +5,20 @@ import {
   type CollectionAddress,
   type DocumentAddress,
   type GlobalAddress,
-} from "../../../core/domain/document-address/index.js";
+} from "../../../core/domain/document-address/index";
 
-import { ServerResponse } from "../../shared/index.js";
-import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
-import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
-import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
+import { ServerResponse } from "../../shared/index";
+import { NO_LOCALIZATION } from "../../shared/http/readRefusals";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index";
+import { authorisedToStart } from "../../shared/access/authorisedToStart";
 import {
   assignmentsFromRows,
   newestRun,
   type RunRecordStore,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import type { RunResult } from "../../modules/task-runner/types.js";
+} from "../../modules/runs/index";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import type { RunResult } from "../../modules/task-runner/types";
 import {
   answerForRunWithNoJob,
   putBackOnTheQueue,
@@ -26,10 +26,10 @@ import {
   refusalOfUnavailable,
   requireReadableDocument,
   routeAddress,
-} from "../_lib/index.js";
+} from "../_lib/index";
 
-import { RUNNER_CANNOT_RETRY } from "./model.js";
-import type { RetryConfig } from "./RetryConfig.types.js";
+import { RUNNER_CANNOT_RETRY } from "./model";
+import type { RetryConfig } from "./RetryConfig.types";
 
 const COULD_NOT_RETRY = "This run could not be put back on the queue — try again.";
 

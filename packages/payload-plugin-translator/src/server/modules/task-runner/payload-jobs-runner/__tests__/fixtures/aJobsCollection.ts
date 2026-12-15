@@ -1,9 +1,9 @@
 import type { Where } from "payload";
 
-import type { RequestScope } from "../../../../../shared/payload/RequestScope.shapes.js";
-import type { JobsStore } from "../../store/JobsStore.shapes.js";
-import { type FakeJob } from "./aJob.js";
-import { matchesWhere } from "./matchesWhere.js";
+import type { RequestScope } from "../../../../../shared/payload/RequestScope.shapes";
+import type { JobsStore } from "../../store/JobsStore.shapes";
+import { type FakeJob } from "./aJob";
+import { matchesWhere } from "./matchesWhere";
 
 function wasCancelled(job: FakeJob): boolean {
   const { error } = job;

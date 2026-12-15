@@ -1,1 +1,1 @@
-export { createGetListStateRoute } from "./route.js";
+export { createGetListStateRoute } from "./route";

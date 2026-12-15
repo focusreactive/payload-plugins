@@ -1,5 +1,5 @@
-import type { LocaleRow } from "./localeRow.js";
-import type { OfferAbilities } from "./RunOffer.types.js";
+import type { LocaleRow } from "./localeRow";
+import type { OfferAbilities } from "./RunOffer.types";
 
 export function runOfferOf(row: LocaleRow, abilities: OfferAbilities): boolean {
   if (!abilities.translate) return false;

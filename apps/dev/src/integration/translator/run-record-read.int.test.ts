@@ -1,8 +1,7 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload, CRON_BATCH_LIMIT } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, CRON_BATCH_LIMIT, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // `autoRun: false` rather than the suite's default sync runner, which settles every locale inside

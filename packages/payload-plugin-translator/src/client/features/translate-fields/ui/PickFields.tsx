@@ -8,9 +8,9 @@ import {
   allAddresses,
   filterTree,
   rowScopeText,
-} from "../../../entities/translation/index.js";
-import type { PickingFields } from "./TranslateFields.types.js";
-import { useFieldPick } from "./useFieldPick.js";
+} from "../../../entities/translation/index";
+import type { PickingFields } from "./TranslateFields.types";
+import { useFieldPick } from "./useFieldPick";
 
 import styles from "./styles.module.scss";
 

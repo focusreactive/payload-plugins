@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const DRAWER = vi.hoisted(() => ({ context: {} as { isInDrawer?: boolean } }));
 
 vi.mock("@payloadcms/ui", () => ({ useListDrawerContext: () => DRAWER.context }));
-vi.mock("../BulkPanelHost.js", () => ({ BulkPanelHost: () => <p>the bulk panel</p> }));
+vi.mock("../BulkPanelHost", () => ({ BulkPanelHost: () => <p>the bulk panel</p> }));
 
-const BulkTranslationDashboard = (await import("../BulkTranslationDashboard.js")).default;
+const BulkTranslationDashboard = (await import("../BulkTranslationDashboard")).default;
 
 const SHOWN = {
   collection: "pages",

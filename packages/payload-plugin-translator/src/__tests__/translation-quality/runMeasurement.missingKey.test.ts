@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { runMeasurement } from "./runMeasurement.js";
+import { runMeasurement } from "./runMeasurement";
 
 describe("a measurement never starts without OPENAI_API_KEY", () => {
   it.each([

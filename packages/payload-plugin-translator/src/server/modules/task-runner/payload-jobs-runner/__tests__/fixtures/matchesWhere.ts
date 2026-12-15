@@ -1,6 +1,6 @@
 import type { Where } from "payload";
 
-import { getByPath } from "../../../../../shared/utils/getByPath.js";
+import { getByPath } from "../../../../../shared/utils/getByPath";
 
 const FIELDS = new Set(["id", "hasError", "processing", "workflowSlug", "input.handle"]);
 

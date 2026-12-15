@@ -1,1 +1,1 @@
-export { CacheClientProviderFactory } from "./CacheClientProvider.factory.js";
+export { CacheClientProviderFactory } from "./CacheClientProvider.factory";

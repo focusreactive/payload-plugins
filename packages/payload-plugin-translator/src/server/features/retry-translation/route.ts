@@ -1,14 +1,14 @@
-import { TRANSLATE, TRANSLATE_IN_BULK } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE, TRANSLATE_IN_BULK } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { routesFor } from "../_lib/routesFor.js";
-import { RetryCollectionHandler } from "./collectionHandler.js";
-import { RetryTranslationHandler } from "./handler.js";
-import type { CollectionRetryConfig } from "./RetryConfig.types.js";
+import { routesFor } from "../_lib/routesFor";
+import { RetryCollectionHandler } from "./collectionHandler";
+import { RetryTranslationHandler } from "./handler";
+import type { CollectionRetryConfig } from "./RetryConfig.types";
 
 export function createRetryRoute(
   config: CollectionRetryConfig,

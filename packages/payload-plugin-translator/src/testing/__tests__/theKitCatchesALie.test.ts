@@ -1,10 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import {
-  outcomesOf as outcomesIn,
-  reportedChecks,
-  type Reported,
-} from "./fixtures/reportedChecks.js";
+import { outcomesOf as outcomesIn, reportedChecks, type Reported } from "./fixtures/reportedChecks";
 
 const CONFIG = "src/testing/__tests__/fixtures/budgetClaims.vitest.config.ts";
 

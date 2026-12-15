@@ -1,4 +1,4 @@
-import type { DocumentId, LeafAddress, LocaleCode } from "./primitives.js";
+import type { DocumentId, LeafAddress, LocaleCode } from "./primitives";
 
 export type WireEnvelope<Body> = { data: Body };
 export type RuleFilterBody = { kind: "rule"; name: string };

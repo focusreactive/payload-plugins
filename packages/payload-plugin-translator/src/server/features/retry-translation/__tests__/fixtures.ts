@@ -1,9 +1,9 @@
 import { vi } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
-import type { RunRecord } from "../../../modules/runs/index.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { TaskRunner } from "../../../modules/task-runner/index.js";
+import type { RunRecord } from "../../../modules/runs/index";
+import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { TaskRunner } from "../../../modules/task-runner/index";
 
 export const ANNA = { id: "anna", collection: "users" };
 

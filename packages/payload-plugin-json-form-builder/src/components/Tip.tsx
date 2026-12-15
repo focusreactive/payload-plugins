@@ -1,8 +1,7 @@
 "use client";
 
 import { clsx as cn } from "clsx";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export const Tip = ({

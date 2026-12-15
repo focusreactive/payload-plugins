@@ -1,4 +1,4 @@
-import type { RunRecord } from "./RunRecord.types.js";
+import type { RunRecord } from "./RunRecord.types";
 
 /**
  * `rows` are the newest; `truncated` says older ones were cut.

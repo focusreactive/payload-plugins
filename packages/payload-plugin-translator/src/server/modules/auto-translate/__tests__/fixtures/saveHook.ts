@@ -1,15 +1,15 @@
 import { vi } from "vitest";
 import type { CollectionAfterChangeHook, CollectionSlug, Field } from "payload";
 
-import type { CollectionSchemaMap } from "../../../../../types/CollectionSchemaMap.js";
-import { makeCollectionPolicyResolver } from "../../AutoTranslate.policy.js";
-import { makeAutoTranslateHook } from "../../AutoTranslateEnqueue.hook.js";
-import type { AutoTranslateRuntime, SaveGates } from "../../EnqueueAfterSave.types.js";
-import { fingerprintsOf } from "../../../provenance/__tests__/fixtures/fingerprinter.js";
-import type { RunRecordStore } from "../../../runs/index.js";
-import { storeDouble } from "../../../runs/__tests__/fixtures/runRecordStore.js";
-import { publishedHistory } from "../publishedHistory.js";
-import { granting, saveRuntime, SAVER } from "./saveRuntime.js";
+import type { CollectionSchemaMap } from "../../../../../types/CollectionSchemaMap";
+import { makeCollectionPolicyResolver } from "../../AutoTranslate.policy";
+import { makeAutoTranslateHook } from "../../AutoTranslateEnqueue.hook";
+import type { AutoTranslateRuntime, SaveGates } from "../../EnqueueAfterSave.types";
+import { fingerprintsOf } from "../../../provenance/__tests__/fixtures/fingerprinter";
+import type { RunRecordStore } from "../../../runs/index";
+import { storeDouble } from "../../../runs/__tests__/fixtures/runRecordStore";
+import { publishedHistory } from "../publishedHistory";
+import { granting, saveRuntime, SAVER } from "./saveRuntime";
 
 const schemaMap: CollectionSchemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],

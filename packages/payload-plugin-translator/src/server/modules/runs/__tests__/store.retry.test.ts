@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { PayloadRunRecordStore } from "../RunRecord.store.js";
-import type { RunRecord } from "../RunRecord.types.js";
+import { PayloadRunRecordStore } from "../RunRecord.store";
+import type { RunRecord } from "../RunRecord.types";
 
 const SLUG = "translator-runs";
 const POSTS = "posts" as RunRecord["collectionSlug"];

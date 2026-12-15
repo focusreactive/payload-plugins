@@ -1,12 +1,15 @@
 /** The walks the suite drives, so each test file shows its own case and nothing else. */
 
-import type { IdPath, RegisteredLanguage } from "../../contract.js";
-import { collectTranslationTargets } from "../../collect.js";
-import type { Doc, FieldLike } from "./payloadFields.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "./payloadFields.js";
-import { PROSEMIRROR_ID, prosemirrorLanguage } from "./prosemirror.js";
-import type { Blok, ComponentRegistry } from "./storyblok.js";
-import { STORYBLOK_ID, storyblokLanguage } from "./storyblok.js";
+import type { IdPath, RegisteredLanguage } from "../../contract";
+import { collectTranslationTargets } from "../../collect";
+import {
+  type Doc,
+  type FieldLike,
+  PAYLOAD_FIELDS_ID,
+  payloadFieldsLanguage,
+} from "./payloadFields";
+import { PROSEMIRROR_ID, prosemirrorLanguage } from "./prosemirror";
+import { type Blok, type ComponentRegistry, STORYBLOK_ID, storyblokLanguage } from "./storyblok";
 
 export const LEVELS = 5;
 /** Into the rich text, and back out into the embed. */

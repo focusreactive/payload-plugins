@@ -1,18 +1,18 @@
 "use client";
 
-import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
-import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
-import { driftOf } from "../../model/drift.js";
-import { pickedIn } from "../../model/fieldSelection.js";
-import { addressesOf } from "../../model/fieldTree.js";
-import { DriftTag } from "../DriftTag/index.js";
-import { UnmatchedTag } from "../UnmatchedTag/index.js";
-import { plural } from "../../../../shared/lib/text/plural.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState";
+import InfoPopover from "../../../../shared/ui/InfoPopover/index";
+import { driftOf } from "../../model/drift";
+import { pickedIn } from "../../model/fieldSelection";
+import { addressesOf } from "../../model/fieldTree";
+import { DriftTag } from "../DriftTag/index";
+import { UnmatchedTag } from "../UnmatchedTag/index";
+import { plural } from "../../../../shared/lib/text/plural";
 
-import type { Hints, Picking } from "./FieldTree.types.js";
-import { NodeCheckbox } from "./NodeCheckbox.js";
+import type { Hints, Picking } from "./FieldTree.types";
+import { NodeCheckbox } from "./NodeCheckbox";
 import styles from "./styles.module.scss";
-import { UnlinkedListAnswers } from "./UnlinkedListAnswers.js";
+import { UnlinkedListAnswers } from "./UnlinkedListAnswers";
 
 type TreeItemProps = {
   node: TreeNode;
@@ -43,14 +43,14 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
         {picking ? <NodeCheckbox node={node} picking={picking} name={name} /> : name}
         {picking?.addedWhole.has(node.address) && (
           <span className={`${styles.muted} ${styles.note}`}>
-            · added whole
+            added whole
             <InfoPopover label="About blocks added whole" content={hint.addedWhole} />
           </span>
         )}
         {unlinked && <UnmatchedTag blocks={unlinked.targetRows} />}
         {node.kind === "own-rows" && !unlinked && (
           <span className={`${styles.muted} ${styles.note}`}>
-            · own {hint.localeLabel} blocks
+            own {hint.localeLabel} blocks
             <InfoPopover label={`About ${hint.localeLabel}-only blocks`} content={hint.list} />
           </span>
         )}

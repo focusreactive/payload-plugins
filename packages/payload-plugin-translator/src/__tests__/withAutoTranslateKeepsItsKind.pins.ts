@@ -1,6 +1,6 @@
 import type { CollectionConfig, GlobalConfig } from "payload";
 
-import { withAutoTranslate } from "../auto-translate-config.js";
+import { withAutoTranslate } from "../auto-translate-config";
 
 declare const collection: CollectionConfig;
 declare const global: GlobalConfig;

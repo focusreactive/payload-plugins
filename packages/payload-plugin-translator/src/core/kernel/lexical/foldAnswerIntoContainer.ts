@@ -1,6 +1,6 @@
-import type { AnsweredSegment } from "./checkSegments.js";
-import type { InlineFragment } from "./collectInlineFragments.js";
-import type { SerializedLexicalNode, SerializedTextNode } from "./types.js";
+import type { AnsweredSegment } from "./checkSegments";
+import type { InlineFragment } from "./collectInlineFragments";
+import type { SerializedLexicalNode, SerializedTextNode } from "./types";
 
 type FoldedText = { node: SerializedTextNode; text: string };
 

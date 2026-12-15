@@ -1,11 +1,11 @@
 import { useQueries } from "@tanstack/react-query";
 
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import { ID_AS_TITLE } from "../../../../types/wire/ViewDocuments.js";
-import { chunksOf } from "../../../shared/utils/chunksOf.js";
-import { useCollectionDocumentsRepository } from "../api/CollectionDocumentsContext.js";
-import type { TitlesById } from "../model/CollectionDocumentsRepository.interface.js";
-import { titlesKey } from "./collectionDocumentsKeys.js";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import { ID_AS_TITLE } from "../../../../types/wire/ViewDocuments";
+import { chunksOf } from "../../../shared/utils/chunksOf";
+import { useCollectionDocumentsRepository } from "../api/CollectionDocumentsContext";
+import type { TitlesById } from "../model/CollectionDocumentsRepository.interface";
+import { titlesKey } from "./collectionDocumentsKeys";
 
 const IDS_PER_PAYLOAD_REST_READ = 100;
 

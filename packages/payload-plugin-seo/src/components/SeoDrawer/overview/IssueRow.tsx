@@ -3,8 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import type { CheckResult } from "../../../engine/types/analysis";
-import { ALL_CHECK_IDS } from "../../../constants/checkIds";
-import type { CheckId } from "../../../constants/checkIds";
+import { ALL_CHECK_IDS, type CheckId } from "../../../constants/checkIds";
 import { CheckVisualization } from "../../../ui/CheckRow/CheckVisualization";
 import { useSeoTranslation } from "../../../translations/useSeoTranslation";
 import { cn } from "../../../utils/style";

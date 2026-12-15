@@ -1,5 +1,4 @@
-import { newRowOf } from "@focus-reactive/payload-plugin-visual-editing";
-import type { NewRow } from "@focus-reactive/payload-plugin-visual-editing";
+import { newRowOf, type NewRow } from "@focus-reactive/payload-plugin-visual-editing";
 import { draftMode, headers } from "next/headers";
 
 import { getPayloadClient } from "@/dal/payload-client";

@@ -1,4 +1,4 @@
-export { flatten, isTyped } from "./field/typedJson.js";
+export { flatten, isTyped } from "./field/typedJson";
 export type {
   ArrayNode,
   Container,
@@ -7,7 +7,7 @@ export type {
   NodeType,
   TypedNode,
   TypedRoot,
-} from "./field/typedJson.js";
+} from "./field/typedJson";
 export {
   htmlToLexical,
   inlineBlock,
@@ -15,9 +15,9 @@ export {
   listItem,
   textNode,
   SIMPLE,
-} from "./field/htmlToLexical.js";
-export { decode } from "./field/richHtml.js";
-export type { Holds } from "./field/htmlToLexical.js";
+} from "./field/htmlToLexical";
+export { decode } from "./field/richHtml";
+export type { Holds } from "./field/htmlToLexical";
 export {
   array,
   checkbox,
@@ -31,6 +31,6 @@ export {
   text,
   textarea,
   upload,
-} from "./field/shapes.js";
-export { jsonErrors, problems, faults, schemaErrors } from "./field/checks.js";
-export type { Fault } from "./field/checks.js";
+} from "./field/shapes";
+export { jsonErrors, problems, faults, schemaErrors } from "./field/checks";
+export type { Fault } from "./field/checks";

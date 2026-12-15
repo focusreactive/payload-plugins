@@ -17,7 +17,7 @@ import {
   fieldIsBlockType,
   fieldIsGroupType,
   tabHasName,
-} from "../predicates.js";
+} from "../predicates";
 
 /** One representative field per Payload type the classifier can encounter. */
 const FIELD_FIXTURES: Field[] = [

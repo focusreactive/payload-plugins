@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [3.0.6](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.5...@focus-reactive/payload-plugin-visual-editing@3.0.6) (2026-12-15)
+
+
+### Bug Fixes
+
+* **visual-editing:** keep a prepared row state apart per document ([#398](https://github.com/focusreactive/payload-plugins/issues/398)) ([e9f34f9](https://github.com/focusreactive/payload-plugins/commit/e9f34f9d448d997ca0552ebc5d4945069817d20f))
+
 ## @focus-reactive/payload-plugin-visual-editing [3.0.5](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.4...@focus-reactive/payload-plugin-visual-editing@3.0.5) (2026-12-14)
 
 

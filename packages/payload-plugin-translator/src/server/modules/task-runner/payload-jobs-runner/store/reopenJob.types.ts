@@ -1,7 +1,7 @@
 import type { Where } from "payload";
 
-import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes.js";
-import type { PayloadJob } from "./types.js";
+import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes";
+import type { PayloadJob } from "./types";
 
 export type OwnJobsWhere = Where;
 

@@ -1,6 +1,6 @@
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import type { ComponentColumn, ComponentSlot } from "./ComponentContext.interface.js";
-import type { TranslationComponent } from "./TranslationComponent.interface.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import type { ComponentColumn, ComponentSlot } from "./ComponentContext.interface";
+import type { TranslationComponent } from "./TranslationComponent.interface";
 
 export type SlotContribution = {
   readonly kind: "slot";

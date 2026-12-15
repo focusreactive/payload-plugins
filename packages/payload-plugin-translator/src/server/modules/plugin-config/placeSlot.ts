@@ -1,13 +1,13 @@
 import type { CollectionConfig, Config, GlobalConfig } from "payload";
 
-import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
-import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types.js";
+import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport";
+import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types";
 
-import { addToImportMap, targetKey } from "./addToImportMap.js";
-import type { ComponentSlot, ComponentSlotName } from "./ComponentContext.interface.js";
-import { stableFingerprint, refuseProps } from "./componentProps.js";
-import type { SlotContribution } from "./Contribution.types.js";
-import type { GuardedEntry } from "./GuardedEntry.types.js";
+import { addToImportMap, targetKey } from "./addToImportMap";
+import type { ComponentSlot, ComponentSlotName } from "./ComponentContext.interface";
+import { stableFingerprint, refuseProps } from "./componentProps";
+import type { SlotContribution } from "./Contribution.types";
+import type { GuardedEntry } from "./GuardedEntry.types";
 
 function put(
   collection: CollectionConfig,

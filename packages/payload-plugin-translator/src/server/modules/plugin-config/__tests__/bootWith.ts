@@ -1,12 +1,12 @@
 import { vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
-import type { TaskRunnerProvider } from "../../task-runner/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
-import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin";
+import type { TaskRunnerProvider } from "../../task-runner/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
 
 export const posts: CollectionConfig = {
   slug: "posts",

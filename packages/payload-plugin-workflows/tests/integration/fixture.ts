@@ -22,9 +22,9 @@ import {
   type TypedUser,
 } from "payload";
 
-import { defineWorkflow } from "../../src/define.js";
-import { readableWorkflowEvents, readableWorkflowRuns } from "../../src/server/access.js";
-import { workflowsPlugin } from "../../src/plugin.js";
+import { defineWorkflow } from "../../src/define";
+import { readableWorkflowEvents, readableWorkflowRuns } from "../../src/server/access";
+import { workflowsPlugin } from "../../src/plugin";
 
 export type Role = "admin" | "editor" | "author" | "viewer" | "reviewer";
 

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { payloadForModules } from "../payloadForModules.js";
-import type { RunTarget } from "../TranslationRun.interface.js";
-import { ModuleWroteTheRunsOwnDocument } from "../ModuleWroteTheRunsOwnDocument.js";
+import { payloadForModules } from "../payloadForModules";
+import type { RunTarget } from "../TranslationRun.interface";
+import { ModuleWroteTheRunsOwnDocument } from "../ModuleWroteTheRunsOwnDocument";
 
 const target: RunTarget = {
   document: { kind: "collection", collection: "posts", id: "d1" },

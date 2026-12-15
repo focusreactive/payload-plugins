@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { BUILT_IN_MODULE_NAMES } from "../../plugin-config/builtInNames.js";
-import { registerBuiltIn } from "../../plugin-config/builtInRegistry.js";
-import { toChainMember } from "../../plugin-config/toChainMember.js";
-import type { TranslationModule } from "../../plugin-config/TranslationModule.interface.js";
-import { runAfterSave, runBeforeTranslation } from "../index.js";
+import { BUILT_IN_MODULE_NAMES } from "../../plugin-config/builtInNames";
+import { registerBuiltIn } from "../../plugin-config/builtInRegistry";
+import { toChainMember } from "../../plugin-config/toChainMember";
+import type { TranslationModule } from "../../plugin-config/TranslationModule.interface";
+import { runAfterSave, runBeforeTranslation } from "../index";
 
-import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run.js";
+import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run";
 
 const silent = collectingLogger();
 

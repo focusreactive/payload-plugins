@@ -1,5 +1,5 @@
-import { BUILT_IN_MODULE_NAMES, TRANSLATOR_NAMESPACE } from "./builtInNames.js";
-import type { RightReference } from "./ModuleRoute.types.js";
+import { BUILT_IN_MODULE_NAMES, TRANSLATOR_NAMESPACE } from "./builtInNames";
+import type { RightReference } from "./ModuleRoute.types";
 
 export const TRANSLATE: RightReference = { module: TRANSLATOR_NAMESPACE, right: "translate" };
 

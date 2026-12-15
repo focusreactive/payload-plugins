@@ -2,10 +2,10 @@ import { anyone } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, Config, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { warnWithoutRunner, workflowsPlugin, type WorkflowsSettings } from "../src/plugin.js";
-import { readableWorkflowRuns } from "../src/server/access.js";
-import { listWorkflowDefinitions } from "../src/server/queries.js";
-import { editorialReview, minimal } from "./fixtures.js";
+import { warnWithoutRunner, workflowsPlugin, type WorkflowsSettings } from "../src/plugin";
+import { readableWorkflowRuns } from "../src/server/access";
+import { listWorkflowDefinitions } from "../src/server/queries";
+import { editorialReview, minimal } from "./fixtures";
 
 const config = (): Config =>
   ({

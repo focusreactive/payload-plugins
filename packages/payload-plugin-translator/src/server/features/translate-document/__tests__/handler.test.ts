@@ -1,49 +1,45 @@
-import {
-  TranslatorBug,
-  TranslatorConfigError,
-  mustPropagate,
-} from "../../../../core/errors/index.js";
+import { TranslatorBug, TranslatorConfigError, mustPropagate } from "../../../../core/errors/index";
 import { describe, it, expect, vi, beforeEach, onTestFinished, type Mock } from "vitest";
 import { type Payload, type CollectionSlug, APIError } from "payload";
 import type {
   RecordedFingerprints,
   ProvenanceStore,
-} from "../../../../core/domain/provenance/index.js";
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
+} from "../../../../core/domain/provenance/index";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext";
 import {
   ProvenanceRecorder,
   recorderIo,
   type ProvenanceRecorderFactory,
-} from "../../../modules/provenance/index.js";
-import { provenanceInAChain } from "../../../modules/provenance/__tests__/fixtures/inAChain.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter.js";
+} from "../../../modules/provenance/index";
+import { provenanceInAChain } from "../../../modules/provenance/__tests__/fixtures/inAChain";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter";
 import {
   nothingSent,
   pipelineResult,
   unanswered,
-} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const fixture =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(fixture.nothingSent) };
 });
 
-vi.mock("../../../../core/domain/content-projection/computeFieldFingerprints.js", () => ({
+vi.mock("../../../../core/domain/content-projection/computeFieldFingerprints", () => ({
   fingerprintFieldContents: vi.fn(() => ({ title: "fp-fixed" })),
   HASH_LENGTH: 16,
   SOURCE_HASH_PATTERN: /^[0-9a-f]{16}$/u,
 }));
-vi.mock("../../../../core/domain/content-projection/translatableFields.js", async (original) => {
+vi.mock("../../../../core/domain/content-projection/translatableFields", async (original) => {
   const actual =
     await original<
-      typeof import("../../../../core/domain/content-projection/translatableFields.js")
+      typeof import("../../../../core/domain/content-projection/translatableFields")
     >();
   return { ...actual, translatableFields: vi.fn(actual.translatableFields) };
 });
@@ -113,7 +109,7 @@ describe("translateDocument", () => {
 
   describe("a leaf whose value kept its source text", () => {
     it("logs the document, the locale, the leaf and the failure code", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
         pipelineResult({ title: "Translated" }, [unanswered("title", "missing-segment")])
       );
@@ -213,7 +209,7 @@ describe("translateDocument", () => {
 
   describe("translateContent invocation", () => {
     it("forwards fetched docs and locales to translateContent", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 
       const input = createInput({
@@ -236,7 +232,7 @@ describe("translateDocument", () => {
     });
 
     it("states that it may divide its work, unlike the field route", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 
       await translateDocument(deps, mockPayload, createInput(), {});
@@ -247,7 +243,7 @@ describe("translateDocument", () => {
     });
 
     it("turns a bare error from the host's provider into one of ours", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       const fromHost = new Error("the host's own provider blew up");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(fromHost);
 
@@ -263,7 +259,7 @@ describe("translateDocument", () => {
     });
 
     it("leaves a Payload failure raised inside the host's provider foreign", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       const fromPayload = new APIError("relation does not exist", 500);
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(fromPayload);
 
@@ -280,7 +276,7 @@ describe("translateDocument", () => {
 
   describe("success responses", () => {
     it("returns success when no translation needed (nothing was sent)", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 
       const input = createInput();
@@ -292,7 +288,7 @@ describe("translateDocument", () => {
     });
 
     it("writes nothing when a provider call fails part-way through a divided run", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(
         Object.assign(new Error("one of the calls gave up"), { code: "transport" })
       );
@@ -303,7 +299,7 @@ describe("translateDocument", () => {
     });
 
     it("returns success after saving translated document", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
         pipelineResult({ title: "Übersetzter Titel" })
       );
@@ -317,7 +313,7 @@ describe("translateDocument", () => {
 
   describe("saving translated documents", () => {
     beforeEach(async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
         pipelineResult({ title: "Translated" })
       );
@@ -415,7 +411,7 @@ describe("translateDocument", () => {
 
   describe("publishing", () => {
     const nothingToTranslate = async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
     };
 
@@ -486,7 +482,7 @@ describe("translateDocument", () => {
     });
 
     const withTranslatedData = async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
         pipelineResult({ title: "Hallo" })
       );
@@ -495,7 +491,7 @@ describe("translateDocument", () => {
     it("upserts a provenance record after a successful translation", async () => {
       await withTranslatedData();
       const { translatableFields } =
-        await import("../../../../core/domain/content-projection/translatableFields.js");
+        await import("../../../../core/domain/content-projection/translatableFields");
       (mockPayload.findByID as ReturnType<typeof vi.fn>).mockImplementation(
         ({ locale }: { locale: string }) =>
           Promise.resolve(
@@ -546,9 +542,9 @@ describe("translateDocument", () => {
 
     it("fingerprints the source document, not whatever the pipeline hands back", async () => {
       // The real pipeline does not mutate `sourceData`; the hostile stub guards against that regressing.
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       const { translatableFields } =
-        await import("../../../../core/domain/content-projection/translatableFields.js");
+        await import("../../../../core/domain/content-projection/translatableFields");
 
       (mockPayload.findByID as ReturnType<typeof vi.fn>).mockImplementation(
         ({ locale }: { locale: string }) =>
@@ -605,7 +601,7 @@ describe("translateDocument", () => {
     });
 
     it("does not record provenance when nothing was translated (nothing was sent)", async () => {
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 
       await translateDocument(depsWithProvenance(), mockPayload, createInput(), {});
@@ -629,7 +625,7 @@ describe("translateDocument", () => {
   describe("what the run tells provenance", () => {
     it("claims the leaf the pipeline sent and leaves the one it did not unanswered", async () => {
       const { fingerprintFieldContents } =
-        await import("../../../../core/domain/content-projection/computeFieldFingerprints.js");
+        await import("../../../../core/domain/content-projection/computeFieldFingerprints");
       (fingerprintFieldContents as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
         title: "fp-title",
         tagline: "fp-tagline",
@@ -644,7 +640,7 @@ describe("translateDocument", () => {
             recorderIo(payload, fingerprintsOf(mockSchemaMap))
           )
       );
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
         pipelineResult({ title: "Hallo" })
       );
@@ -687,7 +683,7 @@ describe("translateDocument", () => {
             recorderIo(payload, fingerprintsOf(mockSchemaMap))
           )
       );
-      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      const { translateContent } = await import("../../../../core/translation-pipeline/index");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
         pipelineResult({ title: "Hallo" })
       );
@@ -722,7 +718,7 @@ describe("translateDocument", () => {
           recorderIo(payload, fingerprintsOf(mockSchemaMap))
         )
     );
-    const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+    const { translateContent } = await import("../../../../core/translation-pipeline/index");
     (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       pipelineResult({ title: "Hallo" })
     );

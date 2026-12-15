@@ -1,11 +1,11 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import type { ViewDocument, ViewDocuments } from "../../../../types/wire/ViewDocuments.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import type { ViewDocument, ViewDocuments } from "../../../../types/wire/ViewDocuments";
 import type {
   CollectionDocumentsRepository,
   MatchingRequest,
   TitlesById,
   TitlesRequest,
-} from "../model/CollectionDocumentsRepository.interface.js";
+} from "../model/CollectionDocumentsRepository.interface";
 
 type Held = Readonly<Record<CollectionSlug, readonly ViewDocument[]>>;
 

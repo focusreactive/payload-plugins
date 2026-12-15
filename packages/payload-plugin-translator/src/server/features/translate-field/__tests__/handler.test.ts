@@ -1,22 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Field, PayloadRequest } from "payload";
 
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
 
-import { TranslateFieldHandler } from "../handler.js";
-import type { FieldTranslationConfig, FieldTranslationInput } from "../model.js";
-import { translationLanguages } from "../../_lib/index.js";
+import { TranslateFieldHandler } from "../handler";
+import type { FieldTranslationConfig, FieldTranslationInput } from "../model";
+import { translationLanguages } from "../../_lib/index";
 
 import {
   nothingSent,
   pipelineResult,
   unanswered,
-} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
 
 const FIELD_TEXT_LIMIT = 100;
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const fixture =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(fixture.nothingSent) };
 });
 
@@ -138,7 +138,7 @@ beforeEach(() => {
 });
 
 const importTranslateContent = async () => {
-  return (await import("../../../../core/translation-pipeline/index.js"))
+  return (await import("../../../../core/translation-pipeline/index"))
     .translateContent as unknown as ReturnType<typeof vi.fn>;
 };
 

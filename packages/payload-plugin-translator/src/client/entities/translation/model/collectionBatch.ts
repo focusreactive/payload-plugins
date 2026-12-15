@@ -1,11 +1,11 @@
-import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies.js";
+import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies";
 import type {
   ListDocumentState,
   ListTranslationState,
-} from "../../../../types/wire/ListTranslationState.js";
-import type { CollectionSlug, DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types.js";
-import { hasLiveRun } from "./documentPanelStatus.js";
+} from "../../../../types/wire/ListTranslationState";
+import type { CollectionSlug, DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types";
+import { hasLiveRun } from "./documentPanelStatus";
 
 type Batch = { queue: readonly DocumentId[]; skipped: readonly DocumentId[] };
 

@@ -1,9 +1,6 @@
-import { isObject } from "../../kernel/utils/isObject.js";
-import type {
-  TranslationInput,
-  TranslationOutput,
-} from "../../domain/translation-providers/index.js";
-import type { CallPlan, PlannedCall } from "./CallPlan.types.js";
+import { isObject } from "../../kernel/utils/isObject";
+import type { TranslationInput, TranslationOutput } from "../../domain/translation-providers/index";
+import type { CallPlan, PlannedCall } from "./CallPlan.types";
 
 export type RunCallsArgs = {
   readonly plan: CallPlan;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { FieldFailure } from "./Judgement.types.js";
-import { readSavedReplies, savedRepliesText } from "./savedReplies.js";
-import type { SavedReply } from "./SavedReply.types.js";
+import type { FieldFailure } from "./Judgement.types";
+import { readSavedReplies, savedRepliesText } from "./savedReplies";
+import type { SavedReply } from "./SavedReply.types";
 
 const KEY = "sk-test-0123456789";
 

@@ -1,5 +1,5 @@
-import { andList } from "../../../shared/lib/text/andList.js";
-import type { FailedBarState, LabelOf } from "./BarText.types.js";
+import { andList } from "../../../shared/lib/text/andList";
+import type { FailedBarState, LabelOf } from "./BarText.types";
 
 export function failedLine({ failedLocale }: FailedBarState, labelOf: LabelOf): string {
   return `${labelOf(failedLocale)} failed`;

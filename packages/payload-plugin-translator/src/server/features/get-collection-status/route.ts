@@ -1,11 +1,11 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import type { GetCollectionStatusConfig } from "./model.js";
-import { GetCollectionStatusHandler } from "./handler.js";
+import type { GetCollectionStatusConfig } from "./model";
+import { GetCollectionStatusHandler } from "./handler";
 
 export function createGetCollectionStatusRoute(
   config: GetCollectionStatusConfig,

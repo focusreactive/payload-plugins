@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { plural } from "../plural.js";
+import { plural } from "../plural";
 
 describe("a count with its noun", () => {
   it("takes the singular for one and the plural for any other count", () => {

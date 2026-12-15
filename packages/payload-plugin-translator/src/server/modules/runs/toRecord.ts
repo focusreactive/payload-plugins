@@ -1,7 +1,7 @@
 import type { CollectionSlug } from "payload";
 
-import type { RunOutcome, RunRecord } from "./RunRecord.types.js";
-import type { RunRecordDoc } from "./toRecord.types.js";
+import type { RunOutcome, RunRecord } from "./RunRecord.types";
+import type { RunRecordDoc } from "./toRecord.types";
 
 const text = (value: unknown): string | null => {
   return value == null ? null : String(value);

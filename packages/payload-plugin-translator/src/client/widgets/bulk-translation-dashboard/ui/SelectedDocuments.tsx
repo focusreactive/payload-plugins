@@ -1,12 +1,12 @@
 "use client";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import type { LiveKind } from "../../../entities/translation/index.js";
-import { documentRows } from "../model/documentRows.js";
-import { DocumentsSection } from "./DocumentsSection.js";
-import { SelectionNotices } from "./SelectionNotices.js";
-import type { useAddAll } from "./useAddAll.js";
-import type { usePanelSelection } from "./usePanelSelection.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import type { LiveKind } from "../../../entities/translation/index";
+import { documentRows } from "../model/documentRows";
+import { DocumentsSection } from "./DocumentsSection";
+import { SelectionNotices } from "./SelectionNotices";
+import type { useAddAll } from "./useAddAll";
+import type { usePanelSelection } from "./usePanelSelection";
 
 type SelectedDocumentsProps = {
   selection: ReturnType<typeof usePanelSelection>;

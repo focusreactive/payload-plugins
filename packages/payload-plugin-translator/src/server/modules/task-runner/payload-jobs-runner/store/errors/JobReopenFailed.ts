@@ -1,4 +1,4 @@
-import { TranslatorError } from "../../../../../../core/errors/index.js";
+import { TranslatorError } from "../../../../../../core/errors/index";
 
 /**
  * `mustPropagate` is `false` though a Payload write failed: whoever puts jobs back answers it for that

@@ -1,9 +1,9 @@
 import { vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import { inMemoryRunRecordStore } from "../../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import { runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecord } from "../../../modules/runs/index.js";
+import { inMemoryRunRecordStore } from "../../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore";
+import { runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { RunRecord } from "../../../modules/runs/index";
 
 export const SINCE = new Date("2026-10-01T00:00:00.000Z");
 export const CALLER = { id: "u1", collection: "users" };

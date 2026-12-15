@@ -1,4 +1,4 @@
-import { TranslatorError } from "../../../../core/errors/index.js";
+import { TranslatorError } from "../../../../core/errors/index";
 
 /** A field the plugin adds would take a name the host's collection already uses. */
 export class CollectionFieldClashError extends TranslatorError {

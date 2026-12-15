@@ -1,17 +1,17 @@
-import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
-import type { ProvenanceKey } from "../../../core/domain/provenance/index.js";
+import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
+import type { ProvenanceKey } from "../../../core/domain/provenance/index";
 import {
   createDismissStalenessRoute,
   createGetDocumentStalenessRoute,
-} from "../../features/staleness/index.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import { BUILT_IN_MODULE_NAMES } from "../plugin-config/builtInNames.js";
-import { registerBuiltIn } from "../plugin-config/builtInRegistry.js";
-import type { TranslationModule } from "../plugin-config/index.js";
-import type { BeforeTranslation, RunTarget } from "../translation-run/index.js";
+} from "../../features/staleness/index";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import { BUILT_IN_MODULE_NAMES } from "../plugin-config/builtInNames";
+import { registerBuiltIn } from "../plugin-config/builtInRegistry";
+import type { TranslationModule } from "../plugin-config/index";
+import type { BeforeTranslation, RunTarget } from "../translation-run/index";
 
-import type { DocumentStalenessFactory, ProvenanceRecorderFactory } from "./Provenance.wiring.js";
+import type { DocumentStalenessFactory, ProvenanceRecorderFactory } from "./Provenance.wiring";
 
 export const PROVENANCE_MODULE = BUILT_IN_MODULE_NAMES.provenance;
 

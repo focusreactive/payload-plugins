@@ -1,5 +1,4 @@
-import { DEFAULT_FIELD_RANGES } from "../measure/fieldRanges";
-import type { FieldRanges } from "../measure/fieldRanges";
+import { DEFAULT_FIELD_RANGES, type FieldRanges } from "../measure/fieldRanges";
 
 const STORE_KEY = "__FR_SEO_CLIENT_CONFIG__";
 

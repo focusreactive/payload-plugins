@@ -1,7 +1,7 @@
 import type { Field } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { findFieldByPath } from "../findFieldByPath.js";
+import { findFieldByPath } from "../findFieldByPath";
 
 const f = (config: Record<string, unknown>): Field => {
   return config as unknown as Field;

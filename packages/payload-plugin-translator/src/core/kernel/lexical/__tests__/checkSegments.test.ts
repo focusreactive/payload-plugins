@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { carriesOwnText, checkSegments } from "../checkSegments.js";
-import type { AnsweredSegment, SentSegment } from "../checkSegments.js";
+import {
+  carriesOwnText,
+  checkSegments,
+  type AnsweredSegment,
+  type SentSegment,
+} from "../checkSegments";
 
 const sent = (id: number, text: string | null): SentSegment => ({ id, text });
 const answered = (id: number, text: string): AnsweredSegment => ({ id, text });

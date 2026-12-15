@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 
-import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints.js";
-import type { SourceFingerprinter } from "../../content-projection/sourceFingerprinter.js";
+import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints";
+import type { SourceFingerprinter } from "../../content-projection/sourceFingerprinter";
 
-import { asHash } from "../../provenance/__tests__/fixtures/claims.js";
-import { hasSourceContentChanged } from "../hasSourceContentChanged.js";
+import { asHash } from "../../provenance/__tests__/fixtures/claims";
+import { hasSourceContentChanged } from "../hasSourceContentChanged";
 
 const COLLECTION = "posts";
 

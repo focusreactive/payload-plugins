@@ -3,8 +3,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { ALLOWED } from "./managedDocumentsAllowList.js";
-import { scanManagedDocumentReads, type Hit } from "./scanManagedDocumentReads.js";
+import { ALLOWED } from "./managedDocumentsAllowList";
+import { scanManagedDocumentReads, type Hit } from "./scanManagedDocumentReads";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -26,7 +26,7 @@ const rulesOf = (file: string, text: string): string[] => {
 };
 
 const enumerating = (body: string): string => `
-  import { managedDocumentsOf } from "./managedDocuments.js";
+  import { managedDocumentsOf } from "./managedDocuments";
   export const modifier = (config, managed) => {
     for (const entry of managedDocumentsOf(config, managed)) {
       ${body}

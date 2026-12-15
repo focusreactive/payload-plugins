@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { canEncodeSegments, decodeSegments, encodeSegments } from "../provider/index.js";
-import type { TranslationProvider } from "../index.js";
+import { canEncodeSegments, decodeSegments, encodeSegments } from "../provider/index";
+import type { TranslationProvider } from "../index";
 
 const reverseMarks = (marked: string): string =>
   [...marked.matchAll(/<(\d+)>([\s\S]*?)<\/\1>/gu)]

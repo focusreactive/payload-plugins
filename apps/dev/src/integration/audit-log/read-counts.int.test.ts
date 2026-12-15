@@ -1,8 +1,13 @@
 import type { Payload } from "payload";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { bootAuditPayload, createUser, loginHeaders, rest } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
+import {
+  bootAuditPayload,
+  createUser,
+  loginHeaders,
+  rest,
+  type AuditTestPayload,
+} from "./bootAuditPayload";
 
 const READ_METHODS = [
   "find",

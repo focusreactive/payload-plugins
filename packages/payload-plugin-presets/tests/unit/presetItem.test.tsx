@@ -26,7 +26,7 @@ vi.mock("@payloadcms/ui", () => ({
 vi.mock("@payloadcms/ui/icons/Trash", () => ({ TrashIcon: () => null }));
 vi.mock("@payloadcms/ui/icons/Edit", () => ({ EditIcon: () => null }));
 
-vi.mock("../../src/components/usePresetsConfig.js", () => ({
+vi.mock("../../src/components/usePresetsConfig", () => ({
   usePresetsConfig: () => ({ slug: "presets" }),
 }));
 

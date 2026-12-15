@@ -1,2 +1,2 @@
-export { default } from "./SideDrawer.js";
-export { useDrawerOverlay } from "./useDrawerOverlay.js";
+export { default } from "./SideDrawer";
+export { useDrawerOverlay } from "./useDrawerOverlay";

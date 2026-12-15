@@ -1,9 +1,9 @@
-import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types.js";
+import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types";
 
-import { createCancelRoute } from "./cancel/index.js";
-import type { TranslationRoutesDeps } from "./createTranslationRoutes.js";
-import { createRetryRoute } from "./retry-translation/index.js";
-import { createRunRoute } from "./run-translation/index.js";
+import { createCancelRoute } from "./cancel/index";
+import type { TranslationRoutesDeps } from "./createTranslationRoutes";
+import { createRetryRoute } from "./retry-translation/index";
+import { createRunRoute } from "./run-translation/index";
 
 type QueueRoutesDeps = Pick<
   TranslationRoutesDeps,

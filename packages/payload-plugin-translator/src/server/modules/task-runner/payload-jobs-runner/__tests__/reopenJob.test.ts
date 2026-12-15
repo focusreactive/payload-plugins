@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Payload, Where } from "payload";
 
-import { JobReopenFailed } from "../store/errors/JobReopenFailed.js";
-import { reopenJob } from "../store/reopenJob.js";
-import { aJob, WORKFLOW } from "./fixtures/aJob.js";
-import { aJobsCollection } from "./fixtures/aJobsCollection.js";
+import { JobReopenFailed } from "../store/errors/JobReopenFailed";
+import { reopenJob } from "../store/reopenJob";
+import { aJob, WORKFLOW } from "./fixtures/aJob";
+import { aJobsCollection } from "./fixtures/aJobsCollection";
 
 const own: Where = { workflowSlug: { equals: WORKFLOW } };
 const handle = { id: "job-1", own };

@@ -17,8 +17,7 @@ import {
   useTranslation,
 } from "@payloadcms/ui";
 import type { SlugFieldClientProps } from "payload";
-import type { MouseEvent } from "react";
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 
 import { getPathFromBreadcrumbs } from "@/lib/utils/path/getPathFromBreadcrumbs";
 import { getSlugPathPreview } from "@/lib/utils/path/getSlugPathPreview";

@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { TabComponent } from "@payloadcms/ui";
 import type { ClientTab } from "payload";
-import { JsonFields, labelOf } from "./JsonNode.js";
-import type { Container, TypedNode } from "../field/typedJson.js";
+import { JsonFields, labelOf } from "./JsonNode";
+import type { Container, TypedNode } from "../field/typedJson";
 
 export const JsonTabs = ({
   faults,

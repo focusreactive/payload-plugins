@@ -4,9 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import classNames from "classnames";
 import { createPortal } from "react-dom";
 
-import { DrawerOverlayContext } from "./DrawerOverlayContext.js";
-import type { SideDrawerProps } from "./SideDrawer.types.js";
-import { useTuckOnOutside } from "./useTuckOnOutside.js";
+import { ChevronRightIcon } from "../../lib/assets/icons/ChevronRightIcon";
+import { CloseIcon } from "../../lib/assets/icons/CloseIcon";
+import { DrawerOverlayContext } from "./DrawerOverlayContext";
+import type { SideDrawerProps } from "./SideDrawer.types";
+import { useTuckOnOutside } from "./useTuckOnOutside";
 
 import styles from "./styles.module.scss";
 
@@ -42,12 +44,16 @@ export default function SideDrawer(props: SideDrawerProps) {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       const inPanel = event.target instanceof Node && panel.current?.contains(event.target);
-      if (modeless && !inPanel) return;
+      const inAnotherDialog =
+        !inPanel &&
+        event.target instanceof Element &&
+        event.target.closest('dialog, [role="dialog"]') !== null;
+      if (modeless && (inAnotherDialog || (!tucked && !inPanel))) return;
       close.current();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [open, modeless]);
+  }, [open, modeless, tucked]);
 
   if (!open) return null;
 
@@ -69,9 +75,22 @@ export default function SideDrawer(props: SideDrawerProps) {
           </div>
         </DrawerOverlayContext.Provider>
         {side && tucked && (
-          <button ref={restore} type="button" className={styles.restore} onClick={side.onRestore}>
-            <span className={styles.restoreLabel}>{side.restoreLabel}</span>
-          </button>
+          <div className={styles.strip}>
+            <button ref={restore} type="button" className={styles.restore} onClick={side.onRestore}>
+              <span className={styles.restoreArrow} aria-hidden="true">
+                <ChevronRightIcon />
+              </span>
+              <span className={styles.restoreLabel}>{side.restoreLabel}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.stripClose}
+              aria-label="Close"
+              onClick={onClose}
+            >
+              <CloseIcon />
+            </button>
+          </div>
         )}
         <div ref={setOverlay} />
       </div>

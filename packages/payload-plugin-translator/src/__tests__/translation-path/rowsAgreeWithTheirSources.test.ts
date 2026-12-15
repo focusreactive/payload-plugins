@@ -4,11 +4,11 @@ import type { Field } from "payload";
 import type {
   TranslationOutput,
   TranslationProvider,
-} from "../../core/domain/translation-providers/index.js";
-import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types.js";
-import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+} from "../../core/domain/translation-providers/index";
+import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types";
+import { translateContent } from "../../core/translation-pipeline/translateContent";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
 
 const LINK = "translatorKitSource";
 

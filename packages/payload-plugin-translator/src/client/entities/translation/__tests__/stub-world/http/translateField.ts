@@ -1,13 +1,13 @@
-import { ServerResponse, getByPath } from "../../../../../../server/shared/index.js";
-import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
-import { fetchDocumentLocale } from "../../../../../../server/shared/payload/documentLocale.js";
-import { FieldTranslationInputSchema } from "../../../../../../server/features/translate-field/model.js";
-import type { FieldTranslationResult } from "../../../../../../types/wire/field-translation.js";
+import { ServerResponse, getByPath } from "../../../../../../server/shared/index";
+import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler";
+import { fetchDocumentLocale } from "../../../../../../server/shared/payload/documentLocale";
+import { FieldTranslationInputSchema } from "../../../../../../server/features/translate-field/model";
+import type { FieldTranslationResult } from "../../../../../../types/wire/field-translation";
 
-import { NOT_MANAGED, NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals.js";
-import type { StubDeps } from "./StubDeps.js";
-import { localesOf } from "./localesOf.js";
-import { refusalOfAnotherSource } from "../../../../../../server/features/_lib/readLocales.js";
+import { NOT_MANAGED, NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals";
+import type { StubDeps } from "./StubDeps";
+import { localesOf } from "./localesOf";
+import { refusalOfAnotherSource } from "../../../../../../server/features/_lib/readLocales";
 
 /** Reads the saved source value as the real route does, and marks it instead of translating it. */
 export function translateField({ managed }: Pick<StubDeps, "managed">): RouteHandler {

@@ -1,4 +1,4 @@
-import { tooManyLine } from "./freezeLine.js";
+import { tooManyLine } from "./freezeLine";
 
 type AddAllScope = {
   grouped: boolean;

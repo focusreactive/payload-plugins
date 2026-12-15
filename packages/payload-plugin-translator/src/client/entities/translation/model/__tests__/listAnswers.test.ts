@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
-import { listAnswersFor } from "../listAnswers.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState";
+import { listAnswersFor } from "../listAnswers";
 
 const text = (row: string): TreeNode => {
   return { kind: "leaf", label: "Text", address: `side.${row}.text`, required: false };

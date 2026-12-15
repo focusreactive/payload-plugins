@@ -1,7 +1,7 @@
 import type { CollectionSlug } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { retryableForCaller } from "../retryableForCaller.js";
+import { retryableForCaller } from "../retryableForCaller";
 import {
   everyoneMayReadAndStart,
   failure,
@@ -9,12 +9,12 @@ import {
   SINCE,
   storeWith,
   world,
-} from "./fixtures.retryPlan.js";
+} from "./fixtures.retryPlan";
 
-vi.mock("../../../shared/payload/collections.js", () => ({
+vi.mock("../../../shared/payload/collections", () => ({
   visibleIds: (...args: unknown[]) => world.visible(...args),
 }));
-vi.mock("../../../shared/access/authorisedToStart.js", () => ({
+vi.mock("../../../shared/access/authorisedToStart", () => ({
   authorisedToStart: (...args: unknown[]) => world.access(...args),
 }));
 

@@ -1,7 +1,7 @@
-import { newestRun } from "./newestRun.js";
-import type { RunRecord } from "./RunRecord.types.js";
-import { isRetryable } from "./retryableOutcomes.js";
-import type { RetryVerdict } from "./retryableRuns.types.js";
+import { newestRun } from "./newestRun";
+import type { RunRecord } from "./RunRecord.types";
+import { isRetryable } from "./retryableOutcomes";
+import type { RetryVerdict } from "./retryableRuns.types";
 
 const isLive = (row: RunRecord): boolean => {
   return row.settledAt === null;

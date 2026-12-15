@@ -1,4 +1,4 @@
-import type { DisabledReason } from "../ReasonedButton/index.js";
+import type { DisabledReason } from "../ReasonedButton/index";
 
 export type ConfirmDialogProps = {
   question: string;

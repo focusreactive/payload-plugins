@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { buildSystemPrompt } from "../buildSystemPrompt.js";
-import { inlineMarksInstruction } from "../wire/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { buildSystemPrompt } from "../buildSystemPrompt";
+import { inlineMarksInstruction } from "../wire/index";
 
 const DOCUMENT = { kind: "collection", collection: "docs", id: "1" } as const;
 

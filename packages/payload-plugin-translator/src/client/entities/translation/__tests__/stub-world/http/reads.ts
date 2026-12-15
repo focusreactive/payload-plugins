@@ -1,18 +1,18 @@
 import type { PayloadRequest } from "payload";
 
-import { ServerResponse } from "../../../../../../server/shared/index.js";
-import { fetchDocumentLocale } from "../../../../../../server/shared/payload/documentLocale.js";
-import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
-import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index.js";
-import { GetCollectionStatusInputSchema } from "../../../../../../server/features/get-collection-status/model.js";
-import type { CollectionStatus } from "../../../../../../types/wire/CollectionStatus.js";
-import type { DocumentTranslationState } from "../../../../../../types/wire/DocumentTranslationState.js";
-import type { ListTranslationState } from "../../../../../../types/wire/ListTranslationState.js";
-import type { DocumentId } from "../../../../../../types/wire/primitives.js";
+import { ServerResponse } from "../../../../../../server/shared/index";
+import { fetchDocumentLocale } from "../../../../../../server/shared/payload/documentLocale";
+import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler";
+import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index";
+import { GetCollectionStatusInputSchema } from "../../../../../../server/features/get-collection-status/model";
+import type { CollectionStatus } from "../../../../../../types/wire/CollectionStatus";
+import type { DocumentTranslationState } from "../../../../../../types/wire/DocumentTranslationState";
+import type { ListTranslationState } from "../../../../../../types/wire/ListTranslationState";
+import type { DocumentId } from "../../../../../../types/wire/primitives";
 
-import { localesOf } from "./localesOf.js";
-import { NOT_MANAGED, NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals.js";
-import type { StubDeps } from "./StubDeps.js";
+import { localesOf } from "./localesOf";
+import { NOT_MANAGED, NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals";
+import type { StubDeps } from "./StubDeps";
 
 const idsAsked = (req: PayloadRequest): DocumentId[] =>
   (req.searchParams.get("ids") ?? "").split(",").filter((id) => id !== "");

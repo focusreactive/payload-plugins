@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Field } from "payload";
 
-import { resolveFieldSubtree } from "../resolveFieldSubtree.js";
+import { resolveFieldSubtree } from "../resolveFieldSubtree";
 
 const f = (config: Record<string, unknown>): Field => {
   return config as unknown as Field;

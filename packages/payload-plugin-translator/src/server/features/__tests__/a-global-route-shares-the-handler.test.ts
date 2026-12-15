@@ -4,25 +4,22 @@ import { fileURLToPath } from "node:url";
 import type { Endpoint, PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { resolveSettings } from "../../../settings.js";
-import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { CancelHandler } from "../cancel/handler.js";
-import { createTranslationRoutes } from "../createTranslationRoutes.js";
-import { EnqueueTranslationHandler } from "../enqueue-translation/handler.js";
-import { GetDocumentStateHandler } from "../get-document-state/handler.js";
-import { GetDocumentStatusHandler } from "../get-document-status/handler.js";
-import { TranslateFieldHandler } from "../translate-field/handler.js";
-import { createFieldRoute } from "../translate-field/route.js";
-import { translationLanguages } from "../_lib/index.js";
-import { RunTranslationHandler } from "../run-translation/handler.js";
-import { RetryTranslationHandler } from "../retry-translation/handler.js";
-import {
-  createDismissStalenessRoute,
-  createGetDocumentStalenessRoute,
-} from "../staleness/route.js";
-import { DismissStalenessHandler } from "../staleness/dismissStaleness.handler.js";
-import { GetDocumentStalenessHandler } from "../staleness/getDocumentStaleness.handler.js";
-import { checksGranted, served } from "./served.js";
+import { resolveSettings } from "../../../settings";
+import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore";
+import { CancelHandler } from "../cancel/handler";
+import { createTranslationRoutes } from "../createTranslationRoutes";
+import { EnqueueTranslationHandler } from "../enqueue-translation/handler";
+import { GetDocumentStateHandler } from "../get-document-state/handler";
+import { GetDocumentStatusHandler } from "../get-document-status/handler";
+import { TranslateFieldHandler } from "../translate-field/handler";
+import { createFieldRoute } from "../translate-field/route";
+import { translationLanguages } from "../_lib/index";
+import { RunTranslationHandler } from "../run-translation/handler";
+import { RetryTranslationHandler } from "../retry-translation/handler";
+import { createDismissStalenessRoute, createGetDocumentStalenessRoute } from "../staleness/route";
+import { DismissStalenessHandler } from "../staleness/dismissStaleness.handler";
+import { GetDocumentStalenessHandler } from "../staleness/getDocumentStaleness.handler";
+import { checksGranted, served } from "./served";
 
 const FEATURES = dirname(dirname(fileURLToPath(import.meta.url)));
 

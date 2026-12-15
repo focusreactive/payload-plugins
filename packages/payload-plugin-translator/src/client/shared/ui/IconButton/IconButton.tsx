@@ -1,9 +1,9 @@
 import classNames from "classnames";
 import { type ComponentPropsWithRef, forwardRef } from "react";
 
-import { ChevronRightIcon } from "../../lib/assets/icons/ChevronRightIcon.js";
-import { CloseIcon } from "../../lib/assets/icons/CloseIcon.js";
-import { MoreIcon } from "../../lib/assets/icons/MoreIcon.js";
+import { ChevronRightIcon } from "../../lib/assets/icons/ChevronRightIcon";
+import { CloseIcon } from "../../lib/assets/icons/CloseIcon";
+import { MoreIcon } from "../../lib/assets/icons/MoreIcon";
 
 import styles from "./styles.module.scss";
 

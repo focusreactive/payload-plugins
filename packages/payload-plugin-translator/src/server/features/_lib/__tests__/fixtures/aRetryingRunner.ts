@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 
-import type { TaskRunner } from "../../../../modules/task-runner/index.js";
-import type { RunResult } from "../../../../modules/task-runner/types.js";
-import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes.js";
+import type { TaskRunner } from "../../../../modules/task-runner/index";
+import type { RunResult } from "../../../../modules/task-runner/types";
+import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes";
 
 export const SUCCESS: RunResult = { success: true };
 

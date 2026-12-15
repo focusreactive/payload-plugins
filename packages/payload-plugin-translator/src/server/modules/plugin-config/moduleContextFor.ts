@@ -1,17 +1,17 @@
 import type { Endpoint, PayloadRequest } from "payload";
 
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import { holdsGate } from "../../shared/access/holdsGate.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import { holdsGate } from "../../shared/access/holdsGate";
 
-import { guardedRoute } from "./guardedRoute.js";
-import type { ModuleRoute, RightReference } from "./ModuleRoute.types.js";
-import { modulePathPrefix } from "./modulePathPrefix.js";
-import type { RightTable } from "./RightTable.js";
-import { refuseABadRoutePath } from "./routePathGrammar.js";
-import type { OwnedRoute } from "./routerDispatchClash.types.js";
-import { TRANSLATOR_NAMESPACE } from "./builtInNames.js";
-import type { ModuleContext } from "./types.js";
-import type { TranslatorSettings } from "../../../settings.js";
+import { guardedRoute } from "./guardedRoute";
+import type { ModuleRoute, RightReference } from "./ModuleRoute.types";
+import { modulePathPrefix } from "./modulePathPrefix";
+import type { RightTable } from "./RightTable";
+import { refuseABadRoutePath } from "./routePathGrammar";
+import type { OwnedRoute } from "./routerDispatchClash.types";
+import { TRANSLATOR_NAMESPACE } from "./builtInNames";
+import type { ModuleContext } from "./types";
+import type { TranslatorSettings } from "../../../settings";
 
 type ModuleContextDeps = {
   moduleName: string;

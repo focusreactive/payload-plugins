@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { LifecycleNotifier } from "../LifecycleNotifier.js";
-import type { TranslationTask } from "../types.js";
+import { LifecycleNotifier } from "../LifecycleNotifier";
+import type { TranslationTask } from "../types";
 
 const task: TranslationTask = {
   kind: "collection",
@@ -106,23 +106,12 @@ describe("LifecycleNotifier", () => {
 });
 
 describe("LifecycleNotifier — a failure with no onFailed configured", () => {
-  it("logs the failure", async () => {
-    const logger = makeLogger();
-    const error = new Error("provider unreachable");
-
-    await new LifecycleNotifier({}, logger).failed(task, error);
-
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: error }));
-  });
-
-  it("names the document and the locale it failed for", async () => {
+  it("writes no log of its own: the run record's report already names the failure", async () => {
     const logger = makeLogger();
 
-    await new LifecycleNotifier({}, logger).failed(task, new Error("boom"));
+    await new LifecycleNotifier({}, logger).failed(task, new Error("provider unreachable"));
 
-    const logged = logger.error.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(logged).toMatchObject({ collection: "posts", id: "doc-1", targetLng: "de" });
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it("does not log when a configured onFailed handled it", async () => {
@@ -133,5 +122,21 @@ describe("LifecycleNotifier — a failure with no onFailed configured", () => {
 
     expect(onFailed).toHaveBeenCalledTimes(1);
     expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("still logs a callback that threw, with the error it threw", async () => {
+    const logger = makeLogger();
+    const thrown = new Error("callback boom");
+
+    await new LifecycleNotifier(
+      {
+        onFailed: () => {
+          throw thrown;
+        },
+      },
+      logger
+    ).failed(task, new Error("boom"));
+
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: thrown }));
   });
 });

@@ -1,4 +1,4 @@
-import type { DocumentAddress } from "./DocumentAddress.types.js";
+import type { DocumentAddress } from "./DocumentAddress.types";
 
 export function documentWords(address: DocumentAddress): string {
   return address.kind === "global"

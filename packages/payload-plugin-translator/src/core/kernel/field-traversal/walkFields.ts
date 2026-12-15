@@ -1,5 +1,5 @@
-import { TranslatorBug } from "../../errors/index.js";
-import { classifyField, tabScopes } from "./kernel.js";
+import { TranslatorBug } from "../../errors/index";
+import { classifyField, tabScopes } from "./kernel";
 import type {
   ArrayFieldLike,
   BlocksFieldLike,
@@ -8,7 +8,8 @@ import type {
   FieldWalker,
   GroupFieldLike,
   TabLike,
-} from "./types.js";
+  TabsFieldLike,
+} from "./types";
 
 /**
  * Internal engine backing {@link walkFields}. Methods return `true` to mean "stop requested —
@@ -42,17 +43,16 @@ class FieldTreeWalker<Cursor extends object, Out> {
           if (this.level(structure.fields, cursor, out)) return true;
           break;
         case "tabs":
-          for (const scope of tabScopes(structure.field)) {
-            if (scope.named) {
-              if (this.object(scope.tab, scope.tab.name, scope.tab.fields, cursor, out))
-                return true;
-            } else if (this.level(scope.fields, cursor, out)) {
-              return true;
-            }
-          }
+          if (this.tabs(structure.field, cursor, out)) return true;
           break;
         case "group":
-          if (this.object(structure.field, structure.name, structure.fields, cursor, out))
+          if (
+            this.object(
+              { field: structure.field, key: structure.name, childFields: structure.fields },
+              cursor,
+              out
+            )
+          )
             return true;
           break;
         case "array":
@@ -73,11 +73,29 @@ class FieldTreeWalker<Cursor extends object, Out> {
     return false;
   }
 
+  private tabs(field: TabsFieldLike, cursor: Cursor, out: ChildOutput<Out>[]): boolean {
+    for (const scope of tabScopes(field)) {
+      if (scope.named) {
+        const boundary = { field: scope.tab, key: scope.tab.name, childFields: scope.tab.fields };
+        if (this.object(boundary, cursor, out)) return true;
+      } else if (this.level(scope.fields, cursor, out)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Descend a single-object boundary (named group or named tab) and assemble it. */
   private object(
-    field: GroupFieldLike | (TabLike & { name: string }),
-    key: string,
-    childFields: FieldLike[],
+    {
+      field,
+      key,
+      childFields,
+    }: {
+      field: GroupFieldLike | (TabLike & { name: string });
+      key: string;
+      childFields: FieldLike[];
+    },
     cursor: Cursor,
     out: ChildOutput<Out>[]
   ): boolean {

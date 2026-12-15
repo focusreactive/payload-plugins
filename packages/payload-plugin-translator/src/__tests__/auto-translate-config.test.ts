@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { CollectionConfig, GlobalConfig } from "payload";
 
-import { getAutoTranslateConfig } from "../core/domain/auto-translate/index.js";
-import { withAutoTranslate } from "../auto-translate-config.js";
+import { getAutoTranslateConfig } from "../core/domain/auto-translate/index";
+import { withAutoTranslate } from "../auto-translate-config";
 
 const collection = (over: Partial<CollectionConfig> = {}): CollectionConfig =>
   ({ slug: "posts", fields: [], ...over }) as CollectionConfig;

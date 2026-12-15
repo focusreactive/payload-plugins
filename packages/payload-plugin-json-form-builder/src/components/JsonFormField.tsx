@@ -1,7 +1,7 @@
 import type { JSONFieldServerComponent } from "payload";
 import type { ComponentProps } from "react";
-import { serverOf } from "../field/index.js";
-import { JsonFormClient } from "./JsonFormClient.js";
+import { serverOf } from "../field/index";
+import { JsonFormClient } from "./JsonFormClient";
 
 type Props = ComponentProps<JSONFieldServerComponent> & {
   library?: boolean;

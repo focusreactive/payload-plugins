@@ -1,12 +1,12 @@
 import type { Where } from "payload";
 
-import { type RequestScope, freshReq } from "../../../../shared/payload/RequestScope.shapes.js";
-import { JOBS_COLLECTION } from "../config.js";
-import { JobReopenFailed } from "./errors/JobReopenFailed.js";
-import type { JobsStore } from "./JobsStore.shapes.js";
-import { OPEN_JOB_FIELDS } from "./openJobFields.js";
-import type { OwnJob, ReopenOptions, ReopenResult } from "./reopenJob.types.js";
-import type { PayloadJob } from "./types.js";
+import { type RequestScope, freshReq } from "../../../../shared/payload/RequestScope.shapes";
+import { JOBS_COLLECTION } from "../config";
+import { JobReopenFailed } from "./errors/JobReopenFailed";
+import type { JobsStore } from "./JobsStore.shapes";
+import { OPEN_JOB_FIELDS } from "./openJobFields";
+import type { OwnJob, ReopenOptions, ReopenResult } from "./reopenJob.types";
+import type { PayloadJob } from "./types";
 
 const STOPPED_UNCLAIMED: Where[] = [
   { hasError: { equals: true } },

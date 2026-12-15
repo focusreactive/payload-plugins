@@ -1,8 +1,8 @@
 import type { Payload, Where } from "payload";
 
-import { JOBS_COLLECTION } from "../config.js";
-import { type RequestScope, freshReq } from "../../../../shared/payload/RequestScope.shapes.js";
-import type { PayloadJob } from "./types.js";
+import { JOBS_COLLECTION } from "../config";
+import { type RequestScope, freshReq } from "../../../../shared/payload/RequestScope.shapes";
+import type { PayloadJob } from "./types";
 
 export function ownJobs(workflowName: string): Where {
   return { workflowSlug: { equals: workflowName } };

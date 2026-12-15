@@ -2,7 +2,7 @@
 
 import { ReactNode } from "react";
 import type { BlocksFieldClient, FieldState, FormState } from "payload";
-import { BlockLabelWithPresets } from "../presetActions/index.js";
+import { BlockLabelWithPresets } from "../presetActions/index";
 
 const LOCAL_STORAGE_CLIPBOARD_KEY = "_payloadClipboard";
 

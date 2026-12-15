@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
-import { RESERVED_MODULE_NAMES } from "../builtInNames.js";
-import { loadPathMatcher } from "../loadPathMatcher.js";
-import { routesOverlap } from "../routeOverlap.js";
-import type { Route } from "../Route.types.js";
+import { ENDPOINTS } from "../../../../types/wire/endpoints";
+import { RESERVED_MODULE_NAMES } from "../builtInNames";
+import { loadPathMatcher } from "../loadPathMatcher";
+import { routesOverlap } from "../routeOverlap";
+import type { Route } from "../Route.types";
 
 const BUILT_IN: Route[] = [
   ...Object.values(ENDPOINTS),

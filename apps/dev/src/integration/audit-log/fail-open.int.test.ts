@@ -11,8 +11,8 @@ import {
   targetEvents,
   timestampAfterEverythingSoFar,
   withAuditInsertsBlocked,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
 
 const canBlockAuditInsertsWithSql = dbAdapterName() !== "mongo";
 

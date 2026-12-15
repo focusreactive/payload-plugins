@@ -1,9 +1,6 @@
-import { asObject } from "../../core/kernel/utils/asObject.js";
-import { readJson } from "../../core/kernel/utils/readJson.js";
-import {
-  decodeSegments,
-  markTokensOf,
-} from "../../translation-providers/shared/wire/inlineMarks.js";
+import { asObject } from "../../core/kernel/utils/asObject";
+import { readJson } from "../../core/kernel/utils/readJson";
+import { decodeSegments, markTokensOf } from "../../translation-providers/shared/wire/inlineMarks";
 
 export function keepsMarkTokens(source: string, answer: string): boolean {
   const sent = markTokensOf(source);

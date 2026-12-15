@@ -1,4 +1,4 @@
-import type { ListLocaleState } from "../../../../types/wire/ListTranslationState.js";
+import type { ListLocaleState } from "../../../../types/wire/ListTranslationState";
 
 export function unmatchedListsOf({
   content,

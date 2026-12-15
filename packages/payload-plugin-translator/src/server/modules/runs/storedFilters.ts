@@ -1,8 +1,8 @@
 import {
   TranslationFilterSchema,
   type TranslationFilter,
-} from "../../../core/domain/selection/index.js";
-import { readJson } from "../../../core/kernel/utils/readJson.js";
+} from "../../../core/domain/selection/index";
+import { readJson } from "../../../core/kernel/utils/readJson";
 
 /**
  * No filters means the whole document, so an empty list stores as `null` rather than `"[]"` — the

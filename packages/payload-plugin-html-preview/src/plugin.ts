@@ -1,12 +1,12 @@
 import { createGuardedPlugin, holdsCapability } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, Plugin } from "payload";
 
-import { assetHandler } from "./endpoints/asset.js";
-import { frameHandler } from "./endpoints/frame.js";
-import { pageHandler } from "./endpoints/page.js";
-import { registerHtmlPreviewTools } from "./mcp/tools.js";
-import { pagePreviewUrl } from "./lib/pagePreviewUrl.js";
-import { readRenderInput, renderHandler } from "./endpoints/render.js";
+import { assetHandler } from "./endpoints/asset";
+import { frameHandler } from "./endpoints/frame";
+import { pageHandler } from "./endpoints/page";
+import { registerHtmlPreviewTools } from "./mcp/tools";
+import { pagePreviewUrl } from "./lib/pagePreviewUrl";
+import { readRenderInput, renderHandler } from "./endpoints/render";
 import {
   ASSET_PATH,
   FRAME_PATH,
@@ -14,9 +14,9 @@ import {
   PAGE_PATH,
   PLUGIN_NAME,
   RENDER_PATH,
-} from "./lib/constants.js";
-import { checkSiteOrigins } from "./lib/siteFetch.js";
-import type { HtmlPreviewCapability, HtmlPreviewConfig, HtmlPreviewOptions } from "./types.js";
+} from "./lib/constants";
+import { checkSiteOrigins } from "./lib/siteFetch";
+import type { HtmlPreviewCapability, HtmlPreviewConfig, HtmlPreviewOptions } from "./types";
 
 const LISTENER = "@focus-reactive/payload-plugin-html-preview/client#ClickToEditListener";
 

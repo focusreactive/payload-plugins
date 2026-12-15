@@ -1,19 +1,19 @@
-import { ServerResponse } from "../../../../../../server/shared/index.js";
-import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
+import { ServerResponse } from "../../../../../../server/shared/index";
+import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler";
 import {
   EnqueueDocumentInputSchema,
   EnqueueListInputSchema,
-} from "../../../../../../server/features/enqueue-translation/model.js";
-import { CancelInputSchema } from "../../../../../../server/features/cancel/model.js";
-import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index.js";
-import { DismissStalenessInputSchema } from "../../../../../../server/features/staleness/model.js";
-import { CollectionRetryInputSchema } from "../../../../../../server/features/retry-translation/model.js";
-import type { EnqueueResponse } from "../../../../../../types/wire/ActionBodies.js";
-import type { LocaleCode } from "../../../../../../types/wire/primitives.js";
+} from "../../../../../../server/features/enqueue-translation/model";
+import { CancelInputSchema } from "../../../../../../server/features/cancel/model";
+import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index";
+import { DismissStalenessInputSchema } from "../../../../../../server/features/staleness/model";
+import { CollectionRetryInputSchema } from "../../../../../../server/features/retry-translation/model";
+import type { EnqueueResponse } from "../../../../../../types/wire/ActionBodies";
+import type { LocaleCode } from "../../../../../../types/wire/primitives";
 
-import { localesOf } from "./localesOf.js";
-import { NOT_MANAGED, NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals.js";
-import type { StubDeps } from "./StubDeps.js";
+import { localesOf } from "./localesOf";
+import { NOT_MANAGED, NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals";
+import type { StubDeps } from "./StubDeps";
 
 const asked = (target: LocaleCode | LocaleCode[]): LocaleCode[] =>
   typeof target === "string" ? [target] : target;

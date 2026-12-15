@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { runRow } from "./runRecordStore.js";
-import { inMemoryRunRecordStore } from "./inMemoryRunRecordStore.js";
+import { runRow } from "./runRecordStore";
+import { inMemoryRunRecordStore } from "./inMemoryRunRecordStore";
 
 const failed = (over: Parameters<typeof runRow>[0]) => {
   return runRow({ outcome: "failed", startedAt: "2026-10-27T10:00:01.000Z", attempts: 1, ...over });

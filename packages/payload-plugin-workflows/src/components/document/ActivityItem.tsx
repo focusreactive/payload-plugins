@@ -2,11 +2,11 @@
 
 import { Button } from "@payloadcms/ui";
 
-import type { ViewAction, ViewActivity } from "../../types.js";
-import { personName, type People } from "../shared/format.js";
-import { shownActions } from "../shared/indicator.js";
-import { StatusPill } from "../shared/StatusPill.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+import type { ViewAction, ViewActivity } from "../../types";
+import { personName, type People } from "../shared/format";
+import { shownActions } from "../shared/indicator";
+import { StatusPill } from "../shared/StatusPill";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 interface Props {
   activity: ViewActivity;

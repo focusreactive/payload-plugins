@@ -1,4 +1,4 @@
-import type { PayloadJob } from "../../store/types.js";
+import type { PayloadJob } from "../../store/types";
 
 export const WORKFLOW = "translate_document";
 

@@ -2,16 +2,16 @@ import type { z } from "zod";
 import { combineWhereConstraints, mergeListSearchAndWhere } from "payload/shared";
 import type { PayloadRequest, SanitizedCollectionConfig } from "payload";
 
-import { ID_AS_TITLE, type ViewDocuments } from "../../../types/wire/ViewDocuments.js";
-import { ServerResponse } from "../../shared/index.js";
-import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
-import { isCollectionAvailable, readLocales } from "../_lib/index.js";
+import { ID_AS_TITLE, type ViewDocuments } from "../../../types/wire/ViewDocuments";
+import { ServerResponse } from "../../shared/index";
+import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals";
+import { isCollectionAvailable, readLocales } from "../_lib/index";
 
 import {
   ViewDocumentsInputSchema,
   ViewDocumentsQuerySchema,
   type GetViewDocumentsConfig,
-} from "./model.js";
+} from "./model";
 
 const PAYLOAD_DEFAULT_LIST_LIMIT = 10;
 

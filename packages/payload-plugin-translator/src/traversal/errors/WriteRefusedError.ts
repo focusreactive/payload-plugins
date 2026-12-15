@@ -1,5 +1,5 @@
-import type { Slot } from "../contract.js";
-import { TraversalError } from "./TraversalError.js";
+import type { Slot } from "../contract";
+import { TraversalError } from "./TraversalError";
 
 /**
  * A write the walk collected — a placement or a translation — was refused by its position.

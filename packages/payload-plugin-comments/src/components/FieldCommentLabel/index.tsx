@@ -44,7 +44,7 @@ export function FieldCommentLabel({ field, path: fieldPath }: Props) {
   const as = resolveFieldLabelAs(field.type);
   const localized = field.type === "group" ? false : (field.localized ?? false);
   const htmlFor = fieldPath
-    ? `field-${fieldPath.replace(/\./g, "__")}${editDepth > 1 ? `-${editDepth}` : ""}${uuid ? `-${uuid}` : ""}`
+    ? `field-${fieldPath.replace(/\./gu, "__")}${editDepth > 1 ? `-${editDepth}` : ""}${uuid ? `-${uuid}` : ""}`
     : undefined;
 
   const { t } = useTranslation();

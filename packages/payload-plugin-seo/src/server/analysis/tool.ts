@@ -4,7 +4,6 @@ import type { AnalysisResult, CategoryResult } from "../../engine/types/analysis
 import { buildInput } from "../../components/SeoDrawer/buildInput";
 import { sanitizeStoredKeyphrases, type StoredKeyphrase } from "../../keyphrases/stored";
 import { readDocId } from "../../keyphrases/docTarget";
-import { en } from "../../translations/messages/en";
 import { createTranslator } from "../../translations/translate";
 import type { SeoCollectionConfig, SeoPluginOptions } from "../../types/config";
 import { extractContentHtml } from "../extractContent";

@@ -1,4 +1,4 @@
-import { OWNER_ATTRIBUTE } from "./constants.js";
+import { OWNER_ATTRIBUTE } from "./constants";
 
 export const FIELD_ID_PREFIX = "field-";
 const FIELD_ID_SEPARATOR = "__";

@@ -2,9 +2,12 @@ import type { Config, PayloadRequest } from "payload";
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { BlockTemplates } from "../../src/blockTemplates";
+import {
+  type BlockTemplates,
+  createPresetBlockTemplates,
+  PRESET_TEMPLATES_LIMIT,
+} from "../../src/blockTemplates";
 
-import { createPresetBlockTemplates, PRESET_TEMPLATES_LIMIT } from "../../src/blockTemplates";
 import { presetsPlugin } from "../../src/plugin";
 
 const HERO_PRESET = {

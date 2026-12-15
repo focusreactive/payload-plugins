@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 
-import { BATCH_REBUILD_ITEM } from "../../../entities/translation/index.js";
-import { BarLine } from "../../../features/run-bar/index.js";
-import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog/index.js";
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import { SplitButton } from "../../../shared/ui/SplitButton/index.js";
-import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
+import { BATCH_REBUILD_ITEM } from "../../../entities/translation/index";
+import { BarLine } from "../../../features/run-bar/index";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog/index";
+import InfoPopover from "../../../shared/ui/InfoPopover/index";
+import { SplitButton } from "../../../shared/ui/SplitButton/index";
+import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
 
-import type { CollectionRunBarProps } from "./CollectionRunBar.types.js";
+import type { CollectionRunBarProps } from "./CollectionRunBar.types";
 
 import styles from "./styles.module.scss";
 

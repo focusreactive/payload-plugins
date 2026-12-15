@@ -1,11 +1,11 @@
 "use client";
 
-import { type BarState, liveLine, runControlNames } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { BarLine } from "./BarLine.js";
-import type { RunCommands } from "./RunCommands.types.js";
-import { RunButton } from "./RunButton.js";
-import { RunRules } from "./RunRules.js";
+import { type BarState, liveLine, runControlNames } from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { BarLine } from "./BarLine";
+import type { RunCommands } from "./RunCommands.types";
+import { RunButton } from "./RunButton";
+import { RunRules } from "./RunRules";
 
 type LiveControlsProps = {
   state: Extract<BarState, { kind: "queued" | "translating" }>;

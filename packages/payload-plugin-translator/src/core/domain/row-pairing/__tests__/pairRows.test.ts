@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { pairRows } from "../pairRows.js";
-import { isUnlinkedList, ROW_LINK_FIELD } from "../rowLink.js";
+import { pairRows } from "../pairRows";
+import { isUnlinkedList, ROW_LINK_FIELD } from "../rowLink";
 
 const hero = (id: string, link?: string | null) => {
   return {

@@ -1,9 +1,9 @@
 import type { Payload } from "payload";
 
-import type { RunResult } from "../types.js";
-import { chunksOf } from "../../../shared/utils/chunksOf.js";
-import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
-import { type JobVerdict, reopenVerdict } from "./model/index.js";
+import type { RunResult } from "../types";
+import { chunksOf } from "../../../shared/utils/chunksOf";
+import type { RequestScope } from "../../../shared/payload/RequestScope.shapes";
+import { type JobVerdict, reopenVerdict } from "./model/index";
 import {
   type PayloadJob,
   findOwnJobs,
@@ -11,7 +11,7 @@ import {
   ownJobs,
   pointerOf,
   reopenJob,
-} from "./store/index.js";
+} from "./store/index";
 
 const READ_CHUNK = 100;
 const WRITES_AT_ONCE = 10;

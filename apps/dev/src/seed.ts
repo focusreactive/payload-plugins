@@ -4,8 +4,7 @@ import config from "./payload.config";
 import { articles } from "./seed/articles";
 import { footerDe, footerEn, headerDe, headerEn } from "./seed/globals";
 import { IMAGES, LOGO, renderImage } from "./seed/media";
-import type { ImageIds } from "./seed/pages";
-import { pageTranslations, pagesEn } from "./seed/pages";
+import { type ImageIds, pageTranslations, pagesEn } from "./seed/pages";
 import { deepNestSample } from "./seed/playground";
 import {
   handWrittenTitle,

@@ -1,4 +1,4 @@
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 
 export function directionText(original: LocaleCode, target: LocaleCode): string {
   return `${original.toUpperCase()} → ${target.toUpperCase()}`;

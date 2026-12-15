@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import type { ManagedCollectionsConfig } from "./RunRecord.shapes.js";
+import type { ManagedCollectionsConfig } from "./RunRecord.shapes";
 
 export const DEFAULT_RUNS_SLUG = "translator-runs";
 

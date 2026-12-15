@@ -1,14 +1,11 @@
 import type { PayloadRequest } from "payload";
 
-import {
-  documentKeyText,
-  type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
-import { TranslatorBug } from "../../../core/errors/index.js";
-import type { RunHandle, TaskInput } from "../../modules/task-runner/types.js";
-import type { Requester } from "../payload/RequestScope.shapes.js";
+import { documentKeyText, type DocumentAddress } from "../../../core/domain/document-address/index";
+import { TranslatorBug } from "../../../core/errors/index";
+import type { RunHandle, TaskInput } from "../../modules/task-runner/types";
+import type { Requester } from "../payload/RequestScope.shapes";
 
-import { refusedDocuments } from "./refusedDocuments.js";
+import { refusedDocuments } from "./refusedDocuments";
 
 declare const workWasAskedAbout: unique symbol;
 declare const handleWasAskedAbout: unique symbol;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildHeadingTree } from "../../../../src/engine/runAnalysis/services/derive-vitals/heading-tree";
-import type { FlatHeading } from "../../../../src/engine/runAnalysis/services/derive-vitals/heading-tree";
+import {
+  buildHeadingTree,
+  type FlatHeading,
+} from "../../../../src/engine/runAnalysis/services/derive-vitals/heading-tree";
 
 const h = (level: 1 | 2 | 3 | 4 | 5 | 6, text: string): FlatHeading => ({ level, text });
 

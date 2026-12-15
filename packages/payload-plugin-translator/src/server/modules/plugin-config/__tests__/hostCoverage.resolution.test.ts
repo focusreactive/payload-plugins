@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { hostCoverage } from "../hostCoverage.js";
+import { hostCoverage } from "../hostCoverage";
 
 const packageRoot = fileURLToPath(new URL("../../../../../", import.meta.url));
 const source = readFileSync(new URL("../loadPathMatcher.ts", import.meta.url), "utf-8");

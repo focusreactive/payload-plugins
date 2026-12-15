@@ -1,7 +1,7 @@
 import { toWords } from "payload/shared";
 
-import { referencedBlocks, walkSchema } from "../../../core/kernel/field-traversal/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
+import { referencedBlocks, walkSchema } from "../../../core/kernel/field-traversal/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
 
 type LabelledBlock = {
   slug: string;

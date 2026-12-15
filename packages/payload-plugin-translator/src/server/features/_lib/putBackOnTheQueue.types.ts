@@ -1,8 +1,8 @@
 import type { PayloadRequest } from "payload";
 
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import type { TaskRunner } from "../../modules/task-runner/index.js";
-import type { AuthorisedHandle } from "../../shared/access/authorised.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import type { TaskRunner } from "../../modules/task-runner/index";
+import type { AuthorisedHandle } from "../../shared/access/authorised";
 
 export type PutBack = {
   req: PayloadRequest;

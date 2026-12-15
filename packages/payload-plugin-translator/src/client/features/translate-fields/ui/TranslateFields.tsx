@@ -1,8 +1,8 @@
 "use client";
 
-import { PickFields } from "./PickFields.js";
-import type { PickingFields, WholeDocumentFields } from "./TranslateFields.types.js";
-import { WholeDocument } from "./WholeDocument.js";
+import { PickFields } from "./PickFields";
+import type { PickingFields, WholeDocumentFields } from "./TranslateFields.types";
+import { WholeDocument } from "./WholeDocument";
 
 type TranslateFieldsProps = PickingFields | WholeDocumentFields;
 

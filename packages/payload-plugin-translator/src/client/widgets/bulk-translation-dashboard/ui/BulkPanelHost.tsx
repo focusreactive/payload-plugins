@@ -3,19 +3,19 @@
 import { useListQuery } from "@payloadcms/ui";
 import { useId, useMemo, useRef, useState } from "react";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import { useBulkSelection } from "../../../entities/bulk-selection/index.js";
-import { type LocaleChoice, useListTranslationState } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import SideDrawer from "../../../shared/ui/SideDrawer/index.js";
-import type { CollectionLabels } from "../model/CollectionWords.types.js";
-import { collectionWords } from "../model/collectionWords.js";
-import { CancelQueued } from "./CancelQueued.js";
-import { CollectionPanel } from "./CollectionPanel.js";
-import { PanelToggle } from "./PanelToggle.js";
-import { useFollowEditorTicks } from "./useFollowEditorTicks.js";
-import { useFreezeView } from "./useFreezeView.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import { useBulkSelection } from "../../../entities/bulk-selection/index";
+import { type LocaleChoice, useListTranslationState } from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useListView } from "../../../shared/lib/payload/hooks/useListView";
+import SideDrawer from "../../../shared/ui/SideDrawer/index";
+import type { CollectionLabels } from "../model/CollectionWords.types";
+import { collectionWords } from "../model/collectionWords";
+import { CancelQueued } from "./CancelQueued";
+import { CollectionPanel } from "./CollectionPanel";
+import { PanelToggle } from "./PanelToggle";
+import { useFollowEditorTicks } from "./useFollowEditorTicks";
+import { useFreezeView } from "./useFreezeView";
 
 import styles from "./styles.module.scss";
 
@@ -57,7 +57,7 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
           ref={toggle}
           count={count}
           expanded={mode !== "closed"}
-          onToggle={() => (mode === "open" ? close() : setMode("open"))}
+          onToggle={() => (mode === "closed" ? setMode("open") : close())}
         />
       )}
       <SideDrawer

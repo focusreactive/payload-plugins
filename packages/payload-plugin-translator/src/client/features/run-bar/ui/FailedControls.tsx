@@ -9,13 +9,13 @@ import {
   retryNote,
   retryText,
   runControlNames,
-} from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import type { MenuItem } from "../../../shared/ui/MoreMenu/index.js";
-import { BarLine } from "./BarLine.js";
-import { StartControl } from "./IdleControls.js";
-import type { RunCommands } from "./RunCommands.types.js";
-import { RunButton } from "./RunButton.js";
+} from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import type { MenuItem } from "../../../shared/ui/MoreMenu/index";
+import { BarLine } from "./BarLine";
+import { StartControl } from "./IdleControls";
+import type { RunCommands } from "./RunCommands.types";
+import { RunButton } from "./RunButton";
 
 type FailedControlsProps = {
   state: Extract<BarState, { kind: "failed" }>;

@@ -1,1 +1,1 @@
-export { ConfirmDialog } from "./ConfirmDialog.js";
+export { ConfirmDialog } from "./ConfirmDialog";

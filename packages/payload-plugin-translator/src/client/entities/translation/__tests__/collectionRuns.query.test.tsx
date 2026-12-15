@@ -4,10 +4,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext.js";
-import { POLL_INTERVAL_MS } from "../queries/polling.js";
-import { useCollectionRuns } from "../queries/useCollectionRuns.js";
-import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
+import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext";
+import { POLL_INTERVAL_MS } from "../queries/polling";
+import { useCollectionRuns } from "../queries/useCollectionRuns";
+import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture";
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 

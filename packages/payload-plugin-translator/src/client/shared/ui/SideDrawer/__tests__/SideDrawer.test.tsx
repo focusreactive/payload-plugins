@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import SideDrawer from "../SideDrawer.js";
-import { useDrawerOverlay } from "../useDrawerOverlay.js";
+import SideDrawer from "../SideDrawer";
+import { useDrawerOverlay } from "../useDrawerOverlay";
 
 const drawer = (open: boolean, onClose: () => void) => {
   return (

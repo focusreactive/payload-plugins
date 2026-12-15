@@ -1,10 +1,15 @@
-import { heading, image, paragraph } from "@focus-reactive/payload-plugin-seo/content";
-import type { ContentNode, DocQuery, DocStore } from "@focus-reactive/payload-plugin-seo/content";
+import {
+  heading,
+  image,
+  paragraph,
+  type ContentNode,
+  type DocQuery,
+  type DocStore,
+} from "@focus-reactive/payload-plugin-seo/content";
 
 import type { SectionHeadingFields } from "@/payload-types";
 
-import { collectLinkRefs, linkToContentNode } from "./links";
-import type { LinkResolveCtx, LinkValue } from "./links";
+import { collectLinkRefs, linkToContentNode, type LinkResolveCtx, type LinkValue } from "./links";
 import { collectRichTextRefs } from "./richTextRefs";
 import type { ImageGroup, Upload, UploadField } from "./types";
 

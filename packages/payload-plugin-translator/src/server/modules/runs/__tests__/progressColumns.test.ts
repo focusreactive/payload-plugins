@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clearedByRequeue, clearedByRestart } from "../progressColumns.js";
+import { clearedByRequeue, clearedByRestart } from "../progressColumns";
 
 describe("the progress columns", () => {
   it("a restart clears the ending and keeps the start", () => {

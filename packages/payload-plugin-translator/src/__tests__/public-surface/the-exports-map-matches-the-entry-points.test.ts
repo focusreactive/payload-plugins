@@ -3,7 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { ENTRY_POINTS, SRC } from "./entry-points.js";
+import { ENTRY_POINTS, SRC } from "./entry-points";
 
 const PACKAGE = path.join(SRC, "..");
 

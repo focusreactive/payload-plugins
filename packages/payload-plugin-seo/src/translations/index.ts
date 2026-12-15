@@ -1,7 +1,6 @@
 import { cs } from "./messages/cs";
 import { en } from "./messages/en";
-import { normalizeMessageKey, TRANSLATION_NAMESPACE } from "./translate";
-import type { Messages } from "./translate";
+import { normalizeMessageKey, TRANSLATION_NAMESPACE, type Messages } from "./translate";
 import type { Translations } from "./types";
 
 export const BUNDLED_MESSAGES: Record<string, Messages> = { en, cs };

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useFocusKeptInBar } from "../useFocusKeptInBar.js";
+import { useFocusKeptInBar } from "../useFocusKeptInBar";
 
 type BarProps = { withButton: boolean; line: "status" | "alert" };
 

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import type { TranslatableTextPresence } from "../../../../core/domain/content-projection/holdsTranslatableText.js";
-import { localesHoldingContent } from "../localesHoldingContent.js";
-import { payloadWithBoth } from "./fixtures/payloadWithBoth.js";
+import type { TranslatableTextPresence } from "../../../../core/domain/content-projection/holdsTranslatableText";
+import { localesHoldingContent } from "../localesHoldingContent";
+import { payloadWithBoth } from "./fixtures/payloadWithBoth";
 
 /** Stands in for the walk: a document holds text when its `title` does. */
 const titleHoldsText: TranslatableTextPresence = (_collection, doc) =>

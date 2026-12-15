@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
-import { TRANSLATE, TRANSLATE_IN_BULK } from "../../../modules/plugin-config/rights.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
+import { TRANSLATE, TRANSLATE_IN_BULK } from "../../../modules/plugin-config/rights";
 
-import { createEnqueueListRoute, createEnqueueRoute } from "../route.js";
-import type { EnqueueConfig } from "../model.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { createEnqueueListRoute, createEnqueueRoute } from "../route";
+import type { EnqueueConfig } from "../model";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
 const config: EnqueueConfig = {
   managed: { collections: new Set(), globals: new Set<string>() },

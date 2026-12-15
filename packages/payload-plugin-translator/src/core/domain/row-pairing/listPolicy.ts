@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ListPolicy } from "./ListPolicy.types.js";
+import type { ListPolicy } from "./ListPolicy.types";
 
 export const DEFAULT_LIST_POLICY: ListPolicy = {
   rebuild: false,

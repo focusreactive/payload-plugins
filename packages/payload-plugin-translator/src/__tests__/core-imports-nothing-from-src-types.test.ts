@@ -68,10 +68,10 @@ describe("core imports nothing from src/types", () => {
   });
 
   it.each([
-    ['import type { A } from "../../../types/CollectionSchemaMap.js";', "a static import"],
-    ['export type { A } from "../../../types/wire/index.js";', "a re-export"],
-    ['const a = await import("../../../types/x.js");', "a dynamic import"],
-    ['type A = import("../../../types/x.js").A;', "an import type"],
+    ['import type { A } from "../../../types/CollectionSchemaMap";', "a static import"],
+    ['export type { A } from "../../../types/wire/index";', "a re-export"],
+    ['const a = await import("../../../types/x");', "a dynamic import"],
+    ['type A = import("../../../types/x").A;', "an import type"],
   ])("reports %s (%s)", (text) => {
     const file = path.join(CORE, "domain", "runs", "fixture.ts");
     expect(reachesIntoTypes(file, text)).toHaveLength(1);
@@ -79,6 +79,6 @@ describe("core imports nothing from src/types", () => {
 
   it("lets core import its own siblings", () => {
     const file = path.join(CORE, "domain", "runs", "fixture.ts");
-    expect(reachesIntoTypes(file, 'import { a } from "../document-address/index.js";')).toEqual([]);
+    expect(reachesIntoTypes(file, 'import { a } from "../document-address/index";')).toEqual([]);
   });
 });

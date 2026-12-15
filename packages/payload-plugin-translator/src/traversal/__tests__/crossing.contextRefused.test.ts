@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { collectTranslationTargets } from "../collect.js";
-import type { Language } from "../contract.js";
-import { CannotEnterLanguageError } from "../errors/index.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { collectTranslationTargets } from "../collect";
+import type { Language } from "../contract";
+import { CannotEnterLanguageError } from "../errors/index";
+import { sentTextsOf } from "./fixtures/sentText";
 
 const outer = (context: unknown): Language<string, null> => ({
   id: "outer",

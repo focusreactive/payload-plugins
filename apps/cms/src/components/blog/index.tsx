@@ -1,14 +1,13 @@
 import { RichText } from "@/components/richText";
 import { BlogPostCard } from "./BlogPostCard";
-import { BlogStyle } from "./types";
-import type { IBlogSectionProps } from "./types";
+import { BlogStyle, type IBlogSectionProps } from "./types";
 
 export { BlogPostCard } from "./BlogPostCard";
 export type { BlogPostCardProps } from "./types";
 
 // todo: rework section
 
-export const templates: any = {
+export const templates: Record<BlogStyle, { header: string }> = {
   [BlogStyle.ThreeColumn]: { header: "mx-auto max-w-2xl lg:mx-0" },
   [BlogStyle.ThreeColumnWithImages]: { header: "w-full text-center" },
   [BlogStyle.ThreeColumnWithBackgroundImages]: { header: "w-full text-center" },

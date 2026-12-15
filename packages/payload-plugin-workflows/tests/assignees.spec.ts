@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeAssignees, encodeAssignees, userToken } from "../src/assignees.js";
+import { decodeAssignees, encodeAssignees, userToken } from "../src/assignees";
 
 describe("assignee tokens", () => {
   it("keeps a separator typed in an id inside that id", () => {

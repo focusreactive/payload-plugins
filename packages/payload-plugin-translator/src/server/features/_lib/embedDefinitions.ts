@@ -1,7 +1,7 @@
 import {
   type BlockLike,
   projectFieldsToFieldLike,
-} from "../../../core/kernel/field-traversal/index.js";
+} from "../../../core/kernel/field-traversal/index";
 
 /**
  * Both sources of block definitions, projected by value and keyed by slug.

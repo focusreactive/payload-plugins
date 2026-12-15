@@ -1,6 +1,6 @@
-import { isObject } from "../../kernel/utils/isObject.js";
-import type { PairBy, RowIndex, RowPairing, TargetRowAnswer } from "./RowPairing.types.js";
-import { linkOf } from "./rowLink.js";
+import { isObject } from "../../kernel/utils/isObject";
+import type { PairBy, RowIndex, RowPairing, TargetRowAnswer } from "./RowPairing.types";
+import { linkOf } from "./rowLink";
 
 const idOf = (row: unknown): string | null => {
   return isObject(row) && row.id !== undefined && row.id !== null ? String(row.id) : null;

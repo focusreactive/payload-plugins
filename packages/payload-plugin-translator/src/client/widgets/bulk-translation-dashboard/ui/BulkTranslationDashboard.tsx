@@ -2,10 +2,10 @@
 
 import { useListDrawerContext } from "@payloadcms/ui";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
-import type { CollectionLabels } from "../model/CollectionWords.types.js";
-import { BulkPanelHost } from "./BulkPanelHost.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { LocaleChoice } from "../../../entities/translation/index";
+import type { CollectionLabels } from "../model/CollectionWords.types";
+import { BulkPanelHost } from "./BulkPanelHost";
 
 type BulkTranslationDashboardProps = {
   collection: string;

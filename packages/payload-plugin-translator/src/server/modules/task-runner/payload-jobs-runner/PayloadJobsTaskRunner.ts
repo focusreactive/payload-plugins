@@ -1,11 +1,11 @@
 import type { Payload, Where } from "payload";
 
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment, RunResult } from "../types.js";
-import { JOBS_COLLECTION, type PayloadJobsRunnerConfig } from "./config.js";
-import { retryJobs } from "./retryJobs.js";
-import { runGroupKey } from "./runGroup.js";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { TaskRunnerContext } from "../TaskRunnerProvider.interface";
+import type { EnqueueAssignment, RunResult } from "../types";
+import { JOBS_COLLECTION, type PayloadJobsRunnerConfig } from "./config";
+import { retryJobs } from "./retryJobs";
+import { runGroupKey } from "./runGroup";
 import {
   OPEN_JOB_FIELDS,
   type PayloadJob,
@@ -15,14 +15,14 @@ import {
   ownJobs,
   pointerOf,
   reclaimStaleJobs,
-} from "./store/index.js";
-import { owedOnCancel } from "./model/index.js";
+} from "./store/index";
+import { owedOnCancel } from "./model/index";
 import {
   askOf,
   type AuthorisedHandle,
   type AuthorisedWork,
-} from "../../../shared/access/authorised.js";
-import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes.js";
+} from "../../../shared/access/authorised";
+import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes";
 
 const ENQUEUE_CONCURRENCY = 10;
 

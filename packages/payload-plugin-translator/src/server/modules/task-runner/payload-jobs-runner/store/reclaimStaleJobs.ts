@@ -1,7 +1,7 @@
 import type { Payload } from "payload";
 
-import { JOBS_COLLECTION } from "../config.js";
-import { ownJobs } from "./findOwnJobs.js";
+import { JOBS_COLLECTION } from "../config";
+import { ownJobs } from "./findOwnJobs";
 
 export async function reclaimStaleJobs(
   payload: Payload,

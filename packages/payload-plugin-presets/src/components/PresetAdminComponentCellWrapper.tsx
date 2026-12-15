@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PresetAdminComponentCell } from "./PresetAdminComponentCell.js";
-import { usePresetsConfig } from "./usePresetsConfig.js";
-import type { MediaData } from "./shared/index.js";
+import { PresetAdminComponentCell } from "./PresetAdminComponentCell";
+import { usePresetsConfig } from "./usePresetsConfig";
+import type { MediaData } from "./shared/index";
 
 interface CellProps {
   cellData?: number | string | MediaData | null;
@@ -32,18 +32,23 @@ export function PresetAdminComponentCellWrapper(props: CellProps) {
     }
 
     const controller = new AbortController();
-    setIsLoading(true);
-    fetch(`/api/${mediaCollection}/${mediaId}`, { signal: controller.signal })
-      .then((res) => res.json())
-      .then((data) => {
+    const loadMedia = async () => {
+      try {
+        const res = await fetch(`/api/${mediaCollection}/${mediaId}`, {
+          signal: controller.signal,
+        });
+        const data = await res.json();
         setMedia(data);
         setIsLoading(false);
-      })
-      .catch((err) => {
-        if (err?.name === "AbortError") return;
+      } catch (error) {
+        if ((error as { name?: string } | null)?.name === "AbortError") return;
         setMedia(null);
         setIsLoading(false);
-      });
+      }
+    };
+
+    setIsLoading(true);
+    void loadMedia();
 
     return () => controller.abort();
   }, [mediaId, cellData, mediaCollection]);

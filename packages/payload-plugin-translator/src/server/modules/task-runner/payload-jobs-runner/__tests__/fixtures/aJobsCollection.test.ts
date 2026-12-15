@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Where } from "payload";
 
-import { aJob, WORKFLOW } from "./aJob.js";
-import { aJobsCollection } from "./aJobsCollection.js";
+import { aJob, WORKFLOW } from "./aJob";
+import { aJobsCollection } from "./aJobsCollection";
 
 const FLAGS = { hasError: false, processing: false, error: null, waitUntil: null };
 type Fake = ReturnType<typeof aJobsCollection>;

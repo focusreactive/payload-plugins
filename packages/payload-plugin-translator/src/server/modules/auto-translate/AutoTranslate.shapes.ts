@@ -1,8 +1,8 @@
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
 import type {
   ManagedDocument,
   ManagedDocuments,
-} from "../../shared/payload/ManagedDocuments.types.js";
+} from "../../shared/payload/ManagedDocuments.types";
 
 /**
  * The slice of a Payload collection or global that auto-translate's config-time wiring reads and

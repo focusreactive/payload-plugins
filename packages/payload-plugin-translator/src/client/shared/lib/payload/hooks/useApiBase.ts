@@ -1,7 +1,7 @@
 import { useConfig } from "@payloadcms/ui";
 
-import type { ApiBase } from "../../../api/createRequest.js";
-import { useTranslateKitConfig } from "../../../config/index.js";
+import type { ApiBase } from "../../../api/createRequest";
+import { useTranslateKitConfig } from "../../../config/index";
 
 /**
  * Relative, never prefixed with `serverURL`: a `serverURL` on another origin than the one the admin

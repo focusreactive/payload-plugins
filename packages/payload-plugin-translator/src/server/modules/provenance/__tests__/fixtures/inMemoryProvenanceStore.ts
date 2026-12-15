@@ -1,7 +1,7 @@
 import type {
   ProvenanceReceipt,
   ProvenanceStore,
-} from "../../../../../core/domain/provenance/index.js";
+} from "../../../../../core/domain/provenance/index";
 
 const same = (receipt: ProvenanceReceipt, slug: string, id: string, locale: string) => {
   return (

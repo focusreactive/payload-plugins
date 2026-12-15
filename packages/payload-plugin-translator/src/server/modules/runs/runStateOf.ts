@@ -1,10 +1,10 @@
-import type { LocaleCode } from "../../../types/wire/primitives.js";
-import type { DocumentRun } from "../../../types/wire/DocumentRunState.js";
-import type { RunState } from "../../../types/wire/RunState.js";
-import { toClientErrorMessage } from "../../shared/http/index.js";
+import type { LocaleCode } from "../../../types/wire/primitives";
+import type { DocumentRun } from "../../../types/wire/DocumentRunState";
+import type { RunState } from "../../../types/wire/RunState";
+import { storedReasonOf } from "../../../core/errors/failureReason";
+import { reasonText } from "../../shared/http/index";
 
-import { lastTouched } from "./runStatus.js";
-import type { ReportedRun } from "./runStatus.js";
+import { lastTouched, type ReportedRun } from "./runStatus";
 
 const isNewer = (candidate: ReportedRun, current: ReportedRun): boolean =>
   candidate.row.queuedAt !== current.row.queuedAt
@@ -39,7 +39,7 @@ function firstToFail(siblings: readonly ReportedRun[]): ReportedRun | undefined 
 }
 
 const failureOf = (run: ReportedRun): { message: string } => ({
-  message: toClientErrorMessage(run.row.error ?? undefined),
+  message: reasonText(storedReasonOf(run.row.error)),
 });
 
 type RunStateQuestion = {

@@ -1,7 +1,6 @@
-import type { Crossing, Language, Step, TextLeaf, TextUnit } from "../../contract.js";
-import type { EmbedResolver } from "../../../languages/embedCrossing.js";
-import type { UnitCut } from "./marks.js";
-import { resolveMarks, serializeMarks } from "./marks.js";
+import type { Crossing, Language, Step, TextLeaf, TextUnit } from "../../contract";
+import type { EmbedResolver } from "../../../languages/embedCrossing";
+import { type UnitCut, resolveMarks, serializeMarks } from "./marks";
 
 export type PmNode = {
   type: string;

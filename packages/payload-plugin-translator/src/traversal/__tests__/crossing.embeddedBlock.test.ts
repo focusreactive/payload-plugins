@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LEXICAL_ID, lexicalLanguage } from "./fixtures/lexical.js";
-import { fromPayload, lexicalPost, postsSchema } from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { LEXICAL_ID, lexicalLanguage } from "./fixtures/lexical";
+import { fromPayload, lexicalPost, postsSchema } from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 const postWithNamelessEmbed = () => ({
   content: {

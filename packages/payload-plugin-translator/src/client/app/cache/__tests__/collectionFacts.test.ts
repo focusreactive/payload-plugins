@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
-import { collectionFacts } from "../collectionFacts.js";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index";
+import { collectionFacts } from "../collectionFacts";
 
 const header = { kind: "global", config: { slug: "site-header" } } as const;
 const footer = {

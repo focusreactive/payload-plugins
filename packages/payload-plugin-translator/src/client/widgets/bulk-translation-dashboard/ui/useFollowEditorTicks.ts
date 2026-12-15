@@ -3,13 +3,13 @@
 import { useListQuery, useLocale, useSelection } from "@payloadcms/ui";
 import { useLayoutEffect, useRef } from "react";
 
-import { useBulkSelectionWrites } from "../../../entities/bulk-selection/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import { freezeEdge } from "../model/freezeEdge.js";
-import { tickChanges } from "../model/tickChanges.js";
-import type { SelectAllMode, TickBaseline } from "../model/tickChanges.types.js";
-import type { FreezeView } from "./useFreezeView.js";
+import { useBulkSelectionWrites } from "../../../entities/bulk-selection/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useListView } from "../../../shared/lib/payload/hooks/useListView";
+import { freezeEdge } from "../model/freezeEdge";
+import { tickChanges } from "../model/tickChanges";
+import type { SelectAllMode, TickBaseline } from "../model/tickChanges.types";
+import type { FreezeView } from "./useFreezeView";
 
 type FollowRequest = {
   collection: string;

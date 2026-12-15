@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../../core/domain/auto-translate/index.js";
-import type { AutoTranslateConfig } from "../../../../../core/domain/auto-translate/index.js";
+import {
+  AUTO_TRANSLATE_CUSTOM_KEY,
+  type AutoTranslateConfig,
+} from "../../../../../core/domain/auto-translate/index";
 
-import { resolveAutoTranslateSummary } from "../autoTranslateSummary.server.js";
+import { resolveAutoTranslateSummary } from "../autoTranslateSummary.server";
 
 const withConfig = (config: AutoTranslateConfig) => ({
   custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: config },

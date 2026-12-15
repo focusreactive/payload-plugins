@@ -1,1 +1,1 @@
-export { SplitButton } from "./SplitButton.js";
+export { SplitButton } from "./SplitButton";

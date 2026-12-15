@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import type { MenuItem } from "./MoreMenu.types.js";
+import type { MenuItem } from "./MoreMenu.types";
 
 import styles from "./styles.module.scss";
 

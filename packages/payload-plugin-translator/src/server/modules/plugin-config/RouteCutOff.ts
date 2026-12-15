@@ -1,4 +1,4 @@
-import type { Route } from "./Route.types.js";
+import type { Route } from "./Route.types";
 
 /**
  * Empty until `onInit` records the routes Payload's router answers instead; read it per request, never at config time.

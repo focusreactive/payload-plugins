@@ -1,1 +1,1 @@
-export { FieldTree } from "./FieldTree.js";
+export { FieldTree } from "./FieldTree";

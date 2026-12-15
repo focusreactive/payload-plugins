@@ -8,14 +8,14 @@ import {
   TransportError,
   UnparseableReplyError,
   type SystemPromptBuilder,
-} from "../../shared/index.js";
-import { readFailureReason } from "../../../core/errors/failureReason.js";
-import { askOpenAI, type OpenAIParams, type OpenAIStructuredOutput } from "../askOpenAI.js";
-import type { OpenAIChatParams, OpenAIClientShape } from "../OpenAI.shapes.js";
+} from "../../shared/index";
+import { readFailureReason } from "../../../core/errors/failureReason";
+import { askOpenAI, type OpenAIParams, type OpenAIStructuredOutput } from "../askOpenAI";
+import type { OpenAIChatParams, OpenAIClientShape } from "../OpenAI.shapes";
 import type {
   TranslationProvider,
   TranslationRequest,
-} from "../../../core/domain/translation-providers/index.js";
+} from "../../../core/domain/translation-providers/index";
 
 const MODEL = "gpt-5.4-mini";
 
@@ -285,7 +285,7 @@ describe("askOpenAI", () => {
       expect(readFailureReason(failure.message)).toBe("model-unavailable");
     });
 
-    it("leaves the schema rejections unmarked — the panel has no copy for them", async () => {
+    it("leaves the schema rejections unmarked, so they read the generic text", async () => {
       const client = throwingClient(() => {
         throw new Error(
           "400 'response_format' of type 'json_schema' is not supported with this model."

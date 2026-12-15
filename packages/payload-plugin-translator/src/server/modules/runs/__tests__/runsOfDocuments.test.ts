@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { runsOfDocuments } from "../runsOfDocuments.js";
-import { retryableRuns } from "../retryableRuns.js";
-import { inMemoryRunRecordStore } from "./fixtures/inMemoryRunRecordStore.js";
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runsOfDocuments } from "../runsOfDocuments";
+import { retryableRuns } from "../retryableRuns";
+import { inMemoryRunRecordStore } from "./fixtures/inMemoryRunRecordStore";
+import { runRow } from "./fixtures/runRecordStore";
 
 const SLUG = "posts" as never;
 

@@ -1,25 +1,37 @@
 "use client";
 
-import { createContext, useCallback, useContext } from "react";
-import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { useAuth, useConfig } from "@payloadcms/ui";
 import { usePathname } from "next/navigation";
-import type { EntityLabelsMap, Comment, CommentsPluginConfigStorage } from "../../types";
-import type { QueryContext } from "../../types";
+import type {
+  EntityLabelsMap,
+  Comment,
+  CommentsPluginConfigStorage,
+  QueryContext,
+  EntityConfig,
+  Mode,
+} from "../../types";
 import { toQueryContext } from "../../utils/query/toQueryContext";
 import { defineModeByPathname } from "../../utils/mode/defineModeByPathname";
 import { getEntitiesLabels } from "../../services/getEntitiesLabels";
-import type { EntityConfig } from "../../types";
 import { parseMentionIds } from "../../utils/mention/parseMentionIds";
 import { getDefaultErrorMessage } from "../../utils/error/getDefaultErrorMessage";
 import { useAddCommentMutation } from "../../api/mutations/useAddCommentMutation";
 import { useDeleteCommentMutation } from "../../api/mutations/useDeleteCommentMutation";
 import { useResolveCommentMutation } from "../../api/mutations/useResolveCommentMutation";
-import type { Mode } from "../../types";
 
 interface MutationResult {
   success: boolean;
   error?: string;
+}
+
+interface AddCommentArgs {
+  text: string;
+  fieldPath?: string | null;
+  documentId?: number;
+  collectionSlug?: string;
+  locale?: string | null;
+  globalSlug?: string;
 }
 
 interface CommentsContextProps {
@@ -31,14 +43,7 @@ interface CommentsContextProps {
   collectionLabels: EntityLabelsMap;
   globalLabels: EntityLabelsMap;
   usernameFieldPath: string | undefined;
-  addComment: (
-    text: string,
-    fieldPath?: string | null,
-    documentId?: number,
-    collectionSlug?: string,
-    locale?: string | null,
-    globalSlugOverride?: string
-  ) => Promise<MutationResult>;
+  addComment: (args: AddCommentArgs) => Promise<MutationResult>;
   removeComment: (id: number) => Promise<MutationResult>;
   resolveComment: (id: number, resolved: boolean) => Promise<MutationResult>;
 }
@@ -77,14 +82,14 @@ export function CommentsProvider({ children, usernameFieldPath }: Props) {
   const resolveMutation = useResolveCommentMutation();
 
   const addComment = useCallback(
-    async (
-      text: string,
-      fieldPath?: string | null,
-      documentIdOverride?: number,
-      collectionSlugOverride?: string,
-      locale?: string | null,
-      globalSlugOverride?: string
-    ): Promise<MutationResult> => {
+    async ({
+      text,
+      fieldPath,
+      documentId: documentIdOverride,
+      collectionSlug: collectionSlugOverride,
+      locale,
+      globalSlug: globalSlugOverride,
+    }: AddCommentArgs): Promise<MutationResult> => {
       const resolvedGlobalSlug =
         globalSlugOverride ?? (mode === "global-document" ? globalSlug : null);
       const resolvedDocId = documentIdOverride ?? documentId;

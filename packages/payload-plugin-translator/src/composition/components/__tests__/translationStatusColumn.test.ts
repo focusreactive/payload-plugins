@@ -5,13 +5,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionConfig, Config, Field } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.js";
-import { CollectionFieldClashError } from "../../../server/modules/plugin-config/errors/CollectionFieldClashError.js";
-import { GuardedTargetExport } from "../../../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
-import { documentTranslation } from "../../modules/index.js";
-import { TRANSLATION_STATUS_FIELD, translationStatusColumn } from "../translationStatusColumn.js";
-import { translateDocumentControl } from "../translateDocumentControl.js";
-import { everyoneInDocuments } from "../../../server/modules/plugin-config/__tests__/bootWith.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin";
+import { CollectionFieldClashError } from "../../../server/modules/plugin-config/errors/CollectionFieldClashError";
+import { GuardedTargetExport } from "../../../client/shared/ui/GuardedTarget/GuardedTarget.export";
+import { documentTranslation } from "../../modules/index";
+import { TRANSLATION_STATUS_FIELD, translationStatusColumn } from "../translationStatusColumn";
+import { translateDocumentControl } from "../translateDocumentControl";
+import { everyoneInDocuments } from "../../../server/modules/plugin-config/__tests__/bootWith";
 
 const collection = (slug: string, fields: Field[] = []): CollectionConfig => ({
   slug,

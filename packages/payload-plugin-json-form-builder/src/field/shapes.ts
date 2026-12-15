@@ -1,4 +1,4 @@
-import type { ArrayNode, Container, Leaf, TypedNode } from "./typedJson.js";
+import type { ArrayNode, Container, Leaf, TypedNode } from "./typedJson";
 
 type Over<T> = Partial<Omit<T, "type" | "name">>;
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
 
 /*
  * `handler.unnameable.test.ts` mocks `authorisedWork` away, so it cannot see *when* the refusal
@@ -10,21 +10,21 @@ import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
  * as whoever shares that id in the admin collection.
  */
 
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),
 }));
 
 const askedAbout: unknown[] = [];
-vi.mock("../../../shared/access/permission.js", () => ({
+vi.mock("../../../shared/access/permission", () => ({
   mayInitiate: vi.fn(async (query: { user: unknown }) => {
     askedAbout.push(query.user);
     return true;
   }),
 }));
 
-const { EnqueueTranslationHandler } = await import("../handler.js");
+const { EnqueueTranslationHandler } = await import("../handler");
 
 const twoAuthCollections = [
   { slug: "admins", auth: true },

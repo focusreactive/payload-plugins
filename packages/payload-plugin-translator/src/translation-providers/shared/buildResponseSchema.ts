@@ -1,5 +1,4 @@
-import { SECTION_NAMES } from "./wire/index.js";
-import type { Sections } from "./wire/index.js";
+import { SECTION_NAMES, type Sections } from "./wire/index";
 
 /**
  * A JSON Schema document, as a plain object — deliberately untyped beyond that, so it can be dropped

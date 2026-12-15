@@ -5,7 +5,7 @@
  * it, and a suite living in `__tests__` ships with nothing — the promise could not be kept. It
  * imports `vitest`, which the package declares as an optional peer for that reason.
  */
-export { assertTaskRunnerContract } from "./TaskRunner.invariants.js";
-export type { MakeTaskRunner } from "./TaskRunner.invariants.js";
-export { assertCallBudgetIsHonest } from "./CallBudget.invariants.js";
-export type { BudgetProbe } from "./CallBudget.types.js";
+export { assertTaskRunnerContract } from "./TaskRunner.invariants";
+export type { MakeTaskRunner } from "./TaskRunner.invariants";
+export { assertCallBudgetIsHonest } from "./CallBudget.invariants";
+export type { BudgetProbe } from "./CallBudget.types";

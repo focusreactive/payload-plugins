@@ -1,4 +1,4 @@
-import { BASE } from "./base.js";
+import { BASE } from "./base";
 
 export const BREADCRUMBS_CSS = `
 .${BASE}__breadcrumbs {

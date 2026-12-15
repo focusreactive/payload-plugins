@@ -1,29 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Field, PayloadRequest } from "payload";
 
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
 
-import { TranslateFieldHandler } from "../handler.js";
-import type { FieldTranslationConfig } from "../model.js";
-import { translationLanguages } from "../../_lib/index.js";
+import { TranslateFieldHandler } from "../handler";
+import type { FieldTranslationConfig } from "../model";
+import { translationLanguages } from "../../_lib/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const { pipelineResult } =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(pipelineResult({ title: "Titel" })) };
 });
 
-vi.mock("../../../shared/access/permission.js", () => ({
+vi.mock("../../../shared/access/permission", () => ({
   mayInitiate: vi.fn(),
 }));
 
 const pipeline = async () =>
-  (await import("../../../../core/translation-pipeline/index.js")).translateContent as ReturnType<
+  (await import("../../../../core/translation-pipeline/index")).translateContent as ReturnType<
     typeof vi.fn
   >;
 
 const askedAbout = async () =>
-  (await import("../../../shared/access/permission.js")).mayInitiate as ReturnType<typeof vi.fn>;
+  (await import("../../../shared/access/permission")).mayInitiate as ReturnType<typeof vi.fn>;
 
 const ANNA = { id: "anna", collection: "users" };
 

@@ -1,5 +1,5 @@
-import { TranslatorError } from "../../../core/errors/index.js";
-import { markFailureReason } from "../../../core/errors/failureReason.js";
+import { TranslatorError } from "../../../core/errors/index";
+import { markFailureReason } from "../../../core/errors/failureReason";
 
 /**
  * A host access rule threw instead of answering. Payload's access evaluator calls `killTransaction` from

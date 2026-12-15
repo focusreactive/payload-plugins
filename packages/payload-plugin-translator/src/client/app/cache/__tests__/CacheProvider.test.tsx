@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { useQueryClient } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
-import { useBulkSelectionContext } from "../../../entities/bulk-selection/index.js";
-import { CacheProvider } from "../CacheProvider.js";
+import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig";
+import { useBulkSelectionContext } from "../../../entities/bulk-selection/index";
+import { CacheProvider } from "../CacheProvider";
 
 const AUTH = vi.hoisted(() => ({ user: null as { id: number; collection?: string } | null }));
 

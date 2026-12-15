@@ -1,11 +1,11 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withJsonBody } from "../../shared/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import { withJsonBody } from "../../shared/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { GetViewDocumentsHandler } from "./handler.js";
-import type { GetViewDocumentsConfig } from "./model.js";
+import { GetViewDocumentsHandler } from "./handler";
+import type { GetViewDocumentsConfig } from "./model";
 
 /**
  * A route of its own because the host's `baseFilter`/`baseListFilter` runs only on the server: a REST

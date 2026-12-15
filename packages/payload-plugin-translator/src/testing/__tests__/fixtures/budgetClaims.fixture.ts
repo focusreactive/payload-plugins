@@ -2,8 +2,8 @@ import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../../core/domain/translation-providers/index.js";
-import { assertCallBudgetIsHonest } from "../../CallBudget.invariants.js";
+} from "../../../core/domain/translation-providers/index";
+import { assertCallBudgetIsHonest } from "../../CallBudget.invariants";
 
 const BUDGET = { maxCharacters: 40, maxEntries: 4 } as const;
 const PROBE = { sourceLng: "en", targetLng: "de" } as const;

@@ -1,4 +1,4 @@
-import type { IsoDateTime } from "../../../../types/wire/primitives.js";
+import type { IsoDateTime } from "../../../../types/wire/primitives";
 
 const NO_NEWS_AFTER_MS = 5 * 60 * 1000;
 

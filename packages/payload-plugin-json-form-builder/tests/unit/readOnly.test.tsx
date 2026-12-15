@@ -75,11 +75,11 @@ vi.mock("@payloadcms/ui", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock("../../src/components/JsonBuilder.js", () => ({
+vi.mock("../../src/components/JsonBuilder", () => ({
   JsonBuilder: () => <div data-json-builder="" />,
 }));
 
-vi.mock("../../src/components/JsonRichText.js", () => ({ JsonRichText: Nothing }));
+vi.mock("../../src/components/JsonRichText", () => ({ JsonRichText: Nothing }));
 
 const render = (readOnly: boolean) =>
   renderToStaticMarkup(

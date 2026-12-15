@@ -1,4 +1,4 @@
-import type { RunOutcome } from "./RunRecord.types.js";
+import type { RunOutcome } from "./RunRecord.types";
 
 const REOPENED_BY_A_RETRY: Record<RunOutcome, boolean> = {
   failed: true,

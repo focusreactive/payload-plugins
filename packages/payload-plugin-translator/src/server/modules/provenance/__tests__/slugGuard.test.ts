@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assertProvenanceSlugFree } from "../slugGuard.js";
+import { assertProvenanceSlugFree } from "../slugGuard";
 
 describe("assertProvenanceSlugFree", () => {
   it("passes when the slug is not used by any collection", () => {

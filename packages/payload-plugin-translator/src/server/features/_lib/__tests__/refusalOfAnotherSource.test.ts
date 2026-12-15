@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { refusalOfAnotherSource } from "../readLocales.js";
+import { refusalOfAnotherSource } from "../readLocales";
 
 describe("refusalOfAnotherSource", () => {
   describe("lets the request go ahead", () => {

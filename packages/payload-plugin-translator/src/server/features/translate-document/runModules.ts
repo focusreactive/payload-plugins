@@ -1,12 +1,13 @@
-import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
-import type {
-  BeforeTranslation,
-  ChainMember,
-  ModuleState,
-} from "../../modules/translation-run/index.js";
-import { runAfterSave, runBeforeTranslation } from "../../modules/translation-run/index.js";
-import type { Run } from "./run.js";
-import type { ApprovedSource } from "./targetDocument.js";
+import type { LeafOutcome } from "../../../core/translation-pipeline/types/index";
+import {
+  type BeforeTranslation,
+  type ChainMember,
+  type ModuleState,
+  runAfterSave,
+  runBeforeTranslation,
+} from "../../modules/translation-run/index";
+import type { Run } from "./run";
+import type { ApprovedSource } from "./targetDocument";
 
 const moduleSeam = (run: Run): Pick<BeforeTranslation, "payload" | "target" | "scope"> => ({
   payload: run.payload,

@@ -1,6 +1,6 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import type { TranslationModule } from "./TranslationModule.interface.js";
+import type { TranslationModule } from "./TranslationModule.interface";
 
 export function refuseDuplicateNames(chain: readonly TranslationModule[]): void {
   const seen = new Set<string>();

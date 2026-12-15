@@ -1,12 +1,9 @@
 import type { PayloadRequest } from "payload";
 
-import {
-  documentKeyText,
-  type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
+import { documentKeyText, type DocumentAddress } from "../../../core/domain/document-address/index";
 
-import { mayInitiate } from "./permission.js";
-import { refusedTargets } from "./refusedTargets.js";
+import { mayInitiate } from "./permission";
+import { refusedTargets } from "./refusedTargets";
 
 type OnADocument = { document: DocumentAddress };
 

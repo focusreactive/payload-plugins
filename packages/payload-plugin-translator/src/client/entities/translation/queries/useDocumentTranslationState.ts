@@ -1,10 +1,10 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import type { DocumentAddress } from "../model/DocumentAddress.types.js";
-import { pollWhileRunning } from "./polling.js";
-import { translationKeys } from "./translationKeys.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import type { DocumentAddress } from "../model/DocumentAddress.types";
+import { pollWhileRunning } from "./polling";
+import { translationKeys } from "./translationKeys";
 
 type MaybeSavedDocument =
   | { kind: "collection"; collection: string; id: DocumentId | undefined }

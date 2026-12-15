@@ -1,16 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { Config } from "payload";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStore } from "../../runs/RunRecordStore.interface.js";
-import type { TaskRunnerFactory } from "../../task-runner/index.js";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import type { RunRecordStore } from "../../runs/RunRecordStore.interface";
+import type { TaskRunnerFactory } from "../../task-runner/index";
 
-import { configureAutoTranslate } from "../AutoTranslate.wiring.js";
-import { saveRuntime } from "./fixtures/saveRuntime.js";
+import { configureAutoTranslate } from "../AutoTranslate.wiring";
+import { saveRuntime } from "./fixtures/saveRuntime";
 
 const ORIGINAL = "en";
 const LOCALES = [

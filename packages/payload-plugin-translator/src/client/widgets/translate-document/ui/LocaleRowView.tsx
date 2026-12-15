@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 import {
   type DocumentAddress,
   type PlannedLocale,
@@ -12,15 +12,15 @@ import {
   rowScopeText,
   toggledLocale,
   treeModeOf,
-} from "../../../entities/translation/index.js";
-import { LocaleActions, useLocaleCommands } from "../../../features/locale-actions/index.js";
-import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
+} from "../../../entities/translation/index";
+import { LocaleActions, useLocaleCommands } from "../../../features/locale-actions/index";
+import { Checkbox } from "../../../shared/ui/Checkbox/index";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
 
-import { LocaleFields } from "./LocaleFields.js";
-import { LocaleNotes } from "./LocaleNotes.js";
-import { LocaleToggle } from "./LocaleToggle.js";
-import type { RunDrafting } from "./RunDraft.types.js";
+import { LocaleFields } from "./LocaleFields";
+import { LocaleNotes } from "./LocaleNotes";
+import { LocaleToggle } from "./LocaleToggle";
+import type { RunDrafting } from "./RunDraft.types";
 import styles from "./styles.module.scss";
 
 type LocaleRowViewProps = {

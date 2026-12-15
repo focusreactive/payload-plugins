@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecord } from "../../../modules/runs/index.js";
-import { aRetryingRunner } from "../../_lib/__tests__/fixtures/aRetryingRunner.js";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { RunRecord } from "../../../modules/runs/index";
+import { aRetryingRunner } from "../../_lib/__tests__/fixtures/aRetryingRunner";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { RetryTranslationHandler } = await import("../handler.js");
-const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
-const { AVAILABLE, aRunnerFactory, documentRequest, failedRun } = await import("./fixtures.js");
+const { RetryTranslationHandler } = await import("../handler");
+const { refusedTargets } = await import("../../../shared/access/refusedTargets");
+const { AVAILABLE, aRunnerFactory, documentRequest, failedRun } = await import("./fixtures");
 
 const ASKS = { collection_slug: "posts", collection_id: "d1" };
 

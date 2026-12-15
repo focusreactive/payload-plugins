@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { markFailureReason } from "../../../../core/errors/failureReason.js";
-import { GENERIC_TRANSLATION_ERROR, toClientErrorMessage } from "../toClientErrorMessage.js";
+import { REASONS, markFailureReason } from "../../../../core/errors/failureReason";
+import {
+  GENERIC_TRANSLATION_ERROR,
+  reasonText,
+  toClientErrorMessage,
+} from "../toClientErrorMessage";
 
 describe("toClientErrorMessage", () => {
   afterEach(() => {
@@ -32,6 +36,10 @@ describe("toClientErrorMessage", () => {
     expect(toClientErrorMessage("boom")).toBe(GENERIC_TRANSLATION_ERROR);
   });
 
+  it("no longer points the reader at the server logs", () => {
+    expect(GENERIC_TRANSLATION_ERROR).not.toMatch(/server logs?/iu);
+  });
+
   it("falls back to the generic message when there is no usable message in a debug env", () => {
     vi.stubEnv("NODE_ENV", "development");
     expect(toClientErrorMessage(undefined)).toBe(GENERIC_TRANSLATION_ERROR);
@@ -49,9 +57,24 @@ describe("toClientErrorMessage", () => {
         vi.stubEnv("NODE_ENV", env);
         const out = toClientErrorMessage(MARKED);
 
-        expect(out).not.toBe(GENERIC_TRANSLATION_ERROR);
-        expect(out).toContain("`model`");
+        expect(out).toBe(reasonText("model-unavailable"));
       });
+    }
+
+    for (const reason of REASONS) {
+      for (const env of ["production", "development", undefined]) {
+        it(`keeps the detail of "${reason}" out of the text with NODE_ENV=${String(env)}`, () => {
+          vi.stubEnv("NODE_ENV", env);
+          const out = toClientErrorMessage(
+            markFailureReason(reason, "sk-proj-abc123 gpt-5.4-mini")
+          );
+
+          expect(out).toBe(reasonText(reason));
+          expect(out).not.toContain("sk-proj-abc123");
+          expect(out).not.toContain("gpt-5.4-mini");
+          expect(out).not.toContain("[translator:");
+        });
+      }
     }
 
     it("never lets the detail through — the model name stays out of the browser", () => {

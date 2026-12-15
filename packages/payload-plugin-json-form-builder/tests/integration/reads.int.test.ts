@@ -129,7 +129,7 @@ describe("rich text in a form", () => {
       JSON.stringify(typed),
       JSON.stringify(flat),
     ]) {
-      expect(value).not.toMatch(/<script|onerror|onclick|javascript:/i);
+      expect(value).not.toMatch(/<script|onerror|onclick|javascript:/iu);
     }
     expect((flat as { body: string }).body).toBe(
       '<p>Kept <strong>bold</strong></p><a>bad</a><a href="https://example.com/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">good</a><p>after</p>'

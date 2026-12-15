@@ -2,7 +2,7 @@
  * Owned by neither host nor format language, so neither has to import the other.
  */
 
-import type { EmbedResolver } from "./embedCrossing.js";
+import type { EmbedResolver } from "./embedCrossing";
 
 /**
  * @public

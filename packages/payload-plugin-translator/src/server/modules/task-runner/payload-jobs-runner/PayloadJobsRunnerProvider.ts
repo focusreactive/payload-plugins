@@ -1,24 +1,32 @@
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import type { Config, Payload, WorkflowConfig } from "payload";
 
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config.js";
-import type { StoredTaskInput } from "./store/index.js";
-import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner.js";
-import { chain, contribute } from "../../../shared/payload/contribute.js";
-import { pointerOf, TaskInputSchema, toPayloadFields, WorkflowInputSchema } from "./store/index.js";
-import type { StoredWorkflowInput, TaskStatusByLocale } from "./store/index.js";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config";
 import {
+  type StoredTaskInput,
+  pointerOf,
+  TaskInputSchema,
+  toPayloadFields,
+  WorkflowInputSchema,
+  type StoredWorkflowInput,
+  type TaskStatusByLocale,
+} from "./store/index";
+import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner";
+import { chain, contribute } from "../../../shared/payload/contribute";
+import {
+  assertHostCanHoldOneAtATime,
   attemptsBefore,
+  concurrencyOf,
   deliveredLocales,
   owedIfGaveUp,
   retryLimitOf,
+  staleJobTimeoutOf,
   whatALocalesThrowMeans,
   WhatOurHandlerDid,
-} from "./model/index.js";
-import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface.js";
-import type { RunnerCapabilities } from "../RunnerCapabilities.js";
-import type { TaskEvent } from "../types.js";
+} from "./model/index";
+import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface";
+import type { RunnerCapabilities } from "../RunnerCapabilities";
+import type { TaskEvent } from "../types";
 
 const defaultAutoRun: Required<AutoRunConfig> = {
   cron: "* * * * *",
@@ -71,12 +79,10 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
   constructor(options?: PayloadJobsRunnerOptions) {
     const autoRun = resolveAutoRun(options?.autoRun);
 
-    const staleJobTimeoutMs = options?.staleJobTimeoutMs ?? defaultValues.staleJobTimeoutMs;
-    if (!Number.isFinite(staleJobTimeoutMs) || staleJobTimeoutMs <= 0) {
-      throw new TranslatorConfigError(
-        `[payload-plugin-translator] staleJobTimeoutMs must be a positive finite number (got ${staleJobTimeoutMs})`
-      );
-    }
+    const staleJobTimeoutMs = staleJobTimeoutOf(
+      options?.staleJobTimeoutMs,
+      defaultValues.staleJobTimeoutMs
+    );
 
     this.config = {
       taskName: options?.taskName ?? defaultValues.taskName,
@@ -85,6 +91,7 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
       autoRun,
       staleJobTimeoutMs,
       retries: options?.retries ?? defaultValues.retries,
+      oneAtATime: options?.oneAtATime ?? false,
     };
   }
 
@@ -97,6 +104,7 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
     const did = new WhatOurHandlerDid();
 
     return (config) => {
+      assertHostCanHoldOneAtATime(this.config, config);
       config.jobs ??= {};
       const ourTask = this.translateOneLocale(context, did);
 
@@ -168,6 +176,7 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
       slug: workflowName,
       inputSchema: toPayloadFields(WorkflowInputSchema),
       retries,
+      ...concurrencyOf(this.config),
       handler: async ({ job, req, tasks }) => {
         const runLocale = tasks[taskName];
         const pointer = pointerOf(job);
@@ -210,7 +219,13 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
               continue;
             }
 
-            const owed = owedIfGaveUp(job, taskName, target, retryLimit, pointer.locales);
+            const owed = owedIfGaveUp({
+              job,
+              taskName,
+              target,
+              retryLimit,
+              locales: pointer.locales,
+            });
             for (const dead of owed) {
               await reportFor(
                 dead,

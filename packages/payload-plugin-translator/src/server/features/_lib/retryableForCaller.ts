@@ -1,15 +1,15 @@
-import type { AuthorisedHandle } from "../../shared/access/authorised.js";
+import type { AuthorisedHandle } from "../../shared/access/authorised";
 import {
   type RunRecord,
   assignmentsFromRows,
   newestRun,
   retryableRuns,
   runsOfDocuments,
-} from "../../modules/runs/index.js";
-import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
-import { visibleIds } from "../../shared/payload/collections.js";
+} from "../../modules/runs/index";
+import { authorisedToStart } from "../../shared/access/authorisedToStart";
+import { visibleIds } from "../../shared/payload/collections";
 
-import type { RetryableQuery } from "./retryableForCaller.types.js";
+import type { RetryableQuery } from "./retryableForCaller.types";
 
 function byDocument(rows: readonly RunRecord[]): Map<string, RunRecord[]> {
   const grouped = new Map<string, RunRecord[]>();

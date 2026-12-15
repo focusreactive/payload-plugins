@@ -1,9 +1,9 @@
 import type { BeforeListTableServerProps } from "payload";
 
-import { localeChoicesOf } from "../../../entities/translation/model/localeChoices.js";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices";
 
-import { labelText } from "../model/labelText.js";
-import BulkTranslationDashboard from "./BulkTranslationDashboard.js";
+import { labelText } from "../model/labelText";
+import BulkTranslationDashboard from "./BulkTranslationDashboard";
 
 const BulkTranslationDashboardServer = async (props: BeforeListTableServerProps) => {
   if (props.params?.segments?.[2] === "trash") return null;

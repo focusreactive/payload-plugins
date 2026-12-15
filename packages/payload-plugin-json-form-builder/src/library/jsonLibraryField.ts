@@ -1,6 +1,6 @@
 import type { JSONField } from "payload";
-import { deepMerge } from "../field/deepMerge.js";
-import { jsonField, MARKER } from "../field/index.js";
+import { deepMerge } from "../field/deepMerge";
+import { jsonField, MARKER } from "../field/index";
 
 export type JsonLibraryOptions = {
   name?: string;

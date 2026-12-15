@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { titleOf } from "../titleOf.js";
+import { titleOf } from "../titleOf";
 
 describe("titleOf", () => {
   it("reads the title field when it holds a non-empty string", () => {

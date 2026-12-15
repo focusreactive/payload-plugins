@@ -68,6 +68,7 @@ export default withAccessPolicy(
     db: resolveDbAdapter(),
     jobs: {
       deleteJobOnComplete: false,
+      ...(process.env.EXCLUSIVE_QUEUE === "1" ? { enableConcurrencyControl: true } : {}),
     },
     editor: lexicalEditor(),
     globals: [Header, Footer],
@@ -138,10 +139,10 @@ export default withAccessPolicy(
       }),
       analyticsPlugin({
         ga4: {
-          measurementId: process.env.GA4_MEASUREMENT_ID!,
-          propertyId: process.env.GA4_PROPERTY_ID!,
+          measurementId: process.env.GA4_MEASUREMENT_ID ?? "",
+          propertyId: process.env.GA4_PROPERTY_ID ?? "",
           serviceAccount: {
-            clientEmail: process.env.GA4_CLIENT_EMAIL!,
+            clientEmail: process.env.GA4_CLIENT_EMAIL ?? "",
             privateKey: (process.env.GA4_PRIVATE_KEY ?? "").replace(/\\n/gu, "\n"),
           },
         },

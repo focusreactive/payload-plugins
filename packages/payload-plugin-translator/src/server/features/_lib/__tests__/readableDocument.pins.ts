@@ -1,4 +1,4 @@
-import type { ReadableDocument } from "../ReadableDocument.types.js";
+import type { ReadableDocument } from "../ReadableDocument.types";
 
 declare function handlerTakingAReadableDocument(readable: ReadableDocument): void;
 
@@ -7,9 +7,9 @@ handlerTakingAReadableDocument(
   { address: { kind: "global", global: "header" }, content: {} }
 );
 
-declare const status: import("../../get-document-status/handler.js").GetDocumentStatusHandler;
-declare const stale: import("../../staleness/getDocumentStaleness.handler.js").GetDocumentStalenessHandler;
-declare const run: import("../../run-translation/handler.js").RunTranslationHandler;
+declare const status: import("../../get-document-status/handler").GetDocumentStatusHandler;
+declare const stale: import("../../staleness/getDocumentStaleness.handler").GetDocumentStalenessHandler;
+declare const run: import("../../run-translation/handler").RunTranslationHandler;
 declare const request: import("payload").PayloadRequest;
 
 const literal = { address: { kind: "global", global: "header" }, content: {} } as const;

@@ -1,9 +1,9 @@
 import type { CollectionSlug } from "payload";
 
-import type { RunRecordStore } from "../../RunRecordStore.interface.js";
-import type { RunRecord } from "../../RunRecord.types.js";
-import { isRetryable } from "../../retryableOutcomes.js";
-import { clearedByRequeue } from "../../progressColumns.js";
+import type { RunRecordStore } from "../../RunRecordStore.interface";
+import type { RunRecord } from "../../RunRecord.types";
+import { isRetryable } from "../../retryableOutcomes";
+import { clearedByRequeue } from "../../progressColumns";
 
 const matches = (row: RunRecord, slug: string, id: string): boolean => {
   return row.collectionSlug === slug && row.collectionId === id;

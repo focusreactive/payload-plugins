@@ -1,6 +1,6 @@
-import type { TranslatableValue } from "../../domain/translation-providers/index.js";
-import type { ParsedCallBudget, PlannedCall, PlannedValue } from "./CallPlan.types.js";
-import { weigh } from "./weigh.js";
+import type { TranslatableValue } from "../../domain/translation-providers/index";
+import type { ParsedCallBudget, PlannedCall, PlannedValue } from "./CallPlan.types";
+import { weigh } from "./weigh";
 
 export class OpenCall {
   private pieces: PlannedValue[] = [];

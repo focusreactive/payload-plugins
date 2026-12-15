@@ -1,9 +1,9 @@
 import { useConfig, useListQuery } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import type { ViewDocument, ViewDocumentsQuery } from "../../../../../types/wire/ViewDocuments.js";
-import { idOf } from "../../../utils/idOf.js";
-import { titleOf } from "../../../utils/titleOf.js";
+import type { ViewDocument, ViewDocumentsQuery } from "../../../../../types/wire/ViewDocuments";
+import { idOf } from "../../../utils/idOf";
+import { titleOf } from "../../../utils/titleOf";
 
 export type ListRow = ViewDocument;
 

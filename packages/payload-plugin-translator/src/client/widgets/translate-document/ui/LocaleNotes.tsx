@@ -1,8 +1,8 @@
 "use client";
 
-import type { LocaleState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import { UnmatchedTag, formerOriginalOf } from "../../../entities/translation/index.js";
+import type { LocaleState } from "../../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import { UnmatchedTag, formerOriginalOf } from "../../../entities/translation/index";
 
 import styles from "./styles.module.scss";
 

@@ -5,15 +5,13 @@ import {
   askOpenAI,
   documentTranslation,
   fieldTranslation,
-} from "@focus-reactive/payload-plugin-translator";
-import type {
-  AskModel,
-  TaskRunnerProvider,
-  TranslationProvider,
-  TranslatorPluginConfig,
+  type AskModel,
+  type TaskRunnerProvider,
+  type TranslationProvider,
+  type TranslatorPluginConfig,
 } from "@focus-reactive/payload-plugin-translator";
 
-import { fakeAsk, failingAsk } from "./fakeAsk";
+import { fakeAsk, failingAsk, rateLimitedAsk } from "./fakeAsk";
 
 // See apps/dev/docs/multi-db-verification.md.
 
@@ -53,19 +51,27 @@ const askOpenAIOnFirstUse: AskModel = async (request) => {
  * `TRANSLATOR_SYNC=1` picks the sync runner, which translates inline on enqueue, so lifecycle
  * callbacks fire without a jobs autorun; anything else gets the Payload Jobs runner.
  * `TRANSLATOR_AUTORUN=0` keeps a queued run waiting for "Run now" or "Cancel".
+ * `TRANSLATOR_ONE_AT_A_TIME=1` needs `EXCLUSIVE_QUEUE=1`, or the translator throws at boot.
  */
 export function resolveTranslatorRunner(): TaskRunnerProvider {
   if (process.env.TRANSLATOR_SYNC === "1") return createSyncRunner();
-  return createPayloadJobsRunner(process.env.TRANSLATOR_AUTORUN === "0" ? { autoRun: false } : {});
+  return createPayloadJobsRunner({
+    ...(process.env.TRANSLATOR_AUTORUN === "0" ? { autoRun: false } : {}),
+    ...(process.env.TRANSLATOR_ONE_AT_A_TIME === "1" ? { oneAtATime: true } : {}),
+  });
 }
 
 /**
- * `TRANSLATOR_DRY_RUN=1`, `TRANSLATOR_DRY_RUN=fail`, or no `OPENAI_API_KEY` — each keeps this
+ * `TRANSLATOR_DRY_RUN=1`, `=fail`, `=rate-limit`, or no `OPENAI_API_KEY` — each keeps this
  * sandbox on a local fake and off the paid API.
  */
 export function resolveTranslationProvider(): TranslationProvider {
   if (process.env.TRANSLATOR_DRY_RUN === "fail") {
     return createTranslationProvider({ askModel: failingAsk });
+  }
+
+  if (process.env.TRANSLATOR_DRY_RUN === "rate-limit") {
+    return createTranslationProvider({ askModel: rateLimitedAsk });
   }
 
   if (process.env.TRANSLATOR_DRY_RUN === "1" || !process.env.OPENAI_API_KEY) {

@@ -1,39 +1,39 @@
 import {
   AUTO_TRANSLATE_CUSTOM_KEY,
   getAutoTranslateConfig,
-} from "../../../core/domain/auto-translate/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
-import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import { managedDocumentsOf, managedSetOf } from "../../shared/payload/managedDocuments.js";
-import { schemaKeyOf } from "../../shared/payload/schemaKeyOf.js";
-import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types.js";
-import type { AutoTranslateRuntime } from "./EnqueueAfterSave.types.js";
+} from "../../../core/domain/auto-translate/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import { managedDocumentsOf, managedSetOf } from "../../shared/payload/managedDocuments";
+import { schemaKeyOf } from "../../shared/payload/schemaKeyOf";
+import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types";
+import type { AutoTranslateRuntime } from "./EnqueueAfterSave.types";
 import type {
   AutoTranslateDocument,
   AutoTranslateManagedConfig,
   AutoTranslateModule,
-} from "./AutoTranslate.shapes.js";
+} from "./AutoTranslate.shapes";
 
 import {
   makeCollectionPolicyResolver,
   normalizeAutoTranslateConfig,
-} from "./AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "./AutoTranslate.policy.js";
+  type NormalizedAutoTranslatePolicy,
+} from "./AutoTranslate.policy";
 import {
   dropLocalesTheProjectDoesNotHave,
   refuseAnotherSource,
   warnAboutTheRemovedStrategy,
-} from "./AutoTranslate.refusals.js";
+} from "./AutoTranslate.refusals";
 import {
   injectAutoTranslateHook,
   makeAutoTranslateHook,
   propagateAutoTranslateCustom,
-} from "./AutoTranslateEnqueue.hook.js";
+} from "./AutoTranslateEnqueue.hook";
 import {
   injectAutoTranslateGlobalHook,
   makeAutoTranslateGlobalHook,
-} from "./AutoTranslateGlobal.hook.js";
+} from "./AutoTranslateGlobal.hook";
 
 type ConfigEntry = { slug: string; custom?: Record<string, unknown> };
 

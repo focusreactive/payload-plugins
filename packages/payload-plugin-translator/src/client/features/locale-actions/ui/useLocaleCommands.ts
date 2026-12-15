@@ -1,6 +1,6 @@
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import { type DocumentAddress, useDismissStaleness } from "../../../entities/translation/index.js";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import { type DocumentAddress, useDismissStaleness } from "../../../entities/translation/index";
+import { useActionError } from "../../../shared/lib/utils/react/useActionError";
 
 export function useLocaleCommands(document: DocumentAddress, locale: LocaleCode) {
   const dismiss = useDismissStaleness();

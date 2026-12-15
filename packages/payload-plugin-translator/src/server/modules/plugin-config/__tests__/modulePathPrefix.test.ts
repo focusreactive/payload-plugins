@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { modulePathPrefix } from "../modulePathPrefix.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { modulePathPrefix } from "../modulePathPrefix";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import { boot, endpointsOf, everyoneInDocuments } from "./bootWith.js";
-import { routesOverlap } from "../routeOverlap.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
+import { boot, endpointsOf, everyoneInDocuments } from "./bootWith";
+import { routesOverlap } from "../routeOverlap";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
 
 const audit: TranslationModule = {
   name: "audit",

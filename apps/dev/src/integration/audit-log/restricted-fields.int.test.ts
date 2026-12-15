@@ -11,8 +11,9 @@ import {
   rest,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 const HIDDEN_ROLE_FIELD = "internalNote";
 const RESTRICTED_NOTES = "restricted-notes";

@@ -2,11 +2,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type {
-  LeafVerdict,
-  TreeNode,
-} from "../../../../../../types/wire/DocumentTranslationState.js";
-import { FieldTree } from "../FieldTree.js";
+import type { LeafVerdict, TreeNode } from "../../../../../../types/wire/DocumentTranslationState";
+import { FieldTree } from "../FieldTree";
 
 const CHANGED = "The source changed since the translation";
 const EMPTY = "The last translation came back empty";
@@ -150,7 +147,8 @@ describe("a list whose rows are the locale's own", () => {
     expect(screen.getByRole("checkbox", { name: "Heading" })).toBeTruthy();
     expect(within(itemOf("Lead")).getByRole("img", { name: CHANGED })).toBeTruthy();
     expect(within(itemOf("Heading")).queryByRole("img")).toBeNull();
-    expect(screen.getAllByText("own Deutsch blocks", { exact: false })).toHaveLength(1);
+    expect(screen.getAllByText("own Deutsch blocks")).toHaveLength(1);
+    expect(screen.queryByText("·", { exact: false })).toBeNull();
     expect(screen.queryByText("match", { exact: false })).toBeNull();
     expect(screen.queryByText("translated as a whole", { exact: false })).toBeNull();
   });
@@ -217,7 +215,8 @@ describe("a block the locale is missing", () => {
       }
     );
 
-    expect(screen.getAllByText("added whole", { exact: false })).toHaveLength(1);
+    expect(screen.getAllByText("added whole")).toHaveLength(1);
+    expect(screen.queryByText("·", { exact: false })).toBeNull();
     const block = screen.getByRole("checkbox", { name: "Hero 1" }).closest("label")?.parentElement;
     expect(block?.textContent).toContain("added whole");
   });

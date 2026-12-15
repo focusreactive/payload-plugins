@@ -1,9 +1,9 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import type { ListStateRequest } from "../model/TranslationRepository.js";
-import { pollWhileRunning } from "./polling.js";
-import { translationKeys } from "./translationKeys.js";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import type { ListStateRequest } from "../model/TranslationRepository";
+import { pollWhileRunning } from "./polling";
+import { translationKeys } from "./translationKeys";
 
 /** One request for the whole page; a page with no ids sends none. */
 export function useListTranslationState({ collection, ids }: ListStateRequest) {

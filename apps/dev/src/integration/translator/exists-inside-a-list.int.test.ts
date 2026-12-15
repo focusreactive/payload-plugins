@@ -1,8 +1,7 @@
 import type { CollectionConfig, Where } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 const emptyEditor = {
   root: { type: "root", children: [], direction: null, format: "", indent: 0, version: 1 },

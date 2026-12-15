@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bootTestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
-import type { TestPayload } from "./bootTestPayload";
 
 /**
  * Container-granular rich-text translation, end to end: a real Payload, a real save, and the

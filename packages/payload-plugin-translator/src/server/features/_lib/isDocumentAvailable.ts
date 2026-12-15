@@ -1,5 +1,5 @@
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
 export function isDocumentAvailable(address: DocumentAddress, managed: ManagedDocuments): boolean {
   switch (address.kind) {

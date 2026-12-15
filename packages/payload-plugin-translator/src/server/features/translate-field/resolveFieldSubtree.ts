@@ -1,7 +1,7 @@
-import { isFieldExcludedFromTranslation, isTranslatableField } from "../../shared/index.js";
-import { isLocalizedFieldLike } from "../../../core/domain/content-projection/translatableLeaf.js";
-import { findFieldByPath, type FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { FieldSubtreeResolution } from "./ResolveFieldSubtree.types.js";
+import { isFieldExcludedFromTranslation, isTranslatableField } from "../../shared/index";
+import { isLocalizedFieldLike } from "../../../core/domain/content-projection/translatableLeaf";
+import { findFieldByPath, type FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { FieldSubtreeResolution } from "./ResolveFieldSubtree.types";
 
 /**
  * A dotted field path's segments, trimmed, blank ones dropped.

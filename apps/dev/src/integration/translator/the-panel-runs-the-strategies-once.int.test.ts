@@ -3,8 +3,7 @@ import type { CollectionConfig, Payload } from "payload";
 
 import type { TranslatorGate } from "@focus-reactive/payload-plugin-translator";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { livePanelCollaborators, newScope, renderGuardedProbe } from "./panelHarness";
 import { buildTestCollections } from "./testCollections";
 

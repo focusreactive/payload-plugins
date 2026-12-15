@@ -3,8 +3,11 @@ import {
   withVisualEditingPath,
 } from "@focus-reactive/payload-plugin-visual-editing/client";
 
-import { ImageAspectRatio } from "@/components/media/types";
-import type { ImageOverrides, PreparedMedia } from "@/components/media/types";
+import {
+  ImageAspectRatio,
+  type ImageOverrides,
+  type PreparedMedia,
+} from "@/components/media/types";
 import { getMediaUrl } from "@/lib/utils/getMediaUrl";
 import type { EditedField } from "@/lib/visualEditing/editedRows";
 import type { Media } from "@/payload-types";

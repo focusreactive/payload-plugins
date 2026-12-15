@@ -1,4 +1,4 @@
-import type { ManagedDocuments } from "../ManagedDocuments.types.js";
+import type { ManagedDocuments } from "../ManagedDocuments.types";
 
 export const collectionHeader = { slug: "header", fields: [{ type: "text", name: "c" }] };
 export const globalHeader = { slug: "header", fields: [{ type: "text", name: "g" }] };

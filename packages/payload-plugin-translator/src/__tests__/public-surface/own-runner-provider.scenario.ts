@@ -8,7 +8,7 @@ import type {
 
 import { assertTaskRunnerContract } from "@focus-reactive/payload-plugin-translator/testing";
 
-import { QueueRunner, queueCapabilities } from "./own-runner.scenario.js";
+import { QueueRunner, queueCapabilities } from "./own-runner.scenario";
 
 export class Queue implements TaskRunnerProvider {
   readonly capabilities = queueCapabilities;

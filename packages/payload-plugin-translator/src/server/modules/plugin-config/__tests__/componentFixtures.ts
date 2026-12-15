@@ -1,10 +1,10 @@
 import type { CollectionConfig, Config } from "payload";
 
-import type { ComponentContext } from "../ComponentContext.interface.js";
-import type { TranslationComponent } from "../TranslationComponent.interface.js";
-import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types.js";
+import type { ComponentContext } from "../ComponentContext.interface";
+import type { TranslationComponent } from "../TranslationComponent.interface";
+import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types";
 
-import { boot } from "./bootWith.js";
+import { boot } from "./bootWith";
 
 export const RIGHT = { module: "translator", right: "translate" } as const;
 

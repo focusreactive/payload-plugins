@@ -2,7 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LocaleStatus } from "../LocaleStatus.js";
+import { LocaleStatus } from "../LocaleStatus";
 
 const STARTED = "2026-11-24T09:00:00.000Z";
 const A_MINUTE = 60_000;
@@ -71,7 +71,7 @@ describe("a locale behind its source", () => {
   };
 
   it("summarises its fields by the tags the tree shows", () => {
-    expect(textOf({ changed: 2, empty: 1, added: 3 })).toBe("2 Changed · ! 1 Empty · 3 New");
+    expect(textOf({ changed: 2, empty: 1, added: 3 })).toBe("2 Changed ! 1 Empty 3 New");
   });
 
   it("summarises only the tags some field carries", () => {

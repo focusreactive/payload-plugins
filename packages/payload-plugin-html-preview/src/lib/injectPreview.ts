@@ -1,4 +1,4 @@
-import { FRAME_PATH, PLUGIN_NAME, PREVIEW_MESSAGE } from "./constants.js";
+import { FRAME_PATH, PLUGIN_NAME, PREVIEW_MESSAGE } from "./constants";
 
 const attribute = (value: string) => value.replace(/&/gu, "&amp;").replace(/"/gu, "&quot;");
 

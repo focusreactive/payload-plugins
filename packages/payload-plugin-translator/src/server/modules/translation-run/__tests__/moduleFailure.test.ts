@@ -1,11 +1,10 @@
 import { APIError } from "payload";
 import { describe, expect, it } from "vitest";
 
-import type { ChainMember } from "../index.js";
-import { runAfterSave, runBeforeTranslation } from "../index.js";
+import { type ChainMember, runAfterSave, runBeforeTranslation } from "../index";
 
-import { PluginFailure } from "./fixtures/failures.js";
-import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run.js";
+import { PluginFailure } from "./fixtures/failures";
+import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run";
 
 const IN_A_TRANSACTION = { transactionID: "tx-1" };
 const NOT_IN_A_TRANSACTION = {};

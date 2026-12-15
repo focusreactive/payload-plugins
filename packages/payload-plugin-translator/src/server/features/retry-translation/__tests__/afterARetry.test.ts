@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import { inMemoryRunRecordStore } from "../../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import { SIGNED_IN } from "../../../shared/access/__tests__/runCases.js";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import { inMemoryRunRecordStore } from "../../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore";
+import { SIGNED_IN } from "../../../shared/access/__tests__/runCases";
 import {
   FAILED_RUN_BY,
   readConfig,
   readRequestFor,
-} from "../../get-document-state/__tests__/documentReadDoubles.js";
-import { aRetryingRunner } from "../../_lib/__tests__/fixtures/aRetryingRunner.js";
-import { AVAILABLE, aRunnerFactory } from "./fixtures.js";
+} from "../../get-document-state/__tests__/documentReadDoubles";
+import { aRetryingRunner } from "../../_lib/__tests__/fixtures/aRetryingRunner";
+import { AVAILABLE, aRunnerFactory } from "./fixtures";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { RetryTranslationHandler } = await import("../handler.js");
-const { GetDocumentStateHandler } = await import("../../get-document-state/handler.js");
+const { RetryTranslationHandler } = await import("../handler");
+const { GetDocumentStateHandler } = await import("../../get-document-state/handler");
 
 describe("after a retry the document reads queued, and Run now is offered", () => {
   let store: ReturnType<typeof inMemoryRunRecordStore>;

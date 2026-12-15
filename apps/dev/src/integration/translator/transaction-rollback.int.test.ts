@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 // Postgres only. An explicit begin/rollback does not roll the document back on SQLite — the row
 // survives — so the same spec would assert nothing there. MongoDB needs a replica set for

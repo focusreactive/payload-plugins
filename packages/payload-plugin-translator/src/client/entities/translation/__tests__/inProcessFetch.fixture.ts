@@ -1,13 +1,13 @@
 import type { Endpoint, PayloadRequest } from "payload";
 
-import { resolveSettings } from "../../../../settings.js";
-import { createStubRoutes } from "./stub-world/http/index.js";
-import type { StubAccess } from "./stub-world/http/createStubRoutes.js";
-import { StubWorld } from "./stub-world/model/index.js";
-import { SCENARIOS } from "./stub-world/scenarios/index.js";
-import type { ApiBase } from "../../../shared/api/createRequest.js";
-import type { DocumentAddress } from "../model/DocumentAddress.types.js";
-import type { ContractLocales } from "./TranslationRepository.contract.js";
+import { resolveSettings } from "../../../../settings";
+import { createStubRoutes } from "./stub-world/http/index";
+import type { StubAccess } from "./stub-world/http/createStubRoutes";
+import { StubWorld } from "./stub-world/model/index";
+import { SCENARIOS } from "./stub-world/scenarios/index";
+import type { ApiBase } from "../../../shared/api/createRequest";
+import type { DocumentAddress } from "../model/DocumentAddress.types";
+import type { ContractLocales } from "./TranslationRepository.contract";
 
 const API_ROUTE = "/api";
 

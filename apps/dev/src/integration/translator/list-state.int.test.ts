@@ -1,9 +1,7 @@
-import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import type { CollectionConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 type Run = { status: string; locales: string[]; failedLocale?: string; message?: string } | null;
@@ -12,9 +10,6 @@ type Row = {
   locales: { locale: string; content: { kind: string; translatedAt?: string | null }; run: Run }[];
 };
 type ListState = { collection: string; docs: Row[] };
-
-const ATTEMPTS = 2;
-const PASSES_UNTIL_THE_RUN_GIVES_UP = ATTEMPTS + 1;
 
 const docs: CollectionConfig = {
   slug: "docs",

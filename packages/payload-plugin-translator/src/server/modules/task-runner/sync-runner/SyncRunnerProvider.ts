@@ -1,9 +1,9 @@
 import type { Config, Payload } from "payload";
 
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { RunnerCapabilities } from "../RunnerCapabilities.js";
-import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface.js";
-import { SyncTaskRunner } from "./SyncTaskRunner.js";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { RunnerCapabilities } from "../RunnerCapabilities";
+import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface";
+import { SyncTaskRunner } from "./SyncTaskRunner";
 
 const INLINE_LEAVES_NOTHING_TO_REACH: RunnerCapabilities = { stop: false, run: false };
 

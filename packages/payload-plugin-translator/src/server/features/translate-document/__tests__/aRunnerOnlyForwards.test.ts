@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import { filtersFromStore, listsFromStore } from "../../../modules/runs/index.js";
-import { assignmentsFromRows } from "../../../modules/runs/runAssignments.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { TaskRunner } from "../../../modules/task-runner/index.js";
-import type { RunRef, TaskInput } from "../../../modules/task-runner/types.js";
+import { filtersFromStore, listsFromStore } from "../../../modules/runs/index";
+import { assignmentsFromRows } from "../../../modules/runs/runAssignments";
+import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { TaskRunner } from "../../../modules/task-runner/index";
+import type { RunRef, TaskInput } from "../../../modules/task-runner/types";
 import {
   authorisedByTheReadFilter,
   authorisedByTheSave,
   type AuthorisedWork,
-} from "../../../shared/access/authorised.js";
-import { authorisedHandles } from "../../../shared/access/authorisedHandles.js";
-import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
-import { recordThenNotify } from "../recordThenNotify.js";
+} from "../../../shared/access/authorised";
+import { authorisedHandles } from "../../../shared/access/authorisedHandles";
+import { asRequester } from "../../../shared/payload/RequestScope.shapes";
+import { recordThenNotify } from "../recordThenNotify";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 

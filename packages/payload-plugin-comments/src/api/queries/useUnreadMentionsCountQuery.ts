@@ -30,13 +30,13 @@ export function useUnreadMentionsCountQuery({
 
   return useQuery(
     {
-      queryKey: QUERY_KEYS.unreadMentionsCount(
+      queryKey: QUERY_KEYS.unreadMentionsCount({
         mode,
         collectionSlug,
         documentId,
         globalSlug,
-        locale
-      ),
+        locale,
+      }),
       queryFn: async () => {
         const target: CountUnreadMentionsArgs =
           mode === "document"

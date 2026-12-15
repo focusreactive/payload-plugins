@@ -1,13 +1,12 @@
 import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TranslatorAccess } from "../../../../../types/TranslatorAccess.types.js";
+import type { TranslatorAccess } from "../../../../../types/TranslatorAccess.types";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("../BulkTranslationDashboard.js", () => ({ default: () => null }));
+vi.mock("../BulkTranslationDashboard", () => ({ default: () => null }));
 
-const BulkTranslationDashboardServer = (await import("../BulkTranslationDashboard.server.js"))
-  .default;
+const BulkTranslationDashboardServer = (await import("../BulkTranslationDashboard.server")).default;
 
 type Props = Parameters<typeof BulkTranslationDashboardServer>[0];
 

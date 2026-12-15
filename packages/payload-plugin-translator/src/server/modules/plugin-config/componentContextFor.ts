@@ -1,15 +1,15 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import type { TranslatorSettings } from "../../../settings.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import type { TranslatorSettings } from "../../../settings";
 
 import type {
   ComponentColumn,
   ComponentContext,
   ComponentSlot,
-} from "./ComponentContext.interface.js";
-import type { Contribution } from "./Contribution.types.js";
-import type { RightReference } from "./ModuleRoute.types.js";
-import type { RightTable } from "./RightTable.js";
+} from "./ComponentContext.interface";
+import type { Contribution } from "./Contribution.types";
+import type { RightReference } from "./ModuleRoute.types";
+import type { RightTable } from "./RightTable";
 
 type ComponentContextDeps = {
   settings: Pick<TranslatorSettings, "basePath">;

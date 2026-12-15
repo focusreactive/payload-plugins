@@ -1,25 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
-import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),
 }));
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-vi.mock("../../../shared/payload/collections.js", () => ({
+vi.mock("../../../shared/payload/collections", () => ({
   getAllCollectionIds: vi.fn(),
 }));
 
-const { EnqueueTranslationHandler } = await import("../handler.js");
-const { getAllCollectionIds } = await import("../../../shared/payload/collections.js");
+const { EnqueueTranslationHandler } = await import("../handler");
+const { getAllCollectionIds } = await import("../../../shared/payload/collections");
 
 const CEILING = 3;
 const ANNA = { id: "anna", collection: "users", _strategy: "local-jwt" };

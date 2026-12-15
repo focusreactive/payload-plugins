@@ -1,6 +1,6 @@
-import type { ListLocaleState } from "../../../../types/wire/ListTranslationState.js";
-import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { RunState } from "../../../../types/wire/RunState.js";
+import type { ListLocaleState } from "../../../../types/wire/ListTranslationState";
+import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives";
+import type { RunState } from "../../../../types/wire/RunState";
 
 /** One locale's mark in the list column. A run outranks what the locale holds. */
 export type ListChip =

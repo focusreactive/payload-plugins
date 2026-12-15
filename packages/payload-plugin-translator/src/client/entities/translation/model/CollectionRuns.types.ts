@@ -1,4 +1,4 @@
-import type { DocumentId } from "../../../../types/wire/primitives.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
 
 type DocumentCount = number;
 

@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 
-import { TranslatorConfigError } from "../core/errors/TranslatorConfigError.js";
+import { TranslatorConfigError } from "../core/errors/TranslatorConfigError";
 import {
   DEFAULT_FAILED_WINDOW_MS,
   DEFAULT_FIELD_TEXT_LIMIT,
   DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   DEFAULT_PROVIDER_CALL_CONCURRENCY,
   resolveSettings,
-} from "../settings.js";
+} from "../settings";
 
 describe("resolveSettings", () => {
   it("fills every setting from nothing", () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { createSyncRunner } from "../../sync-runner/index.js";
-import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider.js";
-import { aJob } from "./fixtures/aJob.js";
-import { aJobsCollection } from "./fixtures/aJobsCollection.js";
-import type { AuthorisedHandle } from "../../../../shared/access/authorised.js";
+import { createSyncRunner } from "../../sync-runner/index";
+import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider";
+import { aJob } from "./fixtures/aJob";
+import { aJobsCollection } from "./fixtures/aJobsCollection";
+import type { AuthorisedHandle } from "../../../../shared/access/authorised";
 
 const context = { handler: vi.fn(), report: vi.fn() };
 

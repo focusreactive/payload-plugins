@@ -1,11 +1,11 @@
-import { Locales } from "../../../core/domain/locales/index.js";
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { Locales } from "../../../core/domain/locales/index";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import type { AutoTranslateDocument } from "./AutoTranslate.shapes.js";
+import type { AutoTranslateDocument } from "./AutoTranslate.shapes";
 import {
   filterPolicyToKnownLocales,
   type NormalizedAutoTranslatePolicy,
-} from "./AutoTranslate.policy.js";
+} from "./AutoTranslate.policy";
 
 type Filtered = ReturnType<typeof filterPolicyToKnownLocales>;
 

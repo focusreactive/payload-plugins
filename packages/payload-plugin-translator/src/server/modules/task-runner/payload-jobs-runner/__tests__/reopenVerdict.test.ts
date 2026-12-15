@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { reopenVerdict } from "../model/reopenVerdict.js";
-import { aJob } from "./fixtures/aJob.js";
+import { reopenVerdict } from "../model/reopenVerdict";
+import { aJob } from "./fixtures/aJob";
 
 const FRESH = new Date().toISOString();
 const STALE = "2020-01-01T00:00:00.000Z";

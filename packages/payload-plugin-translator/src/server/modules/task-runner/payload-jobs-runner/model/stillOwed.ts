@@ -1,5 +1,5 @@
-import { deliveredLocales } from "./deliveredLocales.js";
-import type { PayloadJob } from "../store/index.js";
+import { deliveredLocales } from "./deliveredLocales";
+import type { PayloadJob } from "../store/index";
 
 export const stillOwed = (job: PayloadJob, locales: readonly string[]): string[] => {
   const delivered = deliveredLocales(job);

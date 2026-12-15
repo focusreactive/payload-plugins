@@ -1,5 +1,5 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import type { SelectionEntry } from "./SelectionEntry.types.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import type { SelectionEntry } from "./SelectionEntry.types";
 
 /**
  * One user's picks in one browser tab; another user never sees them, and another tab keeps its own.

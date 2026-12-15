@@ -1,22 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { translateContent } from "../../../../core/translation-pipeline/index.js";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { translateContent } from "../../../../core/translation-pipeline/index";
 import {
   nothingSent,
   pipelineResult,
-} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const fixture =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(fixture.nothingSent) };
 });
 
-vi.mock("../../../../core/domain/content-projection/computeFieldFingerprints.js", () => ({
+vi.mock("../../../../core/domain/content-projection/computeFieldFingerprints", () => ({
   fingerprintFieldContents: vi.fn(() => ({ title: "fp-fixed" })),
   HASH_LENGTH: 16,
   SOURCE_HASH_PATTERN: /^[0-9a-f]{16}$/u,

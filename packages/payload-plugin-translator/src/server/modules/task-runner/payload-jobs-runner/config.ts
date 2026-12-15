@@ -32,6 +32,15 @@ export type PayloadJobsRunnerOptions = {
     attempts?: number;
     backoff?: { delay?: number; type: "exponential" | "fixed" };
   };
+  /**
+   * Run one translation at a time per queue: while one is running, the next waits its turn. The
+   * host must set `jobs.enableConcurrencyControl: true` and migrate its database; the plugin
+   * throws at config build when that flag is not on. Two workers waking at the same moment can
+   * still start one translation each.
+   * @since 2.1.0
+   * @default false
+   */
+  oneAtATime?: boolean;
 };
 
 export type PayloadJobsRunnerConfig = {
@@ -41,4 +50,5 @@ export type PayloadJobsRunnerConfig = {
   autoRun: false | Required<AutoRunConfig>;
   staleJobTimeoutMs: number;
   retries?: PayloadJobsRunnerOptions["retries"];
+  oneAtATime: boolean;
 };

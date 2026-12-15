@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { localeChoicesOf } from "../localeChoices.js";
+import { localeChoicesOf } from "../localeChoices";
 
 describe("the host's locales as the panel names them", () => {
   it("takes a plain label, the English one of several, else the first, else the code", () => {

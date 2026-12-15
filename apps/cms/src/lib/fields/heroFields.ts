@@ -3,8 +3,7 @@ import type { Field } from "payload";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { imageField } from "@/lib/fields/imageField";
-import { buttonsField } from "@/lib/fields/link";
-import type { LinkAppearances } from "@/lib/fields/link";
+import { buttonsField, type LinkAppearances } from "@/lib/fields/link";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
 
 const defaultHeroLinkItem = (label: string, appearance: LinkAppearances) => ({

@@ -5,18 +5,18 @@ import { SelectAllStatus } from "@payloadcms/ui/providers/Selection";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId } from "../../../../types/wire/primitives.js";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { DocumentId } from "../../../../types/wire/primitives";
 import {
   liveDocumentsOf,
   useCancelTranslations,
   useCollectionRuns,
-} from "../../../entities/translation/index.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
-import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index.js";
-import type { CollectionWords } from "../model/CollectionWords.types.js";
-import { CancelViewStep } from "./CancelViewStep.js";
+} from "../../../entities/translation/index";
+import { plural } from "../../../shared/lib/text/plural";
+import { useActionError } from "../../../shared/lib/utils/react/useActionError";
+import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index";
+import type { CollectionWords } from "../model/CollectionWords.types";
+import { CancelViewStep } from "./CancelViewStep";
 
 import styles from "./styles.module.scss";
 

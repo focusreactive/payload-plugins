@@ -75,3 +75,10 @@ export const fakeAsk =
 export const failingAsk: AskModel = () => {
   throw new Error("forced translation failure");
 };
+
+export const rateLimitedAsk: AskModel = () => {
+  throw Object.assign(new Error("429 Rate limit reached for gpt-5.4-mini"), {
+    status: 429,
+    request_id: "req_dryrun429",
+  });
+};

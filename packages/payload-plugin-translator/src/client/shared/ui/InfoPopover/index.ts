@@ -1,1 +1,1 @@
-export { default } from "./InfoPopover.js";
+export { default } from "./InfoPopover";

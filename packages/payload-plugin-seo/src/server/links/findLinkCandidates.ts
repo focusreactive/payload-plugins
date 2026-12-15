@@ -1,5 +1,4 @@
-import type { WordToken } from "../../keyphrases/text";
-import { foldText, tokenizeWords } from "../../keyphrases/text";
+import { type WordToken, foldText, tokenizeWords } from "../../keyphrases/text";
 import type { DocTarget } from "../../keyphrases/docTarget";
 import type { LinkMatch } from "../../links/types";
 import { snippetOf } from "./snippet";

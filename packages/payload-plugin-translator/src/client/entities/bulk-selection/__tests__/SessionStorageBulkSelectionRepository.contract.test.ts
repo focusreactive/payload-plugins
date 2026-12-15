@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach } from "vitest";
 
-import { SessionStorageBulkSelectionRepository } from "../api/SessionStorageBulkSelectionRepository.js";
-import { describeBulkSelectionContract } from "./BulkSelectionRepository.contract.js";
+import { SessionStorageBulkSelectionRepository } from "../api/SessionStorageBulkSelectionRepository";
+import { describeBulkSelectionContract } from "./BulkSelectionRepository.contract";
 
 beforeEach(() => {
   sessionStorage.clear();

@@ -1,11 +1,11 @@
-import { hasFields, isBlockItem, isTabsField } from "./guards.js";
+import { hasFields, isBlockItem, isTabsField } from "./guards";
 import {
   fieldAffectsData,
   fieldIsArrayType,
   fieldIsBlockType,
   fieldIsGroupType,
   tabHasName,
-} from "./predicates.js";
+} from "./predicates";
 import type {
   BlocksFieldLike,
   FieldLike,
@@ -13,7 +13,7 @@ import type {
   LeafField,
   TabLike,
   TabScope,
-} from "./types.js";
+} from "./types";
 
 export function classifyField(field: FieldLike): FieldStructure {
   if (isTabsField(field)) {

@@ -1,7 +1,7 @@
-import { clientComponentPath } from "../../client/shared/utils/componentPath.js";
-import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames.js";
-import type { TranslationComponent } from "../../server/modules/plugin-config/index.js";
-import { TRANSLATE } from "../../server/modules/plugin-config/rights.js";
+import { clientComponentPath } from "../../client/shared/utils/componentPath";
+import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames";
+import type { TranslationComponent } from "../../server/modules/plugin-config/index";
+import { TRANSLATE } from "../../server/modules/plugin-config/rights";
 
 /**
  * The per-document control on every managed collection's edit view, and on every managed global's.

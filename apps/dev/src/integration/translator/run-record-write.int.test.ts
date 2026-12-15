@@ -1,8 +1,6 @@
-import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload, CRON_BATCH_LIMIT } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // The unit specs assert what the plugin asks the store to write; these assert that the columns take it.
@@ -101,7 +99,10 @@ describe("what a translation writes into the run record", () => {
     const byLocale = new Map(rows.map((row) => [row.targetLng, row]));
     expect(byLocale.get("de")?.outcome).toBe("delivered");
     expect(byLocale.get("es")?.outcome).toBe("failed");
-    expect(byLocale.get("es")?.error, "a failure says something").toBeTruthy();
+    expect(
+      byLocale.get("es")?.error,
+      "a failure with no named reason stores none, and never the provider's message"
+    ).toBeNull();
   });
 
   it("names the run the same way the enqueue answer did", async () => {

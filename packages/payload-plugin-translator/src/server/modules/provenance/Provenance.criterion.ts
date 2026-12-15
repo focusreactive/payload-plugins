@@ -1,10 +1,9 @@
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
-import { driftedAddresses } from "../../../core/domain/provenance/index.js";
-import type { ProvenanceKey } from "../../../core/domain/provenance/index.js";
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import type { Criterion, RunTarget } from "../translation-run/index.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
+import { driftedAddresses, type ProvenanceKey } from "../../../core/domain/provenance/index";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import type { Criterion, RunTarget } from "../translation-run/index";
 
-import type { ProvenanceRecorderFactory } from "./Provenance.wiring.js";
+import type { ProvenanceRecorderFactory } from "./Provenance.wiring";
 
 /**
  * The rule name a filter carries to ask for the leaves whose source has moved.

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { LEXICAL_ID, lexicalLanguage } from "./fixtures/lexical.js";
-import type { Blok } from "./fixtures/storyblok.js";
+import { LEXICAL_ID, lexicalLanguage } from "./fixtures/lexical";
+import type { Blok } from "./fixtures/storyblok";
 import {
   fromPayload,
   fromStoryblok,
   lexicalPost,
   postsSchema,
   storyRegistry,
-} from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+} from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 describe("one rich-text language, two hosts", () => {
   it("applies the entering host's selection rule to its embeds", () => {

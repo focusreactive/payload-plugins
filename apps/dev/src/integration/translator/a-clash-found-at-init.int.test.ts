@@ -3,8 +3,7 @@ import { Writable } from "node:stream";
 import { handleEndpoints } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 const logged: string[] = [];
 const destination = new Writable({

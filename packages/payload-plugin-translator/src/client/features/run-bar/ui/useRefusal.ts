@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type DocumentAddress, translationKeys } from "../../../entities/translation/index.js";
-import type { ReadStamp } from "./useRefusal.types.js";
+import { type DocumentAddress, translationKeys } from "../../../entities/translation/index";
+import type { ReadStamp } from "./useRefusal.types";
 
 type Anchor = { error: Error | null; key: string; cleared: boolean };
 

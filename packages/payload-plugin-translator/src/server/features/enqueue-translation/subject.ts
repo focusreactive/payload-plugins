@@ -4,16 +4,16 @@ import {
   collectionAddressOf,
   storedKeyOf,
   type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
-import type { AuthorisedWork } from "../../shared/access/authorised.js";
-import { ServerResponse } from "../../shared/index.js";
-import { getAllCollectionIds } from "../../shared/payload/collections.js";
-import type { DocumentsAsked } from "../../shared/payload/localesHoldingContent.js";
-import type { RunRecordStore } from "../../modules/runs/index.js";
-import { isCollectionAvailable, refusalOfUnavailable } from "../_lib/index.js";
+} from "../../../core/domain/document-address/index";
+import type { AuthorisedWork } from "../../shared/access/authorised";
+import { ServerResponse } from "../../shared/index";
+import { getAllCollectionIds } from "../../shared/payload/collections";
+import type { DocumentsAsked } from "../../shared/payload/localesHoldingContent";
+import type { RunRecordStore } from "../../modules/runs/index";
+import { isCollectionAvailable, refusalOfUnavailable } from "../_lib/index";
 
-import type { EnqueueConfig } from "./model.js";
-import type { Subject } from "./Subject.types.js";
+import type { EnqueueConfig } from "./model";
+import type { Subject } from "./Subject.types";
 
 export const idOf = (document: DocumentAddress): string => {
   return collectionAddressOf(document).id;

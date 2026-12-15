@@ -1,11 +1,11 @@
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
-import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
-import { newestSubmitted } from "../../../shared/utils/newestSubmitted.js";
-import { useBulkSelectionContext } from "../api/BulkSelectionContext.js";
-import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface.js";
-import type { SelectionEntry } from "../model/SelectionEntry.types.js";
-import { bulkSelectionKeys } from "../queries/bulkSelectionKeys.js";
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives";
+import { newestSubmitted } from "../../../shared/utils/newestSubmitted";
+import { useBulkSelectionContext } from "../api/BulkSelectionContext";
+import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface";
+import type { SelectionEntry } from "../model/SelectionEntry.types";
+import { bulkSelectionKeys } from "../queries/bulkSelectionKeys";
 
 type Write =
   | { kind: "add"; entries: readonly SelectionEntry[] }

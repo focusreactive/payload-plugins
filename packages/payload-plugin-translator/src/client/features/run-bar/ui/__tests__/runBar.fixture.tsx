@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
-import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
-import type { RunCommands } from "../RunCommands.types.js";
+import type { Abilities } from "../../../../../types/wire/TranslateKitConfig";
+import { TranslateKitConfigProvider } from "../../../../shared/config/index";
+import type { RunCommands } from "../RunCommands.types";
 
 vi.stubGlobal(
   "ResizeObserver",

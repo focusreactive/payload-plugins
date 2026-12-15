@@ -1,1 +1,1 @@
-export { UnmatchedTag } from "./UnmatchedTag.js";
+export { UnmatchedTag } from "./UnmatchedTag";

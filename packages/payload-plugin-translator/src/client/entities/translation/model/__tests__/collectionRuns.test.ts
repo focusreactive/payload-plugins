@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type {
   CollectionStatus,
   CollectionStatusEntry,
-} from "../../../../../types/wire/CollectionStatus.js";
-import { collectionRunsOf } from "../collectionStatus.js";
+} from "../../../../../types/wire/CollectionStatus";
+import { collectionRunsOf } from "../collectionStatus";
 
 const entry = (
   status: CollectionStatusEntry["status"],

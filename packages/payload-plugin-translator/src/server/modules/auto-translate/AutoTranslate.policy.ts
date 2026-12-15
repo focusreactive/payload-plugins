@@ -1,9 +1,9 @@
-import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index.js";
-import type { World } from "../../../core/domain/world/index.js";
-import type { AutoTranslateConfig } from "../../../core/domain/auto-translate/index.js";
-import { Locales } from "../../../core/domain/locales/index.js";
-import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index.js";
-import type { TaskInput } from "../task-runner/types.js";
+import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index";
+import type { World } from "../../../core/domain/world/index";
+import type { AutoTranslateConfig } from "../../../core/domain/auto-translate/index";
+import { Locales } from "../../../core/domain/locales/index";
+import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index";
+import type { TaskInput } from "../task-runner/types";
 
 export type NormalizedAutoTranslatePolicy = {
   targets: string[];

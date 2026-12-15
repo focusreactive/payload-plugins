@@ -1,4 +1,4 @@
-import type { Hit } from "./scanManagedDocumentReads.js";
+import type { Hit } from "./scanManagedDocumentReads";
 
 export type Allowed = {
   readonly file: string;

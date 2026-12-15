@@ -1,5 +1,17 @@
-import { CONTAINER_TYPES, HOLDER_TYPES, isKnown, isTyped, numberOf, TYPES } from "./typedJson.js";
-import type { ArrayNode, Container, Leaf, NodeType, TypedNode, TypedRoot } from "./typedJson.js";
+import {
+  CONTAINER_TYPES,
+  HOLDER_TYPES,
+  isKnown,
+  isTyped,
+  numberOf,
+  TYPES,
+  type ArrayNode,
+  type Container,
+  type Leaf,
+  type NodeType,
+  type TypedNode,
+  type TypedRoot,
+} from "./typedJson";
 
 const each = (
   root: TypedRoot,
@@ -27,6 +39,11 @@ const each = (
 };
 
 const LEAVES = TYPES.filter((type) => !HOLDER_TYPES.includes(type));
+
+const empty = (node: Leaf) =>
+  node.type === "checkbox"
+    ? node.value !== true
+    : node.value === undefined || node.value === null || node.value === "";
 
 export const nodeFault = (node: TypedNode): string => {
   if (node.hidden) return "";
@@ -68,11 +85,6 @@ export const faults = (root: TypedRoot): Fault[] => {
 export const problems = (root: TypedRoot): string[] =>
   faults(root).map((fault) => `${fault.path.join(" → ")}: ${fault.message}`);
 
-const empty = (node: Leaf) =>
-  node.type === "checkbox"
-    ? node.value !== true
-    : node.value === undefined || node.value === null || node.value === "";
-
 const sameNames = (fields: TypedNode[], path: string[], found: string[]) => {
   const seen = new Set<string>();
   for (const field of fields) {
@@ -88,19 +100,6 @@ const sameNames = (fields: TypedNode[], path: string[], found: string[]) => {
     const kids = (field as Container).fields;
     if (Array.isArray(kids)) sameNames(kids, here, found);
   }
-};
-
-// Two nodes under one parent with the same name flatten into one and the later silently wins, so
-// duplicates are named at every level.
-export const schemaErrors = (root: TypedRoot): string[] => {
-  const found: string[] = [];
-  sameNames(root, [], found);
-  each(root, (node, where, named) => {
-    const faults = nodeErrors(node, where, named);
-    found.push(...faults);
-    if (faults.length) return false;
-  });
-  return found;
 };
 
 type Rule = {
@@ -181,6 +180,19 @@ const nodeErrors = (node: TypedNode, where: string, named: boolean): string[] =>
     say(`${where}: “showIf” needs a field and an equals or notEquals`);
 
   return here;
+};
+
+// Two nodes under one parent with the same name flatten into one and the later silently wins, so
+// duplicates are named at every level.
+export const schemaErrors = (root: TypedRoot): string[] => {
+  const found: string[] = [];
+  sameNames(root, [], found);
+  each(root, (node, where, named) => {
+    const errors = nodeErrors(node, where, named);
+    found.push(...errors);
+    if (errors.length) return false;
+  });
+  return found;
 };
 
 export const jsonErrors = (value: unknown, required?: boolean): string | true => {

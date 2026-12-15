@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { REQUEST_TIMEOUT_MS, createRequest } from "../createRequest.js";
-import { ApiRequestError } from "../errors/ApiRequestError.js";
+import { REQUEST_TIMEOUT_MS, createRequest } from "../createRequest";
+import { ApiRequestError } from "../errors/ApiRequestError";
 
 type Fetch = typeof globalThis.fetch;
 

@@ -1,5 +1,5 @@
-import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types.js";
-import type { AutoTranslateManagedEntry } from "./AutoTranslate.shapes.js";
+import type { ManagedDocument } from "../../shared/payload/ManagedDocuments.types";
+import type { AutoTranslateManagedEntry } from "./AutoTranslate.shapes";
 
 type Marked = { __translatorAutoTranslate?: boolean; __translatorAutoTranslateKind?: string };
 

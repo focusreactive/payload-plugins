@@ -1,21 +1,20 @@
-import { type DocumentAddress, storedKeyOf } from "../../../core/domain/document-address/index.js";
+import { type DocumentAddress, storedKeyOf } from "../../../core/domain/document-address/index";
 import type {
   FieldFingerprints,
   SourceHash,
-} from "../../../core/domain/content-projection/computeFieldFingerprints.js";
-import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
-import type {
-  ProvenanceKey,
-  ProvenanceStore,
-  RecordedClaim,
-  RecordedFingerprints,
-} from "../../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../../core/domain/provenance/index.js";
-import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { BestEffort } from "./bestEffortIn.js";
-import { bestEffortIn } from "./bestEffortIn.js";
-import type { ProvenanceLogger } from "./Provenance.shapes.js";
+} from "../../../core/domain/content-projection/computeFieldFingerprints";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter";
+import {
+  type ProvenanceKey,
+  type ProvenanceStore,
+  type RecordedClaim,
+  type RecordedFingerprints,
+  UNANSWERED,
+} from "../../../core/domain/provenance/index";
+import type { LeafOutcome } from "../../../core/translation-pipeline/types/index";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import { type BestEffort, bestEffortIn } from "./bestEffortIn";
+import type { ProvenanceLogger } from "./Provenance.shapes";
 
 /**
  * An unsent leaf is never re-based on the current hash — that would mark current a leaf no run

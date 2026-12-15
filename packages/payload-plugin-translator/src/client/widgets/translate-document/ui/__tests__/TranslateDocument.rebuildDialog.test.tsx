@@ -2,9 +2,9 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentTranslationState } from "../../../../../types/wire/DocumentTranslationState.js";
-import type { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { DOCUMENT, barOf, loadedPanel, rowOf, show } from "./panel.fixture.js";
+import type { DocumentTranslationState } from "../../../../../types/wire/DocumentTranslationState";
+import type { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
+import { DOCUMENT, barOf, loadedPanel, rowOf, show } from "./panel.fixture";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
 
