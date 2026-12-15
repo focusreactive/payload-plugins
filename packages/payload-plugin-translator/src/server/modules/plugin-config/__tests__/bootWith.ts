@@ -26,11 +26,12 @@ export function fromJavaScript<Wanted>(value: unknown): Wanted {
 }
 
 const runner: TaskRunnerProvider = {
-  capabilities: { stop: true, run: true },
+  capabilities: { stop: true, run: true, retry: true },
   create: () => ({
     enqueue: async () => [],
     stop: async (): Promise<void> => undefined,
     run: async () => ({ success: false, error: "not_found" }) as const,
+    retry: async () => [],
   }),
   configure: () => (config) => config,
 };

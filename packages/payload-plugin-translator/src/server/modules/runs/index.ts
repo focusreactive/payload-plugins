@@ -15,3 +15,5 @@ export type { ReportedRun } from "./runStatus.js";
 export { filtersFromStore, storedFilters } from "./storedFilters.js";
 export { listsFromStore, storedLists } from "./storedLists.js";
 export { RunRecordMissing } from "./RunRecordMissing.js";
+export { retryableRuns } from "./retryableRuns.js";
+export { runsOfDocuments } from "./runsOfDocuments.js";

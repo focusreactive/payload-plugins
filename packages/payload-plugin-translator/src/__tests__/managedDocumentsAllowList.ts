@@ -21,7 +21,7 @@ const COLLECTION_SLUGS =
 
 const MEMBERSHIP = "asks whether one slug is a managed document of its kind; it enumerates nothing";
 const COLLECTION_ONLY_ROUTES =
-  "the bulk, list and cancel-many routes serve collections only, so they take the collection slugs";
+  "the bulk, list, retry and cancel-many routes serve collections only, so they take the collection slugs";
 
 export const ALLOWED: readonly Allowed[] = [
   {
@@ -39,6 +39,12 @@ export const ALLOWED: readonly Allowed[] = [
   },
   {
     file: "server/features/cancel/handler.ts",
+    rule: "read",
+    hits: 1,
+    reason: COLLECTION_ONLY_ROUTES,
+  },
+  {
+    file: "server/features/retry-translation/collectionHandler.ts",
     rule: "read",
     hits: 1,
     reason: COLLECTION_ONLY_ROUTES,

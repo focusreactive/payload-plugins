@@ -63,7 +63,7 @@ describe("GetCollectionStatusHandler", () => {
       await answered(request({ collection_slug: "pages" }));
 
       expect(runs.findLiveInCollection).toHaveBeenCalledWith("pages");
-      const [slug, since] = runs.findRecentlyFailedInCollection.mock.calls[0];
+      const [slug, since] = runs.findRecentlyUndeliveredInCollection.mock.calls[0];
       expect(slug).toBe("pages");
       expect(
         (since as Date).getTime(),
@@ -119,7 +119,7 @@ describe("GetCollectionStatusHandler", () => {
 
     it("lists a recent failure beside the work in flight", async () => {
       runs.findLiveInCollection.mockResolvedValue([runRow({ handle: "live" })]);
-      runs.findRecentlyFailedInCollection.mockResolvedValue([
+      runs.findRecentlyUndeliveredInCollection.mockResolvedValue([
         runRow({
           handle: "broke",
           targetLng: "fr",

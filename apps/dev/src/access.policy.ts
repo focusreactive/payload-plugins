@@ -183,6 +183,18 @@ export const accessPolicy = defineAccessPolicy({
     },
     {
       method: "post",
+      path: "/translator/retry/:collection_slug/:collection_id",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/retry/:collection_slug",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
       path: "/translator/run/:collection_slug/:collection_id",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
@@ -256,6 +268,12 @@ export const accessPolicy = defineAccessPolicy({
     {
       method: "post",
       path: "/translator/global/:global_slug/stale/dismiss",
+      reason:
+        "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
+    },
+    {
+      method: "post",
+      path: "/translator/global/:global_slug/retry",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },

@@ -14,6 +14,8 @@ const BASELINE = [
   "post /translator/enqueue",
   "post /translator/enqueue-list",
   "post /translator/field",
+  "post /translator/retry/:collection_slug",
+  "post /translator/retry/:collection_slug/:collection_id",
   "post /translator/run/:collection_slug/:collection_id",
   "post /translator/stale/dismiss",
   "post /translator/view-documents/:collection_slug",
@@ -27,12 +29,13 @@ const WITH_GLOBALS = [
   "get /translator/global/:global_slug/stale",
   "post /translator/global/:global_slug/enqueue",
   "post /translator/global/:global_slug/field",
+  "post /translator/global/:global_slug/retry",
   "post /translator/global/:global_slug/run",
   "post /translator/global/:global_slug/stale/dismiss",
 ].sort();
 
 describe("the registered method and path pairs", () => {
-  it("add exactly the eight global routes when a global is listed", async () => {
+  it("add exactly the nine global routes when a global is listed", async () => {
     const header: GlobalConfig = { slug: "header", fields: [] };
     const config = await boot({ provenance: true, globals: [header], host: { globals: [header] } });
 

@@ -21,6 +21,8 @@ const DOCUMENT_TRANSLATION: Pinned = {
   "post /translator/enqueue": TRANSLATE,
   "post /translator/enqueue-list": TRANSLATE_IN_BULK,
   "post /translator/run/:collection_slug/:collection_id": TRANSLATE,
+  "post /translator/retry/:collection_slug/:collection_id": TRANSLATE,
+  "post /translator/retry/:collection_slug": TRANSLATE_IN_BULK,
   "delete /translator/cancel": TRANSLATE,
   "get /translator/document/:collection_slug/:collection_id": TRANSLATE,
   "get /translator/document-state/:collection_slug/:collection_id": TRANSLATE,
@@ -31,6 +33,7 @@ const DOCUMENT_TRANSLATION: Pinned = {
 const DOCUMENT_TRANSLATION_ON_GLOBALS: Pinned = {
   "post /translator/global/:global_slug/enqueue": TRANSLATE,
   "post /translator/global/:global_slug/run": TRANSLATE,
+  "post /translator/global/:global_slug/retry": TRANSLATE,
   "delete /translator/global/:global_slug/cancel": TRANSLATE,
   "get /translator/global/:global_slug/document": TRANSLATE,
   "get /translator/global/:global_slug/document-state": TRANSLATE,

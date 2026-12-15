@@ -52,6 +52,14 @@ export type CancelRequest =
   | { collection_slug: string; select_all: true };
 export type CancelResponse = { refused: readonly DocumentId[] };
 
+/**
+ * What a collection retry answers: `queued` runs were put back, `skipped` were not, and `more` says
+ * the request limit stopped it short, so a second click retries the rest.
+ *
+ * @since 2.2.0
+ */
+export type CollectionRetryResponse = { queued: number; skipped: number; more: boolean };
+
 export type DismissStalenessRequest = {
   collection_slug: string;
   collection_id: DocumentId;

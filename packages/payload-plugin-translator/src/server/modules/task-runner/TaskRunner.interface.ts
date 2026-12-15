@@ -53,4 +53,19 @@ export interface TaskRunner {
    * On a host with no cron this is the only thing that moves the queue.
    */
   run?(handle: AuthorisedHandle): Promise<RunResult>;
+
+  /**
+   * Put the runs these handles stand for back on the queue, keeping their handles, without executing
+   * any of them.
+   *
+   * Answers one `RunResult` per handle, in the order of `handles`. `{ success: true }` says the run
+   * is open on the queue, whether this call opened it or it already was. Writes only a run it finds
+   * stopped; a running or completed run is answered and left alone. Never rejects for one handle; a
+   * handle it could not put back is answered `could_not_retry`.
+   *
+   * `scope` joins this call's reads and writes to the caller's transaction, as it does for `enqueue`.
+   *
+   * @since 2.2.0
+   */
+  retry?(handles: AuthorisedHandle[], scope?: RequestScope): Promise<RunResult[]>;
 }

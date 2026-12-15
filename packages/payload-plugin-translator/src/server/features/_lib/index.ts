@@ -15,3 +15,6 @@ export { embedDefinitions } from "./embedDefinitions.js";
 export { translationLanguages } from "./translationLanguages.js";
 export { unknownEmbedWarning } from "./unknownEmbedWarning.js";
 export { tooManyDocuments } from "./tooManyDocuments.js";
+export { answerForRunWithNoJob } from "./answerForRunWithNoJob.js";
+export { putBackOnTheQueue } from "./putBackOnTheQueue.js";
+export { retryableForCaller } from "./retryableForCaller.js";

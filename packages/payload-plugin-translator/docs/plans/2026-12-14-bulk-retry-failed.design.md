@@ -1,6 +1,6 @@
 ## Architecture Design — the bulk panel puts every failed translation of the collection back on the queue
 
-Date: 2026-12-14, revised 2026-12-15 after the seam trace. Status: design.
+Date: 2026-12-14, revised 2026-12-15 after the seam trace. Status: steps 1 and 2 built; steps 3 to 5 superseded on 2026-12-15 by `2026-12-15-bulk-retry-failed-server.design.md`.
 
 ### The ask (ground truth)
 
@@ -266,12 +266,12 @@ Two questions the seam trace left open, answered from the code:
   - The host's `queued` lifecycle callback does not fire on a requeue, the same as for the document Retry.
   - No new column, no migration.
 - **Reversible:** yes — code only; a requeued row is an ordinary live row that settles normally.
-- **Guarded by:** integration tests on `recordRequeued` (step 4) and a T2 route test (step 6):
+- **Guarded by:** integration tests on `recordRequeued` (step 3) and a T2 route test (step 4):
   - Integration tests in `apps/dev` on `recordRequeued`: a stale sibling matches on its own and is reported as a partial match; a row settled after the bound, a started row and a delivered row stay untouched.
   - A route integration test replaying T2 (a fake provider that fails fast, and a document Retry between the reopen and the requeue). It asserts that no live row is left beside a stopped job.
   - An integration test: Translate on a document just bulk-retried answers busy.
   - The exhaustive `Record<RunOutcome, boolean>` in `retryableOutcomes.ts`, checked by the type check.
-  - Built in steps 4 and 6.
+  - Built in steps 3 and 4.
 
 #### D3. Recheck the rule for each chunk just before the job write; guard both `reopenJob` writes; never a third write
 
@@ -297,12 +297,12 @@ Two questions the seam trace left open, answered from the code:
   - The first pass's residual stays: a Local API whole-row write can revert a claim landing inside its own read and write (a few ms), so a run can execute twice; the same translation is written twice and no content is lost. The document Retry has the same residual, wider because it is unguarded.
   - Rights are not checked again per chunk.
 - **Reversible:** yes — internal to `reopenJob` and the route.
-- **Guarded by:** unit tests on `reopenJob`, an integration race test and route tests for T3 and R2 (steps 1, 2 and 6):
+- **Guarded by:** unit tests on `reopenJob`, an integration race test and route tests for T3 and R2 (steps 1, 2 and 4):
   - Unit tests on `reopenJob` with a fake update: the guard matches nothing → classified again; the hook raises `hasError` again → second write; `hasError` flipped between the writes → the second write matches nothing.
   - An integration race test in `apps/dev`: a claim between classification and the guarded reopen survives.
   - Route integration tests replaying T3 (`live`, nothing written for the document) and R2 (job open and record queued at the end).
   - `bun run check-security` lists every `payload-db` exception, so a column-only write cannot slip in unreviewed.
-  - Built in steps 1, 2 and 6.
+  - Built in steps 1, 2 and 4.
 
 #### D4. Paged discovery with one budget shared by the count and the click
 
@@ -332,11 +332,11 @@ Two questions the seam trace left open, answered from the code:
   - Residuals: more than 1500 rejected documents newer than the caller's own failure hide the button (1500 distinct documents with superseded or other editors' failures inside the window); offset paging over moving rows can skip a row, which only lowers the count until the next read.
   - A failed run whose job is gone or completed stays counted until the window passes, and each click answers it as `could_not`.
 - **Reversible:** yes — the wire is private between the plugin's own client and server, which ship together, and no index is added.
-- **Guarded by:** `theReadAndTheRoutesAgree.test.ts`, the handler tests and a query-count test (steps 5 and 7):
+- **Guarded by:** `theReadAndTheRoutesAgree.test.ts`, the handler tests and a query-count test (steps 3 and 4):
   - `theReadAndTheRoutesAgree.test.ts`, extended: for one world, `retry.documents` equals the route's `put_back` under the same budget.
   - Handler tests: 520 superseded documents plus 1 of the caller's own → 1; 600 documents of another editor plus 1 own, for a caller without `manageJobs` → 1, with `no_right` counted; budget spent → `more`; live, cancelled newest, abandoned-only.
   - A test that counts store calls on the status read and fails above the stated budget.
-  - Built in steps 5 and 7.
+  - Built in steps 3 and 4.
 
 #### D5. Authorization: `TRANSLATE_IN_BULK` on the route, `authorisedToStart` per run, counts only
 
@@ -357,11 +357,11 @@ Two questions the seam trace left open, answered from the code:
   - The count includes only runs the caller may retry. `no_right` appears only in the answer.
   - The record does not store who put a run back, the same as for the document Retry.
 - **Reversible:** yes — a route right and a handler.
-- **Guarded by:** the route guard and pin tests, a wrong-caller access test and `bun run check-security` (step 6):
+- **Guarded by:** the route guard and pin tests, a wrong-caller access test and `bun run check-security` (step 4):
   - `everyRegisteredRouteIsGuarded.test.ts`, `builtInRoutes.pin.test.ts` and `theAdminIsToldWhatRegistered.test.ts`.
   - `retry-failed/__tests__/handler.access.test.ts` covering cases (a) to (d).
   - `bun run check-security`.
-  - Built in step 6.
+  - Built in step 4.
 
 
 ### Seam-trace findings
@@ -386,35 +386,25 @@ Two questions the seam trace left open, answered from the code:
    - Show that a claim landing between classification and the guarded reopen survives, while an unguarded reopen resets it, and that a guarded second write does not revert a claim.
    - Confirm the two writes for a cancelled job.
    - Establishes the evidence for D2, D3 and D6 · covers: R8 · via /sp-task · incremental
-2. **`store/reopenJob.ts`.** Create it per provider-failures D4 (a second write when Payload's hook raises `hasError` again; answers `reopened | gone | still-stopped`), add the `onlyIfStopped` guard on **both** writes, with unit tests on a fake update. `run()` keeps `clearPickerBlockers`; switching it is the provider-failures work's step.
+2. **`store/reopenJob.ts`.** Create it per provider-failures D4 (a second write when Payload's hook raises `hasError` again; answers `reopened | gone | still-stopped | moved`, where `moved` carries the job re-read after a guarded miss), add the `onlyIfStopped` guard on **both** writes, with unit tests on a fake update. `run()` keeps `clearPickerBlockers`; switching it is the provider-failures work's step.
    - Builds the D3 guard · covers: R2, R8 · via /sp-task · incremental
-3. **Port and Payload implementation.**
-   - Make room in `PayloadJobsTaskRunner.ts`: move out `findOwnJobs` and the `reclaimStaleJobs` body, and lower its frozen size.
-   - Add `TaskRunner.reopen?`, `RunnerCapabilities.reopen?` and `ReopenAnswer`, with `@since`.
-   - Add `model/reopenVerdict.ts` and `reopenJobs.ts`, and declare `reopen: true`.
-   - Add `testing/reopen.invariants.ts`.
-   - Builds the D1 guard · covers: R2, R8 · via /sp-task · incremental
-4. **Store.**
-   - Add `modules/runs/retryableOutcomes.ts` (the exhaustive record) and `progressColumns.ts`; switch `recordQueued`, `recordStarted` and `findLiveOrUndeliveredSince` to them, with regression tests (finding 7).
-   - Move the row mapping out of `RunRecord.store.ts` for the statement ceiling.
-   - Add `findByDocuments`, `findRetryCandidates` and `recordRequeued(h, bound)` returning the rows that matched. Update the stub stores and add the integration tests on the guard.
-   - Builds the D2 guard · covers: R2, R3, R5 · via /sp-task · incremental
-5. **Rule and plan.** Add `modules/runs/retryableRuns.ts` (`{ handle, bound }`) and the paged `features/_lib/retryableForCaller.ts` (cap + 1, the 1500-document budget, `more`), with tests for superseded, live, cancelled newest, abandoned-only, full chunk, cap and the two crowding cases.
-   - Builds the D4 handler tests · covers: R3, R5, R6, R7 · via /sp-task · incremental
-6. **Route.**
-   - Add `features/retry-failed`: `POST`, right `TRANSLATE_IN_BULK`, registered only with `reopen`. `model/putBackChunk.ts` (recheck → reopen → requeue per run → verify, at most one heal) and `model/chunkVerdict.ts`; the finding 5 handling; the 20 s deadline between chunks; the log line.
-   - Add the `ENDPOINTS.retryFailed` key and update the pins and baselines.
+3. **Server inside: port, store, rule and plan.** One contract, built in two passes and reviewed per pass: first the moves that change no behaviour (the same tests before and after), then the new logic.
+   - Moves: out of `PayloadJobsTaskRunner.ts`, `findOwnJobs` and the `reclaimStaleJobs` body, lowering its frozen size; out of `RunRecord.store.ts`, the row mapping, for the statement ceiling.
+   - Port and Payload implementation: `TaskRunner.reopen?`, `RunnerCapabilities.reopen?` and `ReopenAnswer`, with `@since`; `model/reopenVerdict.ts` (classifies `moved.job`) and `reopenJobs.ts`, declaring `reopen: true`; `testing/reopen.invariants.ts`; the real-database test of `reopenJob`.
+   - Store: `modules/runs/retryableOutcomes.ts` (the exhaustive record) and `progressColumns.ts`, with `recordQueued`, `recordStarted` and `findLiveOrUndeliveredSince` switched to them and regression tests (finding 7); `findByDocuments`, `findRetryCandidates` and `recordRequeued(h, bound)` returning the rows that matched; the stub stores updated; integration tests on the guard.
+   - Rule and plan: `modules/runs/retryableRuns.ts` (`{ handle, bound }`) and the paged `features/_lib/retryableForCaller.ts` (cap + 1, the 1500-document budget, `more`), with tests for superseded, live, cancelled newest, abandoned-only, full chunk, cap and the two crowding cases.
+   - Before this step: decide how the security checker sees Local API calls made through the `JobsStore` slice (step 2's AC17).
+   - Builds the D1 and D2 guards and the D4 handler tests · covers: R2, R3, R5, R6, R7, R8 · via /sp-task · incremental
+4. **Server outside: the route and the status read.** Both take the plan and the budget of step 3.
+   - Route: `features/retry-failed`, `POST`, right `TRANSLATE_IN_BULK`, registered only with `reopen`; `model/putBackChunk.ts` (recheck → reopen → requeue per run → verify, at most one heal) and `model/chunkVerdict.ts`; the finding 5 handling; the 20 s deadline between chunks; the log line; the `ENDPOINTS.retryFailed` key, with the pins and baselines updated.
+   - Status read: the optional `retry` field on `GET /collection/:slug` from the same plan and budget; `theReadAndTheRoutesAgree.test.ts` extended; the query-count test.
    - Integration tests: AC2, AC3, AC5, AC6, AC7, T2, T3, R2, and "Translate after a bulk retry answers busy". AC9 waits for the provider-failures futile stop.
-   - Builds the D5 guard and the D2 and D3 route tests · covers: R1, R2, R3, R6, R7, R8, R9 · via /sp-task · incremental
-7. **Status read.** Add the optional `retry` field on `GET /collection/:slug` from the same plan and budget, extend `theReadAndTheRoutesAgree.test.ts`, and add the query-count test.
-   - Builds the D4 guard · covers: R4 · via /sp-task · incremental
-8. **Client.**
+   - Builds the D4 and D5 guards and the D2 and D3 route tests · covers: R1, R2, R3, R4, R6, R7, R8, R9 · via /sp-task · incremental
+5. **Client and docs.**
    - Wire types, repository method, stub route, mutation with invalidation, the `retryOf` selector.
-   - `RetryFailed.tsx` and `RetryFailedStep.tsx` with confirm and result, and the ability.
-   - Follow the `payload-plugin-ui` skill. Tests AC1 and AC8.
-   - covers: R1, R4, R9 · via /sp-task · incremental
-9. **Docs.** Propose to the owner the README access-table text, a new scenario file and its row in `scenarios/README.md`.
-   - covers: R10 · via /sp-task · incremental
+   - `RetryFailed.tsx` and `RetryFailedStep.tsx` with confirm and result, and the ability; follow the `payload-plugin-ui` skill. Tests AC1 and AC8.
+   - Propose to the owner the README access-table text, a new scenario file and its row in `scenarios/README.md`.
+   - covers: R1, R4, R9, R10 · via /sp-task · incremental
 
 ### Open questions / unresolved
 
@@ -470,6 +460,10 @@ Second pass (D2, D3, D4 reopened by the seam trace):
 ## Progress
 
 - Step 1 — built 2026-12-15 · contract: 2026-12-14-bulk-retry-failed.step-1.task.md · spike in apps/dev, 20 of 20 criteria met on SQLite and Postgres; report in 2026-12-14-bulk-retry-failed.spike.md
-  For the next step: the second design review still reopened D2 (rows left queued with no job; a chunk cut between reopen and requeue); the owner chose to build as designed, so both are known risks the route step asserts as residuals. The spike found Payload's whole-row write reverts a claim on both databases and 371 of 2000 Postgres requeues overwrote a newer settlement — read V3 and V4 in the spike report before step 2. The prototype heal ends as could_not for a completed job; step 6 checks for a remaining failed row first.
+  For the next step: the second design review still reopened D2 (rows left queued with no job; a chunk cut between reopen and requeue); the owner chose to build as designed, so both are known risks the route step asserts as residuals. The spike found Payload's whole-row write reverts a claim on both databases and 371 of 2000 Postgres requeues overwrote a newer settlement — read V3 and V4 in the spike report before step 2. The prototype heal ends as could_not for a completed job; the route step (now step 4) checks for a remaining failed row first.
 - Step 2 — built 2026-12-15 · contract: 2026-12-14-bulk-retry-failed.step-2.task.md · `store/reopenJob.ts` with a fake jobs collection that models Payload's cancel hook; 19 of 20 criteria met, AC17 not met
-  For the next step: `reopenJob` has a fourth answer, `moved`, carrying the job re-read after a guarded miss; step 3's `reopenVerdict` classifies `moved.job` (the design's step 2 line still names three answers). AC17 is open by the owner's choice: the security checker cannot see Local API calls made through the `JobsStore` slice (`jobs.update`/`jobs.find`), so the guarded writes have their `security-allow` reasons but no automatic check; decide before steps 3–6 add more such calls. The real-database test of `reopenJob` moves to step 3's `reopenJobs` tests. The write guard does not check `completedAt` (no path found to a completed row that reads stopped).
+  For the next step: `reopenJob` has a fourth answer, `moved`, carrying the job re-read after a guarded miss; step 3's `reopenVerdict` classifies `moved.job` (added to the step 2 line). AC17 is open by the owner's choice: the security checker cannot see Local API calls made through the `JobsStore` slice (`jobs.update`/`jobs.find`), so the guarded writes have their `security-allow` reasons but no automatic check; decide before step 3 adds more such calls. The real-database test of `reopenJob` moves to step 3's `reopenJobs` tests. The write guard does not check `completedAt` (no path found to a completed row that reads stopped).
+- Step 3 — built 2026-12-15 · contract: 2026-12-14-bulk-retry-failed.step-3.task.md · port `reopen`, `reopenVerdict`/`reopenJobs`, the three store members, `retryableRuns`, `runsOfDocuments`, `retryableForCaller`, the JobsStore scan test; 28 of 32 criteria met, 4 not verified separately, none failed; green on SQLite and Postgres
+  For the next step: step 4's recheck and heal read through `runsOfDocuments` and compare with `retryableRuns`' `owed`. Open, not blocking: no `still_stopped` test at the `reopenJobs` level, no integration row exactly on `bound`, one integration test depends on a neighbour's data; on Mongo `recordRequeued` answers `[]`. The three folder `index.ts` files gained exports not named in the contract; the owner chose to keep them in the step.
+- Server wiring — built 2026-12-15 · design: 2026-12-15-bulk-retry-failed-server.design.md · contracts: 2026-12-15-bulk-retry-failed-server.task.md, then 2026-12-15-bulk-retry-failed-server.fixes.task.md · runner `retry`, the document and collection retry routes, the retry count on the collection status read; green on SQLite and Postgres
+  For the next step: the admin UI, the bulk-retry scenario, README, `docs/UPGRADING.md` and `docs/API.md` ship with the UI; the commit carrying the UI is a `feat` and releases 2.2.0 (the server commits are `chore`, so nothing releases before it). The collection status read is now `findRecentlyUndeliveredInCollection` (failed and abandoned); the server design's candidates line still names the old read. On a standalone MongoDB three integration tests fail independently of this work: no transactions, and an absent column reads `undefined`, not `null`. The release review of the whole set is still owed before the pull request.

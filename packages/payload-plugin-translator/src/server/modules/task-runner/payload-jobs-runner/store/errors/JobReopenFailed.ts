@@ -1,8 +1,8 @@
 import { TranslatorError } from "../../../../../../core/errors/index.js";
 
 /**
- * `mustPropagate` is `false` though a Payload write failed: the write carries no `req`, so it runs
- * outside the caller's transaction and rolls nothing back.
+ * `mustPropagate` is `false` though a Payload write failed: whoever puts jobs back answers it for that
+ * one job and goes on, and a caller holding a transaction learns of it from that answer.
  */
 export class JobReopenFailed extends TranslatorError {
   readonly mustPropagate = false;

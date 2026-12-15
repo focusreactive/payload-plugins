@@ -2,6 +2,7 @@ import type { CollectionSlug, Payload } from "payload";
 
 import type { ID, RunHandle } from "../task-runner/types.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { RunRows } from "./RunRecordReads.types.js";
 import type {
   RunDocument,
   RunIdentity,
@@ -40,9 +41,15 @@ export interface RunRecordStore {
    */
   findLiveInCollection(collectionSlug: CollectionSlug): Promise<RunRecord[]>;
   findLiveForDocuments(collectionSlug: CollectionSlug, ids: readonly ID[]): Promise<RunRecord[]>;
-  findRecentlyFailedInCollection(collectionSlug: CollectionSlug, since: Date): Promise<RunRecord[]>;
   /**
    * Undelivered means settled without delivering: failed, plus the siblings the run never got to.
+   */
+  findRecentlyUndeliveredInCollection(
+    collectionSlug: CollectionSlug,
+    since: Date
+  ): Promise<RunRecord[]>;
+  /**
+   * As above, plus the live rows, for the named documents only.
    */
   findLiveOrUndeliveredSince(
     collectionSlug: CollectionSlug,
@@ -54,6 +61,12 @@ export interface RunRecordStore {
     ids: readonly ID[],
     since: Date
   ): Promise<RunRecord[]>;
+  findByDocuments(collectionSlug: CollectionSlug, ids: readonly ID[]): Promise<RunRows>;
+  /**
+   * Resets only rows whose outcome is failed or abandoned; any other row, a started one included, is
+   * left as it is, so a late call cannot undo a run the queue has since started.
+   */
+  recordRequeued(handles: readonly RunHandle[]): Promise<void>;
   deleteByDocument(document: RunDocument): Promise<void>;
   /**
    * Sets `publishOnTranslation` to false on the document's unsettled runs and returns how many

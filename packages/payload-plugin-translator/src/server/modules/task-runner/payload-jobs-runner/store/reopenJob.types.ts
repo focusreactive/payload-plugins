@@ -1,5 +1,6 @@
 import type { Where } from "payload";
 
+import type { RequestScope } from "../../../../shared/payload/RequestScope.shapes.js";
 import type { PayloadJob } from "./types.js";
 
 export type OwnJobsWhere = Where;
@@ -11,6 +12,7 @@ export type OwnJob = {
 
 export type ReopenOptions = {
   onlyIfStopped?: boolean;
+  scope?: RequestScope;
 };
 
 /**

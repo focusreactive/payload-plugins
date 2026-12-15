@@ -100,6 +100,10 @@ export type BootOptions = {
    * exercise a task whose work succeeds and whose bookkeeping then fails.
    */
   runHooks?: boolean;
+  /**
+   * Left out, each adapter keeps its own default (see `createTestDatabase`).
+   */
+  transactions?: boolean;
   /** Payload's `enableConcurrencyControl` for this boot; defaults to `EXCLUSIVE_QUEUE=1`. */
   exclusiveQueue?: boolean;
   /**
@@ -242,7 +246,9 @@ export const everyDocumentRightOpen = {
  */
 export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> {
   const dir = mkdtempSync(join(tmpdir(), "translator-int-"));
-  const { db, drop } = createTestDatabase(join(dir, "test.db"));
+  const { db, drop } = createTestDatabase(join(dir, "test.db"), {
+    transactions: opts?.transactions,
+  });
 
   const editor: { current: Saver } = { current: undefined };
   const collections = (opts?.collections ?? buildTestCollections()).map((one) => {

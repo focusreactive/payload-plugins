@@ -42,7 +42,7 @@ describe("the fake jobs collection", () => {
 
   it("throws on a where form it does not evaluate", async () => {
     const fake = aJobsCollection({ jobs: [aJob()] });
-    await expect(find(fake, { id: { in: ["job-1"] } })).rejects.toThrow("does not evaluate");
+    await expect(find(fake, { id: { not_in: ["job-1"] } })).rejects.toThrow("does not evaluate");
     await expect(find(fake, { createdAt: { equals: "x" } })).rejects.toThrow("does not evaluate");
     await expect(find(fake, { or: [byId("job-1")] })).rejects.toThrow("does not evaluate");
   });
@@ -139,11 +139,104 @@ describe("the fake jobs collection", () => {
     expect((await update(fake, byId("job-1"))).docs).toEqual([]);
   });
 
+  it("records the req of every call, so a test can see whose transaction a call joined", async () => {
+    const fake = aJobsCollection({ jobs: [aJob()] });
+    await fake.jobs.find({
+      collection: "payload-jobs",
+      depth: 0,
+      pagination: false,
+      where: byId("job-1"),
+      req: { transactionID: 7 },
+    });
+    await fake.jobs.update({
+      collection: "payload-jobs",
+      depth: 0,
+      where: byId("job-1"),
+      data: FLAGS,
+      req: { transactionID: 8 },
+    });
+    await update(fake, byId("job-1"));
+    expect(fake.finds[0]?.req).toEqual({ transactionID: 7 });
+    expect(fake.updates.map((call) => call.req)).toEqual([{ transactionID: 8 }, undefined]);
+  });
+
+  it("drops a transaction a throw ends, and counts every later call that still names it", async () => {
+    const fake = aJobsCollection({
+      jobs: [aJob()],
+      failWrite: { 1: new Error("boom") },
+      aThrowDropsTheTransaction: true,
+    });
+    const inTransaction = (transactionID: number) => {
+      return fake.jobs.update({
+        collection: "payload-jobs",
+        depth: 0,
+        where: byId("job-1"),
+        data: FLAGS,
+        req: { transactionID },
+      });
+    };
+
+    await expect(inTransaction(7)).rejects.toThrow("boom");
+    await inTransaction(8);
+    expect(fake.callsOnADroppedTransaction()).toBe(0);
+    await inTransaction(7);
+    await fake.jobs.find({
+      collection: "payload-jobs",
+      depth: 0,
+      pagination: false,
+      where: byId("job-1"),
+      req: { transactionID: 7 },
+    });
+    expect(fake.callsOnADroppedTransaction()).toBe(2);
+  });
+
   it("records every call with its where and data", async () => {
     const fake = aJobsCollection({ jobs: [aJob()] });
     await find(fake, byId("job-1"));
     await update(fake, byId("job-1"));
     expect(fake.finds).toEqual([{ where: byId("job-1") }]);
     expect(fake.updates).toEqual([{ where: byId("job-1"), data: FLAGS }]);
+  });
+
+  describe("for the bulk retry", () => {
+    const withHandle = (id: string, handle: string) =>
+      aJob({ id, input: { handle, locales: ["de"] } });
+
+    it("evaluates in on id and on input.handle", async () => {
+      const fake = aJobsCollection({
+        jobs: [withHandle("a", "h-a"), withHandle("b", "h-b"), withHandle("c", "h-c")],
+      });
+      const byIds = await find(fake, { id: { in: ["a", "c"] } });
+      const byHandles = await find(fake, { "input.handle": { in: ["h-b", "h-c"] } });
+      expect(byIds.docs.map((doc) => (doc as { id: string }).id)).toEqual(["a", "c"]);
+      expect(byHandles.docs.map((doc) => (doc as { id: string }).id)).toEqual(["b", "c"]);
+    });
+
+    it("runs a hook between its read and the answer, so a claim or a deletion can land there", async () => {
+      const fake = aJobsCollection({
+        jobs: [aJob()],
+        afterFind: () => fake.rows.delete("job-1"),
+      });
+      const first = await find(fake, byId("job-1"));
+      expect(first.docs).toHaveLength(1);
+      expect((await find(fake, byId("job-1"))).docs).toHaveLength(0);
+    });
+
+    it("fails the read it is told to fail, and only that one", async () => {
+      const fake = aJobsCollection({ jobs: [aJob()], failFindOn: { 2: new Error("second read") } });
+      await find(fake, byId("job-1"));
+      await expect(find(fake, byId("job-1"))).rejects.toThrow("second read");
+      await expect(find(fake, byId("job-1"))).resolves.toBeDefined();
+    });
+
+    it("records the most writes in flight at once", async () => {
+      const fake = aJobsCollection({
+        jobs: [aJob({ id: "a" }), aJob({ id: "b" }), aJob({ id: "c" })],
+      });
+      await Promise.all(["a", "b", "c"].map((id) => update(fake, byId(id))));
+      expect(fake.mostWritesInFlight()).toBe(3);
+      await update(fake, byId("a"));
+      expect(fake.mostWritesInFlight()).toBe(3);
+    });
   });
 });

@@ -53,6 +53,12 @@ export class QueueRunner implements TaskRunner {
   async run(handle: AuthorisedHandle): Promise<RunResult> {
     return handle ? { success: true } : { success: false, error: "not_found" };
   }
+
+  async retry(handles: AuthorisedHandle[]): Promise<RunResult[]> {
+    return handles.map((handle) =>
+      handle ? { success: true } : { success: false, error: "not_found" }
+    );
+  }
 }
 
-export const queueCapabilities: RunnerCapabilities = { stop: true, run: true };
+export const queueCapabilities: RunnerCapabilities = { stop: true, run: true, retry: true };

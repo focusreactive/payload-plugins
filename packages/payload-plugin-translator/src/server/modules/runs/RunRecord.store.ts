@@ -1,37 +1,30 @@
 import type { CollectionSlug, Payload, Where } from "payload";
 
 import type { ID, RunHandle } from "../task-runner/types.js";
+import { chunksOf } from "../../shared/utils/chunksOf.js";
 
 import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes.js";
 
 import type {
   RunDocument,
   RunIdentity,
-  RunOutcome,
   RunRecord,
   RunRecordKey,
   RunSettlement,
   RunStart,
 } from "./RunRecord.types.js";
 import type { RunRecordStore } from "./RunRecordStore.interface.js";
+import { clearedByRequeue, clearedByRestart } from "./progressColumns.js";
+import { RETRYABLE_OUTCOMES } from "./retryableOutcomes.js";
+import type { RunRows } from "./RunRecordReads.types.js";
+import type { RunRecordDoc } from "./toRecord.types.js";
+import { toRecord } from "./toRecord.js";
 
 /**
- * Nothing prunes this table, so every read states its own ceiling — and a read that would answer
- * with more rows is truncated silently, not reported.
+ * Nothing prunes this table, so every read states its own ceiling.
  */
 const MOST_ROWS_ONE_READ_ANSWERS = 500;
-
-const noProgressYet = {
-  startedAt: null,
-  settledAt: null,
-  outcome: null,
-  error: null,
-  attempts: null,
-};
-
-interface RunRecordDoc extends Record<string, unknown> {
-  id: string | number;
-}
+const HANDLES_PER_WRITE = 100;
 
 function keyWhere(key: RunRecordKey): Where {
   return {
@@ -53,35 +46,6 @@ const rowOf = ({ document, ...details }: RunIdentity): Record<string, unknown> =
 function documentWhere(document: RunDocument): Where {
   return {
     and: [{ collectionSlug: { equals: document.slug } }, { collectionId: { equals: document.id } }],
-  };
-}
-
-const text = (value: unknown): string | null => {
-  return value == null ? null : String(value);
-};
-
-const moment = (value: unknown): string | null => {
-  return value == null ? null : new Date(value as string | number | Date).toISOString();
-};
-
-function toRecord(doc: RunRecordDoc): RunRecord {
-  return {
-    handle: String(doc.handle),
-    collectionSlug: String(doc.collectionSlug) as CollectionSlug,
-    collectionId: String(doc.collectionId),
-    sourceLng: String(doc.sourceLng),
-    targetLng: String(doc.targetLng),
-    filters: text(doc.filters),
-    lists: text(doc.lists),
-    publishOnTranslation: doc.publishOnTranslation === true,
-    requesterId: text(doc.requesterId),
-    requesterCollection: text(doc.requesterCollection),
-    queuedAt: moment(doc.queuedAt) ?? new Date(0).toISOString(),
-    startedAt: moment(doc.startedAt),
-    settledAt: moment(doc.settledAt),
-    outcome: text(doc.outcome) as RunOutcome | null,
-    error: text(doc.error),
-    attempts: doc.attempts == null ? null : Number(doc.attempts),
   };
 }
 
@@ -116,7 +80,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
         req: this.req(),
         collection: this.collection,
         id: existing.id,
-        data: { ...rowOf(identity), ...noProgressYet },
+        data: { ...rowOf(identity), ...clearedByRequeue },
       });
       return;
     }
@@ -126,7 +90,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
       await this.payload.create({
         req: this.req(),
         collection: this.collection,
-        data: { ...rowOf(identity), ...noProgressYet },
+        data: { ...rowOf(identity), ...clearedByRequeue },
       });
     } catch (error) {
       await this.ignoreIfTheRowIsNowThere(error, identity);
@@ -134,7 +98,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
   }
 
   recordStarted(key: RunRecordKey, start: RunStart): Promise<void> {
-    return this.patch(key, { ...start, settledAt: null, outcome: null, error: null });
+    return this.patch(key, { ...start, ...clearedByRestart });
   }
 
   recordSettled(key: RunRecordKey, settlement: RunSettlement): Promise<void> {
@@ -179,14 +143,14 @@ export class PayloadRunRecordStore implements RunRecordStore {
     });
   }
 
-  findRecentlyFailedInCollection(
+  findRecentlyUndeliveredInCollection(
     collectionSlug: CollectionSlug,
     since: Date
   ): Promise<RunRecord[]> {
     return this.rows({
       and: [
         { collectionSlug: { equals: collectionSlug } },
-        { outcome: { equals: "failed" } },
+        { outcome: { in: RETRYABLE_OUTCOMES } },
         { settledAt: { greater_than: since.toISOString() } },
       ],
     });
@@ -207,7 +171,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
             { settledAt: { exists: false } },
             {
               and: [
-                { outcome: { in: ["failed", "abandoned"] } },
+                { outcome: { in: RETRYABLE_OUTCOMES } },
                 { settledAt: { greater_than: since.toISOString() } },
               ],
             },
@@ -231,6 +195,22 @@ export class PayloadRunRecordStore implements RunRecordStore {
         { settledAt: { greater_than: since.toISOString() } },
       ],
     });
+  }
+
+  async findByDocuments(collectionSlug: CollectionSlug, ids: readonly ID[]): Promise<RunRows> {
+    if (ids.length === 0) return { rows: [], truncated: false };
+    return await this.read({
+      and: [{ collectionSlug: { equals: collectionSlug } }, { collectionId: { in: [...ids] } }],
+    });
+  }
+
+  async recordRequeued(handles: readonly RunHandle[]): Promise<void> {
+    for (const chunk of chunksOf(handles, HANDLES_PER_WRITE)) {
+      await this.writeColumns(
+        { and: [{ handle: { in: chunk } }, { outcome: { in: RETRYABLE_OUTCOMES } }] },
+        clearedByRequeue
+      );
+    }
   }
 
   /**
@@ -260,6 +240,10 @@ export class PayloadRunRecordStore implements RunRecordStore {
   }
 
   private async rows(where: Where): Promise<RunRecord[]> {
+    return (await this.read(where)).rows;
+  }
+
+  private async read(where: Where): Promise<RunRows> {
     // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
@@ -269,7 +253,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
       limit: MOST_ROWS_ONE_READ_ANSWERS,
       sort: "-queuedAt",
     });
-    return (result.docs as RunRecordDoc[]).map(toRecord);
+    return { rows: (result.docs as RunRecordDoc[]).map(toRecord), truncated: result.hasNextPage };
   }
 
   private patch(key: RunRecordKey, data: Record<string, unknown>): Promise<void> {
