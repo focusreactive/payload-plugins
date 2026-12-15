@@ -6,21 +6,21 @@ import { vi } from "vitest";
 import type {
   SeededRun,
   WorldRules,
-} from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
+} from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
 import type {
   ContentState,
   LocaleRows,
   TreeNode,
-} from "../../../../../types/wire/DocumentTranslationState.js";
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
-import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
+} from "../../../../../types/wire/DocumentTranslationState";
+import type { Abilities } from "../../../../../types/wire/TranslateKitConfig";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
 import {
   type LocaleChoice,
   TranslationRepositoryProvider,
-} from "../../../../entities/translation/index.js";
-import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
-import TranslateDocument from "../TranslateDocument.js";
+} from "../../../../entities/translation/index";
+import { TranslateKitConfigProvider } from "../../../../shared/config/index";
+import TranslateDocument from "../TranslateDocument";
 
 vi.stubGlobal(
   "ResizeObserver",

@@ -1,8 +1,8 @@
 import { project, publicUser, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { BUILDS_SLUG, LOCKS_SLUG, START_LOCK_MS } from "../lib/constants.js";
-import type { BuildRecord } from "../lib/status.js";
+import { BUILDS_SLUG, LOCKS_SLUG, START_LOCK_MS } from "../lib/constants";
+import type { BuildRecord } from "../lib/status";
 
 type System = PanelHandlerArgs<unknown>["system"];
 type Caller = PanelHandlerArgs<unknown>["caller"];

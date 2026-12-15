@@ -1,6 +1,6 @@
-import { TranslatorConfigError } from "../../errors/TranslatorConfigError.js";
-import type { CallBudget } from "../../domain/translation-providers/index.js";
-import type { ParsedCallBudget } from "./CallPlan.types.js";
+import { TranslatorConfigError } from "../../errors/TranslatorConfigError";
+import type { CallBudget } from "../../domain/translation-providers/index";
+import type { ParsedCallBudget } from "./CallPlan.types";
 
 export const UNLIMITED_CALL_BUDGET: ParsedCallBudget = {
   maxCharacters: Number.POSITIVE_INFINITY,

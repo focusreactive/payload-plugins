@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { traverseLexicalTree } from "../traverseLexicalTree.js";
+import { traverseLexicalTree } from "../traverseLexicalTree";
 
 const createNode = (type: string, children?: any[]) =>
   ({ type, ...(children && { children }) }) as any;

@@ -1,4 +1,4 @@
-import { TraversalError } from "./TraversalError.js";
+import { TraversalError } from "./TraversalError";
 /**
  * Two languages registered under one id.
  *

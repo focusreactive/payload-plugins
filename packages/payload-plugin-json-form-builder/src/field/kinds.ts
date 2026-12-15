@@ -1,4 +1,4 @@
-import type { NodeType } from "./typedJson.js";
+import type { NodeType } from "./typedJson";
 
 type Kind = { draws: string; glyph: string; group: "Text" | "Values" | "Media" | "Structure" };
 

@@ -1,9 +1,5 @@
-import type {
-  IdPath,
-  LeafAddress,
-  PathSegment,
-} from "../../../domain/content-projection/idPath.js";
-import type { ListAnswers, UnlinkedListsAnswer } from "../../../domain/row-pairing/index.js";
+import type { IdPath, LeafAddress, PathSegment } from "../../../domain/content-projection/idPath";
+import type { ListAnswers, UnlinkedListsAnswer } from "../../../domain/row-pairing/index";
 
 export type RowOrigin =
   | { kind: "shared"; sourceId: unknown }

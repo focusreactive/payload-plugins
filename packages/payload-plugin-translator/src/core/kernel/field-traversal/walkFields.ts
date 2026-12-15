@@ -1,5 +1,5 @@
-import { TranslatorBug } from "../../errors/index.js";
-import { classifyField, tabScopes } from "./kernel.js";
+import { TranslatorBug } from "../../errors/index";
+import { classifyField, tabScopes } from "./kernel";
 import type {
   ArrayFieldLike,
   BlocksFieldLike,
@@ -9,7 +9,7 @@ import type {
   GroupFieldLike,
   TabLike,
   TabsFieldLike,
-} from "./types.js";
+} from "./types";
 
 /**
  * Internal engine backing {@link walkFields}. Methods return `true` to mean "stop requested —

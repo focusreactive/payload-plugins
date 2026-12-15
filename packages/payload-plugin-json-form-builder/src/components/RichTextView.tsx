@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { safeHtml, type SafeNode } from "../field/richHtml.js";
+import { safeHtml, type SafeNode } from "../field/richHtml";
 
 const STYLE = /^text-decoration: (.+)$/u;
 

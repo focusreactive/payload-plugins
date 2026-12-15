@@ -1,13 +1,13 @@
-import type { FieldLike } from "../../kernel/field-traversal/types.js";
-import type { LanguageTable } from "../../../traversal/index.js";
-import { projectTranslatableContent } from "./contentProjector.js";
+import type { FieldLike } from "../../kernel/field-traversal/types";
+import type { LanguageTable } from "../../../traversal/index";
+import { projectTranslatableContent } from "./contentProjector";
 import {
   foldTranslatableContent,
   type CrossedPiece,
   type FoldedField,
-} from "./foldTranslatableContent.js";
-import type { FieldWalkStart } from "./fieldWalkStart.js";
-import type { IdPath } from "./idPath.js";
+} from "./foldTranslatableContent";
+import type { FieldWalkStart } from "./fieldWalkStart";
+import type { IdPath } from "./idPath";
 
 export type FieldContent = {
   address: IdPath;

@@ -1,8 +1,8 @@
-export { SECTION_NAMES, emptySections, fromSections, indexOfKey, toSections } from "./sections.js";
-export type { Sections, SectionsJson } from "./sections.js";
+export { SECTION_NAMES, emptySections, fromSections, indexOfKey, toSections } from "./sections";
+export type { Sections, SectionsJson } from "./sections";
 export {
   inlineMarksInstruction,
   canEncodeSegments,
   decodeSegments,
   encodeSegments,
-} from "./inlineMarks.js";
+} from "./inlineMarks";

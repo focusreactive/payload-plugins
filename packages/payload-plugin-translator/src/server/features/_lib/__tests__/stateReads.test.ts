@@ -5,8 +5,8 @@ import {
   runRow,
   storeDouble,
   type RunRecordStoreDouble,
-} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { readState } from "../stateReads.js";
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { readState } from "../stateReads";
 
 const NOW = new Date("2026-11-25T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;

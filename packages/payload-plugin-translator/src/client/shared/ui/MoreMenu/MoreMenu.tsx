@@ -3,9 +3,9 @@
 import * as Popover from "@radix-ui/react-popover";
 import { type ReactElement, useRef, useState } from "react";
 
-import IconButton from "../IconButton/index.js";
-import { MenuEntry } from "./MenuEntry.js";
-import type { MenuItem } from "./MoreMenu.types.js";
+import IconButton from "../IconButton/index";
+import { MenuEntry } from "./MenuEntry";
+import type { MenuItem } from "./MoreMenu.types";
 
 import styles from "./styles.module.scss";
 

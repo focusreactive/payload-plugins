@@ -5,8 +5,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type {
   DocumentTranslationState,
   LocaleState,
-} from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+} from "../../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 import {
   type DocumentAddress,
   type LocaleChoice,
@@ -15,15 +15,15 @@ import {
   barStateOf,
   localeRowOf,
   runPlanOf,
-} from "../../../entities/translation/index.js";
-import { RunBar, useRunCommands } from "../../../features/run-bar/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
+} from "../../../entities/translation/index";
+import { RunBar, useRunCommands } from "../../../features/run-bar/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
-import IconButton from "../../../shared/ui/IconButton/index.js";
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import { LocaleRowView } from "./LocaleRowView.js";
-import type { RunDrafting } from "./RunDraft.types.js";
-import { useRunDraft } from "./useRunDraft.js";
+import IconButton from "../../../shared/ui/IconButton/index";
+import InfoPopover from "../../../shared/ui/InfoPopover/index";
+import { LocaleRowView } from "./LocaleRowView";
+import type { RunDrafting } from "./RunDraft.types";
+import { useRunDraft } from "./useRunDraft";
 
 import styles from "./styles.module.scss";
 

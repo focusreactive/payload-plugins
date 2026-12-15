@@ -1,7 +1,7 @@
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
-import type { FieldSelection } from "./FieldSelection.types.js";
-import { addressesOf, nodeAt } from "./fieldTree.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
+import type { FieldSelection } from "./FieldSelection.types";
+import { addressesOf, nodeAt } from "./fieldTree";
 
 type NodeAddresses = readonly LeafAddress[];
 

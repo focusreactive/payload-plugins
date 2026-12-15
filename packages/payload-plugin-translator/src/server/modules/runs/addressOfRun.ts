@@ -1,9 +1,9 @@
 import {
   addressOfStoredKey,
   type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
+} from "../../../core/domain/document-address/index";
 
-import type { RunRecord } from "./RunRecord.types.js";
+import type { RunRecord } from "./RunRecord.types";
 
 export function addressOfRun(
   row: Pick<RunRecord, "collectionSlug" | "collectionId">

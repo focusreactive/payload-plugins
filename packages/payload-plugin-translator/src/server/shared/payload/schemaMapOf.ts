@@ -1,10 +1,10 @@
 import type { CollectionConfig, Config, GlobalConfig } from "payload";
 
-import { projectFieldsToFieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
+import { projectFieldsToFieldLike } from "../../../core/kernel/field-traversal/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
 
-import type { ManagedDocument } from "./ManagedDocuments.types.js";
-import { schemaKeyOf } from "./schemaKeyOf.js";
+import type { ManagedDocument } from "./ManagedDocuments.types";
+import { schemaKeyOf } from "./schemaKeyOf";
 
 export const schemaMapOf = (
   documents: readonly ManagedDocument<CollectionConfig, GlobalConfig>[],

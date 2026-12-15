@@ -1,16 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Config, Endpoint } from "payload";
 
-import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport.js";
+import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport";
 
-import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types.js";
-import { GuardedTargetExport } from "../../../../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
-import { resolveSettings } from "../../../../settings.js";
-import { RouteCutOff } from "../RouteCutOff.js";
-import { PluginConfigBuilder } from "../PluginConfigBuilder.js";
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { translationLanguages } from "../../../features/_lib/index.js";
+import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types";
+import { GuardedTargetExport } from "../../../../client/shared/ui/GuardedTarget/GuardedTarget.export";
+import { resolveSettings } from "../../../../settings";
+import { RouteCutOff } from "../RouteCutOff";
+import { PluginConfigBuilder } from "../PluginConfigBuilder";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { translationLanguages } from "../../../features/_lib/index";
 
 const deps = (collections: Array<{ slug: string }> = []) => ({
   managed: {

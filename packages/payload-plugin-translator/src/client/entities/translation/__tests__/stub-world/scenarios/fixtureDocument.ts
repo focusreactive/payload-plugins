@@ -1,6 +1,6 @@
-import type { LeafVerdict } from "../../../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../../../types/wire/primitives.js";
-import { leavesOf, type StubFixture } from "../model/index.js";
+import type { LeafVerdict } from "../../../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../../../types/wire/primitives";
+import { leavesOf, type StubFixture } from "../model/index";
 
 export const FIXTURE_DOCUMENT: StubFixture = {
   tree: [

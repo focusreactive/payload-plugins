@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { assignmentsFromRows } from "../runAssignments.js";
+import { assignmentsFromRows } from "../runAssignments";
 
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runRow } from "./fixtures/runRecordStore";
 
 describe("what each run among a set of rows is about", () => {
   it("answers once per run, however many locales it covers", () => {

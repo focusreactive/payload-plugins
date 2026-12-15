@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { SeededRun } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
-import { barOf, openPanel, seeded, show } from "./panel.fixture.js";
+import type { SeededRun } from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
+import { barOf, openPanel, seeded, show } from "./panel.fixture";
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: 0 }) }));
 

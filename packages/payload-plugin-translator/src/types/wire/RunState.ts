@@ -1,4 +1,4 @@
-import type { IsoDateTime, LocaleCode } from "./primitives.js";
+import type { IsoDateTime, LocaleCode } from "./primitives";
 
 type RunOf<Status extends string> = {
   status: Status;

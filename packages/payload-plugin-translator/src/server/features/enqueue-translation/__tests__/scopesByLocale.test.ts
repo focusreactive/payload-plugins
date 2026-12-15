@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import type { TranslationFilter } from "../../../../core/domain/selection/index.js";
-import { scopesByLocale } from "../scopesByLocale.js";
-import type { LocaleScope } from "../ScopesByLocale.types.js";
+import type { TranslationFilter } from "../../../../core/domain/selection/index";
+import { scopesByLocale } from "../scopesByLocale";
+import type { LocaleScope } from "../ScopesByLocale.types";
 
 const stale: TranslationFilter[] = [{ kind: "rule", name: "stale" }];
 const title: TranslationFilter[] = [{ kind: "leaves", addresses: ["title"] }];

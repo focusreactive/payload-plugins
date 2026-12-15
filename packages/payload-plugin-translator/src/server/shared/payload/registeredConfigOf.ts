@@ -1,6 +1,6 @@
 import type { CollectionSlug, Payload } from "payload";
 
-import type { RegisteredConfig, RegisteredTarget } from "./RegisteredConfig.types.js";
+import type { RegisteredConfig, RegisteredTarget } from "./RegisteredConfig.types";
 
 export function registeredConfigOf(
   payload: Payload,

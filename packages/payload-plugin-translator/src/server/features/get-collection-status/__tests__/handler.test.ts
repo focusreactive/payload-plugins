@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
-import { GetCollectionStatusHandler } from "../handler.js";
-import type { GetCollectionStatusConfig } from "../model.js";
+import { GetCollectionStatusHandler } from "../handler";
+import type { GetCollectionStatusConfig } from "../model";
 import {
   runRow,
   storeDouble,
   type RunRecordStoreDouble,
-} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
 const THREE_DAYS = 259_200_000;
 

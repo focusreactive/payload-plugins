@@ -3,10 +3,10 @@
 import { useSelection } from "@payloadcms/ui";
 import { SelectAllStatus } from "@payloadcms/ui/providers/Selection";
 
-import Button from "../../../shared/ui/Button/index.js";
-import IconButton from "../../../shared/ui/IconButton/index.js";
-import type { CancelViewWords } from "./CancelViewWords.types.js";
-import { TakeTheView } from "./TakeTheView.js";
+import Button from "../../../shared/ui/Button/index";
+import IconButton from "../../../shared/ui/IconButton/index";
+import type { CancelViewWords } from "./CancelViewWords.types";
+import { TakeTheView } from "./TakeTheView";
 
 import styles from "./styles.module.scss";
 

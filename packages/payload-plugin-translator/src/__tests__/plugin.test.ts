@@ -1,27 +1,27 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Config, Payload } from "payload";
-import type { TaskRunnerContext } from "../server/modules/task-runner/index.js";
-import type { TaskEvent } from "../server/modules/task-runner/types.js";
-import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types.js";
+import type { TaskRunnerContext } from "../server/modules/task-runner/index";
+import type { TaskEvent } from "../server/modules/task-runner/types";
+import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types";
 
-import { authorisedByTheSave } from "../server/shared/access/authorised.js";
-import { DEFAULT_LIST_POLICY } from "../core/domain/row-pairing/index.js";
-import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
-import { TranslatorConfigError } from "../core/errors/index.js";
-import { withAutoTranslate } from "../auto-translate-config.js";
-import { documentTranslation, fieldTranslation } from "../composition/modules/index.js";
-import { PROVENANCE_MODULE } from "../server/modules/provenance/index.js";
+import { authorisedByTheSave } from "../server/shared/access/authorised";
+import { DEFAULT_LIST_POLICY } from "../core/domain/row-pairing/index";
+import { translatorPlugin, type TranslatorPluginConfig } from "../plugin";
+import { TranslatorConfigError } from "../core/errors/index";
+import { withAutoTranslate } from "../auto-translate-config";
+import { documentTranslation, fieldTranslation } from "../composition/modules/index";
+import { PROVENANCE_MODULE } from "../server/modules/provenance/index";
 import {
   bulkTranslationDashboard,
   translateDocumentControl,
-} from "../composition/components/index.js";
-import { GuardedTargetExport } from "../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
-import { everyoneInDocuments } from "../server/modules/plugin-config/__tests__/bootWith.js";
+} from "../composition/components/index";
+import { GuardedTargetExport } from "../client/shared/ui/GuardedTarget/GuardedTarget.export";
+import { everyoneInDocuments } from "../server/modules/plugin-config/__tests__/bootWith";
 
 // `vi.mock` is hoisted; it sits below the imports only for the import/first lint rule.
-vi.mock("../core/translation-pipeline/index.js", async () => {
+vi.mock("../core/translation-pipeline/index", async () => {
   const { nothingSent } =
-    await import("../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(nothingSent) };
 });
 

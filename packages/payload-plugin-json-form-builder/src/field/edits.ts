@@ -7,7 +7,7 @@ import {
   type Leaf,
   type TypedNode,
   type TypedRoot,
-} from "./typedJson.js";
+} from "./typedJson";
 
 export type Spot = { section: string; at: number[] };
 

@@ -1,5 +1,5 @@
-import type { LocaleCode } from "./primitives.js";
-import type { UserRights } from "./UserRights.types.js";
+import type { LocaleCode } from "./primitives";
+import type { UserRights } from "./UserRights.types";
 
 export type Abilities = {
   translate: boolean;

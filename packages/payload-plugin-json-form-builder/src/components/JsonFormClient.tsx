@@ -20,16 +20,16 @@ import {
   XIcon,
 } from "@payloadcms/ui";
 import type { JSONFieldClientComponent } from "payload";
-import { BracesIcon } from "./icons/BracesIcon.js";
-import { IconButton } from "./IconButton.js";
-import { JsonBuilder } from "./JsonBuilder.js";
-import { JsonCode } from "./JsonCode.js";
-import { hideItem, JsonNode, labelOf } from "./JsonNode.js";
-import { followed } from "../library/reconcileSection.js";
-import { useJsonFormConfig } from "../useJsonFormConfig.js";
-import { useRowSections } from "../useRowSections.js";
-import { faults, jsonErrors, schemaErrors } from "../field/checks.js";
-import { isTyped, visible, type TypedNode, type TypedRoot } from "../field/typedJson.js";
+import { BracesIcon } from "./icons/BracesIcon";
+import { IconButton } from "./IconButton";
+import { JsonBuilder } from "./JsonBuilder";
+import { JsonCode } from "./JsonCode";
+import { hideItem, JsonNode, labelOf } from "./JsonNode";
+import { followed } from "../library/reconcileSection";
+import { useJsonFormConfig } from "../useJsonFormConfig";
+import { useRowSections } from "../useRowSections";
+import { faults, jsonErrors, schemaErrors } from "../field/checks";
+import { isTyped, visible, type TypedNode, type TypedRoot } from "../field/typedJson";
 
 type Props = ComponentProps<JSONFieldClientComponent> & {
   library?: boolean;

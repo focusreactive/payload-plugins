@@ -1,18 +1,18 @@
 "use client";
 
-import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
-import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
-import { driftOf } from "../../model/drift.js";
-import { pickedIn } from "../../model/fieldSelection.js";
-import { addressesOf } from "../../model/fieldTree.js";
-import { DriftTag } from "../DriftTag/index.js";
-import { UnmatchedTag } from "../UnmatchedTag/index.js";
-import { plural } from "../../../../shared/lib/text/plural.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState";
+import InfoPopover from "../../../../shared/ui/InfoPopover/index";
+import { driftOf } from "../../model/drift";
+import { pickedIn } from "../../model/fieldSelection";
+import { addressesOf } from "../../model/fieldTree";
+import { DriftTag } from "../DriftTag/index";
+import { UnmatchedTag } from "../UnmatchedTag/index";
+import { plural } from "../../../../shared/lib/text/plural";
 
-import type { Hints, Picking } from "./FieldTree.types.js";
-import { NodeCheckbox } from "./NodeCheckbox.js";
+import type { Hints, Picking } from "./FieldTree.types";
+import { NodeCheckbox } from "./NodeCheckbox";
 import styles from "./styles.module.scss";
-import { UnlinkedListAnswers } from "./UnlinkedListAnswers.js";
+import { UnlinkedListAnswers } from "./UnlinkedListAnswers";
 
 type TreeItemProps = {
   node: TreeNode;

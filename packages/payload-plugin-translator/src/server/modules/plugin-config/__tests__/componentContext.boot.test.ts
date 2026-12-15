@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Config, Field } from "payload";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { documentTranslation } from "../../../../composition/modules/index.js";
-import { CollectionFieldClashError } from "../errors/CollectionFieldClashError.js";
-import { translateDocumentControl } from "../../../../composition/components/index.js";
-import type { ComponentContext } from "../ComponentContext.interface.js";
-import { boot, everyoneInDocuments } from "./bootWith.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { documentTranslation } from "../../../../composition/modules/index";
+import { CollectionFieldClashError } from "../errors/CollectionFieldClashError";
+import { translateDocumentControl } from "../../../../composition/components/index";
+import type { ComponentContext } from "../ComponentContext.interface";
+import { boot, everyoneInDocuments } from "./bootWith";
 import {
   RIGHT,
   bootComponents,
@@ -14,7 +14,7 @@ import {
   editSlot,
   freshCollection,
   listSlot,
-} from "./componentFixtures.js";
+} from "./componentFixtures";
 
 const WRAPPER =
   "@focus-reactive/payload-plugin-translator/client/shared/ui/GuardedTarget/GuardedTarget.server";

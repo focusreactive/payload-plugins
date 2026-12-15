@@ -1,23 +1,23 @@
 import type { PayloadRequest } from "payload";
 
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/index.js";
-import { GlobalAddressSchema } from "../../shared/validation/index.js";
-import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/index";
+import { GlobalAddressSchema } from "../../shared/validation/index";
+import { authorisedHandles } from "../../shared/access/authorisedHandles";
 import {
   assignmentsFromRows,
   type RunRecord,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
-import type { TaskRunner, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+} from "../../modules/runs/index";
+import type { TaskRunner, TaskRunnerFactory } from "../../modules/task-runner/index";
 import {
   isCollectionAvailable,
   refusalOfUnavailable,
   routeAddress,
   tooManyDocuments,
-} from "../_lib/index.js";
+} from "../_lib/index";
 
-import { CancelInputSchema, type CancelConfig } from "./model.js";
+import { CancelInputSchema, type CancelConfig } from "./model";
 
 /**
  * Which documents a set of refused runs stands for. Answered in documents rather than run handles:

@@ -4,10 +4,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext.js";
-import { useTranslateField } from "../mutations/useTranslateField.js";
-import { translationKeys } from "../queries/translationKeys.js";
-import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
+import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext";
+import { useTranslateField } from "../mutations/useTranslateField";
+import { translationKeys } from "../queries/translationKeys";
+import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture";
 
 const LOCALES = { source: "en", targets: ["de"] };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readRunOptions } from "./runOptions.js";
+import { readRunOptions } from "./runOptions";
 
 describe("the models and languages of a run", () => {
   it("default to two models and three languages", () => {

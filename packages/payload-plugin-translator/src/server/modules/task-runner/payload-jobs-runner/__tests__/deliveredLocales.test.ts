@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import { deliveredLocales } from "../model/deliveredLocales.js";
-import type { PayloadJob } from "../store/index.js";
+import { deliveredLocales } from "../model/deliveredLocales";
+import type { PayloadJob } from "../store/index";
 
 const jobWith = (log: PayloadJob["log"]): PayloadJob => ({
   id: 1,

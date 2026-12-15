@@ -1,8 +1,8 @@
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
-import type { ListAnswer, ListAnswers } from "./DocumentEnqueue.types.js";
-import { reachedNodes } from "./wholeParts.js";
-import type { FieldSelection } from "./FieldSelection.types.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
+import type { ListAnswer, ListAnswers } from "./DocumentEnqueue.types";
+import { reachedNodes } from "./wholeParts";
+import type { FieldSelection } from "./FieldSelection.types";
 
 export function listAnswersFor(
   selection: FieldSelection,

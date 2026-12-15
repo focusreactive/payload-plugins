@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 
-import { Locales } from "../../../core/domain/locales/index.js";
-import type { LocaleCode } from "../../../types/wire/primitives.js";
+import { Locales } from "../../../core/domain/locales/index";
+import type { LocaleCode } from "../../../types/wire/primitives";
 
 export type ReadLocales = {
   source: LocaleCode;

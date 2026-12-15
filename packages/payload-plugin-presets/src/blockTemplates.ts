@@ -9,7 +9,7 @@ import type {
 
 import { caller } from "@focus-reactive/payload-plugin-guard";
 
-import { cleanPresetData } from "./components/utils.js";
+import { cleanPresetData } from "./components/utils";
 
 type BlockTemplate = {
   id: string;

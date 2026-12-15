@@ -1,8 +1,8 @@
 "use client";
 
 import { ConfirmationModal, toast, useTranslation } from "@payloadcms/ui";
-import { usePresetsConfig } from "../usePresetsConfig.js";
-import type { Preset } from "../shared/index.js";
+import { usePresetsConfig } from "../usePresetsConfig";
+import type { Preset } from "../shared/index";
 
 type Props = {
   modalSlug: string;

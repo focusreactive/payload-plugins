@@ -1,2 +1,2 @@
-export { normalizePath } from "./normalizePath.js";
-export { getByPath } from "./getByPath.js";
+export { normalizePath } from "./normalizePath";
+export { getByPath } from "./getByPath";

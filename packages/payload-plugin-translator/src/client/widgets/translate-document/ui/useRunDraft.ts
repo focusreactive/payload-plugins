@@ -1,14 +1,14 @@
 import { useState } from "react";
 
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 import {
   type LocaleDraft,
   draftUnder,
   emptyDraft,
   runKeyOf,
   withLocale,
-} from "../../../entities/translation/index.js";
+} from "../../../entities/translation/index";
 
 export function useRunDraft(state: DocumentTranslationState | undefined) {
   const runKey = state ? runKeyOf(state.run) : null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { listsFromStore, storedLists } from "../storedLists.js";
+import { listsFromStore, storedLists } from "../storedLists";
 
 const DEFAULT = { rebuild: false, unlinkedLists: "skip", answers: {} } as const;
 

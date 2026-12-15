@@ -3,7 +3,7 @@
 import { useTranslation } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import { createTranslate, type Translate } from "../lib/labels.js";
+import { createTranslate, type Translate } from "../lib/labels";
 
 export const useTranslate = (): Translate => {
   const { i18n, t } = useTranslation();

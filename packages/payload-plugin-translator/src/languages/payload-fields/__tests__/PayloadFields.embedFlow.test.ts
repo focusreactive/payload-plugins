@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
+import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
 import {
   collectTranslationTargets,
   type Crossing,
   type Language,
   type Step,
-} from "../../../traversal/index.js";
-import type { EmbedIdentity, EmbedResolver } from "../../embedCrossing.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
+} from "../../../traversal/index";
+import type { EmbedIdentity, EmbedResolver } from "../../embedCrossing";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language";
 
 const ONE_LIST_FORMAT = "one-list-format";
 

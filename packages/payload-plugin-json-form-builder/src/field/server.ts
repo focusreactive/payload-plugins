@@ -12,13 +12,13 @@ import {
   type GlobalSlug,
   type PayloadRequest,
 } from "payload";
-import { CONFIG_KEY, type JsonFormClientConfig, type JsonFormServer } from "../config.js";
-import { follows, reconcile } from "../library/reconcileSection.js";
-import { changesOnlyContent } from "./form.js";
-import { MARKER, type Mark } from "./index.js";
-import { sanitizeRichText } from "./sanitize.js";
-import { isShaped, shaped } from "./shaped.js";
-import { flatten, uploadUrls } from "./typedJson.js";
+import { CONFIG_KEY, type JsonFormClientConfig, type JsonFormServer } from "../config";
+import { follows, reconcile } from "../library/reconcileSection";
+import { changesOnlyContent } from "./form";
+import { MARKER, type Mark } from "./index";
+import { sanitizeRichText } from "./sanitize";
+import { isShaped, shaped } from "./shaped";
+import { flatten, uploadUrls } from "./typedJson";
 
 const RICH_TEXT_LIMIT = 100_000;
 

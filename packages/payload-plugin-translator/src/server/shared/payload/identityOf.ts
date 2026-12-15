@@ -1,4 +1,4 @@
-import { type Requester, asRequester } from "./RequestScope.shapes.js";
+import { type Requester, asRequester } from "./RequestScope.shapes";
 
 /**
  * Who a request is acting as. `unnameable`: it carried a user that cannot be placed in an auth

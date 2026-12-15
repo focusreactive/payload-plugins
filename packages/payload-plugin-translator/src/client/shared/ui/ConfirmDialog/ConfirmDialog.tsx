@@ -3,11 +3,11 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import Button from "../Button/index.js";
-import { ReasonedButton } from "../ReasonedButton/index.js";
-import { useDrawerOverlay } from "../SideDrawer/index.js";
-import type { ConfirmDialogProps } from "./ConfirmDialog.types.js";
-import { useDialogKeys } from "./useDialogKeys.js";
+import Button from "../Button/index";
+import { ReasonedButton } from "../ReasonedButton/index";
+import { useDrawerOverlay } from "../SideDrawer/index";
+import type { ConfirmDialogProps } from "./ConfirmDialog.types";
+import { useDialogKeys } from "./useDialogKeys";
 
 import styles from "./styles.module.scss";
 

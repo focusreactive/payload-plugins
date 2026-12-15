@@ -1,14 +1,14 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import type { Config } from "payload";
 
-import { configureAutoTranslate } from "../AutoTranslate.wiring.js";
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TaskRunnerFactory } from "../../task-runner/index.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { saveRuntime } from "./fixtures/saveRuntime.js";
+import { configureAutoTranslate } from "../AutoTranslate.wiring";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { TaskRunnerFactory } from "../../task-runner/index";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { saveRuntime } from "./fixtures/saveRuntime";
 
 const start = (rule: Record<string, unknown>) => {
   const collection = { slug: "posts", custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: rule } };

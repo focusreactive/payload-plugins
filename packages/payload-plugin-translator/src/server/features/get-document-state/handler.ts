@@ -5,14 +5,14 @@ import {
   type DocumentAddress,
   type GlobalAddress,
   storedKeyOf,
-} from "../../../core/domain/document-address/index.js";
-import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
-import type { DocumentRunState } from "../../../types/wire/DocumentRunState.js";
+} from "../../../core/domain/document-address/index";
+import type { ProvenanceReceipt } from "../../../core/domain/provenance/index";
+import type { DocumentRunState } from "../../../types/wire/DocumentRunState";
 import type {
   DocumentTranslationState,
   LocaleRows,
-} from "../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../types/wire/primitives.js";
+} from "../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../types/wire/primitives";
 import {
   assignmentsFromRows,
   documentRunStateOf,
@@ -21,13 +21,13 @@ import {
   runStateOf,
   type RunRecord,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
-import { ServerResponse } from "../../shared/index.js";
-import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
-import { authorisedToStart } from "../../shared/access/authorisedToStart.js";
-import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
-import { NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
-import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
+} from "../../modules/runs/index";
+import { ServerResponse } from "../../shared/index";
+import { authorisedHandles } from "../../shared/access/authorisedHandles";
+import { authorisedToStart } from "../../shared/access/authorisedToStart";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale";
+import { NO_LOCALIZATION } from "../../shared/http/readRefusals";
+import { registeredConfigOf } from "../../shared/payload/registeredConfigOf";
 import {
   localeRowsOf,
   readLocales,
@@ -37,15 +37,15 @@ import {
   routeAddress,
   type ReadableDocument,
   type ReadLocales,
-} from "../_lib/index.js";
+} from "../_lib/index";
 
-import { collectionPresentation } from "./collectionPresentation.js";
-import { documentTree } from "./documentTree.js";
-import { excludedLabels } from "./excludedLabels.js";
-import { localeContentOf } from "./localeContent.js";
-import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
+import { collectionPresentation } from "./collectionPresentation";
+import { documentTree } from "./documentTree";
+import { excludedLabels } from "./excludedLabels";
+import { localeContentOf } from "./localeContent";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index";
 
-import type { GetDocumentStateConfig } from "./model.js";
+import type { GetDocumentStateConfig } from "./model";
 
 type DocumentRead = {
   req: PayloadRequest;

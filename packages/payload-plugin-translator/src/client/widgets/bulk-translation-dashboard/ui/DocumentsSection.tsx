@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import Button from "../../../shared/ui/Button/index.js";
-import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index.js";
-import type { DocumentRowData } from "../model/DocumentRows.types.js";
-import { DocumentRow } from "./DocumentRow.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import Button from "../../../shared/ui/Button/index";
+import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index";
+import type { DocumentRowData } from "../model/DocumentRows.types";
+import { DocumentRow } from "./DocumentRow";
 
 import styles from "./styles.module.scss";
 

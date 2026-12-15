@@ -2,14 +2,14 @@ import type { Payload, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { workflowAgentTools, workflowMcpTools, workflowTools } from "../src/agent.js";
-import { defineWorkflow } from "../src/define.js";
-import { statusOf } from "../src/endpoints.js";
-import { WorkflowError } from "../src/engine/errors.js";
-import { fire, start, verdictFor } from "../src/engine/engine.js";
-import { view } from "../src/engine/view.js";
-import type { Caller, CallerActionDef, Env, UserActor } from "../src/types.js";
-import { NOW } from "./fixtures.js";
+import { workflowAgentTools, workflowMcpTools, workflowTools } from "../src/agent";
+import { defineWorkflow } from "../src/define";
+import { statusOf } from "../src/endpoints";
+import { WorkflowError } from "../src/engine/errors";
+import { fire, start, verdictFor } from "../src/engine/engine";
+import { view } from "../src/engine/view";
+import type { Caller, CallerActionDef, Env, UserActor } from "../src/types";
+import { NOW } from "./fixtures";
 
 const env = (): Env => ({ doc: null, now: NOW });
 const as = (id: string, via: UserActor["via"], roles: string[] = []): Caller => ({

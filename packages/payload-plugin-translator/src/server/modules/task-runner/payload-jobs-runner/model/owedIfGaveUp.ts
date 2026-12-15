@@ -1,7 +1,7 @@
-import { isLastAttempt } from "./isLastAttempt.js";
-import type { PayloadJob } from "../store/index.js";
+import { isLastAttempt } from "./isLastAttempt";
+import type { PayloadJob } from "../store/index";
 
-import { stillOwed } from "./stillOwed.js";
+import { stillOwed } from "./stillOwed";
 
 /**
  * Which locales a run will never deliver, given that `target` has just thrown.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { article, articleSchema } from "./fixtures/documents.js";
-import { collect } from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { article, articleSchema } from "./fixtures/documents";
+import { collect } from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 describe("a selected leaf that yields no text", () => {
   it("is reported rather than passed through in silence", () => {

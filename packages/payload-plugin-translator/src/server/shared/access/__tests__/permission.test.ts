@@ -1,11 +1,11 @@
-import { PermissionCheckFailed } from "../PermissionCheckFailed.js";
-import type { ActingScope } from "../../payload/RequestScope.shapes.js";
-import { RequesterMissing } from "../RequesterMissing.js";
+import { PermissionCheckFailed } from "../PermissionCheckFailed";
+import type { ActingScope } from "../../payload/RequestScope.shapes";
+import { RequesterMissing } from "../RequesterMissing";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload } from "payload";
 
-import { readFailureReason } from "../../../../core/errors/failureReason.js";
-import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
+import { readFailureReason } from "../../../../core/errors/failureReason";
+import { asRequester } from "../../../shared/payload/RequestScope.shapes";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
@@ -21,7 +21,7 @@ const requestBuilder = async () =>
 
 const A_REAL_REQUEST = { headers: new Headers(), i18n: {}, t: () => "", context: {} };
 
-const { checkTranslationPermission, rebuildRequester } = await import("../permission.js");
+const { checkTranslationPermission, rebuildRequester } = await import("../permission");
 
 const ANNA = { requester: asRequester("anna", "users") };
 

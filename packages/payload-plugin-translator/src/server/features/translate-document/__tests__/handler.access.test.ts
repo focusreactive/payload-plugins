@@ -1,41 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
 
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
 import {
   nothingSent,
   pipelineResult,
-} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import { asRequester } from "../../../shared/payload/RequestScope.shapes";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", () => ({
+vi.mock("../../../../core/translation-pipeline/index", () => ({
   translateContent: vi.fn(),
 }));
 
 const pipeline = async () =>
-  (await import("../../../../core/translation-pipeline/index.js")).translateContent as ReturnType<
+  (await import("../../../../core/translation-pipeline/index")).translateContent as ReturnType<
     typeof vi.fn
   >;
 
-vi.mock("../../../shared/access/permission.js", () => ({
+vi.mock("../../../shared/access/permission", () => ({
   rebuildRequester: vi.fn().mockResolvedValue(null),
   checkTranslationPermission: vi.fn(),
   mayWrite: vi.fn().mockResolvedValue(true),
 }));
 
 const permission = async () =>
-  (await import("../../../shared/access/permission.js")).checkTranslationPermission as ReturnType<
+  (await import("../../../shared/access/permission")).checkTranslationPermission as ReturnType<
     typeof vi.fn
   >;
 
 const rebuilt = async () =>
-  (await import("../../../shared/access/permission.js")).rebuildRequester as ReturnType<
-    typeof vi.fn
-  >;
+  (await import("../../../shared/access/permission")).rebuildRequester as ReturnType<typeof vi.fn>;
 
 const ANNA = { id: "anna", collection: "users" };
 
@@ -111,7 +109,7 @@ describe("translateDocument — it asks before it writes", () => {
   });
 
   it("re-asks before the write with the same requester, not with nobody", async () => {
-    const { mayWrite } = await import("../../../shared/access/permission.js");
+    const { mayWrite } = await import("../../../shared/access/permission");
     (await rebuilt()).mockResolvedValue(ANNA);
 
     await translateDocument(deps, payload, input(), { requester: asRequester("anna", "users") });

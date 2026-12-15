@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import IconButton from "../../IconButton/IconButton.js";
-import { ReasonedButton } from "../ReasonedButton.js";
+import IconButton from "../../IconButton/IconButton";
+import { ReasonedButton } from "../ReasonedButton";
 
 export const typeChecks = [
   // @ts-expect-error a reasoned button is never natively disabled

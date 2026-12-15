@@ -1,5 +1,5 @@
-import ColorIndicator from "../../../../shared/ui/ColorIndicator/index.js";
-import { type MarkerTone, MARKER_DOT } from "../../model/panelStatus.js";
+import ColorIndicator from "../../../../shared/ui/ColorIndicator/index";
+import { type MarkerTone, MARKER_DOT } from "../../model/panelStatus";
 
 import styles from "./styles.module.scss";
 

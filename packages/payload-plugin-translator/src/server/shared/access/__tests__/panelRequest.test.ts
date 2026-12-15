@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import { panelRequest } from "../panelRequest.js";
-import { USER, collaboratorsWith, payloadWith } from "./panelDoubles.js";
+import { panelRequest } from "../panelRequest";
+import { USER, collaboratorsWith, payloadWith } from "./panelDoubles";
 
 const LOCALIZATION = {
   defaultLocale: "en",

@@ -4,17 +4,17 @@ import {
   applyTranslations,
   collectTranslationTargets,
   type Language,
-} from "../../../traversal/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { isEmpty } from "../../../core/kernel/utils/isEmpty.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
-import type { ContentCrossing } from "../../contentCrossing.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
-import { PAYLOAD_LEXICAL_ID, payloadLexicalContent } from "../../payload-lexical/index.js";
-import type { PathSegment } from "../../../core/domain/content-projection/idPath.js";
-import { addressesOf } from "../../__tests__/addresses.js";
-import { text, tree, walkDocument } from "../../__tests__/fixtures/lexical.js";
-import { sentTextOf, sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText.js";
+} from "../../../traversal/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import { isEmpty } from "../../../core/kernel/utils/isEmpty";
+import { isObject } from "../../../core/kernel/utils/isObject";
+import type { ContentCrossing } from "../../contentCrossing";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language";
+import { PAYLOAD_LEXICAL_ID, payloadLexicalContent } from "../../payload-lexical/index";
+import type { PathSegment } from "../../../core/domain/content-projection/idPath";
+import { addressesOf } from "../../__tests__/addresses";
+import { text, tree, walkDocument } from "../../__tests__/fixtures/lexical";
+import { sentTextOf, sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText";
 
 const NOTE_ID = "note";
 

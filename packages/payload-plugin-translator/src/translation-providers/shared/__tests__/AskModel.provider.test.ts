@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { createTranslationProvider } from "../AskModel.provider.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { createTranslationProvider } from "../AskModel.provider";
 import {
   KeySetMismatchError,
   NoContentError,
   ProviderConfigurationError,
   TransportError,
   UnparseableReplyError,
-} from "../errors/index.js";
-import type { TranslationInput } from "../../../core/domain/translation-providers/index.js";
-import { aRequest, plainReply, recordingAsk, texts } from "./fixtures/askModel.js";
+} from "../errors/index";
+import type { TranslationInput } from "../../../core/domain/translation-providers/index";
+import { aRequest, plainReply, recordingAsk, texts } from "./fixtures/askModel";
 
 describe("createTranslationProvider", () => {
   beforeEach(() => {

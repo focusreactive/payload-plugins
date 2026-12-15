@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { freezeEdge } from "../freezeEdge.js";
-import type { ChangeKind, SelectAllMode } from "../tickChanges.types.js";
+import { freezeEdge } from "../freezeEdge";
+import type { ChangeKind, SelectAllMode } from "../tickChanges.types";
 
 const edge = (before: SelectAllMode, after: SelectAllMode, change: ChangeKind, totalDocs = 40) =>
   freezeEdge({ before, after, change, totalDocs, limit: 500 });

@@ -1,11 +1,11 @@
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import type { AuthorisedWork } from "../../shared/access/authorised.js";
-import type { EnqueueAssignment } from "../../modules/task-runner/types.js";
-import { ServerResponse } from "../../shared/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import type { AuthorisedWork } from "../../shared/access/authorised";
+import type { EnqueueAssignment } from "../../modules/task-runner/types";
+import { ServerResponse } from "../../shared/index";
 
-import { toAssignmentOutputs, toGlobalAssignmentOutputs } from "./model.js";
-import { idOf } from "./subject.js";
-import type { Subject } from "./Subject.types.js";
+import { toAssignmentOutputs, toGlobalAssignmentOutputs } from "./model";
+import { idOf } from "./subject";
+import type { Subject } from "./Subject.types";
 
 type Outcome = {
   queued: number;

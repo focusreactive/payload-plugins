@@ -1,7 +1,7 @@
 import { APIError, type PayloadRequest } from "payload";
 
-import { ServerResponse } from "./ServerResponse.js";
-import { failureReasonText, toClientErrorMessage } from "./toClientErrorMessage.js";
+import { ServerResponse } from "./ServerResponse";
+import { failureReasonText, toClientErrorMessage } from "./toClientErrorMessage";
 
 /** What every translator route hands to the wrappers. */
 export type RouteHandler = (req: PayloadRequest) => Promise<Response>;

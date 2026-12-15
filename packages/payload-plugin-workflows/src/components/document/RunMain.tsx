@@ -3,14 +3,14 @@
 import { Banner, Button } from "@payloadcms/ui";
 import { useEffect, useRef, type ReactNode } from "react";
 
-import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
-import { formatDateTime, holdLead, personName, type People, type T } from "../shared/format.js";
-import { enteredBecause, lastStepOf } from "../shared/history.js";
-import { primaryActionOf, turnOf, type PublishNote, type Turn } from "../shared/indicator.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
-import { ActivityItem } from "./ActivityItem.js";
-import { ParamForm } from "./ParamForm.js";
-import { StageStepper } from "./StageStepper.js";
+import type { InstanceView, ViewAction, ViewActivity } from "../../types";
+import { formatDateTime, holdLead, personName, type People, type T } from "../shared/format";
+import { enteredBecause, lastStepOf } from "../shared/history";
+import { primaryActionOf, turnOf, type PublishNote, type Turn } from "../shared/indicator";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
+import { ActivityItem } from "./ActivityItem";
+import { ParamForm } from "./ParamForm";
+import { StageStepper } from "./StageStepper";
 
 const list = (items: string[]) => items.join(", ");
 

@@ -5,11 +5,11 @@ import Image from "next/image";
 import * as Popover from "@radix-ui/react-popover";
 import { useTranslation, ShimmerEffect, ChevronIcon, useModal } from "@payloadcms/ui";
 import type { ClientBlock } from "payload";
-import { usePresetsConfig } from "../usePresetsConfig.js";
-import { DefaultBlockImage, type Preset } from "../shared/index.js";
+import { usePresetsConfig } from "../usePresetsConfig";
+import { DefaultBlockImage, type Preset } from "../shared/index";
 import "./BlockSelectorWithPresets.scss";
-import { PresetItem } from "./PresetItem/index.js";
-import { DeletePresetModal } from "./DeletePresetModal.js";
+import { PresetItem } from "./PresetItem/index";
+import { DeletePresetModal } from "./DeletePresetModal";
 
 type BlockSelectorWithPresetsProps = {
   blocks: (ClientBlock | string)[];

@@ -1,7 +1,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { ENTRY_POINTS, exportsOf, resolved } from "./entry-points.js";
+import { ENTRY_POINTS, exportsOf, resolved } from "./entry-points";
 
 const PUBLISHED = {
   "index.ts": {

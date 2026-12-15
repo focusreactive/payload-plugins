@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentRunState } from "../../../../../types/wire/DocumentRunState.js";
+import type { DocumentRunState } from "../../../../../types/wire/DocumentRunState";
 
 import type {
   ContentState,
   LocaleState,
   TreeNode,
-} from "../../../../../types/wire/DocumentTranslationState.js";
+} from "../../../../../types/wire/DocumentTranslationState";
 import {
   FIXTURE_DOCUMENT,
   currentVerdicts,
   driftedVerdicts,
-} from "../../__tests__/stub-world/scenarios/fixtureDocument.js";
-import { emptyDraft, toggledLocale, withLocale } from "../runDraft.js";
-import type { LocaleDraft, RunDraft } from "../RunDraft.types.js";
-import { runPlanOf } from "../runPlan.js";
+} from "../../__tests__/stub-world/scenarios/fixtureDocument";
+import { emptyDraft, toggledLocale, withLocale } from "../runDraft";
+import type { LocaleDraft, RunDraft } from "../RunDraft.types";
+import { runPlanOf } from "../runPlan";
 
 const AT = "2026-12-07T09:00:00.000Z";
 const NO_ROWS = { unlinkedLists: [], missingRows: [] };

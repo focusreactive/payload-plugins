@@ -1,25 +1,25 @@
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import type { ReceiptsByDocument } from "../../../core/domain/provenance/index.js";
+import type { ReceiptsByDocument } from "../../../core/domain/provenance/index";
 import type {
   ListDocumentState,
   ListTranslationState,
-} from "../../../types/wire/ListTranslationState.js";
-import type { DocumentId } from "../../../types/wire/primitives.js";
-import { runStateOf, type RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ServerResponse } from "../../shared/index.js";
-import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
-import { visibleIds } from "../../shared/payload/collections.js";
-import type { DocumentsHoldingContent } from "../../shared/payload/localesHoldingContent.js";
-import { isCollectionAvailable, readLocales, readState, type ReadLocales } from "../_lib/index.js";
+} from "../../../types/wire/ListTranslationState";
+import type { DocumentId } from "../../../types/wire/primitives";
+import { runStateOf, type RunRecordStoreFactory } from "../../modules/runs/index";
+import { ServerResponse } from "../../shared/index";
+import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals";
+import { visibleIds } from "../../shared/payload/collections";
+import type { DocumentsHoldingContent } from "../../shared/payload/localesHoldingContent";
+import { isCollectionAvailable, readLocales, readState, type ReadLocales } from "../_lib/index";
 
 import {
   AskedIdsSchema,
   AskedUnmatchedSchema,
   GetListStateInputSchema,
   type GetListStateConfig,
-} from "./model.js";
-import { unmatchedCounts, type UnmatchedCounts } from "./unmatchedCounts.js";
+} from "./model";
+import { unmatchedCounts, type UnmatchedCounts } from "./unmatchedCounts";
 
 function contentOf(cell: {
   id: DocumentId;

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { focusManager } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadedPanel, rowOf, show } from "./panel.fixture.js";
+import { loadedPanel, rowOf, show } from "./panel.fixture";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
 

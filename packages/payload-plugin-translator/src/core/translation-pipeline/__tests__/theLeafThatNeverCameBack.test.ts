@@ -1,4 +1,4 @@
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
 import { describe, expect, it, vi } from "vitest";
 import type { Field } from "payload";
 
@@ -7,14 +7,14 @@ import {
   type RecordedFingerprints,
   changedLeaves,
   UNANSWERED,
-} from "../../domain/provenance/index.js";
-import { asHash } from "../../domain/provenance/__tests__/fixtures/claims.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import { ProvenanceRecorder } from "../../../server/modules/provenance/ProvenanceRecorder.service.js";
-import { makeIdPath } from "../../domain/content-projection/idPath.js";
-import type { LeafOutcome } from "../types/index.js";
-import { storeDouble } from "../../domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "../../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
+} from "../../domain/provenance/index";
+import { asHash } from "../../domain/provenance/__tests__/fixtures/claims";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import { ProvenanceRecorder } from "../../../server/modules/provenance/ProvenanceRecorder.service";
+import { makeIdPath } from "../../domain/content-projection/idPath";
+import type { LeafOutcome } from "../types/index";
+import { storeDouble } from "../../domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "../../../server/modules/provenance/__tests__/fixtures/fingerprinter";
 
 const sent = (name: string, answered: boolean): LeafOutcome => {
   const idPath = makeIdPath([{ kind: "key", name }]);

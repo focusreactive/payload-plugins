@@ -1,11 +1,11 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { GetListStateHandler } from "./handler.js";
-import type { GetListStateConfig } from "./model.js";
+import { GetListStateHandler } from "./handler";
+import type { GetListStateConfig } from "./model";
 
 /**
  * Reuses the host's existing `collection-status` action, so this read needs no new entry in a

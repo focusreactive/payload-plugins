@@ -1,4 +1,4 @@
-import type { LeafFailureCode } from "../../core/translation-pipeline/types/index.js";
+import type { LeafFailureCode } from "../../core/translation-pipeline/types/index";
 
 export type FieldFailure = LeafFailureCode | "call-failed";
 

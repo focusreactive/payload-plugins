@@ -1,12 +1,12 @@
 import { GuardError, sandboxHeaders } from "@focus-reactive/payload-plugin-guard";
 import type { JsonObject, PayloadRequest } from "payload";
 
-import { signAssetToken } from "../lib/assetToken.js";
-import { ASSET_PATH, PLUGIN_NAME } from "../lib/constants.js";
-import { injectPreview } from "../lib/injectPreview.js";
-import { siteFetch } from "../lib/siteFetch.js";
-import type { HtmlPreviewOptions } from "../types.js";
-import type { Target } from "./target.js";
+import { signAssetToken } from "../lib/assetToken";
+import { ASSET_PATH, PLUGIN_NAME } from "../lib/constants";
+import { injectPreview } from "../lib/injectPreview";
+import { siteFetch } from "../lib/siteFetch";
+import type { HtmlPreviewOptions } from "../types";
+import type { Target } from "./target";
 
 const serverURL = (req: PayloadRequest) =>
   req.payload.config.serverURL || new URL(req.url || "http://localhost").origin;

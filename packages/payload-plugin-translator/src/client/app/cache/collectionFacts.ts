@@ -1,8 +1,8 @@
 import { toWords } from "payload/shared";
 
-import { resolveAutoTranslateSummary } from "../../entities/translation/model/autoTranslateSummary.server.js";
-import type { LocaleCode } from "../../../types/wire/primitives.js";
-import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig.js";
+import { resolveAutoTranslateSummary } from "../../entities/translation/model/autoTranslateSummary.server";
+import type { LocaleCode } from "../../../types/wire/primitives";
+import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig";
 
 type ManagedConfig = { slug: string; custom?: Record<string, unknown> };
 type ManagedGlobalConfig = ManagedConfig & { label?: unknown; versions?: unknown };

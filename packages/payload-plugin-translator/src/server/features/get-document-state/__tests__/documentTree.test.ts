@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type ConfiguredField, collectionPresentation } from "../collectionPresentation.js";
-import { documentTree } from "../documentTree.js";
+import { type ConfiguredField, collectionPresentation } from "../collectionPresentation";
+import { documentTree } from "../documentTree";
 
 const text = (name: string, over: Partial<ConfiguredField> = {}): ConfiguredField => {
   return {

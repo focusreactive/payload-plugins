@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import type { TranslatorGate } from "../../../../types/TranslatorAccess.types.js";
-import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
-import { inMemoryRunRecordStore } from "../../runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { granting } from "./fixtures/saveRuntime.js";
-import { logger, saveArgs, saveHook } from "./fixtures/saveHook.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
+import type { TranslatorGate } from "../../../../types/TranslatorAccess.types";
+import { askOf, type AuthorisedWork } from "../../../shared/access/authorised";
+import { inMemoryRunRecordStore } from "../../runs/__tests__/fixtures/inMemoryRunRecordStore";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { granting } from "./fixtures/saveRuntime";
+import { logger, saveArgs, saveHook } from "./fixtures/saveHook";
 
 const refusing: TranslatorGate = () => false;
 const throwing: TranslatorGate = () => Promise.reject(new Error("no"));

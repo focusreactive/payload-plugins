@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "payload";
 
-import { makeIdPath } from "../../../../domain/content-projection/idPath.js";
-import type { ListPolicy } from "../../../../domain/row-pairing/index.js";
-import type { PipelineContext } from "../../../types/index.js";
-import { DataReconcilerStage } from "../DataReconciler.stage.js";
+import { makeIdPath } from "../../../../domain/content-projection/idPath";
+import type { ListPolicy } from "../../../../domain/row-pairing/index";
+import type { PipelineContext } from "../../../types/index";
+import { DataReconcilerStage } from "../DataReconciler.stage";
 
 const LINK = "translatorKitSource";
 

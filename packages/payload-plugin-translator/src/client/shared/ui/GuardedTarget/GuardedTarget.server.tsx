@@ -2,10 +2,10 @@ import { headers as getHeaders } from "next/headers";
 import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerComponent";
 import type { Payload, PayloadRequest } from "payload";
 
-import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types.js";
-import { holdsGateInPanel } from "../../../../server/shared/access/panelGate.js";
-import type { PanelCollaborators } from "../../../../server/shared/access/PanelCollaborators.types.js";
-import { livePanel } from "../../../../server/shared/access/livePanel.js";
+import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types";
+import { holdsGateInPanel } from "../../../../server/shared/access/panelGate";
+import type { PanelCollaborators } from "../../../../server/shared/access/PanelCollaborators.types";
+import { livePanel } from "../../../../server/shared/access/livePanel";
 
 type GuardedTargetProps = GuardedTargetSource & {
   readonly payload: Payload;

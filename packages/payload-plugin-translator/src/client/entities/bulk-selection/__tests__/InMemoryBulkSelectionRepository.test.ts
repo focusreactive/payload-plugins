@@ -1,5 +1,5 @@
-import { describeBulkSelectionContract } from "./BulkSelectionRepository.contract.js";
-import { InMemoryBulkSelectionRepository } from "./InMemoryBulkSelectionRepository.fixture.js";
+import { describeBulkSelectionContract } from "./BulkSelectionRepository.contract";
+import { InMemoryBulkSelectionRepository } from "./InMemoryBulkSelectionRepository.fixture";
 
 describeBulkSelectionContract("in-memory", () => {
   const store = new Map();

@@ -1,4 +1,4 @@
-import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives";
 
 export type CollectionAddress = { kind: "collection"; collection: CollectionSlug; id: DocumentId };
 

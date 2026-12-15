@@ -2,22 +2,22 @@ import { fenceUntrusted, GuardError, type Guard } from "@focus-reactive/payload-
 import type { PayloadRequest } from "payload";
 import { z } from "zod";
 
-import { build } from "../endpoints/build.js";
-import { discard } from "../endpoints/discard.js";
-import { readLog } from "../endpoints/log.js";
-import { publish } from "../endpoints/publish.js";
-import { readStatus } from "../endpoints/status.js";
-import { parseDeploy, parseTarget } from "../endpoints/target.js";
-import { DEPLOY_ID } from "../lib/constants.js";
+import { build } from "../endpoints/build";
+import { discard } from "../endpoints/discard";
+import { readLog } from "../endpoints/log";
+import { publish } from "../endpoints/publish";
+import { readStatus } from "../endpoints/status";
+import { parseDeploy, parseTarget } from "../endpoints/target";
+import { DEPLOY_ID } from "../lib/constants";
 import type {
   DeployLog,
   DeployStatus,
   DeploySummary,
   NetlifyDeployCapability,
   NetlifyDeployOptions,
-} from "../types.js";
-import { NETLIFY_SKILL } from "./skill.js";
-import { fenceOrNull, UNTRUSTED_NOTICE } from "./untrusted.js";
+} from "../types";
+import { NETLIFY_SKILL } from "./skill";
+import { fenceOrNull, UNTRUSTED_NOTICE } from "./untrusted";
 
 const MAX_LOG_LINES = 200;
 const MAX_LOG_LINE_CHARS = 400;

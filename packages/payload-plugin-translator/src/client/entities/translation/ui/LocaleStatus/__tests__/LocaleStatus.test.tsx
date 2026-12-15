@@ -2,7 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LocaleStatus } from "../LocaleStatus.js";
+import { LocaleStatus } from "../LocaleStatus";
 
 const STARTED = "2026-11-24T09:00:00.000Z";
 const A_MINUTE = 60_000;

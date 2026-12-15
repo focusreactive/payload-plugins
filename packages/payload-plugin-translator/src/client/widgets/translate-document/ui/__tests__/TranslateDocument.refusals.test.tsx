@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type Actor,
   OWNER,
-} from "../../../../entities/translation/__tests__/stub-world/model/StubWorld.js";
-import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
-import { barOf, openPanel, seeded, show } from "./panel.fixture.js";
+} from "../../../../entities/translation/__tests__/stub-world/model/StubWorld";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
+import { barOf, openPanel, seeded, show } from "./panel.fixture";
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: 0 }) }));
 

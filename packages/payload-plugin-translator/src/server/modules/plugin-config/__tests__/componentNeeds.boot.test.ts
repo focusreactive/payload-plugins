@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
 import {
   bulkTranslationDashboard,
   translateDocumentControl,
   translationStatusColumn,
-} from "../../../../composition/components/index.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import { RIGHT, bootComponents, component } from "./componentFixtures.js";
-import { everyoneInDocuments } from "./bootWith.js";
+} from "../../../../composition/components/index";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import { RIGHT, bootComponents, component } from "./componentFixtures";
+import { everyoneInDocuments } from "./bootWith";
 
 const needing = (...names: string[]) =>
   component(

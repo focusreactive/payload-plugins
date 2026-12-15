@@ -7,15 +7,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   DocumentSeed,
   WorldRules,
-} from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
-import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture.js";
-import { BulkSelectionProvider } from "../../../../entities/bulk-selection/index.js";
-import { bulkSelectionKeys } from "../../../../entities/bulk-selection/queries/bulkSelectionKeys.js";
-import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
-import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
+} from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
+import type { Abilities } from "../../../../../types/wire/TranslateKitConfig";
+import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture";
+import { BulkSelectionProvider } from "../../../../entities/bulk-selection/index";
+import { bulkSelectionKeys } from "../../../../entities/bulk-selection/queries/bulkSelectionKeys";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
+import { TranslationRepositoryProvider } from "../../../../entities/translation/index";
+import { TranslateKitConfigProvider } from "../../../../shared/config/index";
 
 const DRAWER = vi.hoisted(() => ({ context: {} as { isInDrawer?: boolean } }));
 const LIST = vi.hoisted(() => ({
@@ -35,7 +35,7 @@ vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({ getEntityConfig: () => ({ slug: "pages", admin: { useAsTitle: "title" } }) }),
 }));
 
-const TranslationStatusCell = (await import("../TranslationStatusCell.js")).default;
+const TranslationStatusCell = (await import("../TranslationStatusCell")).default;
 
 const AT = "2026-11-01T09:00:00.000Z";
 const LOCALES = { source: "en", targets: ["de", "fr", "es"] };

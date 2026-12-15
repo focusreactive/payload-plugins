@@ -1,4 +1,4 @@
-import type { GlobalAddress } from "../../../core/domain/document-address/index.js";
+import type { GlobalAddress } from "../../../core/domain/document-address/index";
 
 export type WhichDocuments = { kind: "named"; ids: readonly string[] } | { kind: "every" };
 

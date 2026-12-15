@@ -1,9 +1,9 @@
 import type { PayloadRequest } from "payload";
 
-import type { RunAssignment, RunHandle } from "../../modules/task-runner/types.js";
+import type { RunAssignment, RunHandle } from "../../modules/task-runner/types";
 
-import type { AuthorisedHandle } from "./authorised.js";
-import { authorisedHandles } from "./authorisedHandles.js";
+import type { AuthorisedHandle } from "./authorised";
+import { authorisedHandles } from "./authorisedHandles";
 
 /**
  * As `authorisedHandles`, but a run with no requester is refused whatever the caller holds:

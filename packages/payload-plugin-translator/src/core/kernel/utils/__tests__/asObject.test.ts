@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asObject } from "../asObject.js";
+import { asObject } from "../asObject";
 
 describe("asObject", () => {
   it("hands an object back as it is", () => {

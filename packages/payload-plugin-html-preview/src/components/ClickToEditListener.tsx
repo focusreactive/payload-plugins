@@ -9,13 +9,13 @@ import {
   useForm,
   usePreferences,
 } from "@payloadcms/ui";
-import { PREVIEW_MESSAGE } from "../lib/constants.js";
-import { type DocTarget, editableDocTarget } from "../lib/docTarget.js";
-import { locateRow, planTabs } from "../lib/locateRow.js";
-import { previewFrame } from "../lib/previewFrame.js";
-import { revealRow } from "../lib/revealRow.js";
-import { useSandboxedPreview } from "./useSandboxedPreview.js";
-import { useUnsavedRender } from "./useUnsavedRender.js";
+import { PREVIEW_MESSAGE } from "../lib/constants";
+import { type DocTarget, editableDocTarget } from "../lib/docTarget";
+import { locateRow, planTabs } from "../lib/locateRow";
+import { previewFrame } from "../lib/previewFrame";
+import { revealRow } from "../lib/revealRow";
+import { useSandboxedPreview } from "./useSandboxedPreview";
+import { useUnsavedRender } from "./useUnsavedRender";
 
 type Row = { id: string; collapsed?: boolean };
 type FormFields = Record<string, { rows?: Row[] } | undefined>;

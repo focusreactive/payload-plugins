@@ -3,7 +3,7 @@
 import { clsx as cn } from "clsx";
 import type { ChangeEvent } from "react";
 import { DatePicker, FieldLabel, TextInput } from "@payloadcms/ui";
-import { numberOf } from "../field/typedJson.js";
+import { numberOf } from "../field/typedJson";
 
 export const JsonInput = ({
   fault,

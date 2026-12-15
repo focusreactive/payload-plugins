@@ -1,2 +1,2 @@
-export { documentTranslation } from "./documentTranslation.js";
-export { fieldTranslation } from "./fieldTranslation.js";
+export { documentTranslation } from "./documentTranslation";
+export { fieldTranslation } from "./fieldTranslation";

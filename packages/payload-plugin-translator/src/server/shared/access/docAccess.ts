@@ -6,10 +6,10 @@ import {
   type PayloadRequest,
 } from "payload";
 
-import { slugOf, type DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { registeredConfigOf } from "../payload/registeredConfigOf.js";
-import type { DocPermissions } from "./DocPermissions.types.js";
-import { PermissionCheckFailed } from "./PermissionCheckFailed.js";
+import { slugOf, type DocumentAddress } from "../../../core/domain/document-address/index";
+import { registeredConfigOf } from "../payload/registeredConfigOf";
+import type { DocPermissions } from "./DocPermissions.types";
+import { PermissionCheckFailed } from "./PermissionCheckFailed";
 
 type EvaluateCollectionAccess = (args: {
   id: string;

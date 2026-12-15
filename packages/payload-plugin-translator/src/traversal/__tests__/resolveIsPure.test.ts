@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveMarks, serializeMarks } from "./fixtures/marks.js";
+import { resolveMarks, serializeMarks } from "./fixtures/marks";
 
 const pieces = () => [{ text: "I bought a " }, { text: "red" }, { text: " car" }];
 

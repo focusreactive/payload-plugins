@@ -1,24 +1,24 @@
-import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
+import { TransportError } from "../../../../translation-providers/shared/errors/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, Field } from "payload";
 
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
-import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext";
+import { askOf, type AuthorisedWork } from "../../../shared/access/authorised";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import {
   type NormalizedAutoTranslatePolicy,
   makeCollectionPolicyResolver,
-} from "../AutoTranslate.policy.js";
+} from "../AutoTranslate.policy";
 import {
   injectAutoTranslateGlobalHook,
   makeAutoTranslateGlobalHook,
-} from "../AutoTranslateGlobal.hook.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { inMemoryRunRecordStore } from "../../runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import { runRow, storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { publishedHistory } from "./publishedHistory.js";
-import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
+} from "../AutoTranslateGlobal.hook";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { inMemoryRunRecordStore } from "../../runs/__tests__/fixtures/inMemoryRunRecordStore";
+import { runRow, storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { publishedHistory } from "./publishedHistory";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime";
 
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const schemaMap: CollectionSchemaMap = new Map([
@@ -288,7 +288,7 @@ describe("injectAutoTranslateGlobalHook", () => {
 describe("injection into hooks one array shares between a collection and a global", () => {
   it("gives each its own hook and does not write into the shared array", async () => {
     const { makeAutoTranslateHook, injectAutoTranslateHook } =
-      await import("../AutoTranslateEnqueue.hook.js");
+      await import("../AutoTranslateEnqueue.hook");
     const shared = { afterChange: [] as unknown[] };
     const config = {
       collections: [{ slug: "header", hooks: shared }],

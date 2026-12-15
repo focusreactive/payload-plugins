@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
-import type { ModuleContext } from "../types.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import type { TranslationModule } from "../TranslationModule.interface";
+import type { ModuleContext } from "../types";
 
-import { boot, everyoneInDocuments } from "./bootWith.js";
+import { boot, everyoneInDocuments } from "./bootWith";
 
 describe("the built-in modules", () => {
   it("carry exactly a name, rights and a refusing setup, frozen, with no symbol", () => {

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SessionStorageBulkSelectionRepository } from "../api/SessionStorageBulkSelectionRepository.js";
-import { SelectionWriteRefusedError } from "../model/SelectionWriteRefusedError.js";
+import { SessionStorageBulkSelectionRepository } from "../api/SessionStorageBulkSelectionRepository";
+import { SelectionWriteRefusedError } from "../model/SelectionWriteRefusedError";
 
 const KEY = "translator.bulk-selection.v1:u7:posts";
 const entry = { id: "1", title: "First" };

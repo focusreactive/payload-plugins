@@ -1,12 +1,12 @@
 import type { PayloadRequest } from "payload";
 
-import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { authCollectionsOf, identityOf } from "../../shared/payload/identityOf.js";
-import type { RunRecordStore } from "../runs/index.js";
-import type { TaskInput } from "../task-runner/types.js";
+import { storedKeyOf, type DocumentAddress } from "../../../core/domain/document-address/index";
+import { authCollectionsOf, identityOf } from "../../shared/payload/identityOf";
+import type { RunRecordStore } from "../runs/index";
+import type { TaskInput } from "../task-runner/types";
 
-import { askAtSave } from "./askAtSave.js";
-import type { AutoTranslateRuntime, SaverVerdict } from "./EnqueueAfterSave.types.js";
+import { askAtSave } from "./askAtSave";
+import type { AutoTranslateRuntime, SaverVerdict } from "./EnqueueAfterSave.types";
 
 /**
  * A save without a granted publish also withdraws the publish of the document's live runs: their

@@ -1,1 +1,1 @@
-export { configureAutoTranslate } from "./AutoTranslate.wiring.js";
+export { configureAutoTranslate } from "./AutoTranslate.wiring";

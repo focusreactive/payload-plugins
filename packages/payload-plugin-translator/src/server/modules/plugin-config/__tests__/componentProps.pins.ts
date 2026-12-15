@@ -2,8 +2,8 @@
  * Type-checked by `check-types` only: never imported, never run.
  */
 
-import type { ComponentContext } from "../ComponentContext.interface.js";
-import type { TranslationComponent } from "../TranslationComponent.interface.js";
+import type { ComponentContext } from "../ComponentContext.interface";
+import type { TranslationComponent } from "../TranslationComponent.interface";
 
 declare const ctx: ComponentContext;
 

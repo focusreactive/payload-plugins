@@ -1,4 +1,4 @@
-import { elementSegment, type PathSegment } from "../../core/domain/content-projection/idPath.js";
+import { elementSegment, type PathSegment } from "../../core/domain/content-projection/idPath";
 import {
   type ArrayFieldLike,
   type BlocksFieldLike,
@@ -6,11 +6,11 @@ import {
   classifyField,
   resolveBlockFields,
   tabScopes,
-} from "../../core/kernel/field-traversal/index.js";
-import { asObject } from "../../core/kernel/utils/asObject.js";
-import { isObject } from "../../core/kernel/utils/isObject.js";
-import type { Step, StepChild } from "../../traversal/index.js";
-import type { PayloadFieldsCursor } from "./PayloadFields.types.js";
+} from "../../core/kernel/field-traversal/index";
+import { asObject } from "../../core/kernel/utils/asObject";
+import { isObject } from "../../core/kernel/utils/isObject";
+import type { Step, StepChild } from "../../traversal/index";
+import type { PayloadFieldsCursor } from "./PayloadFields.types";
 
 const key = (name: string): PathSegment => ({ kind: "key", name });
 

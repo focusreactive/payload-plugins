@@ -1,6 +1,6 @@
-import type { ListAnswers, ListPolicy } from "../../../core/domain/row-pairing/index.js";
-import type { TranslationFilter } from "../../../core/domain/selection/index.js";
-import type { LocaleCode } from "../../../types/wire/primitives.js";
+import type { ListAnswers, ListPolicy } from "../../../core/domain/row-pairing/index";
+import type { TranslationFilter } from "../../../core/domain/selection/index";
+import type { LocaleCode } from "../../../types/wire/primitives";
 
 export type LocaleScope = {
   readonly filters: readonly TranslationFilter[];

@@ -1,7 +1,7 @@
-import type { LeafVerdict, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
-import type { CheckState, FieldSelection } from "./FieldSelection.types.js";
-import { addressesOf, allAddresses } from "./fieldTree.js";
+import type { LeafVerdict, TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
+import type { CheckState, FieldSelection } from "./FieldSelection.types";
+import { addressesOf, allAddresses } from "./fieldTree";
 
 const needsTranslation = (verdict: LeafVerdict | undefined): boolean => {
   return verdict !== undefined && verdict !== "current";

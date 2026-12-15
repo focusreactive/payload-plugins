@@ -10,9 +10,9 @@ export type {
   TextUnit,
   TranslationAnswer,
   TranslationTarget,
-} from "./contract.js";
+} from "./contract";
 
-export { applyTranslations, collectTranslationTargets } from "./collect.js";
-export type { CollectOptions, LanguageTable } from "./collect.js";
+export { applyTranslations, collectTranslationTargets } from "./collect";
+export type { CollectOptions, LanguageTable } from "./collect";
 
-export { CannotEnterLanguageError, TooManyCrossingsError } from "./errors/index.js";
+export { CannotEnterLanguageError, TooManyCrossingsError } from "./errors/index";

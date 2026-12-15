@@ -1,7 +1,7 @@
-import { createFieldRoute } from "../../server/features/translate-field/index.js";
-import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames.js";
-import { registerBuiltIn } from "../../server/modules/plugin-config/builtInRegistry.js";
-import type { TranslationModule } from "../../server/modules/plugin-config/index.js";
+import { createFieldRoute } from "../../server/features/translate-field/index";
+import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames";
+import { registerBuiltIn } from "../../server/modules/plugin-config/builtInRegistry";
+import type { TranslationModule } from "../../server/modules/plugin-config/index";
 
 /**
  * A synchronous `POST {basePath}/field`: one declared field, read from the *saved* document —

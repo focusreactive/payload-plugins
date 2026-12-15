@@ -3,17 +3,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { InMemoryTranslationRepository } from "../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import type { Actor } from "../../../entities/translation/__tests__/stub-world/model/StubWorld.js";
-import { SCENARIOS } from "../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import { TranslationRepositoryProvider } from "../../../entities/translation/index.js";
-import { TranslateKitConfigProvider } from "../../../shared/config/index.js";
-import TranslateDocument from "../../../widgets/translate-document/ui/TranslateDocument.js";
+import { InMemoryTranslationRepository } from "../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
+import type { Actor } from "../../../entities/translation/__tests__/stub-world/model/StubWorld";
+import { SCENARIOS } from "../../../entities/translation/__tests__/stub-world/scenarios/index";
+import { TranslationRepositoryProvider } from "../../../entities/translation/index";
+import { TranslateKitConfigProvider } from "../../../shared/config/index";
+import TranslateDocument from "../../../widgets/translate-document/ui/TranslateDocument";
 import {
   DOCUMENT,
   EVERY_ABILITY,
-} from "../../../widgets/translate-document/ui/__tests__/panel.fixture.js";
-import { useRefreshOnSignIn } from "../useRefreshOnSignIn.js";
+} from "../../../widgets/translate-document/ui/__tests__/panel.fixture";
+import { useRefreshOnSignIn } from "../useRefreshOnSignIn";
 
 type SignedIn = { id: string } | null;
 

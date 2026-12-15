@@ -1,10 +1,10 @@
 import type { ClientField } from "payload";
 
-import { fieldAtPath, visibleTopLevelFields, type AnyField } from "./fieldLookup.js";
-import type { Translate } from "./labels.js";
-import { mediaOf, valueToText, type PreviewMedia } from "./previewValues.js";
+import { fieldAtPath, visibleTopLevelFields, type AnyField } from "./fieldLookup";
+import type { Translate } from "./labels";
+import { mediaOf, valueToText, type PreviewMedia } from "./previewValues";
 
-export type { PreviewMedia } from "./previewValues.js";
+export type { PreviewMedia } from "./previewValues";
 
 export type PreviewSelect = {
   title?: string;

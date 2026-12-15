@@ -1,9 +1,9 @@
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import { TRANSLATOR_NAMESPACE } from "./builtInNames.js";
-import { TRANSLATE } from "./rights.js";
-import type { RightReference } from "./ModuleRoute.types.js";
+import { TRANSLATOR_NAMESPACE } from "./builtInNames";
+import { TRANSLATE } from "./rights";
+import type { RightReference } from "./ModuleRoute.types";
 
 type ModuleRights = {
   readonly name: string;

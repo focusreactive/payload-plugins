@@ -1,6 +1,6 @@
 import type { Payload } from "payload";
 
-import type { AfterSave, BeforeTranslation, RunLogger } from "../../TranslationRun.interface.js";
+import type { AfterSave, BeforeTranslation, RunLogger } from "../../TranslationRun.interface";
 
 const NOT_READ_BY_THE_CHAIN = {} as Payload;
 

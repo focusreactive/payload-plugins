@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentRunState } from "../../../../../types/wire/DocumentRunState.js";
-import { FIXTURE_DOCUMENT } from "../../__tests__/stub-world/scenarios/fixtureDocument.js";
-import { draftUnder, emptyDraft, runKeyOf, toggledLocale, withLocale } from "../runDraft.js";
+import type { DocumentRunState } from "../../../../../types/wire/DocumentRunState";
+import { FIXTURE_DOCUMENT } from "../../__tests__/stub-world/scenarios/fixtureDocument";
+import { draftUnder, emptyDraft, runKeyOf, toggledLocale, withLocale } from "../runDraft";
 
 const AT = "2026-12-07T09:00:00.000Z";
 const LATER = "2026-12-07T10:00:00.000Z";

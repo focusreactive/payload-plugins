@@ -1,7 +1,7 @@
-import type { ContentState, LocaleState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { RunState } from "../../../../types/wire/RunState.js";
-import { driftCountsOf, hasDrift, type DriftCounts } from "./drift.js";
+import type { ContentState, LocaleState } from "../../../../types/wire/DocumentTranslationState";
+import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives";
+import type { RunState } from "../../../../types/wire/RunState";
+import { driftCountsOf, hasDrift, type DriftCounts } from "./drift";
 
 type RunControls = { locales: readonly LocaleCode[] };
 

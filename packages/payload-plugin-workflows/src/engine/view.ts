@@ -1,4 +1,4 @@
-import { approvingStages, definitionVersionOf } from "../define.js";
+import { approvingStages, definitionVersionOf } from "../define";
 import type {
   Caller,
   CallerActionDef,
@@ -10,8 +10,8 @@ import type {
   ViewAction,
   WorkflowDefinition,
   WorkflowEvent,
-} from "../types.js";
-import { labelText } from "../vocabulary.js";
+} from "../types";
+import { labelText } from "../vocabulary";
 import {
   activitiesOf,
   findStage,
@@ -20,7 +20,7 @@ import {
   isAuto,
   statusOf,
   verdictFor,
-} from "./engine.js";
+} from "./engine";
 
 /** Who the run waits on: held assignees, else the role pools of the active activities. */
 export const waitingOnOf = (

@@ -4,16 +4,16 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
 import {
   type BarState,
   type DocumentAddress,
   TranslationRepositoryProvider,
-} from "../../../../entities/translation/index.js";
-import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
-import { useRunCommands } from "../useRunCommands.js";
-import { AT } from "./runBar.fixture.js";
+} from "../../../../entities/translation/index";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
+import { useRunCommands } from "../useRunCommands";
+import { AT } from "./runBar.fixture";
 
 afterEach(cleanup);
 

@@ -1,4 +1,4 @@
-import type { CallBudget } from "./CallBudget.types.js";
+import type { CallBudget } from "./CallBudget.types";
 
 /**
  * What a provider declares about itself.

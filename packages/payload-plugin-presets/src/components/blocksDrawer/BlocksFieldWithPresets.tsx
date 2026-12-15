@@ -14,14 +14,14 @@ import {
   useFormFields,
 } from "@payloadcms/ui";
 import type { BlocksFieldClient, FormState, SanitizedFieldPermissions } from "payload";
-import { usePresetsConfig } from "../usePresetsConfig.js";
-import { buildSubFieldStateFromPreset } from "../utils.js";
-import { BlockSelectorWithPresets } from "./BlockSelectorWithPresets.js";
-import { useBeforeOpenDrawer } from "./BeforeOpenDrawerContext.js";
-import { BlocksConfigProvider } from "./BlocksConfigContext.js";
-import { OpenDrawerProvider } from "./OpenDrawerContext.js";
-import type { Preset } from "../shared/index.js";
-import { hydrateBlocksFieldCustomComponents } from "./clipboard.js";
+import { usePresetsConfig } from "../usePresetsConfig";
+import { buildSubFieldStateFromPreset } from "../utils";
+import { BlockSelectorWithPresets } from "./BlockSelectorWithPresets";
+import { useBeforeOpenDrawer } from "./BeforeOpenDrawerContext";
+import { BlocksConfigProvider } from "./BlocksConfigContext";
+import { OpenDrawerProvider } from "./OpenDrawerContext";
+import type { Preset } from "../shared/index";
+import { hydrateBlocksFieldCustomComponents } from "./clipboard";
 import "./BlocksFieldWithPresets.scss";
 
 type BlocksFieldWithPresetsProps = {

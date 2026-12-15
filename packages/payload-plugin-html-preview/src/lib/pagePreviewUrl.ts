@@ -1,6 +1,6 @@
 import type { PayloadRequest } from "payload";
 
-import { PAGE_PATH, PLUGIN_NAME } from "./constants.js";
+import { PAGE_PATH, PLUGIN_NAME } from "./constants";
 
 // `version` only makes the admin reload the frame after a save.
 export const pagePreviewUrl = (

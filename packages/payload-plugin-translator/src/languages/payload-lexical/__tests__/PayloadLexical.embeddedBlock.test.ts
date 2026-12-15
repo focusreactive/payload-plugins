@@ -4,12 +4,12 @@ import {
   READABLE_MARKERS,
   answerInKind,
   sentsOf,
-} from "../../../traversal/__tests__/fixtures/sentText.js";
-import { applyTranslations, type Language } from "../../../traversal/index.js";
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { EmbedIdentity, EmbedResolver } from "../../embedCrossing.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../payload-fields/index.js";
-import { addressesOf } from "../../__tests__/addresses.js";
+} from "../../../traversal/__tests__/fixtures/sentText";
+import { applyTranslations, type Language } from "../../../traversal/index";
+import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { EmbedIdentity, EmbedResolver } from "../../embedCrossing";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../payload-fields/index";
+import { addressesOf } from "../../__tests__/addresses";
 import {
   type Doc,
   type Node,
@@ -25,7 +25,7 @@ import {
   tree,
   walkDocument,
   walkTree,
-} from "../../__tests__/fixtures/lexical.js";
+} from "../../__tests__/fixtures/lexical";
 
 const cta: BlockLike = {
   slug: "cta",

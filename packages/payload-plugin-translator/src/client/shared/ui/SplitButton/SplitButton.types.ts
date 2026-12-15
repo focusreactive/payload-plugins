@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import type { MoreMenu } from "../MoreMenu/index.js";
+import type { MoreMenu } from "../MoreMenu/index";
 
 export type SplitButtonProps = {
   main: ReactNode;

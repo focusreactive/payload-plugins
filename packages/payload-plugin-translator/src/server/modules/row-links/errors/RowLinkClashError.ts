@@ -1,4 +1,4 @@
-import { TranslatorError } from "../../../../core/errors/index.js";
+import { TranslatorError } from "../../../../core/errors/index";
 
 type ClashingDocument = { kind: "collection" | "global"; slug: string };
 

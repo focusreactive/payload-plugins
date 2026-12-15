@@ -1,7 +1,7 @@
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import type { SelectionEntry } from "../../../entities/bulk-selection/index.js";
-import type { LiveKind } from "../../../entities/translation/index.js";
-import type { DocumentRowData, DocumentRowNote } from "./DocumentRows.types.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import type { SelectionEntry } from "../../../entities/bulk-selection/index";
+import type { LiveKind } from "../../../entities/translation/index";
+import type { DocumentRowData, DocumentRowNote } from "./DocumentRows.types";
 
 type RowSources = {
   entries: readonly SelectionEntry[];

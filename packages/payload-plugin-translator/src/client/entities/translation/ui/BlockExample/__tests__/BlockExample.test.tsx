@@ -2,7 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { BlockExample } from "../BlockExample.js";
+import { BlockExample } from "../BlockExample";
 
 const rowText = (container: HTMLElement, row: string) => {
   const term = [...container.querySelectorAll("dt")].find((dt) => dt.textContent === row);

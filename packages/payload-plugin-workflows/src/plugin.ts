@@ -22,22 +22,22 @@ import {
   RUNS_SLUG,
   WIDGET_SLUG,
   componentPath,
-} from "./constants.js";
+} from "./constants";
 import {
   activitiesWithPaths,
   approvingStages,
   defineWorkflow,
   definitionIssues,
   formatIssues,
-} from "./define.js";
-import { registerEndpoints } from "./endpoints.js";
-import { WORKFLOWS_SKILL } from "./mcp/skill.js";
-import { hasDrafts, withWorkflowHooks } from "./hooks.js";
-import { effectTask, tickTask } from "./server/effects.js";
-import { eventsCollection } from "./server/events.js";
-import { RUN_COLUMNS, runsCollection } from "./server/store.js";
-import { NAMESPACE, en } from "./translations.js";
-import type { InstanceView, Patch, QueuedEffect, WorkflowDefinition } from "./types.js";
+} from "./define";
+import { registerEndpoints } from "./endpoints";
+import { WORKFLOWS_SKILL } from "./mcp/skill";
+import { hasDrafts, withWorkflowHooks } from "./hooks";
+import { effectTask, tickTask } from "./server/effects";
+import { eventsCollection } from "./server/events";
+import { RUN_COLUMNS, runsCollection } from "./server/store";
+import { NAMESPACE, en } from "./translations";
+import type { InstanceView, Patch, QueuedEffect, WorkflowDefinition } from "./types";
 
 // ---- Options --------------------------------------------------------------------------------
 

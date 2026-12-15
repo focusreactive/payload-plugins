@@ -3,13 +3,13 @@
 import type { ComponentProps } from "react";
 import { Collapsible, FieldDescription } from "@payloadcms/ui";
 import { toWords } from "payload/shared";
-import { EyeIcon } from "./icons/EyeIcon.js";
-import { JsonArray } from "./JsonArray.js";
-import { JsonHolder } from "./JsonHolder.js";
-import { JsonLeaf } from "./JsonLeaf.js";
-import { JsonRowMenu, type MenuItem } from "./JsonRowMenu.js";
-import { nodeFault } from "../field/checks.js";
-import { HIDDEN, visible, type TypedNode } from "../field/typedJson.js";
+import { EyeIcon } from "./icons/EyeIcon";
+import { JsonArray } from "./JsonArray";
+import { JsonHolder } from "./JsonHolder";
+import { JsonLeaf } from "./JsonLeaf";
+import { JsonRowMenu, type MenuItem } from "./JsonRowMenu";
+import { nodeFault } from "../field/checks";
+import { HIDDEN, visible, type TypedNode } from "../field/typedJson";
 
 export type Drag = ComponentProps<typeof Collapsible>["dragHandleProps"];
 type Fold = Pick<ComponentProps<typeof Collapsible>, "isCollapsed" | "onToggle">;

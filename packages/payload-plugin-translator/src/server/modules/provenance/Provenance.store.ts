@@ -1,7 +1,7 @@
 import type { CollectionSlug, Payload, Where } from "payload";
 
-import type { StoredDocumentKey } from "../../../core/domain/document-address/index.js";
-import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes.js";
+import type { StoredDocumentKey } from "../../../core/domain/document-address/index";
+import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes";
 import {
   type ProvenanceKey,
   type ProvenanceStore,
@@ -9,7 +9,7 @@ import {
   type ProvenanceReceipt,
   parseSourceFingerprint,
   serializeSourceFingerprint,
-} from "../../../core/domain/provenance/index.js";
+} from "../../../core/domain/provenance/index";
 
 export type ProvenanceStoreFactory = (payload: Payload, scope?: RequestScope) => ProvenanceStore;
 

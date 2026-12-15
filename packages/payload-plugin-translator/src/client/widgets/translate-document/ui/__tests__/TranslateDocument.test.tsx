@@ -5,13 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   SeededRun,
   WorldRules,
-} from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import type {
-  ContentState,
-  LocaleRows,
-} from "../../../../../types/wire/DocumentTranslationState.js";
-import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
+} from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
+import type { ContentState, LocaleRows } from "../../../../../types/wire/DocumentTranslationState";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
 import {
   CONTENTS,
   EVERY_ABILITY,
@@ -22,7 +19,7 @@ import {
   show,
   tracked,
   world,
-} from "./panel.fixture.js";
+} from "./panel.fixture";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
 

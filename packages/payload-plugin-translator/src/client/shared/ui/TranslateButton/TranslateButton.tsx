@@ -3,9 +3,9 @@
 import classNames from "classnames";
 import { forwardRef } from "react";
 
-import { LanguageTranslateIcon } from "../../lib/assets/icons/LanguageTranslateIcon.js";
-import { ReasonedButton } from "../ReasonedButton/index.js";
-import type { TranslateButtonProps } from "./TranslateButton.types.js";
+import { LanguageTranslateIcon } from "../../lib/assets/icons/LanguageTranslateIcon";
+import { ReasonedButton } from "../ReasonedButton/index";
+import type { TranslateButtonProps } from "./TranslateButton.types";
 
 import styles from "./styles.module.scss";
 

@@ -5,12 +5,12 @@ export type {
   RunnerCapabilities,
   TaskRunner,
   TaskRunnerContext,
-} from "../server/modules/task-runner/index.js";
+} from "../server/modules/task-runner/index";
 export type {
   EnqueueAssignment,
   RunRef,
   RunResult,
   TaskEvent,
-} from "../server/modules/task-runner/types.js";
-export type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
-export type { RequestScope } from "../server/shared/payload/RequestScope.shapes.js";
+} from "../server/modules/task-runner/types";
+export type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised";
+export type { RequestScope } from "../server/shared/payload/RequestScope.shapes";

@@ -1,12 +1,12 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface.js";
-import type { SelectionEntry, UserId } from "../model/SelectionEntry.types.js";
-import { SelectionWriteRefusedError } from "../model/SelectionWriteRefusedError.js";
-import { withEntries, withoutIds } from "../model/selectionEntries.js";
-import type { KeyValueStore } from "./KeyValueStore.types.js";
-import { selectionKeyOf, sweepOtherUsers } from "./selectionKeys.js";
-import { memoryStore, usableStore } from "./selectionStores.js";
-import { parseStoredEntries } from "./storedEntries.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface";
+import type { SelectionEntry, UserId } from "../model/SelectionEntry.types";
+import { SelectionWriteRefusedError } from "../model/SelectionWriteRefusedError";
+import { withEntries, withoutIds } from "../model/selectionEntries";
+import type { KeyValueStore } from "./KeyValueStore.types";
+import { selectionKeyOf, sweepOtherUsers } from "./selectionKeys";
+import { memoryStore, usableStore } from "./selectionStores";
+import { parseStoredEntries } from "./storedEntries";
 
 type Backing = { store: KeyValueStore; survivesReload: boolean };
 

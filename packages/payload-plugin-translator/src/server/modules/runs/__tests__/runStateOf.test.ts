@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { markFailureReason } from "../../../../core/errors/failureReason.js";
-import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index.js";
-import { reportedRuns } from "../runStatus.js";
-import { runStateOf } from "../runStateOf.js";
+import { markFailureReason } from "../../../../core/errors/failureReason";
+import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index";
+import { reportedRuns } from "../runStatus";
+import { runStateOf } from "../runStateOf";
 
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runRow } from "./fixtures/runRecordStore";
 
 const QUEUED_AT = "2026-10-27T10:00:00.000Z";
 const STARTED_AT = "2026-10-27T10:01:00.000Z";

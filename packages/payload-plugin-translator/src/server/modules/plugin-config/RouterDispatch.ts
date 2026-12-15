@@ -1,10 +1,10 @@
 import type { Config, Endpoint } from "payload";
 
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import { RouteCutOff } from "./RouteCutOff.js";
-import { dispatchClashMessage, routerDispatchClashes } from "./routerDispatchClash.js";
-import type { DispatchClash, OwnedRoute } from "./routerDispatchClash.types.js";
+import { RouteCutOff } from "./RouteCutOff";
+import { dispatchClashMessage, routerDispatchClashes } from "./routerDispatchClash";
+import type { DispatchClash, OwnedRoute } from "./routerDispatchClash.types";
 
 const NOT_COMPARED =
   "payload-plugin-translator: host endpoints were not compared with the plugin's routes: Payload's path matcher could not be loaded.";

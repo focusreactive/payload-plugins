@@ -1,20 +1,20 @@
 import type { Field } from "payload";
 
-import { ROW_LINK_FIELD } from "../../../core/domain/row-pairing/index.js";
+import { ROW_LINK_FIELD } from "../../../core/domain/row-pairing/index";
 import {
   type BlockLike,
   type FieldLike,
   referencedBlocks,
   walkSchema,
-} from "../../../core/kernel/field-traversal/index.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "../plugin-config/index.js";
+} from "../../../core/kernel/field-traversal/index";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "../plugin-config/index";
 import type {
   ManagedDocument,
   ManagedDocuments,
-} from "../../shared/payload/ManagedDocuments.types.js";
-import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
-import { RowLinkClashError } from "./errors/RowLinkClashError.js";
+} from "../../shared/payload/ManagedDocuments.types";
+import { managedDocumentsOf } from "../../shared/payload/managedDocuments";
+import { RowLinkClashError } from "./errors/RowLinkClashError";
 
 type Named = { name?: string; custom?: Record<string, unknown> };
 

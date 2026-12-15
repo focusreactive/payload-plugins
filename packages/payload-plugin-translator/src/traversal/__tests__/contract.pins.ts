@@ -3,8 +3,8 @@
  * if any `@ts-expect-error` below stops being an error, which is what pins these guarantees.
  */
 
-import { applyTranslations, collectTranslationTargets } from "../collect.js";
-import type { Language } from "../contract.js";
+import { applyTranslations, collectTranslationTargets } from "../collect";
+import type { Language } from "../contract";
 
 const named = <Id extends string>(id: Id): Language<string, null> & { id: Id } => ({
   id,

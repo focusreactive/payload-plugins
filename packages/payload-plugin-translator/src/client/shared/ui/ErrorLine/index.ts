@@ -1,1 +1,1 @@
-export { ErrorLine } from "./ErrorLine.js";
+export { ErrorLine } from "./ErrorLine";

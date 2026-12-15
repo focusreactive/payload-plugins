@@ -1,19 +1,19 @@
 "use client";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
-import type { CollectionWords } from "../model/CollectionWords.types.js";
-import { CollectionRunBar } from "./CollectionRunBar.js";
-import { IntoSection } from "./IntoSection.js";
-import { PanelHeader } from "./PanelHeader.js";
-import { SelectedDocuments } from "./SelectedDocuments.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { LocaleChoice } from "../../../entities/translation/index";
+import type { CollectionWords } from "../model/CollectionWords.types";
+import { CollectionRunBar } from "./CollectionRunBar";
+import { IntoSection } from "./IntoSection";
+import { PanelHeader } from "./PanelHeader";
+import { SelectedDocuments } from "./SelectedDocuments";
 import styles from "./styles.module.scss";
-import { UnmatchedAnswersSection } from "./UnmatchedAnswersSection.js";
-import { useAddAll } from "./useAddAll.js";
-import { useCollectionBatch } from "./useCollectionBatch.js";
-import type { FreezeView } from "./useFreezeView.js";
-import { useCollectionRunBar } from "./useCollectionRunBar.js";
-import { usePanelSelection } from "./usePanelSelection.js";
+import { UnmatchedAnswersSection } from "./UnmatchedAnswersSection";
+import { useAddAll } from "./useAddAll";
+import { useCollectionBatch } from "./useCollectionBatch";
+import type { FreezeView } from "./useFreezeView";
+import { useCollectionRunBar } from "./useCollectionRunBar";
+import { usePanelSelection } from "./usePanelSelection";
 
 type CollectionPanelProps = {
   headingId: string;

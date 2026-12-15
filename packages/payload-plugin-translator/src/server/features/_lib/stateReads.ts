@@ -1,23 +1,20 @@
 import type { Payload } from "payload";
 
-import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
-import {
-  receiptsByDocument,
-  type ReceiptsByDocument,
-} from "../../../core/domain/provenance/index.js";
-import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
-import type { ProvenanceAccess } from "../../modules/plugin-config/index.js";
+import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText";
+import { receiptsByDocument, type ReceiptsByDocument } from "../../../core/domain/provenance/index";
+import type { DocumentId, LocaleCode } from "../../../types/wire/primitives";
+import type { ProvenanceAccess } from "../../modules/plugin-config/index";
 import {
   reportedRuns,
   type ReportedRun,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
+} from "../../modules/runs/index";
 import {
   localesHoldingContent,
   storedAs,
   type DocumentsAsked,
   type DocumentsHoldingContent,
-} from "../../shared/payload/localesHoldingContent.js";
+} from "../../shared/payload/localesHoldingContent";
 
 type StateReadQuestion = {
   payload: Payload;

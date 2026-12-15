@@ -10,11 +10,11 @@ import {
   type FieldWalker,
   resolveBlockFields,
   walkFields,
-} from "../../kernel/field-traversal/index.js";
-import type { FieldLike } from "../../kernel/field-traversal/types.js";
-import { isObject } from "../../kernel/utils/isObject.js";
-import { type IdPath, type PathSegment, elementSegment, makeIdPath } from "./idPath.js";
-import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf.js";
+} from "../../kernel/field-traversal/index";
+import type { FieldLike } from "../../kernel/field-traversal/types";
+import { isObject } from "../../kernel/utils/isObject";
+import { type IdPath, type PathSegment, elementSegment, makeIdPath } from "./idPath";
+import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf";
 
 interface ProjectionEntry {
   idPath: IdPath;

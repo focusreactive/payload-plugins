@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorBug } from "../../../errors/index.js";
-import type { DocumentAddress } from "../DocumentAddress.types.js";
-import { addressOfStoredKey, storedKeyOf } from "../documentKey.js";
+import { TranslatorBug } from "../../../errors/index";
+import type { DocumentAddress } from "../DocumentAddress.types";
+import { addressOfStoredKey, storedKeyOf } from "../documentKey";
 
 const collection = (slug: string, id: string): DocumentAddress => ({
   kind: "collection",

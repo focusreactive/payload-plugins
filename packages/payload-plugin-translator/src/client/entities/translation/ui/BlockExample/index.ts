@@ -1,1 +1,1 @@
-export { BlockExample } from "./BlockExample.js";
+export { BlockExample } from "./BlockExample";

@@ -1,4 +1,4 @@
 "use client";
 
-export { StackedEditing } from "./components/StackedEditing.js";
-export { CardLabel } from "./components/CardLabel.js";
+export { StackedEditing } from "./components/StackedEditing";
+export { CardLabel } from "./components/CardLabel";

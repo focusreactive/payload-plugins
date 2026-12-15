@@ -1,14 +1,14 @@
 import type { createLocalReq, PayloadRequest } from "payload";
 
-import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import type { Requester } from "../../shared/payload/RequestScope.shapes.js";
-import type { CollectionVersions } from "../../shared/payload/worldOfCollection.js";
-import type { RunRecordStoreFactory } from "../runs/index.js";
-import type { TaskRunnerFactory } from "../task-runner/index.js";
-import type { TaskInput } from "../task-runner/types.js";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import type { Requester } from "../../shared/payload/RequestScope.shapes";
+import type { CollectionVersions } from "../../shared/payload/worldOfCollection";
+import type { RunRecordStoreFactory } from "../runs/index";
+import type { TaskRunnerFactory } from "../task-runner/index";
+import type { TaskInput } from "../task-runner/types";
 
-import type { AutoTranslatePolicyResolver } from "./AutoTranslate.policy.js";
+import type { AutoTranslatePolicyResolver } from "./AutoTranslate.policy";
 
 /**
  * An absent gate refuses: no `translate` queues nothing, no `publish` leaves translations as drafts.

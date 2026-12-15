@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type ConfiguredField, collectionPresentation } from "../collectionPresentation.js";
+import { type ConfiguredField, collectionPresentation } from "../collectionPresentation";
 
 const localized = { localized: true } as const;
 

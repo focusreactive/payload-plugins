@@ -126,7 +126,7 @@ describe("the drawer stays the plugin's own", () => {
 
   it("builds the dialog only on React and the parts it is made of", () => {
     const allowed =
-      /^(react|react-dom|\.\/[\w.]+|\.\.\/(SideDrawer|ReasonedButton|Button)\/index\.js)$/u;
+      /^(react|react-dom|\.\/[\w.]+|\.\.\/(SideDrawer|ReasonedButton|Button)\/index)$/u;
     const imports = code
       .filter(({ path }) => path.startsWith("shared/ui/ConfirmDialog/"))
       .flatMap(({ source }) => [...source.matchAll(/from\s+["']([^"']+)["']/gu)].map((m) => m[1]));
@@ -147,7 +147,7 @@ describe("the drawer stays the plugin's own", () => {
   });
 
   it("has no inline confirmation beside the dialog", () => {
-    expect(pathsMatching(/ui\/Confirm\/index\.js/u)).toEqual([]);
+    expect(pathsMatching(/ui\/Confirm\/index["']/u)).toEqual([]);
     expect(files.filter(({ path }) => path.startsWith("shared/ui/Confirm/"))).toEqual([]);
   });
 });

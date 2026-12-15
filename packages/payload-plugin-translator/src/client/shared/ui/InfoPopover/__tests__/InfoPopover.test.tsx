@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { InfoCircleIcon } from "../../../lib/assets/icons/InfoCircleIcon.js";
-import InfoPopover from "../InfoPopover.js";
+import { InfoCircleIcon } from "../../../lib/assets/icons/InfoCircleIcon";
+import InfoPopover from "../InfoPopover";
 
 vi.stubGlobal(
   "ResizeObserver",

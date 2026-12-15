@@ -1,8 +1,8 @@
 "use client";
 
-import Button from "../../../shared/ui/Button/index.js";
-import type { CancelViewWords } from "./CancelViewWords.types.js";
-import { ViewCountError } from "./ViewCountError.js";
+import Button from "../../../shared/ui/Button/index";
+import type { CancelViewWords } from "./CancelViewWords.types";
+import { ViewCountError } from "./ViewCountError";
 
 import styles from "./styles.module.scss";
 

@@ -5,8 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import { userKey } from "../../../types/wire/userKey.js";
-import { translationKeys } from "../../entities/translation/index.js";
+import { userKey } from "../../../types/wire/userKey";
+import { translationKeys } from "../../entities/translation/index";
 
 const SIGNED_IN_WITHOUT_ID = "signed-in-without-id";
 

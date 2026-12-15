@@ -3,14 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldTranslationResult } from "../../../../../types/wire/field-translation.js";
-import type { Abilities, GlobalFacts } from "../../../../../types/wire/TranslateKitConfig.js";
-import type { UserRights } from "../../../../../types/wire/UserRights.types.js";
-import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
-import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
-import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
-import type { DocumentInfoSlice } from "../../model/DocumentInfo.shapes.js";
+import type { FieldTranslationResult } from "../../../../../types/wire/field-translation";
+import type { Abilities, GlobalFacts } from "../../../../../types/wire/TranslateKitConfig";
+import type { UserRights } from "../../../../../types/wire/UserRights.types";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
+import { TranslationRepositoryProvider } from "../../../../entities/translation/index";
+import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
+import { TranslateKitConfigProvider } from "../../../../shared/config/index";
+import type { DocumentInfoSlice } from "../../model/DocumentInfo.shapes";
 
 const host = vi.hoisted(() => ({
   id: "1" as string | undefined,
@@ -46,7 +46,7 @@ vi.mock("@payloadcms/ui", () => ({
   toast: { success: host.toast, error: host.toast, info: host.toast, warning: host.toast },
 }));
 
-const TranslateFieldControl = (await import("../TranslateFieldControl.js")).default;
+const TranslateFieldControl = (await import("../TranslateFieldControl")).default;
 
 // The help popover measures its arrow, and jsdom has no ResizeObserver.
 vi.stubGlobal(

@@ -1,4 +1,4 @@
-import type { ActivityDef, StageDef, WorkflowDefinition } from "./types.js";
+import type { ActivityDef, StageDef, WorkflowDefinition } from "./types";
 
 export const WORKFLOW_NAME = /^[a-z0-9][a-z0-9-]*$/u;
 

@@ -2,21 +2,21 @@
 
 import { useId, useRef } from "react";
 
-import { useCollapsedRows } from "../hooks/useCollapsedRows.js";
-import { useConfinedToEditor } from "../hooks/useConfinedToEditor.js";
-import { useCrumbLevels } from "../hooks/useCrumbLevels.js";
-import { useLabelClicksInPanels } from "../hooks/useLabelClicksInPanels.js";
-import { useOpenFieldFromPreview } from "../hooks/useOpenFieldFromPreview.js";
-import { useOwnFormMarker } from "../hooks/useOwnFormMarker.js";
-import { usePanelStack } from "../hooks/usePanelStack.js";
-import { useRowChainResolver } from "../hooks/useRowChainResolver.js";
-import { useRowHeaderClicks } from "../hooks/useRowHeaderClicks.js";
-import { useTranslate } from "../hooks/useTranslate.js";
-import { STYLE_HREF } from "../lib/constants.js";
-import type { DefaultMode } from "../lib/headerClick.js";
-import { STACKED_EDITING_CSS } from "../styles/index.js";
-import { Panel } from "./Panel.js";
-import { PanelStackContext, type PanelStackContextValue } from "./PanelStackContext.js";
+import { useCollapsedRows } from "../hooks/useCollapsedRows";
+import { useConfinedToEditor } from "../hooks/useConfinedToEditor";
+import { useCrumbLevels } from "../hooks/useCrumbLevels";
+import { useLabelClicksInPanels } from "../hooks/useLabelClicksInPanels";
+import { useOpenFieldFromPreview } from "../hooks/useOpenFieldFromPreview";
+import { useOwnFormMarker } from "../hooks/useOwnFormMarker";
+import { usePanelStack } from "../hooks/usePanelStack";
+import { useRowChainResolver } from "../hooks/useRowChainResolver";
+import { useRowHeaderClicks } from "../hooks/useRowHeaderClicks";
+import { useTranslate } from "../hooks/useTranslate";
+import { STYLE_HREF } from "../lib/constants";
+import type { DefaultMode } from "../lib/headerClick";
+import { STACKED_EDITING_CSS } from "../styles/index";
+import { Panel } from "./Panel";
+import { PanelStackContext, type PanelStackContextValue } from "./PanelStackContext";
 
 export const StackedEditing = ({ defaultMode = "panel" }: { defaultMode?: DefaultMode }) => {
   const ownerId = useId().replaceAll(/[^a-zA-Z0-9]/gu, "");

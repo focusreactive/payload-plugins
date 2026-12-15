@@ -1,4 +1,4 @@
-import type { EditorLanguage, LabelledField } from "./FieldLabel.shapes.js";
+import type { EditorLanguage, LabelledField } from "./FieldLabel.shapes";
 
 export function fieldLabelOf({ name, label }: LabelledField, i18n: EditorLanguage): string {
   if (typeof label === "string") return label || name;

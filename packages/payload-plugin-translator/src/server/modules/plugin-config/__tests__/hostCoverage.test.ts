@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Route } from "../Route.types.js";
-import { hostCoverage, withoutRoutesTheHostOverrides } from "../hostCoverage.js";
+import type { Route } from "../Route.types";
+import { hostCoverage, withoutRoutesTheHostOverrides } from "../hostCoverage";
 
 const BASE = "/translator";
 const pluginRoute: Route = { method: "get", path: "/translator/list-state/:collection_slug" };

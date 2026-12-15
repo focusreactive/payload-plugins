@@ -1,7 +1,7 @@
 import type { Payload } from "payload";
 
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import { swallowOrThrow } from "../../shared/payload/swallowOrThrow";
 
 export const now = (): string => {
   return new Date().toISOString();

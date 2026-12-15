@@ -4,12 +4,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BulkSelectionProvider } from "../api/BulkSelectionContext.js";
-import { SessionStorageBulkSelectionRepository } from "../api/SessionStorageBulkSelectionRepository.js";
-import { SelectionWriteRefusedError } from "../model/SelectionWriteRefusedError.js";
-import { useBulkSelectionWrites } from "../mutations/useBulkSelectionWrites.js";
-import { useBulkSelection } from "../queries/useBulkSelection.js";
-import { useSelectedIds } from "../queries/useSelectedIds.js";
+import { BulkSelectionProvider } from "../api/BulkSelectionContext";
+import { SessionStorageBulkSelectionRepository } from "../api/SessionStorageBulkSelectionRepository";
+import { SelectionWriteRefusedError } from "../model/SelectionWriteRefusedError";
+import { useBulkSelectionWrites } from "../mutations/useBulkSelectionWrites";
+import { useBulkSelection } from "../queries/useBulkSelection";
+import { useSelectedIds } from "../queries/useSelectedIds";
 
 const entry = (id: string) => ({ id, title: `Title ${id}` });
 

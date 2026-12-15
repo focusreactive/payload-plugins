@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
-import { PermissionCheckFailed } from "../../access/PermissionCheckFailed.js";
-import { swallowOrThrow } from "../swallowOrThrow.js";
+import { TransportError } from "../../../../translation-providers/shared/errors/index";
+import { PermissionCheckFailed } from "../../access/PermissionCheckFailed";
+import { swallowOrThrow } from "../swallowOrThrow";
 
 const IN_A_TRANSACTION = { transactionID: "tx-1" };
 const NO_TRANSACTION = {};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { whatALocalesThrowMeans } from "../model/whatALocalesThrowMeans.js";
+import { whatALocalesThrowMeans } from "../model/whatALocalesThrowMeans";
 
 const reachedTheWorkflow = new Error("the queue refused its own write");
 

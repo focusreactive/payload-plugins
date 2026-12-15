@@ -1,10 +1,10 @@
 import { GuardError } from "@focus-reactive/payload-plugin-guard";
 
-import { BUILD_TITLE } from "../lib/constants.js";
-import { isRunning } from "../lib/status.js";
-import type { NetlifyDeployOptions } from "../types.js";
-import { acquireLock, recordBuild, releaseLock } from "./records.js";
-import { type Context, notify, openSite, type TargetInput, type ToolArgs } from "./target.js";
+import { BUILD_TITLE } from "../lib/constants";
+import { isRunning } from "../lib/status";
+import type { NetlifyDeployOptions } from "../types";
+import { acquireLock, recordBuild, releaseLock } from "./records";
+import { type Context, notify, openSite, type TargetInput, type ToolArgs } from "./target";
 
 // Netlify does not build a site whose builds are stopped, so they are allowed only while this build is queued.
 const queueBuild = async ({ api, site }: Context) => {

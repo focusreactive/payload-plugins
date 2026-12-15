@@ -1,12 +1,12 @@
-import { isFieldExcludedFromTranslation } from "../../../core/domain/field-config/index.js";
+import { isFieldExcludedFromTranslation } from "../../../core/domain/field-config/index";
 import {
   isLocalizedFieldLike,
   isTranslatableFieldType,
-} from "../../../core/domain/content-projection/translatableLeaf.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
+} from "../../../core/domain/content-projection/translatableLeaf";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
 
-import type { CollectionPresentation } from "./collectionPresentation.js";
-import { schemaLeaves } from "../_lib/schemaLeaves.js";
+import type { CollectionPresentation } from "./collectionPresentation";
+import { schemaLeaves } from "../_lib/schemaLeaves";
 
 const optedOut = (field: FieldLike): boolean =>
   isTranslatableFieldType(field) &&

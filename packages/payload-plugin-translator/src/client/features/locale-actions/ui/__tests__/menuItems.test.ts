@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { LocaleRow } from "../../../../entities/translation/index.js";
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
-import { menuItemsOf } from "../menuItems.js";
+import type { LocaleRow } from "../../../../entities/translation/index";
+import type { Abilities } from "../../../../../types/wire/TranslateKitConfig";
+import { menuItemsOf } from "../menuItems";
 
 const AT = "2026-12-01T10:00:00.000Z";
 const RUN = { locales: ["de", "fr"] };

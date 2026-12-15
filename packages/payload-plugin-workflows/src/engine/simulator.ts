@@ -1,4 +1,4 @@
-import { defineWorkflow } from "../define.js";
+import { defineWorkflow } from "../define";
 import type {
   Caller,
   Cause,
@@ -10,9 +10,9 @@ import type {
   QueuedEffect,
   Result,
   WorkflowDefinition,
-} from "../types.js";
-import { SYSTEM, abort, fire, patchFields, settle, start } from "./engine.js";
-import { view } from "./view.js";
+} from "../types";
+import { SYSTEM, abort, fire, patchFields, settle, start } from "./engine";
+import { view } from "./view";
 
 export interface SimulatedCaller {
   /** User id; defaults to `"user"`. */

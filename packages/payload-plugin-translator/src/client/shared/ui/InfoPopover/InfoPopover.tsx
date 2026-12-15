@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 
-import { InfoCircleIcon } from "../../lib/assets/icons/InfoCircleIcon.js";
+import { InfoCircleIcon } from "../../lib/assets/icons/InfoCircleIcon";
 import hit from "../HitArea/styles.module.scss";
 
 import styles from "./styles.module.scss";

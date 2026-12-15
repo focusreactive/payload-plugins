@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CollectionConfig } from "payload";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import { boot, endpointsOf, posts } from "./bootWith.js";
+import { boot, endpointsOf, posts } from "./bootWith";
 
 const collection = (slug: string): CollectionConfig => ({ slug, fields: [] });
 

@@ -1,19 +1,19 @@
 import type { PayloadRequest } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/index.js";
-import { mayInitiate } from "../../shared/access/permission.js";
-import { NOT_FOUND } from "../../shared/http/readRefusals.js";
-import { GlobalAddressSchema } from "../../shared/validation/index.js";
-import { readLocales } from "../_lib/readLocales.js";
-import { refusalOfUnavailable } from "../_lib/refusalOfUnavailable.js";
-import { routeAddress } from "../_lib/routeAddress.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/index";
+import { mayInitiate } from "../../shared/access/permission";
+import { NOT_FOUND } from "../../shared/http/readRefusals";
+import { GlobalAddressSchema } from "../../shared/validation/index";
+import { readLocales } from "../_lib/readLocales";
+import { refusalOfUnavailable } from "../_lib/refusalOfUnavailable";
+import { routeAddress } from "../_lib/routeAddress";
 
 import {
   DismissGlobalStalenessInputSchema,
   DismissStalenessInputSchema,
   type StalenessConfig,
-} from "./model.js";
+} from "./model";
 
 export class DismissStalenessHandler {
   private readonly config: StalenessConfig;

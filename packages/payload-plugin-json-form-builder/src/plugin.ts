@@ -3,14 +3,14 @@ import {
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
 import type { Config, Field, GlobalConfig, JSONField, Plugin, RichTextField } from "payload";
-import { anchorField } from "./field/anchorField.js";
-import { jsonLibraryField, type JsonLibraryOptions } from "./library/jsonLibraryField.js";
-import { MARKER, type Mark } from "./field/index.js";
-import type { Holds } from "./field/htmlToLexical.js";
-import { jsonFormServer } from "./field/server.js";
-import { CONFIG_KEY, type JsonFormClientConfig } from "./config.js";
-import type { TypedNode } from "./field/typedJson.js";
-import { registerJsonFormTools } from "./mcp/tools.js";
+import { anchorField } from "./field/anchorField";
+import { jsonLibraryField, type JsonLibraryOptions } from "./library/jsonLibraryField";
+import { MARKER, type Mark } from "./field/index";
+import type { Holds } from "./field/htmlToLexical";
+import { jsonFormServer } from "./field/server";
+import { CONFIG_KEY, type JsonFormClientConfig } from "./config";
+import type { TypedNode } from "./field/typedJson";
+import { registerJsonFormTools } from "./mcp/tools";
 
 const FIELD = "@focus-reactive/payload-plugin-json-form-builder/rsc#JsonFormField";
 const ANCHOR_NAME = "jsonFormAnchor";

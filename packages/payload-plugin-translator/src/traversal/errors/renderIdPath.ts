@@ -1,4 +1,4 @@
-import type { IdPath, PathSegment } from "../contract.js";
+import type { IdPath, PathSegment } from "../contract";
 
 const dumpToken = (token: PathSegment): string => {
   if (typeof token === "string") return token;

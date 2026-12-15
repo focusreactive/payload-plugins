@@ -1,21 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, Payload } from "payload";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { Criteria } from "../../../modules/translation-run/index.js";
-import type { TranslationFilter } from "../../../../core/domain/selection/index.js";
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentInput } from "../TranslateDocument.types.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { Criteria } from "../../../modules/translation-run/index";
+import type { TranslationFilter } from "../../../../core/domain/selection/index";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentInput } from "../TranslateDocument.types";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
 const leaves = (...addresses: string[]): TranslationFilter => ({ kind: "leaves", addresses });
 const rule = (name: string): TranslationFilter => ({ kind: "rule", name });
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const { nothingSent } =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(nothingSent) };
 });
 
@@ -44,7 +44,7 @@ describe("what a run translates", () => {
   });
 
   const sentToTheProvider = async () => {
-    const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+    const { translateContent } = await import("../../../../core/translation-pipeline/index");
     const call = (translateContent as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
     return (call?.[0] as { selection?: readonly string[] })?.selection;
   };

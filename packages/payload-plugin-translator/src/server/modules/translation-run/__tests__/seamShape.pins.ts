@@ -15,8 +15,8 @@ import type {
   // The positive control. Without it a path that stops resolving would satisfy both directives above
   // with "cannot find module", and the two types could be published again unnoticed.
   TranslatorAccess,
-} from "../../../../index.js";
-import type { ChainMember } from "../index.js";
+} from "../../../../index";
+import type { ChainMember } from "../index";
 
 const _contributesOnlyItsOwn: ChainMember = {
   name: "contributes",

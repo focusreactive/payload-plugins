@@ -1,8 +1,8 @@
 import type { Config, Field } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { withInitCollapsedBlock, withInitCollapsedFields } from "../src/lib/withInitCollapsed.js";
-import { stackedEditing } from "../src/plugin.js";
+import { withInitCollapsedBlock, withInitCollapsedFields } from "../src/lib/withInitCollapsed";
+import { stackedEditing } from "../src/plugin";
 
 const layout = (): Field[] => [
   { name: "title", type: "text" },

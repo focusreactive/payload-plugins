@@ -2,8 +2,8 @@
 
 import { createContext, useContext, type PropsWithChildren } from "react";
 
-import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface.js";
-import type { UserId } from "../model/SelectionEntry.types.js";
+import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface";
+import type { UserId } from "../model/SelectionEntry.types";
 
 export class BulkSelectionMissingError extends Error {
   constructor() {

@@ -1,4 +1,4 @@
-import type { OurHandlerDid } from "./WhatOurHandlerDid.js";
+import type { OurHandlerDid } from "./WhatOurHandlerDid";
 
 type WhyTheLocaleThrew =
   | { kind: "the-queue-failed-before-us" }

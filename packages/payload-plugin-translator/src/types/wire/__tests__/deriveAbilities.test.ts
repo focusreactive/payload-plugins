@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { deriveAbilities } from "../deriveAbilities.js";
+import { deriveAbilities } from "../deriveAbilities";
 
 describe("deriveAbilities", () => {
   it("turns each action route under the base path into its ability", () => {

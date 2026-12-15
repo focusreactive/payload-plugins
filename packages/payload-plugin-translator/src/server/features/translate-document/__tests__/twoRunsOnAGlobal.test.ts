@@ -1,15 +1,15 @@
 import type { Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TranslateDocumentInput } from "../TranslateDocument.types.js";
-import { translateDocument } from "../translateDocument.js";
+} from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { TranslateDocumentInput } from "../TranslateDocument.types";
+import { translateDocument } from "../translateDocument";
 
 type Row = { id: string; label: string; translatorKitSource?: string };
 type Store = { en: { nav: Row[] }; de: { nav: Row[] } };

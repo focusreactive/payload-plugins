@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
-import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies.js";
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import { useQueueListTranslation } from "../../../entities/translation/index.js";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
-import { queuedDocuments } from "../model/queuedDocuments.js";
+import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import { useQueueListTranslation } from "../../../entities/translation/index";
+import { useActionError } from "../../../shared/lib/utils/react/useActionError";
+import { queuedDocuments } from "../model/queuedDocuments";
 
 type EnqueueBody = Omit<EnqueueListRequest, "publish_on_translation">;
 

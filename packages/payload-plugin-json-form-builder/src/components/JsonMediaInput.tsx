@@ -11,7 +11,7 @@ import {
   UploadInput,
   useConfig,
 } from "@payloadcms/ui";
-import { useJsonFormConfig } from "../useJsonFormConfig.js";
+import { useJsonFormConfig } from "../useJsonFormConfig";
 
 // A url can hold a stray `%`, which `decodeURIComponent` throws on — in render that is the whole
 // edit view gone.

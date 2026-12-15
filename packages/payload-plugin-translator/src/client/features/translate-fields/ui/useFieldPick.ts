@@ -1,5 +1,5 @@
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
 import {
   type ListAnswer,
   listAnswersFor,
@@ -8,8 +8,8 @@ import {
   selectedInTreeOrder,
   toggleNode,
   withWholeParts,
-} from "../../../entities/translation/index.js";
-import type { PickingFields } from "./TranslateFields.types.js";
+} from "../../../entities/translation/index";
+import type { PickingFields } from "./TranslateFields.types";
 
 export function useFieldPick({
   tree,

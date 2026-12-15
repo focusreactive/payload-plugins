@@ -1,5 +1,5 @@
-import { asBcp47 } from "../../kernel/utils/asBcp47.js";
-import type { TranslatableValue } from "../../domain/translation-providers/index.js";
+import { asBcp47 } from "../../kernel/utils/asBcp47";
+import type { TranslatableValue } from "../../domain/translation-providers/index";
 
 const partsBy = (
   granularity: "sentence" | "word",

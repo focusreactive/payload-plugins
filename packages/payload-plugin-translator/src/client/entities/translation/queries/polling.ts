@@ -1,5 +1,5 @@
-import type { RunState } from "../../../../types/wire/RunState.js";
-import { hasLiveRun } from "../model/documentPanelStatus.js";
+import type { RunState } from "../../../../types/wire/RunState";
+import { hasLiveRun } from "../model/documentPanelStatus";
 
 export const POLL_INTERVAL_MS = 20_000;
 

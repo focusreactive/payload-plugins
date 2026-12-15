@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-import type { MakePathMatcher } from "./hostCoverage.types.js";
+import type { MakePathMatcher } from "./hostCoverage.types";
 
 const PAYLOAD_ENTRY: string = "payload";
 

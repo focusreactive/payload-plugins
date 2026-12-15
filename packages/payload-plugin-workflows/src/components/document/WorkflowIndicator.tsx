@@ -11,12 +11,12 @@ import {
   useModal,
 } from "@payloadcms/ui";
 
-import { holdLead, userIdsIn, waitingOnText, type People, type T } from "../shared/format.js";
-import { indicatorOf, type Indicator, type RunTone } from "../shared/indicator.js";
-import { useCanView, usePeople } from "../shared/useWorkflowsApi.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
-import { useWorkflowState } from "./useWorkflowState.js";
-import { WorkflowDrawerBody } from "./WorkflowDrawer.js";
+import { holdLead, userIdsIn, waitingOnText, type People, type T } from "../shared/format";
+import { indicatorOf, type Indicator, type RunTone } from "../shared/indicator";
+import { useCanView, usePeople } from "../shared/useWorkflowsApi";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
+import { useWorkflowState } from "./useWorkflowState";
+import { WorkflowDrawerBody } from "./WorkflowDrawer";
 
 /** What the button shows, and its full accessible name. */
 const describe = (

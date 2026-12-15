@@ -1,6 +1,6 @@
 import { ofetch, type $Fetch, type FetchContext } from "ofetch";
 
-import { ApiRequestError, type ApiRequestErrorReason } from "./errors/ApiRequestError.js";
+import { ApiRequestError, type ApiRequestErrorReason } from "./errors/ApiRequestError";
 
 /** The one way the admin talks to the plugin's routes; every failure rejects with `ApiRequestError`. */
 export type ApiRequest = $Fetch;

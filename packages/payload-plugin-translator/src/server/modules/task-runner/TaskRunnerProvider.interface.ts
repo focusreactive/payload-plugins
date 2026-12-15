@@ -1,8 +1,8 @@
 import type { Config, Payload } from "payload";
-import type { TaskRunner } from "./TaskRunner.interface.js";
-import type { RunnerCapabilities } from "./RunnerCapabilities.js";
-import type { RunHandle, RunRef, TaskEvent } from "./types.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { TaskRunner } from "./TaskRunner.interface";
+import type { RunnerCapabilities } from "./RunnerCapabilities";
+import type { RunHandle, RunRef, TaskEvent } from "./types";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
 
 /**
  * Input for task handler callback

@@ -1,10 +1,10 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
 import { useQuery } from "@tanstack/react-query";
 
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import { liveIdsOf } from "../model/collectionStatus.js";
-import { POLL_INTERVAL_MS } from "./polling.js";
-import { translationKeys } from "./translationKeys.js";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import { liveIdsOf } from "../model/collectionStatus";
+import { POLL_INTERVAL_MS } from "./polling";
+import { translationKeys } from "./translationKeys";
 
 export function useCollectionLiveDocuments(collection: CollectionSlug) {
   const repository = useTranslationRepository();

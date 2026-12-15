@@ -1,4 +1,4 @@
-import type { FieldContent } from "../../../core/domain/content-projection/translatableFields.js";
+import type { FieldContent } from "../../../core/domain/content-projection/translatableFields";
 
 export function translatableTextLength(content: readonly FieldContent[]): number {
   let characters = 0;

@@ -6,45 +6,45 @@ import {
   type GlobalConfig,
 } from "payload";
 
-import { CacheProviderExport } from "./client/app/cache/CacheProvider.export.js";
-import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTarget.export.js";
-import { collectionFacts } from "./client/app/cache/collectionFacts.js";
-import { configureAutoTranslate } from "./server/modules/auto-translate/index.js";
-import { configureProvenance } from "./server/modules/provenance/index.js";
+import { CacheProviderExport } from "./client/app/cache/CacheProvider.export";
+import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTarget.export";
+import { collectionFacts } from "./client/app/cache/collectionFacts";
+import { configureAutoTranslate } from "./server/modules/auto-translate/index";
+import { configureProvenance } from "./server/modules/provenance/index";
 import {
   embedDefinitions,
   translationLanguages,
   unknownEmbedWarning,
-} from "./server/features/_lib/index.js";
-import { managedDocumentsOf, managedSetOf } from "./server/shared/payload/managedDocuments.js";
-import { schemaMapOf } from "./server/shared/payload/schemaMapOf.js";
-import { refuseASlugReservedForGlobals } from "./server/shared/payload/refuseASlugReservedForGlobals.js";
-import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter.js";
-import { configureRunRecord } from "./server/modules/runs/index.js";
-import type { TranslatorAccess } from "./types/TranslatorAccess.types.js";
-import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
-import type { TaskRunnerProvider } from "./server/modules/task-runner/index.js";
-import { wireTranslateRunner } from "./server/features/translate-document/index.js";
-import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/index.js";
+} from "./server/features/_lib/index";
+import { managedDocumentsOf, managedSetOf } from "./server/shared/payload/managedDocuments";
+import { schemaMapOf } from "./server/shared/payload/schemaMapOf";
+import { refuseASlugReservedForGlobals } from "./server/shared/payload/refuseASlugReservedForGlobals";
+import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter";
+import { configureRunRecord } from "./server/modules/runs/index";
+import type { TranslatorAccess } from "./types/TranslatorAccess.types";
+import type { TranslationProvider } from "./core/domain/translation-providers/index";
+import type { TaskRunnerProvider } from "./server/modules/task-runner/index";
+import { wireTranslateRunner } from "./server/features/translate-document/index";
+import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/index";
 import {
   type TranslationComponent,
   type TranslationModule,
-} from "./server/modules/plugin-config/index.js";
-import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
-import { setUpModules } from "./server/modules/plugin-config/setUpModule.js";
-import { MANAGE_JOBS, PUBLISH, TRANSLATE } from "./server/modules/plugin-config/rights.js";
-import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames.js";
-import { withOneName } from "./server/modules/plugin-config/withOneName.js";
-import { toChainMember } from "./server/modules/plugin-config/toChainMember.js";
-import { configureRowLinks } from "./server/modules/row-links/index.js";
-import { configureStoredOnce } from "./server/modules/stored-once/index.js";
-import { TranslatorConfigError } from "./core/errors/index.js";
+} from "./server/modules/plugin-config/index";
+import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder";
+import { setUpModules } from "./server/modules/plugin-config/setUpModule";
+import { MANAGE_JOBS, PUBLISH, TRANSLATE } from "./server/modules/plugin-config/rights";
+import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames";
+import { withOneName } from "./server/modules/plugin-config/withOneName";
+import { toChainMember } from "./server/modules/plugin-config/toChainMember";
+import { configureRowLinks } from "./server/modules/row-links/index";
+import { configureStoredOnce } from "./server/modules/stored-once/index";
+import { TranslatorConfigError } from "./core/errors/index";
 import {
   unsupportedWorldOf,
   type HostExperiments,
   type NamedCollection,
-} from "./server/shared/payload/worldOfCollection.js";
-import { resolveSettings, type TranslatorSettingsOptions } from "./settings.js";
+} from "./server/shared/payload/worldOfCollection";
+import { resolveSettings, type TranslatorSettingsOptions } from "./settings";
 
 export type TranslatorPluginConfig = TranslatorSettingsOptions & {
   /**

@@ -1,4 +1,4 @@
-import type { TranslatorGate } from "./TranslatorAccess.types.js";
+import type { TranslatorGate } from "./TranslatorAccess.types";
 
 export type GuardedTargetSource = {
   readonly target: { readonly path: string; readonly exportName?: string };

@@ -5,23 +5,23 @@ import {
   type DocumentAddress,
   type GlobalAddress,
   storedKeyOf,
-} from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/index.js";
-import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index.js";
+} from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/index";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index";
 import {
   type RunRecordStoreFactory,
   latestPerTargetLocale,
   reportedRuns,
-} from "../../modules/runs/index.js";
+} from "../../modules/runs/index";
 import {
   readLocales,
   refusalOfUnavailable,
   requireReadableDocument,
   routeAddress,
   type ReadableDocument,
-} from "../_lib/index.js";
+} from "../_lib/index";
 
-import { runToStatusItem, type GetDocumentStatusConfig } from "./model.js";
+import { runToStatusItem, type GetDocumentStatusConfig } from "./model";
 
 /** What each locale of a document is doing. */
 export class GetDocumentStatusHandler {

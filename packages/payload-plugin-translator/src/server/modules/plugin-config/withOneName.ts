@@ -1,5 +1,5 @@
-import { builtInOf } from "./builtInRegistry.js";
-import type { TranslationModule } from "./TranslationModule.interface.js";
+import { builtInOf } from "./builtInRegistry";
+import type { TranslationModule } from "./TranslationModule.interface";
 
 export function withOneName(module: TranslationModule): TranslationModule {
   if (builtInOf(module)) return module;

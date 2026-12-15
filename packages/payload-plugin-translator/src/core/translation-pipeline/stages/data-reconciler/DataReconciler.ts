@@ -1,7 +1,7 @@
-import { type FieldLike, walkFields } from "../../../kernel/field-traversal/index.js";
-import { asObject } from "../../../kernel/utils/asObject.js";
-import type { ReconcileCursor, ReconcileRun, Reconciled } from "./DataReconciler.types.js";
-import { ReconcileWalk } from "./ReconcileWalk.js";
+import { type FieldLike, walkFields } from "../../../kernel/field-traversal/index";
+import { asObject } from "../../../kernel/utils/asObject";
+import type { ReconcileCursor, ReconcileRun, Reconciled } from "./DataReconciler.types";
+import { ReconcileWalk } from "./ReconcileWalk";
 
 const EVERYTHING: ReconcileRun = {
   selection: "all",

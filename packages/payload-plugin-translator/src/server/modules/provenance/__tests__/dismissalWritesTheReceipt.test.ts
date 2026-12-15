@@ -5,14 +5,14 @@ import {
   type ProvenanceReceipt,
   type ProvenanceStore,
   UNANSWERED,
-} from "../../../../core/domain/provenance/index.js";
-import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
-import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { driftedLeaves } from "../Provenance.criterion.js";
-import { DocumentStaleness } from "../DocumentStaleness.service.js";
-import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
-import { fingerprintsOf } from "./fixtures/fingerprinter.js";
+} from "../../../../core/domain/provenance/index";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims";
+import type { RequestScope } from "../../../shared/payload/RequestScope.shapes";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { driftedLeaves } from "../Provenance.criterion";
+import { DocumentStaleness } from "../DocumentStaleness.service";
+import { ProvenanceRecorder } from "../ProvenanceRecorder.service";
+import { fingerprintsOf } from "./fixtures/fingerprinter";
 
 const COLLECTION = "posts";
 const schema: Field[] = [

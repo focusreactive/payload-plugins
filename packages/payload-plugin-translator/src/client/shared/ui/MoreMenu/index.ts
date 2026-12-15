@@ -1,2 +1,2 @@
-export { MoreMenu } from "./MoreMenu.js";
-export type { MenuItem } from "./MoreMenu.types.js";
+export { MoreMenu } from "./MoreMenu";
+export type { MenuItem } from "./MoreMenu.types";

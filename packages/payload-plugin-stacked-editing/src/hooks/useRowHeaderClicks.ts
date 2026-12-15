@@ -8,9 +8,9 @@ import {
   isOwnedBy,
   parentFieldPathOf,
   rowPathFromToggle,
-} from "../lib/domPath.js";
-import { classifyHeaderClick, type DefaultMode } from "../lib/headerClick.js";
-import { useLatest } from "./useLatest.js";
+} from "../lib/domPath";
+import { classifyHeaderClick, type DefaultMode } from "../lib/headerClick";
+import { useLatest } from "./useLatest";
 
 const isPlainPrimaryClick = (event: MouseEvent): event is MouseEvent & { target: Element } =>
   event.button === 0 && !event.defaultPrevented && event.target instanceof Element;

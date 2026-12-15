@@ -1,18 +1,18 @@
-import { isUnlinkedList } from "../../../domain/row-pairing/index.js";
-import type { IdPath } from "../../../domain/content-projection/idPath.js";
-import { isEmpty } from "../../../kernel/utils/isEmpty.js";
-import { asObject } from "../../../kernel/utils/asObject.js";
-import { isObject } from "../../../kernel/utils/isObject.js";
+import { isUnlinkedList } from "../../../domain/row-pairing/index";
+import type { IdPath } from "../../../domain/content-projection/idPath";
+import { isEmpty } from "../../../kernel/utils/isEmpty";
+import { asObject } from "../../../kernel/utils/asObject";
+import { isObject } from "../../../kernel/utils/isObject";
 import type {
   ArrayFieldLike,
   BlocksFieldLike,
   ChildCursor,
   FieldWalker,
-} from "../../../kernel/field-traversal/index.js";
-import type { ReconcileCursor, ReconcileRun, UnlinkedList } from "./DataReconciler.types.js";
-import { ListPlan } from "./ListPlan.js";
-import { listNode, objectNode, stampElement } from "./reconciledNode.js";
-import type { ReconciledNode } from "./ReconciledNode.types.js";
+} from "../../../kernel/field-traversal/index";
+import type { ReconcileCursor, ReconcileRun, UnlinkedList } from "./DataReconciler.types";
+import { ListPlan } from "./ListPlan";
+import { listNode, objectNode, stampElement } from "./reconciledNode";
+import type { ReconciledNode } from "./ReconciledNode.types";
 
 type Node = ReconciledNode;
 

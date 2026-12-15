@@ -1,1 +1,1 @@
-export { isTranslatableField } from "./field-guards.js";
+export { isTranslatableField } from "./field-guards";

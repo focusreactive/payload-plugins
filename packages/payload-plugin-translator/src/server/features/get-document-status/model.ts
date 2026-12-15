@@ -1,9 +1,9 @@
 import type { CollectionSlug } from "payload";
 
-import { addressOfStoredKey } from "../../../core/domain/document-address/index.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
-import type { TaskStatus } from "../../modules/task-runner/index.js";
-import { lastTouched, type ReportedRun } from "../../modules/runs/index.js";
+import { addressOfStoredKey } from "../../../core/domain/document-address/index";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
+import type { TaskStatus } from "../../modules/task-runner/index";
+import { lastTouched, type ReportedRun } from "../../modules/runs/index";
 
 /** What one status item is about: the document and the pair of locales. */
 type DocumentStatusItemInput = (

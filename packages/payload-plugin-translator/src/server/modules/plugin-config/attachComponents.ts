@@ -1,10 +1,10 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import type { TranslatorSettings } from "../../../settings.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import type { TranslatorSettings } from "../../../settings";
 
-import { componentContextFor, describeColumn, describeSlot } from "./componentContextFor.js";
-import type { AttachedComponent, Contribution } from "./Contribution.types.js";
-import type { RightTable } from "./RightTable.js";
-import type { TranslationComponent } from "./TranslationComponent.interface.js";
+import { componentContextFor, describeColumn, describeSlot } from "./componentContextFor";
+import type { AttachedComponent, Contribution } from "./Contribution.types";
+import type { RightTable } from "./RightTable";
+import type { TranslationComponent } from "./TranslationComponent.interface";
 
 const describeContribution = (contribution: Contribution): string => {
   if (contribution.kind === "slot") return describeSlot(contribution.slot);

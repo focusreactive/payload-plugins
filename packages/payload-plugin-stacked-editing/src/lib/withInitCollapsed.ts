@@ -1,6 +1,6 @@
 import type { Block, Field } from "payload";
 
-import { mapBlockTree, mapFieldTree, type FieldTreeTransform } from "./mapFieldTree.js";
+import { mapBlockTree, mapFieldTree, type FieldTreeTransform } from "./mapFieldTree";
 
 const initCollapsed: FieldTreeTransform = {
   array: (field) => ({

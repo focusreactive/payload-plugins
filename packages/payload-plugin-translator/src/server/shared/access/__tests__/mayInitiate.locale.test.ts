@@ -13,7 +13,7 @@ vi.mock("payload", async (importOriginal) => ({
   createLocalReq: vi.fn(),
 }));
 
-const { mayInitiate } = await import("../permission.js");
+const { mayInitiate } = await import("../permission");
 const builder = async () =>
   (await import("payload")).createLocalReq as unknown as ReturnType<typeof vi.fn>;
 

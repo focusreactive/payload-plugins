@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { labelText } from "../labelText.js";
+import { labelText } from "../labelText";
 
 const i18n = { language: "de", fallbackLanguage: "en", t: () => "from t" };
 

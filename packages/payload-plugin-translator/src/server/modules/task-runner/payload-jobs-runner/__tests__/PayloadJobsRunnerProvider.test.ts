@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import type { Config } from "payload";
-import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider.js";
-import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
+import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider";
+import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface";
 
 const minimalContext: TaskRunnerContext = {
   handler: vi.fn(),

@@ -5,13 +5,13 @@ import type {
   PathSegments,
   RegisteredLanguage,
   Slot,
-} from "./contract.js";
+} from "./contract";
 import {
   CannotEnterLanguageError,
   TooManyCrossingsError,
   TraversalCycleError,
-} from "./errors/index.js";
-import { createRegistry, type Registry } from "./registry.js";
+} from "./errors/index";
+import { createRegistry, type Registry } from "./registry";
 
 type LeafVisit = {
   language: RegisteredLanguage;

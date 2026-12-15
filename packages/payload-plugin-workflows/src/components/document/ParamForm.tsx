@@ -11,15 +11,15 @@ import {
 } from "@payloadcms/ui";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import type { ViewParam } from "../../types.js";
+import type { ViewParam } from "../../types";
 import {
   initialInputs,
   optionsOf,
   paramLabel,
   readParams,
   type ParamInput,
-} from "../shared/format.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+} from "../shared/format";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 interface Props {
   defs: ViewParam[];

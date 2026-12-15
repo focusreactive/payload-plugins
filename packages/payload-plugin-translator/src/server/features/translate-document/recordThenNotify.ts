@@ -1,23 +1,23 @@
-import { TranslatorBug } from "../../../core/errors/index.js";
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
+import { TranslatorBug } from "../../../core/errors/index";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
 import {
   LifecycleNotifier,
   type TranslationLifecycleCallbacks,
   type TranslationTask,
-} from "../../modules/lifecycle/index.js";
+} from "../../modules/lifecycle/index";
 import {
   addressOfRun,
   storedFilters,
   storedLists,
   type RunRecord,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
-import type { RunOutcome } from "../../modules/runs/RunRecord.types.js";
-import type { TaskRunnerContext } from "../../modules/task-runner/index.js";
-import { toClientErrorMessage } from "../../shared/http/index.js";
-import { askOf } from "../../shared/access/authorised.js";
+} from "../../modules/runs/index";
+import type { RunOutcome } from "../../modules/runs/RunRecord.types";
+import type { TaskRunnerContext } from "../../modules/task-runner/index";
+import { toClientErrorMessage } from "../../shared/http/index";
+import { askOf } from "../../shared/access/authorised";
 
-import { now, writeOrLog } from "./runRecordWrites.js";
+import { now, writeOrLog } from "./runRecordWrites";
 
 function messageOf(error: unknown): string | undefined {
   if (error instanceof Error) return error.message;

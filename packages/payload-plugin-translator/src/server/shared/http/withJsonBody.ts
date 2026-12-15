@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 
-import { ServerResponse } from "./ServerResponse.js";
-import type { RouteHandler } from "./withErrorHandler.js";
+import { ServerResponse } from "./ServerResponse";
+import type { RouteHandler } from "./withErrorHandler";
 
 /**
  * What any one request may carry. Large enough for a document's worth of field addresses and a long

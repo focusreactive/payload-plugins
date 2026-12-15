@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { applyTranslations, collectTranslationTargets } from "../../../traversal/index.js";
-import { addressOf } from "../../__tests__/addresses.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
+import { applyTranslations, collectTranslationTargets } from "../../../traversal/index";
+import { addressOf } from "../../__tests__/addresses";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language";
 
 const schema: FieldLike[] = [{ type: "text", name: "tags", localized: true }];
 const source = { tags: ["one", "two"] };

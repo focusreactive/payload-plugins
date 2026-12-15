@@ -1,9 +1,9 @@
 // Pure helpers behind the admin UI: names, who a run waits on, the param form, dates. No React,
 // no Payload imports, so they are unit-tested directly.
 
-import { TEXT_MAX_LENGTH } from "../../constants.js";
-import type { WorkflowsTranslations } from "../../translations.js";
-import type { InstanceView, ViewParam } from "../../types.js";
+import { TEXT_MAX_LENGTH } from "../../constants";
+import type { WorkflowsTranslations } from "../../translations";
+import type { InstanceView, ViewParam } from "../../types";
 
 type Key = keyof WorkflowsTranslations;
 type PluralBase<K> = K extends `${infer Base}_one` ? Base : never;

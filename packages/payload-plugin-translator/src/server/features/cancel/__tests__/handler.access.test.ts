@@ -1,21 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
-import type { TaskRunner } from "../../../modules/task-runner/index.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
-import type { RunRecord } from "../../../modules/runs/index.js";
+import type { TaskRunner } from "../../../modules/task-runner/index";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
+import type { RunRecord } from "../../../modules/runs/index";
 import {
   runRow,
   storeDouble,
   type RunRecordStoreDouble,
-} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { CancelHandler } = await import("../handler.js");
-const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
+const { CancelHandler } = await import("../handler");
+const { refusedTargets } = await import("../../../shared/access/refusedTargets");
 
 const ANNA = { id: "anna", collection: "users" };
 const AVAILABLE = {

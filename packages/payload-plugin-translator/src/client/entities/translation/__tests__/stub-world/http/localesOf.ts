@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 
-import { Locales } from "../../../../../../core/domain/locales/index.js";
-import type { WorldLocales } from "../model/index.js";
+import { Locales } from "../../../../../../core/domain/locales/index";
+import type { WorldLocales } from "../model/index";
 
 /** The host's own locales: the default one is the source, every other one a target. `null` without localization. */
 export function localesOf(req: PayloadRequest): WorldLocales | null {

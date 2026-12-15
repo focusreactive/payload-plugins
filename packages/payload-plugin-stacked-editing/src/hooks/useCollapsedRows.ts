@@ -3,7 +3,7 @@
 import { useForm, useFormFields } from "@payloadcms/ui";
 import { useCallback, useEffect, useRef } from "react";
 
-import { rowsSignature, rowsToCollapse, type CollapseMemory } from "../lib/collapseRows.js";
+import { rowsSignature, rowsToCollapse, type CollapseMemory } from "../lib/collapseRows";
 
 const COLLAPSE_RECHECK_FRAMES = 10;
 const EDITOR_TOGGLE_MEMORY_MS = 1500;

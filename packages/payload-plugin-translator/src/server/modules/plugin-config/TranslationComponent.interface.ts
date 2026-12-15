@@ -1,4 +1,4 @@
-import type { ComponentContext } from "./ComponentContext.interface.js";
+import type { ComponentContext } from "./ComponentContext.interface";
 
 /**
  * An admin control the plugin attaches to every managed collection.

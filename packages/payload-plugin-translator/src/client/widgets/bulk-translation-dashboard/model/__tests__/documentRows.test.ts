@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { documentRows } from "../documentRows.js";
+import { documentRows } from "../documentRows";
 
 const ENTRIES = [
   { id: "1", title: "One" },

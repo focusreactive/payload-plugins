@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 
-import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import type { DocumentAddress } from "../model/DocumentAddress.types.js";
-import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
+import type { FieldTranslationResult } from "../../../../types/wire/field-translation";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import { useTranslationRepository } from "../api/TranslationRepositoryContext";
+import type { DocumentAddress } from "../model/DocumentAddress.types";
+import { useRefreshTranslation } from "../queries/useRefreshTranslation";
 
 type Variables = {
   document: DocumentAddress;

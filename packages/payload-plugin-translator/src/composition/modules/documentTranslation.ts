@@ -1,17 +1,13 @@
-import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
-import { translatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText.js";
-import { collectionsThatCanHoldText } from "../../server/features/_lib/index.js";
-import { createTranslationRoutes } from "../../server/features/createTranslationRoutes.js";
-import { TranslatorConfigError } from "../../core/errors/index.js";
-import type { DocumentTranslationAccess } from "../../types/DocumentTranslationAccess.types.js";
-import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames.js";
-import { registerBuiltIn } from "../../server/modules/plugin-config/builtInRegistry.js";
-import {
-  MANAGE_JOBS,
-  PUBLISH,
-  TRANSLATE_IN_BULK,
-} from "../../server/modules/plugin-config/rights.js";
-import type { TranslationModule } from "../../server/modules/plugin-config/index.js";
+import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter";
+import { translatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText";
+import { collectionsThatCanHoldText } from "../../server/features/_lib/index";
+import { createTranslationRoutes } from "../../server/features/createTranslationRoutes";
+import { TranslatorConfigError } from "../../core/errors/index";
+import type { DocumentTranslationAccess } from "../../types/DocumentTranslationAccess.types";
+import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames";
+import { registerBuiltIn } from "../../server/modules/plugin-config/builtInRegistry";
+import { MANAGE_JOBS, PUBLISH, TRANSLATE_IN_BULK } from "../../server/modules/plugin-config/rights";
+import type { TranslationModule } from "../../server/modules/plugin-config/index";
 
 const RIGHTS = [
   "translateInBulk",

@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { ProvenanceStore } from "../../ProvenanceStore.interface.js";
+import type { ProvenanceStore } from "../../ProvenanceStore.interface";
 
 /** Every method a spy, so a check names only the one it cares about and the rest stay callable. */
 export type ProvenanceStoreDouble = {

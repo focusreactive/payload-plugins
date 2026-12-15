@@ -1,10 +1,10 @@
 import type { CollectionSlug, GlobalSlug, Payload } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
 
-import { type RequestScope, freshReq } from "./RequestScope.shapes.js";
-import { enforcedAtTheRead } from "./enforcedAtTheRead.js";
-import { latestOf } from "./worldOfCollection.js";
+import { type RequestScope, freshReq } from "./RequestScope.shapes";
+import { enforcedAtTheRead } from "./enforcedAtTheRead";
+import { latestOf } from "./worldOfCollection";
 
 type DocumentLocaleQuery = {
   payload: Payload;

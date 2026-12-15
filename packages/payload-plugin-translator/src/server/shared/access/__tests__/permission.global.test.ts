@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { evaluatorsDouble } from "./fixtures/evaluatorsDouble.js";
+import { evaluatorsDouble } from "./fixtures/evaluatorsDouble";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
@@ -19,7 +19,7 @@ const mocked = async () => {
   };
 };
 
-const { mayWrite, mayInitiate } = await import("../permission.js");
+const { mayWrite, mayInitiate } = await import("../permission");
 
 const payload = {
   collections: { header: { config: { slug: "header" } } },

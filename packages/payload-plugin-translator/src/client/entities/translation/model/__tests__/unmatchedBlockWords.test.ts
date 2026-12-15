@@ -9,7 +9,7 @@ import {
   unansweredReason,
   unmatchedMeaning,
   unmatchedTag,
-} from "../unmatchedBlockWords.js";
+} from "../unmatchedBlockWords";
 
 describe("the tag for blocks that don't match the original", () => {
   it("reads Doesn't match for one block, with no count", () => {

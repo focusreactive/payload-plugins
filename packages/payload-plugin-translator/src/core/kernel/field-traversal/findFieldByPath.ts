@@ -1,8 +1,8 @@
-import { TranslatorBug } from "../../errors/index.js";
-import { classifyField, resolveBlockFields, tabScopes } from "./kernel.js";
-import type { FieldLike, FieldStructure, LeafField, TabsFieldLike } from "./types.js";
-import { childData, deeper, intoRow, isIndexSegment } from "./pathWalk.js";
-import type { OwnRowStep, Walk } from "./PathWalk.types.js";
+import { TranslatorBug } from "../../errors/index";
+import { classifyField, resolveBlockFields, tabScopes } from "./kernel";
+import type { FieldLike, FieldStructure, LeafField, TabsFieldLike } from "./types";
+import { childData, deeper, intoRow, isIndexSegment } from "./pathWalk";
+import type { OwnRowStep, Walk } from "./PathWalk.types";
 
 /**
  * Where a path lands (see {@link findFieldByPath}).

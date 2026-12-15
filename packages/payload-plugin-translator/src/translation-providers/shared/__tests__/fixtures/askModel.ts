@@ -1,10 +1,10 @@
 import { vi } from "vitest";
 
-import type { ModelRequest } from "../../AskModel.provider.js";
+import type { ModelRequest } from "../../AskModel.provider";
 import type {
   TranslationInput,
   TranslationRequest,
-} from "../../../../core/domain/translation-providers/index.js";
+} from "../../../../core/domain/translation-providers/index";
 
 export function recordingAsk(reply: string) {
   const seen: ModelRequest[] = [];

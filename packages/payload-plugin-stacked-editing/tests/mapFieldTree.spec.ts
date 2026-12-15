@@ -1,7 +1,7 @@
 import type { Field } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { mapFieldTree } from "../src/lib/mapFieldTree.js";
+import { mapFieldTree } from "../src/lib/mapFieldTree";
 
 describe("mapFieldTree", () => {
   it("visits arrays, blocks and blocks through every container, children first", () => {

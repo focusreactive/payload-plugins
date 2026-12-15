@@ -1,6 +1,6 @@
-import type { EnqueueAssignment, RunResult } from "./types.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { AuthorisedHandle, AuthorisedWork } from "../../shared/access/authorised.js";
+import type { EnqueueAssignment, RunResult } from "./types";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import type { AuthorisedHandle, AuthorisedWork } from "../../shared/access/authorised";
 
 /**
  * Interface for task execution backends.

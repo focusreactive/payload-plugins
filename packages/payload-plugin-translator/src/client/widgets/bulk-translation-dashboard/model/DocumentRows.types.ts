@@ -1,5 +1,5 @@
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import type { LiveKind } from "../../../entities/translation/index.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import type { LiveKind } from "../../../entities/translation/index";
 
 export type DocumentRowNote = LiveKind | "unavailable";
 

@@ -1,8 +1,8 @@
 import type { PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
 
-import { askGate } from "./askGate.js";
+import { askGate } from "./askGate";
 
 export async function holdsGate(gate: TranslatorGate, req: PayloadRequest): Promise<boolean> {
   const verdict = await askGate(gate, req);

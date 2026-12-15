@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
-import { TRANSLATE } from "../../../modules/plugin-config/rights.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
+import { TRANSLATE } from "../../../modules/plugin-config/rights";
 
-import { createCancelRoute } from "../route.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { createCancelRoute } from "../route";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
 const AVAILABLE = {
   managed: { collections: new Set<CollectionSlug>(), globals: new Set<string>() },

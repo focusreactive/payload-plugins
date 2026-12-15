@@ -1,12 +1,12 @@
 import type { Payload } from "payload";
 
-import type { ActingScope } from "../../shared/payload/RequestScope.shapes.js";
-import { openRun, type Run } from "./run.js";
-import { runModulesAfter, runModulesBefore } from "./runModules.js";
-import { selectLeaves } from "./selectLeaves.js";
-import { translationLanguages, reportRunOutcome } from "../_lib/index.js";
-import { translateOrWrap } from "./translateOrWrap.js";
-import type { TranslateDocumentInput, TranslateDocumentDeps } from "./TranslateDocument.types.js";
+import type { ActingScope } from "../../shared/payload/RequestScope.shapes";
+import { openRun, type Run } from "./run";
+import { runModulesAfter, runModulesBefore } from "./runModules";
+import { selectLeaves } from "./selectLeaves";
+import { translationLanguages, reportRunOutcome } from "../_lib/index";
+import { translateOrWrap } from "./translateOrWrap";
+import type { TranslateDocumentInput, TranslateDocumentDeps } from "./TranslateDocument.types";
 
 async function publishIfAsked(run: Run, input: TranslateDocumentInput): Promise<void> {
   if (!input.publishOnTranslation || run.layer.kind !== "drafts") return;

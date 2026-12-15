@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDownIcon } from "../../lib/assets/icons/ChevronDownIcon.js";
-import Button from "../Button/index.js";
-import { MoreMenu } from "../MoreMenu/index.js";
-import type { SplitButtonProps } from "./SplitButton.types.js";
+import { ChevronDownIcon } from "../../lib/assets/icons/ChevronDownIcon";
+import Button from "../Button/index";
+import { MoreMenu } from "../MoreMenu/index";
+import type { SplitButtonProps } from "./SplitButton.types";
 
 import styles from "./styles.module.scss";
 

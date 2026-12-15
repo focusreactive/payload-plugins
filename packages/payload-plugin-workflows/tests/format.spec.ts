@@ -9,9 +9,9 @@ import {
   readParams,
   waitingOnText,
   type T,
-} from "../src/components/shared/format.js";
-import { en } from "../src/translations.js";
-import type { ViewParam } from "../src/types.js";
+} from "../src/components/shared/format";
+import { en } from "../src/translations";
+import type { ViewParam } from "../src/types";
 
 /** Payload's interpolation and `_one` / `_other` plurals over the English strings. */
 const t: T = (key, vars = {}) => {

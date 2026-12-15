@@ -1,7 +1,7 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface.js";
-import type { SelectionEntry, UserId } from "../model/SelectionEntry.types.js";
-import { withEntries, withoutIds } from "../model/selectionEntries.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import type { BulkSelectionRepository } from "../model/BulkSelectionRepository.interface";
+import type { SelectionEntry, UserId } from "../model/SelectionEntry.types";
+import { withEntries, withoutIds } from "../model/selectionEntries";
 
 export class InMemoryBulkSelectionRepository implements BulkSelectionRepository {
   readonly survivesReload = false;

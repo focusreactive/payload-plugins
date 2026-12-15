@@ -2,8 +2,8 @@ import {
   DEFAULT_LIST_POLICY,
   ListPolicySchema,
   type ListPolicy,
-} from "../../../core/domain/row-pairing/index.js";
-import { readJson } from "../../../core/kernel/utils/readJson.js";
+} from "../../../core/domain/row-pairing/index";
+import { readJson } from "../../../core/kernel/utils/readJson";
 
 const isDefault = (lists: ListPolicy): boolean => {
   return (

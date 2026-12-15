@@ -1,9 +1,9 @@
-import type { AfterSave, BeforeTranslation, ChainMember } from "../translation-run/index.js";
+import type { AfterSave, BeforeTranslation, ChainMember } from "../translation-run/index";
 
-import { asObject } from "../../../core/kernel/utils/asObject.js";
+import { asObject } from "../../../core/kernel/utils/asObject";
 
-import { builtInOf } from "./builtInRegistry.js";
-import type { TranslationModule } from "./TranslationModule.interface.js";
+import { builtInOf } from "./builtInRegistry";
+import type { TranslationModule } from "./TranslationModule.interface";
 
 function narrowed(module: TranslationModule): ChainMember {
   const { name } = module;

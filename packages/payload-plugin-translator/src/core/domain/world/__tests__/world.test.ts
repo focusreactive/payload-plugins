@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveWorld, type HostVersionSwitches, type World, type WorldKind } from "../world.js";
+import { resolveWorld, type HostVersionSwitches, type World, type WorldKind } from "../world";
 
 const READS = { latest: "the latest read", published: "the published read" };
 

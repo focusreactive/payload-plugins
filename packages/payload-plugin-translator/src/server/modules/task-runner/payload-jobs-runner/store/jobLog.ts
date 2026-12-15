@@ -1,4 +1,4 @@
-import type { JobLogEntry, PayloadJob } from "./types.js";
+import type { JobLogEntry, PayloadJob } from "./types";
 
 export function latestLogByLocale(job: PayloadJob): Map<string, JobLogEntry> {
   const byLocale = new Map<string, JobLogEntry>();

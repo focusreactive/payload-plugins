@@ -1,4 +1,4 @@
-import { TranslationProviderError } from "./TranslationProviderError.js";
+import { TranslationProviderError } from "./TranslationProviderError";
 
 /**
  * The reply was not JSON, or parsed to something that is not an object — arrays included.

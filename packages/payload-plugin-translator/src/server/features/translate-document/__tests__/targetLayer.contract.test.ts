@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveWorld, type World } from "../../../../core/domain/world/index.js";
-import { layerOf, type TargetLayer } from "../targetLayer.js";
+import { resolveWorld, type World } from "../../../../core/domain/world/index";
+import { layerOf, type TargetLayer } from "../targetLayer";
 
 const LNG = "de";
 const READS = { latest: "the latest read", published: "the published read" };

@@ -1,26 +1,26 @@
 import type { Payload } from "payload";
-import type { Criteria } from "../translation-run/index.js";
-import { DRIFT_CRITERION, driftedLeaves } from "./Provenance.criterion.js";
+import type { Criteria } from "../translation-run/index";
+import { DRIFT_CRITERION, driftedLeaves } from "./Provenance.criterion";
 
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { TranslationModule } from "../plugin-config/index.js";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import type { TranslationModule } from "../plugin-config/index";
 
-import { provenanceModule } from "./Provenance.module.js";
+import { provenanceModule } from "./Provenance.module";
 
-import { ProvenanceRecorder, type RecorderIo } from "./ProvenanceRecorder.service.js";
-import { DocumentStaleness, type DocumentStalenessIo } from "./DocumentStaleness.service.js";
-import { PayloadProvenanceStore, type ProvenanceStoreFactory } from "./Provenance.store.js";
-import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { SourceDocumentReader } from "./Provenance.shapes.js";
-import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
+import { ProvenanceRecorder, type RecorderIo } from "./ProvenanceRecorder.service";
+import { DocumentStaleness, type DocumentStalenessIo } from "./DocumentStaleness.service";
+import { PayloadProvenanceStore, type ProvenanceStoreFactory } from "./Provenance.store";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import type { SourceDocumentReader } from "./Provenance.shapes";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter";
 import {
   DEFAULT_PROVENANCE_SLUG,
   ensureProvenanceCollectionRegistered,
   isProvenanceCollection,
-} from "./Provenance.collection.js";
-import { injectProvenanceCleanup } from "./ProvenanceCleanup.hook.js";
-import { assertProvenanceSlugFree } from "./slugGuard.js";
+} from "./Provenance.collection";
+import { injectProvenanceCleanup } from "./ProvenanceCleanup.hook";
+import { assertProvenanceSlugFree } from "./slugGuard";
 
 /** The opt-in `provenance` plugin option (kept local so this module doesn't depend on plugin.ts). */
 type ProvenanceOption = boolean | { slug?: string } | undefined;

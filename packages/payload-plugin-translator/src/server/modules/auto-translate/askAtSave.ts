@@ -1,15 +1,15 @@
 import type { PayloadRequest } from "payload";
 
-import { askGate } from "../../shared/access/askGate.js";
-import type { GateVerdict } from "../../shared/access/AskGate.types.js";
-import { channelOf } from "../../shared/access/channelOf.js";
-import { memoised } from "../../shared/access/memoised.js";
-import { panelRequest } from "../../shared/access/panelRequest.js";
-import type { Requester } from "../../shared/payload/RequestScope.shapes.js";
+import { askGate } from "../../shared/access/askGate";
+import type { GateVerdict } from "../../shared/access/AskGate.types";
+import { channelOf } from "../../shared/access/channelOf";
+import { memoised } from "../../shared/access/memoised";
+import { panelRequest } from "../../shared/access/panelRequest";
+import type { Requester } from "../../shared/payload/RequestScope.shapes";
 
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
 
-import type { AutoTranslateRuntime, SaveRight } from "./EnqueueAfterSave.types.js";
+import type { AutoTranslateRuntime, SaveRight } from "./EnqueueAfterSave.types";
 
 const MOST_MS_A_GATE_MAY_TAKE = 5000;
 

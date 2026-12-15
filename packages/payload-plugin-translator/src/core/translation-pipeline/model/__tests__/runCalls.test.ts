@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   TranslationInput,
   TranslationOutput,
-} from "../../../domain/translation-providers/index.js";
-import type { CallPlan, PlannedCall } from "../CallPlan.types.js";
-import { inputKeyedByPosition, runCalls } from "../runCalls.js";
+} from "../../../domain/translation-providers/index";
+import type { CallPlan, PlannedCall } from "../CallPlan.types";
+import { inputKeyedByPosition, runCalls } from "../runCalls";
 
 const call = (...texts: string[]): PlannedCall => {
   return {

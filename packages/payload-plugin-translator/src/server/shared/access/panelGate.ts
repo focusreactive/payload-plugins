@@ -1,13 +1,13 @@
 import type { Payload, PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
 
-import { isNavigationSignal } from "./askGate.js";
-import { holdsGate } from "./holdsGate.js";
-import { memoised } from "./memoised.js";
-import type { PanelCollaborators } from "./PanelCollaborators.types.js";
-import { panelPrincipal } from "./panelPrincipal.js";
-import { panelRequest } from "./panelRequest.js";
+import { isNavigationSignal } from "./askGate";
+import { holdsGate } from "./holdsGate";
+import { memoised } from "./memoised";
+import type { PanelCollaborators } from "./PanelCollaborators.types";
+import { panelPrincipal } from "./panelPrincipal";
+import { panelRequest } from "./panelRequest";
 
 type Panel = { headers: Headers; payload: Payload; i18n?: PayloadRequest["i18n"] };
 

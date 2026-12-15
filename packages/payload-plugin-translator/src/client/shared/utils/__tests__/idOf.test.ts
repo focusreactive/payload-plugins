@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { idOf } from "../idOf.js";
+import { idOf } from "../idOf";
 
 describe("idOf", () => {
   it("keeps a string id and writes a number id as a string", () => {

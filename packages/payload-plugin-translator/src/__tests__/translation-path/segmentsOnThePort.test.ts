@@ -1,18 +1,18 @@
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
 import type { Field } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { everySelectableAddress } from "./fixtures/selection.js";
+import { everySelectableAddress } from "./fixtures/selection";
 import type {
   TranslatableValue,
   TranslatedValue,
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../core/domain/translation-providers/index.js";
-import { paragraph, richText, text } from "./fixtures/lexical.js";
-import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+} from "../../core/domain/translation-providers/index";
+import { paragraph, richText, text } from "./fixtures/lexical";
+import { translateContent } from "../../core/translation-pipeline/translateContent";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
 
 const schema: Field[] = [
   { name: "title", type: "text", localized: true },

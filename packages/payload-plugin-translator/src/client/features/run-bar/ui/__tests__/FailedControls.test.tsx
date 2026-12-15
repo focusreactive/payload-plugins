@@ -2,9 +2,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { BarState, RunPlan } from "../../../../entities/translation/index.js";
-import { FailedControls } from "../FailedControls.js";
-import { AT, commandsDouble, labelOf, underConfig } from "./runBar.fixture.js";
+import type { BarState, RunPlan } from "../../../../entities/translation/index";
+import { FailedControls } from "../FailedControls";
+import { AT, commandsDouble, labelOf, underConfig } from "./runBar.fixture";
 
 afterEach(cleanup);
 

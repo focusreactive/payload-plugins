@@ -1,6 +1,6 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import type { Route } from "./Route.types.js";
+import type { Route } from "./Route.types";
 
 const isParameter = (segment: string): boolean => {
   return segment.startsWith(":");

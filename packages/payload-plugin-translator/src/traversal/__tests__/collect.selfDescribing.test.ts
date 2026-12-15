@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bodyDocument, bodySchema } from "./fixtures/documents.js";
+import { bodyDocument, bodySchema } from "./fixtures/documents";
 import {
   CROSSINGS_PER_LEVEL,
   LEVELS,
   collect,
   richTextNestedThroughEmbeds,
-} from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+} from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 describe("a self-describing language reached across a boundary", () => {
   it("collects the prose and the text inside an embedded component", () => {

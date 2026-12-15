@@ -1,4 +1,4 @@
-import { TranslatorError } from "../../../../../core/errors/index.js";
+import { TranslatorError } from "../../../../../core/errors/index";
 
 export class PluginFailure extends TranslatorError {
   readonly mustPropagate: boolean;

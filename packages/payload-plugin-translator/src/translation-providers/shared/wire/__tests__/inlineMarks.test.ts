@@ -3,8 +3,8 @@ import {
   type SentSegment,
   type AnsweredSegment,
   checkSegments,
-} from "../../../../core/kernel/lexical/checkSegments.js";
-import { decodeSegments, encodeSegments, markTokensOf } from "../inlineMarks.js";
+} from "../../../../core/kernel/lexical/checkSegments";
+import { decodeSegments, encodeSegments, markTokensOf } from "../inlineMarks";
 
 const fragment = (id: number, text: string | null): SentSegment => ({ id, text });
 

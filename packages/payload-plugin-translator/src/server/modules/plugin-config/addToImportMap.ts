@@ -1,6 +1,6 @@
 import type { Config } from "payload";
 
-import type { ComponentTarget } from "./ComponentContext.interface.js";
+import type { ComponentTarget } from "./ComponentContext.interface";
 
 export const targetKey = (target: ComponentTarget): string => {
   return `${target.path}#${target.exportName ?? "default"}`;

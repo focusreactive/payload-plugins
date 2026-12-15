@@ -1,7 +1,7 @@
 import type { CollectionSlug } from "payload";
 
-import type { RunRecordStore } from "../../RunRecordStore.interface.js";
-import type { RunRecord } from "../../RunRecord.types.js";
+import type { RunRecordStore } from "../../RunRecordStore.interface";
+import type { RunRecord } from "../../RunRecord.types";
 
 const matches = (row: RunRecord, slug: string, id: string): boolean => {
   return row.collectionSlug === slug && row.collectionId === id;

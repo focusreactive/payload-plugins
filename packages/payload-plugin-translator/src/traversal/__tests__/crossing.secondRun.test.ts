@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { applyTranslations } from "../collect.js";
-import { collect, paragraph } from "./fixtures/harness.js";
-import { PROSEMIRROR_ID } from "./fixtures/prosemirror.js";
-import type { FieldLike } from "./fixtures/payloadFields.js";
+import { applyTranslations } from "../collect";
+import { collect, paragraph } from "./fixtures/harness";
+import { PROSEMIRROR_ID } from "./fixtures/prosemirror";
+import type { FieldLike } from "./fixtures/payloadFields";
 
 const schema: FieldLike[] = [
   { type: "richText", name: "body", localized: true, richTextLanguage: PROSEMIRROR_ID },

@@ -1,21 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { EnqueueTranslationHandler } from "../handler.js";
-import type { EnqueueConfig } from "../model.js";
-import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import { EnqueueTranslationHandler } from "../handler";
+import type { EnqueueConfig } from "../model";
+import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index";
 import {
   runRow,
   storeDouble,
   type RunRecordStoreDouble,
-} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
+const { refusedTargets } = await import("../../../shared/access/refusedTargets");
 const refuse = refusedTargets as unknown as ReturnType<typeof vi.fn>;
 
 const everyDocumentIsVisible = () =>

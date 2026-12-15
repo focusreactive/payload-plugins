@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { ModuleRoute } from "../ModuleRoute.types.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { ModuleRoute } from "../ModuleRoute.types";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import { boot } from "./bootWith.js";
+import { boot } from "./bootWith";
 
 const own = { module: "audit", right: "read" } as const;
 

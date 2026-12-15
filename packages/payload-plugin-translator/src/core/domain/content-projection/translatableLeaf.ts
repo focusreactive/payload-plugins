@@ -8,10 +8,10 @@
  * `@repo/translator-core` unchanged.
  */
 
-import { isFieldExcludedFromTranslation } from "../field-config/index.js";
-import type { FieldLike, LeafFieldLike } from "../../kernel/field-traversal/types.js";
-import { collectSerializedLexicalTextNodes } from "../../kernel/lexical/collectTextNodes.js";
-import { isSerializedLexicalRoot } from "../../kernel/lexical/guards.js";
+import { isFieldExcludedFromTranslation } from "../field-config/index";
+import type { FieldLike, LeafFieldLike } from "../../kernel/field-traversal/types";
+import { collectSerializedLexicalTextNodes } from "../../kernel/lexical/collectTextNodes";
+import { isSerializedLexicalRoot } from "../../kernel/lexical/guards";
 
 /** The field types this package translates. Payload-free, so `server/` narrows against it. */
 export const isTranslatableFieldType = (field: { type: string }): boolean =>

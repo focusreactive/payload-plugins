@@ -1,6 +1,6 @@
-import { TraversalError } from "./TraversalError.js";
-import type { IdPath } from "../contract.js";
-import { renderIdPath } from "./renderIdPath.js";
+import { TraversalError } from "./TraversalError";
+import type { IdPath } from "../contract";
+import { renderIdPath } from "./renderIdPath";
 
 /**
  * A language could not be entered with the context it was handed.

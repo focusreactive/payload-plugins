@@ -3,8 +3,8 @@ import { renderHook } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { TranslateKitConfigProvider } from "../../../../config/index.js";
-import { useApiBase } from "../useApiBase.js";
+import { TranslateKitConfigProvider } from "../../../../config/index";
+import { useApiBase } from "../useApiBase";
 
 vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({

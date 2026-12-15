@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-vi.mock("../permission.js", () => ({ mayInitiate: vi.fn() }));
-vi.mock("../refusedTargets.js", () => ({ refusedTargets: vi.fn() }));
+vi.mock("../permission", () => ({ mayInitiate: vi.fn() }));
+vi.mock("../refusedTargets", () => ({ refusedTargets: vi.fn() }));
 
-const { mayInitiate } = await import("../permission.js");
-const { refusedTargets } = await import("../refusedTargets.js");
-const { refusedDocuments } = await import("../refusedDocuments.js");
+const { mayInitiate } = await import("../permission");
+const { refusedTargets } = await import("../refusedTargets");
+const { refusedDocuments } = await import("../refusedDocuments");
 
 const initiate = mayInitiate as unknown as ReturnType<typeof vi.fn>;
 const bulk = refusedTargets as unknown as ReturnType<typeof vi.fn>;

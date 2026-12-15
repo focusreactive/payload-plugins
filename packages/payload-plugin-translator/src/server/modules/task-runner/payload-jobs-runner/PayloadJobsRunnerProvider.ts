@@ -1,7 +1,7 @@
 import type { Config, Payload, WorkflowConfig } from "payload";
 
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config.js";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config";
 import {
   type StoredTaskInput,
   pointerOf,
@@ -10,9 +10,9 @@ import {
   WorkflowInputSchema,
   type StoredWorkflowInput,
   type TaskStatusByLocale,
-} from "./store/index.js";
-import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner.js";
-import { chain, contribute } from "../../../shared/payload/contribute.js";
+} from "./store/index";
+import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner";
+import { chain, contribute } from "../../../shared/payload/contribute";
 import {
   assertHostCanHoldOneAtATime,
   attemptsBefore,
@@ -23,10 +23,10 @@ import {
   staleJobTimeoutOf,
   whatALocalesThrowMeans,
   WhatOurHandlerDid,
-} from "./model/index.js";
-import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface.js";
-import type { RunnerCapabilities } from "../RunnerCapabilities.js";
-import type { TaskEvent } from "../types.js";
+} from "./model/index";
+import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface";
+import type { RunnerCapabilities } from "../RunnerCapabilities";
+import type { TaskEvent } from "../types";
 
 const defaultAutoRun: Required<AutoRunConfig> = {
   cron: "* * * * *",

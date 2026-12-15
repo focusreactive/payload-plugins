@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { asAsked } from "./asAsked.js";
+import { asAsked } from "./asAsked";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
-import { EnqueueTranslationHandler } from "../handler.js";
-import type { EnqueueConfig } from "../model.js";
-import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
+import { EnqueueTranslationHandler } from "../handler";
+import type { EnqueueConfig } from "../model";
+import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
 
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),
 }));
 
-vi.mock("../../../shared/payload/collections.js", () => ({
+vi.mock("../../../shared/payload/collections", () => ({
   getAllCollectionIds: vi.fn().mockResolvedValue({ ids: ["doc-1", "doc-2", "doc-3"], total: 3 }),
   visibleIds: vi.fn(async (_payload, _slug, ids: string[]) => new Set(ids)),
 }));

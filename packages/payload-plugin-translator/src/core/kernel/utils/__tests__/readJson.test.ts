@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readJson } from "../readJson.js";
+import { readJson } from "../readJson";
 
 describe("readJson", () => {
   it("reads valid JSON", () => {

@@ -1,6 +1,6 @@
-import { TranslatorBug } from "../../../errors/index.js";
-import { applyTranslations, type TranslationAnswer } from "../../../../traversal/index.js";
-import type { PipelineContext, PipelineStage, SettledAnswer } from "../../types/index.js";
+import { TranslatorBug } from "../../../errors/index";
+import { applyTranslations, type TranslationAnswer } from "../../../../traversal/index";
+import type { PipelineContext, PipelineStage, SettledAnswer } from "../../types/index";
 
 const answerFor = (settled: SettledAnswer | undefined): TranslationAnswer | undefined => {
   if (settled === undefined || settled.kind === "failed") return undefined;

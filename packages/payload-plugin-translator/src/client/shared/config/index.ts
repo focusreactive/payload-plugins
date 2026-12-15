@@ -1,1 +1,1 @@
-export { TranslateKitConfigProvider, useTranslateKitConfig } from "./TranslateKitConfigContext.js";
+export { TranslateKitConfigProvider, useTranslateKitConfig } from "./TranslateKitConfigContext";

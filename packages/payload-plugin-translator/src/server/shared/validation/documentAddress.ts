@@ -1,11 +1,8 @@
 import { z } from "zod";
 
-import type {
-  CollectionAddress,
-  GlobalAddress,
-} from "../../../core/domain/document-address/index.js";
+import type { CollectionAddress, GlobalAddress } from "../../../core/domain/document-address/index";
 
-import { DocumentIdSchema } from "./documentId.js";
+import { DocumentIdSchema } from "./documentId";
 
 export const CollectionAddressSchema = z
   .object({

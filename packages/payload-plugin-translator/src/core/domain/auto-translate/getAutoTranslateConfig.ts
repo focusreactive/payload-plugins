@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { isObject } from "../../kernel/utils/isObject.js";
+import { isObject } from "../../kernel/utils/isObject";
 
-import { type AutoTranslateConfig, AUTO_TRANSLATE_CUSTOM_KEY } from "./types.js";
+import { type AutoTranslateConfig, AUTO_TRANSLATE_CUSTOM_KEY } from "./types";
 
 // One of the three places the core reaches for zod; what the core may depend on is scanned by
 // `core/__tests__/depends-on-zod-and-the-platform.test.ts`, which carries the reason.

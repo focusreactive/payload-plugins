@@ -1,8 +1,8 @@
-export type { TranslationFailureCode } from "../../../core/domain/translation-providers/index.js";
-export { NoContentError } from "./NoContentError.js";
-export { UnparseableReplyError } from "./UnparseableReplyError.js";
-export { KeySetMismatchError } from "./KeySetMismatchError.js";
-export { TransportError } from "./TransportError.js";
-export { ProviderConfigurationError } from "./ProviderConfigurationError.js";
-export { asTranslatorError } from "./asTranslatorError.js";
-export { errorMessageLower } from "./errorMessageLower.js";
+export type { TranslationFailureCode } from "../../../core/domain/translation-providers/index";
+export { NoContentError } from "./NoContentError";
+export { UnparseableReplyError } from "./UnparseableReplyError";
+export { KeySetMismatchError } from "./KeySetMismatchError";
+export { TransportError } from "./TransportError";
+export { ProviderConfigurationError } from "./ProviderConfigurationError";
+export { asTranslatorError } from "./asTranslatorError";
+export { errorMessageLower } from "./errorMessageLower";

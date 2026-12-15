@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { createSyncRunner } from "../SyncRunnerProvider.js";
-import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
-import { aWork } from "../../__tests__/fixtures/aWork.js";
+import { createSyncRunner } from "../SyncRunnerProvider";
+import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface";
+import { aWork } from "../../__tests__/fixtures/aWork";
 
 const fakePayload = {} as Payload;
 

@@ -6,9 +6,9 @@ import type {
   SlotWrite,
   TranslationAnswer,
   TranslationTarget,
-} from "./contract.js";
-import { WriteRefusedError } from "./errors/index.js";
-import { walkLanguages } from "./walk.js";
+} from "./contract";
+import { WriteRefusedError } from "./errors/index";
+import { walkLanguages } from "./walk";
 
 export type LanguageTable = {
   languages: readonly RegisteredLanguage[];

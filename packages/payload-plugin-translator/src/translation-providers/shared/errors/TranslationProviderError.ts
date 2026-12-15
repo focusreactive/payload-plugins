@@ -1,5 +1,5 @@
-import type { TranslationFailureCode } from "../../../core/domain/translation-providers/index.js";
-import { TranslatorError } from "../../../core/errors/index.js";
+import type { TranslationFailureCode } from "../../../core/domain/translation-providers/index";
+import { TranslatorError } from "../../../core/errors/index";
 
 /**
  * Base class for every failure a built-in translation provider reports.

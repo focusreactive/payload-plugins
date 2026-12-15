@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { translatableTextLength } from "../../../../server/features/translate-field/translatableTextLength.js";
-import type { IdPath } from "../../../domain/content-projection/idPath.js";
-import { weigh } from "../weigh.js";
+import { translatableTextLength } from "../../../../server/features/translate-field/translatableTextLength";
+import type { IdPath } from "../../../domain/content-projection/idPath";
+import { weigh } from "../weigh";
 
 const address = "posts.title" as IdPath;
 

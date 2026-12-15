@@ -1,4 +1,4 @@
-import type { LocaleRow } from "./localeRow.js";
+import type { LocaleRow } from "./localeRow";
 
 export type RebuildTarget = {
   readonly label: string;

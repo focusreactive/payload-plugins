@@ -14,14 +14,14 @@ import {
   classifyField,
   type FieldLike,
   projectFieldsToFieldLike,
-} from "../../../../core/kernel/field-traversal/index.js";
-import type { LeafFieldLike, TabLike } from "../../../../core/kernel/field-traversal/types.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { ConfigModifier } from "../../../../types/ConfigModifier.js";
-import { chain } from "../../../shared/payload/contribute.js";
-import type { SanitizedPayload } from "../StoredOnce.shapes.js";
-import { configureStoredOnce } from "../StoredOnce.wiring.js";
-import { titleSharedByBlockAndLocalizedGroup } from "./fixtures/titleSharedByBlockAndLocalizedGroup.js";
+} from "../../../../core/kernel/field-traversal/index";
+import type { LeafFieldLike, TabLike } from "../../../../core/kernel/field-traversal/types";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { ConfigModifier } from "../../../../types/ConfigModifier";
+import { chain } from "../../../shared/payload/contribute";
+import type { SanitizedPayload } from "../StoredOnce.shapes";
+import { configureStoredOnce } from "../StoredOnce.wiring";
+import { titleSharedByBlockAndLocalizedGroup } from "./fixtures/titleSharedByBlockAndLocalizedGroup";
 
 const managedByTheMap = (schemaMap: CollectionSchemaMap) => {
   return { collections: new Set(schemaMap.keys()), globals: new Set<string>() };

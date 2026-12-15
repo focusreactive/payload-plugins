@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import { owedOnCancel } from "../model/owedOnCancel.js";
-import type { PayloadJob } from "../store/types.js";
+import { owedOnCancel } from "../model/owedOnCancel";
+import type { PayloadJob } from "../store/types";
 
 const run = (overrides: Partial<PayloadJob> = {}): PayloadJob => ({
   id: 7,

@@ -1,5 +1,5 @@
-import type { Crossing, Language, Step, TextLeaf, TextUnit } from "../../contract.js";
-import type { EmbedIdentity } from "../../../languages/embedCrossing.js";
+import type { Crossing, Language, Step, TextLeaf, TextUnit } from "../../contract";
+import type { EmbedIdentity } from "../../../languages/embedCrossing";
 
 export type BlockLike = { slug: string; fields: FieldLike[] };
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { channelOf } from "../channelOf.js";
+import { channelOf } from "../channelOf";
 
 describe("which channel the caller arrived on", () => {
   it("names each strategy Payload and its MCP plugin set", () => {

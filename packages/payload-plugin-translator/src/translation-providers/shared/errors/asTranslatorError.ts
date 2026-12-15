@@ -1,5 +1,5 @@
-import { TranslatorError } from "../../../core/errors/index.js";
-import { TransportError } from "./TransportError.js";
+import { TranslatorError } from "../../../core/errors/index";
+import { TransportError } from "./TransportError";
 
 /**
  * A value that is already one of ours passes through: re-wrapping would bury a specific cause under

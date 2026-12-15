@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ListLocaleState } from "../../../../../types/wire/ListTranslationState.js";
-import { unmatchedSummary } from "../unmatchedSummary.js";
+import type { ListLocaleState } from "../../../../../types/wire/ListTranslationState";
+import { unmatchedSummary } from "../unmatchedSummary";
 
 const filled = (locale: string, unmatchedListCount?: number): ListLocaleState => ({
   locale,

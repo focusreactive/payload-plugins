@@ -2,8 +2,8 @@
 
 import { useEffect, type RefObject } from "react";
 
-import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE } from "../lib/constants.js";
-import type { DefaultMode } from "../lib/headerClick.js";
+import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE } from "../lib/constants";
+import type { DefaultMode } from "../lib/headerClick";
 
 export const useOwnFormMarker = (
   markerRef: RefObject<HTMLElement | null>,

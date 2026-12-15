@@ -6,13 +6,13 @@ import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../core/domain/translation-providers/index.js";
-import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import type { CallPolicy } from "../../core/translation-pipeline/model/index.js";
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
-import { link, paragraph, richText, text } from "./fixtures/lexical.js";
-import { everySelectableAddress } from "./fixtures/selection.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+} from "../../core/domain/translation-providers/index";
+import { translateContent } from "../../core/translation-pipeline/translateContent";
+import type { CallPolicy } from "../../core/translation-pipeline/model/index";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
+import { link, paragraph, richText, text } from "./fixtures/lexical";
+import { everySelectableAddress } from "./fixtures/selection";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
 
 const schema: Field[] = [
   { name: "one", type: "text", localized: true },

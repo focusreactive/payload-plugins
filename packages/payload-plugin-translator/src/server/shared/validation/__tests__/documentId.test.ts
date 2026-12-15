@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { DocumentIdSchema } from "../documentId.js";
+import { DocumentIdSchema } from "../documentId";
 
 describe("DocumentIdSchema", () => {
   describe("accepts and normalizes", () => {

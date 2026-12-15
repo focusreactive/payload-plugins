@@ -2,11 +2,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type {
-  LeafVerdict,
-  TreeNode,
-} from "../../../../../../types/wire/DocumentTranslationState.js";
-import { FieldTree } from "../FieldTree.js";
+import type { LeafVerdict, TreeNode } from "../../../../../../types/wire/DocumentTranslationState";
+import { FieldTree } from "../FieldTree";
 
 const CHANGED = "The source changed since the translation";
 const EMPTY = "The last translation came back empty";

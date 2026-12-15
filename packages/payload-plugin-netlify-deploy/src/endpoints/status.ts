@@ -1,9 +1,9 @@
 import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { phaseOf, summarize } from "../lib/status.js";
-import type { DeployStatus, NetlifyDeployOptions } from "../types.js";
-import { recordsOf } from "./records.js";
-import { openSite, siteUrl, type TargetInput, type ToolArgs } from "./target.js";
+import { phaseOf, summarize } from "../lib/status";
+import type { DeployStatus, NetlifyDeployOptions } from "../types";
+import { recordsOf } from "./records";
+import { openSite, siteUrl, type TargetInput, type ToolArgs } from "./target";
 
 export const readStatus =
   (options: NetlifyDeployOptions) =>

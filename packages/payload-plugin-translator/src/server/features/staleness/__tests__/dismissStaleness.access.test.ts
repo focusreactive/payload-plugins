@@ -1,21 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
-import type { ProvenanceStore } from "../../../../core/domain/provenance/index.js";
-import { DocumentStaleness, documentStalenessIo } from "../../../modules/provenance/index.js";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index";
+import type { ProvenanceStore } from "../../../../core/domain/provenance/index";
+import { DocumentStaleness, documentStalenessIo } from "../../../modules/provenance/index";
 
-import { DismissStalenessHandler } from "../dismissStaleness.handler.js";
-import type { StalenessConfig } from "../model.js";
-import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter.js";
+import { DismissStalenessHandler } from "../dismissStaleness.handler";
+import type { StalenessConfig } from "../model";
+import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter";
 
-vi.mock("../../../shared/access/permission.js", () => ({
+vi.mock("../../../shared/access/permission", () => ({
   mayInitiate: vi.fn(),
 }));
 
 const askedAbout = async () =>
-  (await import("../../../shared/access/permission.js")).mayInitiate as ReturnType<typeof vi.fn>;
+  (await import("../../../shared/access/permission")).mayInitiate as ReturnType<typeof vi.fn>;
 
 const ANNA = { id: "anna", collection: "users" };
 const schema = [{ name: "title", type: "text", localized: true }] as FieldLike[];

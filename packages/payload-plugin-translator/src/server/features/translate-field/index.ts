@@ -1,1 +1,1 @@
-export { createFieldRoute } from "./route.js";
+export { createFieldRoute } from "./route";

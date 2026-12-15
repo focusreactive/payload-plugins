@@ -1,17 +1,17 @@
 import type { Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import type { DocumentAddress } from "../../../../core/domain/document-address/index.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import type { DocumentAddress } from "../../../../core/domain/document-address/index";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { ChainMember } from "../../../modules/translation-run/index.js";
-import type { TranslateDocumentInput } from "../TranslateDocument.types.js";
-import { translateDocument } from "../translateDocument.js";
+} from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { ChainMember } from "../../../modules/translation-run/index";
+import type { TranslateDocumentInput } from "../TranslateDocument.types";
+import { translateDocument } from "../translateDocument";
 
 const GLOBAL: DocumentAddress = { kind: "global", global: "header" };
 

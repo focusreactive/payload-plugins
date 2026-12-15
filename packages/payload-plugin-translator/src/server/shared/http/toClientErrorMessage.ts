@@ -1,7 +1,7 @@
 import {
   type UserFacingFailureReason,
   readFailureReason,
-} from "../../../core/errors/failureReason.js";
+} from "../../../core/errors/failureReason";
 
 /** Re-authored here, never taken from the error: only text this file owns is free of vendor detail. */
 const REASON_TEXT: Record<UserFacingFailureReason, string> = {

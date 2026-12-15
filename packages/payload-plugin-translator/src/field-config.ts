@@ -4,9 +4,9 @@ import {
   type FieldTranslationConfig,
   TRANSLATE_KIT_CUSTOM_KEY,
   getFieldTranslationConfig,
-} from "./core/domain/field-config/index.js";
-import { TranslateFieldControlExport } from "./client/widgets/translate-field-control/ui/TranslateFieldControl.export.js";
-import { type FieldControlPositioner, beforeInputPositioner } from "./field-actions.js";
+} from "./core/domain/field-config/index";
+import { TranslateFieldControlExport } from "./client/widgets/translate-field-control/ui/TranslateFieldControl.export";
+import { type FieldControlPositioner, beforeInputPositioner } from "./field-actions";
 
 export type { FieldTranslationConfig };
 

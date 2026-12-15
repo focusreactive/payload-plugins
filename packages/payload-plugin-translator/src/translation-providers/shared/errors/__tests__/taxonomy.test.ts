@@ -7,8 +7,8 @@ import {
   TransportError,
   UnparseableReplyError,
   asTranslatorError,
-} from "../index.js";
-import { TranslationProviderError } from "../TranslationProviderError.js";
+} from "../index";
+import { TranslationProviderError } from "../TranslationProviderError";
 
 describe("the failure taxonomy", () => {
   it("gives every leaf its own code", () => {

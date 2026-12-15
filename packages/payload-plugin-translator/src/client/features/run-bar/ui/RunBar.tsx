@@ -8,16 +8,16 @@ import {
   type LocaleLabel,
   type RunPlan,
   rebuildWords,
-} from "../../../entities/translation/index.js";
-import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog/index.js";
-import type { MenuItem } from "../../../shared/ui/MoreMenu/index.js";
-import { BarLine } from "./BarLine.js";
-import { FailedControls } from "./FailedControls.js";
-import { IdleControls } from "./IdleControls.js";
-import { LiveControls } from "./LiveControls.js";
-import type { RebuildQuestion } from "./RebuildQuestion.types.js";
-import type { RunCommands } from "./RunCommands.types.js";
-import { useFocusKeptInBar } from "./useFocusKeptInBar.js";
+} from "../../../entities/translation/index";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog/index";
+import type { MenuItem } from "../../../shared/ui/MoreMenu/index";
+import { BarLine } from "./BarLine";
+import { FailedControls } from "./FailedControls";
+import { IdleControls } from "./IdleControls";
+import { LiveControls } from "./LiveControls";
+import type { RebuildQuestion } from "./RebuildQuestion.types";
+import type { RunCommands } from "./RunCommands.types";
+import { useFocusKeptInBar } from "./useFocusKeptInBar";
 
 import styles from "./styles.module.scss";
 

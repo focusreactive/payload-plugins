@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import type { ManagedCollectionsConfig } from "./Provenance.shapes.js";
+import type { ManagedCollectionsConfig } from "./Provenance.shapes";
 
 export const DEFAULT_PROVENANCE_SLUG = "translator-provenance";
 

@@ -1,1 +1,1 @@
-export { default } from "./ColorIndicator.js";
+export { default } from "./ColorIndicator";

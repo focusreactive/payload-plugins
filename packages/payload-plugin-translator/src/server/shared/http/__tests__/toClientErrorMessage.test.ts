@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { markFailureReason } from "../../../../core/errors/failureReason.js";
-import { GENERIC_TRANSLATION_ERROR, toClientErrorMessage } from "../toClientErrorMessage.js";
+import { markFailureReason } from "../../../../core/errors/failureReason";
+import { GENERIC_TRANSLATION_ERROR, toClientErrorMessage } from "../toClientErrorMessage";
 
 describe("toClientErrorMessage", () => {
   afterEach(() => {

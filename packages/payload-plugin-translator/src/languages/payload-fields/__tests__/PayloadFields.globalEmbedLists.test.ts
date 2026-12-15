@@ -4,9 +4,9 @@ import {
   type BlockLike,
   type FieldLike,
   projectFieldsToFieldLike,
-} from "../../../core/kernel/field-traversal/index.js";
-import { block, paragraph, text, tree, walkDocument } from "../../__tests__/fixtures/lexical.js";
-import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText.js";
+} from "../../../core/kernel/field-traversal/index";
+import { block, paragraph, text, tree, walkDocument } from "../../__tests__/fixtures/lexical";
+import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText";
 
 const cta: BlockLike = {
   slug: "cta",

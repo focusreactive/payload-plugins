@@ -1,9 +1,9 @@
-import type { LocaleCode } from "../../../types/wire/primitives.js";
-import type { DocumentRun } from "../../../types/wire/DocumentRunState.js";
-import type { RunState } from "../../../types/wire/RunState.js";
-import { toClientErrorMessage } from "../../shared/http/index.js";
+import type { LocaleCode } from "../../../types/wire/primitives";
+import type { DocumentRun } from "../../../types/wire/DocumentRunState";
+import type { RunState } from "../../../types/wire/RunState";
+import { toClientErrorMessage } from "../../shared/http/index";
 
-import { lastTouched, type ReportedRun } from "./runStatus.js";
+import { lastTouched, type ReportedRun } from "./runStatus";
 
 const isNewer = (candidate: ReportedRun, current: ReportedRun): boolean =>
   candidate.row.queuedAt !== current.row.queuedAt

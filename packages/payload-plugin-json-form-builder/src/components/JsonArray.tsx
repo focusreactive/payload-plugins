@@ -15,12 +15,12 @@ import {
   XIcon,
 } from "@payloadcms/ui";
 import { formatLabels } from "payload/shared";
-import { EyeIcon } from "./icons/EyeIcon.js";
-import { JsonFolded } from "./JsonFolded.js";
-import { isRowHidden, JsonFields, JsonNode, toggleRowHidden, type Drag } from "./JsonNode.js";
-import { JsonRowMenu, type MenuItem } from "./JsonRowMenu.js";
-import { nodeFault } from "../field/checks.js";
-import { rowShape, type ArrayNode, type TypedNode } from "../field/typedJson.js";
+import { EyeIcon } from "./icons/EyeIcon";
+import { JsonFolded } from "./JsonFolded";
+import { isRowHidden, JsonFields, JsonNode, toggleRowHidden, type Drag } from "./JsonNode";
+import { JsonRowMenu, type MenuItem } from "./JsonRowMenu";
+import { nodeFault } from "../field/checks";
+import { rowShape, type ArrayNode, type TypedNode } from "../field/typedJson";
 
 const newId = () => Math.random().toString(36).slice(2);
 

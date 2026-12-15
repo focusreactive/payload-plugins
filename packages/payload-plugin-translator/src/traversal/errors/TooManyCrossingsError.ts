@@ -1,6 +1,6 @@
-import { TraversalError } from "./TraversalError.js";
-import type { IdPath } from "../contract.js";
-import { renderIdPath } from "./renderIdPath.js";
+import { TraversalError } from "./TraversalError";
+import type { IdPath } from "../contract";
+import { renderIdPath } from "./renderIdPath";
 
 /**
  * Content handed from one language to another more times than the walk allows.

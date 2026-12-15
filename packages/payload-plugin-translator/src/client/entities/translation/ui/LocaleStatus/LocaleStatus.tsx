@@ -1,13 +1,13 @@
 "use client";
 
-import type { IsoDateTime, LocaleCode } from "../../../../../types/wire/primitives.js";
-import { clockTime } from "../../../../shared/lib/time/clockTime.js";
-import { timeAgo } from "../../../../shared/lib/time/timeAgo.js";
-import ColorIndicator from "../../../../shared/ui/ColorIndicator/index.js";
-import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
-import { hasGoneQuiet } from "../../model/goneQuiet.js";
-import type { LocaleRow } from "../../model/localeRow.js";
-import { DriftSummary } from "../DriftTag/index.js";
+import type { IsoDateTime, LocaleCode } from "../../../../../types/wire/primitives";
+import { clockTime } from "../../../../shared/lib/time/clockTime";
+import { timeAgo } from "../../../../shared/lib/time/timeAgo";
+import ColorIndicator from "../../../../shared/ui/ColorIndicator/index";
+import InfoPopover from "../../../../shared/ui/InfoPopover/index";
+import { hasGoneQuiet } from "../../model/goneQuiet";
+import type { LocaleRow } from "../../model/localeRow";
+import { DriftSummary } from "../DriftTag/index";
 
 import styles from "./styles.module.scss";
 

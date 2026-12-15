@@ -1,6 +1,6 @@
 import type { Config } from "payload";
 
-import type { TaskRunnerProvider } from "../../../../index.js";
+import type { TaskRunnerProvider } from "../../../../index";
 
 /**
  * A compile-only fixture, enforced by `check-types` rather than by a running test.

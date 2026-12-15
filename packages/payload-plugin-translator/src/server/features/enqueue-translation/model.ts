@@ -1,22 +1,22 @@
 import { z } from "zod";
 import type { PayloadRequest } from "payload";
 
-import { collectionAddressOf } from "../../../core/domain/document-address/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
+import { collectionAddressOf } from "../../../core/domain/document-address/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
 
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
-import type { EnqueueAssignment } from "../../modules/task-runner/types.js";
-import type { DocumentStalenessFactory } from "../../modules/provenance/index.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
+import type { EnqueueAssignment } from "../../modules/task-runner/types";
+import type { DocumentStalenessFactory } from "../../modules/provenance/index";
 import {
   DocumentIndependentFilterSchema,
   TranslationFilterSchema,
-} from "../../../core/domain/selection/index.js";
+} from "../../../core/domain/selection/index";
 import {
   ListAnswersSchema,
   UnlinkedListsAnswerSchema,
-} from "../../../core/domain/row-pairing/index.js";
-import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
-import type { CollectionCanHoldText } from "../_lib/index.js";
+} from "../../../core/domain/row-pairing/index";
+import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText";
+import type { CollectionCanHoldText } from "../_lib/index";
 
 const declaredToBeRefused = (message: string) => {
   return z.never({ error: message }).optional();

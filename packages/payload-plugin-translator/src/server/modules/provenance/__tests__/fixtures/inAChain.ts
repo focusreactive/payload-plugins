@@ -1,11 +1,8 @@
-import type { ConfigModifier } from "../../../../../types/ConfigModifier.js";
-import type { ChainMember } from "../../../translation-run/index.js";
-import { toChainMember } from "../../../plugin-config/toChainMember.js";
-import { provenanceModule } from "../../Provenance.module.js";
-import type {
-  DocumentStalenessFactory,
-  ProvenanceRecorderFactory,
-} from "../../Provenance.wiring.js";
+import type { ConfigModifier } from "../../../../../types/ConfigModifier";
+import type { ChainMember } from "../../../translation-run/index";
+import { toChainMember } from "../../../plugin-config/toChainMember";
+import { provenanceModule } from "../../Provenance.module";
+import type { DocumentStalenessFactory, ProvenanceRecorderFactory } from "../../Provenance.wiring";
 
 const UNCHANGED: ConfigModifier = (config) => config;
 

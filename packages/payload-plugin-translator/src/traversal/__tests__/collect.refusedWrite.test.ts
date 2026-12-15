@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { applyTranslations, collectTranslationTargets } from "../collect.js";
-import type { Language } from "../contract.js";
-import { WriteRefusedError } from "../errors/index.js";
+import { applyTranslations, collectTranslationTargets } from "../collect";
+import type { Language } from "../contract";
+import { WriteRefusedError } from "../errors/index";
 
 const HOLDER_ID = "one-frozen-leaf";
 

@@ -1,4 +1,4 @@
-import type { useRunCommands } from "./useRunCommands.js";
+import type { useRunCommands } from "./useRunCommands";
 
 export type RunCommand = "start" | "rebuild" | "run-now" | "cancel" | "retry";
 

@@ -1,4 +1,4 @@
-import { documentKeyText, type DocumentAddress } from "../document-address/index.js";
+import { documentKeyText, type DocumentAddress } from "../document-address/index";
 
 type OnADocument = { document: DocumentAddress };
 

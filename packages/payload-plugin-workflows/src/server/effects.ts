@@ -4,13 +4,13 @@
 
 import type { PayloadRequest, TaskConfig } from "payload";
 
-import { EFFECT_TASK, TICK_TASK } from "../constants.js";
-import { recordEffect } from "../engine/engine.js";
-import { isWorkflowError } from "../engine/errors.js";
-import type { WorkflowDefinition } from "../types.js";
-import { settingsOf } from "./guarded.js";
-import { loadSubject, presentRun, tickWorkflows } from "./operations.js";
-import { loadRun, mutateRun, subjectOf } from "./store.js";
+import { EFFECT_TASK, TICK_TASK } from "../constants";
+import { recordEffect } from "../engine/engine";
+import { isWorkflowError } from "../engine/errors";
+import type { WorkflowDefinition } from "../types";
+import { settingsOf } from "./guarded";
+import { loadSubject, presentRun, tickWorkflows } from "./operations";
+import { loadRun, mutateRun, subjectOf } from "./store";
 
 interface EffectInput {
   instanceId: string;

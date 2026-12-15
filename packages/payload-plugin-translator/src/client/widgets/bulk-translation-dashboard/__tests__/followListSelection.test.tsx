@@ -4,18 +4,18 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Abilities } from "../../../../types/wire/TranslateKitConfig.js";
-import { InMemoryBulkSelectionRepository } from "../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture.js";
+import type { Abilities } from "../../../../types/wire/TranslateKitConfig";
+import { InMemoryBulkSelectionRepository } from "../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture";
 import {
   BulkSelectionProvider,
   useBulkSelectionWrites,
-} from "../../../entities/bulk-selection/index.js";
-import { InMemoryCollectionDocumentsRepository } from "../../../entities/collection-documents/__tests__/InMemoryCollectionDocumentsRepository.fixture.js";
-import type { CollectionDocumentsRepository } from "../../../entities/collection-documents/model/CollectionDocumentsRepository.interface.js";
-import { CollectionDocumentsProvider } from "../../../entities/collection-documents/index.js";
-import { translationKeys } from "../../../entities/translation/queries/translationKeys.js";
-import { REQUEST_TIMEOUT_MS } from "../../../shared/api/createRequest.js";
-import { TranslateKitConfigProvider } from "../../../shared/config/index.js";
+} from "../../../entities/bulk-selection/index";
+import { InMemoryCollectionDocumentsRepository } from "../../../entities/collection-documents/__tests__/InMemoryCollectionDocumentsRepository.fixture";
+import type { CollectionDocumentsRepository } from "../../../entities/collection-documents/model/CollectionDocumentsRepository.interface";
+import { CollectionDocumentsProvider } from "../../../entities/collection-documents/index";
+import { translationKeys } from "../../../entities/translation/queries/translationKeys";
+import { REQUEST_TIMEOUT_MS } from "../../../shared/api/createRequest";
+import { TranslateKitConfigProvider } from "../../../shared/config/index";
 
 type Doc = { id: number; title: string; _isLocked?: boolean; _userEditing?: { id: number } };
 
@@ -49,9 +49,9 @@ vi.mock("@payloadcms/ui", async () => {
 
 const { SelectionProvider } = await import("@payloadcms/ui/providers/Selection");
 const { useSelection } = await import("@payloadcms/ui");
-const { useFollowEditorTicks } = await import("../ui/useFollowEditorTicks.js");
-const { useFreezeView } = await import("../ui/useFreezeView.js");
-const { overLimitLine } = await import("../model/overLimitLine.js");
+const { useFollowEditorTicks } = await import("../ui/useFollowEditorTicks");
+const { useFreezeView } = await import("../ui/useFreezeView");
+const { overLimitLine } = await import("../model/overLimitLine");
 
 const ABILITIES: Abilities = {
   translate: true,

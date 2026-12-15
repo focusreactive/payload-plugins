@@ -1,13 +1,10 @@
-import type {
-  FieldFingerprints,
-  SourceHash,
-} from "../content-projection/computeFieldFingerprints.js";
-import type { LeafAddress } from "../content-projection/idPath.js";
+import type { FieldFingerprints, SourceHash } from "../content-projection/computeFieldFingerprints";
+import type { LeafAddress } from "../content-projection/idPath";
 
-import { type LeafVerdict, isOwed, leafVerdicts } from "./leafVerdicts.js";
-import type { ProvenanceReceipt } from "./ProvenanceStore.interface.js";
+import { type LeafVerdict, isOwed, leafVerdicts } from "./leafVerdicts";
+import type { ProvenanceReceipt } from "./ProvenanceStore.interface";
 
-import { type RecordedClaim, type RecordedFingerprints, UNANSWERED } from "./SourceFingerprint.js";
+import { type RecordedClaim, type RecordedFingerprints, UNANSWERED } from "./SourceFingerprint";
 
 type OwedByLeaf = Readonly<Record<LeafAddress, boolean>>;
 

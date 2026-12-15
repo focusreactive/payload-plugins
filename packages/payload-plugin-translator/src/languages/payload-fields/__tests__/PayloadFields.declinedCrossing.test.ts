@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { collectTranslationTargets } from "../../../traversal/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { ContentCrossing, ContentOffer } from "../../contentCrossing.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
-import { type Tree, text, tree } from "../../__tests__/fixtures/lexical.js";
+import { collectTranslationTargets } from "../../../traversal/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { ContentCrossing, ContentOffer } from "../../contentCrossing";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language";
+import { type Tree, text, tree } from "../../__tests__/fixtures/lexical";
 
 type Body = { body: Tree };
 

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import { DismissStalenessHandler } from "../dismissStaleness.handler.js";
-import type { StalenessConfig } from "../model.js";
+import { DismissStalenessHandler } from "../dismissStaleness.handler";
+import type { StalenessConfig } from "../model";
 
 describe("DismissStalenessHandler with a target_lng outside the configured locales", () => {
   it("answers 400 and never dismisses", async () => {

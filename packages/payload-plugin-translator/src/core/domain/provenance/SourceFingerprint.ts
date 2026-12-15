@@ -5,8 +5,8 @@ import { z } from "zod";
 import {
   type SourceHash,
   SOURCE_HASH_PATTERN,
-} from "../content-projection/computeFieldFingerprints.js";
-import type { LeafAddress } from "../content-projection/idPath.js";
+} from "../content-projection/computeFieldFingerprints";
+import type { LeafAddress } from "../content-projection/idPath";
 
 /**
  * A leaf no run has answered — sent and never got back, or declined by an older version. It reads

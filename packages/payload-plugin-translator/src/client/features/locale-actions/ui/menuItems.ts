@@ -1,6 +1,6 @@
-import type { LocaleRow } from "../../../entities/translation/index.js";
-import type { MenuItem } from "../../../shared/ui/MoreMenu/index.js";
-import type { Abilities } from "../../../../types/wire/TranslateKitConfig.js";
+import type { LocaleRow } from "../../../entities/translation/index";
+import type { MenuItem } from "../../../shared/ui/MoreMenu/index";
+import type { Abilities } from "../../../../types/wire/TranslateKitConfig";
 
 type MenuOf = {
   row: LocaleRow;

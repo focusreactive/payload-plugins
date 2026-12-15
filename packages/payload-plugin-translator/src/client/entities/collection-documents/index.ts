@@ -1,6 +1,6 @@
-export { CollectionDocumentsProvider } from "./api/CollectionDocumentsContext.js";
-export { HttpCollectionDocumentsRepository } from "./api/HttpCollectionDocumentsRepository.js";
-export { narrowedTo } from "./model/narrowedTo.js";
-export { useMatchingDocuments } from "./queries/useMatchingDocuments.js";
-export { useCollectionDocumentsRepository } from "./api/CollectionDocumentsContext.js";
-export { useDocumentTitles } from "./queries/useDocumentTitles.js";
+export { CollectionDocumentsProvider } from "./api/CollectionDocumentsContext";
+export { HttpCollectionDocumentsRepository } from "./api/HttpCollectionDocumentsRepository";
+export { narrowedTo } from "./model/narrowedTo";
+export { useMatchingDocuments } from "./queries/useMatchingDocuments";
+export { useCollectionDocumentsRepository } from "./api/CollectionDocumentsContext";
+export { useDocumentTitles } from "./queries/useDocumentTitles";

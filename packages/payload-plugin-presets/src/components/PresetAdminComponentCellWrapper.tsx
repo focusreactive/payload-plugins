@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PresetAdminComponentCell } from "./PresetAdminComponentCell.js";
-import { usePresetsConfig } from "./usePresetsConfig.js";
-import type { MediaData } from "./shared/index.js";
+import { PresetAdminComponentCell } from "./PresetAdminComponentCell";
+import { usePresetsConfig } from "./usePresetsConfig";
+import type { MediaData } from "./shared/index";
 
 interface CellProps {
   cellData?: number | string | MediaData | null;

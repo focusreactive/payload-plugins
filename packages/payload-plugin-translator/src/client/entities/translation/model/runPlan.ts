@@ -1,15 +1,15 @@
-import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
-import { isLiveRun } from "./documentPanelStatus.js";
-import { checkStateOfCounts, initialSelection } from "./fieldSelection.js";
-import { allAddresses } from "./fieldTree.js";
-import { listAnswersFor } from "./listAnswers.js";
-import { type LocaleRow, localeRowOf, treeModeOf } from "./localeRow.js";
-import type { LocalePick, RunDraft } from "./RunDraft.types.js";
-import type { PlanInput, PlannedLocale, RunPlan } from "./RunPlan.types.js";
-import { runOfferOf } from "./runOffer.js";
-import { runScopeOf } from "./runScope.js";
-import { withWholeParts } from "./wholeParts.js";
+import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
+import { isLiveRun } from "./documentPanelStatus";
+import { checkStateOfCounts, initialSelection } from "./fieldSelection";
+import { allAddresses } from "./fieldTree";
+import { listAnswersFor } from "./listAnswers";
+import { type LocaleRow, localeRowOf, treeModeOf } from "./localeRow";
+import type { LocalePick, RunDraft } from "./RunDraft.types";
+import type { PlanInput, PlannedLocale, RunPlan } from "./RunPlan.types";
+import { runOfferOf } from "./runOffer";
+import { runScopeOf } from "./runScope";
+import { withWholeParts } from "./wholeParts";
 
 type Planning = {
   state: LocaleState;

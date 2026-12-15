@@ -1,4 +1,4 @@
-import { TranslatorConfigError } from "../../../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../../../core/errors/index";
 
 export const staleJobTimeoutOf = (option: number | undefined, fallbackMs: number): number => {
   const staleJobTimeoutMs = option ?? fallbackMs;

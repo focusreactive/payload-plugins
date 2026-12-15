@@ -1,7 +1,7 @@
-import type { UnlinkedList } from "../../../../types/wire/DocumentTranslationState.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types.js";
-import type { ListAnswer } from "./DocumentEnqueue.types.js";
+import type { UnlinkedList } from "../../../../types/wire/DocumentTranslationState";
+import { plural } from "../../../shared/lib/text/plural";
+import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types";
+import type { ListAnswer } from "./DocumentEnqueue.types";
 
 const SKIPPED_UNTIL_CHOSEN =
   "made by hand, so translation skips them until you choose what to do with them.";

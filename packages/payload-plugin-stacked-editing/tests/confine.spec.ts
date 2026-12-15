@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { editorColumnBounds } from "../src/lib/confine.js";
+import { editorColumnBounds } from "../src/lib/confine";
 
 describe("editorColumnBounds", () => {
   it("spans from the editor column to the preview, below the document controls", () => {

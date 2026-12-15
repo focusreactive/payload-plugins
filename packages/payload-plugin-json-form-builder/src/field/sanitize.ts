@@ -1,6 +1,6 @@
 import { GuardError, escapeHtml } from "@focus-reactive/payload-plugin-guard";
-import { safeHtml, type SafeNode } from "./richHtml.js";
-import { isObject, isTyped } from "./typedJson.js";
+import { safeHtml, type SafeNode } from "./richHtml";
+import { isObject, isTyped } from "./typedJson";
 
 const EMPTY = new Set(["br", "hr"]);
 

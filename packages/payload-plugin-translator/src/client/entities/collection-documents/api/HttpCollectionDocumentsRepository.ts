@@ -1,15 +1,15 @@
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
-import type { ViewDocuments } from "../../../../types/wire/ViewDocuments.js";
-import type { ApiRequest } from "../../../shared/api/createRequest.js";
-import { idOf } from "../../../shared/utils/idOf.js";
-import { titleOf } from "../../../shared/utils/titleOf.js";
+import { ENDPOINTS } from "../../../../types/wire/endpoints";
+import type { ViewDocuments } from "../../../../types/wire/ViewDocuments";
+import type { ApiRequest } from "../../../shared/api/createRequest";
+import { idOf } from "../../../shared/utils/idOf";
+import { titleOf } from "../../../shared/utils/titleOf";
 import type {
   CollectionDocumentsRepository,
   MatchingRequest,
   TitlesById,
   TitlesRequest,
-} from "../model/CollectionDocumentsRepository.interface.js";
-import { foundDocumentsAnswer, viewDocumentsAnswer } from "./answers.js";
+} from "../model/CollectionDocumentsRepository.interface";
+import { foundDocumentsAnswer, viewDocumentsAnswer } from "./answers";
 
 type Requests = { plugin: ApiRequest; payloadRest: ApiRequest };
 

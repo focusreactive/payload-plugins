@@ -1,4 +1,4 @@
-import type { DocumentId } from "../../../types/wire/primitives.js";
+import type { DocumentId } from "../../../types/wire/primitives";
 
 export function idOf(value: unknown): DocumentId | null {
   if (typeof value === "string") return value;

@@ -1,7 +1,7 @@
 import type { Config } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { stackedEditing } from "../src/plugin.js";
+import { stackedEditing } from "../src/plugin";
 
 const config = {
   collections: [

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { idleWords, liveLine, planSummary, runControlNames, translateText } from "../barText.js";
-import { failedLine, replacesFailedRun, retryNote, retryText } from "../failedRunText.js";
+import { idleWords, liveLine, planSummary, runControlNames, translateText } from "../barText";
+import { failedLine, replacesFailedRun, retryNote, retryText } from "../failedRunText";
 
 const AT = "2026-12-07T09:00:00.000Z";
 const SOON = new Date("2026-12-07T09:01:00.000Z");
