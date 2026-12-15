@@ -1,4 +1,4 @@
-import type { World } from "../../../core/domain/world/index.js";
+import type { World } from "../../../core/domain/world/index";
 
 export type PublishScope = {
   publishSpecificLocale: string;

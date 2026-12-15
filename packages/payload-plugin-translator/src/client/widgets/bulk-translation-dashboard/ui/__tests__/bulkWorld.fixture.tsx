@@ -3,22 +3,22 @@ import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
 
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
-import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture.js";
+import type { Abilities } from "../../../../../types/wire/TranslateKitConfig";
+import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture";
 import {
   BulkSelectionProvider,
   type SelectionEntry,
-} from "../../../../entities/bulk-selection/index.js";
-import { InMemoryCollectionDocumentsRepository } from "../../../../entities/collection-documents/__tests__/InMemoryCollectionDocumentsRepository.fixture.js";
-import { CollectionDocumentsProvider } from "../../../../entities/collection-documents/index.js";
+} from "../../../../entities/bulk-selection/index";
+import { InMemoryCollectionDocumentsRepository } from "../../../../entities/collection-documents/__tests__/InMemoryCollectionDocumentsRepository.fixture";
+import { CollectionDocumentsProvider } from "../../../../entities/collection-documents/index";
 import type {
   DocumentSeed,
   WorldRules,
-} from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
-import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
+} from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
+import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
+import { TranslationRepositoryProvider } from "../../../../entities/translation/index";
+import { TranslateKitConfigProvider } from "../../../../shared/config/index";
 
 export const LOCALES = { source: "en", targets: ["de", "fr", "es"] };
 export const CHOICES = [

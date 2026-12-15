@@ -1,8 +1,7 @@
 "use client";
 
 import { cva } from "class-variance-authority";
-import { useRef } from "react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 const segmentVariants = cva(
   "inline-flex items-center gap-[5px] px-[11px] py-[4px] rounded-rs text-[11px] font-medium border-0 cursor-pointer",

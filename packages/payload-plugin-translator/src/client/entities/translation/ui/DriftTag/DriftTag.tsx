@@ -2,9 +2,9 @@
 
 import { Fragment } from "react";
 
-import type { Drift, DriftCounts } from "../../model/drift.js";
-import { plural } from "../../../../shared/lib/text/plural.js";
-import { Tag } from "../Tag/index.js";
+import type { Drift, DriftCounts } from "../../model/drift";
+import { plural } from "../../../../shared/lib/text/plural";
+import { Tag } from "../Tag/index";
 
 import styles from "./styles.module.scss";
 

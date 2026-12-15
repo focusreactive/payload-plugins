@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { CollectionStatusEntry } from "../../../../../types/wire/CollectionStatus.js";
-import { liveIdsOf } from "../collectionStatus.js";
+import type { CollectionStatusEntry } from "../../../../../types/wire/CollectionStatus";
+import { liveIdsOf } from "../collectionStatus";
 
 const entry = (
   collection_id: string,

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints.js";
-import type { RecordedFingerprints } from "../SourceFingerprint.js";
-import { UNANSWERED } from "../SourceFingerprint.js";
-import { asHash } from "./fixtures/claims.js";
-import { leafVerdicts } from "../leafVerdicts.js";
-import { driftedAddresses } from "../staleness.js";
+import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints";
+import { type RecordedFingerprints, UNANSWERED } from "../SourceFingerprint";
+import { asHash } from "./fixtures/claims";
+import { leafVerdicts } from "../leafVerdicts";
+import { driftedAddresses } from "../staleness";
 
 const hashed = (fields: Record<string, string>): FieldFingerprints =>
   Object.fromEntries(Object.entries(fields).map(([address, seed]) => [address, asHash(seed)]));

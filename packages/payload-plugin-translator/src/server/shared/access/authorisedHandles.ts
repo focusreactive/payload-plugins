@@ -1,9 +1,9 @@
 import type { PayloadRequest } from "payload";
 
-import type { RunAssignment, RunHandle } from "../../modules/task-runner/types.js";
+import type { RunAssignment, RunHandle } from "../../modules/task-runner/types";
 
-import type { AuthorisedHandle } from "./authorised.js";
-import { refusedDocuments } from "./refusedDocuments.js";
+import type { AuthorisedHandle } from "./authorised";
+import { refusedDocuments } from "./refusedDocuments";
 
 function asHandles(handles: readonly RunHandle[]): AuthorisedHandle[] {
   return handles as AuthorisedHandle[];

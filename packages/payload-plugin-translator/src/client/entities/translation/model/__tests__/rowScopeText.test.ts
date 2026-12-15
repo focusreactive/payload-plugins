@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rowScopeText } from "../rowScopeText.js";
+import { rowScopeText } from "../rowScopeText";
 
 describe("what a row says it will get", () => {
   it.each([

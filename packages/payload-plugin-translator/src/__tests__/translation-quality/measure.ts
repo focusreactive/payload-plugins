@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { connectOpenAI } from "./connectOpenAI.js";
-import { messageChain } from "./messageChain.js";
-import { redact } from "./redact.js";
-import { runMeasurement } from "./runMeasurement.js";
+import { connectOpenAI } from "./connectOpenAI";
+import { messageChain } from "./messageChain";
+import { redact } from "./redact";
+import { runMeasurement } from "./runMeasurement";
 
 const OUTPUT_FOLDER = path.join(
   path.dirname(fileURLToPath(import.meta.url)),

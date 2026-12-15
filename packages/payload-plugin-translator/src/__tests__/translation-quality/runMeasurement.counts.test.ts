@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { AskModel } from "../../translation-providers/shared/AskModel.provider.js";
-import { CORPUS } from "./corpus.js";
-import { echoingModel } from "./echoingModel.js";
-import { runMeasurement } from "./runMeasurement.js";
+import type { AskModel } from "../../translation-providers/shared/AskModel.provider";
+import { CORPUS } from "./corpus";
+import { echoingModel } from "./echoingModel";
+import { runMeasurement } from "./runMeasurement";
 
 const BREAKS: Record<number, (encoded: string) => string> = {
   0: (encoded) => encoded.replace(/<2>[^<]*<\/2>/u, ""),

@@ -5,11 +5,11 @@ import {
 } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, JsonObject } from "payload";
 
-import { readUnsaved } from "../lib/readUnsaved.js";
-import { MAX_ID_LIST } from "../lib/constants.js";
-import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types.js";
-import { renderPage } from "./renderPage.js";
-import { readableTarget, readId, type Target } from "./target.js";
+import { readUnsaved } from "../lib/readUnsaved";
+import { MAX_ID_LIST } from "../lib/constants";
+import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types";
+import { renderPage } from "./renderPage";
+import { readableTarget, readId, type Target } from "./target";
 
 type RenderInput = Target & { data: JsonObject; scrollY?: number };
 

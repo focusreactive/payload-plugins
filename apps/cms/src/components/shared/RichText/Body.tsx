@@ -1,7 +1,8 @@
 import type { DefaultNodeTypes, SerializedLinkNode } from "@payloadcms/richtext-lexical";
 import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
-import type { JSXConverterArgs, JSXConvertersFunction } from "@payloadcms/richtext-lexical/react";
 import {
+  type JSXConverterArgs,
+  type JSXConvertersFunction,
   LinkJSXConverter,
   ListJSXConverter,
   RichText as RichTextReact,
@@ -15,8 +16,7 @@ import { CodeInlineComponent } from "@/blocks/Code/InlineComponent";
 import { CtaBannerInlineComponent } from "@/blocks/CtaBanner/InlineComponent";
 import { LogosInlineComponent } from "@/blocks/Logos/InlineComponent";
 import { cn } from "@/components/utils";
-import { proseVariants } from "@/components/richText/proseVariants";
-import type { ProseVariant } from "@/components/richText/proseVariants";
+import { proseVariants, type ProseVariant } from "@/components/richText/proseVariants";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import type { Locale } from "@/lib/types";
 import { getDocumentPath } from "@/lib/utils/path/getDocumentPath";
@@ -37,7 +37,8 @@ const HIGHLIGHT_ICONS = [House, Asterisk, Link2, Check] as const;
 const createInternalDocToHref =
   (locale: Locale) =>
   ({ linkNode }: { linkNode: SerializedLinkNode }): string => {
-    const path = getDocumentPath(linkNode.fields.doc!);
+    const { doc } = linkNode.fields;
+    const path = doc ? getDocumentPath(doc) : undefined;
     if (!path) {
       throw new TypeError("Expected a populated document");
     }

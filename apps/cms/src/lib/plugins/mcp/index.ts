@@ -5,8 +5,7 @@ import { buildUrl } from "@/lib/utils/path/buildUrl";
 import type { Page } from "@/payload-types";
 
 import { overrideAuth } from "./overrideAuth";
-import { createMcpTools } from "./tools";
-import type { McpToolsRegistry } from "./tools";
+import { createMcpTools, type McpToolsRegistry } from "./tools";
 import { uploadImage } from "./tools/uploadImage";
 
 const registry: McpToolsRegistry = {

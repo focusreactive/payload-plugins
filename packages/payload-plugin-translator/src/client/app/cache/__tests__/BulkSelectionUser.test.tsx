@@ -3,12 +3,12 @@ import { render, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
-import { useBulkSelectionContext } from "../../../entities/bulk-selection/api/BulkSelectionContext.js";
-import type { BulkSelectionRepository } from "../../../entities/bulk-selection/model/BulkSelectionRepository.interface.js";
-import { useBulkSelectionWrites } from "../../../entities/bulk-selection/mutations/useBulkSelectionWrites.js";
-import { useBulkSelection } from "../../../entities/bulk-selection/queries/useBulkSelection.js";
-import { CacheProvider } from "../CacheProvider.js";
+import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig";
+import { useBulkSelectionContext } from "../../../entities/bulk-selection/api/BulkSelectionContext";
+import type { BulkSelectionRepository } from "../../../entities/bulk-selection/model/BulkSelectionRepository.interface";
+import { useBulkSelectionWrites } from "../../../entities/bulk-selection/mutations/useBulkSelectionWrites";
+import { useBulkSelection } from "../../../entities/bulk-selection/queries/useBulkSelection";
+import { CacheProvider } from "../CacheProvider";
 
 const auth = vi.hoisted(() => ({ user: null as { id: string | number } | null }));
 

@@ -10,11 +10,11 @@ import {
   useAuth,
   useDocumentDrawer,
 } from "@payloadcms/ui";
-import { usePresetsConfig } from "../../usePresetsConfig.js";
-import { useOpenDrawer } from "../../blocksDrawer/OpenDrawerContext.js";
+import { usePresetsConfig } from "../../usePresetsConfig";
+import { useOpenDrawer } from "../../blocksDrawer/OpenDrawerContext";
 import { Data } from "payload";
-import { PresetBlockData } from "./types.js";
-import { cleanPresetData } from "../../utils.js";
+import { PresetBlockData } from "./types";
+import { cleanPresetData } from "../../utils";
 
 interface SaveAsPresetCoreProps {
   presetBlockData: PresetBlockData;

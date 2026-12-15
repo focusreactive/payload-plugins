@@ -37,7 +37,7 @@ export const Header: CollectionConfig<"header"> = {
       type: "text",
     },
     {
-      defaultValue: async () => getDefaultMediaId(),
+      defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
       label: { en: "Logo", es: "Logo" },
       name: "logo",
       relationTo: "media",

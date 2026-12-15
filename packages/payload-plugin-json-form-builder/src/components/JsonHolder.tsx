@@ -2,11 +2,10 @@
 
 import { clsx as cn } from "clsx";
 import { Collapsible, FieldDescription } from "@payloadcms/ui";
-import { JsonFields } from "./JsonNode.js";
-import { JsonFolded } from "./JsonFolded.js";
-import { JsonTabs } from "./JsonTabs.js";
-import type { Drag } from "./JsonNode.js";
-import type { Container, TypedNode } from "../field/typedJson.js";
+import { JsonFields, type Drag } from "./JsonNode";
+import { JsonFolded } from "./JsonFolded";
+import { JsonTabs } from "./JsonTabs";
+import type { Container, TypedNode } from "../field/typedJson";
 import type { ReactNode } from "react";
 
 export const JsonHolder = ({

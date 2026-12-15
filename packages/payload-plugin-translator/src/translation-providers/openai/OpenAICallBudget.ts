@@ -1,5 +1,5 @@
-import type { CallBudget } from "../../core/domain/translation-providers/index.js";
-import type { OpenAIStructuredOutput } from "./askOpenAI.js";
+import type { CallBudget } from "../../core/domain/translation-providers/index";
+import type { OpenAIStructuredOutput } from "./askOpenAI";
 
 /**
  * Characters that came back inside the measured latency. Against `gpt-5.4-mini` on 2026-12-04,

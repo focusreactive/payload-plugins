@@ -16,16 +16,16 @@ import {
 } from "@payloadcms/ui";
 import { useId, useState, type ReactNode } from "react";
 
-import type { WorkflowState } from "../../server/queries.js";
-import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
-import type { People } from "../shared/format.js";
-import { publishNoteOf, runsOf, type PublishNote } from "../shared/indicator.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
-import { HistoryList } from "./HistoryList.js";
-import { RunFacts } from "./RunFacts.js";
-import { PublishLine, RunMain, StartAgain, type PendingAction } from "./RunMain.js";
-import { StageStepper } from "./StageStepper.js";
-import type { useWorkflowState } from "./useWorkflowState.js";
+import type { WorkflowState } from "../../server/queries";
+import type { InstanceView, ViewAction, ViewActivity } from "../../types";
+import type { People } from "../shared/format";
+import { publishNoteOf, runsOf, type PublishNote } from "../shared/indicator";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
+import { HistoryList } from "./HistoryList";
+import { RunFacts } from "./RunFacts";
+import { PublishLine, RunMain, StartAgain, type PendingAction } from "./RunMain";
+import { StageStepper } from "./StageStepper";
+import type { useWorkflowState } from "./useWorkflowState";
 
 type Controls = ReturnType<typeof useWorkflowState>;
 type Available = WorkflowState["available"][number];

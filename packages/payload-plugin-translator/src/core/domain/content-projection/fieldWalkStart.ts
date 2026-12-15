@@ -1,5 +1,5 @@
-import { isObject } from "../../kernel/utils/isObject.js";
-import type { FieldLike } from "../../kernel/field-traversal/types.js";
+import { isObject } from "../../kernel/utils/isObject";
+import type { FieldLike } from "../../kernel/field-traversal/types";
 
 /**
  * What a walk over a Payload document is started from, named here rather than beside the language

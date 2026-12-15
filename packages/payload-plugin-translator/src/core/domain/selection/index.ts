@@ -1,4 +1,4 @@
-export { narrowSelection } from "./narrowSelection.js";
-export type { LeafAnswer } from "./narrowSelection.js";
-export type { TranslationFilter } from "./TranslationFilter.js";
-export { DocumentIndependentFilterSchema, TranslationFilterSchema } from "./TranslationFilter.js";
+export { narrowSelection } from "./narrowSelection";
+export type { LeafAnswer } from "./narrowSelection";
+export type { TranslationFilter } from "./TranslationFilter";
+export { DocumentIndependentFilterSchema, TranslationFilterSchema } from "./TranslationFilter";

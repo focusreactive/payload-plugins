@@ -1,6 +1,6 @@
-import { PARAGRAPH_FIELDS } from "./corpus.js";
-import type { FieldFailure, Judgement } from "./Judgement.types.js";
-import type { Row } from "./Row.types.js";
+import { PARAGRAPH_FIELDS } from "./corpus";
+import type { FieldFailure, Judgement } from "./Judgement.types";
+import type { Row } from "./Row.types";
 
 type Column = Exclude<keyof Row, "model" | "language" | "paragraphs usable" | "plain untouched">;
 

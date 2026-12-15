@@ -1,7 +1,7 @@
 "use client";
 
-import { useThumbnail } from "../hooks/useThumbnail.js";
-import type { PreviewMedia } from "../lib/preview.js";
+import { useThumbnail } from "../hooks/useThumbnail";
+import type { PreviewMedia } from "../lib/preview";
 
 const BASE = "stacked-editing-card";
 

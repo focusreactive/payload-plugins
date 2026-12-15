@@ -1,6 +1,6 @@
-import type { TaskStatus } from "../task-runner/types.js";
+import type { TaskStatus } from "../task-runner/types";
 
-import type { RunOutcome, RunRecord } from "./RunRecord.types.js";
+import type { RunOutcome, RunRecord } from "./RunRecord.types";
 
 export type ReportedRun = {
   row: RunRecord;

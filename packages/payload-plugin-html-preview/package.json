@@ -52,13 +52,10 @@
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
   "scripts": {
-    "build": "bun run embed && bun run build:swc && bun run build:types",
+    "build": "bun run embed && tsup && tsc --emitDeclarationOnly --outDir dist && tsc-alias --resolve-full-paths",
     "embed": "node scripts/embed-frame.mjs",
-    "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths --ignore \"src/frame/*.js\"",
-    "build:types": "tsc --emitDeclarationOnly --outDir dist",
     "check-types": "bun run embed && tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json",
-    "clean": "rm -rf dist",
-    "dev": "bun run embed && bun run build:swc -- --watch",
+    "dev": "bun run embed && tsup --watch --no-clean --onSuccess \"tsc-alias --resolve-full-paths\"",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
@@ -80,13 +77,13 @@
   "devDependencies": {
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.8.2",
-    "@swc/core": "1.16.30",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "jsdom": "26.1.0",
     "payload": "3.90.1",
     "react": "19.2.1",
+    "tsc-alias": "1.9.12",
+    "tsup": "8.0.0",
     "typescript": "5.9.2",
     "vitest": "^5.1.2"
   }

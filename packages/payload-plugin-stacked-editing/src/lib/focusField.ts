@@ -1,5 +1,5 @@
-import { FLASH_CLASS, OWNER_ATTRIBUTE, PANEL_BODY_CLASS } from "./constants.js";
-import { fieldDomIdOf } from "./domPath.js";
+import { FLASH_CLASS, OWNER_ATTRIBUTE, PANEL_BODY_CLASS } from "./constants";
+import { fieldDomIdOf } from "./domPath";
 
 const FOCUSABLE = '[data-lexical-editor="true"], input:not([type="hidden"]), textarea, select';
 // An upload or relationship field with a value has no input, only its buttons.

@@ -1,6 +1,6 @@
-import type { ProviderFacts } from "./ProviderFacts.types.js";
-import { TranslatorError } from "./TranslatorError.js";
-import { isEmpty } from "../kernel/utils/isEmpty.js";
+import type { ProviderFacts } from "./ProviderFacts.types";
+import { TranslatorError } from "./TranslatorError";
+import { isEmpty } from "../kernel/utils/isEmpty";
 
 export function factsOf(error: unknown): ProviderFacts {
   if (!(error instanceof Error)) return {};

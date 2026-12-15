@@ -8,8 +8,8 @@ import {
   loginHeaders,
   rest,
   timestampAfterEverythingSoFar,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
 
 let ctx: AuditTestPayload;
 let signedInEditor: Record<string, string>;

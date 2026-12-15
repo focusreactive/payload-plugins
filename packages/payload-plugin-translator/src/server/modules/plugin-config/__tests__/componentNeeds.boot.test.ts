@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
 import {
   bulkTranslationDashboard,
   translateDocumentControl,
   translationStatusColumn,
-} from "../../../../composition/components/index.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import { RIGHT, bootComponents, component } from "./componentFixtures.js";
-import { everyoneInDocuments } from "./bootWith.js";
+} from "../../../../composition/components/index";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import { RIGHT, bootComponents, component } from "./componentFixtures";
+import { everyoneInDocuments } from "./bootWith";
 
 const needing = (...names: string[]) =>
   component(
@@ -28,16 +28,16 @@ describe("a component's `needs` is checked after every module and component ran"
     });
 
     await expect(attempt).rejects.toThrow(TranslatorConfigError);
-    await expect(attempt).rejects.toThrow(/beforeListTable \/components\/ExportButton/);
-    await expect(attempt).rejects.toThrow(/"audit"/);
+    await expect(attempt).rejects.toThrow(/beforeListTable \/components\/ExportButton/u);
+    await expect(attempt).rejects.toThrow(/"audit"/u);
   });
 
   it("does not depend on the order of `components`", async () => {
     const fine = needing("translator:document-translation");
     const broken = needing("audit");
 
-    await expect(bootComponents([fine, broken])).rejects.toThrow(/"audit"/);
-    await expect(bootComponents([broken, fine])).rejects.toThrow(/"audit"/);
+    await expect(bootComponents([fine, broken])).rejects.toThrow(/"audit"/u);
+    await expect(bootComponents([broken, fine])).rejects.toThrow(/"audit"/u);
   });
 
   it("is satisfied by listing the module", async () => {
@@ -54,12 +54,12 @@ describe("a component's `needs` is checked after every module and component ran"
   it("names a component that attached nothing by that", async () => {
     const attempt = bootComponents([component(() => undefined, ["audit"])]);
 
-    await expect(attempt).rejects.toThrow(/a component that attached nothing/);
+    await expect(attempt).rejects.toThrow(/a component that attached nothing/u);
   });
 
   it("satisfies translator:provenance only when provenance is on", async () => {
     await expect(bootComponents([needing("translator:provenance")])).rejects.toThrow(
-      /translator:provenance/
+      /translator:provenance/u
     );
     await expect(
       bootComponents([needing("translator:provenance")], { provenance: true })
@@ -84,7 +84,7 @@ describe("a component's `needs` is checked after every module and component ran"
     "%s refuses with only fieldTranslation listed, and boots with documentTranslation",
     async (_name, make) => {
       await expect(bootComponents([make()], { modules: [fieldTranslation()] })).rejects.toThrow(
-        /translator:document-translation/
+        /translator:document-translation/u
       );
       await expect(
         bootComponents([make()], {

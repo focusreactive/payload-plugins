@@ -1,6 +1,6 @@
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
-import type { ProvenanceLogger } from "./Provenance.shapes.js";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import { swallowOrThrow } from "../../shared/payload/swallowOrThrow";
+import type { ProvenanceLogger } from "./Provenance.shapes";
 
 /** What a failed best-effort step names in the log, beyond the error and the message. */
 type AboutTheReceipt = {

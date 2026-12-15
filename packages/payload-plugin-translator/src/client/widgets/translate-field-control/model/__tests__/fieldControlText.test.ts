@@ -6,7 +6,7 @@ import {
   translateName,
   translatingName,
   undoName,
-} from "../fieldControlText.js";
+} from "../fieldControlText";
 
 describe("the field button's direction", () => {
   it("joins the two codes in upper case with an arrow", () => {

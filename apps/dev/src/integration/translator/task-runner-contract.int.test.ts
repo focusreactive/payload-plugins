@@ -1,8 +1,7 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { assertTaskRunnerContract } from "@focus-reactive/payload-plugin-translator/testing";
 import { afterAll, beforeAll, vi } from "vitest";
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 let ctx: TestPayload;
 

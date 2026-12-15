@@ -1,34 +1,32 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
 
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { asRequester } from "../../../shared/payload/RequestScope.shapes";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const { pipelineResult } =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(pipelineResult({ title: "Titel" })) };
 });
 
-vi.mock("../../../shared/access/permission.js", () => ({
+vi.mock("../../../shared/access/permission", () => ({
   rebuildRequester: vi.fn().mockResolvedValue(null),
   checkTranslationPermission: vi.fn(),
   mayWrite: vi.fn().mockResolvedValue(true),
 }));
 
 const permission = async () =>
-  (await import("../../../shared/access/permission.js")).checkTranslationPermission as ReturnType<
+  (await import("../../../shared/access/permission")).checkTranslationPermission as ReturnType<
     typeof vi.fn
   >;
 
 const rebuilt = async () =>
-  (await import("../../../shared/access/permission.js")).rebuildRequester as ReturnType<
-    typeof vi.fn
-  >;
+  (await import("../../../shared/access/permission")).rebuildRequester as ReturnType<typeof vi.fn>;
 
 const ANNA = { id: "anna", collection: "users" };
 

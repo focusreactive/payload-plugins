@@ -10,8 +10,9 @@ import {
   loginHeaders,
   PASSWORD,
   rest,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 const ADMIN_EMAIL = "a@example.com";
 const MEMBER_EMAIL = "member@example.com";

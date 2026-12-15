@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ListLocaleState } from "../../../../../types/wire/ListTranslationState.js";
-import type { RunState } from "../../../../../types/wire/RunState.js";
-import { listChipOf } from "../listChip.js";
+import type { ListLocaleState } from "../../../../../types/wire/ListTranslationState";
+import type { RunState } from "../../../../../types/wire/RunState";
+import { listChipOf } from "../listChip";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const run = { locales: ["de"], queuedAt: AT };

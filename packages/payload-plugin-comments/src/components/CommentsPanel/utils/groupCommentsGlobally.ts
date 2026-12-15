@@ -22,6 +22,9 @@ export type EntityCommentsEntry = CollectionCommentsEntry | GlobalCommentsEntry;
 
 const extractCommentCreatedAtTime = (c: Comment) => new Date(c.createdAt).getTime();
 
+const oldestInGlobalFields = (fields: Map<FieldPath, Comment[]>) =>
+  Math.min(...[...fields.values()].flat().map(extractCommentCreatedAtTime));
+
 export function groupCommentsGlobally(comments: Comment[]): EntityCommentsEntry[] {
   const collections = new Map<string, CollectionCommentsMapByDoc>();
   const globals = new Map<string, CommentsMap>();
@@ -31,13 +34,21 @@ export function groupCommentsGlobally(comments: Comment[]): EntityCommentsEntry[
       const slug = comment.globalSlug;
       const field = comment.fieldPath ?? null;
 
-      if (!globals.has(slug)) globals.set(slug, new Map());
+      let fields = globals.get(slug);
 
-      const fields = globals.get(slug)!;
+      if (!fields) {
+        fields = new Map();
+        globals.set(slug, fields);
+      }
 
-      if (!fields.has(field)) fields.set(field, []);
+      let fieldComments = fields.get(field);
 
-      fields.get(field)!.push(comment);
+      if (!fieldComments) {
+        fieldComments = [];
+        fields.set(field, fieldComments);
+      }
+
+      fieldComments.push(comment);
 
       continue;
     }
@@ -47,17 +58,28 @@ export function groupCommentsGlobally(comments: Comment[]): EntityCommentsEntry[
     const field = comment.fieldPath ?? null;
     if (!slug || !docId) continue;
 
-    if (!collections.has(slug)) collections.set(slug, new Map());
+    let docs = collections.get(slug);
 
-    const docs = collections.get(slug)!;
+    if (!docs) {
+      docs = new Map();
+      collections.set(slug, docs);
+    }
 
-    if (!docs.has(docId)) docs.set(docId, new Map());
+    let fields = docs.get(docId);
 
-    const fields = docs.get(docId)!;
+    if (!fields) {
+      fields = new Map();
+      docs.set(docId, fields);
+    }
 
-    if (!fields.has(field)) fields.set(field, []);
+    let fieldComments = fields.get(field);
 
-    fields.get(field)!.push(comment);
+    if (!fieldComments) {
+      fieldComments = [];
+      fields.set(field, fieldComments);
+    }
+
+    fieldComments.push(comment);
   }
 
   // Sort collection inner maps
@@ -87,9 +109,6 @@ export function groupCommentsGlobally(comments: Comment[]): EntityCommentsEntry[
         .flatMap((fields) => [...fields.values()].flat())
         .map(extractCommentCreatedAtTime)
     );
-
-  const oldestInGlobalFields = (fields: Map<FieldPath, Comment[]>) =>
-    Math.min(...[...fields.values()].flat().map(extractCommentCreatedAtTime));
 
   const entries: Array<{ entry: EntityCommentsEntry; time: number }> = [];
 

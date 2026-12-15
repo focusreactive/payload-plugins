@@ -1,12 +1,12 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { routesFor } from "../_lib/routesFor.js";
-import { GetDocumentStateHandler } from "./handler.js";
-import type { GetDocumentStateConfig } from "./model.js";
+import { routesFor } from "../_lib/routesFor";
+import { GetDocumentStateHandler } from "./handler";
+import type { GetDocumentStateConfig } from "./model";
 
 /**
  * Reuses the host's existing `document-status` action, so this read needs no new entry in a host's

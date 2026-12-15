@@ -5,8 +5,7 @@ import { CMSLink } from "@/components/shared/CMSLink";
 import type { EyebrowTone } from "@/components/Eyebrow";
 import type { CtaBannerInline } from "@/payload-types";
 
-import { CtaBanner } from "./ui";
-import type { CtaBannerVariant } from "./ui";
+import { CtaBanner, type CtaBannerVariant } from "./ui";
 
 const eyebrowToneByVariant: Record<CtaBannerVariant, EyebrowTone> = {
   accent: "default",

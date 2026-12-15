@@ -1,13 +1,13 @@
 import type { CollectionConfig, Config, Field } from "payload";
 
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import { addToImportMap, targetKey } from "./addToImportMap.js";
-import type { ColumnContribution } from "./Contribution.types.js";
-import { CollectionFieldClashError } from "./errors/CollectionFieldClashError.js";
-import type { GuardedEntry } from "./GuardedEntry.types.js";
-import { stableFingerprint } from "./componentProps.js";
-import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "./pluginField.js";
+import { addToImportMap, targetKey } from "./addToImportMap";
+import type { ColumnContribution } from "./Contribution.types";
+import { CollectionFieldClashError } from "./errors/CollectionFieldClashError";
+import type { GuardedEntry } from "./GuardedEntry.types";
+import { stableFingerprint } from "./componentProps";
+import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "./pluginField";
 
 /**
  * Payload's own sanitizing refuses a clash inside a row or an unnamed tab.

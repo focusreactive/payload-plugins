@@ -2,7 +2,7 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CHOICES, LABELS, renderBulkWorld } from "./bulkWorld.fixture.js";
+import { CHOICES, LABELS, renderBulkWorld } from "./bulkWorld.fixture";
 
 const LIST = vi.hoisted(() => ({
   query: { page: 1 } as object,
@@ -50,7 +50,7 @@ vi.stubGlobal(
 
 const { SelectionProvider } = await import("@payloadcms/ui/providers/Selection");
 const { useSelection } = await import("@payloadcms/ui");
-const { BulkPanelHost } = await import("../BulkPanelHost.js");
+const { BulkPanelHost } = await import("../BulkPanelHost");
 
 type Api = ReturnType<typeof useSelection>;
 const api: { current: Api | null } = { current: null };

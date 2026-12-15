@@ -1,21 +1,18 @@
-import type { IdPath } from "../../../../domain/content-projection/idPath.js";
+import type { IdPath } from "../../../../domain/content-projection/idPath";
 import { describe, expect, it } from "vitest";
 
-import { mustPropagate } from "../../../../errors/index.js";
-import {
-  readFailureReason,
-  type UserFacingFailureReason,
-} from "../../../../errors/failureReason.js";
-import { askOpenAI } from "../../../../../translation-providers/openai/askOpenAI.js";
-import type { OpenAIClientShape } from "../../../../../translation-providers/openai/index.js";
-import { createTranslationProvider } from "../../../../../translation-providers/shared/AskModel.provider.js";
-import { TranslationStage } from "../Translation.stage.js";
-import type { PipelineContext } from "../../../types/index.js";
-import { DEFAULT_LIST_POLICY } from "../../../../domain/row-pairing/index.js";
+import { mustPropagate } from "../../../../errors/index";
+import { readFailureReason, type UserFacingFailureReason } from "../../../../errors/failureReason";
+import { askOpenAI } from "../../../../../translation-providers/openai/askOpenAI";
+import type { OpenAIClientShape } from "../../../../../translation-providers/openai/index";
+import { createTranslationProvider } from "../../../../../translation-providers/shared/AskModel.provider";
+import { TranslationStage } from "../Translation.stage";
+import type { PipelineContext } from "../../../types/index";
+import { DEFAULT_LIST_POLICY } from "../../../../domain/row-pairing/index";
 import type {
   TranslationOutput,
   TranslationProvider,
-} from "../../../../domain/translation-providers/index.js";
+} from "../../../../domain/translation-providers/index";
 
 const throwing = (error: unknown): TranslationProvider => ({
   translate: async (): Promise<TranslationOutput> => {

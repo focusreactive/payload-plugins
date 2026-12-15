@@ -1,7 +1,7 @@
-import { findFieldByPath, type FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { pairRows } from "../../../core/domain/row-pairing/index.js";
-import { getByPath } from "../../shared/index.js";
-import type { UnpairedBecause } from "./PairedSourcePath.types.js";
+import { findFieldByPath, type FieldLike } from "../../../core/kernel/field-traversal/index";
+import { pairRows } from "../../../core/domain/row-pairing/index";
+import { getByPath } from "../../shared/index";
+import type { UnpairedBecause } from "./PairedSourcePath.types";
 
 type SourcePath = { kind: "path"; path: string } | { kind: "unpaired"; because: UnpairedBecause };
 

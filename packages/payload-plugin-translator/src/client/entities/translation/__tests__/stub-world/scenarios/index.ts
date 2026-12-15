@@ -1,1 +1,1 @@
-export { SCENARIOS } from "./scenarios.js";
+export { SCENARIOS } from "./scenarios";

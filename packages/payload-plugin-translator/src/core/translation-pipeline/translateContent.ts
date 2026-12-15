@@ -1,6 +1,6 @@
-import type { TranslateContentArgs } from "./TranslateContent.types.js";
-import { TranslationPipeline } from "./TranslationPipeline.js";
-import type { PipelineResult } from "./types/Pipeline.js";
+import type { TranslateContentArgs } from "./TranslateContent.types";
+import { TranslationPipeline } from "./TranslationPipeline";
+import type { PipelineResult } from "./types/Pipeline";
 
 type TranslatedContent = PipelineResult;
 

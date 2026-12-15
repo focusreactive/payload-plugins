@@ -4,7 +4,7 @@ import { type ReactNode, createRef } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import SideDrawer from "../SideDrawer.js";
+import SideDrawer from "../SideDrawer";
 
 type Setup = { tucked?: boolean; extra?: ReactNode };
 

@@ -25,7 +25,7 @@ const fields: Field[] = [
     type: "richText",
   },
   {
-    defaultValue: async () => getDefaultMediaId(),
+    defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
     label: {
       en: "Image",
       es: "Imagen",

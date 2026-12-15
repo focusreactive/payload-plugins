@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getByPath } from "../getByPath.js";
+import { getByPath } from "../getByPath";
 
 describe("getByPath", () => {
   it("gets top-level property", () => {

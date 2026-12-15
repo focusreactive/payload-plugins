@@ -1,16 +1,16 @@
 import type { PayloadRequest } from "payload";
 
-import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
-import type { ModuleRoute, RightReference } from "./ModuleRoute.types.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import type { LanguageTable } from "../../../traversal/index.js";
-import type { TaskRunnerFactory } from "../task-runner/index.js";
-import type { RunRecordStoreFactory } from "../runs/index.js";
-import type { DocumentStalenessFactory, ProvenanceStoreFactory } from "../provenance/index.js";
-import type { TranslatorSettings } from "../../../settings.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { TranslatorAccess } from "../../../types/TranslatorAccess.types";
+import type { ModuleRoute, RightReference } from "./ModuleRoute.types";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { TranslationProvider } from "../../../core/domain/translation-providers/index";
+import type { LanguageTable } from "../../../traversal/index";
+import type { TaskRunnerFactory } from "../task-runner/index";
+import type { RunRecordStoreFactory } from "../runs/index";
+import type { DocumentStalenessFactory, ProvenanceStoreFactory } from "../provenance/index";
+import type { TranslatorSettings } from "../../../settings";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
 export type ProvenanceAccess = {
   readonly storeFactory: ProvenanceStoreFactory;

@@ -1,4 +1,4 @@
-import { attemptsBefore } from "./attemptsBefore.js";
+import { attemptsBefore } from "./attemptsBefore";
 
 /**
  * Whether the attempt that just threw was the run's last for this locale: `attempts: 3` executes a

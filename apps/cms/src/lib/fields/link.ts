@@ -1,8 +1,7 @@
 import type { ArrayField, Condition, Field, GroupField, Option } from "payload";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";
-import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
-import type { CustomPageKey } from "@/lib/config/customPages";
+import { CUSTOM_PAGES_CONFIG, type CustomPageKey } from "@/lib/config/customPages";
 
 /**
  * The one link field of the CMS. Every stored link (buttons, cards, logos, menus, footer

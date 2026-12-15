@@ -1,9 +1,9 @@
 import type { TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { runWorkflowTool, UNTRUSTED_NOTICE } from "../../src/agent.js";
-import { abortWorkflow, fireWorkflowAction, startWorkflow } from "../../src/server/operations.js";
-import type { WorkflowState } from "../../src/server/queries.js";
+import { runWorkflowTool, UNTRUSTED_NOTICE } from "../../src/agent";
+import { abortWorkflow, fireWorkflowAction, startWorkflow } from "../../src/server/operations";
+import type { WorkflowState } from "../../src/server/queries";
 import {
   type Booted,
   boot,
@@ -14,7 +14,7 @@ import {
   PASSWORD,
   requestAs,
   type Role,
-} from "./fixture.js";
+} from "./fixture";
 
 let booted: Booted;
 const users = {} as Record<Role, TypedUser>;

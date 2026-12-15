@@ -1,19 +1,19 @@
 import {
   type FieldWalkStart,
   isFieldWalkStart,
-} from "../../core/domain/content-projection/fieldWalkStart.js";
+} from "../../core/domain/content-projection/fieldWalkStart";
 import {
   isLocalizedFieldLike,
   isTranslatableLeaf,
-} from "../../core/domain/content-projection/translatableLeaf.js";
-import { isFieldExcludedFromTranslation } from "../../core/domain/field-config/index.js";
-import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index.js";
-import { isEmpty } from "../../core/kernel/utils/isEmpty.js";
-import type { ContentCrossing } from "../contentCrossing.js";
-import type { EmbedResolver } from "../embedCrossing.js";
-import type { Crossing, Language, TextLeaf, TextUnit } from "../../traversal/index.js";
-import type { PayloadFieldsCursor, ReportUnknownEmbed } from "./PayloadFields.types.js";
-import { stepOf } from "./payloadFieldsStep.js";
+} from "../../core/domain/content-projection/translatableLeaf";
+import { isFieldExcludedFromTranslation } from "../../core/domain/field-config/index";
+import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index";
+import { isEmpty } from "../../core/kernel/utils/isEmpty";
+import type { ContentCrossing } from "../contentCrossing";
+import type { EmbedResolver } from "../embedCrossing";
+import type { Crossing, Language, TextLeaf, TextUnit } from "../../traversal/index";
+import type { PayloadFieldsCursor, ReportUnknownEmbed } from "./PayloadFields.types";
+import { stepOf } from "./payloadFieldsStep";
 
 export const PAYLOAD_FIELDS_ID = "payload-fields";
 

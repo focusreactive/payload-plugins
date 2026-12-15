@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { projectTranslatableContent } from "../../../core/domain/content-projection/contentProjector.js";
-import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { payloadLexicalContent, payloadLexicalLanguage } from "../../payload-lexical/index.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../index.js";
-import { block, paragraph, text, tree } from "../../__tests__/fixtures/lexical.js";
-import type { Doc } from "../../__tests__/fixtures/lexical.js";
+import { projectTranslatableContent } from "../../../core/domain/content-projection/contentProjector";
+import { translatableFields } from "../../../core/domain/content-projection/translatableFields";
+import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index";
+import { payloadLexicalContent, payloadLexicalLanguage } from "../../payload-lexical/index";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../index";
+import { block, paragraph, text, tree, type Doc } from "../../__tests__/fixtures/lexical";
 
 const cta: BlockLike = {
   slug: "cta",

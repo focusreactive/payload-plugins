@@ -1,10 +1,10 @@
 import type { Payload } from "payload";
-import type { LeafAnswer } from "../../../core/domain/selection/index.js";
-import type { RuleName } from "../../../core/domain/selection/TranslationFilter.js";
+import type { LeafAnswer } from "../../../core/domain/selection/index";
+import type { RuleName } from "../../../core/domain/selection/TranslationFilter";
 
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
 
-import type { RunTarget } from "./TranslationRun.interface.js";
+import type { RunTarget } from "./TranslationRun.interface";
 
 export type CriterionQuestion = {
   readonly payload: Payload;

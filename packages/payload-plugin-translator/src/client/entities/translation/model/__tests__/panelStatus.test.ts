@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { describePanelStatus, MARKER_DOT } from "../panelStatus.js";
+import { describePanelStatus, MARKER_DOT } from "../panelStatus";
 
 describe("describePanelStatus", () => {
   it("maps each kind to a tone + title, and uses the fallback title for none/undefined", () => {

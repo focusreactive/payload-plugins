@@ -122,7 +122,7 @@ describe("the host-neutral core reaches zod, the platform, itself and the engine
     expect(
       files.some((file) =>
         specifiersIn(file).some(
-          (specifier) => specifier.startsWith(".") && specifier.endsWith("traversal/index.js")
+          (specifier) => specifier.startsWith(".") && specifier.endsWith("traversal/index")
         )
       )
     ).toBe(true);

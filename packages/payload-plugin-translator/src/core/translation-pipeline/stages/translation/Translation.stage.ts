@@ -1,4 +1,4 @@
-import { checkSegments } from "../../../kernel/lexical/checkSegments.js";
+import { checkSegments } from "../../../kernel/lexical/checkSegments";
 import {
   type CallPolicy,
   mergeAnswers,
@@ -8,19 +8,19 @@ import {
   runCalls,
   UNLIMITED_CALL_BUDGET,
   weigh,
-} from "../../model/index.js";
-import { isFailureCode, TranslationFailed } from "./TranslationFailed.js";
-import { formatNumber } from "../../../kernel/utils/formatNumber.js";
-import { isObject } from "../../../kernel/utils/isObject.js";
-import { readFailureReason } from "../../../errors/failureReason.js";
-import type { PipelineContext, PipelineStage, SettledAnswer } from "../../types/index.js";
-import type { TranslationTarget } from "../../../../traversal/index.js";
+} from "../../model/index";
+import { isFailureCode, TranslationFailed } from "./TranslationFailed";
+import { formatNumber } from "../../../kernel/utils/formatNumber";
+import { isObject } from "../../../kernel/utils/isObject";
+import { readFailureReason } from "../../../errors/failureReason";
+import type { PipelineContext, PipelineStage, SettledAnswer } from "../../types/index";
+import type { TranslationTarget } from "../../../../traversal/index";
 import type {
   TranslatableValue,
   TranslatedValue,
   TranslationProvider,
   TranslationRequest,
-} from "../../../domain/translation-providers/index.js";
+} from "../../../domain/translation-providers/index";
 
 const alreadyNamesItsReason = (thrown: unknown): boolean =>
   thrown instanceof Error && readFailureReason(thrown.message) !== null;

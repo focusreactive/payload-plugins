@@ -1,8 +1,8 @@
 import type { Payload } from "payload";
 import { vi } from "vitest";
 
-import { assertTaskRunnerContract } from "../../../../../testing/index.js";
-import { SyncRunnerProvider } from "../SyncRunnerProvider.js";
+import { assertTaskRunnerContract } from "../../../../../testing/index";
+import { SyncRunnerProvider } from "../SyncRunnerProvider";
 
 const provider = new SyncRunnerProvider();
 

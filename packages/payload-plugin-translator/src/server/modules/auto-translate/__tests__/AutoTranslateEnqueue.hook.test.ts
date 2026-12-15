@@ -1,26 +1,24 @@
-import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
+import { TransportError } from "../../../../translation-providers/shared/errors/index";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { CollectionSlug, Field } from "payload";
-import { APIError } from "payload";
+import { type CollectionSlug, type Field, APIError } from "payload";
 
-import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
+import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
 
 import {
   AUTO_TRANSLATE_CUSTOM_KEY,
   getAutoTranslateConfig,
-} from "../../../../core/domain/auto-translate/index.js";
+} from "../../../../core/domain/auto-translate/index";
 
-import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
 import {
-  makeAutoTranslateHook,
-  propagateAutoTranslateCustom,
-} from "../AutoTranslateEnqueue.hook.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { publishedHistory } from "./publishedHistory.js";
-import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
+  makeCollectionPolicyResolver,
+  type NormalizedAutoTranslatePolicy,
+} from "../AutoTranslate.policy";
+import { makeAutoTranslateHook, propagateAutoTranslateCustom } from "../AutoTranslateEnqueue.hook";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { publishedHistory } from "./publishedHistory";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime";
 
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const schemaMap: CollectionSchemaMap = new Map([["posts" as CollectionSlug, schema]]);

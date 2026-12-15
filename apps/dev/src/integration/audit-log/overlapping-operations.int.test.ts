@@ -1,12 +1,12 @@
 import { setImmediate as nextMacrotask } from "node:timers/promises";
 
-import { createLocalReq } from "payload";
-import type {
-  CollectionAfterChangeHook,
-  CollectionBeforeChangeHook,
-  CollectionConfig,
-  Field,
-  PayloadRequest,
+import {
+  createLocalReq,
+  type CollectionAfterChangeHook,
+  type CollectionBeforeChangeHook,
+  type CollectionConfig,
+  type Field,
+  type PayloadRequest,
 } from "payload";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -15,8 +15,8 @@ import {
   PASSWORD,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
 
 type Deferred = { promise: Promise<void>; resolve: () => void };
 type Step = { reached: Deferred; until: Promise<unknown> };

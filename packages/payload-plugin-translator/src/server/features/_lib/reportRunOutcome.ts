@@ -1,6 +1,6 @@
-import { logFieldsOf } from "../../../core/domain/document-address/index.js";
-import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
-import type { RunTarget } from "../../modules/translation-run/index.js";
+import { logFieldsOf } from "../../../core/domain/document-address/index";
+import type { LeafOutcome } from "../../../core/translation-pipeline/types/index";
+import type { RunTarget } from "../../modules/translation-run/index";
 
 export type SelectionEmptyBecause =
   | "no-translatable-text"

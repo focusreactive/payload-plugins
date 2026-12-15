@@ -17,11 +17,11 @@ async function generateSitemap(): Promise<Sitemap> {
   const changeFrequency: Sitemap[number]["changeFrequency"] = "weekly";
   const locales = I18N_CONFIG.locales.map((locale) => locale.code) as Locale[];
   try {
-    const sitemap: Sitemap = [];
+    const entries: Sitemap = [];
 
     await Promise.all(
       locales.map(async (locale) => {
-        const [allPages, allPosts, blogSettings] = await Promise.all([
+        const [allPages, allPosts] = await Promise.all([
           getAllDocuments("page", {
             depth: 1,
             locale,
@@ -72,7 +72,7 @@ async function generateSitemap(): Promise<Sitemap> {
             locale,
           });
           const isHome = url === homeUrl;
-          sitemap.push({
+          entries.push({
             changeFrequency,
             lastModified: page.updatedAt ? new Date(page.updatedAt) : new Date(),
             priority: isHome ? 1 : 0.8,
@@ -82,7 +82,7 @@ async function generateSitemap(): Promise<Sitemap> {
 
         const blogLastModified = getLastModifiedDate(posts[0]?.publishedAt) || new Date();
 
-        sitemap.push({
+        entries.push({
           changeFrequency,
           lastModified: blogLastModified,
           priority: 0.9,
@@ -90,7 +90,7 @@ async function generateSitemap(): Promise<Sitemap> {
         });
 
         posts.forEach((post) => {
-          sitemap.push({
+          entries.push({
             changeFrequency: "monthly",
             lastModified: post.publishedAt
               ? new Date(post.publishedAt)
@@ -108,7 +108,7 @@ async function generateSitemap(): Promise<Sitemap> {
       })
     );
 
-    return sitemap;
+    return entries;
   } catch (error) {
     console.error("Error generating sitemap:", error);
     return [

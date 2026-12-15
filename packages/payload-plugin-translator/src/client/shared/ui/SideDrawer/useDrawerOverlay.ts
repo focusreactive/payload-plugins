@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { DrawerOverlayContext } from "./DrawerOverlayContext.js";
+import { DrawerOverlayContext } from "./DrawerOverlayContext";
 
 export function useDrawerOverlay(): HTMLElement | null {
   const slot = useContext(DrawerOverlayContext);

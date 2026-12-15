@@ -1,8 +1,8 @@
-import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
-import type { ControlOutcome, FieldControlView, LocalePair } from "./FieldControl.types.js";
+import type { FieldTranslationResult } from "../../../../types/wire/field-translation";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { LocaleChoice } from "../../../entities/translation/index";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
+import type { ControlOutcome, FieldControlView, LocalePair } from "./FieldControl.types";
 
 type ViewInput = {
   pair: LocalePair;

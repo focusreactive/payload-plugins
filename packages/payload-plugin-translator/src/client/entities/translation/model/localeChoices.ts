@@ -1,4 +1,4 @@
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 
 /** A host locale as the panel names it. */
 export type LocaleChoice = { code: LocaleCode; label: string };

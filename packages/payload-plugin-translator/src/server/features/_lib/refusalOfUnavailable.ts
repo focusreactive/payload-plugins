@@ -1,12 +1,12 @@
 import type { Payload } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/http/ServerResponse.js";
-import { NOT_FOUND, NOT_MANAGED } from "../../shared/http/readRefusals.js";
-import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/http/ServerResponse";
+import { NOT_FOUND, NOT_MANAGED } from "../../shared/http/readRefusals";
+import { registeredConfigOf } from "../../shared/payload/registeredConfigOf";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
-import { isDocumentAvailable } from "./isDocumentAvailable.js";
+import { isDocumentAvailable } from "./isDocumentAvailable";
 
 /**
  * An unlisted global answers 404, so a guessed slug does not reveal which globals the project

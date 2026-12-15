@@ -1,12 +1,11 @@
-import { APIError } from "payload";
+import { APIError, type Payload } from "payload";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload } from "payload";
 
-import { TransportError } from "../../../../../translation-providers/shared/errors/index.js";
-import { SyncTaskRunner } from "../SyncTaskRunner.js";
-import type { TaskHandler } from "../../TaskRunnerProvider.interface.js";
-import type { RunRef, TaskEvent } from "../../types.js";
-import { aWork } from "../../__tests__/fixtures/aWork.js";
+import { TransportError } from "../../../../../translation-providers/shared/errors/index";
+import { SyncTaskRunner } from "../SyncTaskRunner";
+import type { TaskHandler } from "../../TaskRunnerProvider.interface";
+import type { RunRef, TaskEvent } from "../../types";
+import { aWork } from "../../__tests__/fixtures/aWork";
 
 type Reported = { run: RunRef; event: TaskEvent };
 

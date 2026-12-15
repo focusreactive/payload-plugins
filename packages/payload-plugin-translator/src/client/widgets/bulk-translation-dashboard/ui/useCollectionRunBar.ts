@@ -1,16 +1,16 @@
 "use client";
 
-import { batchRebuildWords } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-import { barNotes } from "../model/barNotes.js";
-import type { CollectionWords } from "../model/CollectionWords.types.js";
-import { notQueuedLine, upToDateLine } from "../model/queuedDocuments.js";
-import { translateGate } from "../model/translateGate.js";
-import type { CollectionRunBarProps } from "./CollectionRunBar.types.js";
-import type { useCollectionBatch } from "./useCollectionBatch.js";
-import type { usePanelSelection } from "./usePanelSelection.js";
-import { useQueueSelection } from "./useQueueSelection.js";
+import { batchRebuildWords } from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { plural } from "../../../shared/lib/text/plural";
+import { barNotes } from "../model/barNotes";
+import type { CollectionWords } from "../model/CollectionWords.types";
+import { notQueuedLine, upToDateLine } from "../model/queuedDocuments";
+import { translateGate } from "../model/translateGate";
+import type { CollectionRunBarProps } from "./CollectionRunBar.types";
+import type { useCollectionBatch } from "./useCollectionBatch";
+import type { usePanelSelection } from "./usePanelSelection";
+import { useQueueSelection } from "./useQueueSelection";
 
 type RunBarSources = {
   words: CollectionWords;

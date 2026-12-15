@@ -10,7 +10,7 @@ import {
   type BulkWorld,
   entriesOf,
   renderBulkWorld,
-} from "./bulkWorld.fixture.js";
+} from "./bulkWorld.fixture";
 
 const PAYLOAD = vi.hoisted(() => ({
   list: {
@@ -55,7 +55,7 @@ vi.mock("@payloadcms/ui/providers/Selection", () => ({
   },
 }));
 
-const BulkTranslationDashboard = (await import("../BulkTranslationDashboard.js")).default;
+const BulkTranslationDashboard = (await import("../BulkTranslationDashboard")).default;
 
 type ShowOptions = Omit<BulkWorld, "stored"> & {
   tickedInList?: (string | number)[];

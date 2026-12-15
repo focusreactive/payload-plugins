@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { GlobalConfig } from "payload";
 import { withAutoTranslate } from "@focus-reactive/payload-plugin-translator";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 const RUNS = "translator-runs";
 const PROVENANCE = "translator-provenance";

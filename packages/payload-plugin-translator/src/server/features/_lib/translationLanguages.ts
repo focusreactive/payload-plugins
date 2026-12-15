@@ -1,12 +1,12 @@
-import type { BlockLike } from "../../../core/kernel/field-traversal/index.js";
-import type { LanguageTable } from "../../../traversal/index.js";
+import type { BlockLike } from "../../../core/kernel/field-traversal/index";
+import type { LanguageTable } from "../../../traversal/index";
 import {
   type ReportUnknownEmbed,
   PAYLOAD_FIELDS_ID,
   payloadFieldsLanguage,
   payloadLexicalContent,
   payloadLexicalLanguage,
-} from "../../../languages/index.js";
+} from "../../../languages/index";
 
 export function translationLanguages(
   embeds: readonly BlockLike[] = [],

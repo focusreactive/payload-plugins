@@ -5,10 +5,10 @@ import {
   type Principal,
 } from "@focus-reactive/payload-plugin-guard";
 
-import { isWorkflowError, type WorkflowErrorCode } from "./engine/errors.js";
-import type { WorkflowsCapability } from "./plugin.js";
-import { abortWorkflow, fireWorkflowAction, startWorkflow } from "./server/operations.js";
-import { getWorkflowHistory, getWorkflowState } from "./server/queries.js";
+import { isWorkflowError, type WorkflowErrorCode } from "./engine/errors";
+import type { WorkflowsCapability } from "./plugin";
+import { abortWorkflow, fireWorkflowAction, startWorkflow } from "./server/operations";
+import { getWorkflowHistory, getWorkflowState } from "./server/queries";
 
 const STATUS: Partial<Record<WorkflowErrorCode, number>> = {
   unauthorized: 401,

@@ -1,5 +1,5 @@
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
 export function routesFor(
   managed: ManagedDocuments,

@@ -1,13 +1,13 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withJsonBody } from "../../shared/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
-import { routesFor } from "../_lib/routesFor.js";
+import { withJsonBody } from "../../shared/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
+import { routesFor } from "../_lib/routesFor";
 
-import type { StalenessConfig } from "./model.js";
-import { GetDocumentStalenessHandler } from "./getDocumentStaleness.handler.js";
-import { DismissStalenessHandler } from "./dismissStaleness.handler.js";
+import type { StalenessConfig } from "./model";
+import { GetDocumentStalenessHandler } from "./getDocumentStaleness.handler";
+import { DismissStalenessHandler } from "./dismissStaleness.handler";
 
 export function createGetDocumentStalenessRoute(config: StalenessConfig): ModuleRoute[] {
   const handler = new GetDocumentStalenessHandler(config);

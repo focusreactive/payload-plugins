@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keepsMarkTokens, marksReordered } from "./marks.js";
+import { keepsMarkTokens, marksReordered } from "./marks";
 
 const sections = (marked: Record<string, string>): string => {
   return JSON.stringify({ marked, plain: {} });

@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { claimsNothing, element, paragraph, text, tree } from "../../__tests__/fixtures/lexical.js";
-import type { Node, Tree } from "../../__tests__/fixtures/lexical.js";
-import type { LexicalCursor } from "../PayloadLexical.language.js";
-import { payloadLexicalLanguage } from "../PayloadLexical.language.js";
+import {
+  claimsNothing,
+  element,
+  paragraph,
+  text,
+  tree,
+  type Node,
+  type Tree,
+} from "../../__tests__/fixtures/lexical";
+import { type LexicalCursor, payloadLexicalLanguage } from "../PayloadLexical.language";
 
 const cursor: LexicalCursor = { embed: claimsNothing, position: () => 0 };
 

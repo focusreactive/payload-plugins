@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CollectionSlug, Where } from "payload";
+import type { Where } from "payload";
 
 const MOST_SEARCH_CHARACTERS = 500;
 const MOST_SORT_CHARACTERS = 200;

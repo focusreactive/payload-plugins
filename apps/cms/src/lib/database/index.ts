@@ -1,8 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { postgresAdapter } from "@payloadcms/db-postgres";
-import type { PostgresAdapter } from "@payloadcms/db-postgres";
+import { postgresAdapter, type PostgresAdapter } from "@payloadcms/db-postgres";
 
 import { migrations } from "./migrations/index";
 

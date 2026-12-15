@@ -1,13 +1,13 @@
 "use client";
 
-import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
-import type { TreeMode } from "../../model/localeRow.js";
-import { plural } from "../../../../shared/lib/text/plural.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState";
+import type { TreeMode } from "../../model/localeRow";
+import { plural } from "../../../../shared/lib/text/plural";
 import hit from "../../../../shared/ui/HitArea/styles.module.scss";
 
-import type { Hints, Picking } from "./FieldTree.types.js";
+import type { Hints, Picking } from "./FieldTree.types";
 import styles from "./styles.module.scss";
-import { TreeItem } from "./TreeItem.js";
+import { TreeItem } from "./TreeItem";
 
 type FieldTreeProps = {
   tree: readonly TreeNode[];

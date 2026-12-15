@@ -2,18 +2,21 @@ import {
   type DocumentAddress,
   logFieldsOf,
   storedKeyOf,
-} from "../../../core/domain/document-address/index.js";
-import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
-import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
-import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
-import { isRecordStale } from "../../../core/domain/provenance/index.js";
-import type { ProvenanceKey, ProvenanceStore } from "../../../core/domain/provenance/index.js";
-import { driftedAddresses, keptFingerprint } from "../../../core/domain/provenance/index.js";
-import type { LocaleCode } from "../../../types/wire/primitives.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { BestEffort } from "./bestEffortIn.js";
-import { bestEffortIn } from "./bestEffortIn.js";
-import type { ProvenanceLogger, SourceDocumentReader } from "./Provenance.shapes.js";
+} from "../../../core/domain/document-address/index";
+import type { FieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints";
+import type { SourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter";
+import type { LeafAddress } from "../../../core/domain/content-projection/idPath";
+import {
+  isRecordStale,
+  type ProvenanceKey,
+  type ProvenanceStore,
+  driftedAddresses,
+  keptFingerprint,
+} from "../../../core/domain/provenance/index";
+import type { LocaleCode } from "../../../types/wire/primitives";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import { type BestEffort, bestEffortIn } from "./bestEffortIn";
+import type { ProvenanceLogger, SourceDocumentReader } from "./Provenance.shapes";
 
 /** What one translated locale of a document is measured to be, as the domain says it. */
 export type LocaleStaleness = {

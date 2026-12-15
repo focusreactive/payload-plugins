@@ -1,6 +1,6 @@
 export function parseMentionIds(text: string): number[] {
   const ids = new Set<number>();
-  const pattern = /@\((\d+)\)/g;
+  const pattern = /@\((\d+)\)/gu;
 
   let match: RegExpExecArray | null;
 

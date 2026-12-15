@@ -2,7 +2,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { checker, ENTRY_POINTS, exportsOf, resolved, sourceOf, SRC } from "./entry-points.js";
+import { checker, ENTRY_POINTS, exportsOf, resolved, sourceOf, SRC } from "./entry-points";
 
 const published = new Map<ts.Symbol, string>();
 for (const entry of ENTRY_POINTS) {

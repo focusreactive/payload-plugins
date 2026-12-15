@@ -1,9 +1,8 @@
 "use client";
 
-import { createContext, useContext } from "react";
-import type { PropsWithChildren } from "react";
+import { createContext, useContext, type PropsWithChildren } from "react";
 
-import type { TranslationRepository } from "../model/TranslationRepository.js";
+import type { TranslationRepository } from "../model/TranslationRepository";
 
 export class TranslationRepositoryMissingError extends Error {
   constructor() {

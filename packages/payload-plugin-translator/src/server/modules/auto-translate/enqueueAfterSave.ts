@@ -2,19 +2,19 @@ import {
   logFieldsOf,
   storedKeyOf,
   type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
-import { hasSourceContentChanged } from "../../../core/domain/auto-translate/index.js";
-import { admitWork } from "../../../core/domain/runs/index.js";
-import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext.js";
-import { authorisedByTheSave } from "../../shared/access/authorised.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
-import { worldOfCollection } from "../../shared/payload/worldOfCollection.js";
-import { addressOfRun } from "../runs/index.js";
+} from "../../../core/domain/document-address/index";
+import { hasSourceContentChanged } from "../../../core/domain/auto-translate/index";
+import { admitWork } from "../../../core/domain/runs/index";
+import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext";
+import { authorisedByTheSave } from "../../shared/access/authorised";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import { swallowOrThrow } from "../../shared/payload/swallowOrThrow";
+import { worldOfCollection } from "../../shared/payload/worldOfCollection";
+import { addressOfRun } from "../runs/index";
 
-import { buildAutoTranslateTasks, passesPublishGate } from "./AutoTranslate.policy.js";
-import type { EnqueueAfterSaveDeps, SavedDocument } from "./EnqueueAfterSave.types.js";
-import { tasksForTheSaver } from "./tasksForTheSaver.js";
+import { buildAutoTranslateTasks, passesPublishGate } from "./AutoTranslate.policy";
+import type { EnqueueAfterSaveDeps, SavedDocument } from "./EnqueueAfterSave.types";
+import { tasksForTheSaver } from "./tasksForTheSaver";
 
 export async function enqueueAfterSave(
   deps: EnqueueAfterSaveDeps,

@@ -1,9 +1,9 @@
 import type { Payload } from "payload";
 
-import type { TaskRunner } from "../../../server/modules/task-runner/TaskRunner.interface.js";
-import type { TaskRunnerProvider } from "../../../server/modules/task-runner/TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment } from "../../../server/modules/task-runner/types.js";
-import { assertTaskRunnerContract } from "../../TaskRunner.invariants.js";
+import type { TaskRunner } from "../../../server/modules/task-runner/TaskRunner.interface";
+import type { TaskRunnerProvider } from "../../../server/modules/task-runner/TaskRunnerProvider.interface";
+import type { EnqueueAssignment } from "../../../server/modules/task-runner/types";
+import { assertTaskRunnerContract } from "../../TaskRunner.invariants";
 
 const acceptsOnly = (report: Parameters<TaskRunnerProvider["create"]>[1]["report"]): TaskRunner => {
   return {

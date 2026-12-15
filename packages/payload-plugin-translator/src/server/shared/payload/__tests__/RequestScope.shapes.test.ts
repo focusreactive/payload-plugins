@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { asRequester, freshReq, type ActingScope } from "../RequestScope.shapes.js";
+import { asRequester, freshReq, type ActingScope } from "../RequestScope.shapes";
 
 describe("freshReq", () => {
   it("carries the transaction and nothing else", () => {

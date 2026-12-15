@@ -1,5 +1,5 @@
-import type { FieldLike } from "./payloadFields.js";
-import { PROSEMIRROR_ID } from "./prosemirror.js";
+import type { FieldLike } from "./payloadFields";
+import { PROSEMIRROR_ID } from "./prosemirror";
 
 export const articleSchema: FieldLike[] = [
   { type: "text", name: "title", localized: true },

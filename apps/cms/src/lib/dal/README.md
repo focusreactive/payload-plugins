@@ -33,6 +33,7 @@ src/lib/dal/                  (import root: @/dal)
 ├── getPageBySlug.ts          ← page reads
 ├── getPostBySlug.ts · getPosts.ts · getRelatedPosts.ts   ← post reads + listing + related
 ├── getGlobals.ts · getSiteSettings.ts · getBlogPageSettings.ts   ← globals
+├── globalCacheTags.ts         ← cache tags of the globals, free of the Payload client so hooks can import them
 ├── getDocument.ts · getAllDocuments.ts                   ← generic find / findByID
 ├── getPreviewDocument.ts      ← draft header / footer / global block for an editor's preview
 ├── isEditingTheDraft.ts       ← whether a draft page is read by a signed-in editor, who may edit it in any tab

@@ -2,9 +2,9 @@
 
 import type { PayloadRequest } from "payload";
 
-import type { ModuleContext } from "../../../modules/plugin-config/types.js";
-import type { ComponentContext } from "../../../modules/plugin-config/ComponentContext.interface.js";
-import type { ConfigTimeContext } from "../../../modules/plugin-config/index.js";
+import type { ModuleContext } from "../../../modules/plugin-config/types";
+import type { ComponentContext } from "../../../modules/plugin-config/ComponentContext.interface";
+import type { ConfigTimeContext } from "../../../modules/plugin-config/index";
 
 declare const handler: (req: PayloadRequest) => Promise<Response>;
 declare const ctx: ModuleContext;

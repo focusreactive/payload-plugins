@@ -1,7 +1,6 @@
 "use client";
 
-import { Check, Copy, X } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Check, Copy, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "../../../../ui/IconButton";
 import { Pill } from "../../../../ui/Pill";

@@ -1,1 +1,1 @@
-export { PanelStatusMarker } from "./PanelStatusMarker.js";
+export { PanelStatusMarker } from "./PanelStatusMarker";

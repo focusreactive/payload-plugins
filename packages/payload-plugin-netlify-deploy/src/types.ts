@@ -1,9 +1,9 @@
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import type { CAPABILITIES } from "./lib/constants.js";
-import type { LogLine } from "./lib/netlify.js";
+import type { CAPABILITIES } from "./lib/constants";
+import type { LogLine } from "./lib/netlify";
 
-export type { LogLine } from "./lib/netlify.js";
+export type { LogLine } from "./lib/netlify";
 
 export type NetlifyDeployCapability = (typeof CAPABILITIES)[number];
 

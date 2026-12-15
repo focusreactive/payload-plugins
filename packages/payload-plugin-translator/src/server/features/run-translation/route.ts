@@ -1,13 +1,13 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { routesFor } from "../_lib/routesFor.js";
-import { RunTranslationHandler } from "./handler.js";
-import type { RunConfig } from "./model.js";
+import { routesFor } from "../_lib/routesFor";
+import { RunTranslationHandler } from "./handler";
+import type { RunConfig } from "./model";
 
 /**
  * Creates the run translation endpoint

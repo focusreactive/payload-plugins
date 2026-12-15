@@ -1,12 +1,12 @@
 import type { Config } from "payload";
 
-import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import { managedDocumentsOf } from "../../shared/payload/managedDocuments";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
-import type { AttachedComponent, ColumnContribution } from "./Contribution.types.js";
-import type { GuardedEntry } from "./GuardedEntry.types.js";
-import { placeColumn } from "./placeColumn.js";
-import { placeSlot, type Placement } from "./placeSlot.js";
+import type { AttachedComponent, ColumnContribution } from "./Contribution.types";
+import type { GuardedEntry } from "./GuardedEntry.types";
+import { placeColumn } from "./placeColumn";
+import { placeSlot, type Placement } from "./placeSlot";
 
 /**
  * A global has no list, so a column has nowhere to go on it.

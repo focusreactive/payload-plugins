@@ -1,8 +1,8 @@
 import type { Payload } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { isDocumentAvailable } from "../isDocumentAvailable.js";
-import { refusalOfUnavailable } from "../refusalOfUnavailable.js";
+import { isDocumentAvailable } from "../isDocumentAvailable";
+import { refusalOfUnavailable } from "../refusalOfUnavailable";
 
 const managed = {
   collections: new Set(["posts", "pages"]),

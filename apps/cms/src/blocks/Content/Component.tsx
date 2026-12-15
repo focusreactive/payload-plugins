@@ -4,8 +4,7 @@ import { ContentSection } from "./ui";
 import { Media } from "@/components/media";
 import { CMSLink, RichText, SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
-import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { fieldOfRow, rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { type WithEditedRows, fieldOfRow, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { ContentBlock as ContentBlockProps } from "@/payload-types";
 
 export const ContentBlockComponent: React.FC<WithEditedRows<ContentBlockProps>> = ({

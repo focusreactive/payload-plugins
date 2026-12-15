@@ -1,7 +1,7 @@
 import { APIConnectionTimeoutError } from "openai";
 import { describe, expect, it } from "vitest";
 
-import { readProviderFacts } from "../readProviderFacts.js";
+import { readProviderFacts } from "../readProviderFacts";
 
 const withProps = (props: Record<string, unknown>, name = "Error"): Error =>
   Object.assign(new Error("vendor text sk-proj-abc"), { name }, props);

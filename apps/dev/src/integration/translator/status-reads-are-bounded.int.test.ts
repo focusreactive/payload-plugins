@@ -1,16 +1,12 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 let ctx: TestPayload;
 
-const JOBS = "payload-jobs" as "docs";
 const RUNS = "translator-runs" as "docs";
-const WORKFLOW = "translate_document_locales";
-const QUEUE = "translations";
 
 type RunRow = { id: unknown; collectionSlug?: unknown; collectionId?: unknown };
 

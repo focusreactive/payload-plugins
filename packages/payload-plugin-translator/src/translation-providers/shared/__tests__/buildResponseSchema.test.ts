@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildResponseSchema } from "../buildResponseSchema.js";
+import { buildResponseSchema } from "../buildResponseSchema";
 
 const closedSection = (keys: string[]) => ({
   type: "object",

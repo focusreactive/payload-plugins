@@ -1,6 +1,6 @@
-export { TranslatorError, mustPropagate } from "./TranslatorError.js";
-export { TranslatorBug } from "./TranslatorBug.js";
-export { TranslatorConfigError } from "./TranslatorConfigError.js";
-export type { ProviderFacts } from "./ProviderFacts.types.js";
-export { factsOf } from "./factsOf.js";
-export { traceOf } from "./traceOf.js";
+export { TranslatorError, mustPropagate } from "./TranslatorError";
+export { TranslatorBug } from "./TranslatorBug";
+export { TranslatorConfigError } from "./TranslatorConfigError";
+export type { ProviderFacts } from "./ProviderFacts.types";
+export { factsOf } from "./factsOf";
+export { traceOf } from "./traceOf";

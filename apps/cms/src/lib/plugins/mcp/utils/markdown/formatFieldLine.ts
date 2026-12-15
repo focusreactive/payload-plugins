@@ -96,8 +96,8 @@ export function formatFieldLine(
         const header = `${childIndent}- [${i}] ${String(blockLabel)}:`;
 
         const fields = Object.entries(block)
-          .filter(([key]) => key !== "blockType" && key !== "blockName" && key !== "id")
-          .map(([key, value]) => formatFieldLine(key, value, depth + 2, options))
+          .filter(([k]) => k !== "blockType" && k !== "blockName" && k !== "id")
+          .map(([k, v]) => formatFieldLine(k, v, depth + 2, options))
           .join("\n");
 
         return fields ? `${header}\n${fields}` : header;
@@ -116,7 +116,7 @@ export function formatFieldLine(
       .map((item, i) => {
         const header = `${childIndent}- [${i}]:`;
         const fields = Object.entries(item)
-          .map(([key, value]) => formatFieldLine(key, value, depth + 2, options))
+          .map(([k, v]) => formatFieldLine(k, v, depth + 2, options))
           .join("\n");
 
         return fields ? `${header}\n${fields}` : header;
@@ -132,7 +132,7 @@ export function formatFieldLine(
     }
 
     const fields = Object.entries(value as Record<string, unknown>)
-      .map(([key, value]) => formatFieldLine(key, value, depth + 1, options))
+      .map(([k, v]) => formatFieldLine(k, v, depth + 1, options))
       .join("\n");
 
     return `${indent}- **${label}**:${fields ? `\n${fields}` : " null"}`;

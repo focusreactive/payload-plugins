@@ -8,9 +8,14 @@ export function groupCommentsByFieldPath(comments: Comment[]): Map<FieldPath, Co
   for (const comment of comments) {
     const key = comment.fieldPath ?? null;
 
-    if (!groupMap.has(key)) groupMap.set(key, []);
+    let group = groupMap.get(key);
 
-    groupMap.get(key)!.push(comment);
+    if (!group) {
+      group = [];
+      groupMap.set(key, group);
+    }
+
+    group.push(comment);
   }
 
   return sortGroupsByCreatedAt(groupMap);

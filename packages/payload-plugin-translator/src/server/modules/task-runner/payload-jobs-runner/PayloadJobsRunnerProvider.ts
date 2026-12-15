@@ -1,12 +1,18 @@
 import type { Config, Payload, WorkflowConfig } from "payload";
 
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config.js";
-import type { StoredTaskInput } from "./store/index.js";
-import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner.js";
-import { chain, contribute } from "../../../shared/payload/contribute.js";
-import { pointerOf, TaskInputSchema, toPayloadFields, WorkflowInputSchema } from "./store/index.js";
-import type { StoredWorkflowInput, TaskStatusByLocale } from "./store/index.js";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { PayloadJobsRunnerOptions, PayloadJobsRunnerConfig, AutoRunConfig } from "./config";
+import {
+  type StoredTaskInput,
+  pointerOf,
+  TaskInputSchema,
+  toPayloadFields,
+  WorkflowInputSchema,
+  type StoredWorkflowInput,
+  type TaskStatusByLocale,
+} from "./store/index";
+import { PayloadJobsTaskRunner } from "./PayloadJobsTaskRunner";
+import { chain, contribute } from "../../../shared/payload/contribute";
 import {
   assertHostCanHoldOneAtATime,
   attemptsBefore,
@@ -17,10 +23,10 @@ import {
   staleJobTimeoutOf,
   whatALocalesThrowMeans,
   WhatOurHandlerDid,
-} from "./model/index.js";
-import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface.js";
-import type { RunnerCapabilities } from "../RunnerCapabilities.js";
-import type { TaskEvent } from "../types.js";
+} from "./model/index";
+import type { TaskRunnerContext, TaskRunnerProvider } from "../TaskRunnerProvider.interface";
+import type { RunnerCapabilities } from "../RunnerCapabilities";
+import type { TaskEvent } from "../types";
 
 const defaultAutoRun: Required<AutoRunConfig> = {
   cron: "* * * * *",
@@ -213,7 +219,13 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
               continue;
             }
 
-            const owed = owedIfGaveUp(job, taskName, target, retryLimit, pointer.locales);
+            const owed = owedIfGaveUp({
+              job,
+              taskName,
+              target,
+              retryLimit,
+              locales: pointer.locales,
+            });
             for (const dead of owed) {
               await reportFor(
                 dead,

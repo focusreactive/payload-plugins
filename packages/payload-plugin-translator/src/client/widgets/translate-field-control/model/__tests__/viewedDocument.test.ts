@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentAddress } from "../../../../entities/translation/index.js";
-import { isListed, viewedDocument } from "../viewedDocument.js";
+import type { DocumentAddress } from "../../../../entities/translation/index";
+import { isListed, viewedDocument } from "../viewedDocument";
 
 const HEADER = { autoTranslate: null, label: "Header", drafts: false };
 

@@ -4,11 +4,11 @@
 
 import type { PayloadRequest } from "payload";
 
-import { documentTranslation } from "../../../../composition/modules/index.js";
-import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
-import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
-import type { ComponentContext } from "../../../modules/plugin-config/ComponentContext.interface.js";
-import type { ModuleContext } from "../../../modules/plugin-config/types.js";
+import { documentTranslation } from "../../../../composition/modules/index";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types";
+import type { ComponentContext } from "../../../modules/plugin-config/ComponentContext.interface";
+import type { ModuleContext } from "../../../modules/plugin-config/types";
 
 type SiblingPolicyGate = (args: {
   req: PayloadRequest;

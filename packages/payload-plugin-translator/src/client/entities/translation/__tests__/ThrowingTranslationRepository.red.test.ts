@@ -1,7 +1,7 @@
 import { describe } from "vitest";
 
-import { ThrowingTranslationRepository } from "./ThrowingTranslationRepository.fixture.js";
-import { describeTranslationRepositoryContract } from "./TranslationRepository.contract.js";
+import { ThrowingTranslationRepository } from "./ThrowingTranslationRepository.fixture";
+import { describeTranslationRepositoryContract } from "./TranslationRepository.contract";
 
 // Every case fails here by design; the recorded run is
 // docs/plans/artifacts/2026-11-13-repository-red-run.txt. Reproduce with TRANSLATOR_RED_RUN=1.

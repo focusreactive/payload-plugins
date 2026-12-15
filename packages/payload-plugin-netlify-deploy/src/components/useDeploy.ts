@@ -3,9 +3,9 @@
 import { toast, useConfig } from "@payloadcms/ui";
 import { useCallback, useEffect, useState } from "react";
 
-import { PLUGIN_NAME } from "../lib/constants.js";
-import type { DeployCapabilities, DeployLog, DeployStatus } from "../types.js";
-import type { DeployView } from "./DeployPanel.js";
+import { PLUGIN_NAME } from "../lib/constants";
+import type { DeployCapabilities, DeployLog, DeployStatus } from "../types";
+import type { DeployView } from "./DeployPanel";
 
 export type DeployAction = "build" | "discard" | "publish";
 

@@ -9,8 +9,8 @@ import type {
   DeployStatus,
   DeploySummary,
   DeployTone,
-} from "../types.js";
-import { type DeployAction, showsBuildLog } from "./useDeploy.js";
+} from "../types";
+import { type DeployAction, showsBuildLog } from "./useDeploy";
 
 /** What the panel shows: Netlify's phase, overridden while a request of ours is on its way. */
 export type DeployView = DeployStatus["phase"] | "starting" | "publishing";

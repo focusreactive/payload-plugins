@@ -1,8 +1,7 @@
 import { useConfig } from "@payloadcms/ui";
 import { useMemo } from "react";
 
-import { createRequest } from "../../../api/createRequest.js";
-import type { ApiRequest } from "../../../api/createRequest.js";
+import { createRequest, type ApiRequest } from "../../../api/createRequest";
 
 /** Payload's own REST, relative for the same reason as `useApiBase`. */
 export function usePayloadRequest(): ApiRequest {

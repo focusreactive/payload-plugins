@@ -44,22 +44,20 @@ export function validateResolvedLayout(
           err(`Tab "${tabId}" row "${rowId}": unknown block id "${blockId}" (not in registry)`);
         }
 
-        if (!isPositiveInt(block.colSpan)) {
-          if (typeof block.colSpan !== "number" || !Number.isFinite(block.colSpan)) {
-            err(
-              `Tab "${tabId}" row "${rowId}" block "${blockId}": colSpan must be a positive integer`
-            );
-          }
-          if (block.colSpan <= 0) {
-            err(
-              `Tab "${tabId}" row "${rowId}" block "${blockId}": colSpan must be positive, got ${block.colSpan}`
-            );
-          }
-          if (!Number.isInteger(block.colSpan)) {
-            err(
-              `Tab "${tabId}" row "${rowId}" block "${blockId}": colSpan must be an integer, got ${block.colSpan}`
-            );
-          }
+        if (typeof block.colSpan !== "number" || !Number.isFinite(block.colSpan)) {
+          err(
+            `Tab "${tabId}" row "${rowId}" block "${blockId}": colSpan must be a positive integer`
+          );
+        }
+        if (block.colSpan <= 0) {
+          err(
+            `Tab "${tabId}" row "${rowId}" block "${blockId}": colSpan must be positive, got ${block.colSpan}`
+          );
+        }
+        if (!Number.isInteger(block.colSpan)) {
+          err(
+            `Tab "${tabId}" row "${rowId}" block "${blockId}": colSpan must be an integer, got ${block.colSpan}`
+          );
         }
 
         if (blockOrders.has(block.order)) {

@@ -1,8 +1,13 @@
 import type { CollectionConfig, Field, GlobalConfig } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { bootAuditPayload, events, timestampAfterEverythingSoFar } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
+import {
+  bootAuditPayload,
+  events,
+  timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
+} from "./bootAuditPayload";
 
 const TABBED_NOTES = "tabbed-notes";
 const TABBED_SETTINGS = "tabbed-settings";

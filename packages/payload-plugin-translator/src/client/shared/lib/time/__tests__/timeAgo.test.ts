@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { timeAgo } from "../timeAgo.js";
+import { timeAgo } from "../timeAgo";
 
 const NOW = new Date("2026-11-13T12:00:00.000Z");
 

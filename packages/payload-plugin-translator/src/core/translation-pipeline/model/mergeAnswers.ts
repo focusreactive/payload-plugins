@@ -1,9 +1,6 @@
-import type {
-  TranslatedValue,
-  TranslationOutput,
-} from "../../domain/translation-providers/index.js";
-import type { AnsweredPart, CallPlan } from "./CallPlan.types.js";
-import { rejoinParts } from "./rejoinParts.js";
+import type { TranslatedValue, TranslationOutput } from "../../domain/translation-providers/index";
+import type { AnsweredPart, CallPlan } from "./CallPlan.types";
+import { rejoinParts } from "./rejoinParts";
 
 export function mergeAnswers(
   plan: CallPlan,

@@ -1,8 +1,7 @@
 import { createResolveAbRewrite } from "@focus-reactive/payload-plugin-ab/middleware";
 import createMiddleware from "next-intl/middleware";
 import { draftMode } from "next/headers";
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
@@ -15,7 +14,7 @@ import { routing } from "./lib/i18n/routing";
 const intlMiddleware = createMiddleware(routing);
 
 const localeCodes = I18N_CONFIG.locales.map((l) => l.code).join("|");
-const localeRegex = new RegExp(`^/(${localeCodes})(/.*)?$`);
+const localeRegex = new RegExp(`^/(${localeCodes})(/.*)?$`, "u");
 
 const resolveAbRewrite = createResolveAbRewrite<ABVariantData>({
   cookies: abCookies,

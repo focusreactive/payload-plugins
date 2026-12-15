@@ -1,8 +1,8 @@
-import { andList } from "../../../shared/lib/text/andList.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-import { replacesFailedRun } from "./failedRunText.js";
-import type { LocaleRow } from "./localeRow.js";
-import type { BatchRebuildWords, RebuildTarget, RebuildWords } from "./RebuildWords.types.js";
+import { andList } from "../../../shared/lib/text/andList";
+import { plural } from "../../../shared/lib/text/plural";
+import { replacesFailedRun } from "./failedRunText";
+import type { LocaleRow } from "./localeRow";
+import type { BatchRebuildWords, RebuildTarget, RebuildWords } from "./RebuildWords.types";
 
 type Loss = "edits" | "by-hand" | "nothing";
 

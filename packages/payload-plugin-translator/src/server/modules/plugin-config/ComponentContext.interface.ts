@@ -1,5 +1,5 @@
-import type { RightReference } from "./ModuleRoute.types.js";
-import type { SerializableValue } from "./SerializableValue.types.js";
+import type { RightReference } from "./ModuleRoute.types";
+import type { SerializableValue } from "./SerializableValue.types";
 
 /**
  * Where a component's code lives, in the form Payload's import map resolves.

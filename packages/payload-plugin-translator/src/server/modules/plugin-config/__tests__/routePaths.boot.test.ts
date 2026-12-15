@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { ModuleRoute } from "../ModuleRoute.types.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { ModuleRoute } from "../ModuleRoute.types";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import { boot } from "./bootWith.js";
+import { boot } from "./bootWith";
 
 const own = { module: "audit", right: "read" } as const;
 
@@ -49,7 +49,7 @@ describe("two routes some URL reaches on both", () => {
       boot({
         modules: [adding({ method: "get", path: "/export" }, { method: "get", path: "/export" })],
       })
-    ).rejects.toThrow(/overlaps/);
+    ).rejects.toThrow(/overlaps/u);
   });
 
   it("refuses a parameter against a literal of the same shape", async () => {
@@ -57,7 +57,7 @@ describe("two routes some URL reaches on both", () => {
       boot({
         modules: [adding({ method: "get", path: "/:x/:y" }, { method: "get", path: "/a/:y" })],
       })
-    ).rejects.toThrow(/overlaps/);
+    ).rejects.toThrow(/overlaps/u);
   });
 
   it("allows the same path under another method", async () => {

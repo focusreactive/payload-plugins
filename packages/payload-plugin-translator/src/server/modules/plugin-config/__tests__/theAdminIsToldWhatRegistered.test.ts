@@ -5,18 +5,18 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
-import { withAutoTranslate } from "../../../../auto-translate-config.js";
-import { CacheProviderExport } from "../../../../client/app/cache/CacheProvider.export.js";
-import { createSyncRunner } from "../../task-runner/sync-runner/index.js";
-import type { TaskRunnerProvider } from "../../task-runner/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import { deriveAbilities } from "../../../../types/wire/deriveAbilities.js";
-import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints.js";
-import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
-import { everyoneInDocuments, requestBy } from "./bootWith.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin";
+import { withAutoTranslate } from "../../../../auto-translate-config";
+import { CacheProviderExport } from "../../../../client/app/cache/CacheProvider.export";
+import { createSyncRunner } from "../../task-runner/sync-runner/index";
+import type { TaskRunnerProvider } from "../../task-runner/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import { deriveAbilities } from "../../../../types/wire/deriveAbilities";
+import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints";
+import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig";
+import type { TranslationModule } from "../TranslationModule.interface";
+import { everyoneInDocuments, requestBy } from "./bootWith";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 

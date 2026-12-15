@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { SyncTaskRunner } from "../SyncTaskRunner.js";
-import { aWork } from "../../__tests__/fixtures/aWork.js";
+import { SyncTaskRunner } from "../SyncTaskRunner";
+import { aWork } from "../../__tests__/fixtures/aWork";
 
 const task = aWork({ document: { kind: "collection", collection: "posts", id: "doc-1" } });
 

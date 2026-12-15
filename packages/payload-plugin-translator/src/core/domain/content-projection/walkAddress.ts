@@ -1,8 +1,7 @@
-import type { IdPath as WalkPath } from "../../../traversal/index.js";
-import { TranslatorBug } from "../../errors/index.js";
-import { isObject } from "../../kernel/utils/isObject.js";
-import { isPathSegment, makeIdPath } from "./idPath.js";
-import type { IdPath, PathSegment } from "./idPath.js";
+import type { IdPath as WalkPath } from "../../../traversal/index";
+import { TranslatorBug } from "../../errors/index";
+import { isObject } from "../../kernel/utils/isObject";
+import { isPathSegment, makeIdPath, type IdPath, type PathSegment } from "./idPath";
 
 const describe = (token: unknown): string =>
   isObject(token) && typeof token.kind === "string"

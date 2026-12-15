@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ComponentSlot } from "../ComponentContext.interface.js";
-import { RIGHT, bootComponents, component, editSlot, listSlot } from "./componentFixtures.js";
+import type { ComponentSlot } from "../ComponentContext.interface";
+import { RIGHT, bootComponents, component, editSlot, listSlot } from "./componentFixtures";
 
 const slot = (extra: Partial<ComponentSlot> = {}): ComponentSlot => ({
   slot: "beforeListTable",

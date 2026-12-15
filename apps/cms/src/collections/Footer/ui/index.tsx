@@ -1,7 +1,6 @@
 import { NextLink } from "@/components/shared/NextLink";
 
-import { Media } from "@/components/media";
-import type { MediaProps, PreparedMedia } from "@/components/media";
+import { Media, type MediaProps, type PreparedMedia } from "@/components/media";
 import { SOCIAL_PLATFORM_LABELS, SocialIcon } from "@/components/SocialIcon";
 import { cn } from "@/components/utils";
 import type { FooterLink, IFooterProps } from "./types";

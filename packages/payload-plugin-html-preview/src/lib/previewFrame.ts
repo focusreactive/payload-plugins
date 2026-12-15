@@ -1,4 +1,4 @@
-import { FRAME_SANDBOX } from "./constants.js";
+import { FRAME_SANDBOX } from "./constants";
 
 export const previewFrame = (root: ParentNode = document) =>
   root.querySelector<HTMLIFrameElement>("#live-preview-iframe");

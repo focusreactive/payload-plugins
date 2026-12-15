@@ -1,6 +1,6 @@
 "use client";
 
-import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
+import type { ListAnswer } from "../../model/DocumentEnqueue.types";
 
 import styles from "./styles.module.scss";
 

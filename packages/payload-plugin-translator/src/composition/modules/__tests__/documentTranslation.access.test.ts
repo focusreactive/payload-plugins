@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import type { DocumentTranslationAccess } from "../../../types/DocumentTranslationAccess.types.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import type { DocumentTranslationAccess } from "../../../types/DocumentTranslationAccess.types";
 import {
   everyoneInDocuments,
   fromJavaScript,
-} from "../../../server/modules/plugin-config/__tests__/bootWith.js";
-import { documentTranslation } from "../documentTranslation.js";
+} from "../../../server/modules/plugin-config/__tests__/bootWith";
+import { documentTranslation } from "../documentTranslation";
 
 const RIGHTS = ["translateInBulk", "publish", "manageJobs"] as const;
 

@@ -1,17 +1,17 @@
 import type { Payload, PayloadRequest } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { DocumentTranslationState } from "../../../types/wire/DocumentTranslationState.js";
-import { evaluatorsDouble } from "../../shared/access/__tests__/fixtures/evaluatorsDouble.js";
-import { inMemoryRunRecordStore } from "../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore.js";
-import { runRow } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecord } from "../../modules/runs/index.js";
-import { CancelHandler } from "../cancel/handler.js";
-import { translationLanguages } from "../_lib/index.js";
-import { GetDocumentStateHandler } from "../get-document-state/handler.js";
-import { RunTranslationHandler } from "../run-translation/handler.js";
+import { sourceFingerprinter } from "../../../core/domain/content-projection/sourceFingerprinter";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { DocumentTranslationState } from "../../../types/wire/DocumentTranslationState";
+import { evaluatorsDouble } from "../../shared/access/__tests__/fixtures/evaluatorsDouble";
+import { inMemoryRunRecordStore } from "../../modules/runs/__tests__/fixtures/inMemoryRunRecordStore";
+import { runRow } from "../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { RunRecord } from "../../modules/runs/index";
+import { CancelHandler } from "../cancel/handler";
+import { translationLanguages } from "../_lib/index";
+import { GetDocumentStateHandler } from "../get-document-state/handler";
+import { RunTranslationHandler } from "../run-translation/handler";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
@@ -38,7 +38,7 @@ beforeEach(() => {
   );
 });
 
-vi.mock("../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 

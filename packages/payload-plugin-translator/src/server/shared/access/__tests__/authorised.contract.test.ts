@@ -1,7 +1,7 @@
 import { describe, it, expectTypeOf } from "vitest";
 
-import type { AuthorisedHandle, AuthorisedWork } from "../authorised.js";
-import type { TaskInput } from "../../../modules/task-runner/types.js";
+import type { AuthorisedHandle, AuthorisedWork } from "../authorised";
+import type { TaskInput } from "../../../modules/task-runner/types";
 
 describe("AuthorisedWork", () => {
   it("is not assignable from a task nobody asked about", () => {

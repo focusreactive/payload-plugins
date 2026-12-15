@@ -1,9 +1,8 @@
 import type { Payload } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { ModuleWroteTheRunsOwnDocument } from "./ModuleWroteTheRunsOwnDocument.js";
-import type { GuardedWrite } from "./ModuleWroteTheRunsOwnDocument.js";
-import type { RunTarget } from "./TranslationRun.interface.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { ModuleWroteTheRunsOwnDocument, type GuardedWrite } from "./ModuleWroteTheRunsOwnDocument";
+import type { RunTarget } from "./TranslationRun.interface";
 
 type OwnDocument = {
   readonly writes: readonly GuardedWrite[];

@@ -4,8 +4,8 @@ import {
   bulkTranslationDashboard,
   translateDocumentControl,
   translationStatusColumn,
-} from "../../../../composition/components/index.js";
-import type { ComponentContext } from "../ComponentContext.interface.js";
+} from "../../../../composition/components/index";
+import type { ComponentContext } from "../ComponentContext.interface";
 
 const PREFIX = "@focus-reactive/payload-plugin-translator/client/widgets";
 

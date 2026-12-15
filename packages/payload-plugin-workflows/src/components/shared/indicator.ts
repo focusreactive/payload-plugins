@@ -1,8 +1,8 @@
 // What the document's workflow indicator says, as a pure function of the state the server sent.
 // No React, no Payload imports, so it is unit-tested directly.
 
-import type { WorkflowState } from "../../server/queries.js";
-import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
+import type { WorkflowState } from "../../server/queries";
+import type { InstanceView, ViewAction, ViewActivity } from "../../types";
 
 /**
  * One status language for runs, wherever they show (indicator, drawer, list, board): it waits on

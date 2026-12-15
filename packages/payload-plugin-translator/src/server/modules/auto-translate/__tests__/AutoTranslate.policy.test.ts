@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { resolveWorld } from "../../../../core/domain/world/index.js";
+import { resolveWorld } from "../../../../core/domain/world/index";
 
 import {
   buildAutoTranslateTasks,
@@ -9,8 +9,8 @@ import {
   normalizeAutoTranslateConfig,
   passesPublishGate,
   type NormalizedAutoTranslatePolicy,
-} from "../AutoTranslate.policy.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+} from "../AutoTranslate.policy";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
 const READS = { latest: "the latest read", published: "the published read" };
 const FLAT = resolveWorld({ drafts: false, autosave: false }, READS);

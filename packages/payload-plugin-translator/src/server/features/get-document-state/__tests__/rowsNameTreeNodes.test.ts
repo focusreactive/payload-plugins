@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import { type ConfiguredField, collectionPresentation } from "../collectionPresentation.js";
-import { documentTree } from "../documentTree.js";
-import { localeRowsOf } from "../../_lib/localeRows.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import { type ConfiguredField, collectionPresentation } from "../collectionPresentation";
+import { documentTree } from "../documentTree";
+import { localeRowsOf } from "../../_lib/localeRows";
 
 const LINK = "translatorKitSource";
 const text = (name: string): ConfiguredField => {

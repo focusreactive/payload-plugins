@@ -4,23 +4,23 @@ import { fileURLToPath } from "node:url";
 import type { CollectionSlug, Payload } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { nothingSent } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import { translateContent } from "../../../../core/translation-pipeline/index.js";
-import type { PipelineResult } from "../../../../core/translation-pipeline/types/index.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { translateDocument } from "../../../features/translate-document/translateDocument.js";
+import { nothingSent } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import { translateContent } from "../../../../core/translation-pipeline/index";
+import type { PipelineResult } from "../../../../core/translation-pipeline/types/index";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { translateDocument } from "../../../features/translate-document/translateDocument";
 import type {
   TranslateDocumentDeps,
   TranslateDocumentInput,
-} from "../../../features/translate-document/TranslateDocument.types.js";
-import { toChainMember } from "../../plugin-config/toChainMember.js";
-import type { TranslationModule } from "../../plugin-config/TranslationModule.interface.js";
+} from "../../../features/translate-document/TranslateDocument.types";
+import { toChainMember } from "../../plugin-config/toChainMember";
+import type { TranslationModule } from "../../plugin-config/TranslationModule.interface";
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const { pipelineResult } =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(pipelineResult({ title: "Titel" })) };
 });
 

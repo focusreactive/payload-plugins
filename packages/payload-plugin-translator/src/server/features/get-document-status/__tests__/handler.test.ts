@@ -1,12 +1,15 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
-import { GetDocumentStatusHandler } from "../handler.js";
-import type { GetDocumentStatusConfig } from "../model.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { GetDocumentStatusHandler } from "../handler";
+import type { GetDocumentStatusConfig } from "../model";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index";
 
 const everyDocumentIsVisible = () => vi.fn(async ({ id }: { id: string }) => ({ id }));
 

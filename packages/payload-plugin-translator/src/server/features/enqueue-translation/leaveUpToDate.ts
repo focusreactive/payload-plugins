@@ -1,9 +1,9 @@
 import type { PayloadRequest } from "payload";
 
-import { documentKeyText } from "../../../core/domain/document-address/index.js";
-import { askOf, type AuthorisedWork } from "../../shared/access/authorised.js";
-import { DRIFT_CRITERION } from "../../modules/provenance/Provenance.criterion.js";
-import type { DocumentStaleness } from "../../modules/provenance/DocumentStaleness.service.js";
+import { documentKeyText } from "../../../core/domain/document-address/index";
+import { askOf, type AuthorisedWork } from "../../shared/access/authorised";
+import { DRIFT_CRITERION } from "../../modules/provenance/Provenance.criterion";
+import type { DocumentStaleness } from "../../modules/provenance/DocumentStaleness.service";
 
 const asksForWhatIsBehind = (work: AuthorisedWork): boolean => {
   const { filters = [] } = askOf(work);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { TranslationOutput } from "../../../domain/translation-providers/index.js";
-import type { CallPlan, PlannedValue } from "../CallPlan.types.js";
-import { mergeAnswers } from "../mergeAnswers.js";
+import type { TranslationOutput } from "../../../domain/translation-providers/index";
+import type { CallPlan, PlannedValue } from "../CallPlan.types";
+import { mergeAnswers } from "../mergeAnswers";
 
 const whole = (index: number, text: string): PlannedValue => {
   return {

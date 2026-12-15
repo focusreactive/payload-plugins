@@ -1,11 +1,18 @@
-import { sanitizeConfig } from "payload";
-import type { Block, CollectionConfig, Config, Field, GlobalConfig, Payload } from "payload";
+import {
+  sanitizeConfig,
+  type Block,
+  type CollectionConfig,
+  type Config,
+  type Field,
+  type GlobalConfig,
+  type Payload,
+} from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { withAutoTranslate } from "../auto-translate-config.js";
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../core/domain/auto-translate/index.js";
-import { translateDocumentControl } from "../composition/components/translateDocumentControl.js";
-import { boot } from "../server/modules/plugin-config/__tests__/bootWith.js";
+import { withAutoTranslate } from "../auto-translate-config";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../core/domain/auto-translate/index";
+import { translateDocumentControl } from "../composition/components/translateDocumentControl";
+import { boot } from "../server/modules/plugin-config/__tests__/bootWith";
 
 type Hooks = Record<string, readonly unknown[] | undefined>;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { documentKeyText } from "../documentKeyText.js";
+import { documentKeyText } from "../documentKeyText";
 
 describe("the key text of a document", () => {
   it("is the same for the same document and differs for any other", () => {

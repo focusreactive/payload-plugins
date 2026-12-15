@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { narrowSelection } from "../narrowSelection.js";
+import { narrowSelection } from "../narrowSelection";
 
 describe("what a run translates", () => {
   it("leaves the starting list as it stands when no criterion was given", () => {

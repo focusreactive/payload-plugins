@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chunksOf } from "../chunksOf.js";
+import { chunksOf } from "../chunksOf";
 
 describe("chunksOf", () => {
   it("splits in order, the last chunk holding the remainder", () => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { PROSEMIRROR_ID, prosemirrorLanguage } from "./fixtures/prosemirror.js";
-import type { Blok } from "./fixtures/storyblok.js";
-import { fromStoryblok, storyRegistry } from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { PROSEMIRROR_ID, prosemirrorLanguage } from "./fixtures/prosemirror";
+import type { Blok } from "./fixtures/storyblok";
+import { fromStoryblok, storyRegistry } from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 describe("Storyblok components → ProseMirror → Storyblok components", () => {
   it("collects the story's own text and the text inside an embedded component", () => {

@@ -1,18 +1,18 @@
-import { markFailureReason } from "../../core/errors/failureReason.js";
-import { isObject } from "../../core/kernel/utils/isObject.js";
+import { markFailureReason } from "../../core/errors/failureReason";
+import { isObject } from "../../core/kernel/utils/isObject";
 import {
   type AskModel,
   type JsonSchemaObject,
   errorMessageLower,
   NoContentError,
   ProviderConfigurationError,
-} from "../shared/index.js";
+} from "../shared/index";
 import type {
   OpenAIChatParams,
   OpenAIChatResult,
   OpenAIClientShape,
   OpenAIResponseFormat,
-} from "./OpenAI.shapes.js";
+} from "./OpenAI.shapes";
 
 /**
  * The request fields this type names: `model` and four sampling parameters. Anything else the

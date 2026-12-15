@@ -1,6 +1,5 @@
 import { useAllFormFields } from "@payloadcms/ui";
-import type { RefObject } from "react";
-import { useLayoutEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
 import { editedPathsIn, fieldsMissingEditMark } from "./editedFields";
 

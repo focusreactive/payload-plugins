@@ -4,11 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import classNames from "classnames";
 import { createPortal } from "react-dom";
 
-import { ChevronRightIcon } from "../../lib/assets/icons/ChevronRightIcon.js";
-import { CloseIcon } from "../../lib/assets/icons/CloseIcon.js";
-import { DrawerOverlayContext } from "./DrawerOverlayContext.js";
-import type { SideDrawerProps } from "./SideDrawer.types.js";
-import { useTuckOnOutside } from "./useTuckOnOutside.js";
+import { ChevronRightIcon } from "../../lib/assets/icons/ChevronRightIcon";
+import { CloseIcon } from "../../lib/assets/icons/CloseIcon";
+import { DrawerOverlayContext } from "./DrawerOverlayContext";
+import type { SideDrawerProps } from "./SideDrawer.types";
+import { useTuckOnOutside } from "./useTuckOnOutside";
 
 import styles from "./styles.module.scss";
 

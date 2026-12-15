@@ -1,5 +1,7 @@
 import { AB_CONTROL_BUCKET } from "../../../../constants/ab";
 
+const CONTROL_BUCKET_VAR = "var(--franalytics-ab-bucket-0)";
+
 const BUCKET_VARS = [
   "var(--franalytics-ab-bucket-1)",
   "var(--franalytics-ab-bucket-2)",
@@ -7,9 +9,9 @@ const BUCKET_VARS = [
 ];
 
 export function getBucketColor(index: number): string {
-  if (index === 0) return "var(--franalytics-ab-bucket-0)";
+  if (index === 0) return CONTROL_BUCKET_VAR;
 
-  return BUCKET_VARS[(index - 1) % BUCKET_VARS.length]!;
+  return BUCKET_VARS[(index - 1) % BUCKET_VARS.length] ?? CONTROL_BUCKET_VAR;
 }
 
 export function getBucketLabel(bucket: string, name: string | null): string {

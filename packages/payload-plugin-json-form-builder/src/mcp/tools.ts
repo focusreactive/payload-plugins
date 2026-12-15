@@ -1,8 +1,8 @@
 import type { Guard } from "@focus-reactive/payload-plugin-guard";
 import { z } from "zod";
-import type { JsonFormCapability, JsonFormPluginConfig } from "../plugin.js";
-import { JSON_FORM_SKILL } from "./skill.js";
-import { MAX_FORM_NODES, parseFormInput, validateForm } from "./form.js";
+import type { JsonFormCapability, JsonFormPluginConfig } from "../plugin";
+import { JSON_FORM_SKILL } from "./skill";
+import { MAX_FORM_NODES, parseFormInput, validateForm } from "./form";
 
 const MAX_TOP_LEVEL_NODES = 200;
 

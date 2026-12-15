@@ -1,9 +1,9 @@
 import { GuardError } from "@focus-reactive/payload-plugin-guard";
 
-import { isRunning } from "../lib/status.js";
-import type { NetlifyDeployOptions } from "../types.js";
-import { forgetBuild } from "./records.js";
-import { deployOf, type DeployInput, openSite, type ToolArgs } from "./target.js";
+import { isRunning } from "../lib/status";
+import type { NetlifyDeployOptions } from "../types";
+import { forgetBuild } from "./records";
+import { deployOf, type DeployInput, openSite, type ToolArgs } from "./target";
 
 // A finished preview is deleted from Netlify, not only forgotten, so nobody is offered it again.
 export const discard = (options: NetlifyDeployOptions) => async (args: ToolArgs<DeployInput>) => {

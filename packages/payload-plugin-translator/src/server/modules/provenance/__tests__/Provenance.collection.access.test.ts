@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { makeProvenanceCollection } from "../Provenance.collection.js";
+import { makeProvenanceCollection } from "../Provenance.collection";
 
 // With no `access`, Payload defaults to "any signed-in user" — enough to rewrite
 // `sourceFingerprint` and hide the out-of-date mark. Nothing legitimate needs REST here: the panel

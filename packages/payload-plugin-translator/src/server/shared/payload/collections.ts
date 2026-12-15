@@ -1,6 +1,6 @@
 import type { CollectionSlug, Payload } from "payload";
 
-import { enforcedAtTheRead } from "./enforcedAtTheRead.js";
+import { enforcedAtTheRead } from "./enforcedAtTheRead";
 
 /**
  * The ids of the documents in `collection` that `user` may read, at most `mostIds` of them, with

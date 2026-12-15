@@ -1,1 +1,1 @@
-export { TranslationStage } from "./Translation.stage.js";
+export { TranslationStage } from "./Translation.stage";

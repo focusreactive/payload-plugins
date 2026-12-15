@@ -5,8 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { initI18n } from "@payloadcms/translations";
 import { createClientConfig, type Payload, type TypedUser } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 const SERVER_ONLY_PROP = "marker-held-only-in-server-props";
 const TARGET_PATH = "/components/MarkerHeldOnlyInServerProps";

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { AskModel } from "../../translation-providers/shared/AskModel.provider.js";
-import type { Answer, FieldFailure, Judgement } from "./Judgement.types.js";
-import { redact } from "./redact.js";
-import type { SavedReply } from "./SavedReply.types.js";
+import type { AskModel } from "../../translation-providers/shared/AskModel.provider";
+import type { Answer, FieldFailure, Judgement } from "./Judgement.types";
+import { redact } from "./redact";
+import type { SavedReply } from "./SavedReply.types";
 
 const KNOWN_FAILURES: Record<FieldFailure, true> = {
   "missing-segment": true,

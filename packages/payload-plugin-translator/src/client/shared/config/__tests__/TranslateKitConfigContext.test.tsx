@@ -3,12 +3,12 @@ import { render, renderHook } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
+import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig";
 import {
   TranslateKitConfigMissingError,
   TranslateKitConfigProvider,
   useTranslateKitConfig,
-} from "../TranslateKitConfigContext.js";
+} from "../TranslateKitConfigContext";
 
 const config: TranslateKitConfig = {
   basePath: "/custom-translate",

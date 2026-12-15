@@ -5,8 +5,8 @@ import { isSelfMention } from "../mention/isSelfMention";
 import { resolveUsername } from "../user/resolveUsername";
 import { FALLBACK_DELETED_USERNAME } from "../../constants";
 
-const MENTION_SPLIT = /(@\(\d+\))/;
-const MENTION_EXTRACT = /^@\((\d+)\)$/;
+const MENTION_SPLIT = /(@\(\d+\))/u;
+const MENTION_EXTRACT = /^@\((\d+)\)$/u;
 
 interface MentionRecord {
   user: User | null;

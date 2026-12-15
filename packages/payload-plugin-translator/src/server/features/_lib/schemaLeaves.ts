@@ -1,9 +1,12 @@
 import type { CollectionSlug } from "payload";
 
-import { isTranslatableLeaf } from "../../../core/domain/content-projection/translatableLeaf.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { inlineBlocks, walkSchema } from "../../../core/kernel/field-traversal/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
+import { isTranslatableLeaf } from "../../../core/domain/content-projection/translatableLeaf";
+import {
+  type FieldLike,
+  inlineBlocks,
+  walkSchema,
+} from "../../../core/kernel/field-traversal/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
 
 type SchemaLeaf = { field: FieldLike; path: readonly string[] };
 

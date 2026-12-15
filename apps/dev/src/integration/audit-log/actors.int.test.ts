@@ -11,8 +11,8 @@ import {
   PASSWORD,
   rest,
   targetEvents,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
 
 let ctx: AuditTestPayload;
 beforeAll(async () => {
@@ -185,7 +185,7 @@ describe("failed logins over GraphQL", () => {
     expect(aliased).toMatchObject({
       via: "graphql",
       target: { kind: "auth", slug: "users" },
-      metadata: { reason: "invalid_credentials", identifierHash: plain?.metadata.identifierHash },
+      metadata: { reason: "invalid_credentials", identifierHash: plain?.metadata?.identifierHash },
     });
   });
 });

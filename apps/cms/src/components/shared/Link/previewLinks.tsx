@@ -1,7 +1,6 @@
 "use client";
 
-import type React from "react";
-import { createContext, useContext } from "react";
+import { type default as React, createContext, useContext } from "react";
 
 const InPreviewContext = createContext(false);
 

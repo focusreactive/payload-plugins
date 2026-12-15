@@ -1,5 +1,5 @@
-import { defineWorkflow } from "../src/define.js";
-import type { WorkflowDefinition } from "../src/types.js";
+import { defineWorkflow } from "../src/define";
+import type { WorkflowDefinition } from "../src/types";
 
 /** The README's editorial review: stages with plain `actions`. */
 export const editorialReview = defineWorkflow({

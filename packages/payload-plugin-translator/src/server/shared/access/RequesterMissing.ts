@@ -1,5 +1,5 @@
-import { TranslatorError } from "../../../core/errors/index.js";
-import { markFailureReason } from "../../../core/errors/failureReason.js";
+import { TranslatorError } from "../../../core/errors/index";
+import { markFailureReason } from "../../../core/errors/failureReason";
 
 /**
  * The requester recorded on a run no longer resolves to a user. `mustPropagate` is `false` even

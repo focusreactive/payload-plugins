@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CollectionAfterChangeHook, CollectionConfig, Where } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildTestCollections } from "./testCollections";
 
 // The platform assumptions the baseline read rests on, asserted against a real Payload rather than

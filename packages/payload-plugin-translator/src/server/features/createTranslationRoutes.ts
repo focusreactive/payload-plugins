@@ -1,20 +1,20 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
-import type { ConfigTimeContext, ProvenanceAccess } from "../modules/plugin-config/index.js";
-import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types.js";
-import type { SourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
-import type { TranslatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText.js";
-import type { ManagedDocuments } from "../shared/payload/ManagedDocuments.types.js";
-import type { CollectionCanHoldText } from "./_lib/index.js";
+import type { ConfigTimeContext, ProvenanceAccess } from "../modules/plugin-config/index";
+import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types";
+import type { SourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter";
+import type { TranslatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText";
+import type { ManagedDocuments } from "../shared/payload/ManagedDocuments.types";
+import type { CollectionCanHoldText } from "./_lib/index";
 
-import { createEnqueueListRoute, createEnqueueRoute } from "./enqueue-translation/index.js";
-import { createRunRoute } from "./run-translation/index.js";
-import { createCancelRoute } from "./cancel/index.js";
-import { createGetDocumentStatusRoute } from "./get-document-status/index.js";
-import { createGetCollectionStatusRoute } from "./get-collection-status/index.js";
-import { createGetDocumentStateRoute } from "./get-document-state/index.js";
-import { createGetListStateRoute } from "./get-list-state/index.js";
-import { createGetViewDocumentsRoute } from "./get-view-documents/index.js";
+import { createEnqueueListRoute, createEnqueueRoute } from "./enqueue-translation/index";
+import { createRunRoute } from "./run-translation/index";
+import { createCancelRoute } from "./cancel/index";
+import { createGetDocumentStatusRoute } from "./get-document-status/index";
+import { createGetCollectionStatusRoute } from "./get-collection-status/index";
+import { createGetDocumentStateRoute } from "./get-document-state/index";
+import { createGetListStateRoute } from "./get-list-state/index";
+import { createGetViewDocumentsRoute } from "./get-view-documents/index";
 
 export type TranslationRoutesDeps = Pick<
   ConfigTimeContext,

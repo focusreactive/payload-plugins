@@ -1,4 +1,4 @@
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
 import { describe, it, expect } from "vitest";
 import type { Field } from "payload";
 
@@ -6,12 +6,12 @@ import type {
   TranslationOutput,
   TranslationProvider,
   TranslationRequest,
-} from "../../core/domain/translation-providers/index.js";
-import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
-import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types.js";
-import { everySelectableAddress } from "./fixtures/selection.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+} from "../../core/domain/translation-providers/index";
+import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter";
+import { translateContent } from "../../core/translation-pipeline/translateContent";
+import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types";
+import { everySelectableAddress } from "./fixtures/selection";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
 
 const translateAll = (
   args: Omit<

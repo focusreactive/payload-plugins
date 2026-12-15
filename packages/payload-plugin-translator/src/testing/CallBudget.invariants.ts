@@ -6,9 +6,9 @@ import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../core/domain/translation-providers/index.js";
-import type { BudgetProbe } from "./CallBudget.types.js";
-import { manyValues, oneParagraphOf, requestOf, spread, textOf } from "./CallBudget.probes.js";
+} from "../core/domain/translation-providers/index";
+import type { BudgetProbe } from "./CallBudget.types";
+import { manyValues, oneParagraphOf, requestOf, spread, textOf } from "./CallBudget.probes";
 
 const answeredSomething = (output: TranslationOutput): boolean => {
   return Object.values(output).some((value) => value.kind !== "failed");
@@ -39,6 +39,14 @@ export function assertCallBudgetIsHonest(
 ): void {
   const budget: CallBudget | undefined = provider.capabilities?.callBudget;
 
+  const survives = async (input: TranslationInput): Promise<void> => {
+    const output = await provider.translate(input, requestOf(probe));
+
+    expect(everyKeyWasSent(output, input), "answered a key it was never sent").toBe(true);
+    expect(everyKeyCameBack(output, input), "the reply left out values it was sent").toBe(true);
+    expect(answeredSomething(output), "the reply translated nothing it was sent").toBe(true);
+  };
+
   describe(name, () => {
     if (!budget) {
       it("declares no call budget, so every call is unlimited and nothing is packed to a ceiling", () => {
@@ -46,14 +54,6 @@ export function assertCallBudgetIsHonest(
       });
       return;
     }
-
-    const survives = async (input: TranslationInput): Promise<void> => {
-      const output = await provider.translate(input, requestOf(probe));
-
-      expect(everyKeyWasSent(output, input), "answered a key it was never sent").toBe(true);
-      expect(everyKeyCameBack(output, input), "the reply left out values it was sent").toBe(true);
-      expect(answeredSomething(output), "the reply translated nothing it was sent").toBe(true);
-    };
 
     it("declares a budget whose two ceilings can both be reached at once", () => {
       expect(

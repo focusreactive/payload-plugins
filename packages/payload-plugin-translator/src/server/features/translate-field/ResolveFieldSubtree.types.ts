@@ -1,4 +1,4 @@
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
 
 /**
  * `excluded`: a translatable leaf opted out with `withFieldTranslation({ exclude })`; checked here too, or

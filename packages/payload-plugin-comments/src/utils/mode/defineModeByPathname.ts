@@ -26,7 +26,7 @@ export function defineModeByPathname(pathname: string, commentable: Commentable)
     return GLOBAL_MODE;
   }
 
-  const documentModeMatch = pathname?.match(/\/admin\/collections\/([^/]+)\/(\d+)/);
+  const documentModeMatch = pathname?.match(/\/admin\/collections\/([^/]+)\/(\d+)/u);
   if (documentModeMatch && commentable.collections?.includes(documentModeMatch[1] as string)) {
     return {
       mode: "document",
@@ -36,7 +36,7 @@ export function defineModeByPathname(pathname: string, commentable: Commentable)
     };
   }
 
-  const globalDocumentMatch = pathname?.match(/\/admin\/globals\/([^/]+)$/);
+  const globalDocumentMatch = pathname?.match(/\/admin\/globals\/([^/]+)$/u);
   if (globalDocumentMatch && commentable.globals?.includes(globalDocumentMatch[1] as string)) {
     return {
       mode: "global-document",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { TransportError } from "../../../translation-providers/shared/errors/index.js";
-import { TranslatorBug } from "../TranslatorBug.js";
-import { factsOf } from "../factsOf.js";
+import { TransportError } from "../../../translation-providers/shared/errors/index";
+import { TranslatorBug } from "../TranslatorBug";
+import { factsOf } from "../factsOf";
 
 describe("factsOf", () => {
   it("returns the facts an error carries", () => {

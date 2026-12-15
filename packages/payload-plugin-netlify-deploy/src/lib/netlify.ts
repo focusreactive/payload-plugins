@@ -9,7 +9,7 @@ import {
   NETLIFY_API,
   NETLIFY_HOST,
   REQUEST_TIMEOUT_MS,
-} from "./constants.js";
+} from "./constants";
 
 export type NetlifySite = {
   id: string;

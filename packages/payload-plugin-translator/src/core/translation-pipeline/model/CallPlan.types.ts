@@ -1,7 +1,4 @@
-import type {
-  TranslatableValue,
-  TranslatedValue,
-} from "../../domain/translation-providers/index.js";
+import type { TranslatableValue, TranslatedValue } from "../../domain/translation-providers/index";
 
 export type ParsedCallBudget = {
   readonly maxCharacters: number;

@@ -1,4 +1,4 @@
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
+import type { LeafAddress } from "../../../../types/wire/primitives";
 
 export type FieldSelection = ReadonlySet<LeafAddress>;
 

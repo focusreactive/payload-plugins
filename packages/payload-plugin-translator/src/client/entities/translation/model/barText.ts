@@ -1,15 +1,15 @@
-import { andList } from "../../../shared/lib/text/andList.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-import { clockTime } from "../../../shared/lib/time/clockTime.js";
+import { andList } from "../../../shared/lib/text/andList";
+import { plural } from "../../../shared/lib/text/plural";
+import { clockTime } from "../../../shared/lib/time/clockTime";
 import type {
   IdleWords,
   IdleWordsState,
   LabelOf,
   LiveBarState,
   RunControlNames,
-} from "./BarText.types.js";
-import { hasGoneQuiet } from "./goneQuiet.js";
-import { unansweredReason } from "./unmatchedBlockWords.js";
+} from "./BarText.types";
+import { hasGoneQuiet } from "./goneQuiet";
+import { unansweredReason } from "./unmatchedBlockWords";
 
 export function liveLine(state: LiveBarState, labelOf: LabelOf, now: Date): string {
   if (hasGoneQuiet(state.queuedAt, now)) {

@@ -1,4 +1,4 @@
-import { TranslatorError } from "./TranslatorError.js";
+import { TranslatorError } from "./TranslatorError";
 
 type TraceEntry = { name: string; code?: string; message?: string };
 

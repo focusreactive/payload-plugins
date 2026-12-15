@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
+import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index";
 import {
   MOST_IDS_A_PAGE_MAY_ASK_ABOUT,
   type ListTranslationState,
-} from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { GetListStateHandler } from "../handler.js";
+} from "../../../../types/wire/ListTranslationState";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { GetListStateHandler } from "../handler";
 
 const AT = "2026-11-01T09:00:00.000Z";
 

@@ -1,4 +1,4 @@
-import type { PlannedLocale } from "./RunPlan.types.js";
+import type { PlannedLocale } from "./RunPlan.types";
 
 export function rowScopeText({ fields, total }: Pick<PlannedLocale, "fields" | "total">): string {
   if (total === 0) return "Whole document";

@@ -1,4 +1,4 @@
-export { StubWorld } from "./StubWorld.js";
+export { StubWorld } from "./StubWorld";
 export type {
   DocumentRef,
   DocumentSeed,
@@ -6,6 +6,6 @@ export type {
   StubFixture,
   WorldLocales,
   WorldRules,
-} from "./StubWorld.js";
-export { leavesOf } from "./leavesOf.js";
-export { globalRef } from "./globalRef.js";
+} from "./StubWorld";
+export { leavesOf } from "./leavesOf";
+export { globalRef } from "./globalRef";

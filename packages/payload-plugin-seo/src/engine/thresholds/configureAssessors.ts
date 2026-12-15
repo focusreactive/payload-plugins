@@ -15,8 +15,7 @@ import { commonJsDefault } from "../helpers/commonjs-default";
 import type { SeoThresholds } from "../../types/config";
 import { definedOnly } from "../../utils/definedOnly";
 import type { AnalysisThresholds } from "./analysisThresholds";
-import { adjustLanguageConfig, applyOverrides } from "./yoastConfig";
-import type { YoastConfig } from "./yoastConfig";
+import { adjustLanguageConfig, applyOverrides, type YoastConfig } from "./yoastConfig";
 
 const KeyphraseLengthAssessment = commonJsDefault(keyphraseLengthAssessmentModule);
 const KeyphraseDensityAssessment = commonJsDefault(keyphraseDensityAssessmentModule);

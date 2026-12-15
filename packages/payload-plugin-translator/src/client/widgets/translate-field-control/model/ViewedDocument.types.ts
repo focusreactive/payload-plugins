@@ -1,4 +1,4 @@
-import type { DocumentAddress } from "../../../entities/translation/index.js";
+import type { DocumentAddress } from "../../../entities/translation/index";
 
 export type ViewedDocument =
   | { state: "none" }

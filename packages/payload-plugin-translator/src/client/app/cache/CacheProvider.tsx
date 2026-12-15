@@ -2,29 +2,28 @@
 
 import { useAuth } from "@payloadcms/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import type { PropsWithChildren } from "react";
+import { useMemo, useState, type PropsWithChildren } from "react";
 
-import type { TranslateKitConfig } from "../../../types/wire/TranslateKitConfig.js";
-import { userKey } from "../../../types/wire/userKey.js";
+import type { TranslateKitConfig } from "../../../types/wire/TranslateKitConfig";
+import { userKey } from "../../../types/wire/userKey";
 import {
   BulkSelectionProvider,
   SessionStorageBulkSelectionRepository,
-} from "../../entities/bulk-selection/index.js";
+} from "../../entities/bulk-selection/index";
 import {
   CollectionDocumentsProvider,
   HttpCollectionDocumentsRepository,
-} from "../../entities/collection-documents/index.js";
+} from "../../entities/collection-documents/index";
 import {
   HttpTranslationRepository,
   TranslationRepositoryProvider,
-} from "../../entities/translation/index.js";
-import { createRequest } from "../../shared/api/createRequest.js";
-import { TranslateKitConfigProvider } from "../../shared/config/index.js";
-import { usePayloadRequest } from "../../shared/lib/payload/hooks/usePayloadRequest.js";
-import { useApiBase } from "../../shared/lib/payload/hooks/useApiBase.js";
-import { CacheClientProviderFactory } from "../../shared/providers/CacheClientProvider/index.js";
-import { useRefreshOnSignIn } from "./useRefreshOnSignIn.js";
+} from "../../entities/translation/index";
+import { createRequest } from "../../shared/api/createRequest";
+import { TranslateKitConfigProvider } from "../../shared/config/index";
+import { usePayloadRequest } from "../../shared/lib/payload/hooks/usePayloadRequest";
+import { useApiBase } from "../../shared/lib/payload/hooks/useApiBase";
+import { CacheClientProviderFactory } from "../../shared/providers/CacheClientProvider/index";
+import { useRefreshOnSignIn } from "./useRefreshOnSignIn";
 
 /** Under the config provider, because the API base reads the plugin's `basePath` from it. */
 function HttpRepositoryProvider({ children }: PropsWithChildren) {

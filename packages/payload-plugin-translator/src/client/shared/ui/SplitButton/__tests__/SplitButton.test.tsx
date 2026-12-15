@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { MenuItem } from "../../MoreMenu/index.js";
-import { SplitButton } from "../SplitButton.js";
+import type { MenuItem } from "../../MoreMenu/index";
+import { SplitButton } from "../SplitButton";
 
 const ARROW = "More ways to translate";
 

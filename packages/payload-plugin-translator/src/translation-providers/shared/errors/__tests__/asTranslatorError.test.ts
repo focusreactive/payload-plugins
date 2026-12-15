@@ -1,12 +1,12 @@
 import { APIConnectionTimeoutError } from "openai";
 import { describe, expect, it } from "vitest";
 
-import { readFailureReason } from "../../../../core/errors/failureReason.js";
+import { readFailureReason } from "../../../../core/errors/failureReason";
 import {
   GENERIC_TRANSLATION_ERROR,
   reasonText,
-} from "../../../../server/shared/http/toClientErrorMessage.js";
-import { TransportError, asTranslatorError } from "../index.js";
+} from "../../../../server/shared/http/toClientErrorMessage";
+import { TransportError, asTranslatorError } from "../index";
 
 const SECRET = "401 Incorrect API key provided: sk-proj-abc123";
 

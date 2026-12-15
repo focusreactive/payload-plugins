@@ -1,28 +1,28 @@
 import type { Config, Endpoint } from "payload";
 
-import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
-import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { LanguageTable } from "../../../traversal/index.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import type { TaskRunnerFactory } from "../task-runner/index.js";
-import type { RunRecordStoreFactory } from "../runs/index.js";
-import type { TranslatorSettings } from "../../../settings.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import type { TranslatorAccess } from "../../../types/TranslatorAccess.types";
+import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { LanguageTable } from "../../../traversal/index";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import type { TranslationProvider } from "../../../core/domain/translation-providers/index";
+import type { TaskRunnerFactory } from "../task-runner/index";
+import type { RunRecordStoreFactory } from "../runs/index";
+import type { TranslatorSettings } from "../../../settings";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
-import { applyComponents } from "./applyComponents.js";
-import type { GuardedEntry } from "./GuardedEntry.types.js";
-import { attachComponents, componentsNeeding, refuseUnmetNeeds } from "./attachComponents.js";
-import type { AttachedComponent } from "./Contribution.types.js";
-import type { RightTable } from "./RightTable.js";
-import type { TranslationComponent } from "./TranslationComponent.interface.js";
-import { hostEndpointsAreCompared, withoutRoutesTheHostOverrides } from "./hostCoverage.js";
-import { refuseAnOverlap } from "./routeOverlap.js";
-import type { RouteCutOff } from "./RouteCutOff.js";
-import { RouterDispatch } from "./RouterDispatch.js";
-import type { OwnedRoute } from "./routerDispatchClash.types.js";
-import type { BuiltInInternals, ConfigTimeContext, ProvenanceAccess } from "./types.js";
+import { applyComponents } from "./applyComponents";
+import type { GuardedEntry } from "./GuardedEntry.types";
+import { attachComponents, componentsNeeding, refuseUnmetNeeds } from "./attachComponents";
+import type { AttachedComponent } from "./Contribution.types";
+import type { RightTable } from "./RightTable";
+import type { TranslationComponent } from "./TranslationComponent.interface";
+import { hostEndpointsAreCompared, withoutRoutesTheHostOverrides } from "./hostCoverage";
+import { refuseAnOverlap } from "./routeOverlap";
+import type { RouteCutOff } from "./RouteCutOff";
+import { RouterDispatch } from "./RouterDispatch";
+import type { OwnedRoute } from "./routerDispatchClash.types";
+import type { BuiltInInternals, ConfigTimeContext, ProvenanceAccess } from "./types";
 
 /** What a provider made last may read: the config every modifier has written, and the plugin's own routes. */
 type AppliedConfig = {

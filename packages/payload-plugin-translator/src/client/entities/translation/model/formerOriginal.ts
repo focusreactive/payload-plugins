@@ -1,5 +1,5 @@
-import type { ContentState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { ContentState } from "../../../../types/wire/DocumentTranslationState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
 
 /**
  * The locale a target was last translated from, when that is no longer the original — the sign

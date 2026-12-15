@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { andList } from "../andList.js";
+import { andList } from "../andList";
 
 describe("a list joined for a sentence", () => {
   it("joins the last item with and, the rest with commas", () => {

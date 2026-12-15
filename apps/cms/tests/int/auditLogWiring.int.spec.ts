@@ -173,7 +173,13 @@ describe("OIDC sign-in", () => {
 
     const headers = new Headers({ "x-forwarded-for": "203.0.113.7" });
 
-    const signedIn = await signInOidcUser(payload, claims, "editor", startSession, headers);
+    const signedIn = await signInOidcUser({
+      headers,
+      identity: claims,
+      payload,
+      role: "editor",
+      startSession,
+    });
 
     expect(findOrCreateSsoUser).toHaveBeenCalledWith(localReq, claims, "editor");
     expect(startSession).toHaveBeenCalledWith(ssoUser);
@@ -192,15 +198,15 @@ describe("OIDC sign-in", () => {
   it("records no login when the session cannot be started", async () => {
     const failure = new Error("Payload secret not configured");
     await expect(
-      signInOidcUser(
-        {} as never,
-        claims,
-        "editor",
-        async () => {
+      signInOidcUser({
+        headers: new Headers(),
+        identity: claims,
+        payload: {} as never,
+        role: "editor",
+        startSession: async () => {
           throw failure;
         },
-        new Headers()
-      )
+      })
     ).rejects.toBe(failure);
     expect(logAuditEvent).not.toHaveBeenCalled();
   });

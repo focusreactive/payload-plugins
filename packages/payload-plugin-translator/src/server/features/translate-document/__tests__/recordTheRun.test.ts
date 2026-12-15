@@ -1,30 +1,33 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, Payload } from "payload";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { markFailureReason } from "../../../../core/errors/failureReason.js";
-import { TranslationFailed } from "../../../../core/translation-pipeline/stages/translation/TranslationFailed.js";
-import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
-import { wireTranslateRunner } from "../wireTranslateRunner.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index.js";
-import { authorisedByTheSave } from "../../../shared/access/authorised.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { markFailureReason } from "../../../../core/errors/failureReason";
+import { TranslationFailed } from "../../../../core/translation-pipeline/stages/translation/TranslationFailed";
+import { TransportError } from "../../../../translation-providers/shared/errors/index";
+import { wireTranslateRunner } from "../wireTranslateRunner";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index";
+import { authorisedByTheSave } from "../../../shared/access/authorised";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 import {
   asRequester,
   type RequestScope,
   type Requester,
-} from "../../../shared/payload/RequestScope.shapes.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TranslationLifecycleCallbacks } from "../../../modules/lifecycle/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+} from "../../../shared/payload/RequestScope.shapes";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { TranslationLifecycleCallbacks } from "../../../modules/lifecycle/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
 
 const { translateDocument } = vi.hoisted(() => ({
   translateDocument: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../translateDocument.js", () => ({ translateDocument }));
+vi.mock("../translateDocument", () => ({ translateDocument }));
 
 const theRun = { handle: "run-7", targetLng: "de" };
 

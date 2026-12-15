@@ -5,13 +5,13 @@ import type {
   ProvenanceReceipt,
   ProvenanceStore,
   RecordedFingerprints,
-} from "../../../../core/domain/provenance/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { driftedLeaves } from "../Provenance.criterion.js";
-import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "./fixtures/fingerprinter.js";
+} from "../../../../core/domain/provenance/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { driftedLeaves } from "../Provenance.criterion";
+import { ProvenanceRecorder } from "../ProvenanceRecorder.service";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "./fixtures/fingerprinter";
 
 const COLLECTION = "posts";
 const schema: Field[] = [

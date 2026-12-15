@@ -7,13 +7,12 @@ import {
   answerInKind,
   sentOf,
   sentTextOf,
-} from "../../../traversal/__tests__/fixtures/sentText.js";
-import { applyTranslations } from "../../../traversal/index.js";
-import type { TranslationTarget } from "../../../traversal/index.js";
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { addressesOf } from "../../__tests__/addresses.js";
-import type { Doc } from "../../__tests__/fixtures/lexical.js";
+} from "../../../traversal/__tests__/fixtures/sentText";
+import { applyTranslations, type TranslationTarget } from "../../../traversal/index";
+import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index";
+import { addressesOf } from "../../__tests__/addresses";
 import {
+  type Doc,
   block,
   claimsNothing,
   dig,
@@ -25,7 +24,7 @@ import {
   tree,
   walkDocument,
   walkTree,
-} from "../../__tests__/fixtures/lexical.js";
+} from "../../__tests__/fixtures/lexical";
 
 type Compared = { texts: string[]; addresses: string[]; document: Doc };
 

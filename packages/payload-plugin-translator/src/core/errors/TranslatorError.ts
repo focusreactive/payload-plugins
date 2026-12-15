@@ -1,4 +1,4 @@
-import type { ProviderFacts } from "./ProviderFacts.types.js";
+import type { ProviderFacts } from "./ProviderFacts.types";
 
 type TranslatorErrorOptions = ErrorOptions & { facts?: ProviderFacts };
 

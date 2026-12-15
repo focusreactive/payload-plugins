@@ -1,4 +1,4 @@
-import type { TargetRowAnswer } from "../../../core/domain/row-pairing/index.js";
+import type { TargetRowAnswer } from "../../../core/domain/row-pairing/index";
 
 /**
  * Why a row of the locale's own has no source row to translate from.

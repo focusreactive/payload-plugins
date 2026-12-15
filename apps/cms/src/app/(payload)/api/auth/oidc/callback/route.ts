@@ -188,13 +188,13 @@ async function signIn(
     email: claims.email,
     subject: `${oidc.issuer}#${claims.sub}`,
   };
-  const { user, session } = await signInOidcUser(
-    payload,
+  const { user, session } = await signInOidcUser({
+    headers,
     identity,
-    oidc.defaultRole,
-    (provisioned) => startAdminSession(payload, provisioned, origin),
-    headers
-  );
+    payload,
+    role: oidc.defaultRole,
+    startSession: (provisioned) => startAdminSession(payload, provisioned, origin),
+  });
   payload.logger.info(`User ${user.email} logged in via OIDC SSO`);
   return session;
 }

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
 import {
   type LiveKind,
   type LocaleChoice,
@@ -11,11 +11,11 @@ import {
   batchOf,
   collectionEnqueue,
   liveKindsOf,
-} from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import type { OpenTranslateGate } from "../model/TranslateGate.types.js";
-import type { UnmatchedRead } from "../model/UnmatchedSummary.types.js";
-import { unmatchedSummary } from "../model/unmatchedSummary.js";
+} from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import type { OpenTranslateGate } from "../model/TranslateGate.types";
+import type { UnmatchedRead } from "../model/UnmatchedSummary.types";
+import { unmatchedSummary } from "../model/unmatchedSummary";
 
 type BatchSource = {
   collection: string;

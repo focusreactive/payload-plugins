@@ -1,5 +1,4 @@
-import type { CollectionConfig } from "payload";
-import { slugField } from "payload";
+import { type CollectionConfig, slugField } from "payload";
 
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";

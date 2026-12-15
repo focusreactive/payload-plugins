@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CollectionAfterChangeHook, CollectionConfig, Where } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildTestCollections } from "./testCollections";
 
 // How much version history the baseline read needs, measured against a real Payload with the plugin

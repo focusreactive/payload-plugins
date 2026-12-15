@@ -1,2 +1,2 @@
-export { createPayloadJobsRunner } from "./PayloadJobsRunnerProvider.js";
-export type { PayloadJobsRunnerOptions } from "./config.js";
+export { createPayloadJobsRunner } from "./PayloadJobsRunnerProvider";
+export type { PayloadJobsRunnerOptions } from "./config";

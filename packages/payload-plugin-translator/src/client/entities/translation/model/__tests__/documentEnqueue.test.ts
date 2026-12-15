@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model.js";
-import { documentEnqueue, documentRunEnqueue } from "../documentEnqueue.js";
+import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model";
+import { documentEnqueue, documentRunEnqueue } from "../documentEnqueue";
 
 const document = { kind: "collection", collection: "pages", id: "42" } as const;
 

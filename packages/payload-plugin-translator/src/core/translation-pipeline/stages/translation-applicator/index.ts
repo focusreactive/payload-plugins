@@ -1,1 +1,1 @@
-export { TranslationMutatorStage } from "./TranslationMutator.stage.js";
+export { TranslationMutatorStage } from "./TranslationMutator.stage";

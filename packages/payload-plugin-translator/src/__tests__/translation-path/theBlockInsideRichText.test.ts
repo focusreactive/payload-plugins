@@ -1,27 +1,27 @@
-import { storedKeyOf } from "../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../core/domain/document-address/index";
 import { describe, expect, it, vi } from "vitest";
 import type { Block, CollectionSlug, Config, Field } from "payload";
 
-import { documentTranslation } from "../../composition/modules/index.js";
-import { translateDocumentControl } from "../../composition/components/index.js";
-import { DocumentStaleness } from "../../server/modules/provenance/DocumentStaleness.service.js";
-import { ProvenanceRecorder } from "../../server/modules/provenance/ProvenanceRecorder.service.js";
-import { type ProvenanceStore, UNANSWERED } from "../../core/domain/provenance/index.js";
-import { storeDouble } from "../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { translatableFields } from "../../core/domain/content-projection/translatableFields.js";
-import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
-import { makeIdPath } from "../../core/domain/content-projection/idPath.js";
-import { translateContent } from "../../core/translation-pipeline/index.js";
-import { translationLanguages } from "../../server/features/_lib/index.js";
-import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
-import type { BlockLike } from "../../core/kernel/field-traversal/index.js";
-import { type TranslatorPluginConfig, translatorPlugin } from "../../plugin.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
-import { everyoneInDocuments } from "../../server/modules/plugin-config/__tests__/bootWith.js";
+import { documentTranslation } from "../../composition/modules/index";
+import { translateDocumentControl } from "../../composition/components/index";
+import { DocumentStaleness } from "../../server/modules/provenance/DocumentStaleness.service";
+import { ProvenanceRecorder } from "../../server/modules/provenance/ProvenanceRecorder.service";
+import { type ProvenanceStore, UNANSWERED } from "../../core/domain/provenance/index";
+import { storeDouble } from "../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { translatableFields } from "../../core/domain/content-projection/translatableFields";
+import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter";
+import { makeIdPath } from "../../core/domain/content-projection/idPath";
+import { translateContent } from "../../core/translation-pipeline/index";
+import { translationLanguages } from "../../server/features/_lib/index";
+import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap";
+import type { BlockLike } from "../../core/kernel/field-traversal/index";
+import { type TranslatorPluginConfig, translatorPlugin } from "../../plugin";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
+import { everyoneInDocuments } from "../../server/modules/plugin-config/__tests__/bootWith";
 
 const wired = vi.fn();
-vi.mock("../../server/features/_lib/index.js", async (original) => {
-  const actual = await original<typeof import("../../server/features/_lib/index.js")>();
+vi.mock("../../server/features/_lib/index", async (original) => {
+  const actual = await original<typeof import("../../server/features/_lib/index")>();
   return {
     ...actual,
     translationLanguages: (...args: Parameters<typeof actual.translationLanguages>) => {

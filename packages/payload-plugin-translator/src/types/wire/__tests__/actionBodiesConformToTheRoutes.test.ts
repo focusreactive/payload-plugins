@@ -1,25 +1,25 @@
 import type { z } from "zod";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import type { CancelInputSchema } from "../../../server/features/cancel/model.js";
+import type { CancelInputSchema } from "../../../server/features/cancel/model";
 import type {
   EnqueueAssignmentOutput,
   EnqueueDocumentInputSchema,
   EnqueueGlobalInputSchema,
   EnqueueListInputSchema,
-} from "../../../server/features/enqueue-translation/model.js";
+} from "../../../server/features/enqueue-translation/model";
 import type {
   DismissGlobalStalenessInputSchema,
   DismissStalenessInputSchema,
-} from "../../../server/features/staleness/model.js";
+} from "../../../server/features/staleness/model";
 import type {
   FieldTranslationGlobalInputSchema,
   FieldTranslationInputSchema,
-} from "../../../server/features/translate-field/model.js";
-import type { UnlinkedListsAnswerSchema } from "../../../core/domain/row-pairing/listPolicy.js";
-import type { UnlinkedListsAnswer } from "../../../core/domain/row-pairing/ListPolicy.types.js";
-import type { DocumentId } from "../primitives.js";
-import { ENDPOINTS } from "../endpoints.js";
+} from "../../../server/features/translate-field/model";
+import type { UnlinkedListsAnswerSchema } from "../../../core/domain/row-pairing/listPolicy";
+import type { UnlinkedListsAnswer } from "../../../core/domain/row-pairing/ListPolicy.types";
+import type { DocumentId } from "../primitives";
+import { ENDPOINTS } from "../endpoints";
 import type {
   CancelGlobalResponse,
   CancelRequest,
@@ -36,7 +36,7 @@ import type {
   TranslationFilterBody,
   FieldToTranslate,
   FieldTranslationRequest,
-} from "../ActionBodies.js";
+} from "../ActionBodies";
 
 describe("the action bodies the admin sends are the ones the routes accept", () => {
   it("enqueue", () => {

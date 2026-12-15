@@ -1,10 +1,10 @@
-import type { ListPolicy } from "../../domain/row-pairing/index.js";
-import type { LeafAddress, IdPath } from "../../domain/content-projection/idPath.js";
-import type { FieldLike } from "../../kernel/field-traversal/index.js";
-import type { RegisteredLanguage } from "../../../traversal/index.js";
-import type { DocumentAddress } from "../../domain/document-address/index.js";
-import type { ValueFailureCode } from "../../domain/translation-providers/index.js";
-import type { AnsweredSegment } from "../../kernel/lexical/checkSegments.js";
+import type { ListPolicy } from "../../domain/row-pairing/index";
+import type { LeafAddress, IdPath } from "../../domain/content-projection/idPath";
+import type { FieldLike } from "../../kernel/field-traversal/index";
+import type { RegisteredLanguage } from "../../../traversal/index";
+import type { DocumentAddress } from "../../domain/document-address/index";
+import type { ValueFailureCode } from "../../domain/translation-providers/index";
+import type { AnsweredSegment } from "../../kernel/lexical/checkSegments";
 
 export type PipelineConfig = {
   schema: FieldLike[];

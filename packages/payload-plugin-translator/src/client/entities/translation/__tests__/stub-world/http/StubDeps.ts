@@ -1,4 +1,4 @@
-import type { StubWorld } from "../model/index.js";
+import type { StubWorld } from "../model/index";
 
 export type StubDeps = {
   world: StubWorld;

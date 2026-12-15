@@ -1,1 +1,1 @@
-export { configureRowLinks } from "./RowLinks.wiring.js";
+export { configureRowLinks } from "./RowLinks.wiring";

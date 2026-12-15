@@ -11,15 +11,15 @@ import {
 } from "@payloadcms/ui";
 import { useRef, useState } from "react";
 
-import { localeChoicesOf, useTranslateField } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { fieldControlView, localePairOf, outcomeOf } from "../model/fieldControl.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { ControlOutcome } from "../model/FieldControl.types.js";
-import type { LabelledField } from "../model/FieldLabel.shapes.js";
-import { fieldLabelOf } from "../model/fieldLabel.js";
-import { isListed, viewedDocument } from "../model/viewedDocument.js";
-import { ControlBody } from "./ControlBody.js";
+import { localeChoicesOf, useTranslateField } from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { fieldControlView, localePairOf, outcomeOf } from "../model/fieldControl";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { ControlOutcome } from "../model/FieldControl.types";
+import type { LabelledField } from "../model/FieldLabel.shapes";
+import { fieldLabelOf } from "../model/fieldLabel";
+import { isListed, viewedDocument } from "../model/viewedDocument";
+import { ControlBody } from "./ControlBody";
 
 import styles from "./styles.module.scss";
 

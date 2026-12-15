@@ -1,19 +1,16 @@
 import type { Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  storedKeyOf,
-  type DocumentAddress,
-} from "../../../../core/domain/document-address/index.js";
-import { admitWork } from "../../../../core/domain/runs/index.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
-import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
-import { recordThenNotify } from "../../../features/translate-document/recordThenNotify.js";
-import { authorisedByTheSave } from "../../../shared/access/authorised.js";
-import { ProvenanceRecorder } from "../../provenance/ProvenanceRecorder.service.js";
-import { inMemoryProvenanceStore } from "../../provenance/__tests__/fixtures/inMemoryProvenanceStore.js";
-import { addressOfRun } from "../addressOfRun.js";
-import { inMemoryRunRecordStore } from "./fixtures/inMemoryRunRecordStore.js";
+import { storedKeyOf, type DocumentAddress } from "../../../../core/domain/document-address/index";
+import { admitWork } from "../../../../core/domain/runs/index";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims";
+import { recordThenNotify } from "../../../features/translate-document/recordThenNotify";
+import { authorisedByTheSave } from "../../../shared/access/authorised";
+import { ProvenanceRecorder } from "../../provenance/ProvenanceRecorder.service";
+import { inMemoryProvenanceStore } from "../../provenance/__tests__/fixtures/inMemoryProvenanceStore";
+import { addressOfRun } from "../addressOfRun";
+import { inMemoryRunRecordStore } from "./fixtures/inMemoryRunRecordStore";
 
 const COLLECTION_HEADER: DocumentAddress = { kind: "collection", collection: "header", id: "1" };
 const COLLECTION_HEADER_OF_THE_GLOBAL_ID: DocumentAddress = {

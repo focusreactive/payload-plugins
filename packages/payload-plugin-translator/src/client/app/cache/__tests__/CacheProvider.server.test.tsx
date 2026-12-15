@@ -3,14 +3,14 @@ import { render } from "@testing-library/react";
 import type { Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TranslatorGate } from "../../../../types/TranslatorAccess.types.js";
-import type { UserRights } from "../../../../types/wire/UserRights.types.js";
-import { RouteCutOff } from "../../../../server/modules/plugin-config/RouteCutOff.js";
+import type { TranslatorGate } from "../../../../types/TranslatorAccess.types";
+import type { UserRights } from "../../../../types/wire/UserRights.types";
+import { RouteCutOff } from "../../../../server/modules/plugin-config/RouteCutOff";
 import {
   collaboratorsWith,
   payloadWith,
-} from "../../../../server/shared/access/__tests__/panelDoubles.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
+} from "../../../../server/shared/access/__tests__/panelDoubles";
+import { useTranslateKitConfig } from "../../../shared/config/index";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
@@ -19,7 +19,7 @@ vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({ config: { routes: { api: "/api" } } }),
 }));
 
-const CacheProviderServer = (await import("../CacheProvider.server.js")).default;
+const CacheProviderServer = (await import("../CacheProvider.server")).default;
 
 const registered = [
   { method: "post", path: "/translator/enqueue" },

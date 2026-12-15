@@ -1,6 +1,6 @@
-import { isObject } from "../../core/kernel/utils/isObject.js";
-import { KeySetMismatchError, UnparseableReplyError } from "./errors/index.js";
-import { SECTION_NAMES, emptySections, indexOfKey, type Sections } from "./wire/index.js";
+import { isObject } from "../../core/kernel/utils/isObject";
+import { KeySetMismatchError, UnparseableReplyError } from "./errors/index";
+import { SECTION_NAMES, emptySections, indexOfKey, type Sections } from "./wire/index";
 
 type Harvest = {
   kept: Sections;

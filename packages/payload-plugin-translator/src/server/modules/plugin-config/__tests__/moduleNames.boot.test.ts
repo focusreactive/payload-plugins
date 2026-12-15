@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import type { ModuleContext } from "../types.js";
-import { boot, endpointsOf, find, requestBy } from "./bootWith.js";
-import { component } from "./componentFixtures.js";
+import type { ModuleContext } from "../types";
+import { boot, endpointsOf, find, requestBy } from "./bootWith";
+import { component } from "./componentFixtures";
 
 const named = (name: string): TranslationModule => ({ name, setup: () => undefined });
 
 describe("a hand-written module's name", () => {
   it.each([
-    ["Audit", /one lowercase path segment/],
-    ["@acme/audit", /one lowercase path segment/],
-    ["a/b", /one lowercase path segment/],
-    ["translator", /belong to the plugin/],
-    ["translator:audit", /belong to the plugin/],
-    ["run", /first segment of a built-in route/],
-    ["jobs", /first segment of a built-in route/],
-    ["glossary", /first segment of a built-in route/],
+    ["Audit", /one lowercase path segment/u],
+    ["@acme/audit", /one lowercase path segment/u],
+    ["a/b", /one lowercase path segment/u],
+    ["translator", /belong to the plugin/u],
+    ["translator:audit", /belong to the plugin/u],
+    ["run", /first segment of a built-in route/u],
+    ["jobs", /first segment of a built-in route/u],
+    ["glossary", /first segment of a built-in route/u],
   ])("refuses %s", async (name, rule) => {
     const error = await boot({ modules: [named(name)] }).catch((caught: unknown) => caught);
 
@@ -36,7 +36,7 @@ describe("a hand-written module's name", () => {
       setup: (async () => undefined) as never,
     };
 
-    await expect(boot({ modules: [asynchronous] })).rejects.toThrow(/promise/);
+    await expect(boot({ modules: [asynchronous] })).rejects.toThrow(/promise/u);
   });
 });
 

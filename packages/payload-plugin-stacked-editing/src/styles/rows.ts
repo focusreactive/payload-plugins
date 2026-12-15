@@ -1,4 +1,4 @@
-import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE } from "../lib/constants.js";
+import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE } from "../lib/constants";
 
 const OPEN_PANEL_ICON_MASK = `url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M9.75 2.25v11.5"/><path d="M4 8h3.5M5.75 6.25 7.5 8l-1.75 1.75"/></svg>'

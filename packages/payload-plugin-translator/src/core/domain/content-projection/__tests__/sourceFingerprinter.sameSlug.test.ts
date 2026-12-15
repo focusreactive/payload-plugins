@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldLike } from "../../../kernel/field-traversal/types.js";
-import { translationLanguages } from "../../../../server/features/_lib/translationLanguages.js";
-import { sourceFingerprinter } from "../sourceFingerprinter.js";
+import type { FieldLike } from "../../../kernel/field-traversal/types";
+import { translationLanguages } from "../../../../server/features/_lib/translationLanguages";
+import { sourceFingerprinter } from "../sourceFingerprinter";
 
 const text = (name: string): FieldLike => ({ name, type: "text", localized: true });
 

@@ -1,18 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { wireTranslateRunner } from "../wireTranslateRunner.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { RunRecordMissing } from "../../../modules/runs/index.js";
-import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+import { wireTranslateRunner } from "../wireTranslateRunner";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { RunRecordMissing } from "../../../modules/runs/index";
+import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
 
 const { translateDocument } = vi.hoisted(() => ({
   translateDocument: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../translateDocument.js", () => ({ translateDocument }));
+vi.mock("../translateDocument", () => ({ translateDocument }));
 
 const pointer = { handle: "run-7", targetLng: "de", previousAttempts: 0 };
 

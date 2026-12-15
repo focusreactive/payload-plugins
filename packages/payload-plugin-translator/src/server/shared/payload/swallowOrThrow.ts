@@ -1,6 +1,6 @@
-import { mustPropagate } from "../../../core/errors/index.js";
+import { mustPropagate } from "../../../core/errors/index";
 
-import type { RequestScope } from "./RequestScope.shapes.js";
+import type { RequestScope } from "./RequestScope.shapes";
 
 /**
  * Swallows a failure from `work` — it goes to `onFailure` and the caller gets `undefined`, which is

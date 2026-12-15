@@ -1,17 +1,17 @@
-import { TranslatorBug } from "../../errors/TranslatorBug.js";
-import type { IdPath } from "../../domain/content-projection/idPath.js";
-import type { TranslatableValue } from "../../domain/translation-providers/index.js";
-import { cutValue } from "./boundaries.js";
+import { TranslatorBug } from "../../errors/TranslatorBug";
+import type { IdPath } from "../../domain/content-projection/idPath";
+import type { TranslatableValue } from "../../domain/translation-providers/index";
+import { cutValue } from "./boundaries";
 import type {
   CallPlan,
   ParsedCallBudget,
   PlannedCall,
   Member,
   PlannedValue,
-} from "./CallPlan.types.js";
-import { leavesOf, membersOf } from "./leaves.js";
-import { OpenCall } from "./OpenCall.js";
-import { weigh } from "./weigh.js";
+} from "./CallPlan.types";
+import { leavesOf, membersOf } from "./leaves";
+import { OpenCall } from "./OpenCall";
+import { weigh } from "./weigh";
 
 export type PlanArgs = {
   readonly values: Readonly<Record<number, TranslatableValue>>;

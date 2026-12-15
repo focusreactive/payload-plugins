@@ -1,6 +1,6 @@
-import type { FieldTranslationNotice } from "../../../../types/wire/field-translation.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
+import type { FieldTranslationNotice } from "../../../../types/wire/field-translation";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { LocaleChoice } from "../../../entities/translation/index";
 
 /**
  * What the last press led to. `previous` is the value from before the first translation of a series.

@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { translationKeys } from "./translationKeys.js";
-import type { TranslationKey } from "./translationKeys.js";
+import { translationKeys, type TranslationKey } from "./translationKeys";
 
 type RefreshTranslation = (scope?: TranslationKey) => Promise<void>;
 

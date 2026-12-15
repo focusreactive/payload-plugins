@@ -18,13 +18,13 @@ const configWith = (options: unknown) =>
 
 describe("the plugin's options", () => {
   it("require access", async () => {
-    await expect(configWith({})).rejects.toThrow(/"access" option is required/);
+    await expect(configWith({})).rejects.toThrow(/"access" option is required/u);
   });
 
   it("refuse the build option the capability replaces", async () => {
     await expect(
       configWith({ build: "admin", access: policy.plugins["json-form-builder"] })
-    ).rejects.toThrow(/build capability/);
+    ).rejects.toThrow(/build capability/u);
   });
 
   it("refuse access on the plugin's global", async () => {
@@ -33,7 +33,7 @@ describe("the plugin's options", () => {
         global: { access: { read: () => true } },
         access: policy.plugins["json-form-builder"],
       })
-    ).rejects.toThrow(/access comes from the policy/);
+    ).rejects.toThrow(/access comes from the policy/u);
   });
 
   it("leave the global's access to the policy, which must name it", async () => {
@@ -41,7 +41,7 @@ describe("the plugin's options", () => {
     const config = await configWith({ access: policy.plugins["json-form-builder"] });
 
     await expect(withAccessPolicy({ ...policy, globals }, config)).rejects.toThrow(
-      /globals\.json-form: no entry in the policy/
+      /globals\.json-form: no entry in the policy/u
     );
   });
 });

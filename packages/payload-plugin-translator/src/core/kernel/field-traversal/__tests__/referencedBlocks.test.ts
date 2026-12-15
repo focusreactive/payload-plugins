@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { referencedBlocks } from "../referencedBlocks.js";
-import type { BlockLike } from "../types.js";
+import { referencedBlocks } from "../referencedBlocks";
+import type { BlockLike } from "../types";
 
 const hero: BlockLike = { slug: "hero", fields: [{ type: "text", name: "heading" }] };
 const cta: BlockLike = { slug: "cta", fields: [{ type: "text", name: "label" }] };

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChoiceGroupProps } from "./ChoiceGroup.types.js";
+import type { ChoiceGroupProps } from "./ChoiceGroup.types";
 
 import styles from "./styles.module.scss";
 

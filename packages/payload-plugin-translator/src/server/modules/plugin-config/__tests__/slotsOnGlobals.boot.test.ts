@@ -1,8 +1,8 @@
 import type { GlobalConfig } from "payload";
 import { describe, expect, it } from "vitest";
 
-import type { ComponentSlot } from "../ComponentContext.interface.js";
-import { RIGHT, bootComponents, component } from "./componentFixtures.js";
+import type { ComponentSlot } from "../ComponentContext.interface";
+import { RIGHT, bootComponents, component } from "./componentFixtures";
 
 type OnAGlobal = {
   admin?: {

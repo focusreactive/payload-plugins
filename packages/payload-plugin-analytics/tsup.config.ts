@@ -54,7 +54,7 @@ export default defineConfig({
   ],
   async onSuccess() {
     const changed = transformDistDirectory("dist");
-    console.log(`[prefix-classes] prefixed class literals in ${changed} files`);
+    process.stdout.write(`[prefix-classes] prefixed class literals in ${changed} files\n`);
 
     await compileCss();
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ProvenanceReceipt, ProvenanceStore } from "../ProvenanceStore.interface.js";
-import { receiptsByDocument } from "../receiptsByDocument.js";
+import type { ProvenanceReceipt, ProvenanceStore } from "../ProvenanceStore.interface";
+import { receiptsByDocument } from "../receiptsByDocument";
 
 const receipt = (documentId: string, targetLocale: string): ProvenanceReceipt => ({
   collectionSlug: "posts",

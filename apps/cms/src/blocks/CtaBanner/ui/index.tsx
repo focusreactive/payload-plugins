@@ -1,8 +1,7 @@
 import { cva } from "class-variance-authority";
 
 import { cn } from "@/components/utils";
-import { SectionHeading } from "@/components/SectionHeading";
-import type { SectionHeadingProps } from "@/components/SectionHeading";
+import { SectionHeading, type SectionHeadingProps } from "@/components/SectionHeading";
 
 export type CtaBannerVariant = "default" | "accent" | "dark";
 

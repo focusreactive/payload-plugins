@@ -1,1 +1,1 @@
-export { JsonFormField } from "./components/JsonFormField.js";
+export { JsonFormField } from "./components/JsonFormField";

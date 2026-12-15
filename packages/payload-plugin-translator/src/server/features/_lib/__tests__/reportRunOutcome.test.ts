@@ -3,9 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   answered,
   unanswered,
-} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import { reportRunOutcome } from "../reportRunOutcome.js";
-import type { NothingSentBecause } from "../reportRunOutcome.js";
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import { reportRunOutcome, type NothingSentBecause } from "../reportRunOutcome";
 
 const target = {
   document: { kind: "collection", collection: "docs", id: "42" },

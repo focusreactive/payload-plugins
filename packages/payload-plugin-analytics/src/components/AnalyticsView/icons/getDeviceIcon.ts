@@ -1,5 +1,4 @@
-import { Monitor, Smartphone, Tablet, HelpCircle } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Monitor, Smartphone, Tablet, HelpCircle, type LucideIcon } from "lucide-react";
 import type { DeviceCategory } from "../../../types/query";
 
 const MAP: Record<DeviceCategory, LucideIcon> = {

@@ -1,25 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
-import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
+import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
 
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),
 }));
 
-vi.mock("../../../shared/access/authorised.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../shared/access/authorised.js")>()),
+vi.mock("../../../shared/access/authorised", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../shared/access/authorised")>()),
   authorisedWork: vi.fn(async ({ tasks }: { tasks: unknown[] }) => ({
     authorised: tasks,
     refused: [],
   })),
 }));
 
-const { EnqueueTranslationHandler } = await import("../handler.js");
+const { EnqueueTranslationHandler } = await import("../handler");
 
 /** Two auth collections and a user with no `collection`: the pair the plugin cannot place. */
 const TWO_AUTH_COLLECTIONS = [

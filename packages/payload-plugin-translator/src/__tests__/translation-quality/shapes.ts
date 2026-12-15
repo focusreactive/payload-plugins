@@ -1,5 +1,5 @@
-import { link, paragraph, text } from "../translation-path/fixtures/lexical.js";
-import type { Shape } from "./Corpus.types.js";
+import { link, paragraph, text } from "../translation-path/fixtures/lexical";
+import type { Shape } from "./Corpus.types";
 
 const BOLD = 1;
 const ITALIC = 2;

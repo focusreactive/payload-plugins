@@ -14,8 +14,8 @@ import type {
 } from "payload";
 
 import packageJson from "../package.json";
-import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates.js";
-import { PRESETS_SKILL } from "./mcp/skill.js";
+import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates";
+import { PRESETS_SKILL } from "./mcp/skill";
 
 /** Default npm package name */
 const DEFAULT_PACKAGE_NAME = packageJson.name;

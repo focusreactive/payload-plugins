@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import { RUN_CASES, SIGNED_IN } from "../../../shared/access/__tests__/runCases.js";
-import { runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import { RUN_CASES, SIGNED_IN } from "../../../shared/access/__tests__/runCases";
+import { runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
 import {
   FAILED_RUN_BY,
@@ -10,14 +10,14 @@ import {
   readConfig,
   readRequestFor,
   runsStoreOf,
-} from "./documentReadDoubles.js";
+} from "./documentReadDoubles";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { GetDocumentStateHandler } = await import("../handler.js");
-const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
+const { GetDocumentStateHandler } = await import("../handler");
+const { refusedTargets } = await import("../../../shared/access/refusedTargets");
 
 const refusedTargetsMock = vi.mocked(refusedTargets);
 

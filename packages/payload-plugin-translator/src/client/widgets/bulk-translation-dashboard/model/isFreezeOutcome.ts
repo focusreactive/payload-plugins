@@ -1,4 +1,4 @@
-import type { FreezeOutcome } from "./FreezeRun.types.js";
+import type { FreezeOutcome } from "./FreezeRun.types";
 
 const KINDS: Record<FreezeOutcome["kind"], true> = {
   withdrawn: true,

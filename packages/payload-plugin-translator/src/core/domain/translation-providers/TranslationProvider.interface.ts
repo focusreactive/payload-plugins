@@ -1,5 +1,5 @@
-import type { DocumentAddress } from "../document-address/index.js";
-import type { ProviderCapabilities } from "./ProviderCapabilities.types.js";
+import type { DocumentAddress } from "../document-address/index";
+import type { ProviderCapabilities } from "./ProviderCapabilities.types";
 
 /**
  * Numeric index used as key in translation input and output.

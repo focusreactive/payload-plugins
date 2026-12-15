@@ -1,5 +1,5 @@
-import type { EnqueueResponse } from "../../../../types/wire/ActionBodies.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
+import type { EnqueueResponse } from "../../../../types/wire/ActionBodies";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
 
 /**
  * An enqueue answer that lists any busy document becomes a `busy` rejection, even when other

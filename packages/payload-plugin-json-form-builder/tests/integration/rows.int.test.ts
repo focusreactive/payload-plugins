@@ -144,7 +144,7 @@ describe("an editor in a row of a list", () => {
     });
     const [first, second] = page.days as Node[];
     const slots = (day: Node) => (day.slots as Node[]).map((slot) => ({ ...slot }));
-    const send = (attachTo: Node) => {
+    const sendTo = (attachTo: Node) => {
       const days = [
         { id: second.id, slots: slots(second) },
         { id: first.id, slots: slots(first) },
@@ -154,8 +154,8 @@ describe("an editor in a row of a list", () => {
       return booted.request(`/pages/${page.id}?depth=0`, sendBody({ days }));
     };
 
-    expect((await send(first)).status).toBe(200);
-    expect((await send(second)).status).toBe(403);
+    expect((await sendTo(first)).status).toBe(200);
+    expect((await sendTo(second)).status).toBe(403);
   });
 });
 

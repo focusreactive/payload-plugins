@@ -1,19 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Endpoint, Field, PayloadRequest } from "payload";
 
-import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings.js";
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings";
+import type { TranslationProvider } from "../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore";
 
-import { createTranslationRoutes } from "../createTranslationRoutes.js";
-import {
-  createDismissStalenessRoute,
-  createGetDocumentStalenessRoute,
-} from "../staleness/route.js";
-import { createFieldRoute } from "../translate-field/route.js";
-import { translationLanguages } from "../_lib/index.js";
-import { checksGranted, served } from "./served.js";
+import { createTranslationRoutes } from "../createTranslationRoutes";
+import { createDismissStalenessRoute, createGetDocumentStalenessRoute } from "../staleness/route";
+import { createFieldRoute } from "../translate-field/route";
+import { translationLanguages } from "../_lib/index";
+import { checksGranted, served } from "./served";
 
 const pages = "pages" as CollectionSlug;
 

@@ -1,4 +1,4 @@
-import type { Sentence } from "./Corpus.types.js";
+import type { Sentence } from "./Corpus.types";
 
 export const SENTENCES: readonly Sentence[] = [
   { lead: "The quarterly report ", focus: "arrived two days late", tail: " because of the storm." },

@@ -3,8 +3,8 @@ import type {
   SegmentId,
   TranslationInput,
   TranslationOutput,
-} from "../../../core/domain/translation-providers/index.js";
-import { canEncodeSegments, decodeSegments, encodeSegments } from "./inlineMarks.js";
+} from "../../../core/domain/translation-providers/index";
+import { canEncodeSegments, decodeSegments, encodeSegments } from "./inlineMarks";
 
 export const SECTION_NAMES = ["marked", "plain"] as const;
 export type Sections = Record<(typeof SECTION_NAMES)[number], Record<string, string>>;

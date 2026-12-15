@@ -9,8 +9,8 @@
 import { caller, filter, type Filter } from "@focus-reactive/payload-plugin-guard";
 import type { Access, AccessArgs, CollectionSlug, PayloadRequest, Where } from "payload";
 
-import { READ_CACHE } from "../constants.js";
-import type { WorkflowsSettings } from "../plugin.js";
+import { READ_CACHE } from "../constants";
+import type { WorkflowsSettings } from "../plugin";
 
 /**
  * Readable ids resolved for a subject collection whose `read` access is a per-document rule

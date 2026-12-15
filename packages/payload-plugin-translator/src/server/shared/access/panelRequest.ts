@@ -1,6 +1,6 @@
 import { sanitizeLocales, type Payload, type PayloadRequest, type SanitizedConfig } from "payload";
 
-import type { PanelCollaborators } from "./PanelCollaborators.types.js";
+import type { PanelCollaborators } from "./PanelCollaborators.types";
 
 type LocalesOfARouteWithoutAQuery = (args: {
   locale: null;

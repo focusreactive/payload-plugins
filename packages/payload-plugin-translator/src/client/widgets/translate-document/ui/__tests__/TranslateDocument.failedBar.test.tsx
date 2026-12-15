@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { WorldRules } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
-import { barOf, openPanel, rowOf, seeded, show } from "./panel.fixture.js";
+import type { WorldRules } from "../../../../entities/translation/__tests__/stub-world/model/index";
+import { barOf, openPanel, rowOf, seeded, show } from "./panel.fixture";
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: 0 }) }));
 

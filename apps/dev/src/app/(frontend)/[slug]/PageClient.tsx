@@ -3,13 +3,8 @@
 import React from "react";
 import { useLivePreview } from "@payloadcms/live-preview-react";
 import { ExperimentTracker } from "@focus-reactive/payload-plugin-ab/analytics/client";
+import type { Page } from "@/payload-types";
 import { RenderBlocks } from "../../../components/RenderBlocks";
-
-type Page = {
-  title: string;
-  slug: string;
-  sections: any[];
-};
 
 interface Props {
   initialData: Page;

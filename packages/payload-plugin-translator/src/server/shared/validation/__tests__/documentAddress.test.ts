@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CollectionAddressSchema, GlobalAddressSchema } from "../documentAddress.js";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../documentAddress";
 
 describe("CollectionAddressSchema", () => {
   it("reads the path params into a collection address", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { LocaleRow } from "../localeRow.js";
-import { runOfferOf } from "../runOffer.js";
+import type { LocaleRow } from "../localeRow";
+import { runOfferOf } from "../runOffer";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const locales = ["de", "fr"];

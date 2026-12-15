@@ -1,1 +1,1 @@
-export { createStubRoutes } from "./createStubRoutes.js";
+export { createStubRoutes } from "./createStubRoutes";

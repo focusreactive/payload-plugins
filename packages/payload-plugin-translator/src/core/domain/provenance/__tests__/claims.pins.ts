@@ -1,8 +1,7 @@
 /** Never imported and never run: `check-types` fails if any `@ts-expect-error` below stops being an error. */
 
-import type { SourceHash } from "../../content-projection/computeFieldFingerprints.js";
-import type { RecordedClaim } from "../SourceFingerprint.js";
-import { UNANSWERED } from "../SourceFingerprint.js";
+import type { SourceHash } from "../../content-projection/computeFieldFingerprints";
+import { type RecordedClaim, UNANSWERED } from "../SourceFingerprint";
 
 declare const recorded: RecordedClaim;
 

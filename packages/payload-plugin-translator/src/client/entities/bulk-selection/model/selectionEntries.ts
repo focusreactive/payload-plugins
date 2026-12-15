@@ -1,5 +1,5 @@
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import type { SelectionEntry } from "./SelectionEntry.types.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import type { SelectionEntry } from "./SelectionEntry.types";
 
 export function withEntries(
   current: readonly SelectionEntry[],

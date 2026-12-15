@@ -7,13 +7,19 @@ import type { BaseDocument, McpTool } from "../../types";
 import type { McpToolsRegistry } from "../index";
 import { buildContent } from "./buildContent";
 
-async function fetchDocument(
-  collection: CollectionSlug,
-  id: string,
-  req: PayloadRequest,
-  locale?: Locale,
-  full?: boolean
-): Promise<BaseDocument> {
+async function fetchDocument({
+  collection,
+  id,
+  req,
+  locale,
+  full,
+}: {
+  collection: CollectionSlug;
+  id: string;
+  req: PayloadRequest;
+  locale?: Locale;
+  full?: boolean;
+}): Promise<BaseDocument> {
   return req.payload.findByID({
     collection,
     depth: full ? 2 : 1,
@@ -57,7 +63,7 @@ export function createGetDocumentTool(
       const collection = collectionSlug as CollectionSlug;
       const effectiveSkipKeys = new Set([...baseSkipKeys, ...(config.skipKeys ?? [])]);
 
-      const doc = await fetchDocument(collection, id, req, locale, full);
+      const doc = await fetchDocument({ collection, full, id, locale, req });
 
       const content = buildContent({
         buildUrl: config.buildUrl,

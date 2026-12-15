@@ -1,7 +1,7 @@
 import type { AuthStrategyResult, Payload } from "payload";
 
-import { memoised } from "./memoised.js";
-import type { PanelCollaborators } from "./PanelCollaborators.types.js";
+import { memoised } from "./memoised";
+import type { PanelCollaborators } from "./PanelCollaborators.types";
 
 const PRINCIPAL = Symbol("panel principal");
 

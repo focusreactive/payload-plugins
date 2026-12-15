@@ -1,6 +1,6 @@
-import type { StoredDocumentKey } from "../document-address/index.js";
+import type { StoredDocumentKey } from "../document-address/index";
 
-import type { RecordedFingerprints } from "./SourceFingerprint.js";
+import type { RecordedFingerprints } from "./SourceFingerprint";
 
 /**
  * Translation provenance — the durable record of *what source state a target locale was translated

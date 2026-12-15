@@ -1,4 +1,4 @@
-import type { Ticks, TickBaseline, TickChange } from "./tickChanges.types.js";
+import type { Ticks, TickBaseline, TickChange } from "./tickChanges.types";
 
 function hasTicks({ ticked, selectAll }: Ticks): boolean {
   return ticked.size > 0 || selectAll !== "none";

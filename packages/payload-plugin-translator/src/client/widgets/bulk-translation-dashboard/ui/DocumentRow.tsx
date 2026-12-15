@@ -1,8 +1,8 @@
 "use client";
 
-import ColorIndicator from "../../../shared/ui/ColorIndicator/index.js";
-import IconButton from "../../../shared/ui/IconButton/index.js";
-import type { DocumentRowData } from "../model/DocumentRows.types.js";
+import ColorIndicator from "../../../shared/ui/ColorIndicator/index";
+import IconButton from "../../../shared/ui/IconButton/index";
+import type { DocumentRowData } from "../model/DocumentRows.types";
 
 import styles from "./styles.module.scss";
 

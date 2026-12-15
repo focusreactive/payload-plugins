@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barNotes } from "../barNotes.js";
+import { barNotes } from "../barNotes";
 
 describe("the notes behind the bar's Help", () => {
   it("says only what is behind the original is translated where the plugin can tell", () => {

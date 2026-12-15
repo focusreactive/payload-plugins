@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import type { RunAssignment } from "../../../modules/task-runner/types.js";
+import type { RunAssignment } from "../../../modules/task-runner/types";
 
-vi.mock("../refusedTargets.js", () => ({
+vi.mock("../refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { authorisedHandles } = await import("../authorisedHandles.js");
-const { refusedTargets } = await import("../refusedTargets.js");
+const { authorisedHandles } = await import("../authorisedHandles");
+const { refusedTargets } = await import("../refusedTargets");
 
 const ANNA = { id: "anna", collection: "users", _strategy: "local-jwt" };
 

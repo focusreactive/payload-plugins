@@ -1,5 +1,5 @@
-import { isObject } from "../../../core/kernel/utils/isObject.js";
-import type { ProviderFacts } from "../../../core/errors/ProviderFacts.types.js";
+import { isObject } from "../../../core/kernel/utils/isObject";
+import type { ProviderFacts } from "../../../core/errors/ProviderFacts.types";
 
 const REQUEST_ID_HEADER = "x-request-id";
 const TIMEOUT_NAMES = new Set(["APIConnectionTimeoutError", "AbortError"]);

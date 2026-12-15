@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Field } from "payload";
 
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
-import { TRANSLATE } from "../../../modules/plugin-config/rights.js";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { ENDPOINTS } from "../../../../types/wire/endpoints";
+import { TRANSLATE } from "../../../modules/plugin-config/rights";
 
-import { createFieldRoute } from "../route.js";
-import { translationLanguages } from "../../_lib/index.js";
-import { DEFAULT_FIELD_TEXT_LIMIT } from "../../../../settings.js";
+import { createFieldRoute } from "../route";
+import { translationLanguages } from "../../_lib/index";
+import { DEFAULT_FIELD_TEXT_LIMIT } from "../../../../settings";
 
 const schemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],

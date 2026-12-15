@@ -1,9 +1,9 @@
 import type { CollectionAfterDeleteHook } from "payload";
 
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
 
-import type { ManagedCollectionsConfig } from "./RunRecord.shapes.js";
-import type { RunRecordStoreFactory } from "./RunRecordStore.interface.js";
+import type { ManagedCollectionsConfig } from "./RunRecord.shapes";
+import type { RunRecordStoreFactory } from "./RunRecordStore.interface";
 
 /**
  * Payload's hook is a bare function with no `custom` bag, so the idempotency marker rides on the

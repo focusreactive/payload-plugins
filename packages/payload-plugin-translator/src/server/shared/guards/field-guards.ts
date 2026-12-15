@@ -1,6 +1,6 @@
 import type { RichTextField, TextareaField, TextField } from "payload";
 
-import { isTranslatableFieldType } from "../../../core/domain/content-projection/translatableLeaf.js";
+import { isTranslatableFieldType } from "../../../core/domain/content-projection/translatableLeaf";
 
 /** Translatable field types that contain text content */
 type TranslatableField = RichTextField | TextareaField | TextField;

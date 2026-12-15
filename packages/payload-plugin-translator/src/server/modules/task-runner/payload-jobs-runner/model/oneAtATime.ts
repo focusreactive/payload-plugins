@@ -1,5 +1,5 @@
-import { TranslatorConfigError } from "../../../../../core/errors/index.js";
-import type { PayloadJobsRunnerConfig } from "../config.js";
+import { TranslatorConfigError } from "../../../../../core/errors/index";
+import type { PayloadJobsRunnerConfig } from "../config";
 
 type HostJobs = { jobs?: { enableConcurrencyControl?: boolean } };
 

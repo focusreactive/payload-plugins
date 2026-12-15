@@ -1,6 +1,6 @@
-export { CannotEnterLanguageError } from "./CannotEnterLanguageError.js";
-export { DuplicateLanguageError } from "./DuplicateLanguageError.js";
-export { TooManyCrossingsError } from "./TooManyCrossingsError.js";
-export { TraversalCycleError } from "./TraversalCycleError.js";
-export { UnknownLanguageError } from "./UnknownLanguageError.js";
-export { WriteRefusedError } from "./WriteRefusedError.js";
+export { CannotEnterLanguageError } from "./CannotEnterLanguageError";
+export { DuplicateLanguageError } from "./DuplicateLanguageError";
+export { TooManyCrossingsError } from "./TooManyCrossingsError";
+export { TraversalCycleError } from "./TraversalCycleError";
+export { UnknownLanguageError } from "./UnknownLanguageError";
+export { WriteRefusedError } from "./WriteRefusedError";

@@ -1,8 +1,8 @@
 import { GuardError, type PublicHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { readAssetToken } from "../lib/assetToken.js";
-import { proxyAsset } from "../lib/proxyAsset.js";
-import type { HtmlPreviewOptions } from "../types.js";
+import { readAssetToken } from "../lib/assetToken";
+import { proxyAsset } from "../lib/proxyAsset";
+import type { HtmlPreviewOptions } from "../types";
 
 export const assetHandler =
   (options: HtmlPreviewOptions) =>

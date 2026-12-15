@@ -7,10 +7,8 @@ import type { AnalysisResult } from "../../../engine/types/analysis";
 import { SegmentedControl } from "../../../ui/SegmentedControl";
 import { cn } from "../../../utils/style";
 import { useSeoTranslation } from "../../../translations/useSeoTranslation";
-import { SerpPreview } from "../components/SerpPreview";
-import type { SerpMode } from "../components/SerpPreview";
-import { buildIssues } from "./buildIssues";
-import type { IssueCategory } from "./buildIssues";
+import { SerpPreview, type SerpMode } from "../components/SerpPreview";
+import { buildIssues, type IssueCategory } from "./buildIssues";
 import { IssueList } from "./IssueList";
 import { ScoreSummary } from "./ScoreSummary";
 

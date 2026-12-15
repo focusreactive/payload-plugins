@@ -1,6 +1,6 @@
 import { describe, it, expectTypeOf } from "vitest";
 
-import type { ApprovedSource, ApprovedWrite } from "../targetDocument.js";
+import type { ApprovedSource, ApprovedWrite } from "../targetDocument";
 
 describe("ApprovedWrite", () => {
   it("is not assignable from a plain object", () => {

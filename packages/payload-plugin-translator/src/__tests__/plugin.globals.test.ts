@@ -1,16 +1,11 @@
 import type { Config, GlobalConfig, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../core/domain/auto-translate/index.js";
-import { TranslatorConfigError } from "../core/errors/index.js";
-import { withAutoTranslate } from "../auto-translate-config.js";
-import {
-  boot,
-  endpointsOf,
-  find,
-  posts,
-} from "../server/modules/plugin-config/__tests__/bootWith.js";
-import { CacheProviderExport } from "../client/app/cache/CacheProvider.export.js";
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../core/domain/auto-translate/index";
+import { TranslatorConfigError } from "../core/errors/index";
+import { withAutoTranslate } from "../auto-translate-config";
+import { boot, endpointsOf, find, posts } from "../server/modules/plugin-config/__tests__/bootWith";
+import { CacheProviderExport } from "../client/app/cache/CacheProvider.export";
 
 const header: GlobalConfig = {
   slug: "header",

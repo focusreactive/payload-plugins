@@ -1,6 +1,6 @@
-import type { DocumentId, IsoDateTime, LeafAddress, LocaleCode } from "./primitives.js";
-import type { DocumentRunState } from "./DocumentRunState.js";
-import type { RunState } from "./RunState.js";
+import type { DocumentId, IsoDateTime, LeafAddress, LocaleCode } from "./primitives";
+import type { DocumentRunState } from "./DocumentRunState";
+import type { RunState } from "./RunState";
 
 /**
  * How one leaf of a translated locale stands against its source. A wire contract imports nothing

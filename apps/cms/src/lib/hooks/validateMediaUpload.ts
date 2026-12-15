@@ -1,5 +1,4 @@
-import { APIError } from "payload";
-import type { CollectionBeforeValidateHook } from "payload";
+import { APIError, type CollectionBeforeValidateHook } from "payload";
 
 import {
   ALLOWED_VIDEO_MIME_TYPES,

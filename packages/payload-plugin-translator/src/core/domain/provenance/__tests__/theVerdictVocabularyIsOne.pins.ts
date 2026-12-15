@@ -3,8 +3,8 @@
  * fails when the engine's verdict words and the admin's published ones part ways.
  */
 
-import type { LeafVerdict as Published } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafVerdict as Decided } from "../leafVerdicts.js";
+import type { LeafVerdict as Published } from "../../../../types/wire/DocumentTranslationState";
+import type { LeafVerdict as Decided } from "../leafVerdicts";
 
 declare const decided: Decided;
 declare const published: Published;

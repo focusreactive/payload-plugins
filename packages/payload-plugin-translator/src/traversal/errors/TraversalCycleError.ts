@@ -1,6 +1,6 @@
-import { TraversalError } from "./TraversalError.js";
-import type { IdPath } from "../contract.js";
-import { renderIdPath } from "./renderIdPath.js";
+import { TraversalError } from "./TraversalError";
+import type { IdPath } from "../contract";
+import { renderIdPath } from "./renderIdPath";
 
 /**
  * A node that contains itself.

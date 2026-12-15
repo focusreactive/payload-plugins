@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { safeEqual } from "@focus-reactive/payload-plugin-guard";
 
-import { ASSET_TOKEN_TTL_MS } from "./constants.js";
+import { ASSET_TOKEN_TTL_MS } from "./constants";
 
 const sign = (secret: string, body: string) =>
   createHmac("sha256", createHmac("sha256", secret).update("html-preview asset token").digest())

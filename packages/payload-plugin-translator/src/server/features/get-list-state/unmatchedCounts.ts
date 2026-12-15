@@ -1,11 +1,11 @@
 import type { CollectionSlug, Payload } from "payload";
 
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
-import { enforcedAtTheRead } from "../../shared/payload/enforcedAtTheRead.js";
-import type { DocumentsHoldingContent } from "../../shared/payload/localesHoldingContent.js";
-import { latestOf } from "../../shared/payload/worldOfCollection.js";
-import { localeRowsOf } from "../_lib/index.js";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { DocumentId, LocaleCode } from "../../../types/wire/primitives";
+import { enforcedAtTheRead } from "../../shared/payload/enforcedAtTheRead";
+import type { DocumentsHoldingContent } from "../../shared/payload/localesHoldingContent";
+import { latestOf } from "../../shared/payload/worldOfCollection";
+import { localeRowsOf } from "../_lib/index";
 
 export type UnmatchedCounts = ReadonlyMap<DocumentId, ReadonlyMap<LocaleCode, number>>;
 

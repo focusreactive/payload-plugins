@@ -1,11 +1,11 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import { builtInOf } from "./builtInRegistry.js";
-import { refuseABadModuleName } from "./moduleName.js";
-import { moduleContextFor } from "./moduleContextFor.js";
-import type { PluginConfigBuilder } from "./PluginConfigBuilder.js";
-import type { TranslationModule } from "./TranslationModule.interface.js";
-import { RightTable } from "./RightTable.js";
+import { builtInOf } from "./builtInRegistry";
+import { refuseABadModuleName } from "./moduleName";
+import { moduleContextFor } from "./moduleContextFor";
+import type { PluginConfigBuilder } from "./PluginConfigBuilder";
+import type { TranslationModule } from "./TranslationModule.interface";
+import { RightTable } from "./RightTable";
 
 const isAPromise = (value: unknown): boolean => {
   return typeof value === "object" && value !== null && "then" in value;

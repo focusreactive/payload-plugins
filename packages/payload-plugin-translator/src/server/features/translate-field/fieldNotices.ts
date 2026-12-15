@@ -1,12 +1,12 @@
-import { ServerResponse } from "../../shared/index.js";
-import { formatNumber } from "../../../core/kernel/utils/formatNumber.js";
+import { ServerResponse } from "../../shared/index";
+import { formatNumber } from "../../../core/kernel/utils/formatNumber";
 import type {
   FieldTranslationNotice,
   FieldTranslationReason,
   FieldTranslationResult,
-} from "../../../types/wire/field-translation.js";
-import type { UnresolvedBecause } from "./ResolveFieldSubtree.types.js";
-import type { UnpairedBecause } from "./PairedSourcePath.types.js";
+} from "../../../types/wire/field-translation";
+import type { UnresolvedBecause } from "./ResolveFieldSubtree.types";
+import type { UnpairedBecause } from "./PairedSourcePath.types";
 
 const TRANSLATE_THE_DOCUMENT = "Translate the document from the panel instead.";
 

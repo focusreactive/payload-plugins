@@ -1,5 +1,5 @@
-import type { EnqueueDocumentRequest } from "../../../../types/wire/ActionBodies.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
+import type { EnqueueDocumentRequest } from "../../../../types/wire/ActionBodies";
+import type { LeafAddress } from "../../../../types/wire/primitives";
 
 export type TranslationScope =
   | { kind: "whole"; answers: Readonly<ListAnswers> }

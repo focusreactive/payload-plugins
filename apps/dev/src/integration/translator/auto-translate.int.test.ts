@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 // R5 — auto-translate (#51), one dedicated case per behavior. Trigger is the real afterChange hook:
 // publishing source-locale content runs the sync pipeline inline and writes the targets.

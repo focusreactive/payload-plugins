@@ -18,7 +18,8 @@ export { getAllDocuments } from "./getAllDocuments";
 export { getPreviewDocument } from "./getPreviewDocument";
 export { isEditingTheDraft } from "./isEditingTheDraft";
 
-export { getCachedGlobal, formatGlobalCacheTag, revalidateGlobalTags } from "./getGlobals";
+export { getCachedGlobal } from "./getGlobals";
+export { formatGlobalCacheTag, revalidateGlobalTags } from "./globalCacheTags";
 export { getSiteSettings } from "./getSiteSettings";
 export { getBlogPageSettings } from "./getBlogPageSettings";
 export type { BlogPageSettingsData } from "./getBlogPageSettings";

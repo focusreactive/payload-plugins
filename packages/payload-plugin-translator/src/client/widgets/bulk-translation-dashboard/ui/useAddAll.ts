@@ -2,11 +2,11 @@
 
 import { useListQuery, useLocale, useSelection } from "@payloadcms/ui";
 
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import { addAllReason } from "../model/addAllReason.js";
-import { overLimitLine } from "../model/overLimitLine.js";
-import type { FreezeView } from "./useFreezeView.js";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useListView } from "../../../shared/lib/payload/hooks/useListView";
+import { addAllReason } from "../model/addAllReason";
+import { overLimitLine } from "../model/overLimitLine";
+import type { FreezeView } from "./useFreezeView";
 
 export function useAddAll(freeze: FreezeView) {
   const { selectedIDs, selectAll, totalDocs } = useSelection();

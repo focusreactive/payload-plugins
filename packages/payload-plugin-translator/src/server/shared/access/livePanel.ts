@@ -1,7 +1,7 @@
 import { createLocalReq, executeAuthStrategies } from "payload";
 import { cache } from "react";
 
-import type { PanelCollaborators } from "./PanelCollaborators.types.js";
+import type { PanelCollaborators } from "./PanelCollaborators.types";
 
 /**
  * React's `cache()` keeps one Map per server render, so each admin request gets its own.

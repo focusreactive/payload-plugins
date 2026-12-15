@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
-import { localeRowsOf } from "../localeRows.js";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index";
+import { localeRowsOf } from "../localeRows";
 
 const LINK = "translatorKitSource";
 

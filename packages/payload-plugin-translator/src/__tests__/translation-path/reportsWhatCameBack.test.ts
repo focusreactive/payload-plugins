@@ -1,14 +1,13 @@
-import { storedKeyOf } from "../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../core/domain/document-address/index";
 import { describe, expect, it, vi } from "vitest";
 
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
 import type { Field } from "payload";
 
-import type { ProvenanceStore } from "../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../core/domain/provenance/index.js";
-import { asHash } from "../../core/domain/provenance/__tests__/fixtures/claims.js";
-import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
-import { ProvenanceRecorder } from "../../server/modules/provenance/ProvenanceRecorder.service.js";
+import { type ProvenanceStore, UNANSWERED } from "../../core/domain/provenance/index";
+import { asHash } from "../../core/domain/provenance/__tests__/fixtures/claims";
+import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap";
+import { ProvenanceRecorder } from "../../server/modules/provenance/ProvenanceRecorder.service";
 import type {
   SegmentId,
   TranslatableValue,
@@ -16,12 +15,12 @@ import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../core/domain/translation-providers/index.js";
-import { projectTranslatableContent } from "../../core/domain/content-projection/contentProjector.js";
-import { TranslationPipeline } from "../../core/translation-pipeline/TranslationPipeline.js";
-import { storeDouble } from "../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+} from "../../core/domain/translation-providers/index";
+import { projectTranslatableContent } from "../../core/domain/content-projection/contentProjector";
+import { TranslationPipeline } from "../../core/translation-pipeline/TranslationPipeline";
+import { storeDouble } from "../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
 
 const hashed = (fields: Record<string, string>) =>
   Object.fromEntries(Object.entries(fields).map(([address, seed]) => [address, asHash(seed)]));

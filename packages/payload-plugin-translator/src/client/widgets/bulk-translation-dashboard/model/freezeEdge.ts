@@ -1,4 +1,4 @@
-import type { ChangeKind, FreezeEdge, SelectAllMode } from "./tickChanges.types.js";
+import type { ChangeKind, FreezeEdge, SelectAllMode } from "./tickChanges.types";
 
 type EdgeRequest = {
   before: SelectAllMode;

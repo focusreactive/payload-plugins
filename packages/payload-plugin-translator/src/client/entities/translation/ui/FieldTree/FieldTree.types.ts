@@ -2,10 +2,10 @@ import type {
   LeafVerdict,
   TreeNode,
   UnlinkedList,
-} from "../../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../../types/wire/primitives.js";
-import type { ListAnswer, ListAnswers } from "../../model/DocumentEnqueue.types.js";
-import type { FieldSelection } from "../../model/FieldSelection.types.js";
+} from "../../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../../types/wire/primitives";
+import type { ListAnswer, ListAnswers } from "../../model/DocumentEnqueue.types";
+import type { FieldSelection } from "../../model/FieldSelection.types";
 
 export type ListAnswering = {
   unlinked: readonly UnlinkedList[];

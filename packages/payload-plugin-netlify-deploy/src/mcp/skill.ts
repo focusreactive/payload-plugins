@@ -1,4 +1,4 @@
-import { PLUGIN_NAME } from "../lib/constants.js";
+import { PLUGIN_NAME } from "../lib/constants";
 
 const tool = (name: string) => `${PLUGIN_NAME}_${name}`;
 

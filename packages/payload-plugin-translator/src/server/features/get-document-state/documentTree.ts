@@ -4,11 +4,11 @@ import {
   type PathSegment,
   elementSegment,
   makeIdPath,
-} from "../../../core/domain/content-projection/idPath.js";
+} from "../../../core/domain/content-projection/idPath";
 import {
   isTranslatableLeaf,
   leafSourceText,
-} from "../../../core/domain/content-projection/translatableLeaf.js";
+} from "../../../core/domain/content-projection/translatableLeaf";
 import {
   type ChildCursor,
   type FieldLike,
@@ -18,12 +18,12 @@ import {
   elementName,
   resolveBlockFields,
   walkFields,
-} from "../../../core/kernel/field-traversal/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
-import type { LeafAddress } from "../../../types/wire/primitives.js";
-import type { TreeNode } from "../../../types/wire/DocumentTranslationState.js";
+} from "../../../core/kernel/field-traversal/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
+import type { LeafAddress } from "../../../types/wire/primitives";
+import type { TreeNode } from "../../../types/wire/DocumentTranslationState";
 
-import type { CollectionPresentation } from "./collectionPresentation.js";
+import type { CollectionPresentation } from "./collectionPresentation";
 
 type RowStorage = "shared" | "underLocalizedGroup" | "insideOwnRow";
 

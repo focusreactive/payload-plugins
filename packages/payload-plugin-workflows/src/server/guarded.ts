@@ -1,11 +1,19 @@
 import type { System } from "@focus-reactive/payload-plugin-guard";
-import { isValidID, type CollectionSlug, type PayloadRequest } from "payload";
+import { isValidID, type CollectionSlug, type Payload, type PayloadRequest } from "payload";
 
-import { EVENTS_SLUG, RUNS_SLUG } from "../constants.js";
-import type { WorkflowsSettings } from "../plugin.js";
+import { EVENTS_SLUG, RUNS_SLUG } from "../constants";
+import type { WorkflowsSettings } from "../plugin";
 
 export const RUNS = RUNS_SLUG as CollectionSlug;
 export const EVENTS = EVENTS_SLUG as CollectionSlug;
+
+export const settingsOf = (payload: Payload): WorkflowsSettings => {
+  const settings = payload.config.custom?.workflows as WorkflowsSettings | undefined;
+  if (!settings) {
+    throw new Error("payload-plugin-workflows: workflowsPlugin() is not installed in this config.");
+  }
+  return settings;
+};
 
 export const systemOf = (req: PayloadRequest, reason: string): System<CollectionSlug> => {
   const settings = req.payload.config.custom?.workflows as WorkflowsSettings | undefined;

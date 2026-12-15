@@ -1,4 +1,4 @@
-import type { OwnRowStep, Walk } from "./PathWalk.types.js";
+import type { OwnRowStep, Walk } from "./PathWalk.types";
 
 export const isIndexSegment = (segment: string): boolean => {
   return segment !== "" && [...segment].every((char) => char >= "0" && char <= "9");

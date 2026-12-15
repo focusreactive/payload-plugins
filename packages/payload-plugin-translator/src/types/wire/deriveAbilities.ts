@@ -1,6 +1,6 @@
-import type { Abilities } from "./TranslateKitConfig.js";
-import type { RouteRef } from "./RouteRef.types.js";
-import { ENDPOINTS, type EndpointName } from "./endpoints.js";
+import type { Abilities } from "./TranslateKitConfig";
+import type { RouteRef } from "./RouteRef.types";
+import { ENDPOINTS, type EndpointName } from "./endpoints";
 
 export const routeKey = (route: RouteRef): string => {
   return `${route.method} ${route.path}`;

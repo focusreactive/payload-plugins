@@ -1,4 +1,4 @@
-import type { BarState } from "./BarState.types.js";
+import type { BarState } from "./BarState.types";
 
 export type LiveBarState = Extract<BarState, { kind: "queued" | "translating" }>;
 

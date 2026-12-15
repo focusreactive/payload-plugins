@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldFingerprints } from "../../../../core/domain/content-projection/computeFieldFingerprints.js";
-import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../../../core/domain/provenance/index.js";
-import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
-import { localeContentOf } from "../localeContent.js";
+import type { FieldFingerprints } from "../../../../core/domain/content-projection/computeFieldFingerprints";
+import { type ProvenanceReceipt, UNANSWERED } from "../../../../core/domain/provenance/index";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims";
+import { localeContentOf } from "../localeContent";
 
 const hashed = (fields: Record<string, string>): FieldFingerprints =>
   Object.fromEntries(Object.entries(fields).map(([address, seed]) => [address, asHash(seed)]));

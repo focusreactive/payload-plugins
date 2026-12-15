@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createWorkflowSimulator } from "../src/engine/simulator.js";
-import { eventOf, toRow } from "../src/server/events.js";
-import type { WorkflowEvent } from "../src/types.js";
-import { editor, editorialReview } from "./fixtures.js";
+import { createWorkflowSimulator } from "../src/engine/simulator";
+import { eventOf, toRow } from "../src/server/events";
+import type { WorkflowEvent } from "../src/types";
+import { editor, editorialReview } from "./fixtures";
 
 const owner = { run: 12, workflow: "editorial-review", subject: { collection: "pages", id: "7" } };
 

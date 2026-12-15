@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { filtersFromStore, storedFilters } from "../storedFilters.js";
-import type { TranslationFilter } from "../../../../core/domain/selection/index.js";
+import { filtersFromStore, storedFilters } from "../storedFilters";
+import type { TranslationFilter } from "../../../../core/domain/selection/index";
 
 const aFilter = [{ kind: "paths", paths: ["title"] }] as unknown as TranslationFilter[];
 

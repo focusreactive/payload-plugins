@@ -1,9 +1,9 @@
-export { retryLimitOf } from "./retryLimitOf.js";
-export { attemptsBefore } from "./attemptsBefore.js";
-export { owedIfGaveUp } from "./owedIfGaveUp.js";
-export { deliveredLocales } from "./deliveredLocales.js";
-export { owedOnCancel } from "./owedOnCancel.js";
-export { WhatOurHandlerDid } from "./WhatOurHandlerDid.js";
-export { whatALocalesThrowMeans } from "./whatALocalesThrowMeans.js";
-export { concurrencyOf, assertHostCanHoldOneAtATime } from "./oneAtATime.js";
-export { staleJobTimeoutOf } from "./staleJobTimeoutOf.js";
+export { retryLimitOf } from "./retryLimitOf";
+export { attemptsBefore } from "./attemptsBefore";
+export { owedIfGaveUp } from "./owedIfGaveUp";
+export { deliveredLocales } from "./deliveredLocales";
+export { owedOnCancel } from "./owedOnCancel";
+export { WhatOurHandlerDid } from "./WhatOurHandlerDid";
+export { whatALocalesThrowMeans } from "./whatALocalesThrowMeans";
+export { concurrencyOf, assertHostCanHoldOneAtATime } from "./oneAtATime";
+export { staleJobTimeoutOf } from "./staleJobTimeoutOf";

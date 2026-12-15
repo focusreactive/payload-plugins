@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import type { DisabledReason, ReasonedButton } from "../ReasonedButton/index.js";
+import type { DisabledReason, ReasonedButton } from "../ReasonedButton/index";
 
 type Common = Omit<
   ComponentProps<typeof ReasonedButton>,

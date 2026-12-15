@@ -4,15 +4,15 @@ import { useLocale } from "@payloadcms/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useId } from "react";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-import { narrowedTo, useMatchingDocuments } from "../../../entities/collection-documents/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-import SideDrawer from "../../../shared/ui/SideDrawer/index.js";
-import type { CollectionWords } from "../model/CollectionWords.types.js";
-import { CancelViewBody } from "./CancelViewBody.js";
-import type { CancelViewWords } from "./CancelViewWords.types.js";
+import type { DocumentId } from "../../../../types/wire/primitives";
+import { narrowedTo, useMatchingDocuments } from "../../../entities/collection-documents/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useListView } from "../../../shared/lib/payload/hooks/useListView";
+import { plural } from "../../../shared/lib/text/plural";
+import SideDrawer from "../../../shared/ui/SideDrawer/index";
+import type { CollectionWords } from "../model/CollectionWords.types";
+import { CancelViewBody } from "./CancelViewBody";
+import type { CancelViewWords } from "./CancelViewWords.types";
 
 function wordsFor(noun: string): CancelViewWords {
   return {

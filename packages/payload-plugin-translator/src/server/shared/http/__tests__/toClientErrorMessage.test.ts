@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { REASONS, markFailureReason } from "../../../../core/errors/failureReason.js";
+import { REASONS, markFailureReason } from "../../../../core/errors/failureReason";
 import {
   GENERIC_TRANSLATION_ERROR,
   reasonText,
   toClientErrorMessage,
-} from "../toClientErrorMessage.js";
+} from "../toClientErrorMessage";
 
 describe("toClientErrorMessage", () => {
   afterEach(() => {

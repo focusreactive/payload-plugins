@@ -1,12 +1,11 @@
 import type { CollectionSlug, GlobalSlug, Payload } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext";
 
-import type { ApprovedWrite } from "./ApprovedWrite.js";
-import type { RequestScope } from "./RequestScope.shapes.js";
-import { freshReq } from "./RequestScope.shapes.js";
-import type { WriteDestination } from "./WriteDestination.types.js";
+import type { ApprovedWrite } from "./ApprovedWrite";
+import { type RequestScope, freshReq } from "./RequestScope.shapes";
+import type { WriteDestination } from "./WriteDestination.types";
 
 type Requester = Record<string, unknown>;
 

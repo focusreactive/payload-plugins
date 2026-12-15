@@ -1,9 +1,10 @@
-import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
-import type { TranslatorGate } from "@focus-reactive/payload-plugin-translator";
+import {
+  createPayloadJobsRunner,
+  type TranslatorGate,
+} from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildTestCollections, gateLogCollection } from "./testCollections";
 
 type Saver = { id: string | number; collection: "users"; email: string };

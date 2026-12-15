@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Config, Endpoint, Payload } from "payload";
 
-import { translateDocumentControl } from "../../../../composition/components/index.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
-import { boot, everyoneInDocuments } from "./bootWith.js";
-import { RIGHT, component } from "./componentFixtures.js";
+import { translateDocumentControl } from "../../../../composition/components/index";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import type { TranslationModule } from "../TranslationModule.interface";
+import { boot, everyoneInDocuments } from "./bootWith";
+import { RIGHT, component } from "./componentFixtures";
 
 const NAMED = "beforeDocumentControls /components/ExportButton";
 

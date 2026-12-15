@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { viewDocumentSchema } from "../../../shared/api/viewDocumentSchema.js";
-import type { SelectionEntry } from "../model/SelectionEntry.types.js";
+import { viewDocumentSchema } from "../../../shared/api/viewDocumentSchema";
+import type { SelectionEntry } from "../model/SelectionEntry.types";
 
 const storedEntries = z.array(viewDocumentSchema);
 

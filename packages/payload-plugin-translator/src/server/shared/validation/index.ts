@@ -1,2 +1,2 @@
-export { DocumentIdSchema } from "./documentId.js";
-export { CollectionAddressSchema, GlobalAddressSchema } from "./documentAddress.js";
+export { DocumentIdSchema } from "./documentId";
+export { CollectionAddressSchema, GlobalAddressSchema } from "./documentAddress";

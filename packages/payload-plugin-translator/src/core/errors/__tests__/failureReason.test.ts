@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REASONS, markFailureReason, readFailureReason, storedReasonOf } from "../failureReason.js";
+import { REASONS, markFailureReason, readFailureReason, storedReasonOf } from "../failureReason";
 
 describe("REASONS", () => {
   it("names every reason", () => {

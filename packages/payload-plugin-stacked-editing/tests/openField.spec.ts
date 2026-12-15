@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { isForDocument, rowPathCandidates } from "../src/lib/openField.js";
-import { resolveRowChain } from "../src/lib/resolveRowChain.js";
-import { blocksMap, documentFields, getBlockType } from "./fixtures.js";
+import { isForDocument, rowPathCandidates } from "../src/lib/openField";
+import { resolveRowChain } from "../src/lib/resolveRowChain";
+import { blocksMap, documentFields, getBlockType } from "./fixtures";
 
 describe("rowPathCandidates", () => {
   it("lists the rows that may contain a field, deepest first", () => {

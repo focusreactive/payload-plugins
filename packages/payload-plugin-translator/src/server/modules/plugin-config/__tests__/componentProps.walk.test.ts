@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { RIGHT, bootComponents, component } from "./componentFixtures.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { RIGHT, bootComponents, component } from "./componentFixtures";
 
 class Bar {
   value = 1;
@@ -58,6 +58,6 @@ describe("a JavaScript host's props are walked at startup", () => {
   });
 
   it("reaches the walk's error for a bigint, never JSON.stringify's", async () => {
-    await expect(withProps({ big: 10n })).rejects.not.toThrow(/serialize/);
+    await expect(withProps({ big: 10n })).rejects.not.toThrow(/serialize/u);
   });
 });

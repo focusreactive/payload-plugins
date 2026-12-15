@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  ContentState,
-  LeafVerdict,
-} from "../../../../../types/wire/DocumentTranslationState.js";
-import { formerOriginalOf } from "../formerOriginal.js";
+import type { ContentState, LeafVerdict } from "../../../../../types/wire/DocumentTranslationState";
+import { formerOriginalOf } from "../formerOriginal";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const LATER = "2026-11-20T15:30:00.000Z";

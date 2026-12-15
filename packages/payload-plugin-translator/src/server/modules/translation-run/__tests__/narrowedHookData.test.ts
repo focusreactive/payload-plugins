@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { toChainMember } from "../../plugin-config/toChainMember.js";
-import type { TranslationModule } from "../../plugin-config/TranslationModule.interface.js";
-import { runAfterSave, runBeforeTranslation } from "../index.js";
+import { toChainMember } from "../../plugin-config/toChainMember";
+import type { TranslationModule } from "../../plugin-config/TranslationModule.interface";
+import { runAfterSave, runBeforeTranslation } from "../index";
 
-import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run.js";
+import { afterSave, beforeTranslation, collectingLogger } from "./fixtures/run";
 
 const silent = collectingLogger();
 

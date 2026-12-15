@@ -1,1 +1,1 @@
-export { configureStoredOnce } from "./StoredOnce.wiring.js";
+export { configureStoredOnce } from "./StoredOnce.wiring";

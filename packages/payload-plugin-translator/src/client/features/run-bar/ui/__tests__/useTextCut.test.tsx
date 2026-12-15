@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useTextCut } from "../useTextCut.js";
+import { useTextCut } from "../useTextCut";
 
 type Watch = { target: Element; callback: ResizeObserverCallback; observer: ResizeObserver };
 

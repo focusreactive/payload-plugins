@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import TranslateDocumentServer from "../TranslateDocument.server.js";
+import TranslateDocumentServer from "../TranslateDocument.server";
 
-vi.mock("../TranslateDocument.js", () => ({ default: () => null }));
+vi.mock("../TranslateDocument", () => ({ default: () => null }));
 
 type ServerProps = Parameters<typeof TranslateDocumentServer>[0];
 

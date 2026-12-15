@@ -1,9 +1,9 @@
 import type { Endpoint } from "payload";
 
-import { DEFAULT_BASE_PATH } from "../../../settings.js";
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import { guardedRoute } from "../../modules/plugin-config/guardedRoute.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { DEFAULT_BASE_PATH } from "../../../settings";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import { guardedRoute } from "../../modules/plugin-config/guardedRoute";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
 export const granted = async (): Promise<boolean> => {
   return true;

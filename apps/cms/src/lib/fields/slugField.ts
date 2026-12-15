@@ -1,6 +1,11 @@
 import { system } from "@focus-reactive/payload-plugin-guard";
-import { slugField as payloadSlugField } from "payload";
-import type { CheckboxField, FieldHook, PayloadRequest, TextField } from "payload";
+import {
+  slugField as payloadSlugField,
+  type CheckboxField,
+  type FieldHook,
+  type PayloadRequest,
+  type TextField,
+} from "payload";
 
 import { getServerSideURL } from "@/lib/utils/getURL";
 

@@ -10,6 +10,7 @@ vi.mock("next/headers", () => ({ draftMode: async () => ({ isEnabled: true }) })
 vi.mock("@/dal/getRelatedPosts", () => ({ getRelatedPosts: async () => [] }));
 vi.mock("@/components/PostHero", () => ({ PostHero: () => null }));
 vi.mock("@/components/shared", () => ({ RichText: () => null }));
+vi.mock("@/components/shared/Link", () => ({ Link: () => null }));
 
 const { PostContent } =
   await import("@/app/(frontend)/[locale]/blog/[slug]/_components/PostContent");

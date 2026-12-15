@@ -1,11 +1,11 @@
 import type { GlobalConfig } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import { boot, endpointsOf, requestBy } from "./bootWith.js";
+import { boot, endpointsOf, requestBy } from "./bootWith";
 
 const WHEN_IT_FAILS =
   "Moving a route into a separately listed built-in module, or folding one into another, is a " +
@@ -129,7 +129,7 @@ describe("the routes each built-in module serves, and the right each one asks", 
   });
 
   it("says what moving a route costs", () => {
-    expect(WHEN_IT_FAILS).toMatch(/major/);
-    expect(WHEN_IT_FAILS).toMatch(/same right/);
+    expect(WHEN_IT_FAILS).toMatch(/major/u);
+    expect(WHEN_IT_FAILS).toMatch(/same right/u);
   });
 });

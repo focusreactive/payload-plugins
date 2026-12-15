@@ -1,7 +1,7 @@
-import type { LanguageTable } from "../../../traversal/index.js";
+import type { LanguageTable } from "../../../traversal/index";
 
-import type { SchemaLookup } from "./sourceFingerprinter.js";
-import { translatableFields } from "./translatableFields.js";
+import type { SchemaLookup } from "./sourceFingerprinter";
+import { translatableFields } from "./translatableFields";
 
 export type TranslatableTextPresence = (
   collection: string,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { REASONS } from "../../../../core/errors/failureReason.js";
-import { GENERIC_TRANSLATION_ERROR, reasonText } from "../toClientErrorMessage.js";
+import { REASONS } from "../../../../core/errors/failureReason";
+import { GENERIC_TRANSLATION_ERROR, reasonText } from "../toClientErrorMessage";
 
 const BANNED = [
   /server logs?/iu,

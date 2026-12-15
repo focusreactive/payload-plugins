@@ -1,9 +1,9 @@
 import type { Config, Payload } from "payload";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider.js";
-import type { WhatOurHandlerDid } from "../model/WhatOurHandlerDid.js";
-import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
+import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider";
+import type { WhatOurHandlerDid } from "../model/WhatOurHandlerDid";
+import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface";
 
 const WORKFLOW_SLUG = "translate_document_locales";
 

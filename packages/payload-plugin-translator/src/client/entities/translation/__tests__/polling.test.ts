@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunState } from "../../../../types/wire/RunState.js";
-import { POLL_INTERVAL_MS, pollWhileRunning } from "../queries/polling.js";
+import type { RunState } from "../../../../types/wire/RunState";
+import { POLL_INTERVAL_MS, pollWhileRunning } from "../queries/polling";
 
 const base = { locales: ["de"], queuedAt: "2026-11-13T00:00:00.000Z" };
 const queued: RunState = { ...base, status: "queued" };

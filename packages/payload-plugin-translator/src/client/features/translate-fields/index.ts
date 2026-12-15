@@ -1,1 +1,1 @@
-export { TranslateFields } from "./ui/TranslateFields.js";
+export { TranslateFields } from "./ui/TranslateFields";

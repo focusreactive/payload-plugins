@@ -1,4 +1,4 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
 import type {
   CancelGlobalResponse,
   CancelRequest,
@@ -8,23 +8,22 @@ import type {
   EnqueueResponse,
   FieldToTranslate,
   WireEnvelope,
-} from "../../../../types/wire/ActionBodies.js";
-import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
-import type { EndpointName } from "../../../../types/wire/endpoints.js";
-import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { ApiRequest } from "../../../shared/api/createRequest.js";
-import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
-import type { DocumentAddress } from "../model/DocumentAddress.types.js";
+} from "../../../../types/wire/ActionBodies";
+import type { CollectionStatus } from "../../../../types/wire/CollectionStatus";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints";
+import type { FieldTranslationResult } from "../../../../types/wire/field-translation";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { ApiRequest } from "../../../shared/api/createRequest";
+import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue";
+import type { DocumentAddress } from "../model/DocumentAddress.types";
 import type {
   CancelRunsRequest,
   DismissOneRequest,
   EnqueueOneRequest,
   ListStateRequest,
   TranslationRepository,
-} from "../model/TranslationRepository.js";
+} from "../model/TranslationRepository";
 
 /** The field route translates synchronously, over a provider budgeted at 60 s in the sandbox. */
 export const FIELD_TRANSLATION_TIMEOUT_MS = 90_000;

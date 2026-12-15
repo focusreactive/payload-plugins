@@ -1,4 +1,4 @@
-import type { KeyValueStore } from "./KeyValueStore.types.js";
+import type { KeyValueStore } from "./KeyValueStore.types";
 
 const PROBE_KEY = "translator.bulk-selection.probe";
 

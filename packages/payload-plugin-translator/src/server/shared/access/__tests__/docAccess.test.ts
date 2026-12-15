@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 
-import { evaluatorsDouble } from "./fixtures/evaluatorsDouble.js";
+import { evaluatorsDouble } from "./fixtures/evaluatorsDouble";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
@@ -17,8 +17,8 @@ const mocked = async () => {
   };
 };
 
-const { evaluateAccess } = await import("../docAccess.js");
-const { PermissionCheckFailed } = await import("../PermissionCheckFailed.js");
+const { evaluateAccess } = await import("../docAccess");
+const { PermissionCheckFailed } = await import("../PermissionCheckFailed");
 
 const REQ = { marker: "req" } as never;
 

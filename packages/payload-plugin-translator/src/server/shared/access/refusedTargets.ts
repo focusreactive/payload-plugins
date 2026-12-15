@@ -1,7 +1,6 @@
 import type { CollectionSlug, Payload } from "payload";
 
-import { mayInitiate } from "./permission.js";
-import type { RebuiltRequester } from "./permission.js";
+import { mayInitiate, type RebuiltRequester } from "./permission";
 
 type DocumentIds = readonly string[];
 

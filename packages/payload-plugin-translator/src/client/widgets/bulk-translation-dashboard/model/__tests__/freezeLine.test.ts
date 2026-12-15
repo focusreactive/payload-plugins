@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { FreezeOutcome, FreezeRun } from "../FreezeRun.types.js";
-import { freezeLine } from "../freezeLine.js";
+import type { FreezeOutcome, FreezeRun } from "../FreezeRun.types";
+import { freezeLine } from "../freezeLine";
 
 let clock = 0;
 const run = (status: "pending" | "success" | "error", outcome?: FreezeOutcome): FreezeRun => ({

@@ -98,7 +98,7 @@ export function injectAdminFields(
 
   // Hide tenantField on variant pages; the variant link hook keeps it equal to the parent's.
   if (abConfig.tenantField) {
-    const topLevelTenantFieldName = abConfig.tenantField.split(".")[0]!;
+    const [topLevelTenantFieldName = abConfig.tenantField] = abConfig.tenantField.split(".");
     patchedFields = patchField(patchedFields, topLevelTenantFieldName, hideOnVariant);
   }
 

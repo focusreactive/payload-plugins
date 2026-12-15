@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isObject } from "../isObject.js";
+import { isObject } from "../isObject";
 
 describe("isObject", () => {
   describe("returns true for objects", () => {

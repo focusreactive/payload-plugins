@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments.js";
-import { useCollectionDocumentsRepository } from "../api/CollectionDocumentsContext.js";
-import { matchingKey } from "./collectionDocumentsKeys.js";
+import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments";
+import { useCollectionDocumentsRepository } from "../api/CollectionDocumentsContext";
+import { matchingKey } from "./collectionDocumentsKeys";
 
 export function useMatchingDocuments(
   collection: string,

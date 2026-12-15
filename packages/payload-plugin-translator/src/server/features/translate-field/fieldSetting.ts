@@ -4,13 +4,13 @@ import {
   slugOf,
   storedKeyOf,
   type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
-import { Locales } from "../../../core/domain/locales/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { LocaleCode } from "../../../types/wire/primitives.js";
-import { refusalOfAnotherSource } from "../_lib/index.js";
-import type { FieldRequest } from "./model.js";
+} from "../../../core/domain/document-address/index";
+import { Locales } from "../../../core/domain/locales/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { LocaleCode } from "../../../types/wire/primitives";
+import { refusalOfAnotherSource } from "../_lib/index";
+import type { FieldRequest } from "./model";
 
 type LocalizationConfig = SanitizedConfig["localization"];
 

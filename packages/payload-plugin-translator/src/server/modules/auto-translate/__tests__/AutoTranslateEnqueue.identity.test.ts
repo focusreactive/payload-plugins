@@ -1,17 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionAfterChangeHook, CollectionSlug, Field } from "payload";
 
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TaskRunnerFactory } from "../../task-runner/TaskRunnerProvider.interface.js";
-import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
-import { makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { publishedHistory } from "./publishedHistory.js";
-import { asAsked } from "../../../features/enqueue-translation/__tests__/asAsked.js";
-import type { AuthorisedWork } from "../../../shared/access/authorised.js";
-import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { TaskRunnerFactory } from "../../task-runner/TaskRunnerProvider.interface";
+import {
+  makeCollectionPolicyResolver,
+  type NormalizedAutoTranslatePolicy,
+} from "../AutoTranslate.policy";
+import { makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { publishedHistory } from "./publishedHistory";
+import { asAsked } from "../../../features/enqueue-translation/__tests__/asAsked";
+import type { AuthorisedWork } from "../../../shared/access/authorised";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime";
 
 const schemaMap: CollectionSchemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],

@@ -36,7 +36,7 @@ export const JsonColor = ({
       />
       <input
         disabled={readOnly}
-        id={`field-${id.replace(/\./g, "__")}`}
+        id={`field-${id.replace(/\./gu, "__")}`}
         name={id}
         onChange={(event) => onChange(event.target.value)}
         placeholder="#000000"

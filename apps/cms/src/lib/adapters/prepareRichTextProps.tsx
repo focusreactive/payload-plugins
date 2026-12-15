@@ -1,6 +1,5 @@
 import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
-import { AlignVariant } from "@/components/richText/types";
-import type { IRichTextProps } from "@/components/richText/types";
+import { AlignVariant, type IRichTextProps } from "@/components/richText/types";
 import React from "react";
 
 import type { ProseVariant } from "@/components/richText/proseVariants";

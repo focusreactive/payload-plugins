@@ -1,9 +1,9 @@
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { ListAnswers } from "./DocumentEnqueue.types.js";
-import { selectedInTreeOrder } from "./fieldSelection.js";
-import type { FieldSelection } from "./FieldSelection.types.js";
-import { allAddresses } from "./fieldTree.js";
-import type { RunScope } from "./RunPlan.types.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { ListAnswers } from "./DocumentEnqueue.types";
+import { selectedInTreeOrder } from "./fieldSelection";
+import type { FieldSelection } from "./FieldSelection.types";
+import { allAddresses } from "./fieldTree";
+import type { RunScope } from "./RunPlan.types";
 
 type ScopeChoice = {
   readonly selection: FieldSelection;

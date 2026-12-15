@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "../../../../types/TranslatorAccess.types.js";
-import { holdsGateInPanel } from "../panelGate.js";
-import { collaboratorsWith, newRequestScope, payloadWith } from "./panelDoubles.js";
+import type { TranslatorGate } from "../../../../types/TranslatorAccess.types";
+import { holdsGateInPanel } from "../panelGate";
+import { collaboratorsWith, newRequestScope, payloadWith } from "./panelDoubles";
 
 const panel = () => ({ headers: new Headers(), payload: payloadWith() });
 

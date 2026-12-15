@@ -1,10 +1,10 @@
-import { TranslatorError, type ProviderFacts } from "../../../core/errors/index.js";
+import { TranslatorError, type ProviderFacts } from "../../../core/errors/index";
 import {
   markFailureReason,
   type UserFacingFailureReason,
-} from "../../../core/errors/failureReason.js";
-import { TransportError } from "./TransportError.js";
-import { readProviderFacts } from "./readProviderFacts.js";
+} from "../../../core/errors/failureReason";
+import { TransportError } from "./TransportError";
+import { readProviderFacts } from "./readProviderFacts";
 
 const timedOutBeforeAnyReply = ({ status, timedOut }: ProviderFacts): boolean => {
   return status === undefined && timedOut === true;

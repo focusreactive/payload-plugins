@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { requireReadableDocument } from "../requireReadableDocument.js";
+import { requireReadableDocument } from "../requireReadableDocument";
 
 const reqOf = (find: ReturnType<typeof vi.fn>, findGlobal = vi.fn()) => {
   return {

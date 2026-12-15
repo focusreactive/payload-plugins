@@ -9,8 +9,9 @@ import {
   loginHeaders,
   rest,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 const RESAVED = "resaved-docs";
 

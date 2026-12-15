@@ -1,8 +1,7 @@
 import { cn } from "@/components/utils";
 import { Eyebrow } from "@/components/Eyebrow";
 import LogoItem from "./LogoItem";
-import { AlignVariant } from "./types";
-import type { ILogosProps } from "./types";
+import { AlignVariant, type ILogosProps } from "./types";
 
 export function Logos({ items, alignVariant, label }: ILogosProps) {
   const align = alignVariant ?? AlignVariant.Center;

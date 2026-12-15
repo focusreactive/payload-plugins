@@ -1,7 +1,7 @@
 import type { CollectionSlug, Payload } from "payload";
 
-import type { ID, RunHandle } from "../task-runner/types.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { ID, RunHandle } from "../task-runner/types";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
 import type {
   RunDocument,
   RunIdentity,
@@ -9,7 +9,7 @@ import type {
   RunRecordKey,
   RunSettlement,
   RunStart,
-} from "./RunRecord.types.js";
+} from "./RunRecord.types";
 
 export type RunRecordStoreFactory = (payload: Payload, scope?: RequestScope) => RunRecordStore;
 

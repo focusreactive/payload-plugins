@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { translatableFields } from "../../../../core/domain/content-projection/translatableFields.js";
-import { projectFieldsToFieldLike } from "../../../../core/kernel/field-traversal/index.js";
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import { translationLanguages } from "../../_lib/index.js";
-import { type ConfiguredField, collectionPresentation } from "../collectionPresentation.js";
-import { documentTree } from "../documentTree.js";
+import { translatableFields } from "../../../../core/domain/content-projection/translatableFields";
+import { projectFieldsToFieldLike } from "../../../../core/kernel/field-traversal/index";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import { translationLanguages } from "../../_lib/index";
+import { type ConfiguredField, collectionPresentation } from "../collectionPresentation";
+import { documentTree } from "../documentTree";
 
 const addressesOf = (nodes: readonly TreeNode[]): string[] => {
   return nodes.flatMap((node) => {

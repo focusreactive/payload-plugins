@@ -1,5 +1,5 @@
-import { CONFINED_ATTRIBUTE } from "../lib/constants.js";
-import { BASE } from "./base.js";
+import { CONFINED_ATTRIBUTE } from "../lib/constants";
+import { BASE } from "./base";
 
 export const DRAWER_CSS = `
 /* faceless-ui's modal container can stay offset after another modal closes. */

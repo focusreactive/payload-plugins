@@ -3,9 +3,9 @@
 import { ChevronIcon, toast } from "@payloadcms/ui";
 import { useId, useState, type ReactNode } from "react";
 
-import { ENDPOINTS } from "../../constants.js";
-import type { InstanceView, WorkflowEvent } from "../../types.js";
-import { formatDateTime, type People, type T } from "../shared/format.js";
+import { ENDPOINTS } from "../../constants";
+import type { InstanceView, WorkflowEvent } from "../../types";
+import { formatDateTime, type People, type T } from "../shared/format";
 import {
   TIMELINE_VISIBLE,
   groupByDay,
@@ -19,9 +19,9 @@ import {
   type ActorKind,
   type TimelineDay,
   type TimelineRow,
-} from "../shared/history.js";
-import { useWorkflowsApi } from "../shared/useWorkflowsApi.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+} from "../shared/history";
+import { useWorkflowsApi } from "../shared/useWorkflowsApi";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 const KIND_LABEL: Record<ActorKind, Parameters<T>[0]> = {
   person: "timelineKindPerson",

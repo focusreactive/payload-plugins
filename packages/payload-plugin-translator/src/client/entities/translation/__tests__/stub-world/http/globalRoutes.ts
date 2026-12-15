@@ -1,18 +1,18 @@
-import { ServerResponse } from "../../../../../../server/shared/index.js";
-import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
-import { EnqueueGlobalInputSchema } from "../../../../../../server/features/enqueue-translation/model.js";
-import { DismissGlobalStalenessInputSchema } from "../../../../../../server/features/staleness/model.js";
-import { GlobalAddressSchema } from "../../../../../../server/shared/validation/index.js";
-import { NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals.js";
+import { ServerResponse } from "../../../../../../server/shared/index";
+import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler";
+import { EnqueueGlobalInputSchema } from "../../../../../../server/features/enqueue-translation/model";
+import { DismissGlobalStalenessInputSchema } from "../../../../../../server/features/staleness/model";
+import { GlobalAddressSchema } from "../../../../../../server/shared/validation/index";
+import { NO_LOCALIZATION } from "../../../../../../server/shared/http/readRefusals";
 import type {
   CancelGlobalResponse,
   EnqueueGlobalResponse,
-} from "../../../../../../types/wire/ActionBodies.js";
-import type { DocumentTranslationState } from "../../../../../../types/wire/DocumentTranslationState.js";
+} from "../../../../../../types/wire/ActionBodies";
+import type { DocumentTranslationState } from "../../../../../../types/wire/DocumentTranslationState";
 
-import { globalRef } from "../model/index.js";
-import { localesOf } from "./localesOf.js";
-import type { StubDeps } from "./StubDeps.js";
+import { globalRef } from "../model/index";
+import { localesOf } from "./localesOf";
+import type { StubDeps } from "./StubDeps";
 
 type GlobalWork = (slug: string, req: Parameters<RouteHandler>[0]) => Promise<Response> | Response;
 

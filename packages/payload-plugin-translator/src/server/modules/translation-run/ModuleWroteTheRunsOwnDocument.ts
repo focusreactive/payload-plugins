@@ -1,5 +1,5 @@
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { TranslatorError } from "../../../core/errors/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { TranslatorError } from "../../../core/errors/index";
 
 export type GuardedWrite =
   | "create"

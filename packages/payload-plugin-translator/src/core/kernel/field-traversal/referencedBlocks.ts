@@ -1,4 +1,4 @@
-import type { BlockSlug } from "./types.js";
+import type { BlockSlug } from "./types";
 
 type ReferencingField<B> = {
   blocks?: readonly B[];

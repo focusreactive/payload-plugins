@@ -1,5 +1,5 @@
-import { plural } from "../../../shared/lib/text/plural.js";
-import type { CollectionLabels, CollectionWords } from "./CollectionWords.types.js";
+import { plural } from "../../../shared/lib/text/plural";
+import type { CollectionLabels, CollectionWords } from "./CollectionWords.types";
 
 const ACRONYM = /[A-Z]{2}/u;
 

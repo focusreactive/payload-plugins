@@ -2,9 +2,9 @@ import type {
   LeafVerdict,
   TreeNode,
   UnlinkedList,
-} from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress } from "../../../../types/wire/primitives.js";
-import type { LocalePick } from "../../../entities/translation/index.js";
+} from "../../../../types/wire/DocumentTranslationState";
+import type { LeafAddress } from "../../../../types/wire/primitives";
+import type { LocalePick } from "../../../entities/translation/index";
 
 export type Common = {
   localeLabel: string;

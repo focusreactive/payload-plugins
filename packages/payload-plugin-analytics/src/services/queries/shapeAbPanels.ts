@@ -16,7 +16,7 @@ import { pickWinner } from "../abStatistics/pickWinner";
 import type { WinnerCandidate } from "../abStatistics/types";
 
 function controlOf(stats: AbExperimentStats) {
-  return stats.buckets.find((b) => b.bucket === AB_CONTROL_BUCKET) ?? stats.buckets[0]!;
+  return stats.buckets.find((b) => b.bucket === AB_CONTROL_BUCKET) ?? stats.buckets[0];
 }
 
 export function shapeExposure(stats: AbExperimentStats, ab: ResolvedAbConfig): AbExposureResponse {
@@ -40,7 +40,7 @@ export function shapeOutcome(stats: AbExperimentStats, ab: ResolvedAbConfig): Ab
   const rows = stats.buckets.map((b) => {
     const conversionRate = b.sessions > 0 ? b.convertingSessions / b.sessions : 0;
 
-    if (b.bucket === control.bucket) {
+    if (!control || b.bucket === control.bucket) {
       return {
         ...b,
         conversionRate,
@@ -98,6 +98,8 @@ export function shapeHeader(
   parentTitle: string | null
 ): AbExperimentHeaderResponse {
   const control = controlOf(stats);
+  if (!control) throw new Error("Experiment has no buckets");
+
   const controlRate = control.sessions > 0 ? control.convertingSessions / control.sessions : 0;
   const minBucketSessions = Math.min(...stats.buckets.map((b) => b.sessions));
   const m = minimumDetectableEffect(controlRate, minBucketSessions, ab.stats.alpha, ab.stats.power);

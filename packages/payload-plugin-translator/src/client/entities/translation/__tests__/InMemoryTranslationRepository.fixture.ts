@@ -1,28 +1,27 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import { StubWorld, globalRef } from "./stub-world/model/index.js";
-import type { WorldLocales, WorldRules } from "./stub-world/model/index.js";
-import { SCENARIOS } from "./stub-world/scenarios/index.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import { StubWorld, globalRef, type WorldLocales, type WorldRules } from "./stub-world/model/index";
+import { SCENARIOS } from "./stub-world/scenarios/index";
 import type {
   CancelResponse,
   EnqueueDocumentRequest,
   EnqueueListRequest,
   EnqueueResponse,
   FieldToTranslate,
-} from "../../../../types/wire/ActionBodies.js";
-import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.js";
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
-import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
-import type { DocumentAddress } from "../model/DocumentAddress.types.js";
+} from "../../../../types/wire/ActionBodies";
+import type { CollectionStatus } from "../../../../types/wire/CollectionStatus";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import type { FieldTranslationResult } from "../../../../types/wire/field-translation";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
+import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue";
+import type { DocumentAddress } from "../model/DocumentAddress.types";
 import type {
   CancelRunsRequest,
   DismissOneRequest,
   EnqueueOneRequest,
   ListStateRequest,
   TranslationRepository,
-} from "../model/TranslationRepository.js";
+} from "../model/TranslationRepository";
 
 const keyOf = (document: DocumentAddress): string => {
   return document.kind === "global"

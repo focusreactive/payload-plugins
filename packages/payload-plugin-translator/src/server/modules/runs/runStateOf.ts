@@ -1,11 +1,10 @@
-import type { LocaleCode } from "../../../types/wire/primitives.js";
-import type { DocumentRun } from "../../../types/wire/DocumentRunState.js";
-import type { RunState } from "../../../types/wire/RunState.js";
-import { storedReasonOf } from "../../../core/errors/failureReason.js";
-import { reasonText } from "../../shared/http/index.js";
+import type { LocaleCode } from "../../../types/wire/primitives";
+import type { DocumentRun } from "../../../types/wire/DocumentRunState";
+import type { RunState } from "../../../types/wire/RunState";
+import { storedReasonOf } from "../../../core/errors/failureReason";
+import { reasonText } from "../../shared/http/index";
 
-import { lastTouched } from "./runStatus.js";
-import type { ReportedRun } from "./runStatus.js";
+import { lastTouched, type ReportedRun } from "./runStatus";
 
 const isNewer = (candidate: ReportedRun, current: ReportedRun): boolean =>
   candidate.row.queuedAt !== current.row.queuedAt

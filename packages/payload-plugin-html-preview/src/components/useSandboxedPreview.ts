@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { previewFrame, sandboxFrame } from "../lib/previewFrame.js";
+import { previewFrame, sandboxFrame } from "../lib/previewFrame";
 
 // Payload mounts the frame again when the preview is toggled or resized.
 export const useSandboxedPreview = () => {

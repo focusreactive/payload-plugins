@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { APIError } from "payload";
-import { markFailureReason } from "../../../../core/errors/failureReason.js";
-import type { PayloadRequest } from "payload";
+import { APIError, type PayloadRequest } from "payload";
+import { markFailureReason } from "../../../../core/errors/failureReason";
 
-import { withErrorHandler } from "../withErrorHandler.js";
-import { reasonText } from "../toClientErrorMessage.js";
-import { ServerResponse } from "../ServerResponse.js";
+import { withErrorHandler } from "../withErrorHandler";
+import { reasonText } from "../toClientErrorMessage";
+import { ServerResponse } from "../ServerResponse";
 
 const req = { headers: new Headers() } as unknown as PayloadRequest;
 

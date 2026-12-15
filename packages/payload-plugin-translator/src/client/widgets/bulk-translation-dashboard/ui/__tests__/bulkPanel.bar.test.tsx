@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { DocumentSeed } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
+import type { DocumentSeed } from "../../../../entities/translation/__tests__/stub-world/model/index";
 import {
   CHOICES,
   EVERY_ABILITY,
@@ -10,7 +10,7 @@ import {
   type BulkWorld,
   entriesOf,
   renderBulkWorld,
-} from "./bulkWorld.fixture.js";
+} from "./bulkWorld.fixture";
 
 const PAYLOAD = vi.hoisted(() => ({
   query: { search: "", where: {} },
@@ -61,7 +61,7 @@ vi.stubGlobal(
   }
 );
 
-const BulkTranslationDashboard = (await import("../BulkTranslationDashboard.js")).default;
+const BulkTranslationDashboard = (await import("../BulkTranslationDashboard")).default;
 
 const UNMATCHED = (blocks: number): DocumentSeed => ({
   contents: { de: { kind: "filled" }, fr: { kind: "filled" } },

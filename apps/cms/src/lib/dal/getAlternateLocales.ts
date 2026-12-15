@@ -88,7 +88,7 @@ export async function getAlternateLocales(
     if (options.breadcrumbs && options.breadcrumbs.length > 0) {
       const lastBreadcrumb = options.breadcrumbs.at(-1);
       if (lastBreadcrumb?.url) {
-        pathSegments = lastBreadcrumb.url.replace(/^\//, "").split("/").filter(Boolean);
+        pathSegments = lastBreadcrumb.url.replace(/^\//u, "").split("/").filter(Boolean);
       }
     } else if (options.slug) {
       pathSegments = options.slug.split("/").filter(Boolean);

@@ -1,1 +1,1 @@
-export { wireTranslateRunner } from "./wireTranslateRunner.js";
+export { wireTranslateRunner } from "./wireTranslateRunner";

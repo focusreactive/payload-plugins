@@ -1,6 +1,6 @@
 import { GuardError } from "@focus-reactive/payload-plugin-guard";
-import { faults, schemaErrors } from "../field/checks.js";
-import { isObject, isTyped, type TypedRoot } from "../field/typedJson.js";
+import { faults, schemaErrors } from "../field/checks";
+import { isObject, isTyped, type TypedRoot } from "../field/typedJson";
 
 export const MAX_FORM_NODES = 2000;
 export const MAX_FORM_DEPTH = 16;

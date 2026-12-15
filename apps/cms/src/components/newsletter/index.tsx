@@ -5,8 +5,7 @@ import { useState } from "react";
 import { cn } from "@/components/utils";
 import { buttonVariants } from "@/components/button";
 import { ButtonSize, ButtonVariant } from "@/components/button/types";
-import type { SectionHeadingContent } from "@/components/SectionHeading";
-import { SectionHeading } from "@/components/SectionHeading";
+import { type SectionHeadingContent, SectionHeading } from "@/components/SectionHeading";
 
 interface NewsletterSectionProps {
   heading?: SectionHeadingContent | null;

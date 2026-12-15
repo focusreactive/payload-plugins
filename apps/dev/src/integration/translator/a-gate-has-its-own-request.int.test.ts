@@ -3,8 +3,7 @@ import type { Payload, PayloadRequest } from "payload";
 
 import type { TranslatorGate } from "@focus-reactive/payload-plugin-translator";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import {
   livePanelCollaborators,
   newScope,

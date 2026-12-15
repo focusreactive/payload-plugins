@@ -15,5 +15,7 @@ export async function ensureLanguagePack(locale: string, supported: string[]): P
     registerResearcher(lang, researcherModule);
 
     loaded.add(lang);
-  } catch {}
+  } catch {
+    return;
+  }
 }
