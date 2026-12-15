@@ -3,7 +3,7 @@ import type { CollectionConfig, GlobalConfig } from "payload";
 import {
   type AutoTranslateConfig,
   AUTO_TRANSLATE_CUSTOM_KEY,
-} from "./core/domain/auto-translate/index.js";
+} from "./core/domain/auto-translate/index";
 
 export type { AutoTranslateConfig };
 

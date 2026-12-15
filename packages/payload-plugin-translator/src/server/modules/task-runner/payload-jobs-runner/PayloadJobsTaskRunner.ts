@@ -1,14 +1,14 @@
 import type { Payload, Where } from "payload";
 
-import type { DocumentAddress } from "../../../../core/domain/document-address/index.js";
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment, RunResult } from "../types.js";
-import { JOBS_COLLECTION, type PayloadJobsRunnerConfig } from "./config.js";
-import { type PayloadJob, type StoredWorkflowInput, ofHandles, pointerOf } from "./store/index.js";
-import { owedOnCancel } from "./model/index.js";
-import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
-import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes.js";
+import type { DocumentAddress } from "../../../../core/domain/document-address/index";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { TaskRunnerContext } from "../TaskRunnerProvider.interface";
+import type { EnqueueAssignment, RunResult } from "../types";
+import { JOBS_COLLECTION, type PayloadJobsRunnerConfig } from "./config";
+import { type PayloadJob, type StoredWorkflowInput, ofHandles, pointerOf } from "./store/index";
+import { owedOnCancel } from "./model/index";
+import { askOf, type AuthorisedWork } from "../../../shared/access/authorised";
+import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes";
 
 const ENQUEUE_CONCURRENCY = 10;
 

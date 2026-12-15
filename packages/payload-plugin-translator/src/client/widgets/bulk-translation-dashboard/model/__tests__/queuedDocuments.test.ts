@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { notQueuedLine, queuedDocuments, upToDateLine } from "../queuedDocuments.js";
+import { notQueuedLine, queuedDocuments, upToDateLine } from "../queuedDocuments";
 
 describe("which of the sent documents the server queued", () => {
   it("is every sent document when the server left none out", () => {

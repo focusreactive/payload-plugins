@@ -1,10 +1,10 @@
-import { TranslatorBug } from "../../../errors/index.js";
-import { collectTranslationTargets, type TranslationTarget } from "../../../../traversal/index.js";
-import { walkAddress } from "../../../domain/content-projection/walkAddress.js";
-import type { FieldWalkStart } from "../../../domain/content-projection/fieldWalkStart.js";
-import type { IdPath } from "../../../domain/content-projection/idPath.js";
-import type { TranslatableValue } from "../../../domain/translation-providers/index.js";
-import type { PipelineContext, PipelineStage } from "../../types/index.js";
+import { TranslatorBug } from "../../../errors/index";
+import { collectTranslationTargets, type TranslationTarget } from "../../../../traversal/index";
+import { walkAddress } from "../../../domain/content-projection/walkAddress";
+import type { FieldWalkStart } from "../../../domain/content-projection/fieldWalkStart";
+import type { IdPath } from "../../../domain/content-projection/idPath";
+import type { TranslatableValue } from "../../../domain/translation-providers/index";
+import type { PipelineContext, PipelineStage } from "../../types/index";
 
 const asTranslatable = (target: TranslationTarget): TranslatableValue =>
   target.kind === "text"

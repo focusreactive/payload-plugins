@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   type BlockLike,
   projectFieldsToFieldLike,
-} from "../../../core/kernel/field-traversal/index.js";
-import { collectTranslationTargets } from "../../../traversal/index.js";
-import { block, paragraph, text, tree } from "../../__tests__/fixtures/lexical.js";
-import { payloadLexicalContent, payloadLexicalLanguage } from "../../payload-lexical/index.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../index.js";
+} from "../../../core/kernel/field-traversal/index";
+import { collectTranslationTargets } from "../../../traversal/index";
+import { block, paragraph, text, tree } from "../../__tests__/fixtures/lexical";
+import { payloadLexicalContent, payloadLexicalLanguage } from "../../payload-lexical/index";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../index";
 
 const cta: BlockLike = {
   slug: "cta",

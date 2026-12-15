@@ -1,4 +1,4 @@
-import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments.js";
+import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments";
 
 const untouchedByTranslationRefresh = ["payload"] as const;
 

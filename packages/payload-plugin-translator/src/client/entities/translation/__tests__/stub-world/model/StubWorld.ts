@@ -5,26 +5,26 @@ import type {
   LocaleRows,
   LocaleState,
   TreeNode,
-} from "../../../../../../types/wire/DocumentTranslationState.js";
-import type { EnqueueAssignmentBody } from "../../../../../../types/wire/ActionBodies.js";
+} from "../../../../../../types/wire/DocumentTranslationState";
+import type { EnqueueAssignmentBody } from "../../../../../../types/wire/ActionBodies";
 import type {
   CollectionStatus,
   CollectionStatusEntry,
-} from "../../../../../../types/wire/CollectionStatus.js";
+} from "../../../../../../types/wire/CollectionStatus";
 import type {
   ListLocaleState,
   ListTranslationState,
-} from "../../../../../../types/wire/ListTranslationState.js";
+} from "../../../../../../types/wire/ListTranslationState";
 import type {
   DocumentId,
   IsoDateTime,
   LeafAddress,
   LocaleCode,
-} from "../../../../../../types/wire/primitives.js";
-import type { DocumentRunState } from "../../../../../../types/wire/DocumentRunState.js";
-import type { RunState } from "../../../../../../types/wire/RunState.js";
+} from "../../../../../../types/wire/primitives";
+import type { DocumentRunState } from "../../../../../../types/wire/DocumentRunState";
+import type { RunState } from "../../../../../../types/wire/RunState";
 
-import { leavesOf } from "./leavesOf.js";
+import { leavesOf } from "./leavesOf";
 
 export type DocumentRef = { collection: string; id: DocumentId };
 

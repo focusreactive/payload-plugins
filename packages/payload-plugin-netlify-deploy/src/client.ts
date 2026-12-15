@@ -1,3 +1,3 @@
 "use client";
 
-export { DeployButton } from "./components/DeployButton.js";
+export { DeployButton } from "./components/DeployButton";

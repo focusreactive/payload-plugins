@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Config, Payload } from "payload";
 
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import { boot } from "./bootWith.js";
+import { boot } from "./bootWith";
 
 const moduleNamed = (name: string): TranslationModule => ({
   name,

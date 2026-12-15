@@ -1,9 +1,9 @@
 import type { Guard, PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
 
-import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types.js";
-import { renderPage } from "./renderPage.js";
-import { readableTarget, readId } from "./target.js";
+import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types";
+import { renderPage } from "./renderPage";
+import { readableTarget, readId } from "./target";
 
 export const pageHandler =
   (options: HtmlPreviewOptions, guard: Guard<HtmlPreviewCapability>) =>

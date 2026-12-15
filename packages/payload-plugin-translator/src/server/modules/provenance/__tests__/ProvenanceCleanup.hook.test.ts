@@ -1,10 +1,10 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionAfterDeleteHook, Payload } from "payload";
 
-import type { ManagedCollectionsConfig } from "../Provenance.shapes.js";
-import { injectProvenanceCleanup, makeProvenanceCleanupHook } from "../ProvenanceCleanup.hook.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
+import type { ManagedCollectionsConfig } from "../Provenance.shapes";
+import { injectProvenanceCleanup, makeProvenanceCleanupHook } from "../ProvenanceCleanup.hook";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
 
 const makeStore = () => storeDouble();
 

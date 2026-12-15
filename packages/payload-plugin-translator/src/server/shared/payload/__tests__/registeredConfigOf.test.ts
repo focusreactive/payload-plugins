@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { registeredConfigOf } from "../registeredConfigOf.js";
-import { payloadWithBoth } from "./fixtures/payloadWithBoth.js";
+import { registeredConfigOf } from "../registeredConfigOf";
+import { payloadWithBoth } from "./fixtures/payloadWithBoth";
 
 describe("registeredConfigOf — the one lookup for a document's registered config", () => {
   it("answers a collection from the collections and a global from the globals, though the slug is shared", () => {

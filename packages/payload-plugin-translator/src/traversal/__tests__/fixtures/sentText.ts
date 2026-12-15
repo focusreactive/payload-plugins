@@ -1,4 +1,4 @@
-import type { TranslationAnswer, TranslationTarget } from "../../contract.js";
+import type { TranslationAnswer, TranslationTarget } from "../../contract";
 
 /**
  * Throws rather than rendering a target that sent pieces, so a case written about plain text

@@ -1,8 +1,8 @@
 import type { Field } from "payload";
-import { richText } from "../translation-path/fixtures/lexical.js";
-import type { CorpusDocument } from "./Corpus.types.js";
-import { PLAIN_VALUES, SENTENCES } from "./sentences.js";
-import { SHAPES } from "./shapes.js";
+import { richText } from "../translation-path/fixtures/lexical";
+import type { CorpusDocument } from "./Corpus.types";
+import { PLAIN_VALUES, SENTENCES } from "./sentences";
+import { SHAPES } from "./shapes";
 
 const PARAGRAPHS_PER_DOCUMENT = (SENTENCES.length * SHAPES.length) / PLAIN_VALUES.length;
 

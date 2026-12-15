@@ -11,7 +11,7 @@ import {
   type NodeType,
   type TypedNode,
   type TypedRoot,
-} from "./typedJson.js";
+} from "./typedJson";
 
 const each = (
   root: TypedRoot,

@@ -1,19 +1,19 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type Payload, type PayloadRequest, type CollectionSlug } from "payload";
 
-import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
+import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index";
 import {
   runRow,
   storeDouble,
   type RunRecordStoreDouble,
-} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { RunTranslationHandler } = await import("../handler.js");
+const { RunTranslationHandler } = await import("../handler");
 
 const AVAILABLE = {
   managed: {

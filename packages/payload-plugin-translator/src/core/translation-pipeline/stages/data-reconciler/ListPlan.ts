@@ -3,19 +3,19 @@ import {
   type PathSegment,
   elementSegment,
   makeIdPath,
-} from "../../../domain/content-projection/idPath.js";
-import { type RowPairing, pairRows } from "../../../domain/row-pairing/index.js";
+} from "../../../domain/content-projection/idPath";
+import { type RowPairing, pairRows } from "../../../domain/row-pairing/index";
 import {
   type ArrayFieldLike,
   type BlocksFieldLike,
   type ChildCursor,
   resolveBlockFields,
-} from "../../../kernel/field-traversal/index.js";
-import { asObject } from "../../../kernel/utils/asObject.js";
-import { isObject } from "../../../kernel/utils/isObject.js";
-import type { ListEntry, ReconcileCursor, RowOrigin } from "./DataReconciler.types.js";
-import { placeInsertions } from "./insertionPlacement.js";
-import type { SourceIndex } from "./InsertionPlacement.types.js";
+} from "../../../kernel/field-traversal/index";
+import { asObject } from "../../../kernel/utils/asObject";
+import { isObject } from "../../../kernel/utils/isObject";
+import type { ListEntry, ReconcileCursor, RowOrigin } from "./DataReconciler.types";
+import { placeInsertions } from "./insertionPlacement";
+import type { SourceIndex } from "./InsertionPlacement.types";
 
 export class ListPlan {
   readonly entries: ListEntry[] = [];

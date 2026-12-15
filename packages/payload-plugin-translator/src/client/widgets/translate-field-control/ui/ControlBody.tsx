@@ -2,17 +2,17 @@
 
 import type { ReactNode } from "react";
 
-import Button from "../../../shared/ui/Button/index.js";
+import Button from "../../../shared/ui/Button/index";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
-import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
-import type { FieldControlView, LocalePair } from "../model/FieldControl.types.js";
+import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
+import type { FieldControlView, LocalePair } from "../model/FieldControl.types";
 import {
   againName,
   directionText,
   translateName,
   translatingName,
   undoName,
-} from "../model/fieldControlText.js";
+} from "../model/fieldControlText";
 
 import styles from "./styles.module.scss";
 

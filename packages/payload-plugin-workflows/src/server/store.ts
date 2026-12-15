@@ -19,9 +19,9 @@ import {
 
 import { formatAdminURL } from "payload/shared";
 
-import { encodeAssignees } from "../assignees.js";
-import { approvingStages } from "../define.js";
-import type { TKey } from "../components/shared/format.js";
+import { encodeAssignees } from "../assignees";
+import { approvingStages } from "../define";
+import type { TKey } from "../components/shared/format";
 import {
   EFFECT_TASK,
   JOBS_QUEUE,
@@ -29,14 +29,14 @@ import {
   RUNS_SLUG,
   SCHEMA_VERSION,
   componentPath,
-} from "../constants.js";
-import { WorkflowError } from "../engine/errors.js";
-import { NAMESPACE } from "../translations.js";
-import { waitingOnOf } from "../engine/view.js";
-import type { Actor, InstanceState, Result, WorkflowDefinition } from "../types.js";
-import { insertEvents } from "./events.js";
-import { EVENTS, isStoredID, RUNS, systemOf } from "./guarded.js";
-import { transactionLost, transactionOf, writing } from "./transaction.js";
+} from "../constants";
+import { WorkflowError } from "../engine/errors";
+import { NAMESPACE } from "../translations";
+import { waitingOnOf } from "../engine/view";
+import type { Actor, InstanceState, Result, WorkflowDefinition } from "../types";
+import { insertEvents } from "./events";
+import { EVENTS, isStoredID, RUNS, systemOf } from "./guarded";
+import { transactionLost, transactionOf, writing } from "./transaction";
 
 /** A label in the admin's language, from the plugin's strings. */
 const label =

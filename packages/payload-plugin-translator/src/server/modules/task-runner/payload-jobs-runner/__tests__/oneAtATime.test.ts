@@ -1,9 +1,9 @@
 import { describe, it, expect, expectTypeOf, vi } from "vitest";
 import type { Config } from "payload";
-import { TranslatorConfigError } from "../../../../../core/errors/index.js";
-import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider.js";
-import type { PayloadJobsRunnerOptions } from "../config.js";
-import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
+import { TranslatorConfigError } from "../../../../../core/errors/index";
+import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider";
+import type { PayloadJobsRunnerOptions } from "../config";
+import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface";
 
 const context: TaskRunnerContext = {
   handler: vi.fn(),

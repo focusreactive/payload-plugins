@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { Payload } from "payload";
 
-import type { RunRecord } from "../../RunRecord.types.js";
+import type { RunRecord } from "../../RunRecord.types";
 
 export type StoredRow = RunRecord & { id: string };
 

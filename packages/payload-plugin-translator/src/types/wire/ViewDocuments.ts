@@ -1,4 +1,4 @@
-import type { DocumentId, LocaleCode } from "./primitives.js";
+import type { DocumentId, LocaleCode } from "./primitives";
 
 export type ViewDocumentsQuery = {
   where?: Record<string, unknown>;

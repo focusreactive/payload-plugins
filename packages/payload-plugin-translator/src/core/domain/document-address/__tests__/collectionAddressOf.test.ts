@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorBug } from "../../../errors/index.js";
-import { collectionAddressOf } from "../collectionAddressOf.js";
+import { TranslatorBug } from "../../../errors/index";
+import { collectionAddressOf } from "../collectionAddressOf";
 
 describe("the collection address of a document address", () => {
   it("answers the address of a collection document as it is", () => {

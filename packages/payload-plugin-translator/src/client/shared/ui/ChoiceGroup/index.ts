@@ -1,1 +1,1 @@
-export { ChoiceGroup } from "./ChoiceGroup.js";
+export { ChoiceGroup } from "./ChoiceGroup";

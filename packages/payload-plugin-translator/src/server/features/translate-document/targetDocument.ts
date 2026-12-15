@@ -1,20 +1,20 @@
 import type { Payload } from "payload";
 
-import { slugOf } from "../../../core/domain/document-address/index.js";
-import type { RunTarget } from "../../modules/translation-run/index.js";
-import type { ActingScope } from "../../shared/payload/RequestScope.shapes.js";
-import type { ApprovedWrite } from "../../shared/payload/ApprovedWrite.js";
-import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
-import { sendToPayload } from "../../shared/payload/sendToPayload.js";
-import type { WriteDestination } from "../../shared/payload/WriteDestination.types.js";
-import { SourceUnreadable } from "./SourceUnreadable.js";
-import { TranslationRefused } from "./TranslationRefused.js";
+import { slugOf } from "../../../core/domain/document-address/index";
+import type { RunTarget } from "../../modules/translation-run/index";
+import type { ActingScope } from "../../shared/payload/RequestScope.shapes";
+import type { ApprovedWrite } from "../../shared/payload/ApprovedWrite";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale";
+import { sendToPayload } from "../../shared/payload/sendToPayload";
+import type { WriteDestination } from "../../shared/payload/WriteDestination.types";
+import { SourceUnreadable } from "./SourceUnreadable";
+import { TranslationRefused } from "./TranslationRefused";
 import {
   checkTranslationPermission,
   mayWrite,
   rebuildRequester,
-} from "../../shared/access/permission.js";
-import type { PublishScope, WriteLayer } from "./targetLayer.js";
+} from "../../shared/access/permission";
+import type { PublishScope, WriteLayer } from "./targetLayer";
 
 export type { ApprovedWrite };
 

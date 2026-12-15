@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CollectionDocumentsRepository } from "../model/CollectionDocumentsRepository.interface.js";
+import type { CollectionDocumentsRepository } from "../model/CollectionDocumentsRepository.interface";
 
 export type ContractBinding = { repository: CollectionDocumentsRepository };
 

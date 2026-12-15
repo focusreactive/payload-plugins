@@ -1,4 +1,4 @@
-import { type FieldTranslationConfig, TRANSLATE_KIT_CUSTOM_KEY } from "./types.js";
+import { type FieldTranslationConfig, TRANSLATE_KIT_CUSTOM_KEY } from "./types";
 
 /**
  * Extract translation configuration from a Payload field.

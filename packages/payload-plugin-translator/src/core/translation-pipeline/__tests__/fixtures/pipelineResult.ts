@@ -1,5 +1,5 @@
-import type { IdPath } from "../../../domain/content-projection/idPath.js";
-import type { LeafFailureCode, LeafOutcome, PipelineResult } from "../../types/index.js";
+import type { IdPath } from "../../../domain/content-projection/idPath";
+import type { LeafFailureCode, LeafOutcome, PipelineResult } from "../../types/index";
 
 export const answered = (address: string): LeafOutcome => ({
   idPath: address as IdPath,

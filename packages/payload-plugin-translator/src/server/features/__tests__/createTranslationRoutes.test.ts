@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { resolveSettings } from "../../../settings.js";
-import { createTranslationRoutes, type TranslationRoutesDeps } from "../createTranslationRoutes.js";
-import { checksGranted } from "./served.js";
-import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { resolveSettings } from "../../../settings";
+import { createTranslationRoutes, type TranslationRoutesDeps } from "../createTranslationRoutes";
+import { checksGranted } from "./served";
+import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore";
 
 const deps = (): TranslationRoutesDeps => ({
   taskRunnerFactory: { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() },

@@ -1,7 +1,7 @@
-import type { DocumentAddress } from "../../../entities/translation/index.js";
-import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
-import type { DocumentInfoSlice } from "./DocumentInfo.shapes.js";
-import type { ViewedDocument } from "./ViewedDocument.types.js";
+import type { DocumentAddress } from "../../../entities/translation/index";
+import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig";
+import type { DocumentInfoSlice } from "./DocumentInfo.shapes";
+import type { ViewedDocument } from "./ViewedDocument.types";
 
 const UNSAVED: ViewedDocument = { state: "unsaved" };
 

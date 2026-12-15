@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { DocumentIdSchema } from "../../shared/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import type { LanguageTable } from "../../../traversal/index.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
+import { DocumentIdSchema } from "../../shared/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { TranslationProvider } from "../../../core/domain/translation-providers/index";
+import type { LanguageTable } from "../../../traversal/index";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
 /**
  * The server reads `field_path` from the saved document in the project's default locale;

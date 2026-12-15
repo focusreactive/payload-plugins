@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { KeySetMismatchError, UnparseableReplyError } from "../errors/index.js";
-import { parseAndValidateReply } from "../parseAndValidateReply.js";
-import type { Sections } from "../wire/index.js";
+import { KeySetMismatchError, UnparseableReplyError } from "../errors/index";
+import { parseAndValidateReply } from "../parseAndValidateReply";
+import type { Sections } from "../wire/index";
 
 const plain = (values: Record<string, string>): Sections => ({ marked: {}, plain: values });
 

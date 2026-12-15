@@ -1,1 +1,1 @@
-export { createGetViewDocumentsRoute } from "./route.js";
+export { createGetViewDocumentsRoute } from "./route";

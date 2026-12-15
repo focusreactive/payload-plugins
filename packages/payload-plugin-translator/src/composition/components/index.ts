@@ -1,3 +1,3 @@
-export { bulkTranslationDashboard } from "./bulkTranslationDashboard.js";
-export { translateDocumentControl } from "./translateDocumentControl.js";
-export { translationStatusColumn } from "./translationStatusColumn.js";
+export { bulkTranslationDashboard } from "./bulkTranslationDashboard";
+export { translateDocumentControl } from "./translateDocumentControl";
+export { translationStatusColumn } from "./translationStatusColumn";

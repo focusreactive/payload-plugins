@@ -1,4 +1,4 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
 /**
  * Refuse a slug the consumer's own collections already use — one table written by both would corrupt

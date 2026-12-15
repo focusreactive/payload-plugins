@@ -1,6 +1,6 @@
-import type { PipelineContext, PipelineStage } from "../../types/index.js";
-import { DataReconciler } from "./DataReconciler.js";
-import type { Reconciled } from "./DataReconciler.types.js";
+import type { PipelineContext, PipelineStage } from "../../types/index";
+import { DataReconciler } from "./DataReconciler";
+import type { Reconciled } from "./DataReconciler.types";
 
 /**
  * Builds the document the run writes, and widens the selection to every leaf of a row it inserts,

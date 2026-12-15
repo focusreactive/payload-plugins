@@ -1,4 +1,4 @@
-import { TranslatorError } from "../../../core/errors/index.js";
+import { TranslatorError } from "../../../core/errors/index";
 
 /**
  * The run record has no row for a locale the runner is translating: the row went while the queue

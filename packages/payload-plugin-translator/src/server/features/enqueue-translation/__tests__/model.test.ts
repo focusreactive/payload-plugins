@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { EnqueueDocumentInputSchema, EnqueueListInputSchema } from "../model.js";
+import { EnqueueDocumentInputSchema, EnqueueListInputSchema } from "../model";
 
 const base = {
   collection_slug: "posts",

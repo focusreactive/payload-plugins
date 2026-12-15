@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { TRANSLATE } from "../../../modules/plugin-config/rights.js";
+import { TRANSLATE } from "../../../modules/plugin-config/rights";
 
-import { createGetDocumentStalenessRoute, createDismissStalenessRoute } from "../route.js";
-import type { StalenessConfig } from "../model.js";
+import { createGetDocumentStalenessRoute, createDismissStalenessRoute } from "../route";
+import type { StalenessConfig } from "../model";
 
 const config: StalenessConfig = {
   managed: { collections: new Set(), globals: new Set<string>() },

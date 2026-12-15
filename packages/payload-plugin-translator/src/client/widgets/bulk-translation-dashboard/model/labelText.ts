@@ -1,4 +1,4 @@
-import type { LabelI18n } from "./LabelI18n.shapes.js";
+import type { LabelI18n } from "./LabelI18n.shapes";
 
 function rawText(label: unknown, i18n: LabelI18n): unknown {
   if (typeof label === "string") return label;

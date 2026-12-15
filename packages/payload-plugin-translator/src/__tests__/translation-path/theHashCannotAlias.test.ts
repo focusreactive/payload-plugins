@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
-import { translationLanguages } from "../../server/features/_lib/index.js";
-import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index.js";
-import type { LanguageTable } from "../../traversal/index.js";
+import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter";
+import { translationLanguages } from "../../server/features/_lib/index";
+import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index";
+import type { LanguageTable } from "../../traversal/index";
 import {
   type Node,
   block,
   paragraph,
   text,
   tree,
-} from "../../languages/__tests__/fixtures/lexical.js";
+} from "../../languages/__tests__/fixtures/lexical";
 import recorded from "./fixtures/embedFreeHashes.baseline.json" with { type: "json" };
 
 const COLLECTION = "posts" as CollectionSlug;

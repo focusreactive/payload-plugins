@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import type { FieldContent } from "../../../../core/domain/content-projection/translatableFields.js";
-import { translatableTextLength } from "../translatableTextLength.js";
+import type { FieldContent } from "../../../../core/domain/content-projection/translatableFields";
+import { translatableTextLength } from "../translatableTextLength";
 
 const field = (ownText: string, crossedIn: Array<{ text: string }> = []): FieldContent =>
   ({ address: "a", ownText, crossedIn }) as unknown as FieldContent;

@@ -1,4 +1,4 @@
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
+import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index";
 
 export type SanitizedPayload = {
   config: {

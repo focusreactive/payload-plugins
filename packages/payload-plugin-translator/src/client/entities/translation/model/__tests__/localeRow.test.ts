@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ContentState } from "../../../../../types/wire/DocumentTranslationState.js";
-import type { RunState } from "../../../../../types/wire/RunState.js";
-import { localeRowOf, treeModeOf } from "../localeRow.js";
+import type { ContentState } from "../../../../../types/wire/DocumentTranslationState";
+import type { RunState } from "../../../../../types/wire/RunState";
+import { localeRowOf, treeModeOf } from "../localeRow";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const base = { locales: ["de", "fr"], queuedAt: AT };

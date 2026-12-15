@@ -4,10 +4,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext.js";
-import { useDocumentTranslationState } from "../queries/useDocumentTranslationState.js";
-import { useListTranslationState } from "../queries/useListTranslationState.js";
-import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
+import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext";
+import { useDocumentTranslationState } from "../queries/useDocumentTranslationState";
+import { useListTranslationState } from "../queries/useListTranslationState";
+import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture";
 
 afterEach(() => {
   focusManager.setFocused(undefined);

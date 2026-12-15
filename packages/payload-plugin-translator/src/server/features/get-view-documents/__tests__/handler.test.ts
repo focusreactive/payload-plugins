@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ViewDocuments } from "../../../../types/wire/ViewDocuments.js";
-import { withErrorHandler } from "../../../shared/http/withErrorHandler.js";
-import { GetViewDocumentsHandler } from "../handler.js";
+import type { ViewDocuments } from "../../../../types/wire/ViewDocuments";
+import { withErrorHandler } from "../../../shared/http/withErrorHandler";
+import { GetViewDocumentsHandler } from "../handler";
 
-import { AVAILABLE, requestFor, type CollectionWorld } from "./world.js";
+import { AVAILABLE, requestFor, type CollectionWorld } from "./world";
 
 const POSTS: CollectionWorld = {
   slug: "posts",

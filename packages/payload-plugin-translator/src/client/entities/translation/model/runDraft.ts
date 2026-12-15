@@ -1,10 +1,10 @@
-import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { DocumentRunState } from "../../../../types/wire/DocumentRunState.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import { isLiveRun } from "./documentPanelStatus.js";
-import { allAddresses } from "./fieldTree.js";
-import type { LocaleDraft, RunDraft, RunKey } from "./RunDraft.types.js";
-import type { PlannedLocale } from "./RunPlan.types.js";
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { DocumentRunState } from "../../../../types/wire/DocumentRunState";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import { isLiveRun } from "./documentPanelStatus";
+import { allAddresses } from "./fieldTree";
+import type { LocaleDraft, RunDraft, RunKey } from "./RunDraft.types";
+import type { PlannedLocale } from "./RunPlan.types";
 
 export function emptyDraft(runKey: RunKey): RunDraft {
   return { runKey, locales: {} };

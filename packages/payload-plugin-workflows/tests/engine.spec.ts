@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { defineWorkflow } from "../src/define.js";
-import { WorkflowError } from "../src/engine/errors.js";
-import { TEXT_MAX_LENGTH } from "../src/constants.js";
+import { defineWorkflow } from "../src/define";
+import { WorkflowError } from "../src/engine/errors";
+import { TEXT_MAX_LENGTH } from "../src/constants";
 import {
   CASCADE_LIMIT,
   abort,
@@ -16,9 +16,9 @@ import {
   settle,
   start,
   validateParams,
-} from "../src/engine/engine.js";
-import { createWorkflowSimulator } from "../src/engine/simulator.js";
-import { HISTORY_IN_VIEW, view } from "../src/engine/view.js";
+} from "../src/engine/engine";
+import { createWorkflowSimulator } from "../src/engine/simulator";
+import { HISTORY_IN_VIEW, view } from "../src/engine/view";
 import type {
   ActivityDef,
   Caller,
@@ -27,8 +27,8 @@ import type {
   KnownWorkflowEvent,
   StageDef,
   WorkflowDefinition,
-} from "../src/types.js";
-import { NOW, author, editor, editorialReview } from "./fixtures.js";
+} from "../src/types";
+import { NOW, author, editor, editorialReview } from "./fixtures";
 
 const env = (over: Partial<Env> = {}): Env => ({ doc: null, now: NOW, ...over });
 const caller = (id: string, roles: string[] = []): Caller => ({

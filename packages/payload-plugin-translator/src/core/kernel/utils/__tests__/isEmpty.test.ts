@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isEmpty } from "../isEmpty.js";
+import { isEmpty } from "../isEmpty";
 
 describe("isEmpty", () => {
   describe("null and undefined", () => {

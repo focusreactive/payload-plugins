@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, PayloadRequest } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
-import { createSyncRunner } from "../../task-runner/sync-runner/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import { documentTranslation } from "../../../../composition/modules/index.js";
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { DEFAULT_RUNS_SLUG, isRunRecordCollection } from "../RunRecord.collection.js";
-import { everyone, everyoneInDocuments } from "../../plugin-config/__tests__/bootWith.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin";
+import { createSyncRunner } from "../../task-runner/sync-runner/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import { documentTranslation } from "../../../../composition/modules/index";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { DEFAULT_RUNS_SLUG, isRunRecordCollection } from "../RunRecord.collection";
+import { everyone, everyoneInDocuments } from "../../plugin-config/__tests__/bootWith";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 

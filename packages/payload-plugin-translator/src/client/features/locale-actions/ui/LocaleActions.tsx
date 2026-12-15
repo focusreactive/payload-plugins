@@ -1,12 +1,12 @@
 "use client";
 
-import type { RunState } from "../../../../types/wire/RunState.js";
-import { type LocaleRow, isLiveRun } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
-import { MoreMenu } from "../../../shared/ui/MoreMenu/index.js";
-import type { LocaleCommands } from "./LocaleActions.types.js";
-import { menuItemsOf } from "./menuItems.js";
+import type { RunState } from "../../../../types/wire/RunState";
+import { type LocaleRow, isLiveRun } from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { ErrorLine } from "../../../shared/ui/ErrorLine/index";
+import { MoreMenu } from "../../../shared/ui/MoreMenu/index";
+import type { LocaleCommands } from "./LocaleActions.types";
+import { menuItemsOf } from "./menuItems";
 
 import styles from "./styles.module.scss";
 

@@ -1,17 +1,17 @@
-import { PermissionCheckFailed } from "./PermissionCheckFailed.js";
-import { RequesterMissing } from "./RequesterMissing.js";
+import { PermissionCheckFailed } from "./PermissionCheckFailed";
+import { RequesterMissing } from "./RequesterMissing";
 import { type CollectionSlug, type Payload, createLocalReq, NotFound } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import type { Grant } from "./DocPermissions.types.js";
-import { evaluateAccess } from "./docAccess.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import type { Grant } from "./DocPermissions.types";
+import { evaluateAccess } from "./docAccess";
 
 import {
   type ActingScope,
   type RequestScope,
   type Requester,
   freshReq,
-} from "../payload/RequestScope.shapes.js";
+} from "../payload/RequestScope.shapes";
 
 /**
  * A user read back from storage. `collection` is required because Payload resolves the auth

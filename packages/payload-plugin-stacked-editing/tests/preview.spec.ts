@@ -1,10 +1,10 @@
 import type { ClientField } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { createTranslate } from "../src/lib/labels.js";
-import { fieldAtPath } from "../src/lib/fieldLookup.js";
-import { definePreview, previewConfigOf, resolvePreview } from "../src/lib/preview.js";
-import { mediaOf, richTextToPlain } from "../src/lib/previewValues.js";
+import { createTranslate } from "../src/lib/labels";
+import { fieldAtPath } from "../src/lib/fieldLookup";
+import { definePreview, previewConfigOf, resolvePreview } from "../src/lib/preview";
+import { mediaOf, richTextToPlain } from "../src/lib/previewValues";
 
 const translate = createTranslate({ language: "en" });
 

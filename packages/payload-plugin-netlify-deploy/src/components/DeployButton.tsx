@@ -13,8 +13,8 @@ import {
 } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
-import { DeployPanel, type DeployView, GREEN_BUTTON, GREY_BUTTON, TONES } from "./DeployPanel.js";
-import { useDeploy } from "./useDeploy.js";
+import { DeployPanel, type DeployView, GREEN_BUTTON, GREY_BUTTON, TONES } from "./DeployPanel";
+import { useDeploy } from "./useDeploy";
 
 const LABELS: Record<DeployView, string> = {
   idle: "Deploy",

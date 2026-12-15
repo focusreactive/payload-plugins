@@ -8,14 +8,14 @@ import {
   TransportError,
   UnparseableReplyError,
   type SystemPromptBuilder,
-} from "../../shared/index.js";
-import { readFailureReason } from "../../../core/errors/failureReason.js";
-import { askOpenAI, type OpenAIParams, type OpenAIStructuredOutput } from "../askOpenAI.js";
-import type { OpenAIChatParams, OpenAIClientShape } from "../OpenAI.shapes.js";
+} from "../../shared/index";
+import { readFailureReason } from "../../../core/errors/failureReason";
+import { askOpenAI, type OpenAIParams, type OpenAIStructuredOutput } from "../askOpenAI";
+import type { OpenAIChatParams, OpenAIClientShape } from "../OpenAI.shapes";
 import type {
   TranslationProvider,
   TranslationRequest,
-} from "../../../core/domain/translation-providers/index.js";
+} from "../../../core/domain/translation-providers/index";
 
 const MODEL = "gpt-5.4-mini";
 

@@ -1,9 +1,9 @@
 import type { BeforeDocumentControlsServerProps } from "payload";
 
-import type { DocumentAddress } from "../../../entities/translation/index.js";
-import { localeChoicesOf } from "../../../entities/translation/model/localeChoices.js";
+import type { DocumentAddress } from "../../../entities/translation/index";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices";
 
-import TranslateDocument from "./TranslateDocument.js";
+import TranslateDocument from "./TranslateDocument";
 
 type OnACollectionDocument = { collectionSlug: string; globalSlug?: undefined };
 type OnAGlobal = { globalSlug: string; collectionSlug?: undefined };

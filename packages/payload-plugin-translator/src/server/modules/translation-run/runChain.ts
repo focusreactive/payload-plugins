@@ -1,7 +1,7 @@
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
+import { swallowOrThrow } from "../../shared/payload/swallowOrThrow";
 
-import { payloadForModules } from "./payloadForModules.js";
+import { payloadForModules } from "./payloadForModules";
 
 import type { Payload } from "payload";
 
@@ -12,7 +12,7 @@ import type {
   RunContribution,
   RunLogger,
   RunTarget,
-} from "./TranslationRun.interface.js";
+} from "./TranslationRun.interface";
 
 /**
  * A module is handed `payload` and may query it, so a failure it raises is assumed to have taken

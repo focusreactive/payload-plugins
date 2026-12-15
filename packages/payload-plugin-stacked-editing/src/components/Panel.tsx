@@ -2,13 +2,13 @@
 
 import { Drawer, RenderFields, XIcon } from "@payloadcms/ui";
 
-import { buildBreadcrumbs } from "../lib/breadcrumbs.js";
-import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE, PANEL_BODY_CLASS } from "../lib/constants.js";
-import { blockLabelOf, type Translate } from "../lib/labels.js";
-import type { RowLevel } from "../lib/resolveRowChain.js";
-import { usePanelModal } from "../hooks/usePanelModal.js";
-import { Breadcrumbs } from "./Breadcrumbs.js";
-import { usePanelStackContext } from "./PanelStackContext.js";
+import { buildBreadcrumbs } from "../lib/breadcrumbs";
+import { MODE_ATTRIBUTE, OWNER_ATTRIBUTE, PANEL_BODY_CLASS } from "../lib/constants";
+import { blockLabelOf, type Translate } from "../lib/labels";
+import type { RowLevel } from "../lib/resolveRowChain";
+import { usePanelModal } from "../hooks/usePanelModal";
+import { Breadcrumbs } from "./Breadcrumbs";
+import { usePanelStackContext } from "./PanelStackContext";
 
 const BASE = "stacked-editing";
 

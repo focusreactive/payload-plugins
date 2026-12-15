@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type CollectionSlug, type Field, type GlobalAfterChangeHook, APIError } from "payload";
 
-import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
-import { makeAutoTranslateGlobalHook } from "../AutoTranslateGlobal.hook.js";
-import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
-import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import { saveRuntime, SAVER } from "./fixtures/saveRuntime.js";
+import { TransportError } from "../../../../translation-providers/shared/errors/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { makeCollectionPolicyResolver } from "../AutoTranslate.policy";
+import { makeAutoTranslateGlobalHook } from "../AutoTranslateGlobal.hook";
+import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter";
+import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore";
+import { saveRuntime, SAVER } from "./fixtures/saveRuntime";
 
 const schemaMap: CollectionSchemaMap = new Map([
   [

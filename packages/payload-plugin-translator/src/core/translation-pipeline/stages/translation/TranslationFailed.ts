@@ -1,6 +1,6 @@
-import { TranslatorError } from "../../../errors/index.js";
-import { markFailureReason, type UserFacingFailureReason } from "../../../errors/failureReason.js";
-import type { TranslationFailureCode } from "../../../domain/translation-providers/index.js";
+import { TranslatorError } from "../../../errors/index";
+import { markFailureReason, type UserFacingFailureReason } from "../../../errors/failureReason";
+import type { TranslationFailureCode } from "../../../domain/translation-providers/index";
 
 const REASON_FOR_CODE: Record<TranslationFailureCode, UserFacingFailureReason> = {
   "no-content": "service-no-answer",

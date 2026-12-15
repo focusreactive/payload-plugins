@@ -1,7 +1,7 @@
 import type { Config, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { unknownEmbedWarning } from "../unknownEmbedWarning.js";
+import { unknownEmbedWarning } from "../unknownEmbedWarning";
 
 const booted = async (warning: ReturnType<typeof unknownEmbedWarning>) => {
   const warn = vi.fn();

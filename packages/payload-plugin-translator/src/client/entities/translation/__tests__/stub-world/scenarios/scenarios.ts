@@ -1,9 +1,9 @@
-import type { ContentState } from "../../../../../../types/wire/DocumentTranslationState.js";
-import type { IsoDateTime, LocaleCode } from "../../../../../../types/wire/primitives.js";
-import type { DocumentRef, DocumentSeed, SeededRun, WorldRules } from "../model/index.js";
+import type { ContentState } from "../../../../../../types/wire/DocumentTranslationState";
+import type { IsoDateTime, LocaleCode } from "../../../../../../types/wire/primitives";
+import type { DocumentRef, DocumentSeed, SeededRun, WorldRules } from "../model/index";
 
-import { FIXTURE_DOCUMENT, currentVerdicts, driftedVerdicts } from "./fixtureDocument.js";
-import { stableHash } from "./stableHash.js";
+import { FIXTURE_DOCUMENT, currentVerdicts, driftedVerdicts } from "./fixtureDocument";
+import { stableHash } from "./stableHash";
 
 export type ScenarioName =
   | "mixed"

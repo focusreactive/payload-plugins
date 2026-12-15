@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslatorGate } from "../../../../types/TranslatorAccess.types.js";
-import type { AutoTranslateRuntime } from "../EnqueueAfterSave.types.js";
-import { asAsked } from "../../../features/enqueue-translation/__tests__/asAsked.js";
-import type { AuthorisedWork } from "../../../shared/access/authorised.js";
-import { granting } from "./fixtures/saveRuntime.js";
-import { logger, saveArgs, saveHook } from "./fixtures/saveHook.js";
+import type { TranslatorGate } from "../../../../types/TranslatorAccess.types";
+import type { AutoTranslateRuntime } from "../EnqueueAfterSave.types";
+import { asAsked } from "../../../features/enqueue-translation/__tests__/asAsked";
+import type { AuthorisedWork } from "../../../shared/access/authorised";
+import { granting } from "./fixtures/saveRuntime";
+import { logger, saveArgs, saveHook } from "./fixtures/saveHook";
 
 const refusing: TranslatorGate = () => false;
 const onlyStaff: TranslatorGate = ({ req }) => req.user?.collection === "users";

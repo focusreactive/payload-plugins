@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { APIError, type PayloadRequest } from "payload";
 
-import { withErrorHandler } from "../withErrorHandler.js";
+import { withErrorHandler } from "../withErrorHandler";
 
 const req = { headers: new Headers() } as unknown as PayloadRequest;
 

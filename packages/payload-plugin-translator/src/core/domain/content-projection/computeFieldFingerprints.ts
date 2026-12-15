@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
-import type { CrossedPiece } from "./foldTranslatableContent.js";
-import type { FieldContent } from "./translatableFields.js";
-import type { LeafAddress } from "./idPath.js";
+import type { CrossedPiece } from "./foldTranslatableContent";
+import type { FieldContent } from "./translatableFields";
+import type { LeafAddress } from "./idPath";
 
 /**
  * A leaf's source hash. Branded so a recorded claim cannot be assigned where a hash is required

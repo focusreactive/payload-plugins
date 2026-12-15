@@ -1,8 +1,8 @@
 import type { Payload } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import type { LeafOutcome } from "../../../core/translation-pipeline/types/index.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import type { LeafOutcome } from "../../../core/translation-pipeline/types/index";
+import type { RequestScope } from "../../shared/payload/RequestScope.shapes";
 
 /**
  * A module's working value for one run, keyed by module name. Per-run state lives here, never on the

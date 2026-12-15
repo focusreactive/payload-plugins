@@ -1,5 +1,5 @@
-import type { RegisteredLanguage } from "./contract.js";
-import { DuplicateLanguageError, UnknownLanguageError } from "./errors/index.js";
+import type { RegisteredLanguage } from "./contract";
+import { DuplicateLanguageError, UnknownLanguageError } from "./errors/index";
 
 export type Registry = {
   get(languageId: string): RegisteredLanguage;

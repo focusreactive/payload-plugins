@@ -2,8 +2,8 @@
 
 import { CheckIcon } from "@payloadcms/ui";
 
-import type { InstanceView } from "../../types.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+import type { InstanceView } from "../../types";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 type Step = InstanceView["stages"][number];
 

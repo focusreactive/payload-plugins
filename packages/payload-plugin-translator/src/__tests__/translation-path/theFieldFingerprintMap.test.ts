@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldLike } from "../../core/kernel/field-traversal/types.js";
-import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
+import type { FieldLike } from "../../core/kernel/field-traversal/types";
+import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter";
 
 const COLLECTION = "posts";
 

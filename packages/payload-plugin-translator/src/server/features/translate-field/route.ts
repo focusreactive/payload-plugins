@@ -1,12 +1,12 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withJsonBody } from "../../shared/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import { withJsonBody } from "../../shared/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { routesFor } from "../_lib/routesFor.js";
-import type { FieldTranslationConfig } from "./model.js";
-import { TranslateFieldHandler } from "./handler.js";
+import { routesFor } from "../_lib/routesFor";
+import type { FieldTranslationConfig } from "./model";
+import { TranslateFieldHandler } from "./handler";
 
 export function createFieldRoute(config: FieldTranslationConfig): ModuleRoute[] {
   const handler = new TranslateFieldHandler(config);

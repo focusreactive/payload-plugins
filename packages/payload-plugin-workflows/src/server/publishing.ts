@@ -6,12 +6,12 @@
 
 import { APIError, type PayloadRequest } from "payload";
 
-import { approvingStages } from "../define.js";
-import { findStage, recordBypass, recordPublish } from "../engine/engine.js";
-import { isWorkflowError } from "../engine/errors.js";
-import type { WorkflowDefinition } from "../types.js";
-import { RUNS, settingsOf, systemOf } from "./guarded.js";
-import { titleIn, userRefOf, writerOf } from "./operations.js";
+import { approvingStages } from "../define";
+import { findStage, recordBypass, recordPublish } from "../engine/engine";
+import { isWorkflowError } from "../engine/errors";
+import type { WorkflowDefinition } from "../types";
+import { RUNS, settingsOf, systemOf } from "./guarded";
+import { titleIn, userRefOf, writerOf } from "./operations";
 import {
   latestVersionOf,
   mutateRun,
@@ -19,7 +19,7 @@ import {
   type ApprovedVersion,
   type InstanceDoc,
   type Subject,
-} from "./store.js";
+} from "./store";
 
 /** The workflows required before publishing a document of `collection`. */
 export const requiredWorkflows = (req: PayloadRequest, collection: string): WorkflowDefinition[] =>

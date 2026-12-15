@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DismissGlobalStalenessInputSchema } from "../../staleness/model.js";
-import { EnqueueGlobalInputSchema } from "../model.js";
+import { DismissGlobalStalenessInputSchema } from "../../staleness/model";
+import { EnqueueGlobalInputSchema } from "../model";
 
 describe("the body of an enqueue on a global", () => {
   it("takes what a collection takes, without the collection's address", () => {

@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect, useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MoreMenu } from "../MoreMenu.js";
-import type { MenuItem } from "../MoreMenu.types.js";
+import { MoreMenu } from "../MoreMenu";
+import type { MenuItem } from "../MoreMenu.types";
 
 const TRIGGER = "More actions for Deutsch";
 

@@ -3,19 +3,19 @@
 import { useMutation, useMutationState } from "@tanstack/react-query";
 import { useRef } from "react";
 
-import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments.js";
+import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments";
 import {
   useBulkSelectionContext,
   useBulkSelectionWrites,
-} from "../../../entities/bulk-selection/index.js";
-import { useCollectionDocumentsRepository } from "../../../entities/collection-documents/index.js";
-import { useIsQueueingList } from "../../../entities/translation/index.js";
-import { REQUEST_TIMEOUT_MS } from "../../../shared/api/createRequest.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import type { FreezeOutcome, FreezeRun } from "../model/FreezeRun.types.js";
-import { freezeLine } from "../model/freezeLine.js";
-import { isFreezeOutcome } from "../model/isFreezeOutcome.js";
-import type { ListQueryIdentity } from "../model/tickChanges.types.js";
+} from "../../../entities/bulk-selection/index";
+import { useCollectionDocumentsRepository } from "../../../entities/collection-documents/index";
+import { useIsQueueingList } from "../../../entities/translation/index";
+import { REQUEST_TIMEOUT_MS } from "../../../shared/api/createRequest";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import type { FreezeOutcome, FreezeRun } from "../model/FreezeRun.types";
+import { freezeLine } from "../model/freezeLine";
+import { isFreezeOutcome } from "../model/isFreezeOutcome";
+import type { ListQueryIdentity } from "../model/tickChanges.types";
 
 type FreezeStart = {
   view: ViewDocumentsQuery;

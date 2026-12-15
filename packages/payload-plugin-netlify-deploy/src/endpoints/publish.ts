@@ -1,7 +1,7 @@
 import { GuardError } from "@focus-reactive/payload-plugin-guard";
 
-import type { NetlifyDeployOptions } from "../types.js";
-import { deployOf, type DeployInput, notify, openSite, type ToolArgs } from "./target.js";
+import type { NetlifyDeployOptions } from "../types";
+import { deployOf, type DeployInput, notify, openSite, type ToolArgs } from "./target";
 
 export const publish = (options: NetlifyDeployOptions) => async (args: ToolArgs<DeployInput>) => {
   const context = await openSite(options, args);

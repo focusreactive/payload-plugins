@@ -1,5 +1,5 @@
-import { WorkflowInputSchema } from "./jobInput.schema.js";
-import type { PayloadJob, StoredWorkflowInput } from "./types.js";
+import { WorkflowInputSchema } from "./jobInput.schema";
+import type { PayloadJob, StoredWorkflowInput } from "./types";
 
 /**
  * The pointer a job row carries, or null for a row queued before 1.0 or a damaged one.

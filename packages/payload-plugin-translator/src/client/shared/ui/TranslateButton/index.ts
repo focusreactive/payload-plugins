@@ -1,1 +1,1 @@
-export { TranslateButton } from "./TranslateButton.js";
+export { TranslateButton } from "./TranslateButton";

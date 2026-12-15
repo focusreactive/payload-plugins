@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ListTranslationState } from "../../../../../types/wire/ListTranslationState.js";
-import { batchOf, collectionEnqueue, liveDocumentsOf, liveKindsOf } from "../collectionBatch.js";
+import type { ListTranslationState } from "../../../../../types/wire/ListTranslationState";
+import { batchOf, collectionEnqueue, liveDocumentsOf, liveKindsOf } from "../collectionBatch";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const run = { locales: ["de"], queuedAt: AT };

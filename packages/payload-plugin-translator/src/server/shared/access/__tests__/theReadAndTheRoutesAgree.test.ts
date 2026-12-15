@@ -1,25 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, Endpoint, Field } from "payload";
 
-import { resolveSettings } from "../../../../settings.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import { createTranslationRoutes } from "../../../features/createTranslationRoutes.js";
+import { resolveSettings } from "../../../../settings";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import { createTranslationRoutes } from "../../../features/createTranslationRoutes";
 import {
   QUEUED_RUN_BY,
   cancelRequestFor,
   readRequestFor,
   runsStoreOf,
-} from "../../../features/get-document-state/__tests__/documentReadDoubles.js";
-import { checksGranted, served } from "../../../features/__tests__/served.js";
+} from "../../../features/get-document-state/__tests__/documentReadDoubles";
+import { checksGranted, served } from "../../../features/__tests__/served";
 
-import { RUN_CASES, SIGNED_IN } from "./runCases.js";
+import { RUN_CASES, SIGNED_IN } from "./runCases";
 
-vi.mock("../refusedTargets.js", () => ({
+vi.mock("../refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { refusedTargets } = await import("../refusedTargets.js");
+const { refusedTargets } = await import("../refusedTargets");
 
 const posts = "posts" as CollectionSlug;
 const schemaMap = new Map([

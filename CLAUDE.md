@@ -40,14 +40,11 @@ Before you finish a code change, run the `work-right-fast` skill on it.
 
 ## Build
 
-Packages use one of two builders, and relative imports follow the builder:
+Every package builds with `tsup` (`tsup.config.ts`), and relative imports omit the extension (`import { x } from './foo'`).
 
-- `swc` packages (`.swcrc`, `build:swc` script): swc does not rewrite specifiers and the output is native ESM, so every relative import must end in `.js` (`import { x } from './foo.js'`).
-  Types come from a separate `tsc --emitDeclarationOnly` step.
-- `tsup` packages (`tsup.config.ts`): most omit the extension.
-  `payload-plugin-visual-editing` builds file to file (`bundle: false`) and omits the extension in source; `tsc-alias --resolve-full-paths` writes `.js` back into the specifiers of `dist`, both `.js` and `.d.ts`, so the package still loads in plain Node and types resolve under `nodenext`.
-
-Follow the existing style of the package you are editing.
+- `payload-plugin-html-preview`, `payload-plugin-json-form-builder`, `payload-plugin-netlify-deploy`, `payload-plugin-presets`, `payload-plugin-stacked-editing`, `payload-plugin-translator`, `payload-plugin-visual-editing` and `payload-plugin-workflows` build file to file (`bundle: false`).
+  Types come from a separate `tsc --emitDeclarationOnly` step, and `tsc-alias --resolve-full-paths` writes `.js` back into the specifiers of `dist`, both `.js` and `.d.ts`, so the package still loads in plain Node and types resolve under `nodenext`.
+- The other packages bundle their entries.
 
 React Compiler runs at build time in `payload-plugin-visual-editing` and `payload-plugin-audit-log`, through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`. Visual-editing also runs it in its tests (`vitest.config.ts`), because its compiled components no longer memoize by hand. The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.
 

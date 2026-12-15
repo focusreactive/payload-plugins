@@ -14,7 +14,7 @@ import type {
   GroupFieldLike,
   LeafFieldLike,
   TabsFieldLike,
-} from "../types.js";
+} from "../types";
 
 // --- (1) Payload concrete types are assignable to the structural family ---
 const payloadField = {} as Field;

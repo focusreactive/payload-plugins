@@ -1,10 +1,10 @@
 import { Pill } from "@payloadcms/ui";
 import type { DefaultServerCellComponentProps } from "payload";
 
-import { settingsOf } from "../../server/guarded.js";
-import { NAMESPACE } from "../../translations.js";
-import { labelText } from "../../vocabulary.js";
-import { PILL_STYLE, type RunTone } from "../shared/indicator.js";
+import { settingsOf } from "../../server/guarded";
+import { NAMESPACE } from "../../translations";
+import { labelText } from "../../vocabulary";
+import { PILL_STYLE, type RunTone } from "../shared/indicator";
 
 const TONE: Record<string, RunTone> = { active: "neutral", completed: "success", aborted: "muted" };
 const STATUS_KEY: Record<string, string> = {

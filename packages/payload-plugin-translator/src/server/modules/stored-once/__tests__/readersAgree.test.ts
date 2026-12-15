@@ -8,19 +8,19 @@ import {
   sanitizeConfig,
 } from "payload";
 
-import { configureStoredOnce } from "../StoredOnce.wiring.js";
+import { configureStoredOnce } from "../StoredOnce.wiring";
 import {
   type FieldLike,
   projectFieldsToFieldLike,
-} from "../../../../core/kernel/field-traversal/index.js";
-import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter.js";
-import { translatableFields } from "../../../../core/domain/content-projection/translatableFields.js";
-import { DataReconciler } from "../../../../core/translation-pipeline/stages/data-reconciler/DataReconciler.js";
-import { translationLanguages } from "../../../features/_lib/index.js";
-import { collectionPresentation } from "../../../features/get-document-state/collectionPresentation.js";
-import { documentTree } from "../../../features/get-document-state/documentTree.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { titleSharedByBlockAndLocalizedGroup } from "./fixtures/titleSharedByBlockAndLocalizedGroup.js";
+} from "../../../../core/kernel/field-traversal/index";
+import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter";
+import { translatableFields } from "../../../../core/domain/content-projection/translatableFields";
+import { DataReconciler } from "../../../../core/translation-pipeline/stages/data-reconciler/DataReconciler";
+import { translationLanguages } from "../../../features/_lib/index";
+import { collectionPresentation } from "../../../features/get-document-state/collectionPresentation";
+import { documentTree } from "../../../features/get-document-state/documentTree";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { titleSharedByBlockAndLocalizedGroup } from "./fixtures/titleSharedByBlockAndLocalizedGroup";
 
 const quote: Block = {
   slug: "quote",

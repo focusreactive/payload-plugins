@@ -1,14 +1,14 @@
 import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter.js";
-import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { translationLanguages } from "../../_lib/index.js";
-import { GetDocumentStateHandler } from "../handler.js";
+import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { translationLanguages } from "../../_lib/index";
+import { GetDocumentStateHandler } from "../handler";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 

@@ -1,4 +1,4 @@
-import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments.js";
+import type { ViewDocumentsQuery } from "../../../../types/wire/ViewDocuments";
 
 export function narrowedTo(
   query: ViewDocumentsQuery,

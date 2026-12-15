@@ -6,24 +6,24 @@ import type { CollectionSlug, PayloadRequest, TypedUser, WidgetServerProps } fro
 import { formatAdminURL } from "payload/shared";
 import type { ReactNode } from "react";
 
-import { RUNS_SLUG } from "../../constants.js";
-import { isWorkflowError } from "../../engine/errors.js";
-import { settingsOf } from "../../server/guarded.js";
+import { RUNS_SLUG } from "../../constants";
+import { isWorkflowError } from "../../engine/errors";
+import { settingsOf } from "../../server/guarded";
 import {
   listWorkflowInstances,
   workflowBoards,
   type Board as BoardData,
   type InstanceSummary,
-} from "../../server/queries.js";
-import { NAMESPACE } from "../../translations.js";
+} from "../../server/queries";
+import { NAMESPACE } from "../../translations";
 import {
   formatDateTime,
   formatRelative,
   waitingOnText,
   type People,
   type T,
-} from "../shared/format.js";
-import { PILL_STYLE, summaryToneOf } from "../shared/indicator.js";
+} from "../shared/format";
+import { PILL_STYLE, summaryToneOf } from "../shared/indicator";
 
 /** Rows under "Waiting on you". */
 const WAITING_ROWS = 5;

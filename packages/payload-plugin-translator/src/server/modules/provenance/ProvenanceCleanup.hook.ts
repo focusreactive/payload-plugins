@@ -1,9 +1,9 @@
 import type { CollectionAfterDeleteHook } from "payload";
 
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
 
-import type { ManagedCollectionsConfig } from "./Provenance.shapes.js";
-import type { ProvenanceStoreFactory } from "./Provenance.store.js";
+import type { ManagedCollectionsConfig } from "./Provenance.shapes";
+import type { ProvenanceStoreFactory } from "./Provenance.store";
 
 /**
  * Marks the plugin's own provenance cleanup hook so a repeated `init()` can recognise an

@@ -2,19 +2,19 @@ import { headers as getHeaders } from "next/headers";
 import type { Payload, PayloadRequest } from "payload";
 import type { PropsWithChildren } from "react";
 
-import { holdsGateInPanel } from "../../../server/shared/access/panelGate.js";
-import type { PanelCollaborators } from "../../../server/shared/access/PanelCollaborators.types.js";
-import { isNavigationSignal } from "../../../server/shared/access/askGate.js";
-import { panelPrincipal } from "../../../server/shared/access/panelPrincipal.js";
-import { livePanel } from "../../../server/shared/access/livePanel.js";
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig.js";
-import type { UserRights } from "../../../types/wire/UserRights.types.js";
-import { deriveAbilities, routeKey } from "../../../types/wire/deriveAbilities.js";
-import type { RouteRef } from "../../../types/wire/RouteRef.types.js";
-import { userKey } from "../../../types/wire/userKey.js";
+import { holdsGateInPanel } from "../../../server/shared/access/panelGate";
+import type { PanelCollaborators } from "../../../server/shared/access/PanelCollaborators.types";
+import { isNavigationSignal } from "../../../server/shared/access/askGate";
+import { panelPrincipal } from "../../../server/shared/access/panelPrincipal";
+import { livePanel } from "../../../server/shared/access/livePanel";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import type { CollectionFacts, GlobalFacts } from "../../../types/wire/TranslateKitConfig";
+import type { UserRights } from "../../../types/wire/UserRights.types";
+import { deriveAbilities, routeKey } from "../../../types/wire/deriveAbilities";
+import type { RouteRef } from "../../../types/wire/RouteRef.types";
+import { userKey } from "../../../types/wire/userKey";
 
-import CacheProvider from "./CacheProvider.js";
+import { CacheProvider } from "./CacheProvider";
 
 export type CacheProviderSource = {
   basePath: string;

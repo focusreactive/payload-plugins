@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import { documentTranslation } from "../../../../composition/modules/index.js";
-import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
+import { documentTranslation } from "../../../../composition/modules/index";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types";
+import { TranslatorConfigError } from "../../../../core/errors/index";
 
-import { boot, everyone, find, requestBy } from "./bootWith.js";
-import { RIGHT, bootComponents, component, listSlot } from "./componentFixtures.js";
+import { boot, everyone, find, requestBy } from "./bootWith";
+import { RIGHT, bootComponents, component, listSlot } from "./componentFixtures";
 
 type Checks = Record<
   "mayPublish" | "mayTranslateInBulk" | "mayManageJobs",
@@ -15,9 +15,8 @@ type Checks = Record<
 
 const given = vi.hoisted(() => ({ checks: undefined as unknown }));
 
-vi.mock("../../../features/createTranslationRoutes.js", async (importOriginal) => {
-  const real =
-    await importOriginal<typeof import("../../../features/createTranslationRoutes.js")>();
+vi.mock("../../../features/createTranslationRoutes", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../../features/createTranslationRoutes")>();
   return {
     ...real,
     createTranslationRoutes: (args: Parameters<typeof real.createTranslationRoutes>[0]) => {

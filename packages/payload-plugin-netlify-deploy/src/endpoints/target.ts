@@ -1,9 +1,9 @@
 import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { DEPLOY_ID } from "../lib/constants.js";
-import { type NetlifyClient, netlifyClient, type NetlifySite } from "../lib/netlify.js";
-import type { NetlifyDeployOptions, SiteArgs, SiteTarget } from "../types.js";
+import { DEPLOY_ID } from "../lib/constants";
+import { type NetlifyClient, netlifyClient, type NetlifySite } from "../lib/netlify";
+import type { NetlifyDeployOptions, SiteArgs, SiteTarget } from "../types";
 
 export type TargetInput = { collection: CollectionSlug | null; id: string | null };
 export type DeployInput = TargetInput & { deployId: string };

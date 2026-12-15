@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  ContentState,
-  LocaleState,
-} from "../../../../../types/wire/DocumentTranslationState.js";
-import { RUN_CASES, SIGNED_IN } from "../../../../../server/shared/access/__tests__/runCases.js";
-import { StubWorld, type Actor, type DocumentSeed, type WorldRules } from "./model/StubWorld.js";
-import { FIXTURE_DOCUMENT } from "./scenarios/fixtureDocument.js";
+import type { ContentState, LocaleState } from "../../../../../types/wire/DocumentTranslationState";
+import { RUN_CASES, SIGNED_IN } from "../../../../../server/shared/access/__tests__/runCases";
+import { StubWorld, type Actor, type DocumentSeed, type WorldRules } from "./model/StubWorld";
+import { FIXTURE_DOCUMENT } from "./scenarios/fixtureDocument";
 
 const NOW = "2026-11-13T12:00:00.000Z";
 const LOCALES = { source: "en", targets: ["de", "fr"] };

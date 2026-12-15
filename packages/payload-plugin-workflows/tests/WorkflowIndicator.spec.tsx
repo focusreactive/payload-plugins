@@ -3,8 +3,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WorkflowIndicator } from "../src/components/document/WorkflowIndicator.js";
-import type { WorkflowState } from "../src/server/queries.js";
+import { WorkflowIndicator } from "../src/components/document/WorkflowIndicator";
+import type { WorkflowState } from "../src/server/queries";
 
 vi.mock("@payloadcms/ui", () => ({
   Button: ({ children, "aria-label": label }: { children: ReactNode; "aria-label"?: string }) => (

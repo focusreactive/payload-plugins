@@ -9,11 +9,11 @@ import {
   PanelStatusMarker,
   useDocumentTranslationState,
   type LocaleChoice,
-} from "../../../entities/translation/index.js";
-import SideDrawer from "../../../shared/ui/SideDrawer/index.js";
-import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
-import { TranslationsPanel } from "./TranslationsPanel.js";
-import { useRefetchOnSave } from "./useRefetchOnSave.js";
+} from "../../../entities/translation/index";
+import SideDrawer from "../../../shared/ui/SideDrawer/index";
+import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
+import { TranslationsPanel } from "./TranslationsPanel";
+import { useRefetchOnSave } from "./useRefetchOnSave";
 
 type TranslateDocumentProps = {
   document: DocumentAddress;

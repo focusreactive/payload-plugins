@@ -1,14 +1,14 @@
 import { fenceUntrusted, type Guard } from "@focus-reactive/payload-plugin-guard";
 import { z } from "zod";
 
-import { fetchSitePage } from "../endpoints/renderPage.js";
-import { readableTarget, readTarget } from "../endpoints/target.js";
-import { MAX_ID_LENGTH } from "../lib/constants.js";
-import { pagePreviewUrl } from "../lib/pagePreviewUrl.js";
-import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types.js";
-import { readable } from "./readable.js";
-import { HTML_PREVIEW_SKILL } from "./skill.js";
-import { UNTRUSTED_NOTICE } from "./untrusted.js";
+import { fetchSitePage } from "../endpoints/renderPage";
+import { readableTarget, readTarget } from "../endpoints/target";
+import { MAX_ID_LENGTH } from "../lib/constants";
+import { pagePreviewUrl } from "../lib/pagePreviewUrl";
+import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types";
+import { readable } from "./readable";
+import { HTML_PREVIEW_SKILL } from "./skill";
+import { UNTRUSTED_NOTICE } from "./untrusted";
 
 const MAX_HTML_CHARS = 50_000;
 

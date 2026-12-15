@@ -1,7 +1,7 @@
 "use client";
 
-import { unmatchedMeaning, unmatchedTag } from "../../model/unmatchedBlockWords.js";
-import { Tag } from "../Tag/index.js";
+import { unmatchedMeaning, unmatchedTag } from "../../model/unmatchedBlockWords";
+import { Tag } from "../Tag/index";
 
 export function UnmatchedTag({ blocks }: { blocks: number }) {
   const { count, word } = unmatchedTag(blocks);

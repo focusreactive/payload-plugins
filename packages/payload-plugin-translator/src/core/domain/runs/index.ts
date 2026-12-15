@@ -1,1 +1,1 @@
-export { admitWork } from "./admitWork.js";
+export { admitWork } from "./admitWork";

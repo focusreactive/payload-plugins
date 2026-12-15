@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Block, Config } from "payload";
 
-import { documentTranslation } from "../composition/modules/index.js";
-import { translateDocumentControl } from "../composition/components/index.js";
-import type { BlockLike } from "../core/kernel/field-traversal/index.js";
-import { type TranslatorPluginConfig, translatorPlugin } from "../plugin.js";
-import { everyoneInDocuments } from "../server/modules/plugin-config/__tests__/bootWith.js";
+import { documentTranslation } from "../composition/modules/index";
+import { translateDocumentControl } from "../composition/components/index";
+import type { BlockLike } from "../core/kernel/field-traversal/index";
+import { type TranslatorPluginConfig, translatorPlugin } from "../plugin";
+import { everyoneInDocuments } from "../server/modules/plugin-config/__tests__/bootWith";
 
-vi.mock("../core/translation-pipeline/index.js", async () => {
+vi.mock("../core/translation-pipeline/index", async () => {
   const { nothingSent } =
-    await import("../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(nothingSent) };
 });
 
 const wired = vi.fn();
-vi.mock("../server/features/_lib/index.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../server/features/_lib/index.js")>();
+vi.mock("../server/features/_lib/index", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../server/features/_lib/index")>();
   return {
     ...original,
     translationLanguages: (...args: Parameters<typeof original.translationLanguages>) => {

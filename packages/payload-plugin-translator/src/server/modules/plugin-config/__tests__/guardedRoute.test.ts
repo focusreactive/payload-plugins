@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { type Endpoint, APIError } from "payload";
 
-import type { TranslationModule } from "../TranslationModule.interface.js";
-import type { ModuleRoute } from "../ModuleRoute.types.js";
+import type { TranslationModule } from "../TranslationModule.interface";
+import type { ModuleRoute } from "../ModuleRoute.types";
 
-import { boot, find, requestBy } from "./bootWith.js";
+import { boot, find, requestBy } from "./bootWith";
 
 const ana = requestBy({ id: "ana", collection: "users", role: "admin" });
 const ed = requestBy({ id: "ed", collection: "users", role: "staff" });

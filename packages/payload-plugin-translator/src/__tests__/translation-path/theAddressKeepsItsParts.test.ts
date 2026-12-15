@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { CannotEnterLanguageError, collectTranslationTargets } from "../../traversal/index.js";
-import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index.js";
-import { TranslatorBug } from "../../core/errors/index.js";
-import { isObject } from "../../core/kernel/utils/isObject.js";
-import { isPathSegment } from "../../core/domain/content-projection/idPath.js";
-import { walkAddress } from "../../core/domain/content-projection/walkAddress.js";
-import type { ContentCrossing } from "../../languages/contentCrossing.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../languages/payload-fields/index.js";
-import { PAYLOAD_LEXICAL_ID } from "../../languages/payload-lexical/index.js";
-import { addressOf, addressesOf } from "../../languages/__tests__/addresses.js";
-import { translationLanguages } from "../../server/features/_lib/index.js";
+import { CannotEnterLanguageError, collectTranslationTargets } from "../../traversal/index";
+import type { BlockLike, FieldLike } from "../../core/kernel/field-traversal/index";
+import { TranslatorBug } from "../../core/errors/index";
+import { isObject } from "../../core/kernel/utils/isObject";
+import { isPathSegment } from "../../core/domain/content-projection/idPath";
+import { walkAddress } from "../../core/domain/content-projection/walkAddress";
+import type { ContentCrossing } from "../../languages/contentCrossing";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../languages/payload-fields/index";
+import { PAYLOAD_LEXICAL_ID } from "../../languages/payload-lexical/index";
+import { addressOf, addressesOf } from "../../languages/__tests__/addresses";
+import { translationLanguages } from "../../server/features/_lib/index";
 
 const quoted: BlockLike = {
   slug: "c.d",

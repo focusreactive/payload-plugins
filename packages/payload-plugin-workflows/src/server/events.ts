@@ -5,13 +5,13 @@
 import { caller } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, CollectionSlug, PayloadRequest, Where } from "payload";
 
-import type { TKey } from "../components/shared/format.js";
-import { EVENTS_SLUG, RUNS_SLUG } from "../constants.js";
-import { NAMESPACE } from "../translations.js";
-import type { Actor, Cause, KnownWorkflowEvent, UserActor, WorkflowEvent } from "../types.js";
-import { readWorkflowEvents } from "./access.js";
-import { EVENTS, RUNS, isStoredID, systemOf } from "./guarded.js";
-import { writing } from "./transaction.js";
+import type { TKey } from "../components/shared/format";
+import { EVENTS_SLUG, RUNS_SLUG } from "../constants";
+import { NAMESPACE } from "../translations";
+import type { Actor, Cause, KnownWorkflowEvent, UserActor, WorkflowEvent } from "../types";
+import { readWorkflowEvents } from "./access";
+import { EVENTS, RUNS, isStoredID, systemOf } from "./guarded";
+import { writing } from "./transaction";
 
 const label =
   (key: TKey) =>

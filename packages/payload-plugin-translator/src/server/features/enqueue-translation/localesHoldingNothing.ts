@@ -1,15 +1,15 @@
 import type { Payload } from "payload";
 
-import type { LocaleCode } from "../../../types/wire/primitives.js";
+import type { LocaleCode } from "../../../types/wire/primitives";
 import {
   localesHoldingContent,
   storedAs,
   type DocumentsAsked,
-} from "../../shared/payload/localesHoldingContent.js";
-import { worldOfRegistered } from "../../shared/payload/worldOfCollection.js";
+} from "../../shared/payload/localesHoldingContent";
+import { worldOfRegistered } from "../../shared/payload/worldOfCollection";
 
-import type { EnqueueConfig } from "./model.js";
-import type { LocaleScope } from "./ScopesByLocale.types.js";
+import type { EnqueueConfig } from "./model";
+import type { LocaleScope } from "./ScopesByLocale.types";
 
 type Asking = {
   payload: Payload;

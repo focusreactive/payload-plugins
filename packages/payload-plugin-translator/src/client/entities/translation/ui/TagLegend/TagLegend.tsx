@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 
-import { DRIFT_MEANING, DRIFT_ORDER, DriftTag } from "../DriftTag/index.js";
-import { UNMATCHED_LEGEND } from "../../model/unmatchedBlockWords.js";
-import { UnmatchedTag } from "../UnmatchedTag/index.js";
+import { DRIFT_MEANING, DRIFT_ORDER, DriftTag } from "../DriftTag/index";
+import { UNMATCHED_LEGEND } from "../../model/unmatchedBlockWords";
+import { UnmatchedTag } from "../UnmatchedTag/index";
 
 import styles from "./styles.module.scss";
 

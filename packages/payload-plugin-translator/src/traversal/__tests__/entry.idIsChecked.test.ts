@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { collectTranslationTargets } from "../collect.js";
-import type { Language } from "../contract.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { collectTranslationTargets } from "../collect";
+import type { Language } from "../contract";
+import { sentTextsOf } from "./fixtures/sentText";
 
 const named = <Id extends string>(id: Id): Language<string, null> & { id: Id } => ({
   id,

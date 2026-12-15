@@ -1,6 +1,6 @@
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { DataReconciler } from "../../../core/translation-pipeline/stages/data-reconciler/index.js";
-import type { LocaleRows } from "../../../types/wire/DocumentTranslationState.js";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import { DataReconciler } from "../../../core/translation-pipeline/stages/data-reconciler/index";
+import type { LocaleRows } from "../../../types/wire/DocumentTranslationState";
 
 export function localeRowsOf(question: {
   schema: FieldLike[];

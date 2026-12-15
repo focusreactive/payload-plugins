@@ -1,14 +1,14 @@
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
 
 import {
   DEFAULT_RUNS_SLUG,
   ensureRunRecordCollectionRegistered,
   isRunRecordCollection,
-} from "./RunRecord.collection.js";
-import { injectRunRecordCleanup } from "./RunRecordCleanup.hook.js";
-import { PayloadRunRecordStore } from "./RunRecord.store.js";
-import type { RunRecordStoreFactory } from "./RunRecordStore.interface.js";
-import { assertRunRecordSlugFree } from "./slugGuard.js";
+} from "./RunRecord.collection";
+import { injectRunRecordCleanup } from "./RunRecordCleanup.hook";
+import { PayloadRunRecordStore } from "./RunRecord.store";
+import type { RunRecordStoreFactory } from "./RunRecordStore.interface";
+import { assertRunRecordSlugFree } from "./slugGuard";
 
 type RunsOption = { slug?: string } | undefined;
 

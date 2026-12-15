@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyTranslations } from "../collect.js";
-import { bodySchema } from "./fixtures/documents.js";
-import { collect, paragraph } from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import { applyTranslations } from "../collect";
+import { bodySchema } from "./fixtures/documents";
+import { collect, paragraph } from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 describe("how a leaf is cut is the language's own choice", () => {
   it("gives one unit per text node when built that way", () => {

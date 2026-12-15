@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentAddress } from "../../document-address/index.js";
-import { admitWork } from "../admitWork.js";
+import type { DocumentAddress } from "../../document-address/index";
+import { admitWork } from "../admitWork";
 
 const document = (id: string, collection = "posts"): DocumentAddress => ({
   kind: "collection",

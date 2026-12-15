@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { AuthorisedWork } from "../../../shared/access/authorised.js";
-import { asAsked } from "./asAsked.js";
+import type { AuthorisedWork } from "../../../shared/access/authorised";
+import { asAsked } from "./asAsked";
 import type { CollectionSlug, PayloadRequest } from "payload";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { EnqueueTranslationHandler } = await import("../handler.js");
+const { EnqueueTranslationHandler } = await import("../handler");
 
 const LOCALIZATION = { defaultLocale: "en", locales: ["en", "de"] };
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Field } from "payload";
-import { isTranslatableField } from "../field-guards.js";
+import { isTranslatableField } from "../field-guards";
 
 describe("field-guards", () => {
   describe("isTranslatableField", () => {

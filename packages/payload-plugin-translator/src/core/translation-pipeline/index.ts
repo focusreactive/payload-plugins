@@ -1,1 +1,1 @@
-export { translateContent } from "./translateContent.js";
+export { translateContent } from "./translateContent";

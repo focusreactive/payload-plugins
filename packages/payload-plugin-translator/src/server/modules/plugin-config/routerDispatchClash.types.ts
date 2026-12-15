@@ -1,4 +1,4 @@
-import type { Route } from "./Route.types.js";
+import type { Route } from "./Route.types";
 
 export type OwnedRoute = Route & {
   readonly owner: { readonly module: string; readonly builtIn: boolean };

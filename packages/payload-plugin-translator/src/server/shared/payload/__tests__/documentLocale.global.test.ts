@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { fetchDocumentLocale } from "../documentLocale.js";
-import { payloadWithBoth } from "./fixtures/payloadWithBoth.js";
+import { fetchDocumentLocale } from "../documentLocale";
+import { payloadWithBoth } from "./fixtures/payloadWithBoth";
 
 describe("fetchDocumentLocale — one locale of a document, by kind", () => {
   it("reads a collection document with findByID and never touches the global calls", async () => {

@@ -1,11 +1,7 @@
-import type {
-  HostCoverageFinding,
-  HostCoverageKind,
-  MakePathMatcher,
-} from "./hostCoverage.types.js";
-import { loadPathMatcher } from "./loadPathMatcher.js";
-import { hasOnlyOpenSegments } from "./openSegments.js";
-import type { Route } from "./Route.types.js";
+import type { HostCoverageFinding, HostCoverageKind, MakePathMatcher } from "./hostCoverage.types";
+import { loadPathMatcher } from "./loadPathMatcher";
+import { hasOnlyOpenSegments } from "./openSegments";
+import type { Route } from "./Route.types";
 
 const PROBE_SEGMENT = "probe-segment";
 const PARAMETER = /:\w+(?:\([^)]*\))?[*+?]?|\([^)]*\)[*+?]?/gu;

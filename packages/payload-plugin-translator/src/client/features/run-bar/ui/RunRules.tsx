@@ -1,6 +1,6 @@
 "use client";
 
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
+import InfoPopover from "../../../shared/ui/InfoPopover/index";
 
 const RULES =
   "A run translates only what changed since the last translation. Fields you leave unticked keep their translation.";

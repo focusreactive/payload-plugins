@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { TranslationModule } from "../TranslationModule.interface";
 
-import type { ModuleContext } from "../types.js";
-import { boot, endpointsOf, find, requestBy } from "./bootWith.js";
-import { component } from "./componentFixtures.js";
+import type { ModuleContext } from "../types";
+import { boot, endpointsOf, find, requestBy } from "./bootWith";
+import { component } from "./componentFixtures";
 
 const named = (name: string): TranslationModule => ({ name, setup: () => undefined });
 

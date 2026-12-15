@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ReasonedButton } from "../ReasonedButton.js";
+import { ReasonedButton } from "../ReasonedButton";
 
 const NOTE = "Starting a new run replaces the failed one — Français stays untranslated.";
 

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   canEncodeSegments,
   decodeSegments,
-} from "../../translation-providers/shared/wire/inlineMarks.js";
-import { CORPUS, PARAGRAPH_FIELDS, PLAIN_FIELD } from "./corpus.js";
-import { echoingModel } from "./echoingModel.js";
-import { judgeDocument } from "./judgeDocument.js";
-import { PLAIN_VALUES, SENTENCES } from "./sentences.js";
+} from "../../translation-providers/shared/wire/inlineMarks";
+import { CORPUS, PARAGRAPH_FIELDS, PLAIN_FIELD } from "./corpus";
+import { echoingModel } from "./echoingModel";
+import { judgeDocument } from "./judgeDocument";
+import { PLAIN_VALUES, SENTENCES } from "./sentences";
 
 const sentSections = async (): Promise<string[]> => {
   const sent: string[] = [];

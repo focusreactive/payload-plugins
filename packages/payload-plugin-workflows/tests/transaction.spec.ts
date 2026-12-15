@@ -6,7 +6,7 @@ import {
   transactionLost,
   transactionOf,
   writing,
-} from "../src/server/transaction.js";
+} from "../src/server/transaction";
 
 const facts = {
   began: "tx-1",

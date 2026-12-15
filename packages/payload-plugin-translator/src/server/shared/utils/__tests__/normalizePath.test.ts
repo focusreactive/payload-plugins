@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizePath } from "../normalizePath.js";
+import { normalizePath } from "../normalizePath";
 
 describe("normalizePath", () => {
   it("adds leading slash to path without one", () => {

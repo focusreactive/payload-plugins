@@ -1,8 +1,8 @@
 "use client";
 
-import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LocalePick, TreeMode } from "../../../entities/translation/index.js";
-import { TranslateFields } from "../../../features/translate-fields/index.js";
+import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState";
+import type { LocalePick, TreeMode } from "../../../entities/translation/index";
+import { TranslateFields } from "../../../features/translate-fields/index";
 
 type LocaleFieldsProps = {
   mode: TreeMode;

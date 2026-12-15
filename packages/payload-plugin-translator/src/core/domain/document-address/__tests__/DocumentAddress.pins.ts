@@ -1,10 +1,6 @@
-import type {
-  CollectionAddress,
-  DocumentAddress,
-  GlobalAddress,
-} from "../DocumentAddress.types.js";
-import type { StoredDocumentKey } from "../StoredDocumentKey.types.js";
-import { storedKeyOf } from "../documentKey.js";
+import type { CollectionAddress, DocumentAddress, GlobalAddress } from "../DocumentAddress.types";
+import type { StoredDocumentKey } from "../StoredDocumentKey.types";
+import { storedKeyOf } from "../documentKey";
 
 export const aCollectionDocument: CollectionAddress = {
   kind: "collection",

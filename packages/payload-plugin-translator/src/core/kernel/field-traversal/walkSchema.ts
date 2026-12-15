@@ -1,6 +1,6 @@
-import { TranslatorBug } from "../../errors/index.js";
-import { classifyField, tabScopes } from "./kernel.js";
-import type { BlockLike, FieldLike, LeafFieldLike, TabLike } from "./types.js";
+import { TranslatorBug } from "../../errors/index";
+import { classifyField, tabScopes } from "./kernel";
+import type { BlockLike, FieldLike, LeafFieldLike, TabLike } from "./types";
 
 export const ARRAY_ELEMENT = "#item";
 

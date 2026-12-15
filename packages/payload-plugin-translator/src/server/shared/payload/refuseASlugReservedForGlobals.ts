@@ -1,5 +1,5 @@
-import { isReservedForGlobals } from "../../../core/domain/document-address/index.js";
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { isReservedForGlobals } from "../../../core/domain/document-address/index";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
 export function refuseASlugReservedForGlobals(collections: readonly { slug: string }[]): void {
   for (const { slug } of collections) {

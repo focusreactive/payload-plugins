@@ -1,5 +1,5 @@
-import { newestSubmitted } from "../../../shared/utils/newestSubmitted.js";
-import type { FreezeOutcome, FreezeRun } from "./FreezeRun.types.js";
+import { newestSubmitted } from "../../../shared/utils/newestSubmitted";
+import type { FreezeOutcome, FreezeRun } from "./FreezeRun.types";
 
 export function tooManyLine(total: number, limit: number): string {
   return `${total} documents match; a translation takes at most ${limit} at a time — narrow the filter`;

@@ -2,7 +2,7 @@
 
 import { forwardRef } from "react";
 
-import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
+import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
 
 type PanelToggleProps = {
   count: number;

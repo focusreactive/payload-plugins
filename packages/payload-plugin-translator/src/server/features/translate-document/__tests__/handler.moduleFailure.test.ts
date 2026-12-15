@@ -1,16 +1,16 @@
 import { type CollectionSlug, type Payload, APIError } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { ChainMember } from "../../../modules/translation-run/index.js";
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
-import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { ChainMember } from "../../../modules/translation-run/index";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const { pipelineResult } =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(pipelineResult({ title: "Titel" })) };
 });
 

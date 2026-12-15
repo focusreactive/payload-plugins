@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { unmatchedListsOf } from "../unmatchedListsOf.js";
+import { unmatchedListsOf } from "../unmatchedListsOf";
 
 const FILLED = { kind: "filled", translatedAt: null } as const;
 const EMPTY = { kind: "empty" } as const;

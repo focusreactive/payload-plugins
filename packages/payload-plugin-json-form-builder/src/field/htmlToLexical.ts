@@ -1,4 +1,4 @@
-import { attribute, parseHtml, safeUrl, type HtmlNode as Node } from "./richHtml.js";
+import { attribute, parseHtml, safeUrl, type HtmlNode as Node } from "./richHtml";
 
 export const textNode = (text: string, format: number) => ({
   type: "text",

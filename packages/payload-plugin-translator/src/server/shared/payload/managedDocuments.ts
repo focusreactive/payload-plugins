@@ -1,5 +1,5 @@
-import type { ManagedSlice } from "./ManagedDocument.shapes.js";
-import type { ManagedDocument, ManagedDocuments, ManagedSource } from "./ManagedDocuments.types.js";
+import type { ManagedSlice } from "./ManagedDocument.shapes";
+import type { ManagedDocument, ManagedDocuments, ManagedSource } from "./ManagedDocuments.types";
 
 const slugsOf = (named: readonly { readonly slug: string }[] | undefined): Set<string> => {
   return new Set((named ?? []).map(({ slug }) => slug));

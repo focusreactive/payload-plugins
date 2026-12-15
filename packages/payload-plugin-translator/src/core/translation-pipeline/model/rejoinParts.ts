@@ -1,9 +1,6 @@
-import { restoreEdgeWhitespace } from "../../kernel/lexical/checkSegments.js";
-import type {
-  TranslatableValue,
-  TranslatedValue,
-} from "../../domain/translation-providers/index.js";
-import type { AnsweredPart } from "./CallPlan.types.js";
+import { restoreEdgeWhitespace } from "../../kernel/lexical/checkSegments";
+import type { TranslatableValue, TranslatedValue } from "../../domain/translation-providers/index";
+import type { AnsweredPart } from "./CallPlan.types";
 const sourceTextOf = (value: TranslatableValue): string => {
   return value.kind === "text" ? value.text : (value.segments[0]?.text ?? "");
 };

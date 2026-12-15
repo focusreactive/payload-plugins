@@ -1,4 +1,4 @@
-import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
+import { askOf, type AuthorisedWork } from "../../../shared/access/authorised";
 
 /**
  * The work a runner was handed, read back together with what the request asked of it.

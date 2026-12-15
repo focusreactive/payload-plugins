@@ -1,31 +1,28 @@
 import type { PayloadRequest } from "payload";
 
-import { getByPath, ServerResponse } from "../../shared/index.js";
-import { GlobalAddressSchema } from "../../shared/validation/index.js";
-import { translateContent } from "../../../core/translation-pipeline/index.js";
-import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
-import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import {
-  documentWords,
-  type DocumentAddress,
-} from "../../../core/domain/document-address/index.js";
+import { getByPath, ServerResponse } from "../../shared/index";
+import { GlobalAddressSchema } from "../../shared/validation/index";
+import { translateContent } from "../../../core/translation-pipeline/index";
+import { translatableFields } from "../../../core/domain/content-projection/translatableFields";
+import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import { documentWords, type DocumentAddress } from "../../../core/domain/document-address/index";
 
-import type { FieldTranslationResult } from "../../../types/wire/field-translation.js";
+import type { FieldTranslationResult } from "../../../types/wire/field-translation";
 import {
   FieldTranslationGlobalInputSchema,
   FieldTranslationInputSchema,
   type FieldTranslationConfig,
   type FieldRequest,
-} from "./model.js";
-import { resolveFieldSubtree, segmentsOf } from "./resolveFieldSubtree.js";
-import { pairedSourcePath } from "./pairedSourcePath.js";
-import { translatableTextLength } from "./translatableTextLength.js";
-import { refusalOfUnavailable, reportRunOutcome, routeAddress } from "../_lib/index.js";
-import { noop, refusalOfLength, UNPAIRED, UNRESOLVED } from "./fieldNotices.js";
-import { settingFor } from "./fieldSetting.js";
-import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
-import { mayInitiate } from "../../shared/access/permission.js";
+} from "./model";
+import { resolveFieldSubtree, segmentsOf } from "./resolveFieldSubtree";
+import { pairedSourcePath } from "./pairedSourcePath";
+import { translatableTextLength } from "./translatableTextLength";
+import { refusalOfUnavailable, reportRunOutcome, routeAddress } from "../_lib/index";
+import { noop, refusalOfLength, UNPAIRED, UNRESOLVED } from "./fieldNotices";
+import { settingFor } from "./fieldSetting";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale";
+import { mayInitiate } from "../../shared/access/permission";
 
 async function sourcePathOf(
   req: PayloadRequest,

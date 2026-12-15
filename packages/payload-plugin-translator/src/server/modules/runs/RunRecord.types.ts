@@ -1,7 +1,7 @@
 import type { CollectionSlug } from "payload";
 
-import type { StoredDocumentKey } from "../../../core/domain/document-address/index.js";
-import type { ID, RunHandle, TaskEvent } from "../task-runner/types.js";
+import type { StoredDocumentKey } from "../../../core/domain/document-address/index";
+import type { ID, RunHandle, TaskEvent } from "../task-runner/types";
 
 export type RunOutcome = Exclude<TaskEvent["state"], "queued">;
 

@@ -1,3 +1,3 @@
-export { ServerResponse } from "./ServerResponse.js";
-export { withJsonBody } from "./withJsonBody.js";
-export { toClientErrorMessage, GENERIC_TRANSLATION_ERROR } from "./toClientErrorMessage.js";
+export { ServerResponse } from "./ServerResponse";
+export { withJsonBody } from "./withJsonBody";
+export { toClientErrorMessage, GENERIC_TRANSLATION_ERROR } from "./toClientErrorMessage";

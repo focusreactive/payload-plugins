@@ -1,5 +1,5 @@
-import { referencedBlocks } from "./referencedBlocks.js";
-import type { BlockLike, FieldLike, TabLike } from "./types.js";
+import { referencedBlocks } from "./referencedBlocks";
+import type { BlockLike, FieldLike, TabLike } from "./types";
 
 class FieldProjection {
   private readonly blocksOf: (field: FieldLike) => readonly BlockLike[];

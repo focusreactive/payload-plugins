@@ -4,17 +4,17 @@ import { useListDrawerContext } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
 import { useMemo } from "react";
 
-import { useSelectedIds } from "../../../entities/bulk-selection/index.js";
+import { useSelectedIds } from "../../../entities/bulk-selection/index";
 import {
   type ListChip,
   listChipOf,
   useListTranslationState,
-} from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import { timeAgo } from "../../../shared/lib/time/timeAgo.js";
+} from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useListView } from "../../../shared/lib/payload/hooks/useListView";
+import { timeAgo } from "../../../shared/lib/time/timeAgo";
 
-import { SelectedMark } from "./SelectedMark.js";
+import { SelectedMark } from "./SelectedMark";
 import styles from "./styles.module.scss";
 
 type ChipLook = { className: string; mark: string; says: string };

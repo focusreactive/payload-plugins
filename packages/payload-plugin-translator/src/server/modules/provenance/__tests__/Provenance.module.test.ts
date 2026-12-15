@@ -1,20 +1,20 @@
 import type { Field, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { ConfigModifier } from "../../../../types/ConfigModifier.js";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import type { ConfigModifier } from "../../../../types/ConfigModifier";
 import type {
   ProvenanceReceipt,
   RecordedFingerprints,
-} from "../../../../core/domain/provenance/index.js";
-import type { BeforeTranslation, RunContribution } from "../../translation-run/index.js";
-import type { FieldFingerprints } from "../../../../core/domain/content-projection/computeFieldFingerprints.js";
-import { builtInOf } from "../../plugin-config/builtInRegistry.js";
-import { PROVENANCE_MODULE, provenanceModule } from "../Provenance.module.js";
-import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
-import { NO_PANEL_IN_THESE_CHECKS } from "./fixtures/inAChain.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "./fixtures/fingerprinter.js";
+} from "../../../../core/domain/provenance/index";
+import type { BeforeTranslation, RunContribution } from "../../translation-run/index";
+import type { FieldFingerprints } from "../../../../core/domain/content-projection/computeFieldFingerprints";
+import { builtInOf } from "../../plugin-config/builtInRegistry";
+import { PROVENANCE_MODULE, provenanceModule } from "../Provenance.module";
+import { ProvenanceRecorder } from "../ProvenanceRecorder.service";
+import { NO_PANEL_IN_THESE_CHECKS } from "./fixtures/inAChain";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "./fixtures/fingerprinter";
 
 const COLLECTION = "posts";
 const NOT_IN_A_TRANSACTION = {};

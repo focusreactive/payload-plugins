@@ -1,5 +1,5 @@
-import { isObject } from "../utils/isObject.js";
-import type { FieldLike, TabsFieldLike } from "./types.js";
+import { isObject } from "../utils/isObject";
+import type { FieldLike, TabsFieldLike } from "./types";
 
 /**
  * Type guard: Checks if a field is a tabs field.

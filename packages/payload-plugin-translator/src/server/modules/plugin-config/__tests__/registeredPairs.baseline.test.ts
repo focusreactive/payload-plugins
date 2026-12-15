@@ -1,8 +1,8 @@
 import type { GlobalConfig } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { endpointsOf, boot } from "./bootWith.js";
-import { routesOverlap } from "../routeOverlap.js";
+import { endpointsOf, boot } from "./bootWith";
+import { routesOverlap } from "../routeOverlap";
 
 const BASELINE = [
   "delete /translator/cancel",

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // Conformance (compile-time, enforced by tsgo). The locally-owned Serialized* types must stay a
 // structural SUPERTYPE of Payload's real serialized nodes, so the adapter keeps handing real
 // richText data to this layer unchanged even though the layer no longer imports the framework.
-import type { SerializedLexicalNode, SerializedTextNode } from "../types.js";
+import type { SerializedLexicalNode, SerializedTextNode } from "../types";
 
 const _node: SerializedLexicalNode = {} as PayloadLexicalNode;
 const _text: SerializedTextNode = {} as PayloadTextNode;

@@ -1,5 +1,5 @@
-import type { DocumentRunState } from "../../../../types/wire/DocumentRunState.js";
-import type { BarInput, BarState, IdleBarState } from "./BarState.types.js";
+import type { DocumentRunState } from "../../../../types/wire/DocumentRunState";
+import type { BarInput, BarState, IdleBarState } from "./BarState.types";
 
 function idleStateOf({ abilities, plan }: Pick<BarInput, "abilities" | "plan">): IdleBarState {
   if (!abilities.translate) return { kind: "no-right" };

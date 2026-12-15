@@ -7,10 +7,10 @@ import {
   UnmatchedTag,
   type UnlinkedListsAnswer,
   batchConsequenceOf,
-} from "../../../entities/translation/index.js";
-import { ChoiceGroup } from "../../../shared/ui/ChoiceGroup/index.js";
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import type { UnmatchedRead } from "../model/UnmatchedSummary.types.js";
+} from "../../../entities/translation/index";
+import { ChoiceGroup } from "../../../shared/ui/ChoiceGroup/index";
+import InfoPopover from "../../../shared/ui/InfoPopover/index";
+import type { UnmatchedRead } from "../model/UnmatchedSummary.types";
 
 import styles from "./styles.module.scss";
 

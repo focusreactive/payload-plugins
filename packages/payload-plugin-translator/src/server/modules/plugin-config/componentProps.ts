@@ -1,5 +1,5 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
 
 type Where = { readonly target: string; readonly slot: string };
 

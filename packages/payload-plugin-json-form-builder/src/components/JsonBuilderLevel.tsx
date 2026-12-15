@@ -11,10 +11,10 @@ import {
   Pill,
   XIcon,
 } from "@payloadcms/ui";
-import { IconButton } from "./IconButton.js";
-import { labelOf } from "./JsonNode.js";
-import { KINDS } from "../field/kinds.js";
-import { holdsFields, type NodeType, type TypedNode } from "../field/typedJson.js";
+import { IconButton } from "./IconButton";
+import { labelOf } from "./JsonNode";
+import { KINDS } from "../field/kinds";
+import { holdsFields, type NodeType, type TypedNode } from "../field/typedJson";
 
 const marks = (node: TypedNode) =>
   [

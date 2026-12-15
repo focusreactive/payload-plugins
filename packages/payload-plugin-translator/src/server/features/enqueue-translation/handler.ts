@@ -1,18 +1,15 @@
 import type { PayloadRequest } from "payload";
 
-import { ServerResponse } from "../../shared/index.js";
-import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf.js";
-import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { addressOfRun, type RunRecordStoreFactory } from "../../modules/runs/index.js";
-import type {
-  DocumentAddress,
-  GlobalAddress,
-} from "../../../core/domain/document-address/index.js";
-import { admitWork } from "../../../core/domain/runs/index.js";
-import type { ListAnswers } from "../../../core/domain/row-pairing/index.js";
-import { routeAddress, tooManyDocuments } from "../_lib/index.js";
-import { GlobalAddressSchema } from "../../shared/validation/index.js";
-import { authorisedByTheReadFilter, authorisedWork } from "../../shared/access/authorised.js";
+import { ServerResponse } from "../../shared/index";
+import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf";
+import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index";
+import { addressOfRun, type RunRecordStoreFactory } from "../../modules/runs/index";
+import type { DocumentAddress, GlobalAddress } from "../../../core/domain/document-address/index";
+import { admitWork } from "../../../core/domain/runs/index";
+import type { ListAnswers } from "../../../core/domain/row-pairing/index";
+import { routeAddress, tooManyDocuments } from "../_lib/index";
+import { GlobalAddressSchema } from "../../shared/validation/index";
+import { authorisedByTheReadFilter, authorisedWork } from "../../shared/access/authorised";
 
 import {
   EnqueueDocumentInputSchema,
@@ -21,15 +18,15 @@ import {
   wholeDocumentOnly,
   type EnqueueAsk,
   type EnqueueConfig,
-} from "./model.js";
-import { runLocales } from "./runLocales.js";
-import { scopesByLocale } from "./scopesByLocale.js";
-import { localesHoldingNothing } from "./localesHoldingNothing.js";
-import type { ScopesAsked } from "./ScopesByLocale.types.js";
-import { answerOf } from "./answerOf.js";
-import { leaveUpToDate } from "./leaveUpToDate.js";
-import { documentsAsked, documentsNamedBy, liveRunsOf, logSlugOf, refusalOf } from "./subject.js";
-import type { Subject, WhichDocuments } from "./Subject.types.js";
+} from "./model";
+import { runLocales } from "./runLocales";
+import { scopesByLocale } from "./scopesByLocale";
+import { localesHoldingNothing } from "./localesHoldingNothing";
+import type { ScopesAsked } from "./ScopesByLocale.types";
+import { answerOf } from "./answerOf";
+import { leaveUpToDate } from "./leaveUpToDate";
+import { documentsAsked, documentsNamedBy, liveRunsOf, logSlugOf, refusalOf } from "./subject";
+import type { Subject, WhichDocuments } from "./Subject.types";
 
 type AskedOfOneDocument = { answers: ListAnswers; perLocale: ScopesAsked["perLocale"] };
 

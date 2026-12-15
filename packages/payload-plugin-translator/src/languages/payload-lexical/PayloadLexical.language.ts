@@ -1,10 +1,10 @@
-import { elementSegment } from "../../core/domain/content-projection/idPath.js";
-import { carriesOwnText, checkSegments } from "../../core/kernel/lexical/checkSegments.js";
+import { elementSegment } from "../../core/domain/content-projection/idPath";
+import { carriesOwnText, checkSegments } from "../../core/kernel/lexical/checkSegments";
 import {
   type InlineFragment,
   collectInlineFragments,
-} from "../../core/kernel/lexical/collectInlineFragments.js";
-import { foldAnswerIntoContainer } from "../../core/kernel/lexical/foldAnswerIntoContainer.js";
+} from "../../core/kernel/lexical/collectInlineFragments";
+import { foldAnswerIntoContainer } from "../../core/kernel/lexical/foldAnswerIntoContainer";
 import {
   type SerializedLexicalNode,
   type SerializedTextNode,
@@ -12,11 +12,11 @@ import {
   hasChildren,
   isSerializedLexicalRoot,
   isSerializedLexicalTextNode,
-} from "../../core/kernel/lexical/index.js";
-import { isObject } from "../../core/kernel/utils/isObject.js";
-import type { Crossing, Language, Step, TextLeaf, TextUnit } from "../../traversal/index.js";
-import type { ContentCrossing } from "../contentCrossing.js";
-import type { EmbedFlow, EmbedIdentity, EmbedResolver } from "../embedCrossing.js";
+} from "../../core/kernel/lexical/index";
+import { isObject } from "../../core/kernel/utils/isObject";
+import type { Crossing, Language, Step, TextLeaf, TextUnit } from "../../traversal/index";
+import type { ContentCrossing } from "../contentCrossing";
+import type { EmbedFlow, EmbedIdentity, EmbedResolver } from "../embedCrossing";
 
 /**
  * A serialized Lexical node, widened with the two members this language reads.

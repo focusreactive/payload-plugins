@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { clientComponentPath } from "../../shared/utils/componentPath.js";
+import { clientComponentPath } from "../../shared/utils/componentPath";
 
 /**
  * Hosts reach these components through Payload's import map, which only fails when the admin

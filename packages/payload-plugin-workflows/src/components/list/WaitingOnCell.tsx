@@ -4,9 +4,9 @@ import { useAuth, useConfig, useListRelationships } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
 import { useEffect } from "react";
 
-import { decodeAssignees } from "../../assignees.js";
-import { waitingOnText } from "../shared/format.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+import { decodeAssignees } from "../../assignees";
+import { waitingOnText } from "../shared/format";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 /**
  * The workflows list's "Waiting on" cell: the users by name ("You" for the viewer) and the roles;

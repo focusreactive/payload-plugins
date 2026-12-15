@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { retryLimitOf } from "../model/retryLimitOf.js";
+import { retryLimitOf } from "../model/retryLimitOf";
 
 describe("retryLimitOf", () => {
   it.each([

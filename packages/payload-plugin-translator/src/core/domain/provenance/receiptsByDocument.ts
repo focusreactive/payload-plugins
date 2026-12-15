@@ -1,5 +1,5 @@
-import { storedKeyOf } from "../document-address/index.js";
-import type { ProvenanceReceipt, ProvenanceStore } from "./ProvenanceStore.interface.js";
+import { storedKeyOf } from "../document-address/index";
+import type { ProvenanceReceipt, ProvenanceStore } from "./ProvenanceStore.interface";
 
 export type ReceiptsByDocument = ReadonlyMap<string, ProvenanceReceipt[]>;
 

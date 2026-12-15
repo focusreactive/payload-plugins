@@ -1,15 +1,12 @@
 import type { Endpoint, Payload, PayloadRequest } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resolveSettings } from "../../../settings.js";
-import { evaluatorsDouble } from "../../shared/access/__tests__/fixtures/evaluatorsDouble.js";
-import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { createTranslationRoutes } from "../createTranslationRoutes.js";
-import {
-  createDismissStalenessRoute,
-  createGetDocumentStalenessRoute,
-} from "../staleness/route.js";
-import { checksGranted, served } from "./served.js";
+import { resolveSettings } from "../../../settings";
+import { evaluatorsDouble } from "../../shared/access/__tests__/fixtures/evaluatorsDouble";
+import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore";
+import { createTranslationRoutes } from "../createTranslationRoutes";
+import { createDismissStalenessRoute, createGetDocumentStalenessRoute } from "../staleness/route";
+import { checksGranted, served } from "./served";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),

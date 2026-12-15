@@ -3,13 +3,13 @@
 import { toast } from "@payloadcms/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ENDPOINTS } from "../../constants.js";
-import type { WorkflowState } from "../../server/queries.js";
-import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
-import { actionToast } from "../shared/format.js";
-import { stateAfter } from "../shared/indicator.js";
-import { useWorkflowsApi } from "../shared/useWorkflowsApi.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+import { ENDPOINTS } from "../../constants";
+import type { WorkflowState } from "../../server/queries";
+import type { InstanceView, ViewAction, ViewActivity } from "../../types";
+import { actionToast } from "../shared/format";
+import { stateAfter } from "../shared/indicator";
+import { useWorkflowsApi } from "../shared/useWorkflowsApi";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 /** The same workflow in a refetched state. */
 const find = (next: WorkflowState | null, view: InstanceView) =>

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
-import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
-import { useBulkSelection } from "./useBulkSelection.js";
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives";
+import { useBulkSelection } from "./useBulkSelection";
 
 export function useSelectedIds(collection: CollectionSlug): ReadonlySet<DocumentId> | undefined {
   const { data } = useBulkSelection(collection);

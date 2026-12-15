@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { newestSubmitted } from "../newestSubmitted.js";
+import { newestSubmitted } from "../newestSubmitted";
 
 describe("newestSubmitted", () => {
   it("answers the item with the greatest submittedAt", () => {

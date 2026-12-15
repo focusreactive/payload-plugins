@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BATCH_REBUILD_ITEM, batchRebuildWords, rebuildWords } from "../rebuildConsequences.js";
+import { BATCH_REBUILD_ITEM, batchRebuildWords, rebuildWords } from "../rebuildConsequences";
 
 const ANEW =
   "The whole document is translated anew, even where only some fields are ticked, and its blocks are replaced by the English blocks.";

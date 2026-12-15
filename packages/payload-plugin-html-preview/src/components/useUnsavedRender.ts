@@ -4,8 +4,8 @@ import { useAllFormFields, useConfig, useDocumentInfo, useFormModified } from "@
 import { reduceFieldsToValues } from "payload/shared";
 import { type RefObject, useEffect } from "react";
 
-import { PLUGIN_NAME, RENDER_PATH } from "../lib/constants.js";
-import { previewFrame, showRender, showSaved } from "../lib/previewFrame.js";
+import { PLUGIN_NAME, RENDER_PATH } from "../lib/constants";
+import { previewFrame, showRender, showSaved } from "../lib/previewFrame";
 
 const DEBOUNCE_MS = 400;
 

@@ -1,6 +1,6 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
-import type { UserId } from "../model/SelectionEntry.types.js";
-import type { KeyValueStore } from "./KeyValueStore.types.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
+import type { UserId } from "../model/SelectionEntry.types";
+import type { KeyValueStore } from "./KeyValueStore.types";
 
 const PREFIX = "translator.bulk-selection.v1:";
 

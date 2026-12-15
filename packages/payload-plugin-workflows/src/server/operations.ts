@@ -11,7 +11,7 @@ import {
   type Where,
 } from "payload";
 
-import { JOBS_QUEUE, QUEUED_JOBS } from "../constants.js";
+import { JOBS_QUEUE, QUEUED_JOBS } from "../constants";
 import {
   SYSTEM,
   abort,
@@ -25,15 +25,15 @@ import {
   recordBypass,
   settle,
   start,
-} from "../engine/engine.js";
-import { WorkflowError, isWorkflowError } from "../engine/errors.js";
-import { HISTORY_IN_VIEW, view } from "../engine/view.js";
+} from "../engine/engine";
+import { WorkflowError, isWorkflowError } from "../engine/errors";
+import { HISTORY_IN_VIEW, view } from "../engine/view";
 import type {
   WorkflowAccess,
   WorkflowAccessArgs,
   WorkflowOperation,
   WorkflowsCapability,
-} from "../plugin.js";
+} from "../plugin";
 import type {
   Actor,
   Caller,
@@ -47,11 +47,11 @@ import type {
   UserActor,
   UserRef,
   WorkflowDefinition,
-} from "../types.js";
-import { labelText } from "../vocabulary.js";
-import { readWorkflows } from "./access.js";
-import { readEvents } from "./events.js";
-import { isStoredID, RUNS, settingsOf, systemOf } from "./guarded.js";
+} from "../types";
+import { labelText } from "../vocabulary";
+import { readWorkflows } from "./access";
+import { readEvents } from "./events";
+import { isStoredID, RUNS, settingsOf, systemOf } from "./guarded";
 import {
   createRun,
   isRunning,
@@ -65,9 +65,9 @@ import {
   type JobId,
   type Subject,
   versionToken,
-} from "./store.js";
-import { transactionOf } from "./transaction.js";
-import { sameValues, valuesOfRun, visibilityOf } from "./visibility.js";
+} from "./store";
+import { transactionOf } from "./transaction";
+import { sameValues, valuesOfRun, visibilityOf } from "./visibility";
 
 type Via = UserActor["via"];
 

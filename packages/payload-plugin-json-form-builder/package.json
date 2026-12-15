@@ -57,13 +57,10 @@
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
   "scripts": {
-    "build": "bun run build:swc && bun run build:types && bun run copyfiles",
-    "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
-    "build:types": "tsc --emitDeclarationOnly --outDir dist",
+    "build": "tsup && tsc --emitDeclarationOnly --outDir dist && tsc-alias --resolve-full-paths && bun run copyfiles",
     "copyfiles": "copyfiles -u 1 \"src/**/*.scss\" dist",
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json",
-    "clean": "rm -rf dist",
-    "dev": "bun run build:swc -- --watch",
+    "dev": "tsup --watch",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
@@ -94,8 +91,6 @@
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.8.2",
-    "@swc/core": "1.16.30",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
@@ -103,6 +98,8 @@
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1",
+    "tsc-alias": "1.9.12",
+    "tsup": "8.0.0",
     "typescript": "5.9.2",
     "vitest": "^5.1.2"
   }

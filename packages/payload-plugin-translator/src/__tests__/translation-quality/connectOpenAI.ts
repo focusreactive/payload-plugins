@@ -1,5 +1,5 @@
-import { askOpenAI } from "../../translation-providers/openai/askOpenAI.js";
-import type { Connect } from "./Measurement.types.js";
+import { askOpenAI } from "../../translation-providers/openai/askOpenAI";
+import type { Connect } from "./Measurement.types";
 
 const OPENAI_TIMEOUT_MS = 60_000;
 

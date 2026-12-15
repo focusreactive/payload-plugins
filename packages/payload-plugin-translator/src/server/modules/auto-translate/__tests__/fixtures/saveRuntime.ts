@@ -1,9 +1,9 @@
 import { vi } from "vitest";
 import type { createLocalReq } from "payload";
 
-import type { TranslatorGate } from "../../../../../types/TranslatorAccess.types.js";
-import type { AutoTranslateRuntime } from "../../EnqueueAfterSave.types.js";
-import { storeDouble } from "../../../runs/__tests__/fixtures/runRecordStore.js";
+import type { TranslatorGate } from "../../../../../types/TranslatorAccess.types";
+import type { AutoTranslateRuntime } from "../../EnqueueAfterSave.types";
+import { storeDouble } from "../../../runs/__tests__/fixtures/runRecordStore";
 
 export const SAVER = { id: "anna", collection: "users", _strategy: "local-jwt" } as const;
 

@@ -1,5 +1,5 @@
-export type { OpenAIClientShape } from "./OpenAI.shapes.js";
+export type { OpenAIClientShape } from "./OpenAI.shapes";
 
-export { askOpenAI } from "./askOpenAI.js";
-export type { OpenAIParams, OpenAIStructuredOutput } from "./askOpenAI.js";
-export { OPENAI_CALL_BUDGET } from "./OpenAICallBudget.js";
+export { askOpenAI } from "./askOpenAI";
+export type { OpenAIParams, OpenAIStructuredOutput } from "./askOpenAI";
+export { OPENAI_CALL_BUDGET } from "./OpenAICallBudget";

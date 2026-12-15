@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { newestRun } from "../newestRun.js";
+import { newestRun } from "../newestRun";
 
-import { runRow } from "./fixtures/runRecordStore.js";
+import { runRow } from "./fixtures/runRecordStore";
 
 const EARLIER = "2026-10-27T10:00:00.000Z";
 const LATER = "2026-10-27T11:00:00.000Z";

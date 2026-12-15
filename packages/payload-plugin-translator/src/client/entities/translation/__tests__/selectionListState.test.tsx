@@ -4,9 +4,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext.js";
-import { useSelectionListState } from "../queries/useSelectionListState.js";
-import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
+import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext";
+import { useSelectionListState } from "../queries/useSelectionListState";
+import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture";
 
 const LOCALES = { source: "en", targets: ["de"] };
 const idsOf = (count: number) => Array.from({ length: count }, (_, index) => String(index + 1));

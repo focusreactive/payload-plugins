@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { panelPrincipal } from "../panelPrincipal.js";
-import { USER, collaboratorsWith, newRequestScope, payloadWith } from "./panelDoubles.js";
+import { panelPrincipal } from "../panelPrincipal";
+import { USER, collaboratorsWith, newRequestScope, payloadWith } from "./panelDoubles";
 
 const panel = () => ({ headers: new Headers({ cookie: "a=b" }), payload: payloadWith() });
 

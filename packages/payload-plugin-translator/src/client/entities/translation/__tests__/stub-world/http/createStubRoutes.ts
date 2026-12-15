@@ -1,24 +1,24 @@
 import type { Endpoint } from "payload";
 
-import type { DocumentTranslationAccess } from "../../../../../../types/DocumentTranslationAccess.types.js";
-import type { TranslatorAccess } from "../../../../../../types/TranslatorAccess.types.js";
-import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
-import { guardedRoute } from "../../../../../../server/modules/plugin-config/guardedRoute.js";
-import { TRANSLATE } from "../../../../../../server/modules/plugin-config/rights.js";
-import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpoints.js";
+import type { DocumentTranslationAccess } from "../../../../../../types/DocumentTranslationAccess.types";
+import type { TranslatorAccess } from "../../../../../../types/TranslatorAccess.types";
+import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler";
+import { guardedRoute } from "../../../../../../server/modules/plugin-config/guardedRoute";
+import { TRANSLATE } from "../../../../../../server/modules/plugin-config/rights";
+import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpoints";
 
-import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions.js";
-import { readCollectionStatus, readDocumentState, readListState } from "./reads.js";
-import { translateField } from "./translateField.js";
+import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions";
+import { readCollectionStatus, readDocumentState, readListState } from "./reads";
+import { translateField } from "./translateField";
 import {
   cancelGlobal,
   dismissGlobalStaleness,
   enqueueGlobal,
   readGlobalState,
   runGlobalNow,
-} from "./globalRoutes.js";
-import { delayed } from "./delayed.js";
-import type { StubDeps } from "./StubDeps.js";
+} from "./globalRoutes";
+import { delayed } from "./delayed";
+import type { StubDeps } from "./StubDeps";
 
 export type StubAccess = TranslatorAccess & Pick<DocumentTranslationAccess, "translateInBulk">;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import { RIGHT, bootComponents, component } from "./componentFixtures.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import { RIGHT, bootComponents, component } from "./componentFixtures";
 
 class Bar {
   value = 1;

@@ -1,6 +1,6 @@
-import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { ListAnswers } from "./DocumentEnqueue.types.js";
-import type { FieldSelection } from "./FieldSelection.types.js";
+import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives";
+import type { ListAnswers } from "./DocumentEnqueue.types";
+import type { FieldSelection } from "./FieldSelection.types";
 
 export type RunKey = IsoDateTime | null;
 

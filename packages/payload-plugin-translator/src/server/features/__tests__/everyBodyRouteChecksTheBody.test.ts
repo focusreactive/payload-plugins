@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint, GlobalConfig, PayloadRequest } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.js";
-import type { TaskRunnerProvider } from "../../modules/task-runner/index.js";
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import { documentTranslation, fieldTranslation } from "../../../composition/modules/index.js";
-import { everyoneInDocuments } from "../../modules/plugin-config/__tests__/bootWith.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin";
+import type { TaskRunnerProvider } from "../../modules/task-runner/index";
+import type { TranslationProvider } from "../../../core/domain/translation-providers/index";
+import { documentTranslation, fieldTranslation } from "../../../composition/modules/index";
+import { everyoneInDocuments } from "../../modules/plugin-config/__tests__/bootWith";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 

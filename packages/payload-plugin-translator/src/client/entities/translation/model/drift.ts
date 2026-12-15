@@ -1,4 +1,4 @@
-import type { LeafVerdict } from "../../../../types/wire/DocumentTranslationState.js";
+import type { LeafVerdict } from "../../../../types/wire/DocumentTranslationState";
 
 /** Why a field needs translating again, in the words its tag uses. */
 export type Drift = "changed" | "empty" | "added";

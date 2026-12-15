@@ -1,6 +1,6 @@
 import { safeFetch } from "@focus-reactive/payload-plugin-guard";
 
-import { SITE_TIMEOUT_MS } from "./constants.js";
+import { SITE_TIMEOUT_MS } from "./constants";
 
 const isRedirect = (status: number) => status >= 300 && status < 400;
 

@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint, GlobalConfig, PayloadRequest } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
-import { createSyncRunner } from "../../../modules/task-runner/sync-runner/index.js";
-import type { TaskRunnerProvider } from "../../../modules/task-runner/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
-import type { TranslatorAccess } from "../types.js";
-import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import type { TranslationModule } from "../../../modules/plugin-config/TranslationModule.interface.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin";
+import { createSyncRunner } from "../../../modules/task-runner/sync-runner/index";
+import type { TaskRunnerProvider } from "../../../modules/task-runner/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types";
+import type { TranslatorAccess } from "../types";
+import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index";
+import type { TranslationModule } from "../../../modules/plugin-config/TranslationModule.interface";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 

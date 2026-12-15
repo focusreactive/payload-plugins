@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface.js";
+import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface";
 import type {
   TaskRunnerContext,
   TaskRunnerProvider,
-} from "../server/modules/task-runner/TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment, TaskEvent, RunRef } from "../server/modules/task-runner/types.js";
-import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
-import { documentKeyText } from "../core/domain/document-address/index.js";
-import { asHandle, input } from "./runnerWork.js";
+} from "../server/modules/task-runner/TaskRunnerProvider.interface";
+import type { EnqueueAssignment, TaskEvent, RunRef } from "../server/modules/task-runner/types";
+import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised";
+import { documentKeyText } from "../core/domain/document-address/index";
+import { asHandle, input } from "./runnerWork";
 
 type Addressed = AuthorisedWork | EnqueueAssignment;
 

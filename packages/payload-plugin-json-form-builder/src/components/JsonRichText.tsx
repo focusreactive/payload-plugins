@@ -4,9 +4,9 @@ import { FieldLabel } from "@payloadcms/ui";
 import { RenderLexical } from "@payloadcms/richtext-lexical/client";
 import { convertLexicalToHTML } from "@payloadcms/richtext-lexical/html";
 import { useState } from "react";
-import { htmlToLexical } from "../field/htmlToLexical.js";
-import { useJsonFormConfig } from "../useJsonFormConfig.js";
-import { RichTextView } from "./RichTextView.js";
+import { htmlToLexical } from "../field/htmlToLexical";
+import { useJsonFormConfig } from "../useJsonFormConfig";
+import { RichTextView } from "./RichTextView";
 
 // The editor is not mounted from here: `RenderLexical` takes the path of a real richText field,
 // which the plugin puts in the config as its anchor.

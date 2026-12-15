@@ -2,12 +2,12 @@
 
 import { clsx as cn } from "clsx";
 import { CheckboxInput, SelectInput, TextareaInput } from "@payloadcms/ui";
-import { JsonColor } from "./JsonColor.js";
-import { JsonInput } from "./JsonInput.js";
-import { JsonMediaInput } from "./JsonMediaInput.js";
-import { JsonRadio } from "./JsonRadio.js";
-import { JsonRichText } from "./JsonRichText.js";
-import type { Leaf, TypedNode } from "../field/typedJson.js";
+import { JsonColor } from "./JsonColor";
+import { JsonInput } from "./JsonInput";
+import { JsonMediaInput } from "./JsonMediaInput";
+import { JsonRadio } from "./JsonRadio";
+import { JsonRichText } from "./JsonRichText";
+import type { Leaf, TypedNode } from "../field/typedJson";
 
 export const JsonLeaf = ({
   fault,

@@ -12,7 +12,7 @@ import {
   show,
   tracked,
   world,
-} from "./panel.fixture.js";
+} from "./panel.fixture";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
 

@@ -1,5 +1,5 @@
-import type { EnqueueResponse } from "../../../../types/wire/ActionBodies.js";
-import type { DocumentId } from "../../../../types/wire/primitives.js";
+import type { EnqueueResponse } from "../../../../types/wire/ActionBodies";
+import type { DocumentId } from "../../../../types/wire/primitives";
 
 export function queuedDocuments(
   sent: readonly DocumentId[],

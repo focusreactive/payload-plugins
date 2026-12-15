@@ -1,7 +1,7 @@
-import type { LocaleState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { RunState } from "../../../../types/wire/RunState.js";
-import { localeRowOf, type LocaleRow } from "./localeRow.js";
-import type { PanelStatus } from "./panelStatus.js";
+import type { LocaleState } from "../../../../types/wire/DocumentTranslationState";
+import type { RunState } from "../../../../types/wire/RunState";
+import { localeRowOf, type LocaleRow } from "./localeRow";
+import type { PanelStatus } from "./panelStatus";
 
 type RunCarrier = { run: RunState | null };
 

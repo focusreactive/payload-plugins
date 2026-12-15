@@ -1,4 +1,4 @@
-import type { BatchRebuildWords } from "../../../entities/translation/index.js";
+import type { BatchRebuildWords } from "../../../entities/translation/index";
 
 export type CollectionRunBarProps = {
   line: string;

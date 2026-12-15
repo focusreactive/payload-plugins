@@ -20,14 +20,14 @@ import {
   type SanitizedCollectionConfig,
 } from "payload";
 
-import { WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants.js";
+import { WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants";
 import {
   SYSTEM,
   findStage,
   holdMessage,
   holdingGuards,
   start as startState,
-} from "./engine/engine.js";
+} from "./engine/engine";
 import {
   abortRun,
   canRunInline,
@@ -39,8 +39,8 @@ import {
   startRun,
   traceBypass,
   userRefOf,
-} from "./server/operations.js";
-import { RUNS, settingsOf, systemOf } from "./server/guarded.js";
+} from "./server/operations";
+import { RUNS, settingsOf, systemOf } from "./server/guarded";
 import {
   changedSinceApproval,
   changesContent,
@@ -49,18 +49,18 @@ import {
   refusedPublish,
   requiredWorkflows,
   usePublish,
-} from "./server/publishing.js";
-import { findRuns, subjectWhere, toState, type InstanceDoc, type JobId } from "./server/store.js";
-import { transactionLost, transactionOf, type TransactionId } from "./server/transaction.js";
+} from "./server/publishing";
+import { findRuns, subjectWhere, toState, type InstanceDoc, type JobId } from "./server/store";
+import { transactionLost, transactionOf, type TransactionId } from "./server/transaction";
 import {
   applyVisibility,
   sameValues,
   valuesOfRun,
   visibilityOf,
   type VisibilityValues,
-} from "./server/visibility.js";
-import type { GuardDef, GuardOperation, StartOnCreate } from "./types.js";
-import { labelText } from "./vocabulary.js";
+} from "./server/visibility";
+import type { GuardDef, GuardOperation, StartOnCreate } from "./types";
+import { labelText } from "./vocabulary";
 
 type Doc = Record<string, unknown>;
 

@@ -1,1 +1,1 @@
-export { LocaleStatus } from "./LocaleStatus.js";
+export { LocaleStatus } from "./LocaleStatus";

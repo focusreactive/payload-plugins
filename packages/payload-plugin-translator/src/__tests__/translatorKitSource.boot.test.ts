@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Block, CollectionConfig, Config, Field, GlobalConfig } from "payload";
 
-import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
-import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index.js";
-import { RowLinkClashError } from "../server/modules/row-links/errors/RowLinkClashError.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../plugin";
+import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index";
+import { RowLinkClashError } from "../server/modules/row-links/errors/RowLinkClashError";
 
 const boot = async (managed: CollectionConfig[], blocks: Block[] = []) => {
   return await translatorPlugin({

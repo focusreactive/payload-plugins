@@ -14,22 +14,22 @@ import type {
   Where,
 } from "payload";
 
-import { decodeAssignees, roleToken, userToken } from "../assignees.js";
-import { approvingStages } from "../define.js";
-import { findStage } from "../engine/engine.js";
-import { WorkflowError } from "../engine/errors.js";
-import { HISTORY_IN_VIEW } from "../engine/view.js";
+import { decodeAssignees, roleToken, userToken } from "../assignees";
+import { approvingStages } from "../define";
+import { findStage } from "../engine/engine";
+import { WorkflowError } from "../engine/errors";
+import { HISTORY_IN_VIEW } from "../engine/view";
 import type {
   InstanceState,
   InstanceView,
   UserActor,
   WorkflowDefinition,
   WorkflowEvent,
-} from "../types.js";
-import { labelText } from "../vocabulary.js";
-import { hiddenCollectionsOf, readWorkflows } from "./access.js";
-import { readEvents } from "./events.js";
-import { RUNS, settingsOf } from "./guarded.js";
+} from "../types";
+import { labelText } from "../vocabulary";
+import { hiddenCollectionsOf, readWorkflows } from "./access";
+import { readEvents } from "./events";
+import { RUNS, settingsOf } from "./guarded";
 import {
   actingRequest,
   allowedBy,
@@ -44,9 +44,9 @@ import {
   titleIn,
   titleOf,
   viaOf,
-} from "./operations.js";
-import { publishChecks } from "./publishing.js";
-import { latestVersionOf, subjectWhere, versionToken, type InstanceDoc } from "./store.js";
+} from "./operations";
+import { publishChecks } from "./publishing";
+import { latestVersionOf, subjectWhere, versionToken, type InstanceDoc } from "./store";
 
 const viewing = async (
   payload: Payload,

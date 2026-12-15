@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { identityOf } from "../identityOf.js";
+import { identityOf } from "../identityOf";
 
 const ONE = ["users"];
 const TWO = ["admins", "editors"];

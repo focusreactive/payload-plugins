@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Field } from "payload";
 
-import { getFieldTranslationConfig, isFieldExcludedFromTranslation } from "../getFieldConfig.js";
+import { getFieldTranslationConfig, isFieldExcludedFromTranslation } from "../getFieldConfig";
 
 describe("getFieldTranslationConfig", () => {
   it("returns empty object when field has no custom property", () => {

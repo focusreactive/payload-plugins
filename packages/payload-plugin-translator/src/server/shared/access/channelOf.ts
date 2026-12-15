@@ -1,4 +1,4 @@
-import type { TranslatorChannel } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorChannel } from "../../../types/TranslatorAccess.types";
 
 /**
  * Payload names the panel's own strategy `local-jwt` and the key strategy `api-key`; its MCP plugin

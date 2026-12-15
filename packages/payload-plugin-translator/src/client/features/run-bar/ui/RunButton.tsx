@@ -1,8 +1,8 @@
 "use client";
 
-import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index.js";
-import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
-import type { RunCommand, RunCommands } from "./RunCommands.types.js";
+import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index";
+import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
+import type { RunCommand, RunCommands } from "./RunCommands.types";
 
 const PENDING_WORD: Readonly<Record<RunCommand, string>> = {
   start: "Starting…",

@@ -22,7 +22,7 @@ vi.mock("@payloadcms/ui", () => ({
   }),
 }));
 
-const { useListView } = await import("../useListView.js");
+const { useListView } = await import("../useListView");
 
 const view = (docs: Record<string, unknown>[], useAsTitle: string | null = "title") => {
   PAYLOAD.data = { docs };

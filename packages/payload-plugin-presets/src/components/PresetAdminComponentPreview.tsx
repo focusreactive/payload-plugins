@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useField, useTranslation, ShimmerEffect } from "@payloadcms/ui";
-import { EmptyPlaceholder, type MediaData } from "./shared/index.js";
-import { usePresetsConfig } from "./usePresetsConfig.js";
+import { EmptyPlaceholder, type MediaData } from "./shared/index";
+import { usePresetsConfig } from "./usePresetsConfig";
 
 import "./PresetAdminComponent.scss";
 

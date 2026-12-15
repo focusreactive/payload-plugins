@@ -1,4 +1,4 @@
-import { TranslationProviderError } from "./TranslationProviderError.js";
+import { TranslationProviderError } from "./TranslationProviderError";
 
 /**
  * The provider produced no usable text — an empty reply, or a response the vendor filtered.

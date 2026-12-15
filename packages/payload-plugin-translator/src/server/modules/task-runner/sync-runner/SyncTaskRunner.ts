@@ -1,12 +1,12 @@
 import type { Payload } from "payload";
 
-import { documentKeyText } from "../../../../core/domain/document-address/index.js";
-import type { TaskRunner } from "../TaskRunner.interface.js";
-import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment } from "../types.js";
-import type { AuthorisedWork } from "../../../shared/access/authorised.js";
-import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
-import { swallowOrThrow } from "../../../shared/payload/swallowOrThrow.js";
+import { documentKeyText } from "../../../../core/domain/document-address/index";
+import type { TaskRunner } from "../TaskRunner.interface";
+import type { TaskRunnerContext } from "../TaskRunnerProvider.interface";
+import type { EnqueueAssignment } from "../types";
+import type { AuthorisedWork } from "../../../shared/access/authorised";
+import type { RequestScope } from "../../../shared/payload/RequestScope.shapes";
+import { swallowOrThrow } from "../../../shared/payload/swallowOrThrow";
 
 const NEVER_RETRIED = 0;
 

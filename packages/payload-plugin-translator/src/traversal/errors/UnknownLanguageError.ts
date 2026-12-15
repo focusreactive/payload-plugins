@@ -1,4 +1,4 @@
-import { TraversalError } from "./TraversalError.js";
+import { TraversalError } from "./TraversalError";
 /**
  * A crossing named a language the walk was not given.
  *

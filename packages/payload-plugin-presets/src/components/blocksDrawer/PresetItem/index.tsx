@@ -3,7 +3,7 @@
 import { MediaData, Preset } from "../../shared";
 import { useEffect, useRef, useState } from "react";
 import { useAuth, useTranslation, useDocumentDrawer } from "@payloadcms/ui";
-import { usePresetsConfig } from "../../usePresetsConfig.js";
+import { usePresetsConfig } from "../../usePresetsConfig";
 import { TrashIcon } from "@payloadcms/ui/icons/Trash";
 import { EditIcon } from "@payloadcms/ui/icons/Edit";
 import * as Popover from "@radix-ui/react-popover";

@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useRefreshOnSignIn } from "../useRefreshOnSignIn.js";
+import { useRefreshOnSignIn } from "../useRefreshOnSignIn";
 
 type SignedIn = { id?: string; collection?: string } | null;
 

@@ -1,16 +1,16 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { describe, it, expect, vi } from "vitest";
 import { type Field, APIError } from "payload";
 
-import { TranslatorBug } from "../../../../core/errors/index.js";
-import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
+import { TranslatorBug } from "../../../../core/errors/index";
+import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
 
-import { DocumentStaleness, type DocumentStalenessIo } from "../DocumentStaleness.service.js";
-import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
-import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "./fixtures/fingerprinter.js";
+import { DocumentStaleness, type DocumentStalenessIo } from "../DocumentStaleness.service";
+import { ProvenanceRecorder } from "../ProvenanceRecorder.service";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "./fixtures/fingerprinter";
 
 const hashed = (fields: Record<string, string>) =>
   Object.fromEntries(Object.entries(fields).map(([address, seed]) => [address, asHash(seed)]));

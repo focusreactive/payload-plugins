@@ -1,22 +1,22 @@
-import { storedKeyOf } from "../../document-address/index.js";
+import { storedKeyOf } from "../../document-address/index";
 import { describe, expect, it, vi } from "vitest";
 import type { Field } from "payload";
 
-import { ProvenanceRecorder } from "../../../../server/modules/provenance/ProvenanceRecorder.service.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { makeIdPath } from "../../content-projection/idPath.js";
-import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints.js";
-import { changedLeaves, isRecordStale } from "../staleness.js";
+import { ProvenanceRecorder } from "../../../../server/modules/provenance/ProvenanceRecorder.service";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { makeIdPath } from "../../content-projection/idPath";
+import type { FieldFingerprints } from "../../content-projection/computeFieldFingerprints";
+import { changedLeaves, isRecordStale } from "../staleness";
 import {
   parseSourceFingerprint,
   serializeSourceFingerprint,
   UNANSWERED,
   type RecordedFingerprints,
-} from "../SourceFingerprint.js";
-import type { ProvenanceReceipt } from "../ProvenanceStore.interface.js";
-import { asHash } from "./fixtures/claims.js";
-import { storeDouble } from "./fixtures/provenanceStore.js";
-import { fingerprintsOf } from "../../../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
+} from "../SourceFingerprint";
+import type { ProvenanceReceipt } from "../ProvenanceStore.interface";
+import { asHash } from "./fixtures/claims";
+import { storeDouble } from "./fixtures/provenanceStore";
+import { fingerprintsOf } from "../../../../server/modules/provenance/__tests__/fixtures/fingerprinter";
 
 const receipt = (over: Partial<ProvenanceReceipt> = {}): ProvenanceReceipt => ({
   collectionSlug: "posts",

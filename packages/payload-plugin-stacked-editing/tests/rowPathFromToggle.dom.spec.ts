@@ -7,7 +7,7 @@ import {
   panelInputOfLabel,
   parentFieldPathOf,
   rowPathFromToggle,
-} from "../src/lib/domPath.js";
+} from "../src/lib/domPath";
 
 const blocksField = (path: string, rowClass = "blocks-field__row") => `
   <div class="field-type blocks-field" id="field-${path.replaceAll(".", "__")}">

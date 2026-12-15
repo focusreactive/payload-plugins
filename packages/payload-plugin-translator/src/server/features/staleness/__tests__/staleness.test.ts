@@ -1,21 +1,18 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Field, Payload, PayloadRequest } from "payload";
 
-import type {
-  ProvenanceReceipt,
-  ProvenanceStore,
-} from "../../../../core/domain/provenance/index.js";
-import { DocumentStaleness, documentStalenessIo } from "../../../modules/provenance/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
+import type { ProvenanceReceipt, ProvenanceStore } from "../../../../core/domain/provenance/index";
+import { DocumentStaleness, documentStalenessIo } from "../../../modules/provenance/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
 
-import { GetDocumentStalenessHandler } from "../getDocumentStaleness.handler.js";
-import { DismissStalenessHandler } from "../dismissStaleness.handler.js";
-import type { StalenessConfig } from "../model.js";
-import { NOT_FOUND } from "../../../shared/http/readRefusals.js";
-import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter.js";
+import { GetDocumentStalenessHandler } from "../getDocumentStaleness.handler";
+import { DismissStalenessHandler } from "../dismissStaleness.handler";
+import type { StalenessConfig } from "../model";
+import { NOT_FOUND } from "../../../shared/http/readRefusals";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
+import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter";
 
 const COLLECTION = "posts";
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];

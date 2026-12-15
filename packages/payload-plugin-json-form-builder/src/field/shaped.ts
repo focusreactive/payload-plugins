@@ -1,11 +1,11 @@
-import { valued } from "./edits.js";
+import { valued } from "./edits";
 import {
   isTyped,
   type ArrayNode,
   type Container,
   type TypedNode,
   type TypedRoot,
-} from "./typedJson.js";
+} from "./typedJson";
 
 export type Shapes = Record<string, TypedNode[]>;
 

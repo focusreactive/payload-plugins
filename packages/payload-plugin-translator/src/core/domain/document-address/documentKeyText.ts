@@ -1,5 +1,5 @@
-import type { DocumentAddress } from "./DocumentAddress.types.js";
-import { storedKeyOf } from "./documentKey.js";
+import type { DocumentAddress } from "./DocumentAddress.types";
+import { storedKeyOf } from "./documentKey";
 
 const SEPARATOR_NO_IDENTIFIER_CARRIES = "\u0000";
 

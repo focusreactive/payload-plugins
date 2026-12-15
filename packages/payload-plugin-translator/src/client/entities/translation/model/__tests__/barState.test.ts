@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentRunState } from "../../../../../types/wire/DocumentRunState.js";
-import type { LocaleState } from "../../../../../types/wire/DocumentTranslationState.js";
-import type { RunState } from "../../../../../types/wire/RunState.js";
-import type { BarInput, BarState, IdleBarState } from "../BarState.types.js";
-import { barStateOf } from "../barState.js";
-import type { PlannedLocale, RunPlan } from "../RunPlan.types.js";
+import type { DocumentRunState } from "../../../../../types/wire/DocumentRunState";
+import type { LocaleState } from "../../../../../types/wire/DocumentTranslationState";
+import type { RunState } from "../../../../../types/wire/RunState";
+import type { BarInput, BarState, IdleBarState } from "../BarState.types";
+import { barStateOf } from "../barState";
+import type { PlannedLocale, RunPlan } from "../RunPlan.types";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const EARLIER = "2026-10-30T09:00:00.000Z";

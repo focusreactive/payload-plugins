@@ -8,8 +8,8 @@ import {
   tree,
   type Node,
   type Tree,
-} from "../../__tests__/fixtures/lexical.js";
-import { type LexicalCursor, payloadLexicalLanguage } from "../PayloadLexical.language.js";
+} from "../../__tests__/fixtures/lexical";
+import { type LexicalCursor, payloadLexicalLanguage } from "../PayloadLexical.language";
 
 const cursor: LexicalCursor = { embed: claimsNothing, position: () => 0 };
 

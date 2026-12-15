@@ -1,4 +1,4 @@
-import type { Segment, SegmentId } from "../../../core/domain/translation-providers/index.js";
+import type { Segment, SegmentId } from "../../../core/domain/translation-providers/index";
 
 /**
  * Appended to a system prompt when some values travel under `marked` and the rest under `plain`.

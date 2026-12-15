@@ -1,4 +1,4 @@
-import { isLocalizedFieldLike } from "../../../core/domain/content-projection/translatableLeaf.js";
+import { isLocalizedFieldLike } from "../../../core/domain/content-projection/translatableLeaf";
 import {
   ARRAY_ELEMENT,
   type BlockLike,
@@ -7,15 +7,15 @@ import {
   inlineBlocks,
   referencedBlocks,
   walkSchema,
-} from "../../../core/kernel/field-traversal/index.js";
-import type { LeafFieldLike, TabLike } from "../../../core/kernel/field-traversal/types.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import { chainBefore } from "../../shared/payload/contribute.js";
-import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
-import { managedDocumentsOf } from "../../shared/payload/managedDocuments.js";
-import { schemaKeyOf } from "../../shared/payload/schemaKeyOf.js";
-import type { SanitizedPayload } from "./StoredOnce.shapes.js";
+} from "../../../core/kernel/field-traversal/index";
+import type { LeafFieldLike, TabLike } from "../../../core/kernel/field-traversal/types";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import { chainBefore } from "../../shared/payload/contribute";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
+import { managedDocumentsOf } from "../../shared/payload/managedDocuments";
+import { schemaKeyOf } from "../../shared/payload/schemaKeyOf";
+import type { SanitizedPayload } from "./StoredOnce.shapes";
 
 type StoredAs = "per-locale" | "once";
 

@@ -1,12 +1,12 @@
 import type { PayloadRequest } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/http/ServerResponse.js";
-import { NOT_FOUND } from "../../shared/http/readRefusals.js";
-import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
-import { registeredConfigOf } from "../../shared/payload/registeredConfigOf.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/http/ServerResponse";
+import { NOT_FOUND } from "../../shared/http/readRefusals";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale";
+import { registeredConfigOf } from "../../shared/payload/registeredConfigOf";
 
-import type { ReadableDocument } from "./ReadableDocument.types.js";
+import type { ReadableDocument } from "./ReadableDocument.types";
 
 type Readable<Address extends DocumentAddress> =
   | { readable: true; document: ReadableDocument<Address> }

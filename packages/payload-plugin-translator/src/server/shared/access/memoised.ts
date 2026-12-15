@@ -1,4 +1,4 @@
-import type { PerRequestMemory } from "./PanelCollaborators.types.js";
+import type { PerRequestMemory } from "./PanelCollaborators.types";
 
 export function memoised<Value>(
   scope: PerRequestMemory,

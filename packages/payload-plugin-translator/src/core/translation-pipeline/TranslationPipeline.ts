@@ -1,6 +1,6 @@
-import type { IdPath } from "../domain/content-projection/idPath.js";
-import type { TranslationProvider } from "../domain/translation-providers/index.js";
-import type { CallPolicy } from "./model/index.js";
+import type { IdPath } from "../domain/content-projection/idPath";
+import type { TranslationProvider } from "../domain/translation-providers/index";
+import type { CallPolicy } from "./model/index";
 import type {
   LeafFailure,
   LeafOutcome,
@@ -9,9 +9,9 @@ import type {
   PipelineResult,
   PipelineContext,
   PipelineStage,
-} from "./types/index.js";
-import { DataReconcilerStage, TranslationStage, TranslationMutatorStage } from "./stages/index.js";
-import { WalkCollectorStage } from "./stages/walk-collector/WalkCollector.stage.js";
+} from "./types/index";
+import { DataReconcilerStage, TranslationStage, TranslationMutatorStage } from "./stages/index";
+import { WalkCollectorStage } from "./stages/walk-collector/WalkCollector.stage";
 
 function leafOutcomes(
   sent: readonly IdPath[],

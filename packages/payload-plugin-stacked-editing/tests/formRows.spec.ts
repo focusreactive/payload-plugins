@@ -9,8 +9,8 @@ import {
   rowPathsOf,
   rowCountOf,
   withRowCollapsed,
-} from "../src/lib/formRows.js";
-import type { RowLevel } from "../src/lib/resolveRowChain.js";
+} from "../src/lib/formRows";
+import type { RowLevel } from "../src/lib/resolveRowChain";
 
 const fields = {
   layout: {

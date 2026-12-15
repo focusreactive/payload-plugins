@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import { TRANSLATE } from "../../../modules/plugin-config/rights.js";
+import { TRANSLATE } from "../../../modules/plugin-config/rights";
 
-import { createRunRoute } from "../route.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { createRunRoute } from "../route";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
 describe("createRunRoute (contract)", () => {
   it("is POST at the document's address, asked against translate", () => {

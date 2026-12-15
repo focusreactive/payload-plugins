@@ -1,6 +1,6 @@
-import { TranslatorBug } from "../../errors/index.js";
+import { TranslatorBug } from "../../errors/index";
 
-import type { CollectionAddress, DocumentAddress } from "./DocumentAddress.types.js";
+import type { CollectionAddress, DocumentAddress } from "./DocumentAddress.types";
 
 export function collectionAddressOf(address: DocumentAddress): CollectionAddress {
   if (address.kind === "global") {

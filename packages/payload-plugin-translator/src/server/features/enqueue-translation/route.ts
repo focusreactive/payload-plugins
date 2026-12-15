@@ -1,14 +1,14 @@
-import { TRANSLATE, TRANSLATE_IN_BULK } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE, TRANSLATE_IN_BULK } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withJsonBody } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
-import { ENDPOINTS } from "../../../types/wire/endpoints.js";
+import { withJsonBody } from "../../shared/index";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import { routesFor } from "../_lib/routesFor.js";
-import type { EnqueueConfig } from "./model.js";
-import { EnqueueTranslationHandler } from "./handler.js";
+import { routesFor } from "../_lib/routesFor";
+import type { EnqueueConfig } from "./model";
+import { EnqueueTranslationHandler } from "./handler";
 
 export function createEnqueueRoute(
   taskRunnerFactory: TaskRunnerFactory,

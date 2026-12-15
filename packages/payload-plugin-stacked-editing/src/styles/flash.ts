@@ -1,4 +1,4 @@
-import { FLASH_CLASS } from "../lib/constants.js";
+import { FLASH_CLASS } from "../lib/constants";
 
 export const FLASH_CSS = `
 @keyframes stacked-editing-flash {

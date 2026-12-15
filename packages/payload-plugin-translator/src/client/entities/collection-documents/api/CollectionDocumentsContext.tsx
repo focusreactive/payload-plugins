@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type PropsWithChildren } from "react";
 
-import type { CollectionDocumentsRepository } from "../model/CollectionDocumentsRepository.interface.js";
+import type { CollectionDocumentsRepository } from "../model/CollectionDocumentsRepository.interface";
 
 export class CollectionDocumentsMissingError extends Error {
   constructor() {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Judgement } from "./Judgement.types.js";
-import { isWorthKeeping } from "./savedReplies.js";
+import type { Judgement } from "./Judgement.types";
+import { isWorthKeeping } from "./savedReplies";
 
 const judged = (overrides: Partial<Judgement>): Judgement => {
   return {

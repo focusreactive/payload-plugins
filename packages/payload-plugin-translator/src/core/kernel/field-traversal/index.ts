@@ -1,7 +1,7 @@
-export { findFieldByPath } from "./findFieldByPath.js";
-export { classifyField, resolveBlockFields, tabScopes } from "./kernel.js";
-export { projectFieldsToFieldLike } from "./projectFieldLike.js";
-export { referencedBlocks } from "./referencedBlocks.js";
+export { findFieldByPath } from "./findFieldByPath";
+export { classifyField, resolveBlockFields, tabScopes } from "./kernel";
+export { projectFieldsToFieldLike } from "./projectFieldLike";
+export { referencedBlocks } from "./referencedBlocks";
 export type {
   ArrayFieldLike,
   BlockLike,
@@ -9,12 +9,6 @@ export type {
   ChildCursor,
   FieldLike,
   FieldWalker,
-} from "./types.js";
-export { walkFields } from "./walkFields.js";
-export {
-  ARRAY_ELEMENT,
-  blockElement,
-  elementName,
-  inlineBlocks,
-  walkSchema,
-} from "./walkSchema.js";
+} from "./types";
+export { walkFields } from "./walkFields";
+export { ARRAY_ELEMENT, blockElement, elementName, inlineBlocks, walkSchema } from "./walkSchema";

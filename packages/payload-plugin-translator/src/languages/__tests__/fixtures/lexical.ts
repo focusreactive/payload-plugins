@@ -1,19 +1,19 @@
-import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { isObject } from "../../../core/kernel/utils/isObject.js";
+import type { BlockLike, FieldLike } from "../../../core/kernel/field-traversal/index";
+import { isObject } from "../../../core/kernel/utils/isObject";
 import {
   type CollectedContent,
   type IdPath,
   type RegisteredLanguage,
   CannotEnterLanguageError,
   collectTranslationTargets,
-} from "../../../traversal/index.js";
-import type { EmbedResolver } from "../../embedCrossing.js";
+} from "../../../traversal/index";
+import type { EmbedResolver } from "../../embedCrossing";
 import {
   PAYLOAD_LEXICAL_ID,
   payloadLexicalContent,
   payloadLexicalLanguage,
-} from "../../payload-lexical/index.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../payload-fields/index.js";
+} from "../../payload-lexical/index";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../../payload-fields/index";
 
 export type Doc = Record<string, unknown>;
 

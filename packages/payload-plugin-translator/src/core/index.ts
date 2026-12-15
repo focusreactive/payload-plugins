@@ -3,4 +3,4 @@ export type {
   TranslationRequest,
   TranslationInput,
   TranslationOutput,
-} from "./domain/translation-providers/index.js";
+} from "./domain/translation-providers/index";

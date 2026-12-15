@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
-import { ServerResponse } from "../../shared/http/ServerResponse.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/http/ServerResponse";
 
 type ParsedAddress<Address> =
   | { success: true; data: Address; error?: undefined }

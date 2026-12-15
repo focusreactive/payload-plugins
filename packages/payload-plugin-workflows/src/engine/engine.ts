@@ -37,11 +37,11 @@ import type {
   SystemActor,
   ViewActionReason,
   WorkflowDefinition,
-} from "../types.js";
-import { TEXT_MAX_LENGTH } from "../constants.js";
-import { definitionVersionOf } from "../define.js";
-import { labelText } from "../vocabulary.js";
-import { WorkflowError, type WorkflowErrorCode } from "./errors.js";
+} from "../types";
+import { TEXT_MAX_LENGTH } from "../constants";
+import { definitionVersionOf } from "../define";
+import { labelText } from "../vocabulary";
+import { WorkflowError, type WorkflowErrorCode } from "./errors";
 
 /** Guards against definitions whose conditions bounce between stages forever. */
 export const CASCADE_LIMIT = 50;

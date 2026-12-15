@@ -1,1 +1,1 @@
-export { createGetDocumentStalenessRoute, createDismissStalenessRoute } from "./route.js";
+export { createGetDocumentStalenessRoute, createDismissStalenessRoute } from "./route";

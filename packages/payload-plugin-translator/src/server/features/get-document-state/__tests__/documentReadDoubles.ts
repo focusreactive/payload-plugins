@@ -1,12 +1,12 @@
 import { vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter.js";
-import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunCase } from "../../../shared/access/__tests__/runCases.js";
-import { translationLanguages } from "../../_lib/index.js";
-import type { GetDocumentStateConfig } from "../model.js";
+import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index";
+import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import type { RunCase } from "../../../shared/access/__tests__/runCases";
+import { translationLanguages } from "../../_lib/index";
+import type { GetDocumentStateConfig } from "../model";
 
 const fields: FieldLike[] = [{ name: "title", type: "text", localized: true }];
 const schemaMap = new Map([["posts" as CollectionSlug, fields]]);

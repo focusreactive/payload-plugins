@@ -1,8 +1,8 @@
-import { type DocumentAddress, storedKeyOf } from "../document-address/index.js";
-import type { FieldLike } from "../../kernel/field-traversal/types.js";
-import type { LanguageTable } from "../../../traversal/index.js";
-import { fingerprintFieldContents, type FieldFingerprints } from "./computeFieldFingerprints.js";
-import { translatableFields } from "./translatableFields.js";
+import { type DocumentAddress, storedKeyOf } from "../document-address/index";
+import type { FieldLike } from "../../kernel/field-traversal/types";
+import type { LanguageTable } from "../../../traversal/index";
+import { fingerprintFieldContents, type FieldFingerprints } from "./computeFieldFingerprints";
+import { translatableFields } from "./translatableFields";
 
 export type SchemaLookup = { get(collection: string): FieldLike[] | undefined };
 

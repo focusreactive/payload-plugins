@@ -1,8 +1,8 @@
 "use client";
 
-import { FieldTree, allAddresses } from "../../../entities/translation/index.js";
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import type { WholeDocumentFields } from "./TranslateFields.types.js";
+import { FieldTree, allAddresses } from "../../../entities/translation/index";
+import InfoPopover from "../../../shared/ui/InfoPopover/index";
+import type { WholeDocumentFields } from "./TranslateFields.types";
 
 import styles from "./styles.module.scss";
 

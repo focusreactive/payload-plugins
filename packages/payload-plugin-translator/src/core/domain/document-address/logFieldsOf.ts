@@ -1,4 +1,4 @@
-import type { DocumentAddress } from "./DocumentAddress.types.js";
+import type { DocumentAddress } from "./DocumentAddress.types";
 
 export function logFieldsOf(address: DocumentAddress): Record<string, string> {
   if (address.kind === "global") return { global: address.global };

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { TranslatorConfigError } from "../../../../core/errors/index.js";
-import type { TranslationModule } from "../TranslationModule.interface.js";
-import type { ModuleContext } from "../types.js";
+import { TranslatorConfigError } from "../../../../core/errors/index";
+import type { TranslationModule } from "../TranslationModule.interface";
+import type { ModuleContext } from "../types";
 
-import { boot, find, requestBy } from "./bootWith.js";
+import { boot, find, requestBy } from "./bootWith";
 
 const audit = (
   rights: Record<string, unknown>,

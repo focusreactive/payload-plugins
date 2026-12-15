@@ -1,4 +1,4 @@
-import { isObject } from "../../kernel/utils/isObject.js";
+import { isObject } from "../../kernel/utils/isObject";
 
 export const ROW_LINK_FIELD = "translatorKitSource";
 

@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { collectTranslationTargets } from "../collect.js";
-import { DuplicateLanguageError, UnknownLanguageError } from "../errors/index.js";
-import {
-  type FieldLike,
-  PAYLOAD_FIELDS_ID,
-  payloadFieldsLanguage,
-} from "./fixtures/payloadFields.js";
+import { collectTranslationTargets } from "../collect";
+import { DuplicateLanguageError, UnknownLanguageError } from "../errors/index";
+import { type FieldLike, PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "./fixtures/payloadFields";
 
 const schema: FieldLike[] = [{ type: "text", name: "title", localized: true }];
 const document = () => ({ title: "Hello" });

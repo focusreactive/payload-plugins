@@ -2,7 +2,7 @@
 
 import type { CollectionConfig, SanitizedCollectionConfig } from "payload";
 
-import { worldOfCollection, type VersionRead } from "../worldOfCollection.js";
+import { worldOfCollection, type VersionRead } from "../worldOfCollection";
 
 declare const raw: CollectionConfig;
 declare const registered: SanitizedCollectionConfig;

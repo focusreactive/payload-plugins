@@ -1,5 +1,5 @@
-import type { DocumentAddress as CoreAddress } from "../../../../core/domain/document-address/index.js";
-import type { DocumentAddress as ClientAddress } from "../model/DocumentAddress.types.js";
+import type { DocumentAddress as CoreAddress } from "../../../../core/domain/document-address/index";
+import type { DocumentAddress as ClientAddress } from "../model/DocumentAddress.types";
 
 type Mutually<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 

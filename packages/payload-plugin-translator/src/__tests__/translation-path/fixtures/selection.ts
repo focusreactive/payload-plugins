@@ -1,7 +1,7 @@
-import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
-import { translationLanguages } from "../../../server/features/_lib/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import type { IdPath } from "../../../core/domain/content-projection/idPath.js";
+import { translatableFields } from "../../../core/domain/content-projection/translatableFields";
+import { translationLanguages } from "../../../server/features/_lib/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import type { IdPath } from "../../../core/domain/content-projection/idPath";
 
 export const everySelectableAddress = (
   doc: Record<string, unknown>,

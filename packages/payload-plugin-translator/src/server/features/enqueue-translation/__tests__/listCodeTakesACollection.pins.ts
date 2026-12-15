@@ -1,7 +1,7 @@
 import type { Payload } from "payload";
 
-import type { GlobalAddress } from "../../../../core/domain/document-address/DocumentAddress.types.js";
-import { localesHoldingNothing } from "../localesHoldingNothing.js";
+import type { GlobalAddress } from "../../../../core/domain/document-address/DocumentAddress.types";
+import { localesHoldingNothing } from "../localesHoldingNothing";
 
 declare const payload: Payload;
 declare const header: GlobalAddress;

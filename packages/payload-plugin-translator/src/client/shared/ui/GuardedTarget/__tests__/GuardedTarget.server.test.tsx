@@ -2,15 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Payload } from "payload";
 import type { ReactElement } from "react";
 
-import type { TranslatorGate } from "../../../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../../../types/TranslatorAccess.types";
 import {
   collaboratorsWith,
   payloadWith,
-} from "../../../../../server/shared/access/__tests__/panelDoubles.js";
+} from "../../../../../server/shared/access/__tests__/panelDoubles";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
-const GuardedTarget = (await import("../GuardedTarget.server.js")).default;
+const GuardedTarget = (await import("../GuardedTarget.server")).default;
 
 const CLIENT_REFERENCE = Symbol.for("react.client.reference");
 

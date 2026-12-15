@@ -1,7 +1,7 @@
 import classNames from "classnames";
 import { type ComponentPropsWithRef, type CSSProperties, type ReactNode, forwardRef } from "react";
 
-import Loading from "../Loading/index.js";
+import Loading from "../Loading/index";
 
 import styles from "./styles.module.scss";
 

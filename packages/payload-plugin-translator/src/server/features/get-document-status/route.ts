@@ -1,11 +1,11 @@
-import { TRANSLATE } from "../../modules/plugin-config/rights.js";
-import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
 
-import { routesFor } from "../_lib/routesFor.js";
-import type { GetDocumentStatusConfig } from "./model.js";
-import { GetDocumentStatusHandler } from "./handler.js";
+import { routesFor } from "../_lib/routesFor";
+import type { GetDocumentStatusConfig } from "./model";
+import { GetDocumentStatusHandler } from "./handler";
 
 /**
  * Creates the get document status endpoint

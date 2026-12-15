@@ -1,4 +1,4 @@
-import type { ManagedSlice } from "./ManagedDocument.shapes.js";
+import type { ManagedSlice } from "./ManagedDocument.shapes";
 
 export type ManagedDocuments = {
   readonly collections: ReadonlySet<string>;

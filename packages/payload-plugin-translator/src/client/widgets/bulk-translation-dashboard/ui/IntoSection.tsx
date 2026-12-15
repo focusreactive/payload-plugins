@@ -1,8 +1,8 @@
 "use client";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
-import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { LocaleChoice } from "../../../entities/translation/index";
+import { Checkbox } from "../../../shared/ui/Checkbox/index";
 
 import styles from "./styles.module.scss";
 

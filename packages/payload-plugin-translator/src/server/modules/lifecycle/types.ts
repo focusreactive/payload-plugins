@@ -1,4 +1,4 @@
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
 
 /**
  * Descriptor passed to the lifecycle callbacks — a stable, framework-neutral view of one translation

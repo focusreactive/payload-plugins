@@ -7,9 +7,9 @@ import { act, createElement, useCallback, useReducer, useRef, type ReactNode } f
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { PanelStack } from "../src/hooks/usePanelStack.js";
-import type { ResolveRowChain } from "../src/hooks/useRowChainResolver.js";
-import type { RowLevel } from "../src/lib/resolveRowChain.js";
+import type { PanelStack } from "../src/hooks/usePanelStack";
+import type { ResolveRowChain } from "../src/hooks/useRowChainResolver";
+import type { RowLevel } from "../src/lib/resolveRowChain";
 
 type FieldReducer = (state: FormState, action: object) => FormState;
 
@@ -36,7 +36,7 @@ vi.mock("@payloadcms/ui", async () => {
   };
 });
 
-const { usePanelStack } = await import("../src/hooks/usePanelStack.js");
+const { usePanelStack } = await import("../src/hooks/usePanelStack");
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldLike } from "../../../kernel/field-traversal/types.js";
-import { translationLanguages } from "../../../../server/features/_lib/translationLanguages.js";
-import { translatableTextPresence } from "../holdsTranslatableText.js";
+import type { FieldLike } from "../../../kernel/field-traversal/types";
+import { translationLanguages } from "../../../../server/features/_lib/translationLanguages";
+import { translatableTextPresence } from "../holdsTranslatableText";
 
 const localizedText = (name: string): FieldLike => ({ name, type: "text", localized: true });
 

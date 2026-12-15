@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { TranslationRepositoryMissingError } from "../api/TranslationRepositoryContext.js";
-import { useQueueDocumentTranslation } from "../mutations/useQueueDocumentTranslation.js";
+import { TranslationRepositoryMissingError } from "../api/TranslationRepositoryContext";
+import { useQueueDocumentTranslation } from "../mutations/useQueueDocumentTranslation";
 
 function QueuesTranslations() {
   useQueueDocumentTranslation();

@@ -1,5 +1,5 @@
-import type { AnyField } from "./fieldLookup.js";
-import type { Translate } from "./labels.js";
+import type { AnyField } from "./fieldLookup";
+import type { Translate } from "./labels";
 
 export type PreviewMedia =
   | { kind: "doc"; relationTo: string; id: number | string }

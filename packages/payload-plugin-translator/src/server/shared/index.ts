@@ -1,8 +1,8 @@
-export { ServerResponse, withJsonBody } from "./http/index.js";
+export { ServerResponse, withJsonBody } from "./http/index";
 
-export { normalizePath, getByPath } from "./utils/index.js";
-export { isTranslatableField } from "./guards/index.js";
+export { normalizePath, getByPath } from "./utils/index";
+export { isTranslatableField } from "./guards/index";
 
-export { isFieldExcludedFromTranslation } from "../../core/domain/field-config/index.js";
+export { isFieldExcludedFromTranslation } from "../../core/domain/field-config/index";
 
-export { DocumentIdSchema } from "./validation/index.js";
+export { DocumentIdSchema } from "./validation/index";

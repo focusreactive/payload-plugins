@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { userKey } from "../userKey.js";
+import { userKey } from "../userKey";
 
 describe("naming a signed-in user", () => {
   it("is null for nobody", () => {

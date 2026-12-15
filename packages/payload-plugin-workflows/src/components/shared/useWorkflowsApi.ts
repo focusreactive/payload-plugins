@@ -4,9 +4,9 @@ import { useAuth, useConfig } from "@payloadcms/ui";
 import { formatAdminURL } from "payload/shared";
 import { useCallback, useEffect, useState } from "react";
 
-import { ENDPOINTS } from "../../constants.js";
-import type { WorkflowsCapability } from "../../plugin.js";
-import type { People } from "./format.js";
+import { ENDPOINTS } from "../../constants";
+import type { WorkflowsCapability } from "../../plugin";
+import type { People } from "./format";
 
 type Query = Record<string, string | number | undefined>;
 

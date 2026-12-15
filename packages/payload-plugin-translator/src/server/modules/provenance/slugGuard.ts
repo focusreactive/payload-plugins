@@ -1,4 +1,4 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
 /**
  * Fail fast if the provenance sidecar slug collides with a collection the consumer already defines —

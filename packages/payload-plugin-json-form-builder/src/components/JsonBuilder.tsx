@@ -15,9 +15,9 @@ import {
   useModal,
   XIcon,
 } from "@payloadcms/ui";
-import { IconButton } from "./IconButton.js";
-import { JsonBuilderLevel } from "./JsonBuilderLevel.js";
-import { followed, following } from "../library/reconcileSection.js";
+import { IconButton } from "./IconButton";
+import { JsonBuilderLevel } from "./JsonBuilderLevel";
+import { followed, following } from "../library/reconcileSection";
 import {
   isTyped,
   blankNode,
@@ -25,10 +25,10 @@ import {
   type NodeType,
   type TypedNode,
   type TypedRoot,
-} from "../field/typedJson.js";
-import { JsonBuilderSettings } from "./JsonBuilderSettings.js";
-import { labelOf } from "./JsonNode.js";
-import { schemaErrors } from "../field/checks.js";
+} from "../field/typedJson";
+import { JsonBuilderSettings } from "./JsonBuilderSettings";
+import { labelOf } from "./JsonNode";
+import { schemaErrors } from "../field/checks";
 import {
   addAt,
   addManyAt,
@@ -40,9 +40,9 @@ import {
   shapeOf,
   withShape,
   type Spot,
-} from "../field/edits.js";
-import { GROUPS, KINDS } from "../field/kinds.js";
-import { useJsonFormConfig } from "../useJsonFormConfig.js";
+} from "../field/edits";
+import { GROUPS, KINDS } from "../field/kinds";
+import { useJsonFormConfig } from "../useJsonFormConfig";
 
 const holds = (node: TypedNode | undefined, missing: readonly NodeType[]): readonly NodeType[] =>
   node?.type === "tabs"

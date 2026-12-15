@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { StubAccess } from "./stub-world/http/createStubRoutes.js";
-import { REQUEST_TIMEOUT_MS, createRequest } from "../../../shared/api/createRequest.js";
-import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
+import type { StubAccess } from "./stub-world/http/createStubRoutes";
+import { REQUEST_TIMEOUT_MS, createRequest } from "../../../shared/api/createRequest";
+import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError";
 import {
   FIELD_TRANSLATION_TIMEOUT_MS,
   HttpTranslationRepository,
-} from "../api/HttpTranslationRepository.js";
-import { inProcessFetch } from "./inProcessFetch.fixture.js";
-import { describeTranslationRepositoryContract } from "./TranslationRepository.contract.js";
+} from "../api/HttpTranslationRepository";
+import { inProcessFetch } from "./inProcessFetch.fixture";
+import { describeTranslationRepositoryContract } from "./TranslationRepository.contract";
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 const DOCUMENTS = [

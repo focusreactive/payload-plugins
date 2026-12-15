@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionConfig, Config } from "payload";
 
-import { withAutoTranslate } from "../auto-translate-config.js";
-import { documentTranslation } from "../composition/modules/index.js";
-import type { TranslationProvider } from "../core/domain/translation-providers/index.js";
-import { askOf, type AuthorisedWork } from "../server/shared/access/authorised.js";
-import type { TaskRunnerProvider } from "../server/modules/task-runner/index.js";
-import type { TranslatorGate } from "../types/TranslatorAccess.types.js";
-import { translatorPlugin } from "../plugin.js";
+import { withAutoTranslate } from "../auto-translate-config";
+import { documentTranslation } from "../composition/modules/index";
+import type { TranslationProvider } from "../core/domain/translation-providers/index";
+import { askOf, type AuthorisedWork } from "../server/shared/access/authorised";
+import type { TaskRunnerProvider } from "../server/modules/task-runner/index";
+import type { TranslatorGate } from "../types/TranslatorAccess.types";
+import { translatorPlugin } from "../plugin";
 
 vi.mock("payload", async (importOriginal) => {
   const original = await importOriginal<typeof import("payload")>();

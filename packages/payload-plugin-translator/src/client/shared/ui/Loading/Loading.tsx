@@ -1,6 +1,6 @@
 import classNames from "classnames";
 
-import { getBarCount, type LoadingSize } from "./barCount.js";
+import { getBarCount, type LoadingSize } from "./barCount";
 import styles from "./styles.module.scss";
 
 type LoadingProps = {

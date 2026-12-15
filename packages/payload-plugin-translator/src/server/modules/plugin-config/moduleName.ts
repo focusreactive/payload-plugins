@@ -1,6 +1,6 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
-import { RESERVED_MODULE_NAMES, TRANSLATOR_NAMESPACE } from "./builtInNames.js";
+import { RESERVED_MODULE_NAMES, TRANSLATOR_NAMESPACE } from "./builtInNames";
 
 const NAME = /^[a-z0-9][a-z0-9_-]*$/u;
 

@@ -1,4 +1,4 @@
-import { CheckIcon } from "../../../shared/lib/assets/icons/CheckIcon.js";
+import { CheckIcon } from "../../../shared/lib/assets/icons/CheckIcon";
 
 import styles from "./styles.module.scss";
 

@@ -1,21 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
-import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
+import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
 
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),
 }));
 
-vi.mock("../../../shared/access/refusedTargets.js", () => ({
+vi.mock("../../../shared/access/refusedTargets", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
 }));
 
-const { EnqueueTranslationHandler } = await import("../handler.js");
+const { EnqueueTranslationHandler } = await import("../handler");
 
 const ANNA = { id: "anna", collection: "users", _strategy: "local-jwt" };
 

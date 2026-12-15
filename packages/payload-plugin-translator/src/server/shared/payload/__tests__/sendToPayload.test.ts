@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
-import type { ApprovedWrite } from "../ApprovedWrite.js";
-import { sendToPayload } from "../sendToPayload.js";
-import { payloadWithBoth } from "./fixtures/payloadWithBoth.js";
+import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext";
+import type { ApprovedWrite } from "../ApprovedWrite";
+import { sendToPayload } from "../sendToPayload";
+import { payloadWithBoth } from "./fixtures/payloadWithBoth";
 
 const DATA = { title: "Kopf" } as unknown as ApprovedWrite;
 const DRAFT = { locale: "de", fallbackLocale: "en", draft: true, autosave: false } as const;

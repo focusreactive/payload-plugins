@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import { withJsonBody } from "../withJsonBody.js";
+import { withJsonBody } from "../withJsonBody";
 
 const asking = (headers: Record<string, string>): PayloadRequest => {
   return { headers: new Headers(headers) } as unknown as PayloadRequest;

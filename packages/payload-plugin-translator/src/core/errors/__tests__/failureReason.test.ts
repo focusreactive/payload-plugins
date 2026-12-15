@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REASONS, markFailureReason, readFailureReason } from "../failureReason.js";
+import { REASONS, markFailureReason, readFailureReason } from "../failureReason";
 
 describe("markFailureReason / readFailureReason", () => {
   for (const reason of REASONS) {

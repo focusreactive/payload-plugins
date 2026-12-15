@@ -3,10 +3,10 @@
 import { Pill } from "@payloadcms/ui";
 import type { ReactNode } from "react";
 
-import type { InstanceView } from "../../types.js";
-import { formatDateTime, personName, type People, type T } from "../shared/format.js";
-import { PILL_STYLE, toneOf, type RunTone } from "../shared/indicator.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+import type { InstanceView } from "../../types";
+import { formatDateTime, personName, type People, type T } from "../shared/format";
+import { PILL_STYLE, toneOf, type RunTone } from "../shared/indicator";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 const LABEL: Record<RunTone, Parameters<T>[0]> = {
   attention: "statusYourTurn",

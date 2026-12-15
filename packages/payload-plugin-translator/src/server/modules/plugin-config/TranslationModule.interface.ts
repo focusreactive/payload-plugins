@@ -1,9 +1,9 @@
 import type { Payload } from "payload";
 
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
-import type { RunTarget } from "../translation-run/index.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
+import type { RunTarget } from "../translation-run/index";
 
-import type { ModuleContext } from "./types.js";
+import type { ModuleContext } from "./types";
 
 export type ModuleBeforeTranslation = {
   readonly payload: Payload;

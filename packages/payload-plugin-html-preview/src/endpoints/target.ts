@@ -1,8 +1,8 @@
 import { type Caller, type Guard, GuardError } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
 
-import { MAX_ID_LENGTH } from "../lib/constants.js";
-import type { HtmlPreviewCapability } from "../types.js";
+import { MAX_ID_LENGTH } from "../lib/constants";
+import type { HtmlPreviewCapability } from "../types";
 
 export type Target = { collection: CollectionSlug; id: string };
 

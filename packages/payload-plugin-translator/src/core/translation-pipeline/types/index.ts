@@ -5,5 +5,5 @@ export type {
   LeafOutcome,
   PipelineResult,
   SettledAnswer,
-} from "./Pipeline.js";
-export type { PipelineContext, PipelineStage } from "./PipelineContext.js";
+} from "./Pipeline";
+export type { PipelineContext, PipelineStage } from "./PipelineContext";

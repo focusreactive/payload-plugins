@@ -1,13 +1,13 @@
-import type { AskModel } from "../../translation-providers/shared/AskModel.provider.js";
-import { CORPUS } from "./corpus.js";
-import type { Judgement } from "./Judgement.types.js";
-import { judgeDocument } from "./judgeDocument.js";
-import type { Connect, Measurement } from "./Measurement.types.js";
-import { readRunOptions } from "./runOptions.js";
-import type { Row } from "./Row.types.js";
-import { isWorthKeeping, savedRepliesText } from "./savedReplies.js";
-import type { SavedReply } from "./SavedReply.types.js";
-import { tally } from "./tally.js";
+import type { AskModel } from "../../translation-providers/shared/AskModel.provider";
+import { CORPUS } from "./corpus";
+import type { Judgement } from "./Judgement.types";
+import { judgeDocument } from "./judgeDocument";
+import type { Connect, Measurement } from "./Measurement.types";
+import { readRunOptions } from "./runOptions";
+import type { Row } from "./Row.types";
+import { isWorthKeeping, savedRepliesText } from "./savedReplies";
+import type { SavedReply } from "./SavedReply.types";
+import { tally } from "./tally";
 
 const MISSING_KEY_MESSAGE =
   "OPENAI_API_KEY is not set. The measurement calls OpenAI and costs money, so it never runs without a key.\n" +

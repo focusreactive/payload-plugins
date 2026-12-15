@@ -1,5 +1,5 @@
-import { previewConfigOf, resolvePreview } from "./preview.js";
-import type { RowLevel } from "./resolveRowChain.js";
+import { previewConfigOf, resolvePreview } from "./preview";
+import type { RowLevel } from "./resolveRowChain";
 
 export type LabelValue = unknown;
 

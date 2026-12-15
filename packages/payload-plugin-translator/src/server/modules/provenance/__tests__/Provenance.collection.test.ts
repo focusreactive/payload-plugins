@@ -4,8 +4,8 @@ import {
   isProvenanceCollection,
   ensureProvenanceCollectionRegistered,
   DEFAULT_PROVENANCE_SLUG,
-} from "../Provenance.collection.js";
-import type { ManagedCollectionsConfig } from "../Provenance.shapes.js";
+} from "../Provenance.collection";
+import type { ManagedCollectionsConfig } from "../Provenance.shapes";
 
 describe("makeProvenanceCollection", () => {
   it("defaults to the translator-provenance slug", () => {

@@ -1,14 +1,14 @@
-import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { translationLanguages } from "../../server/features/_lib/translationLanguages";
 import { describe, it, expect, vi } from "vitest";
 import type { Field } from "payload";
-import { TranslationPipeline } from "../../core/translation-pipeline/TranslationPipeline.js";
-import { everySelectableAddress } from "./fixtures/selection.js";
+import { TranslationPipeline } from "../../core/translation-pipeline/TranslationPipeline";
+import { everySelectableAddress } from "./fixtures/selection";
 import type {
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
-} from "../../core/domain/translation-providers/index.js";
-import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+} from "../../core/domain/translation-providers/index";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index";
 
 const createMockProvider = (): TranslationProvider => ({
   translate: vi.fn().mockImplementation(async (input: TranslationInput) => {

@@ -1,3 +1,3 @@
-export { TranslatorError, mustPropagate } from "./TranslatorError.js";
-export { TranslatorBug } from "./TranslatorBug.js";
-export { TranslatorConfigError } from "./TranslatorConfigError.js";
+export { TranslatorError, mustPropagate } from "./TranslatorError";
+export { TranslatorBug } from "./TranslatorBug";
+export { TranslatorConfigError } from "./TranslatorConfigError";

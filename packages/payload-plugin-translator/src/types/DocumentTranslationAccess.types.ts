@@ -1,4 +1,4 @@
-import type { TranslatorGate } from "./TranslatorAccess.types.js";
+import type { TranslatorGate } from "./TranslatorAccess.types";
 
 /**
  * The three rights the document-translation module asks, answered where the module is listed:

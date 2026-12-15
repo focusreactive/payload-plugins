@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { BlockLike, BlockSlug, FieldLike } from "./types.js";
-import { projectFieldsToFieldLike } from "./projectFieldLike.js";
-import { referencedBlocks } from "./referencedBlocks.js";
-import { inlineBlocks, walkSchema } from "./walkSchema.js";
+import type { BlockLike, BlockSlug, FieldLike } from "./types";
+import { projectFieldsToFieldLike } from "./projectFieldLike";
+import { referencedBlocks } from "./referencedBlocks";
+import { inlineBlocks, walkSchema } from "./walkSchema";
 
 const sectionsByReference = (blockReferences: (BlockLike | BlockSlug)[]): FieldLike => ({
   type: "blocks",

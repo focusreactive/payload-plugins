@@ -1,6 +1,6 @@
 /** Never imported and never run: `check-types` fails if any `@ts-expect-error` below stops being an error. */
 
-import type { CollectionWorld } from "../worldOfCollection.js";
+import type { CollectionWorld } from "../worldOfCollection";
 
 type Layered = Extract<CollectionWorld, { kind: "layered" }>;
 type SingleLayer = Extract<CollectionWorld, { kind: "single-layer" }>;

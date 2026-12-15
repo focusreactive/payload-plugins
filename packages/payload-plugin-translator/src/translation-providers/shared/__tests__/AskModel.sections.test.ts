@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { createTranslationProvider, type ModelRequest } from "../AskModel.provider.js";
-import { KeySetMismatchError } from "../errors/index.js";
-import { inlineMarksInstruction } from "../wire/index.js";
-import { recordingAsk } from "./fixtures/askModel.js";
+import { createTranslationProvider, type ModelRequest } from "../AskModel.provider";
+import { KeySetMismatchError } from "../errors/index";
+import { inlineMarksInstruction } from "../wire/index";
+import { recordingAsk } from "./fixtures/askModel";
 import type {
   TranslationInput,
   TranslationRequest,
-} from "../../../core/domain/translation-providers/index.js";
+} from "../../../core/domain/translation-providers/index";
 
 const request: TranslationRequest = {
   sourceLng: "en",

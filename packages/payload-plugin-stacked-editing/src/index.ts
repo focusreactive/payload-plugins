@@ -1,4 +1,4 @@
-export { stackedEditing } from "./plugin.js";
-export type { StackedEditingOptions } from "./types.js";
-export { definePreview } from "./lib/preview.js";
-export type { PreviewConfig, PreviewSelect } from "./lib/preview.js";
+export { stackedEditing } from "./plugin";
+export type { StackedEditingOptions } from "./types";
+export { definePreview } from "./lib/preview";
+export type { PreviewConfig, PreviewSelect } from "./lib/preview";

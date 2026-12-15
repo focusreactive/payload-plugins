@@ -1,6 +1,6 @@
-import type { DocumentAddress } from "../document-address/index.js";
-import type { FieldFingerprints } from "../content-projection/computeFieldFingerprints.js";
-import type { SourceFingerprinter } from "../content-projection/sourceFingerprinter.js";
+import type { DocumentAddress } from "../document-address/index";
+import type { FieldFingerprints } from "../content-projection/computeFieldFingerprints";
+import type { SourceFingerprinter } from "../content-projection/sourceFingerprinter";
 
 function sameFingerprints(before: FieldFingerprints, after: FieldFingerprints): boolean {
   const addresses = Object.keys(before);

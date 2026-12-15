@@ -8,13 +8,13 @@ import {
   planSummary,
   runControlNames,
   translateText,
-} from "../../../entities/translation/index.js";
-import type { MenuItem } from "../../../shared/ui/MoreMenu/index.js";
-import { SplitButton } from "../../../shared/ui/SplitButton/index.js";
-import { BarLine } from "./BarLine.js";
-import type { RunCommands } from "./RunCommands.types.js";
-import { RunButton } from "./RunButton.js";
-import { RunRules } from "./RunRules.js";
+} from "../../../entities/translation/index";
+import type { MenuItem } from "../../../shared/ui/MoreMenu/index";
+import { SplitButton } from "../../../shared/ui/SplitButton/index";
+import { BarLine } from "./BarLine";
+import type { RunCommands } from "./RunCommands.types";
+import { RunButton } from "./RunButton";
+import { RunRules } from "./RunRules";
 
 type StartControlProps = {
   state: IdleBarState;

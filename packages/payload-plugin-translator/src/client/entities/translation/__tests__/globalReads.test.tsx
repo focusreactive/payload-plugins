@@ -4,11 +4,11 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { describe, expect, it } from "vitest";
 
-import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext.js";
-import { useQueueDocumentTranslation } from "../mutations/useQueueDocumentTranslation.js";
-import { useDocumentTranslationState } from "../queries/useDocumentTranslationState.js";
-import { translationKeys } from "../queries/translationKeys.js";
-import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
+import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext";
+import { useQueueDocumentTranslation } from "../mutations/useQueueDocumentTranslation";
+import { useDocumentTranslationState } from "../queries/useDocumentTranslationState";
+import { translationKeys } from "../queries/translationKeys";
+import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture";
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 

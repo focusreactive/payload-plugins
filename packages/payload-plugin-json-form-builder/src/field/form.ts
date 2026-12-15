@@ -1,4 +1,4 @@
-import { blankRow, HIDDEN, isObject, isTyped, type TypedNode } from "./typedJson.js";
+import { blankRow, HIDDEN, isObject, isTyped, type TypedNode } from "./typedJson";
 
 type Node = Record<string, unknown>;
 

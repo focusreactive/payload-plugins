@@ -3,9 +3,9 @@ import {
   UNANSWERED,
   parseSourceFingerprint,
   serializeSourceFingerprint,
-} from "../SourceFingerprint.js";
-import { asHash } from "../__tests__/fixtures/claims.js";
-import { SOURCE_HASH_PATTERN } from "../../content-projection/computeFieldFingerprints.js";
+} from "../SourceFingerprint";
+import { asHash } from "../__tests__/fixtures/claims";
+import { SOURCE_HASH_PATTERN } from "../../content-projection/computeFieldFingerprints";
 import { describe, expect, it } from "vitest";
 
 const SHA256_HEX_LENGTH = 64;

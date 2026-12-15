@@ -1,5 +1,5 @@
-import type { DocumentAddress } from "../../core/domain/document-address/index.js";
-import type { LanguageCode } from "../../core/domain/translation-providers/index.js";
+import type { DocumentAddress } from "../../core/domain/document-address/index";
+import type { LanguageCode } from "../../core/domain/translation-providers/index";
 
 type PromptAddition = string;
 

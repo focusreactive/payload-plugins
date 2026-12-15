@@ -1,3 +1,3 @@
-export { DataReconcilerStage } from "./data-reconciler/index.js";
-export { TranslationStage } from "./translation/index.js";
-export { TranslationMutatorStage } from "./translation-applicator/index.js";
+export { DataReconcilerStage } from "./data-reconciler/index";
+export { TranslationStage } from "./translation/index";
+export { TranslationMutatorStage } from "./translation-applicator/index";

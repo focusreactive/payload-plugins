@@ -1,4 +1,4 @@
-import type { paragraph } from "../translation-path/fixtures/lexical.js";
+import type { paragraph } from "../translation-path/fixtures/lexical";
 
 type LexicalParagraph = ReturnType<typeof paragraph>;
 

@@ -2,11 +2,11 @@ import type {
   EnqueueDocumentRequest,
   EnqueueGlobalRequest,
   LocaleScopeBody,
-} from "../../../../types/wire/ActionBodies.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "./DocumentAddress.types.js";
-import type { TranslationScope } from "./DocumentEnqueue.types.js";
-import type { RunScope } from "./RunPlan.types.js";
+} from "../../../../types/wire/ActionBodies";
+import type { LocaleCode } from "../../../../types/wire/primitives";
+import type { DocumentAddress } from "./DocumentAddress.types";
+import type { TranslationScope } from "./DocumentEnqueue.types";
+import type { RunScope } from "./RunPlan.types";
 
 type EnqueueBody =
   | Omit<EnqueueDocumentRequest, "publish_on_translation">

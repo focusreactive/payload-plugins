@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ServerResponse } from "../ServerResponse.js";
+import { ServerResponse } from "../ServerResponse";
 
 describe("ServerResponse", () => {
   describe("success responses", () => {

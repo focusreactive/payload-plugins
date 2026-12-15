@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import SideDrawer from "../../SideDrawer/SideDrawer.js";
-import { ConfirmDialog } from "../ConfirmDialog.js";
-import type { ConfirmDialogProps } from "../ConfirmDialog.types.js";
+import SideDrawer from "../../SideDrawer/SideDrawer";
+import { ConfirmDialog } from "../ConfirmDialog";
+import type { ConfirmDialogProps } from "../ConfirmDialog.types";
 
 type Handlers = {
   onConfirm: ReturnType<typeof vi.fn>;

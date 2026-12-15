@@ -2,9 +2,9 @@ import {
   collectTranslationTargets,
   type CollectOptions,
   type TranslationTarget,
-} from "../../../traversal/index.js";
-import type { IdPath } from "./idPath.js";
-import { walkAddress } from "./walkAddress.js";
+} from "../../../traversal/index";
+import type { IdPath } from "./idPath";
+import { walkAddress } from "./walkAddress";
 
 export type CrossedPiece = {
   foundAt: IdPath;

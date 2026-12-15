@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import { TRANSLATE } from "../../../modules/plugin-config/rights.js";
+import { TRANSLATE } from "../../../modules/plugin-config/rights";
 
-import { createGetCollectionStatusRoute } from "../route.js";
-import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { createGetCollectionStatusRoute } from "../route";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
 describe("createGetCollectionStatusRoute (contract)", () => {
   it("is GET /collection/:collection_slug, asked against translate", () => {

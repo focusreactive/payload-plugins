@@ -3,8 +3,8 @@
 import { useTranslation } from "@payloadcms/ui";
 import { useCallback } from "react";
 
-import { NAMESPACE } from "../../translations.js";
-import type { T } from "./format.js";
+import { NAMESPACE } from "../../translations";
+import type { T } from "./format";
 
 /** `t` for the plugin's own strings, plus the admin language for dates. */
 export const useWorkflowsT = (): { t: T; language: string } => {

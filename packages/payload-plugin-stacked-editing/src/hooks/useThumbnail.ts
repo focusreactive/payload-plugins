@@ -3,7 +3,7 @@
 import { useConfig } from "@payloadcms/ui";
 import { useEffect, useState } from "react";
 
-import type { PreviewMedia } from "../lib/preview.js";
+import type { PreviewMedia } from "../lib/preview";
 
 const cache = new Map<string, Promise<string | null>>();
 

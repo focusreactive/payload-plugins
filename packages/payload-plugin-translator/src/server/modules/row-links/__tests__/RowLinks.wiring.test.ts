@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block, CollectionConfig, Config, Field, FieldHookArgs } from "payload";
 
-import { configureRowLinks } from "../RowLinks.wiring.js";
+import { configureRowLinks } from "../RowLinks.wiring";
 
 const LINK = "translatorKitSource";
 

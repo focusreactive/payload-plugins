@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { FieldLike } from "./fixtures/payloadFields.js";
-import { LEXICAL_ID, lexicalLanguage } from "./fixtures/lexical.js";
-import { fromPayload, lexicalPost, postsSchema } from "./fixtures/harness.js";
-import { sentTextsOf } from "./fixtures/sentText.js";
+import type { FieldLike } from "./fixtures/payloadFields";
+import { LEXICAL_ID, lexicalLanguage } from "./fixtures/lexical";
+import { fromPayload, lexicalPost, postsSchema } from "./fixtures/harness";
+import { sentTextsOf } from "./fixtures/sentText";
 
 /** A marked sibling, so "nothing came from the rich text" cannot be met by collecting nothing. */
 const withTitle = (content: FieldLike[]): FieldLike[] => [

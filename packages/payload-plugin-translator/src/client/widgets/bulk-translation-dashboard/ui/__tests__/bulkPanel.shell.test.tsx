@@ -2,15 +2,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture.js";
-import { SessionStorageBulkSelectionRepository } from "../../../../entities/bulk-selection/index.js";
-import {
-  CHOICES,
-  LABELS,
-  type BulkWorld,
-  entriesOf,
-  renderBulkWorld,
-} from "./bulkWorld.fixture.js";
+import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture";
+import { SessionStorageBulkSelectionRepository } from "../../../../entities/bulk-selection/index";
+import { CHOICES, LABELS, type BulkWorld, entriesOf, renderBulkWorld } from "./bulkWorld.fixture";
 
 const PAYLOAD = vi.hoisted(() => ({
   query: { search: "", where: { _status: { equals: "published" } } },
@@ -64,7 +58,7 @@ vi.stubGlobal(
   }
 );
 
-const BulkTranslationDashboard = (await import("../BulkTranslationDashboard.js")).default;
+const BulkTranslationDashboard = (await import("../BulkTranslationDashboard")).default;
 
 type ShowOptions = Omit<BulkWorld, "stored"> & {
   stored?: BulkWorld["stored"];

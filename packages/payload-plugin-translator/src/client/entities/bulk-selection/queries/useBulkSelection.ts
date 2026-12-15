@@ -1,8 +1,8 @@
-import type { CollectionSlug } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug } from "../../../../types/wire/primitives";
 import { useQuery } from "@tanstack/react-query";
 
-import { useBulkSelectionContext } from "../api/BulkSelectionContext.js";
-import { bulkSelectionKeys } from "./bulkSelectionKeys.js";
+import { useBulkSelectionContext } from "../api/BulkSelectionContext";
+import { bulkSelectionKeys } from "./bulkSelectionKeys";
 
 /**
  * Reads storage only after mount, so the server's HTML and the first client frame agree.

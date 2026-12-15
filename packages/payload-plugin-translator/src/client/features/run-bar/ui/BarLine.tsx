@@ -3,7 +3,7 @@
 import classNames from "classnames";
 import { type ReactNode, useRef } from "react";
 
-import { useTextCut } from "./useTextCut.js";
+import { useTextCut } from "./useTextCut";
 
 import styles from "./styles.module.scss";
 

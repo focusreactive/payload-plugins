@@ -1,5 +1,5 @@
-import type { DocumentId, IsoDateTime, LocaleCode } from "./primitives.js";
-import type { RunState } from "./RunState.js";
+import type { DocumentId, IsoDateTime, LocaleCode } from "./primitives";
+import type { RunState } from "./RunState";
 
 export const MOST_IDS_A_PAGE_MAY_ASK_ABOUT = 100;
 

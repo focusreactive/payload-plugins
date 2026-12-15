@@ -1,4 +1,4 @@
-import type { TranslatableValue } from "../../domain/translation-providers/index.js";
+import type { TranslatableValue } from "../../domain/translation-providers/index";
 
 export type Weight = {
   readonly characters: number;

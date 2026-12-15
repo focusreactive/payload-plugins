@@ -1,4 +1,4 @@
-import { TranslatorConfigError } from "../../../core/errors/index.js";
+import { TranslatorConfigError } from "../../../core/errors/index";
 
 const SEGMENT = /^(?:[a-z0-9_-]+|:[A-Za-z_]\w*)$/u;
 

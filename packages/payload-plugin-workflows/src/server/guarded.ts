@@ -1,8 +1,8 @@
 import type { System } from "@focus-reactive/payload-plugin-guard";
 import { isValidID, type CollectionSlug, type Payload, type PayloadRequest } from "payload";
 
-import { EVENTS_SLUG, RUNS_SLUG } from "../constants.js";
-import type { WorkflowsSettings } from "../plugin.js";
+import { EVENTS_SLUG, RUNS_SLUG } from "../constants";
+import type { WorkflowsSettings } from "../plugin";
 
 export const RUNS = RUNS_SLUG as CollectionSlug;
 export const EVENTS = EVENTS_SLUG as CollectionSlug;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { LocaleState } from "../../../../../types/wire/DocumentTranslationState.js";
-import { documentPanelStatus, hasLiveRun } from "../documentPanelStatus.js";
+import type { LocaleState } from "../../../../../types/wire/DocumentTranslationState";
+import { documentPanelStatus, hasLiveRun } from "../documentPanelStatus";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const run = { locales: ["de"], queuedAt: AT };

@@ -1,12 +1,12 @@
 import type { CollectionSlug, GlobalSlug, Payload } from "payload";
 
-import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
-import type { GlobalAddress } from "../../../core/domain/document-address/DocumentAddress.types.js";
-import { storedKeyOf } from "../../../core/domain/document-address/index.js";
-import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
+import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText";
+import type { GlobalAddress } from "../../../core/domain/document-address/DocumentAddress.types";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
+import type { DocumentId, LocaleCode } from "../../../types/wire/primitives";
 
-import { type RequestScope, freshReq } from "./RequestScope.shapes.js";
-import { latestOf } from "./worldOfCollection.js";
+import { type RequestScope, freshReq } from "./RequestScope.shapes";
+import { latestOf } from "./worldOfCollection";
 
 /**
  * The values are read past the host's field rules and never leave this function — only the set of

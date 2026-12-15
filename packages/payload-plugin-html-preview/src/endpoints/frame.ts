@@ -4,7 +4,7 @@ import {
   sandboxHeaders,
 } from "@focus-reactive/payload-plugin-guard";
 
-import { FRAME_ASSETS } from "../frame/assets.js";
+import { FRAME_ASSETS } from "../frame/assets";
 
 export const frameHandler = ({ params }: PublicHandlerArgs<undefined>) => {
   const asset = Object.hasOwn(FRAME_ASSETS, params.file ?? "")

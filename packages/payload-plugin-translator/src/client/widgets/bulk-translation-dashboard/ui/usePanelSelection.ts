@@ -1,15 +1,15 @@
 "use client";
 
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
 import {
   useBulkSelection,
   useBulkSelectionContext,
   useBulkSelectionWrites,
-} from "../../../entities/bulk-selection/index.js";
-import { useSelectionListState } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import { useDisplayTitles } from "./useDisplayTitles.js";
+} from "../../../entities/bulk-selection/index";
+import { useSelectionListState } from "../../../entities/translation/index";
+import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useListView } from "../../../shared/lib/payload/hooks/useListView";
+import { useDisplayTitles } from "./useDisplayTitles";
 
 export function usePanelSelection(collection: string, defaultLocale: LocaleCode | undefined) {
   const { maxDocumentsPerRequest } = useTranslateKitConfig();

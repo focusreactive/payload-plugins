@@ -4,9 +4,9 @@
 
 import type { PayloadRequest } from "payload";
 
-import { RUNS, settingsOf, systemOf } from "./guarded.js";
-import type { InstanceDoc, Subject } from "./store.js";
-import { writing } from "./transaction.js";
+import { RUNS, settingsOf, systemOf } from "./guarded";
+import type { InstanceDoc, Subject } from "./store";
+import { writing } from "./transaction";
 
 export type VisibilityValues = Record<string, unknown>;
 

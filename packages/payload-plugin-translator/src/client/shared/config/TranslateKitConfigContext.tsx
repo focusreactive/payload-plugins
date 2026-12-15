@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type PropsWithChildren } from "react";
 
-import type { TranslateKitConfig } from "../../../types/wire/TranslateKitConfig.js";
+import type { TranslateKitConfig } from "../../../types/wire/TranslateKitConfig";
 
 export class TranslateKitConfigMissingError extends Error {
   constructor() {

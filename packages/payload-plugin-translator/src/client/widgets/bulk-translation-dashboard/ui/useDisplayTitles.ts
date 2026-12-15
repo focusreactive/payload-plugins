@@ -2,9 +2,9 @@
 
 import { useConfig } from "@payloadcms/ui";
 
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { SelectionEntry } from "../../../entities/bulk-selection/index.js";
-import { useDocumentTitles } from "../../../entities/collection-documents/index.js";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
+import type { SelectionEntry } from "../../../entities/bulk-selection/index";
+import { useDocumentTitles } from "../../../entities/collection-documents/index";
 
 type TitleRequest = {
   collection: string;

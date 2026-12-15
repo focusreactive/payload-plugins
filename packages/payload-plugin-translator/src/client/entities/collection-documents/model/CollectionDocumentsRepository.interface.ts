@@ -1,9 +1,9 @@
-import type { CollectionSlug, DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug, DocumentId, LocaleCode } from "../../../../types/wire/primitives";
 import type {
   TitleInLocale,
   ViewDocuments,
   ViewDocumentsQuery,
-} from "../../../../types/wire/ViewDocuments.js";
+} from "../../../../types/wire/ViewDocuments";
 
 export type MatchingRequest = {
   collection: CollectionSlug;

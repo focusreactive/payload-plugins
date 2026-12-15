@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, Field, PayloadRequest } from "payload";
 
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
 import {
   nothingSent,
   pipelineResult,
-} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import { evaluatorsDouble } from "../../../shared/access/__tests__/fixtures/evaluatorsDouble.js";
-import { translationLanguages } from "../../_lib/index.js";
-import { TranslateFieldHandler } from "../handler.js";
-import type { FieldTranslationConfig } from "../model.js";
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { evaluatorsDouble } from "../../../shared/access/__tests__/fixtures/evaluatorsDouble";
+import { translationLanguages } from "../../_lib/index";
+import { TranslateFieldHandler } from "../handler";
+import type { FieldTranslationConfig } from "../model";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
@@ -20,9 +20,9 @@ vi.mock("payload", async (importOriginal) => ({
   createLocalReq: vi.fn(),
 }));
 
-vi.mock("../../../../core/translation-pipeline/index.js", async () => {
+vi.mock("../../../../core/translation-pipeline/index", async () => {
   const fixture =
-    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
   return { translateContent: vi.fn().mockResolvedValue(fixture.nothingSent) };
 });
 
@@ -34,7 +34,7 @@ const globalEvaluator = payloadModule.docAccessOperationGlobal as unknown as Ret
 const localReq = payloadModule.createLocalReq as unknown as ReturnType<typeof vi.fn>;
 
 const translateContent = async () =>
-  (await import("../../../../core/translation-pipeline/index.js"))
+  (await import("../../../../core/translation-pipeline/index"))
     .translateContent as unknown as ReturnType<typeof vi.fn>;
 
 const field = (config: Record<string, unknown>): Field => config as unknown as Field;

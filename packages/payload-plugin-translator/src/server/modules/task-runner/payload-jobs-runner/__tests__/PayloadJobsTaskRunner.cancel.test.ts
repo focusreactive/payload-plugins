@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload } from "payload";
 
-import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner.js";
-import type { PayloadJobsRunnerConfig } from "../config.js";
+import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner";
+import type { PayloadJobsRunnerConfig } from "../config";
 
 const testContext = {
   handler: vi.fn().mockResolvedValue(undefined),

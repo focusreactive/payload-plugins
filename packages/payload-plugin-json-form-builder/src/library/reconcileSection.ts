@@ -1,5 +1,5 @@
-import { valued } from "../field/edits.js";
-import { isTyped, type TypedNode, type TypedRoot } from "../field/typedJson.js";
+import { valued } from "../field/edits";
+import { isTyped, type TypedNode, type TypedRoot } from "../field/typedJson";
 
 const sourceOf = (node: TypedNode) => node.source ?? "";
 

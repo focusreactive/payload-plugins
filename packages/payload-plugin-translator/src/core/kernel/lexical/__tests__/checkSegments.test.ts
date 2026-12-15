@@ -5,7 +5,7 @@ import {
   checkSegments,
   type AnsweredSegment,
   type SentSegment,
-} from "../checkSegments.js";
+} from "../checkSegments";
 
 const sent = (id: number, text: string | null): SentSegment => ({ id, text });
 const answered = (id: number, text: string): AnsweredSegment => ({ id, text });

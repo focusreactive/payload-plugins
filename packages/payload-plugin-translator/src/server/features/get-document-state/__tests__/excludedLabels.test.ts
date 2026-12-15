@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type ConfiguredField, collectionPresentation } from "../collectionPresentation.js";
-import { excludedLabels } from "../excludedLabels.js";
+import { type ConfiguredField, collectionPresentation } from "../collectionPresentation";
+import { excludedLabels } from "../excludedLabels";
 
 const excluding = { custom: { translateKit: { exclude: true } } };
 

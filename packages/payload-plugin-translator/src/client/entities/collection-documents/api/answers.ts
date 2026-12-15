@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { ViewDocuments } from "../../../../types/wire/ViewDocuments.js";
-import { viewDocumentSchema } from "../../../shared/api/viewDocumentSchema.js";
+import type { ViewDocuments } from "../../../../types/wire/ViewDocuments";
+import { viewDocumentSchema } from "../../../shared/api/viewDocumentSchema";
 
 export const viewDocumentsAnswer: z.ZodType<{ data: ViewDocuments }> = z.object({
   data: z.object({

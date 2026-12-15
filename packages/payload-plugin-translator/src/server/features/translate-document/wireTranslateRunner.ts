@@ -1,5 +1,5 @@
-import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { TranslationLifecycleCallbacks } from "../../modules/lifecycle/index.js";
+import type { ConfigModifier } from "../../../types/ConfigModifier";
+import type { TranslationLifecycleCallbacks } from "../../modules/lifecycle/index";
 import {
   filtersFromStore,
   listsFromStore,
@@ -7,18 +7,18 @@ import {
   RunRecordMissing,
   type RunRecord,
   type RunRecordStoreFactory,
-} from "../../modules/runs/index.js";
+} from "../../modules/runs/index";
 import type {
   TaskRunnerContext,
   TaskRunnerFactory,
   TaskRunnerProvider,
-} from "../../modules/task-runner/index.js";
-import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
+} from "../../modules/task-runner/index";
+import { asRequester } from "../../shared/payload/RequestScope.shapes";
 
-import { translateDocument } from "./translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "./TranslateDocument.types.js";
-import { recordThenNotify } from "./recordThenNotify.js";
-import { now, writeOrLog } from "./runRecordWrites.js";
+import { translateDocument } from "./translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "./TranslateDocument.types";
+import { recordThenNotify } from "./recordThenNotify";
+import { now, writeOrLog } from "./runRecordWrites";
 
 type WireTranslateRunnerParams = {
   translation: TranslateDocumentDeps;

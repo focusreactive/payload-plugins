@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { TooManyCrossingsError } from "../errors/index.js";
+import { TooManyCrossingsError } from "../errors/index";
 import {
   CROSSINGS_PER_LEVEL,
   LEVELS,
   collect,
   richTextNestedThroughEmbeds,
-} from "./fixtures/harness.js";
+} from "./fixtures/harness";
 
 describe("the crossing cap", () => {
   it("allows exactly the crossings it was given, and no more", () => {

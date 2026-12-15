@@ -1,9 +1,9 @@
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
+import { asHash } from "../../../../core/domain/provenance/__tests__/fixtures/claims";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload } from "payload";
-import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import { PayloadProvenanceStore } from "../Provenance.store.js";
+import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index";
+import { PayloadProvenanceStore } from "../Provenance.store";
 
 const SLUG = "translator-provenance";
 

@@ -1,4 +1,4 @@
-import type { LeafAddress } from "../content-projection/idPath.js";
+import type { LeafAddress } from "../content-projection/idPath";
 
 /**
  * One answer to "which leaves belong in this run" — a rule's answer, or the addresses a request

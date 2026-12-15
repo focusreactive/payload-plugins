@@ -1,8 +1,8 @@
-import type { DocumentRunState } from "../../../../types/wire/DocumentRunState.js";
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
-import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { Abilities } from "../../../../types/wire/TranslateKitConfig.js";
-import type { RunPlan } from "./RunPlan.types.js";
+import type { DocumentRunState } from "../../../../types/wire/DocumentRunState";
+import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState";
+import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives";
+import type { Abilities } from "../../../../types/wire/TranslateKitConfig";
+import type { RunPlan } from "./RunPlan.types";
 
 export type IdleBarState =
   | { readonly kind: "no-right" }

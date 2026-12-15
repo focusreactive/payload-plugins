@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { collectTranslationTargets } from "../../../traversal/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
-import { addressOf } from "../../__tests__/addresses.js";
-import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language.js";
-import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText.js";
+import { collectTranslationTargets } from "../../../traversal/index";
+import type { FieldLike } from "../../../core/kernel/field-traversal/index";
+import { addressOf } from "../../__tests__/addresses";
+import { PAYLOAD_FIELDS_ID, payloadFieldsLanguage } from "../PayloadFields.language";
+import { sentTextsOf } from "../../../traversal/__tests__/fixtures/sentText";
 
 const schema: FieldLike[] = [
   { type: "text", name: "title", localized: true },

@@ -1,9 +1,9 @@
 import type { PayloadRequest } from "payload";
 
-import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
+import type { TranslatorGate } from "../../../types/TranslatorAccess.types";
 
-import type { GateVerdict } from "./AskGate.types.js";
-import { channelOf } from "./channelOf.js";
+import type { GateVerdict } from "./AskGate.types";
+import { channelOf } from "./channelOf";
 
 export function isNavigationSignal(error: unknown): boolean {
   return typeof error === "object" && error !== null && "digest" in error;

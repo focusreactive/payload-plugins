@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Payload } from "payload";
-import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner.js";
-import type { PayloadJobsRunnerConfig } from "../config.js";
-import type { PayloadJob } from "../store/types.js";
-import { aWork } from "../../__tests__/fixtures/aWork.js";
-import { askOf } from "../../../../shared/access/authorised.js";
-import { asRequester } from "../../../../shared/payload/RequestScope.shapes.js";
-import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
+import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner";
+import type { PayloadJobsRunnerConfig } from "../config";
+import type { PayloadJob } from "../store/types";
+import { aWork } from "../../__tests__/fixtures/aWork";
+import { askOf } from "../../../../shared/access/authorised";
+import { asRequester } from "../../../../shared/payload/RequestScope.shapes";
+import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index";
 
 const testContext = {
   handler: vi.fn().mockResolvedValue(undefined),

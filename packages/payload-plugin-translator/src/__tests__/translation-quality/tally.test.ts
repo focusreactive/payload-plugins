@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PARAGRAPH_FIELDS, PLAIN_FIELD } from "./corpus.js";
-import type { FieldFailure, Judgement, Verdicts } from "./Judgement.types.js";
-import { tally } from "./tally.js";
+import { PARAGRAPH_FIELDS, PLAIN_FIELD } from "./corpus";
+import type { FieldFailure, Judgement, Verdicts } from "./Judgement.types";
+import { tally } from "./tally";
 
 const judged = (failed: Record<string, FieldFailure[]>, plainUntouched: boolean): Judgement => {
   const verdicts: Verdicts = Object.fromEntries(

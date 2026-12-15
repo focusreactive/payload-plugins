@@ -1,6 +1,6 @@
-import type { DocumentAddress } from "../../../core/domain/document-address/index.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
 
-import type { readByTheCaller } from "./readByTheCaller.js";
+import type { readByTheCaller } from "./readByTheCaller";
 
 /**
  * Minted only by `requireReadableDocument`, after Payload's read rules let the caller see it.

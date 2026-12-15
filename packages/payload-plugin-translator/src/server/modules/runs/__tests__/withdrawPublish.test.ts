@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 
-import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
-import { PayloadRunRecordStore } from "../RunRecord.store.js";
-import type { RunSettlement, RunStart } from "../RunRecord.types.js";
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
+import { PayloadRunRecordStore } from "../RunRecord.store";
+import type { RunSettlement, RunStart } from "../RunRecord.types";
 import {
   createSharedRowTable,
   type SharedRowTable,
   type StoredRow,
-} from "./fixtures/sharedRowTablePayload.js";
+} from "./fixtures/sharedRowTablePayload";
 
 const SLUG = "translator-runs";
 

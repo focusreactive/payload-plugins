@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import type { PanelCollaborators } from "../PanelCollaborators.types.js";
+import type { PanelCollaborators } from "../PanelCollaborators.types";
 
 export const newRequestScope = (): PanelCollaborators["scope"] => {
   const holder = new Map<unknown, unknown>();

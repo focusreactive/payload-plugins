@@ -1,8 +1,8 @@
 import type { CollectionSlug, Payload, Where } from "payload";
 
-import type { ID, RunHandle } from "../task-runner/types.js";
+import type { ID, RunHandle } from "../task-runner/types";
 
-import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes";
 
 import type {
   RunDocument,
@@ -12,8 +12,8 @@ import type {
   RunRecordKey,
   RunSettlement,
   RunStart,
-} from "./RunRecord.types.js";
-import type { RunRecordStore } from "./RunRecordStore.interface.js";
+} from "./RunRecord.types";
+import type { RunRecordStore } from "./RunRecordStore.interface";
 
 /**
  * Nothing prunes this table, so every read states its own ceiling — and a read that would answer

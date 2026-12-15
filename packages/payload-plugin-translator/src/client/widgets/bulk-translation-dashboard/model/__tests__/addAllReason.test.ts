@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addAllReason } from "../addAllReason.js";
+import { addAllReason } from "../addAllReason";
 
 const open = { grouped: false, queuing: false, totalDocs: 40, limit: 500 };
 

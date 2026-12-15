@@ -1,1 +1,1 @@
-export { TagLegend } from "./TagLegend.js";
+export { TagLegend } from "./TagLegend";

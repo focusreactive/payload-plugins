@@ -1,6 +1,6 @@
-import type { IdPath } from "../../domain/content-projection/idPath.js";
-import type { TranslatableValue } from "../../domain/translation-providers/index.js";
-import type { Member } from "./CallPlan.types.js";
+import type { IdPath } from "../../domain/content-projection/idPath";
+import type { TranslatableValue } from "../../domain/translation-providers/index";
+import type { Member } from "./CallPlan.types";
 
 type Leaf = { readonly indices: readonly number[] };
 

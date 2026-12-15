@@ -1,5 +1,5 @@
-import type { RowPairing } from "../../../domain/row-pairing/index.js";
-import type { Placement, SourceIndex, TargetIndex } from "./InsertionPlacement.types.js";
+import type { RowPairing } from "../../../domain/row-pairing/index";
+import type { Placement, SourceIndex, TargetIndex } from "./InsertionPlacement.types";
 
 type SourcePairs = RowPairing["targetOfSource"];
 

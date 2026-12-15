@@ -2,8 +2,8 @@ import type {
   TranslatableValue,
   TranslationInput,
   TranslationRequest,
-} from "../core/domain/translation-providers/index.js";
-import type { BudgetProbe } from "./CallBudget.types.js";
+} from "../core/domain/translation-providers/index";
+import type { BudgetProbe } from "./CallBudget.types";
 
 const DOCUMENT = { kind: "collection", collection: "call-budget-probe", id: "worst-case" } as const;
 const WORD = "lantern";

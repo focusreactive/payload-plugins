@@ -1,5 +1,5 @@
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
+import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives";
 
 export type TranslateGate =
   | { state: "blocked"; reason: string }

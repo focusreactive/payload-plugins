@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfig } from "@payloadcms/ui";
-import { CONFIG_KEY, type JsonFormClientConfig } from "./config.js";
+import { CONFIG_KEY, type JsonFormClientConfig } from "./config";
 
 export const useJsonFormConfig = (): JsonFormClientConfig => {
   const { config } = useConfig();
