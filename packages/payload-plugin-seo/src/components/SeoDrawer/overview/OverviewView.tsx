@@ -2,7 +2,7 @@
 
 import { Button } from "@payloadcms/ui";
 import { Monitor, Smartphone } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { AnalysisResult } from "../../../engine/types/analysis";
 import { SegmentedControl } from "../../../ui/SegmentedControl";
 import { cn } from "../../../utils/style";
@@ -34,7 +34,7 @@ export function OverviewView({
   const [category, setCategory] = useState<IssueCategory | null>(null);
   const [mode, setMode] = useState<SerpMode>("mobile");
 
-  const breakdown = useMemo(() => buildIssues(result), [result]);
+  const breakdown = buildIssues(result);
   const inCategory = <T extends { category: IssueCategory }>(items: T[]) =>
     category ? items.filter((item) => item.category === category) : items;
 

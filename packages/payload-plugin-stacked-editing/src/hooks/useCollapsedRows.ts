@@ -1,7 +1,7 @@
 "use client";
 
 import { useForm, useFormFields } from "@payloadcms/ui";
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { rowsSignature, rowsToCollapse, type CollapseMemory } from "../lib/collapseRows";
 
@@ -46,15 +46,15 @@ export const useCollapsedRows = (enabled: boolean): CollapsedRows => {
     return () => cancelAnimationFrame(frame);
   }, [dispatchFields, enabled, getFields, rows]);
 
-  const rememberEditorToggle = useCallback((fieldPath: string) => {
+  const rememberEditorToggle = (fieldPath: string) => {
     const { fieldsJustToggledByEditor } = memory.current;
     fieldsJustToggledByEditor.add(fieldPath);
     setTimeout(() => fieldsJustToggledByEditor.delete(fieldPath), EDITOR_TOGGLE_MEMORY_MS);
-  }, []);
+  };
 
-  const forgetEditorExpansion = useCallback((rowId: string) => {
+  const forgetEditorExpansion = (rowId: string) => {
     memory.current.rowsExpandedByEditor.delete(rowId);
-  }, []);
+  };
 
   return { rememberEditorToggle, forgetEditorExpansion };
 };

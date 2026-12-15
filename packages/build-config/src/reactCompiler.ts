@@ -3,6 +3,7 @@ import { transformAsync } from "@babel/core";
 
 type ReactCompilerOptions = {
   include: RegExp;
+  exclude?: RegExp;
   target: "18" | "19";
 };
 
@@ -32,27 +33,32 @@ const withInlineMap = ({ code, map }: CompiledSource): string =>
     ? `${code}\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(map).toString("base64")}`
     : code;
 
-export const reactCompilerForEsbuild = ({ include, target }: ReactCompilerOptions) => ({
+export const reactCompilerForEsbuild = ({ include, exclude, target }: ReactCompilerOptions) => ({
   name: "react-compiler",
   setup(build: {
     onLoad: (
       options: { filter: RegExp },
-      load: (args: { path: string }) => Promise<{ contents: string; loader: "ts" | "tsx" }>
+      load: (args: {
+        path: string;
+      }) => Promise<{ contents: string; loader: "ts" | "tsx" } | undefined>
     ) => void;
   }) {
-    build.onLoad({ filter: include }, async ({ path }) => ({
-      contents: withInlineMap(await compile(await readFile(path, "utf-8"), path, target)),
-      loader: isTsx(path) ? "tsx" : "ts",
-    }));
+    build.onLoad({ filter: include }, async ({ path }) => {
+      if (exclude?.test(path)) return;
+      return {
+        contents: withInlineMap(await compile(await readFile(path, "utf-8"), path, target)),
+        loader: isTsx(path) ? "tsx" : "ts",
+      };
+    });
   },
 });
 
-export const reactCompilerForVite = ({ include, target }: ReactCompilerOptions) => ({
+export const reactCompilerForVite = ({ include, exclude, target }: ReactCompilerOptions) => ({
   name: "react-compiler",
   enforce: "pre" as const,
   async transform(source: string, id: string) {
     const [path = id] = id.split("?");
-    if (!include.test(path)) return null;
+    if (!include.test(path) || exclude?.test(path)) return null;
     return compile(source, path, target);
   },
 });

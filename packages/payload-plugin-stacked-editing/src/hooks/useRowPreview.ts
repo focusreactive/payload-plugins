@@ -1,7 +1,6 @@
 "use client";
 
 import { useConfig, useFormFields } from "@payloadcms/ui";
-import { useMemo } from "react";
 
 import { rowCountOf } from "../lib/formRows";
 import { rowTypeLabelOf, type Translate } from "../lib/labels";
@@ -10,10 +9,7 @@ import type { RowLevel } from "../lib/resolveRowChain";
 
 const useImageCollections = (): Set<string> => {
   const { config } = useConfig();
-  return useMemo(
-    () => new Set(config.collections.filter((c) => Boolean(c.upload)).map((c) => c.slug)),
-    [config.collections]
-  );
+  return new Set(config.collections.filter((c) => Boolean(c.upload)).map((c) => c.slug));
 };
 
 export const useRowPreview = (level: RowLevel | undefined, translate: Translate): Preview => {

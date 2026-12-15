@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { CommentsFilters } from "../../types/filters";
 
 interface CommentsFilterContextProps {
@@ -25,10 +25,7 @@ export function CommentsFilterProvider({ children }: Props) {
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
 
-  const isAnyFilterActive = useMemo(
-    () => !filters.showResolved || filters.onlyMyThreads,
-    [filters]
-  );
+  const isAnyFilterActive = !filters.showResolved || filters.onlyMyThreads;
 
   return (
     <CommentsFilterContext.Provider value={{ filters, isAnyFilterActive, setFilter }}>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useDocumentTitle, useForm } from "@payloadcms/ui";
-import { useCallback } from "react";
 
 import type { CrumbLevel } from "../lib/breadcrumbs";
 import { rowCountOf } from "../lib/formRows";
@@ -16,8 +15,8 @@ export const useCrumbLevels = (
   const { getFields } = useForm();
   const { title } = useDocumentTitle();
   const entity = useDocumentEntity();
-  const getValue = useCallback((path: string) => getFields()[path]?.value, [getFields]);
-  const getRowCount = useCallback((path: string) => rowCountOf(getFields(), path), [getFields]);
+  const getValue = (path: string) => getFields()[path]?.value;
+  const getRowCount = (path: string) => rowCountOf(getFields(), path);
 
   const crumbLevels = levels.map((level): CrumbLevel => {
     const row = rowLabelOf(level, translate, getValue, getRowCount);

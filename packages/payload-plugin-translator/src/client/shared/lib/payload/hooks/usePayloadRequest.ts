@@ -1,5 +1,4 @@
 import { useConfig } from "@payloadcms/ui";
-import { useMemo } from "react";
 
 import { createRequest, type ApiRequest } from "../../../api/createRequest";
 
@@ -7,5 +6,5 @@ import { createRequest, type ApiRequest } from "../../../api/createRequest";
 export function usePayloadRequest(): ApiRequest {
   const { config } = useConfig();
   const baseURL = config.routes.api;
-  return useMemo(() => createRequest({ baseURL }), [baseURL]);
+  return createRequest({ baseURL });
 }

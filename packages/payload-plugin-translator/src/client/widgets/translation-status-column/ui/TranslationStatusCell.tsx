@@ -2,7 +2,6 @@
 
 import { useListDrawerContext } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
-import { useMemo } from "react";
 
 import { useSelectedIds } from "../../../entities/bulk-selection/index";
 import {
@@ -45,10 +44,7 @@ function lookOf(chip: ListChip, now: Date): ChipLook {
 export default function TranslationStatusCell({ rowData }: DefaultCellComponentProps) {
   const { collection, rows } = useListView();
   const { abilities } = useTranslateKitConfig();
-  const ids = useMemo(
-    () => (abilities.listState ? rows.map(({ id }) => id) : []),
-    [rows, abilities.listState]
-  );
+  const ids = abilities.listState ? rows.map(({ id }) => id) : [];
   const read = useListTranslationState({ collection, ids });
   const { isInDrawer } = useListDrawerContext();
   const selectedIds = useSelectedIds(collection);

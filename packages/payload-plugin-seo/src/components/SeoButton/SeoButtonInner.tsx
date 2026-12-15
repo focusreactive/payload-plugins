@@ -1,7 +1,7 @@
 "use client";
 
 import { useDocumentInfo, useLocale, useModal } from "@payloadcms/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ScoreBadge } from "./ScoreBadge";
 import { SeoTriggerButton } from "./SeoTriggerButton";
 import { SeoDrawer } from "../SeoDrawer";
@@ -84,23 +84,20 @@ export function SeoButtonInner({
     analyzeNow();
   }, [analyzeNow, lastUpdateTime]);
 
-  const open = useCallback(() => {
+  const open = () => {
     syncOnOpen();
     openModal(DRAWER_SLUG);
-  }, [openModal, syncOnOpen]);
+  };
 
-  const handleAddRelated = useCallback(() => {
+  const handleAddRelated = () => {
     const newId = addRelated();
     if (newId) setSelectedId(newId);
-  }, [addRelated]);
+  };
 
-  const handleRemove = useCallback(
-    (keyphraseId: string) => {
-      removeKeyphrase(keyphraseId);
-      setSelectedId((current) => (current === keyphraseId ? null : current));
-    },
-    [removeKeyphrase]
-  );
+  const handleRemove = (keyphraseId: string) => {
+    removeKeyphrase(keyphraseId);
+    setSelectedId((current) => (current === keyphraseId ? null : current));
+  };
 
   return (
     <SeoTriggerButton onClick={open}>

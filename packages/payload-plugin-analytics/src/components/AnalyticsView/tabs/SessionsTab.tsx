@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { SessionsTabView } from "./SessionsTabView";
 import { useSessionsQuery } from "../hooks/queries/useSessionsQuery";
 import { useSessionsOptionsQuery } from "../hooks/queries/useSessionsOptionsQuery";
@@ -19,18 +19,15 @@ export interface SessionsTabProps {
 export function SessionsTab({ dateRange, filters, onFiltersChange }: SessionsTabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const listQuery = useMemo(
-    () => ({
-      dateRange,
-      comparison: { kind: "none" as const },
-      hadLeadAction: filters.hadLeadAction,
-      source: filters.source,
-      device: filters.device,
-      country: filters.country,
-      limit: SESSIONS_PAGE_SIZE,
-    }),
-    [dateRange, filters]
-  );
+  const listQuery = {
+    dateRange,
+    comparison: { kind: "none" as const },
+    hadLeadAction: filters.hadLeadAction,
+    source: filters.source,
+    device: filters.device,
+    country: filters.country,
+    limit: SESSIONS_PAGE_SIZE,
+  };
 
   const sessions = useSessionsQuery(listQuery);
   const options = useSessionsOptionsQuery(dateRange);

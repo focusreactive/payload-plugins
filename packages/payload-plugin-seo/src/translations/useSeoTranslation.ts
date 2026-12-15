@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslation } from "@payloadcms/ui";
-import { useMemo } from "react";
 import {
   createTranslator,
   FALLBACK_LANGUAGE,
@@ -17,7 +16,7 @@ export function useSeoTranslation(): { t: Translate; language: string } {
     TRANSLATION_NAMESPACE
   ] as Messages | undefined;
 
-  const t = useMemo(() => createTranslator(language, messages), [language, messages]);
+  const t = createTranslator(language, messages);
 
   return { t, language };
 }
