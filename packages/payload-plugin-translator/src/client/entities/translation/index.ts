@@ -9,7 +9,8 @@ export {
 export { useIsQueueingList } from "./mutations/useIsQueueingList.js";
 export { useRunDocumentTranslation } from "./mutations/useRunDocumentTranslation.js";
 export { useTranslateField } from "./mutations/useTranslateField.js";
-export { useCollectionLiveDocuments } from "./queries/useCollectionLiveDocuments.js";
+export { useCollectionRuns } from "./queries/useCollectionRuns.js";
+export type { CollectionRuns } from "./model/CollectionRuns.types.js";
 export { useDocumentTranslationState } from "./queries/useDocumentTranslationState.js";
 export { translationKeys } from "./queries/translationKeys.js";
 export { useListTranslationState } from "./queries/useListTranslationState.js";

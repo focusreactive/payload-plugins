@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import { TranslationRepositoryProvider } from "../api/TranslationRepositoryContext.js";
 import { useQueueDocumentTranslation } from "../mutations/useQueueDocumentTranslation.js";
+import { useRetryCollectionTranslations } from "../mutations/useRetryCollectionTranslations.js";
 import { useRunDocumentTranslation } from "../mutations/useRunDocumentTranslation.js";
 import { translationKeys } from "../queries/translationKeys.js";
 import { InMemoryTranslationRepository } from "./InMemoryTranslationRepository.fixture.js";
@@ -131,5 +132,52 @@ describe("a run action is pending until the document read has come back", () => 
     expect(result.current.enqueue.isPending).toBe(true);
     act(() => answerTheRead?.());
     await waitFor(() => expect(result.current.enqueue.isPending).toBe(false));
+  });
+});
+
+describe("a collection retry refreshes the collection status when it settles", () => {
+  const retrySetup = () => {
+    const repository = new InMemoryTranslationRepository(
+      [{ kind: "collection", collection: "pages", id: "1" }],
+      LOCALES
+    );
+    const read = vi.fn(() => repository.getCollectionStatus("pages"));
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <TranslationRepositoryProvider repository={repository}>
+          {children}
+        </TranslationRepositoryProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        status: useQuery({ queryKey: translationKeys.collection("pages"), queryFn: read }),
+        retry: useRetryCollectionTranslations(),
+      }),
+      { wrapper }
+    );
+    return { repository, result, read };
+  };
+
+  it("after it succeeds", async () => {
+    const { result, read } = retrySetup();
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    await act(() => result.current.retry.mutateAsync("pages"));
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  });
+
+  it("after it fails", async () => {
+    const { repository, result, read } = retrySetup();
+    vi.spyOn(repository, "retryCollection").mockRejectedValue(
+      new ApiRequestError("server", "This runner cannot retry.", { status: 501 })
+    );
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    const failure = await act(() => rejectionOf(() => result.current.retry.mutateAsync("pages")));
+
+    expect(failure).toMatchObject({ status: 501 });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 });

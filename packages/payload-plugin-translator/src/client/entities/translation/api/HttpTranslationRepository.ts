@@ -3,6 +3,7 @@ import type {
   CancelGlobalResponse,
   CancelRequest,
   CancelResponse,
+  CollectionRetryResponse,
   EnqueueGlobalResponse,
   EnqueueListRequest,
   EnqueueResponse,
@@ -139,6 +140,12 @@ export class HttpTranslationRepository implements TranslationRepository {
       method,
     });
     return { refused: answer?.data.refused ? [global] : [] };
+  }
+
+  async retryCollection(collection: CollectionSlug): Promise<CollectionRetryResponse> {
+    const { method, path } = route("collectionRetry", { collection_slug: collection });
+    const answer = await this.request<WireEnvelope<CollectionRetryResponse>>(path, { method });
+    return answer.data;
   }
 
   async runNow(document: DocumentAddress): Promise<void> {

@@ -4,6 +4,7 @@ import type { WorldLocales, WorldRules } from "./stub-world/model/index.js";
 import { SCENARIOS } from "./stub-world/scenarios/index.js";
 import type {
   CancelResponse,
+  CollectionRetryResponse,
   EnqueueDocumentRequest,
   EnqueueListRequest,
   EnqueueResponse,
@@ -133,6 +134,10 @@ export class InMemoryTranslationRepository implements TranslationRepository {
     return {
       refused: this.world.cancel(request.ids.map((id) => ({ collection: request.collection, id }))),
     };
+  }
+
+  async retryCollection(collection: CollectionSlug): Promise<CollectionRetryResponse> {
+    return this.world.retryFailed(collection);
   }
 
   async runNow(document: DocumentAddress): Promise<void> {

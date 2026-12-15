@@ -10,7 +10,7 @@ import type { DocumentId } from "../../../../types/wire/primitives.js";
 import {
   liveDocumentsOf,
   useCancelTranslations,
-  useCollectionLiveDocuments,
+  useCollectionRuns,
 } from "../../../entities/translation/index.js";
 import { plural } from "../../../shared/lib/text/plural.js";
 import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
@@ -90,7 +90,7 @@ function CancelProblem({ error, refused }: { error: Error | null; refused: numbe
 }
 
 export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
-  const live = useCollectionLiveDocuments(collection);
+  const live = useCollectionRuns(collection);
   const selection = useSelection();
   const [open, setOpen] = useState(false);
   const cancel = useCancelTranslations();
@@ -104,7 +104,7 @@ export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
         }}
       />
     );
-  const hidden = !live.data || live.data.size === 0;
+  const hidden = !live.data || live.data.liveIds.size === 0;
 
   const stop = (ids: readonly DocumentId[]) => {
     const [first, ...rest] = ids;

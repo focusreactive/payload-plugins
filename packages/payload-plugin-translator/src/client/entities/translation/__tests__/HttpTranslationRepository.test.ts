@@ -17,15 +17,21 @@ const DOCUMENTS = [
   { kind: "global", global: "pages" },
 ] as const;
 
-const overStub = (
+const stubServer = (
   access: StubAccess = {
     translate: () => true,
     translateInBulk: () => true,
   }
 ) => {
-  const { fetch, baseURL } = inProcessFetch({ documents: DOCUMENTS, locales: LOCALES, access });
-  return new HttpTranslationRepository(createRequest({ baseURL, fetch }));
+  const { fetch, baseURL, world } = inProcessFetch({
+    documents: DOCUMENTS,
+    locales: LOCALES,
+    access,
+  });
+  return { repository: new HttpTranslationRepository(createRequest({ baseURL, fetch })), world };
 };
+
+const overStub = (access?: StubAccess) => stubServer(access).repository;
 
 /** Never answers; rejects with the abort reason when the signal fires, as a browser fetch does. */
 const hanging: typeof globalThis.fetch = (_input, init) =>
@@ -36,10 +42,16 @@ const hanging: typeof globalThis.fetch = (_input, init) =>
 const refusalOf = (pending: Promise<unknown>): Promise<unknown> =>
   pending.then(() => null).catch((error: unknown) => error);
 
-describeTranslationRepositoryContract("http over the stub's handlers", () => ({
-  repository: overStub(),
-  locales: LOCALES,
-}));
+describeTranslationRepositoryContract("http over the stub's handlers", () => {
+  const { repository, world } = stubServer();
+  return {
+    repository,
+    locales: LOCALES,
+    failRunInFlight: (collection, id) => {
+      world.settle({ collection, id }, "failed");
+    },
+  };
+});
 
 describe("HttpTranslationRepository", () => {
   afterEach(() => {
@@ -187,6 +199,42 @@ describe("the cancel route", () => {
     await repository.cancel({ collection: "pages", ids: ["1", "3"] });
 
     expect(bodies).toStrictEqual([{ collection_slug: "pages", collection_id: ["1", "3"] }]);
+  });
+});
+
+describe("the collection retry route", () => {
+  const overFetch = (fetch: typeof globalThis.fetch) =>
+    new HttpTranslationRepository(createRequest({ baseURL: "http://host/api/translator", fetch }));
+
+  it("posts to the collection's retry path and returns the answer as it came", async () => {
+    const calls: { path: string; method: string | undefined }[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      calls.push({ path: new URL(String(input)).pathname, method: init?.method });
+      return Promise.resolve(Response.json({ data: { queued: 3, skipped: 1, more: true } }));
+    };
+
+    const answer = await overFetch(fetch).retryCollection("pages");
+
+    expect(calls).toEqual([{ path: "/api/translator/retry/pages", method: "POST" }]);
+    expect(answer).toEqual({ queued: 3, skipped: 1, more: true });
+  });
+
+  it("rejects with the server's message when the runner cannot retry", async () => {
+    const fetch: typeof globalThis.fetch = () =>
+      Promise.resolve(Response.json({ message: "This runner cannot retry." }, { status: 501 }));
+
+    const refusal = await refusalOf(overFetch(fetch).retryCollection("pages"));
+
+    expect(refusal).toBeInstanceOf(ApiRequestError);
+    expect(refusal).toMatchObject({ status: 501, message: "This runner cannot retry." });
+  });
+
+  it("rejects as forbidden when the guard refuses", async () => {
+    const refusing: StubAccess = { translate: () => true, translateInBulk: () => false };
+
+    const refusal = await refusalOf(overStub(refusing).retryCollection("pages"));
+
+    expect(refusal).toMatchObject({ reason: "forbidden", status: 403 });
   });
 });
 

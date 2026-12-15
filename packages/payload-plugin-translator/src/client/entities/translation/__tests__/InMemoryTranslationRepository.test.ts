@@ -3,14 +3,20 @@ import { describeTranslationRepositoryContract } from "./TranslationRepository.c
 
 const LOCALES = { source: "en", targets: ["de", "fr"] };
 
-describeTranslationRepositoryContract("in-memory", () => ({
-  repository: new InMemoryTranslationRepository(
+describeTranslationRepositoryContract("in-memory", () => {
+  const repository = new InMemoryTranslationRepository(
     [
       { kind: "collection", collection: "pages", id: "1" },
       { kind: "collection", collection: "pages", id: "2" },
       { kind: "global", global: "pages" },
     ],
     LOCALES
-  ),
-  locales: LOCALES,
-}));
+  );
+  return {
+    repository,
+    locales: LOCALES,
+    failRunInFlight: (collection, id) => {
+      repository.world.settle({ collection, id }, "failed");
+    },
+  };
+});

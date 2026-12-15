@@ -1,5 +1,6 @@
 import type {
   CancelResponse,
+  CollectionRetryResponse,
   DismissGlobalStalenessRequest,
   DismissStalenessRequest,
   EnqueueDocumentRequest,
@@ -48,6 +49,8 @@ export interface TranslationRepository {
   enqueueList(request: EnqueueListRequest): Promise<EnqueueResponse>;
 
   cancel(request: CancelRunsRequest): Promise<CancelResponse>;
+
+  retryCollection(collection: CollectionSlug): Promise<CollectionRetryResponse>;
 
   runNow(document: DocumentAddress): Promise<void>;
 
