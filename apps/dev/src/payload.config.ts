@@ -68,6 +68,7 @@ export default withAccessPolicy(
     db: resolveDbAdapter(),
     jobs: {
       deleteJobOnComplete: false,
+      ...(process.env.EXCLUSIVE_QUEUE === "1" ? { enableConcurrencyControl: true } : {}),
     },
     editor: lexicalEditor(),
     globals: [Header, Footer],

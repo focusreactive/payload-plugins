@@ -60,6 +60,14 @@ Scope:
 - Don't backfill `@since` on pre-existing API; the practice starts from the change
   that introduces it.
 
+## README stays an entry point
+
+`README.md` sends readers to `docs/CONFIGURATION.md` for detail, so a change adds at most
+one short entry there: a `## Notes` bullet is the symptom, one sentence with the option or
+step that answers it, and a link. Requirements, caveats and the reasons behind them go to
+`docs/CONFIGURATION.md`, next to the option they belong to. A task contract that asks for
+more in the README is wrong, not the rule.
+
 ## Design docs
 
 Non-trivial work is designed in a committed doc under [docs/plans/](docs/plans)

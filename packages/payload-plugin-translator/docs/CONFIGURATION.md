@@ -93,11 +93,14 @@ The source is the default locale's current content: the newer draft if there is 
 | `queueName` | `'translations'` |
 | `autoRun`: `false \| { cron?, limit? }` | `{ cron: '* * * * *', limit: 50 }` |
 | `staleJobTimeoutMs` | `300000` |
+| `oneAtATime`: `boolean` (*Since v2.1.0*, needs `jobs.enableConcurrencyControl`, see below) | `false` |
 | `retries`: `{ attempts?, backoff? }` | `{ attempts: 3, backoff: { type: 'exponential', delay: 5000 } }` |
 
 Cron autorun does not fire on serverless hosts such as Vercel. Pass `autoRun: false` and drive the queue from your own cron or worker, or call `POST {basePath}/run/:collection_slug/:collection_id` (`POST {basePath}/global/:global_slug/run` for a global).
 
 `staleJobTimeoutMs` must exceed the longest a single document can take. Set too low, a running translation is started again and billed twice.
+
+`oneAtATime: true` runs one translation job of the queue at a time; the next waits its turn. It needs `jobs.enableConcurrencyControl: true` in your Payload config and a database migration: the flag adds a `concurrencyKey` column to `payload-jobs` and applies to every queue of your app. Without the flag the plugin stops at startup and says so. Jobs queued before the flag was on are not limited. It cuts the burst, it is not a lock: two workers that wake at the same moment can each start a job. Do not start a queue drain from `lifecycle.onQueued`: it fires once per document and target locale.
 
 ## Lifecycle callbacks
 
@@ -112,7 +115,7 @@ translatorPlugin({
 })
 ```
 
-Each `task` is `{ kind, sourceLng, targetLng, handle }` plus `collection` and `id` when `kind` is `'collection'`, or `global` when it is `'global'`; `handle` names the run. Each callback fires at most once per locale: `onQueued`, then usually one of `onCompleted`, `onFailed`, `onAbandoned` or `onCancelled`. A locale already in flight when its run is cancelled may still complete after `onCancelled`, and a queue failure on Payload Jobs reports `onQueued` and nothing after it. `onFailed` means the locale will not be translated; retries are not reported. `onAbandoned` is a locale the run never attempted because another locale's failure ended it. Callbacks run before the caller's transaction commits, so a slow one blocks the run; one that throws is logged and never fails the translation.
+Each `task` is `{ kind, sourceLng, targetLng, handle }` plus `collection` and `id` when `kind` is `'collection'`, or `global` when it is `'global'`; `handle` names the run. `onQueued` fires once per document and target locale, so a bulk run calls it once for each. Each callback fires at most once per locale: `onQueued`, then usually one of `onCompleted`, `onFailed`, `onAbandoned` or `onCancelled`. A locale already in flight when its run is cancelled may still complete after `onCancelled`, and a queue failure on Payload Jobs reports `onQueued` and nothing after it. `onFailed` means the locale will not be translated; retries are not reported. `onAbandoned` is a locale the run never attempted because another locale's failure ended it. Callbacks run before the caller's transaction commits, so a slow one blocks the run; one that throws is logged and never fails the translation.
 
 ## Provenance and staleness
 

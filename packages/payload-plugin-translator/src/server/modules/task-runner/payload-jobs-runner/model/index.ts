@@ -5,3 +5,5 @@ export { deliveredLocales } from "./deliveredLocales.js";
 export { owedOnCancel } from "./owedOnCancel.js";
 export { WhatOurHandlerDid } from "./WhatOurHandlerDid.js";
 export { whatALocalesThrowMeans } from "./whatALocalesThrowMeans.js";
+export { concurrencyOf, assertHostCanHoldOneAtATime } from "./oneAtATime.js";
+export { staleJobTimeoutOf } from "./staleJobTimeoutOf.js";
