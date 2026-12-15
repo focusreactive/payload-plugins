@@ -282,7 +282,7 @@ export const JsonBuilder = ({
                 className={cn(
                   "json-builder__row",
                   "json-builder__row--act",
-                  entry === current && "json-builder__row--node"
+                  entry === current && "json-builder__row--held"
                 )}
                 key={entry}
                 onClick={() => walk(entry)}
