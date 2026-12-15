@@ -1,7 +1,10 @@
 import { storedKeyOf } from "../../../../core/domain/document-address/index.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Payload } from "payload";
+import type { CollectionSlug, Payload } from "payload";
 
+import { markFailureReason } from "../../../../core/errors/failureReason.js";
+import { TranslationFailed } from "../../../../core/translation-pipeline/stages/translation/TranslationFailed.js";
+import { TransportError } from "../../../../translation-providers/shared/errors/index.js";
 import { wireTranslateRunner } from "../wireTranslateRunner.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -166,31 +169,134 @@ describe("the plugin's own record of a run", () => {
       );
     });
 
-    it("records a failure with text a reader can act on", async () => {
-      vi.stubEnv("NODE_ENV", "development");
+    describe("a failure", () => {
+      const rateLimited = () => {
+        return new TransportError(markFailureReason("rate-limited", "detail"), {
+          cause: new Error("429 Incorrect API key provided: sk-proj-9f3a"),
+          facts: { status: 429, requestId: "req_abc" },
+        });
+      };
 
-      await context.report(payload, theRun, {
-        state: "failed",
-        error: new Error("the model refused"),
-      });
+      const failWith = (error: unknown) => {
+        return context.report(payload, theRun, { state: "failed", error });
+      };
 
-      expect(store.recordSettled).toHaveBeenCalledWith(
-        theRun,
-        expect.objectContaining({ outcome: "failed", error: "the model refused" })
+      it.each(["production", "development"])(
+        "stores the reason code and nothing else in %s",
+        async (env) => {
+          vi.stubEnv("NODE_ENV", env);
+
+          await failWith(rateLimited());
+
+          expect(store.recordSettled).toHaveBeenCalledWith(
+            theRun,
+            expect.objectContaining({ outcome: "failed", error: "rate-limited" })
+          );
+        }
       );
-    });
 
-    it("keeps provider detail out of the row", async () => {
-      vi.stubEnv("NODE_ENV", "production");
+      it("stores the reason of a no-content failure", async () => {
+        await failWith(new TranslationFailed("no-content", new Error("empty")));
 
-      await context.report(payload, theRun, {
-        state: "failed",
-        error: new Error("401 Incorrect API key provided: sk-proj-9f3a"),
+        expect(store.recordSettled).toHaveBeenCalledWith(
+          theRun,
+          expect.objectContaining({ error: "service-no-answer" })
+        );
       });
 
-      const [, settlement] = store.recordSettled.mock.calls[0];
-      expect(settlement.error).not.toContain("sk-proj");
-      expect(settlement.error).not.toContain("401");
+      it.each(["production", "development"])(
+        "stores nothing for a failure that carries no reason, in %s",
+        async (env) => {
+          vi.stubEnv("NODE_ENV", env);
+
+          await failWith(new Error("401 Incorrect API key provided: sk-proj-9f3a"));
+
+          const [, settlement] = store.recordSettled.mock.calls[0];
+          expect(settlement.error).toBeNull();
+        }
+      );
+
+      it("writes one log line naming the reason, the facts, the document and the locale", async () => {
+        await failWith(rateLimited());
+
+        expect(logged).toHaveBeenCalledTimes(1);
+        expect(logged).toHaveBeenCalledWith({
+          reason: "rate-limited",
+          status: 429,
+          requestId: "req_abc",
+          collection: "posts",
+          id: "doc-1",
+          targetLng: "de",
+          msg: expect.any(String),
+        });
+      });
+
+      it("takes the facts from a cause under a failure that has none of its own", async () => {
+        await failWith(new TranslationFailed("transport", rateLimited()));
+
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ reason: null, status: 429, requestId: "req_abc" })
+        );
+      });
+
+      it("names a global by its slug", async () => {
+        store.find.mockResolvedValue(
+          runRow({
+            handle: "run-7",
+            collectionSlug: "global:header" as CollectionSlug,
+            collectionId: "global",
+          })
+        );
+
+        await failWith(rateLimited());
+
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ global: "header", targetLng: "de" })
+        );
+      });
+
+      it("never lets the vendor text, the cause or the error into the line", async () => {
+        await failWith(rateLimited());
+
+        const [line] = logged.mock.calls[0];
+        expect(JSON.stringify(line)).not.toContain("sk-proj");
+        expect(line).not.toHaveProperty("err");
+        expect(line).not.toHaveProperty("cause");
+        expect(line).not.toHaveProperty("message");
+      });
+
+      it("writes nothing for a report of a row that already settled", async () => {
+        store.find.mockResolvedValue(
+          runRow({ handle: "run-7", outcome: "failed", settledAt: "2026-10-27T10:02:00.000Z" })
+        );
+
+        await failWith(rateLimited());
+
+        expect(logged).not.toHaveBeenCalled();
+        expect(store.recordSettled).not.toHaveBeenCalled();
+      });
+
+      it("still writes the line, without a document, when the row cannot be found", async () => {
+        store.find.mockResolvedValue(null);
+
+        await expect(failWith(rateLimited())).resolves.toBeUndefined();
+
+        expect(logged).toHaveBeenCalledTimes(1);
+        const [line] = logged.mock.calls[0];
+        expect(line).toMatchObject({ reason: "rate-limited", status: 429 });
+        expect(line).not.toHaveProperty("collection");
+        expect(line).not.toHaveProperty("id");
+        expect(line).not.toHaveProperty("global");
+      });
+
+      it.each(["delivered", "cancelled", "abandoned"] as const)(
+        "writes no failure line for a %s run",
+        async (state) => {
+          await context.report(payload, theRun, { state });
+
+          expect(logged).not.toHaveBeenCalled();
+        }
+      );
     });
 
     it("stamps when the plugin was told, not when it happened", async () => {

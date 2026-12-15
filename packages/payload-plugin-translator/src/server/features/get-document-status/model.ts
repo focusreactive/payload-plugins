@@ -1,6 +1,8 @@
 import type { CollectionSlug } from "payload";
 
 import { addressOfStoredKey } from "../../../core/domain/document-address/index.js";
+import { storedReasonOf } from "../../../core/errors/failureReason.js";
+import { reasonText } from "../../shared/http/index.js";
 import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types.js";
 import type { TaskStatus } from "../../modules/task-runner/index.js";
 import { lastTouched } from "../../modules/runs/index.js";
@@ -44,10 +46,6 @@ const documentOf = (row: ReportedRun["row"]) => {
   return { collection: { relationTo: address.collection as CollectionSlug, value: address.id } };
 };
 
-/**
- * `error` is passed through rather than sanitised: the text is cleaned before it is stored, and a
- * second pass would collapse a named reason's own copy to the generic line.
- */
 export function runToStatusItem({ row, status }: ReportedRun): DocumentStatusItem {
   return {
     status,
@@ -59,7 +57,7 @@ export function runToStatusItem({ row, status }: ReportedRun): DocumentStatusIte
       source_lng: row.sourceLng,
       target_lng: row.targetLng,
     },
-    error: row.error === null ? undefined : { message: row.error },
+    error: status === "failed" ? { message: reasonText(storedReasonOf(row.error)) } : undefined,
     cancelled: false,
   };
 }

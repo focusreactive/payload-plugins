@@ -117,3 +117,5 @@ Two steps, structure only, no architecture vector beyond a small contract at the
 
 - Step 1 — built 2026-12-15 · contract: 2026-12-15-provider-failure-reason.step-1.task.md · catalogue trimmed, one-table classification, facts read and carried; 10 of 10 criteria met
   For the next step: `factsOf` is built and tested but not exported; the log line is its first consumer. The OpenAI SDK timeout error has `name` "Error", so the timeout shape also reads the constructor name. `service-unreachable` and `translation-not-configured` stay in the catalogue with no producer (contract open question 1, owner kept the default).
+- Step 2 — built 2026-12-15 · contract: 2026-12-15-provider-failure-reason.step-2.task.md · reason code stored in `error`, text derived at read, one failure log line; 12 of 13 criteria met, AC14 not verified
+  For the next step: AC14 (walk on `apps/dev` with `TRANSLATOR_DRY_RUN=rate-limit`) is still owed; the owner chose to go on without it. `toClientErrorMessage` left the http barrel and `reasonText` entered it, an edit the owner accepted into the task. The README proposal is in the step 2 contract, not applied.

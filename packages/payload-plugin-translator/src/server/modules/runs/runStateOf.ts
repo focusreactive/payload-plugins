@@ -1,7 +1,8 @@
 import type { LocaleCode } from "../../../types/wire/primitives.js";
 import type { DocumentRun } from "../../../types/wire/DocumentRunState.js";
 import type { RunState } from "../../../types/wire/RunState.js";
-import { toClientErrorMessage } from "../../shared/http/index.js";
+import { storedReasonOf } from "../../../core/errors/failureReason.js";
+import { reasonText } from "../../shared/http/index.js";
 
 import { lastTouched } from "./runStatus.js";
 import type { ReportedRun } from "./runStatus.js";
@@ -39,7 +40,7 @@ function firstToFail(siblings: readonly ReportedRun[]): ReportedRun | undefined 
 }
 
 const failureOf = (run: ReportedRun): { message: string } => ({
-  message: toClientErrorMessage(run.row.error ?? undefined),
+  message: reasonText(storedReasonOf(run.row.error)),
 });
 
 type RunStateQuestion = {

@@ -45,7 +45,7 @@ the plugin's internal workflow slug.
 
 - A sequential default for the plugin's own `autoRun` (today up to 50 jobs per tick, run in
   parallel). Separate task.
-- Naming a 429 as a rate limit and keeping its details: `2026-12-14-provider-failures-say-what-happened.md`.
+- Naming a 429 as a rate limit and keeping its details: `2026-12-15-provider-failure-reason.md`.
 - An in-plugin rate limiter.
 
 ## Steps

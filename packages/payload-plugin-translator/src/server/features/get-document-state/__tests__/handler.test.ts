@@ -7,6 +7,7 @@ import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import { storeDouble, runRow } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import { reasonText } from "../../../shared/http/index.js";
 import { translationLanguages } from "../../_lib/index.js";
 import { RunTranslationHandler } from "../../run-translation/handler.js";
 import { GetDocumentStateHandler } from "../handler.js";
@@ -341,7 +342,7 @@ describe("the document's run", () => {
     outcome: "failed",
     queuedAt: EARLIER,
     settledAt: EARLIER,
-    error: "the first run's failure",
+    error: "service-error",
   });
   const failedFrench = runRow({
     ...byAnna,
@@ -350,7 +351,7 @@ describe("the document's run", () => {
     outcome: "failed",
     queuedAt: LATER,
     settledAt: LATER,
-    error: "the second run's failure",
+    error: "rate-limited",
   });
 
   const handleRunNowRepeats = async (rows: ReturnType<typeof runRow>[]) => {
@@ -408,7 +409,7 @@ describe("the document's run", () => {
       undelivered: ["fr"],
       may: { run: false, cancel: false },
       failedLocale: "fr",
-      message: "the second run's failure",
+      message: reasonText("rate-limited"),
     });
     expect(body.locales[0]?.run).toMatchObject({ status: "failed" });
   });

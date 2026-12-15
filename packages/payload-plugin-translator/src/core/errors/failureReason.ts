@@ -34,3 +34,7 @@ export function readFailureReason(message: string): UserFacingFailureReason | nu
   const reason = match?.[1];
   return reason !== undefined && isUserFacingFailureReason(reason) ? reason : null;
 }
+
+export function storedReasonOf(stored: string | null): UserFacingFailureReason | null {
+  return stored !== null && isUserFacingFailureReason(stored) ? stored : null;
+}

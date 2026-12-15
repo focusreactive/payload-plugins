@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REASONS, markFailureReason, readFailureReason } from "../failureReason.js";
+import { REASONS, markFailureReason, readFailureReason, storedReasonOf } from "../failureReason.js";
 
 describe("REASONS", () => {
   it("names every reason", () => {
@@ -53,5 +53,25 @@ describe("markFailureReason / readFailureReason", () => {
 
   it("reads back null from an empty message", () => {
     expect(readFailureReason("")).toBeNull();
+  });
+});
+
+describe("storedReasonOf", () => {
+  for (const reason of REASONS) {
+    it(`reads the stored code "${reason}"`, () => {
+      expect(storedReasonOf(reason)).toBe(reason);
+    });
+  }
+
+  it.each([
+    ["nothing stored", null],
+    ["an empty string", ""],
+    ["an old sentence", "The translation service did not respond. Try again in a moment."],
+    ["the old marker form", "[translator:service-no-answer] upstream detail"],
+    ["a reason in another case", "Rate-Limited"],
+    ["a reason with padding", " rate-limited "],
+    ["a name that is not a reason", "toString"],
+  ])("answers null for %s", (_name, stored) => {
+    expect(storedReasonOf(stored)).toBeNull();
   });
 });
