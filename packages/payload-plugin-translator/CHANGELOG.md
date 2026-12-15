@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-translator [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.3...@focus-reactive/payload-plugin-translator@2.1.0) (2026-12-15)
+
+
+### Features
+
+* **translator:** add oneAtATime option to run one translation per queue ([b7ebd8b](https://github.com/focusreactive/payload-plugins/commit/b7ebd8b0d9165e8cd55f0889bbb7689c208f7169))
+
 ## @focus-reactive/payload-plugin-translator [2.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.0.2...@focus-reactive/payload-plugin-translator@2.0.3) (2026-12-14)
 
 
