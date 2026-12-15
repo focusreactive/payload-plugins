@@ -55,7 +55,7 @@
     "build": "bun run embed && tsup && tsc --emitDeclarationOnly --outDir dist && tsc-alias --resolve-full-paths",
     "embed": "node scripts/embed-frame.mjs",
     "check-types": "bun run embed && tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json",
-    "dev": "bun run embed && tsup --watch",
+    "dev": "bun run embed && tsup --watch --no-clean --onSuccess \"tsc-alias --resolve-full-paths\"",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",

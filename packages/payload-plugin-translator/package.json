@@ -90,7 +90,7 @@
   "scripts": {
     "build": "tsup && tsc --emitDeclarationOnly --declaration --outDir dist && tsc-alias --resolve-full-paths && bun run copyfiles",
     "copyfiles": "copyfiles -u 1 \"src/**/*.scss\" dist",
-    "dev": "tsup --watch --onSuccess \"bun run copyfiles\"",
+    "dev": "tsup --watch --no-clean --onSuccess \"tsc-alias --resolve-full-paths && bun run copyfiles\"",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
