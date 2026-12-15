@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useState } from "react";
 
 import { type VeBlockTemplateData, VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol";
 import type { PreparedRowState, RowTemplates } from "./rowOperation";
@@ -20,7 +20,7 @@ export const readTemplateData = (answer: unknown): VeBlockTemplateData | null =>
 export function useRowTemplates(): RowTemplates {
   const { stateOf } = useRowStateBuilder();
   const apiUrl = useAdminApiUrl();
-  const prepared = useMemo(() => createPreparedRows<PreparedRowState>(), [stateOf]);
+  const [prepared] = useState(() => createPreparedRows<PreparedRowState>());
 
   return {
     async dataOf(field, templateId, signal) {
