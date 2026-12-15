@@ -38,6 +38,8 @@ vi.mock("@payloadcms/ui", () => ({
 const TranslationStatusCell = (await import("../TranslationStatusCell")).default;
 
 const AT = "2026-11-01T09:00:00.000Z";
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const LOCALES = { source: "en", targets: ["de", "fr", "es"] };
 const DOCUMENTS = ["1", "2", "3"].map((id) => ({
   kind: "collection" as const,
@@ -77,7 +79,7 @@ function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
     "pages",
     selected.map((id) => ({ id, title: null }))
   );
-  render(
+  const cells = () => (
     <TranslateKitConfigProvider
       config={{
         basePath: "/translator",
@@ -112,7 +114,8 @@ function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
       </TranslationRepositoryProvider>
     </TranslateKitConfigProvider>
   );
-  return { getListState, client };
+  const view = render(cells());
+  return { getListState, client, rerender: () => view.rerender(cells()) };
 }
 
 const chipsOf = async (id: string) => {
@@ -123,6 +126,7 @@ const chipsOf = async (id: string) => {
 afterEach(() => {
   cleanup();
   DRAWER.context = {};
+  vi.useRealTimers();
 });
 
 describe("the translation status column", () => {
@@ -147,6 +151,19 @@ describe("the translation status column", () => {
       "fr: not translated",
       "es: not translated",
     ]);
+  });
+
+  it("counts the time since a translation from the moment the cell is drawn again", async () => {
+    const translatedAt = new Date(AT).getTime();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(translatedAt + HOUR_MS);
+    const { rerender } = showCells();
+    expect((await chipsOf("1"))[0]).toBe("de: translated 1 hour ago");
+
+    vi.setSystemTime(translatedAt + 2 * DAY_MS);
+    rerender();
+
+    expect((await chipsOf("1"))[0]).toBe("de: translated 2 days ago");
   });
 
   it("reads the page once, whatever the number of cells", async () => {

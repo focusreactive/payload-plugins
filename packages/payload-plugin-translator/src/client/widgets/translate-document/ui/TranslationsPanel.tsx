@@ -54,6 +54,7 @@ type RowsProps = {
 };
 
 function Rows({ document, state, source, labelOf, plan, runCommandPending, drafting }: RowsProps) {
+  "use no memo";
   const now = new Date();
   return (
     <ul className={styles.rows}>
@@ -137,6 +138,7 @@ export function TranslationsPanel({
   source,
   onClose,
 }: TranslationsPanelProps) {
+  "use no memo";
   const { collections, globals, abilities } = useTranslateKitConfig();
   const labelOf = (code: LocaleCode) =>
     locales.find((choice) => choice.code === code)?.label ?? code;

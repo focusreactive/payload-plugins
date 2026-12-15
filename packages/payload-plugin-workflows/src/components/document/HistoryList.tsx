@@ -130,6 +130,7 @@ const dayLabel = (day: TimelineDay, t: T, language: string): string => {
  * run (nothing started yet) it says what will appear here.
  */
 export const HistoryList = ({ view, people }: { view?: InstanceView; people: People }) => {
+  "use no memo";
   const { t, language } = useWorkflowsT();
   const api = useWorkflowsApi();
   const [all, setAll] = useState(false);

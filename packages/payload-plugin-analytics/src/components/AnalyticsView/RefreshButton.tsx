@@ -27,6 +27,7 @@ function formatRelativeTime(timestamp: number, now = Date.now()) {
 }
 
 export function RefreshButton() {
+  "use no memo";
   const { refresh, lastUpdatedAt, isFetching } = useAnalyticsRefresh();
   const label = lastUpdatedAt ? `Updated ${formatRelativeTime(lastUpdatedAt)}` : "Refresh";
 

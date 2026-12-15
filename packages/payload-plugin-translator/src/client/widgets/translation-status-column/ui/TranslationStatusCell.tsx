@@ -2,6 +2,7 @@
 
 import { useListDrawerContext } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
+import { useMemo } from "react";
 
 import { useSelectedIds } from "../../../entities/bulk-selection/index";
 import {
@@ -42,9 +43,13 @@ function lookOf(chip: ListChip, now: Date): ChipLook {
  * in the answer. A row the answer does not hold shows nothing.
  */
 export default function TranslationStatusCell({ rowData }: DefaultCellComponentProps) {
+  "use no memo";
   const { collection, rows } = useListView();
   const { abilities } = useTranslateKitConfig();
-  const ids = abilities.listState ? rows.map(({ id }) => id) : [];
+  const ids = useMemo(
+    () => (abilities.listState ? rows.map(({ id }) => id) : []),
+    [rows, abilities.listState]
+  );
   const read = useListTranslationState({ collection, ids });
   const { isInDrawer } = useListDrawerContext();
   const selectedIds = useSelectedIds(collection);

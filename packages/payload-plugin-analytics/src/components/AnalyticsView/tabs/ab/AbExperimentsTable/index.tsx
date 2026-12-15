@@ -24,6 +24,7 @@ export function AbExperimentsTable({
   rows: AbExperimentListRow[];
   onOpen: (manifestKey: string) => void;
 }) {
+  "use no memo";
   return (
     <div className="overflow-hidden rounded-(--style-radius-m) border border-(--theme-border-color) bg-(--theme-elevation-0)">
       <table className="w-full border-collapse [&_.ab-updated]:font-mono [&_.ab-updated]:text-[11px] [&_.ab-updated]:text-(--theme-elevation-500) [&_.num]:text-right [&_.num]:tabular-nums [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_td]:border-b [&_td]:border-(--theme-elevation-100) [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-[13px] [&_td]:text-(--theme-elevation-900) [&_tbody_tr:hover]:bg-(--theme-elevation-50) [&_tbody_tr]:cursor-pointer [&_thead_th]:border-b [&_thead_th]:border-(--theme-border-color) [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_th]:px-3 [&_th]:py-[11px] [&_thead_th]:text-left [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:text-(--theme-elevation-500)">

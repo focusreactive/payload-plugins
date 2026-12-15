@@ -16,6 +16,7 @@ import { usePresetsConfig } from "../usePresetsConfig";
 import "./index.scss";
 
 export function ApplyPresetButton() {
+  "use no memo";
   const { slug: collectionSlug, presetTypes, excludeKeys } = usePresetsConfig();
 
   const { user, permissions } = useAuth();
