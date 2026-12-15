@@ -17,11 +17,8 @@ describe("REASONS", () => {
         "translation-incomplete",
         "translation-not-configured",
         "rate-limited",
-        "key-rejected",
         "service-error",
         "service-timed-out",
-        "schema-rejected",
-        "model-no-structured-output",
       ].sort()
     );
   });

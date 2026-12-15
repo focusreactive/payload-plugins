@@ -14,13 +14,7 @@ const BANNED = [
 
 const TELLS_WHAT_TO_DO = /try again|ask/iu;
 
-const NEEDS_A_DEVELOPER = [
-  "key-rejected",
-  "schema-rejected",
-  "model-no-structured-output",
-  "model-unavailable",
-  "translation-not-configured",
-] as const;
+const NEEDS_A_DEVELOPER = ["model-unavailable", "translation-not-configured"] as const;
 
 describe("the editor texts", () => {
   for (const reason of REASONS) {
