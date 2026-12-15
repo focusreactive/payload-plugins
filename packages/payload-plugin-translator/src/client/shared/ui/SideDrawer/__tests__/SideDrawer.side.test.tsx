@@ -50,10 +50,11 @@ describe("the side drawer's shape", () => {
     expect(panel.getAttribute("aria-labelledby")).toBe("heading");
   });
 
-  it("offers no restore button while it is open", () => {
+  it("offers no restore button and no close button of its own while it is open", () => {
     sideDrawer();
 
     expect(screen.queryByRole("button", { name: "Show · 2 selected" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 });
 
@@ -116,7 +117,7 @@ describe("the side drawer and a pointer or focus outside it", () => {
 });
 
 describe("the tucked side drawer", () => {
-  it("makes its content inert and offers one button that brings it back", () => {
+  it("makes its content inert and offers a button that brings it back", () => {
     const { onRestore } = sideDrawer({ tucked: true });
 
     expect(
@@ -141,13 +142,31 @@ describe("the tucked side drawer", () => {
     expect(label.closest("button")).not.toBeNull();
   });
 
-  it("does not tuck again on a press outside", () => {
-    const { onTuck } = sideDrawer({ tucked: true });
+  it("does not tuck again on a press outside, and does not close", () => {
+    const { onTuck, onClose } = sideDrawer({ tucked: true });
 
     fireEvent.pointerDown(screen.getByRole("button", { name: "In the list" }));
     fireEvent.focusIn(screen.getByRole("button", { name: "In the list" }));
 
     expect(onTuck).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("offers a Close button beside the restore button, outside the inert part", () => {
+    sideDrawer({ tucked: true });
+
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close).not.toBe(screen.getByRole("button", { name: "Show · 2 selected" }));
+    expect(close.closest("[inert]")).toBeNull();
+  });
+
+  it("closes from the Close button without restoring", () => {
+    const { onClose, onRestore } = sideDrawer({ tucked: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onRestore).not.toHaveBeenCalled();
   });
 
   it("is not inert once restored", () => {
@@ -172,6 +191,47 @@ describe("the side drawer and Escape", () => {
     const { onClose } = sideDrawer();
 
     fireEvent.keyDown(screen.getByRole("button", { name: "In the list" }), { key: "Escape" });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape pressed in the list while tucked", () => {
+    const { onClose } = sideDrawer({ tucked: true });
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "In the list" }), { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves an Escape that something else already handled alone while tucked", () => {
+    const { onClose } = sideDrawer({ tucked: true });
+    const handled = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    handled.preventDefault();
+
+    screen.getByRole("button", { name: "In the list" }).dispatchEvent(handled);
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a dialog element", "dialog"],
+    ["an element with the dialog role", "div"],
+  ])("leaves an Escape pressed in another modal, %s, to that modal while tucked", (_, tag) => {
+    const { onClose } = sideDrawer({ tucked: true });
+    const modal = document.createElement(tag);
+    if (tag === "dialog") modal.setAttribute("open", "");
+    else modal.setAttribute("role", "dialog");
+    const confirm = document.createElement("button");
+    confirm.textContent = "Delete";
+    modal.append(confirm);
+    document.body.append(modal);
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    modal.remove();
 
     expect(onClose).not.toHaveBeenCalled();
   });

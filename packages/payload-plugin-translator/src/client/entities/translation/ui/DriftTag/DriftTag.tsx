@@ -44,11 +44,7 @@ export function DriftSummary({ counts }: { counts: DriftCounts }) {
     <span className={styles.summary}>
       {shown.map((drift, index) => (
         <Fragment key={drift}>
-          {index > 0 && (
-            <span className={styles.separator} aria-hidden="true">
-              {" · "}
-            </span>
-          )}
+          {index > 0 && " "}
           <DriftTag drift={drift} fieldCount={counts[drift]} />
         </Fragment>
       ))}

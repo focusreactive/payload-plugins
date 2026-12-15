@@ -14,7 +14,7 @@ apps/dev — as set up by the skill.
 
 1. Open Pages → "Scenario A08" in English.
 2. Press the translations button in the document header ("Open translations").
-3. Press the question mark beside Français's status and read the note.
+3. Press the info icon beside Français's status and read the note.
 4. Without changing any tick, press "Translate 2 locales".
 5. The panel reads `Queued: Deutsch, Español`. Press "Run now" and wait until the run ends.
 6. Switch the locale to Français and reload the page; then switch to Deutsch.

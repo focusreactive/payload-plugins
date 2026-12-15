@@ -43,14 +43,14 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
         {picking ? <NodeCheckbox node={node} picking={picking} name={name} /> : name}
         {picking?.addedWhole.has(node.address) && (
           <span className={`${styles.muted} ${styles.note}`}>
-            · added whole
+            added whole
             <InfoPopover label="About blocks added whole" content={hint.addedWhole} />
           </span>
         )}
         {unlinked && <UnmatchedTag blocks={unlinked.targetRows} />}
         {node.kind === "own-rows" && !unlinked && (
           <span className={`${styles.muted} ${styles.note}`}>
-            · own {hint.localeLabel} blocks
+            own {hint.localeLabel} blocks
             <InfoPopover label={`About ${hint.localeLabel}-only blocks`} content={hint.list} />
           </span>
         )}

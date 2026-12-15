@@ -17,6 +17,11 @@ apps/dev — as set up by the skill.
 3. Open Pages from the sidebar, then open Articles from the sidebar again. The search is now empty.
 4. Press "Translate · 1" above the list.
 5. Press "Clear selection" in the drawer, then close the drawer.
+6. Tick the row "Scenario C07" again and press "Translate · 1" to open the drawer.
+7. Press the list's title, outside the drawer, so the drawer slides aside.
+8. Press "Translate · 1" above the list.
+9. Open the drawer again, press the list's title so it slides aside, and press `Close` beside `Show · 1 selected`.
+10. Open the drawer again, press the list's title so it slides aside, and press Escape.
 
 ## Expect
 
@@ -25,3 +30,10 @@ apps/dev — as set up by the skill.
 - After step 4, the drawer is titled `Translate 1 article`, reads `1 selected — 1 on this page`,
   and lists `Scenario C07`.
 - After step 5, the button above the list reads `Translate`, and no row shows `Selected`.
+- After step 7, a button `Show · 1 selected` is on screen over the drawer.
+- After step 8, the drawer and the `Show · 1 selected` button are gone, and pressing "Translate · 1"
+  once more opens the drawer again.
+- After step 9, the drawer and the `Show · 1 selected` button are gone, the button above the list
+  reads `Translate · 1`, and the focus is on it.
+- After step 10, the drawer and the `Show · 1 selected` button are gone, and the focus is on the
+  button above the list.
