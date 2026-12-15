@@ -93,6 +93,7 @@ The source is the default locale's current content: the newer draft if there is 
 | `queueName` | `'translations'` |
 | `autoRun`: `false \| { cron?, limit? }` | `{ cron: '* * * * *', limit: 50 }` |
 | `staleJobTimeoutMs` | `300000` |
+| `oneAtATime`: `boolean` (*Since v2.1.0*, needs `jobs.enableConcurrencyControl`, see the README) | `false` |
 | `retries`: `{ attempts?, backoff? }` | `{ attempts: 3, backoff: { type: 'exponential', delay: 5000 } }` |
 
 Cron autorun does not fire on serverless hosts such as Vercel. Pass `autoRun: false` and drive the queue from your own cron or worker, or call `POST {basePath}/run/:collection_slug/:collection_id` (`POST {basePath}/global/:global_slug/run` for a global).
@@ -112,7 +113,7 @@ translatorPlugin({
 })
 ```
 
-Each `task` is `{ kind, sourceLng, targetLng, handle }` plus `collection` and `id` when `kind` is `'collection'`, or `global` when it is `'global'`; `handle` names the run. Each callback fires at most once per locale: `onQueued`, then usually one of `onCompleted`, `onFailed`, `onAbandoned` or `onCancelled`. A locale already in flight when its run is cancelled may still complete after `onCancelled`, and a queue failure on Payload Jobs reports `onQueued` and nothing after it. `onFailed` means the locale will not be translated; retries are not reported. `onAbandoned` is a locale the run never attempted because another locale's failure ended it. Callbacks run before the caller's transaction commits, so a slow one blocks the run; one that throws is logged and never fails the translation.
+Each `task` is `{ kind, sourceLng, targetLng, handle }` plus `collection` and `id` when `kind` is `'collection'`, or `global` when it is `'global'`; `handle` names the run. `onQueued` fires once per document and target locale, so a bulk run calls it once for each. Each callback fires at most once per locale: `onQueued`, then usually one of `onCompleted`, `onFailed`, `onAbandoned` or `onCancelled`. A locale already in flight when its run is cancelled may still complete after `onCancelled`, and a queue failure on Payload Jobs reports `onQueued` and nothing after it. `onFailed` means the locale will not be translated; retries are not reported. `onAbandoned` is a locale the run never attempted because another locale's failure ended it. Callbacks run before the caller's transaction commits, so a slow one blocks the run; one that throws is logged and never fails the translation.
 
 ## Provenance and staleness
 
