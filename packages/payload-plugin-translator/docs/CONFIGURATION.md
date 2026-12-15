@@ -93,12 +93,14 @@ The source is the default locale's current content: the newer draft if there is 
 | `queueName` | `'translations'` |
 | `autoRun`: `false \| { cron?, limit? }` | `{ cron: '* * * * *', limit: 50 }` |
 | `staleJobTimeoutMs` | `300000` |
-| `oneAtATime`: `boolean` (*Since v2.1.0*, needs `jobs.enableConcurrencyControl`, see the README) | `false` |
+| `oneAtATime`: `boolean` (*Since v2.1.0*, needs `jobs.enableConcurrencyControl`, see below) | `false` |
 | `retries`: `{ attempts?, backoff? }` | `{ attempts: 3, backoff: { type: 'exponential', delay: 5000 } }` |
 
 Cron autorun does not fire on serverless hosts such as Vercel. Pass `autoRun: false` and drive the queue from your own cron or worker, or call `POST {basePath}/run/:collection_slug/:collection_id` (`POST {basePath}/global/:global_slug/run` for a global).
 
 `staleJobTimeoutMs` must exceed the longest a single document can take. Set too low, a running translation is started again and billed twice.
+
+`oneAtATime: true` runs one translation job of the queue at a time; the next waits its turn. It needs `jobs.enableConcurrencyControl: true` in your Payload config and a database migration: the flag adds a `concurrencyKey` column to `payload-jobs` and applies to every queue of your app. Without the flag the plugin stops at startup and says so. Jobs queued before the flag was on are not limited. It cuts the burst, it is not a lock: two workers that wake at the same moment can each start a job. Do not start a queue drain from `lifecycle.onQueued`: it fires once per document and target locale.
 
 ## Lifecycle callbacks
 

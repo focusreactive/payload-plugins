@@ -87,3 +87,4 @@ Run against the tree at the end of step 2.
 
 2026-12-14 - decided by the owner (approved plan): D1-D6 as written in `2026-12-14-one-translation-at-a-time.md`, including D5 (no strict guarantee, said in the README) and D6 (`onQueued` per document and locale, said in the README).
 2026-12-15 — approved by the owner: build as written.
+2026-12-15 — decided by the owner after the build: the README keeps one short `## Notes` bullet with a link; the flag, migration, "not a lock" and `onQueued` caveats (D5, D6) live in `docs/CONFIGURATION.md` under Task runners, so the README does not grow with each change. The rule is in the package `CLAUDE.md`.
