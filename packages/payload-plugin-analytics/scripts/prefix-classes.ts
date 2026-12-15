@@ -186,7 +186,6 @@ export function transformSource(
       }
       return;
     }
-    // Calls, property access, etc.: never descend.
   };
 
   const transformCvaVariants = (variants: ts.ObjectLiteralExpression): void => {

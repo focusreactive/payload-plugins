@@ -50,7 +50,7 @@ Every package builds with `tsup` (`tsup.config.ts`), and relative imports omit t
 
 React Compiler runs at build time in every package that ships React components (all plugins except `payload-plugin-guard` and `payload-plugin-scheduling`, which have none), through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`.
 
-- `include` names the client files of the package, `exclude` the server components among them.
+- `include` names the client files of the package, `exclude` the files among them that the compiler must leave alone: server components, and a component whose memo depends on a value it does not read.
 - `target` is `"19"`, or `"18"` with the `react-compiler-runtime` dependency when the React peer range allows 18 (`payload-plugin-translator`, `payload-plugin-visual-editing`).
 - A package whose compiled components no longer memoize by hand runs the compiler in its tests too (`reactCompilerForVite` in `vitest.config.ts`).
 - The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.

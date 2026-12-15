@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { HeadingNode } from "../../../../../engine/types/analysis";
 import { cn } from "../../../../../utils/style";
 import { collectParentIds } from "./headingTreeView";
@@ -15,7 +15,7 @@ const SUB_LABEL = cn("text-[12px] font-medium text-neutral-600");
 
 export function HeadingTree({ tree }: HeadingTreeProps) {
   const { t } = useSeoTranslation();
-  const parentIds = collectParentIds(tree);
+  const parentIds = useMemo(() => collectParentIds(tree), [tree]);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const empty = tree.length === 0;
