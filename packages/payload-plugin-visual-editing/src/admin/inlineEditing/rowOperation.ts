@@ -479,6 +479,9 @@ const builtStateOf = async (
 
 const preparedKeyOf = (form: RowsForm, config: RowsFieldConfig, row: VeNewRow): string =>
   JSON.stringify([
+    form.document.kind,
+    form.document.collectionSlug,
+    form.document.docId ?? null,
     form.document.locale ?? null,
     schemaPathOfARow(config, row.blockType),
     row.templateId ?? null,

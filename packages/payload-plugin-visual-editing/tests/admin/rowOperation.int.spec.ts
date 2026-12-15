@@ -1310,6 +1310,21 @@ describe("row operations in the open form", () => {
       );
     });
 
+    it("keeps apart the same block prepared for another document", async () => {
+      const builder = preparing();
+      const anotherPage = { ...PAGE, docId: "8" };
+
+      prepareANewRow(
+        formOf({ document: anotherPage }),
+        { ...anotherPage, path: "layout" },
+        { blockType: "grid" },
+        builder
+      );
+      await addAGrid(builder);
+
+      expect(builder.stateOf).toHaveBeenCalledTimes(2);
+    });
+
     it("builds the state anew when the one it prepared could not be built", async () => {
       const builder = preparing();
       builder.stateOf.mockRejectedValueOnce(new Error("no state"));
