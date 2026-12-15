@@ -1977,7 +1977,9 @@ With `instantPreview` on, the plugin adds two endpoints:
   It answers `404` with `{ grant: null }` for a document that does not exist or that the user may not read.
   The grant names the user, the session it was given in and the document, expires after ten minutes and is signed with a key derived from the Payload secret.
   The admin posts it to the preview window, only to the origin of the Live Preview URL.
-  It posts it once to every page that loads there or asks for it, and again when it has renewed the grant, which it checks every four minutes while the form is open.
+  It posts it once to every page that loads there or asks for it, and again when it has renewed the grant.
+  It renews the grant when the editor changes the form and the grant expires within two minutes, never on a timer, so a form left open calls Payload no more.
+  After Payload refuses a grant it asks again on a change a minute later at the earliest.
 - `POST /api/visual-editing/unsaved-rich-text`.
   The page posts the grant and the request as `application/json`.
   On every request the endpoint loads the user the grant names again.

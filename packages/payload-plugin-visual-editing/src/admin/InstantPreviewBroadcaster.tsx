@@ -7,7 +7,6 @@ import {
   type GrantedPage,
   createPreviewGrants,
   fetchGrantFrom,
-  GRANT_RENEWAL_INTERVAL_MS,
 } from "./instantPreview/previewGrants";
 import { type AdminState, createPreviewSession } from "./instantPreview/previewSession";
 
@@ -47,13 +46,9 @@ export function InstantPreviewBroadcaster({ excludeFieldNames }: { excludeFieldN
   usePreviewPage(preview, session, postGrantToPage);
 
   useEffect(() => {
-    const postRenewedGrant = () => {
-      const pageId = latestPageId.current;
-      if (pageId !== null) postGrantToPage({ asksForGrant: false, pageId });
-    };
-    const timer = setInterval(postRenewedGrant, GRANT_RENEWAL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [postGrantToPage]);
+    const pageId = latestPageId.current;
+    if (pageId !== null) postGrantToPage({ asksForGrant: false, pageId });
+  }, [formState, postGrantToPage]);
 
   useLayoutEffect(() => {
     session.localeChanged(locale);
