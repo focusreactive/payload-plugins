@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [3.0.7](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.6...@focus-reactive/payload-plugin-visual-editing@3.0.7) (2026-12-16)
+
+
+### Bug Fixes
+
+* **visual-editing:** stop timers and pending work once an overlay is disposed ([#402](https://github.com/focusreactive/payload-plugins/issues/402)) ([138d053](https://github.com/focusreactive/payload-plugins/commit/138d0539c770a7dd33650f5e92912d17f09a1a00))
+
 ## @focus-reactive/payload-plugin-visual-editing [3.0.6](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.5...@focus-reactive/payload-plugin-visual-editing@3.0.6) (2026-12-15)
 
 
