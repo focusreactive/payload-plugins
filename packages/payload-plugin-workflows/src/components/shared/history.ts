@@ -114,9 +114,9 @@ export interface TimelineDay {
 }
 
 /** Rows (newest first) under one heading per local day, in the same order. */
-export const groupByDay = (rows: TimelineRow[], now: Date): TimelineDay[] => {
-  const today = dayKey(now);
-  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+export const groupByDay = (rows: TimelineRow[], now: Date | null): TimelineDay[] => {
+  const today = now && dayKey(now);
+  const yesterday = now && dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const days: TimelineDay[] = [];
   for (const row of rows) {
     const key = dayKey(new Date(row.at));

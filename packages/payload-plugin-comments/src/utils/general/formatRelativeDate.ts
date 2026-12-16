@@ -1,4 +1,4 @@
-export function formatRelativeDate(iso: string, locale: string) {
+export function formatRelativeDate(iso: string, locale: string, now: number) {
   let date: Date;
 
   try {
@@ -9,7 +9,7 @@ export function formatRelativeDate(iso: string, locale: string) {
     return iso;
   }
 
-  const elapsedMs = Date.now() - date.getTime();
+  const elapsedMs = now - date.getTime();
   const seconds = Math.round(elapsedMs / 1000);
 
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });

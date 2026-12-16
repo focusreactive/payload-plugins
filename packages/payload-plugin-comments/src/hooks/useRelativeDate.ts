@@ -2,10 +2,11 @@
 
 import { useTranslation } from "@payloadcms/ui";
 import { formatRelativeDate } from "../utils/general/formatRelativeDate";
+import { useCurrentMinute } from "./useCurrentMinute";
 
 export function useRelativeDate(iso: string) {
-  "use no memo";
   const { i18n } = useTranslation();
+  const now = useCurrentMinute();
 
-  return formatRelativeDate(iso, i18n.language);
+  return now === null ? null : formatRelativeDate(iso, i18n.language, now);
 }

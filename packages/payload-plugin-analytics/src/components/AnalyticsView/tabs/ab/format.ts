@@ -40,13 +40,13 @@ export function formatDayShort(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-export function formatRelativeTime(iso: string | null): string {
-  if (!iso) return "—";
+export function formatRelativeTime(iso: string | null, now: number | null): string {
+  if (!iso || now === null) return "—";
 
   const then = new Date(iso);
   if (Number.isNaN(then.getTime())) return "—";
 
-  const mins = Math.round((Date.now() - then.getTime()) / 60000);
+  const mins = Math.round((now - then.getTime()) / 60000);
   if (mins < 60) return `${Math.max(1, mins)}m ago`;
 
   const hrs = Math.round(mins / 60);

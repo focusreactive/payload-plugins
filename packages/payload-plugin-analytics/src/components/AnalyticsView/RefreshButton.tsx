@@ -2,13 +2,14 @@
 
 import { RotateCcw } from "lucide-react";
 import { useAnalyticsRefresh } from "./hooks/queries/useAnalyticsRefresh";
+import { useCurrentMinute } from "./hooks/useCurrentMinute";
 import { cn } from "../../utils/style";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-function formatRelativeTime(timestamp: number, now = Date.now()) {
+function formatRelativeTime(timestamp: number, now: number) {
   const delta = Math.max(0, now - timestamp);
 
   if (delta < MINUTE_MS) return "just now";
@@ -27,9 +28,10 @@ function formatRelativeTime(timestamp: number, now = Date.now()) {
 }
 
 export function RefreshButton() {
-  "use no memo";
   const { refresh, lastUpdatedAt, isFetching } = useAnalyticsRefresh();
-  const label = lastUpdatedAt ? `Updated ${formatRelativeTime(lastUpdatedAt)}` : "Refresh";
+  const now = useCurrentMinute();
+  const label =
+    lastUpdatedAt && now !== null ? `Updated ${formatRelativeTime(lastUpdatedAt, now)}` : "Refresh";
 
   return (
     <button

@@ -54,7 +54,7 @@ React Compiler runs at build time in every package that ships React components (
 - `target` is `"19"`, or `"18"` with the `react-compiler-runtime` dependency when the React peer range allows 18 (`payload-plugin-translator`, `payload-plugin-visual-editing`).
 - A package whose compiled components no longer memoize by hand runs the compiler in its tests too (`reactCompilerForVite` in `vitest.config.ts`).
 - The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.
-- The compiler assumes render is pure. A component or hook that reads something React does not track while it renders (`getData()` / `getFields()` of the Payload form, `Date.now()`, `new Date()`) would keep the first value, so that one function opts out with the `"use no memo"` directive and keeps its manual memoization.
+- The compiler assumes render is pure. A component or hook that reads something React does not track while it renders (`getData()` / `getFields()` of the Payload form) would keep the first value, so that one function opts out with the `"use no memo"` directive and keeps its manual memoization. The clock is not read in render at all: a relative-time label takes the time from the package's `useCurrentMinute` hook, which re-renders it every minute.
 - The compiler infers dependencies from what a function reads. A `useMemo` whose dependency only resets the value, without being read in the body, loses that reset once compiled, so write the reset in a form that reads the dependency.
 
 ## Commands
