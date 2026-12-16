@@ -3,9 +3,9 @@
 import classNames from "classnames";
 import { forwardRef } from "react";
 
-import { LanguageTranslateIcon } from "../../lib/assets/icons/LanguageTranslateIcon";
 import { ReasonedButton } from "../ReasonedButton/index";
 import type { TranslateButtonProps } from "./TranslateButton.types";
+import { TranslateGlyph } from "./TranslateGlyph";
 
 import styles from "./styles.module.scss";
 
@@ -32,9 +32,13 @@ export const TranslateButton = forwardRef<HTMLButtonElement, TranslateButtonProp
           className
         )}
       >
-        <span className={styles.mark} aria-hidden="true">
-          {busy ? <span className={styles.spinner} /> : <LanguageTranslateIcon />}
-        </span>
+        {busy ? (
+          <span className={styles.mark} aria-hidden="true">
+            <span className={styles.spinner} />
+          </span>
+        ) : (
+          <TranslateGlyph />
+        )}
         {iconOnly ? adornment : children}
       </ReasonedButton>
     );

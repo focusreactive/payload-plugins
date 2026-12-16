@@ -55,6 +55,7 @@ export function CollectionPanel(props: CollectionPanelProps) {
   return (
     <>
       <PanelHeader
+        collection={collection}
         headingId={headingId}
         title={kept > 0 ? words.countedHeading(kept) : words.heading}
         sourceLabel={source?.label}

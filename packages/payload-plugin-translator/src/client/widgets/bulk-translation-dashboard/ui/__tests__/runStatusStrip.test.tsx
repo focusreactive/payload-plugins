@@ -234,27 +234,7 @@ describe("Cancel in the strip", () => {
     expect(await hintOf(button)).toBe("Cancel queued and running (2)");
   });
 
-  it("says what it stops for the ticked rows, and why it cannot when none is live", async () => {
-    PAYLOAD.selected = [];
-    show({ seeds: { "2": QUEUED } });
-    await screen.findByRole("button", { name: "Cancel queued and running (1)" });
-    cleanup();
-
-    PAYLOAD.selected = [2];
-    renderBulkWorld(
-      { seeds: { "2": QUEUED }, stored: [] },
-      <BulkTranslationDashboard
-        collection="pages"
-        labels={LABELS}
-        locales={CHOICES}
-        defaultLocale="en"
-      />
-    );
-    const ticked = await screen.findByRole("button", { name: "Cancel 1 ticked" });
-    expect(ticked.hasAttribute("title")).toBe(false);
-    expect(await hintOf(ticked)).toBe("Cancel 1 ticked");
-    cleanup();
-
+  it("keeps its name and hint for the whole collection while rows are ticked", async () => {
     PAYLOAD.selected = [1];
     renderBulkWorld(
       { seeds: { "2": QUEUED }, stored: [] },
@@ -265,12 +245,11 @@ describe("Cancel in the strip", () => {
         defaultLocale="en"
       />
     );
-    const refused = await screen.findByRole("button", {
-      name: "None of the ticked documents has a queued or running run.",
-    });
-    expect(refused.getAttribute("aria-disabled")).toBe("true");
-    expect(refused.hasAttribute("title")).toBe(false);
-    expect(await hintOf(refused)).toBe("None of the ticked documents has a queued or running run.");
+
+    const button = await screen.findByRole("button", { name: "Cancel queued and running (1)" });
+
+    expect(button.getAttribute("aria-disabled")).not.toBe("true");
+    expect(await hintOf(button)).toBe("Cancel queued and running (1)");
   });
 });
 
@@ -397,7 +376,7 @@ describe("one read", () => {
     fireEvent.click(await ready(await openPanel()));
 
     const group = within(await screen.findByRole("group", { name: GROUP }));
-    expect(await hintOf(group.getByText("translating"))).toBe("1 document translating now");
+    expect(await hintOf(group.getByText("queued"))).toBe("1 document queued");
   });
 });
 

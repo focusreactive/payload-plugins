@@ -1,9 +1,7 @@
 "use client";
 
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
 import { type CollectionRuns, useCollectionRuns } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
 import type { CollectionWords } from "../model/CollectionWords.types";
@@ -17,7 +15,6 @@ import runStatus from "./runStatus.module.scss";
 type RunStatusStripProps = {
   collection: string;
   words: CollectionWords;
-  list: Pick<UseQueryResult<ListTranslationState>, "data" | "isPending" | "isError">;
   children: ReactNode;
 };
 
@@ -25,7 +22,7 @@ function isMarked({ queued, translating, failed }: CollectionRuns): boolean {
   return queued + translating + failed > 0;
 }
 
-export function RunStatusStrip({ collection, words, list, children }: RunStatusStripProps) {
+export function RunStatusStrip({ collection, words, children }: RunStatusStripProps) {
   const { abilities } = useTranslateKitConfig();
   const live = useCollectionRuns(collection);
   const retry = useRetryFailed(collection);
@@ -44,9 +41,7 @@ export function RunStatusStrip({ collection, words, list, children }: RunStatusS
             <span className={runStatus.rule} aria-hidden="true" />
           </>
         )}
-        {abilities.cancel && (
-          <CancelQueued collection={collection} words={words} list={list} live={live} />
-        )}
+        {abilities.cancel && <CancelQueued collection={collection} words={words} live={live} />}
         {marks && marks.failed > 0 && (
           <RetryFailed failed={marks.failed} busy={retry.busy} onRetry={retry.send} />
         )}

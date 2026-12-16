@@ -1,13 +1,12 @@
 "use client";
 
 import { useListQuery } from "@payloadcms/ui";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { LocaleCode } from "../../../../types/wire/primitives";
 import { useBulkSelection } from "../../../entities/bulk-selection/index";
-import { type LocaleChoice, useListTranslationState } from "../../../entities/translation/index";
+import type { LocaleChoice } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import SideDrawer from "../../../shared/ui/SideDrawer/index";
 import type { CollectionLabels } from "../model/CollectionWords.types";
 import { collectionWords } from "../model/collectionWords";
@@ -33,9 +32,6 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
   const { isGroupingBy } = useListQuery();
   const freeze = useFreezeView(collection);
   useFollowEditorTicks({ collection, enabled: !isGroupingBy, freeze });
-  const view = useListView();
-  const pageIds = useMemo(() => view.rows.map(({ id }) => id), [view.rows]);
-  const list = useListTranslationState({ collection, ids: pageIds });
   const count = useBulkSelection(collection).data?.length ?? 0;
 
   const [mode, setMode] = useState<PanelMode>("closed");
@@ -51,7 +47,7 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
 
   return (
     <div className={styles.toolbar}>
-      <RunStatusStrip collection={collection} words={words} list={list}>
+      <RunStatusStrip collection={collection} words={words}>
         {abilities.translate && (
           <PanelToggle
             ref={toggle}

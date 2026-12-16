@@ -20,10 +20,6 @@ export function liveKindsOf(state: ListTranslationState): ReadonlyMap<DocumentId
   return new Map(live.map(({ id, locales }) => [id, liveKindOf(locales)]));
 }
 
-export function liveDocumentsOf(state: ListTranslationState): ReadonlySet<DocumentId> {
-  return new Set(liveKindsOf(state).keys());
-}
-
 export function batchOf(
   selected: readonly DocumentId[],
   removed: ReadonlySet<DocumentId>,

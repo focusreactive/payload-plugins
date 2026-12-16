@@ -58,6 +58,6 @@ export { localeChoicesOf } from "./model/localeChoices";
 export type { LocaleChoice } from "./model/localeChoices";
 export { listChipOf } from "./model/listChip";
 export type { ListChip } from "./model/listChip";
-export { batchOf, collectionEnqueue, liveDocumentsOf, liveKindsOf } from "./model/collectionBatch";
+export { batchOf, collectionEnqueue, liveKindsOf } from "./model/collectionBatch";
 export type { LiveKind } from "./model/collectionBatch";
 export type { UnlinkedListsAnswer } from "./model/CollectionEnqueue.types";

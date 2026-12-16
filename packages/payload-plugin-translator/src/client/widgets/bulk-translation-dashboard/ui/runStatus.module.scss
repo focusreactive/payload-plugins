@@ -20,10 +20,18 @@
   padding: calc(var(--base) / 4);
   border-radius: var(--style-radius-m);
   background: var(--theme-elevation-50);
+}
 
+.strip > .box {
   @media (max-width: 768px) {
     background: none;
   }
+}
+
+.label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--theme-elevation-650);
 }
 
 .rule {

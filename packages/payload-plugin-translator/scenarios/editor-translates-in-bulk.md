@@ -27,7 +27,7 @@ who may translate in bulk. Queued translations wait for "Run now" or "Cancel"; t
 
 - After step 3, the drawer is titled `Translate 1 page`, reads `1 page · 3 locales` and
   `1 selected — 1 on this page`, and lists only `Scenario H03`.
-- After step 4, the drawer has closed and the list reads `Cancel 1 queued` above the rows.
+- After step 4, the drawer has closed and the list reads `Cancel queued and running (1)` above the rows.
 - After step 5, the panel reads `Every locale is up to date`.
 - In Français, the Title field reads `fr:Scenario H03` and the Seo Title field reads
   `fr:Scenario H03 SEO`.

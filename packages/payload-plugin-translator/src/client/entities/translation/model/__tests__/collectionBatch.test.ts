@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ListTranslationState } from "../../../../../types/wire/ListTranslationState";
-import { batchOf, collectionEnqueue, liveDocumentsOf, liveKindsOf } from "../collectionBatch";
+import { batchOf, collectionEnqueue, liveKindsOf } from "../collectionBatch";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const run = { locales: ["de"], queuedAt: AT };
@@ -19,20 +19,6 @@ const LIST: ListTranslationState = {
     },
   ],
 };
-
-describe("the documents with a live run", () => {
-  it("are those with a queued or running run on any locale", () => {
-    expect([...liveDocumentsOf(LIST)].sort()).toEqual(["2", "3"]);
-  });
-
-  it("are not asked of a list state that was not read", () => {
-    const unread = () => {
-      // @ts-expect-error an unread list says nothing about which runs are live
-      return liveDocumentsOf(undefined);
-    };
-    expect(unread).toBeTypeOf("function");
-  });
-});
 
 describe("what a live document is doing", () => {
   it("is translating when any locale runs and queued when every live run only waits", () => {
