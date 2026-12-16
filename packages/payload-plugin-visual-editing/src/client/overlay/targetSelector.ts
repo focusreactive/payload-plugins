@@ -19,7 +19,7 @@ function walkAncestors<T>(
 
 export type IsShown = (target: HTMLElement) => boolean;
 
-export type ShownInAFrame = IsShown & { forget(): void };
+export type ShownInAFrame = IsShown & { forget(): void; dispose(): void };
 
 export const shownOncePerFrame = (isShown: IsShown): ShownInAFrame => {
   let shown = new WeakMap<HTMLElement, boolean>();
@@ -36,7 +36,13 @@ export const shownOncePerFrame = (isShown: IsShown): ShownInAFrame => {
     if (frameRequest === 0) frameRequest = requestAnimationFrame(forget);
     return isTargetShown;
   };
-  return Object.assign(isShownInThisFrame, { forget });
+  return Object.assign(isShownInThisFrame, {
+    dispose() {
+      if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
+      forget();
+    },
+    forget,
+  });
 };
 
 export function findTargetAncestor(el: Element | null, isShown: IsShown): HTMLElement | null {

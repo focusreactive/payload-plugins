@@ -423,6 +423,7 @@ export function createInlineEditing(
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
       stopTracking();
       saveStatus?.remove();
+      saveStatus = null;
     },
     editInPlace(target, event, openField) {
       const taken = takeTheClick(target, event, openField);

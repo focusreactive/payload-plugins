@@ -171,6 +171,7 @@ export function createEditTransport(
   let pageLeave = nextPageLeave();
   let openEdit: OpenEdit | null = null;
   let isDisposed = false;
+  const mediaPickTimeLimits = new Set<ReturnType<typeof setTimeout>>();
 
   const recordOf = (field: VeEditedField): FieldRecord => {
     const address = editedFieldAddressOf(field);
@@ -393,7 +394,11 @@ export function createEditTransport(
       },
     });
     if (!isNewlyAsked) return;
-    setTimeout(releaseFinished, MEDIA_PICK_TIME_LIMIT_MS);
+    const pickTimeLimit = setTimeout(() => {
+      mediaPickTimeLimits.delete(pickTimeLimit);
+      releaseFinished();
+    }, MEDIA_PICK_TIME_LIMIT_MS);
+    mediaPickTimeLimits.add(pickTimeLimit);
     holdInForm(field);
   };
 
@@ -487,6 +492,8 @@ export function createEditTransport(
     dispose() {
       flush();
       isDisposed = true;
+      for (const pickTimeLimit of mediaPickTimeLimits) clearTimeout(pickTimeLimit);
+      mediaPickTimeLimits.clear();
       stopHearingRefusals();
       stopHearingNews();
       return saves;

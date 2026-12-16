@@ -316,6 +316,7 @@ export function createForeseenRows(
   let isStill = true;
   let calming: number | null = null;
   let growing: ReturnType<typeof setTimeout> | null = null;
+  let isDisposed = false;
 
   const style = document.createElement("style");
   style.setAttribute(DATA_VE_LAYER_ATTR, STYLE_LAYER);
@@ -621,6 +622,7 @@ export function createForeseenRows(
 
   return {
     dispose() {
+      isDisposed = true;
       stopFollowing();
       for (const giveUp of keptUntil.values()) clearTimeout(giveUp);
       if (calming !== null) cancelAnimationFrame(calming);
@@ -668,7 +670,7 @@ export function createForeseenRows(
       let isSettled = false;
       return {
         settle(answer) {
-          if (isSettled) return;
+          if (isSettled || isDisposed) return;
           isSettled = true;
           if (!answer.ok) {
             view.steps = view.steps.filter((kept) => kept !== step);

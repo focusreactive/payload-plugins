@@ -213,6 +213,20 @@ describe("rows foreseen before the page shows an operation", () => {
       expect(shiftOf(rows.b)).toBeNull();
     });
 
+    it("draws nothing for an answer that comes once it is disposed of", () => {
+      vi.useFakeTimers();
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { by: 1, rowId: "a", type: "move" },
+        { options: OPTIONS }
+      );
+
+      foreseen.dispose();
+      foresight.settle({ ok: true });
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it("gives up on the shift when the page never shows the answer", () => {
       vi.useFakeTimers();
       const foresight = foreseen.foresee(

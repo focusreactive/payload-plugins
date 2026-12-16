@@ -51,5 +51,6 @@ describe("the focus of the formatting toolbar", () => {
     expect(linkButton?.disabled).toBe(true);
     expect(shadow.activeElement).not.toBeNull();
     expect(shadow.activeElement).not.toBe(linkButton);
+    toolbar.remove();
   });
 });
