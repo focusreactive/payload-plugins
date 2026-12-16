@@ -41,10 +41,10 @@ export const JsonRichText = ({
       path={`${anchor.split(".").pop()}.${id}`}
       schemaPath={anchor}
       setValue={(next) => {
-        setState(next);
-        const data = next as Parameters<typeof convertLexicalToHTML>[0]["data"];
+        const data = next as typeof state;
+        setState(data);
         onChange(
-          next
+          data
             ? convertLexicalToHTML({
                 data,
                 disableContainer: true,
