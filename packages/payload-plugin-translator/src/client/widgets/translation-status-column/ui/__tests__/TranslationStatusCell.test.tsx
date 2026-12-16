@@ -141,9 +141,9 @@ describe("the translation status column", () => {
     const [de, ...rest] = await chipsOf("1");
     expect(de).toMatch(/^de: translated .+ ago$/u);
     expect(rest).toEqual(["fr: not translated", "es: not translated"]);
-    expect(await chipsOf("2")).toEqual(["de: translated", "◷fr: queued", "◷es: queued"]);
+    expect(await chipsOf("2")).toEqual(["de: translated", "fr: queued", "es: queued"]);
     expect(await chipsOf("3")).toEqual([
-      "⟳de: translating now",
+      "de: translating now",
       "fr: not translated",
       "es: not translated",
     ]);

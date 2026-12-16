@@ -22,6 +22,11 @@
   width: 24px;
   margin-left: 1px;
 
+  svg {
+    width: 10px;
+    height: 10px;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--theme-elevation-800);
     outline-offset: 1px;

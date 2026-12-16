@@ -2,7 +2,7 @@
 
 import { useListDrawerContext } from "@payloadcms/ui";
 import type { DefaultCellComponentProps } from "payload";
-import { useMemo } from "react";
+import { type ReactElement, useMemo } from "react";
 
 import { useSelectedIds } from "../../../entities/bulk-selection/index";
 import {
@@ -11,30 +11,37 @@ import {
   useListTranslationState,
 } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
+import { FailedIcon } from "../../../shared/lib/assets/icons/FailedIcon";
+import { QueuedIcon } from "../../../shared/lib/assets/icons/QueuedIcon";
+import { TranslatingIcon } from "../../../shared/lib/assets/icons/TranslatingIcon";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import { timeAgo } from "../../../shared/lib/time/timeAgo";
 
 import { SelectedMark } from "./SelectedMark";
 import styles from "./styles.module.scss";
 
-type ChipLook = { className: string; mark: string; says: string };
+type ChipLook = { className: string; Mark: (() => ReactElement) | null; says: string };
 
 function lookOf(chip: ListChip, now: Date): ChipLook {
   switch (chip.kind) {
     case "translated":
       return {
         className: styles.translated,
-        mark: "",
+        Mark: null,
         says: chip.translatedAt ? `translated ${timeAgo(chip.translatedAt, now)}` : "translated",
       };
     case "not-translated":
-      return { className: styles.notTranslated, mark: "", says: "not translated" };
+      return { className: styles.notTranslated, Mark: null, says: "not translated" };
     case "translating":
-      return { className: styles.translating, mark: "⟳", says: "translating now" };
+      return { className: styles.translating, Mark: TranslatingIcon, says: "translating now" };
     case "queued":
-      return { className: styles.queued, mark: "◷", says: "queued" };
+      return { className: styles.queued, Mark: QueuedIcon, says: "queued" };
     case "failed":
-      return { className: styles.failed, mark: "!", says: `the run failed: ${chip.message}` };
+      return {
+        className: styles.failed,
+        Mark: FailedIcon,
+        says: `the run failed: ${chip.message}`,
+      };
   }
 }
 
@@ -66,14 +73,18 @@ export default function TranslationStatusCell({ rowData }: DefaultCellComponentP
         <ul className={styles.chips} aria-label="Translations">
           {document.locales.map((state) => {
             const chip = listChipOf(state);
-            const { className, mark, says } = lookOf(chip, now);
+            const { className, Mark, says } = lookOf(chip, now);
             return (
               <li
                 key={chip.locale}
                 className={`${styles.chip} ${className}`}
                 title={`${chip.locale} — ${says}`}
               >
-                {mark && <span aria-hidden="true">{mark}</span>}
+                {Mark && (
+                  <span className={styles.mark} aria-hidden="true">
+                    <Mark />
+                  </span>
+                )}
                 {chip.locale}
                 <span className={styles.hidden}>: {says}</span>
               </li>
