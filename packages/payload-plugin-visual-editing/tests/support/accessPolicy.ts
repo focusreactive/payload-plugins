@@ -89,31 +89,32 @@ const wrapper = () => {
 const fieldEntriesOf = (
   fields: readonly FieldLike[] | undefined,
   blocks: ReadonlyMap<string, BlockLike>,
-  gateOf: (fn: AccessFunction) => Gate,
-  prefix = "",
-  into: Record<string, Record<string, Gate>> = {}
+  gateOf: (fn: AccessFunction) => Gate
 ) => {
-  for (const field of fields ?? []) {
-    const path = field.name ? `${prefix}${field.name}` : "";
-    const { access } = field;
-    if (field.name && access) {
-      into[path] = Object.fromEntries(
-        FIELD_OPERATIONS.flatMap((operation) => {
-          const fn = access[operation];
-          return fn ? [[operation, gateOf(fn)]] : [];
-        })
-      );
+  const into: Record<string, Record<string, Gate>> = {};
+  const collect = (nested: readonly FieldLike[] | undefined, prefix: string) => {
+    for (const field of nested ?? []) {
+      const path = field.name ? `${prefix}${field.name}` : "";
+      const { access } = field;
+      if (field.name && access) {
+        into[path] = Object.fromEntries(
+          FIELD_OPERATIONS.flatMap((operation) => {
+            const fn = access[operation];
+            return fn ? [[operation, gateOf(fn)]] : [];
+          })
+        );
+      }
+      collect(field.fields, field.name ? `${path}.` : prefix);
+      for (const tab of field.tabs ?? []) {
+        collect(tab.fields, tab.name ? `${prefix}${tab.name}.` : prefix);
+      }
+      for (const entry of [...(field.blocks ?? []), ...(field.blockReferences ?? [])]) {
+        const block = typeof entry === "string" ? blocks.get(entry) : entry;
+        if (block) collect(block.fields, `${path}.${block.slug}.`);
+      }
     }
-    fieldEntriesOf(field.fields, blocks, gateOf, field.name ? `${path}.` : prefix, into);
-    for (const tab of field.tabs ?? []) {
-      const tabPrefix = tab.name ? `${prefix}${tab.name}.` : prefix;
-      fieldEntriesOf(tab.fields, blocks, gateOf, tabPrefix, into);
-    }
-    for (const entry of [...(field.blocks ?? []), ...(field.blockReferences ?? [])]) {
-      const block = typeof entry === "string" ? blocks.get(entry) : entry;
-      if (block) fieldEntriesOf(block.fields, blocks, gateOf, `${path}.${block.slug}.`, into);
-    }
-  }
+  };
+  collect(fields, "");
   return into;
 };
 

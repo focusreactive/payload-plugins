@@ -12,11 +12,12 @@ function readStorage(): Record<string, boolean> {
   }
 }
 
-function writeStorage(data: Record<string, boolean>) {
+function writeStorage(data: Record<string, boolean>): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
 

@@ -35,7 +35,7 @@ export const SHORT_TIME_LIMIT_MS = 100;
 
 export const sqliteFileUrl = (name: string): string => {
   const url = `file:${join(mkdtempSync(join(tmpdir(), "visual-editing-")), `${name}.db`)}`;
-  console.log(`[visual-editing tests] database ${url}`);
+  process.stdout.write(`[visual-editing tests] database ${url}\n`);
   return url;
 };
 const SKIPPED_COLLECTIONS = ["plainAuthors", "documents"];

@@ -82,17 +82,10 @@ describe("runAnalysis integration (real yoastseo — no mocks)", () => {
       ...result.readability.checks,
     ];
 
-    // Build id -> data map and log it
     const dataMap: Record<string, Record<string, unknown> | undefined> = {};
     for (const check of allChecks) {
       dataMap[check.id] = check.data;
     }
-
-    console.log("\n=== id -> data map (real yoastseo research resolution) ===");
-    for (const [id, data] of Object.entries(dataMap)) {
-      console.log(`  ${id}:`, data === undefined ? "undefined (no data)" : JSON.stringify(data));
-    }
-    console.log("=== end id -> data map ===\n");
 
     const checkIds = new Set(allChecks.map((c) => c.id));
 
@@ -158,25 +151,9 @@ describe("runAnalysis integration (real yoastseo — no mocks)", () => {
       "images",
     ];
 
-    const silentFailures: string[] = [];
-    const resolved: string[] = [];
-    const notEmitted: string[] = [];
-
-    for (const id of dataExpectedIds) {
-      if (!checkIds.has(id)) {
-        notEmitted.push(id);
-        continue;
-      }
-      if (dataMap[id] === undefined) {
-        silentFailures.push(id);
-      } else {
-        resolved.push(id);
-      }
-    }
-
-    console.log("Resolved (data defined):", resolved);
-    console.log("Not emitted by assessor:", notEmitted);
-    console.log("Silent failures (present but data=undefined):", silentFailures);
+    const silentFailures = dataExpectedIds.filter(
+      (id) => checkIds.has(id) && dataMap[id] === undefined
+    );
 
     // Fail if any present check that we expect data for returned undefined
     expect(
