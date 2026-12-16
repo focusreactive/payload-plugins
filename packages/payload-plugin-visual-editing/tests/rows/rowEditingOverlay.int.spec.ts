@@ -2726,4 +2726,16 @@ describe("row operations on the page", () => {
     expect(layer()).toBeNull();
     start();
   });
+
+  it("show no status for an operation that ends once the overlay is gone", async () => {
+    start();
+    await pointAtRowOfAnOpenForm(grid);
+    await press(ROW_ACTIONS.up);
+
+    overlay.dispose();
+    await vi.advanceTimersByTimeAsync(ROW_ANSWER_TIME_LIMIT_MS);
+
+    expect(document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)).toBeNull();
+    start();
+  });
 });
