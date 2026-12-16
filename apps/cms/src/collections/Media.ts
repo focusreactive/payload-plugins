@@ -1,5 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { revalidateScopedTag } from "@/lib/utils/scopedCache";
 import {
   deleteFailedClientUpload,
@@ -30,7 +31,7 @@ const setDefaultFocalPoint: CollectionBeforeChangeHook = ({ data }) => {
 export const Media: CollectionConfig<"media"> = {
   admin: {
     defaultColumns: ["filename", "alt", "mimeType", "filesize", "updatedAt"],
-    group: "Content",
+    group: ADMIN_GROUPS.content,
     pagination: {
       limits: [20, 50, 100],
     },

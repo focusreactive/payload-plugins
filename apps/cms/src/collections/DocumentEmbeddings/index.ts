@@ -1,9 +1,11 @@
 import type { CollectionConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
+
 export const DocumentEmbeddings: CollectionConfig = {
   admin: {
     defaultColumns: ["documentId", "collection", "locale", "updatedAt"],
-    group: "System",
+    group: ADMIN_GROUPS.system,
   },
   fields: [
     {

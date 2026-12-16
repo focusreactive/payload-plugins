@@ -1,6 +1,7 @@
 import { createParentField, createBreadcrumbsField } from "@payloadcms/plugin-nested-docs";
 import type { CollectionConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import {
   createLivePreviewEditComponents,
   createLivePreviewVersions,
@@ -25,7 +26,7 @@ export const Page: CollectionConfig<"page"> = {
       edit: createLivePreviewEditComponents(),
     },
     defaultColumns: ["title", PUBLIC_URL_FIELD_NAME, "updatedAt"],
-    group: "Content",
+    group: ADMIN_GROUPS.content,
     livePreview: {
       url: ({ data, locale }) =>
         generatePreviewPath(
