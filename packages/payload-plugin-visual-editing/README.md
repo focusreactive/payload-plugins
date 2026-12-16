@@ -301,6 +301,9 @@ This plugin works inside that Live Preview and adds the way back from the page t
 
 Open a document in the admin, open **Live Preview** and set the toggle to **Always** or **Hover**.
 Editable text gets a frame and an **Edit** badge.
+With editing on the page, the colour of the frame says where a click goes: violet edits the text on the page, amber opens the field of the page's own document in the admin, and teal opens a field of another document, such as the header, in the admin.
+The badge of an amber or teal frame reads **Edit in admin**.
+A field opens in the admin when the page cannot edit it in place, for example a heading the template splits into an accented `<em>` and marks with `data-ve-opens="admin"`, a document without drafts, or a document whose form is not open.
 The frame is one rectangle around the element and its text, also when its text wraps or its letters are taller than its line height, and it is drawn above the page, so the page's own styles are not changed.
 On a page that sets CSS `zoom` on an ancestor, such as `body { zoom: 1.25 }`, the frames, the badge, the toolbar of rich text and the toggle sit where the zoomed content is drawn.
 This works in a browser that reports the zoom of an element through `currentCSSZoom`.
@@ -1818,7 +1821,7 @@ mountVisualEditing({
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
 | `toggle` | `true` | Shows the Off / Hover / Always toggle. |
 | `accentColor`, `accentTextColor` | violet, white | Colour of the frames, the **Edit** badge and the toggle's "on" dot, and of the badge text. Same as on `VisualEditing.Provider`. |
-| `adminAccentColor`, `globalAccentColor` | amber, teal | Colour of the frames and the **Edit** badge of a field of the page's own document that opens in the admin (amber), and of a field of another document that opens in the admin (teal). Same as on `VisualEditing.Provider`. |
+| `adminAccentColor`, `globalAccentColor` | amber, teal | Colour of the frames and the **Edit in admin** badge of a field of the page's own document that opens in the admin (amber), and of a field of another document that opens in the admin (teal). Same as on `VisualEditing.Provider`. |
 | `onSave` | none | Called after the admin saves the document, autosave included. |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
@@ -2069,8 +2072,8 @@ A translation or a truncation is such a change.
 | `framedOnly` | `false` | Only run inside the Live Preview: its iframe or the window it opens. Elsewhere a draft page only loses its markers. |
 | `accentColor` | `#7c3aed` (violet) | Colour of the frames, the **Edit** badge and the toggle's "on" dot. Pick one the site does not use, so the frames never blend into the page; a violet brand might take `#ea580c`. Any CSS colour. |
 | `accentTextColor` | `#ffffff` | Text on the **Edit** badge. Use a dark colour with a light `accentColor`. |
-| `adminAccentColor` | `#d97706` (amber) | Colour of the frames and the **Edit** badge of a field of the page's own document that a click opens in the admin instead of editing on the page, such as a document without drafts or a field of a form that is not open. With `inlineEditing` off every click opens the admin, and the targets keep `accentColor`. Any CSS colour; also settable as the CSS variable `--ve-accent-admin`. |
-| `globalAccentColor` | `#0d9488` (teal) | Colour of the frames and the **Edit** badge of a field of a document that is not the page's own, which opens in the admin unless `otherDocuments` is `'inline'`. The name and the CSS variable `--ve-accent-global` stay from the time only globals were drawn this way. |
+| `adminAccentColor` | `#d97706` (amber) | Colour of the frames and the **Edit in admin** badge of a field of the page's own document that a click opens in the admin instead of editing on the page, such as a document without drafts or a field of a form that is not open. With `inlineEditing` off every click opens the admin, and the targets keep `accentColor`. Any CSS colour; also settable as the CSS variable `--ve-accent-admin`. |
+| `globalAccentColor` | `#0d9488` (teal) | Colour of the frames and the **Edit in admin** badge of a field of a document that is not the page's own, which opens in the admin unless `otherDocuments` is `'inline'`. The name and the CSS variable `--ve-accent-global` stay from the time only globals were drawn this way. |
 | `adminBasePath` | `/admin` | Must match the plugin option. |
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. A value that is no `http` or `https` URL is ignored: the page then talks to its own origin and asks no `payloadApi`. |
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
@@ -2171,6 +2174,12 @@ The MCP server instructions tell agents to read it with `getSkill` before they u
 Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
 Payload turns a new switch on for existing keys, so review the keys after you upgrade.
 With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
+## Upgrading from 3.0
+
+No config change is needed.
+The badge of a field that a click opens in the admin, framed in amber or teal, now reads **Edit in admin** instead of **Edit**.
+A site that styles or finds the badge by its text sees the new label.
 
 ## Upgrading from 2.0
 
