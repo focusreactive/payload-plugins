@@ -1,6 +1,7 @@
 import { createParentField, createBreadcrumbsField } from "@payloadcms/plugin-nested-docs";
 import type { CollectionConfig } from "payload";
 
+import { getSoleRelationId } from "@/dal/getSoleRelationId";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import {
   createLivePreviewEditComponents,
@@ -74,6 +75,22 @@ export const Page: CollectionConfig<"page"> = {
         slug: { not_equals: "home" },
       }),
     }),
+    {
+      admin: { position: "sidebar" },
+      defaultValue: async ({ req }) => getSoleRelationId(req, "header"),
+      label: { en: "Header", es: "Cabecera" },
+      name: "header",
+      relationTo: "header",
+      type: "relationship",
+    },
+    {
+      admin: { position: "sidebar" },
+      defaultValue: async ({ req }) => getSoleRelationId(req, "footer"),
+      label: { en: "Footer", es: "Pie de página" },
+      name: "footer",
+      relationTo: "footer",
+      type: "relationship",
+    },
     createBreadcrumbsField("page", {
       // Computed by nestedDocsPlugin from the parent chain; stays in form state, hooks,
       // live preview and the list "URL" column, but editors never need to touch it.
