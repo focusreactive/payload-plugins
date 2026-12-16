@@ -3,6 +3,7 @@ import { BlogPostCard } from "./BlogPostCard";
 import { BlogStyle, type IBlogSectionProps } from "./types";
 
 export { BlogPostCard } from "./BlogPostCard";
+export { BlogCardGrid, BlogPostCardSkeleton } from "./BlogCardGrid";
 export type { BlogPostCardProps } from "./types";
 
 // todo: rework section
