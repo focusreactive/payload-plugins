@@ -35,6 +35,7 @@ export const revalidateResourcesUsingHeader: CollectionAfterChangeHook<Header> =
 
     const pages = await reader.find({
       collection: "page",
+      pagination: false,
       select: {
         breadcrumbs: true,
         id: true,
