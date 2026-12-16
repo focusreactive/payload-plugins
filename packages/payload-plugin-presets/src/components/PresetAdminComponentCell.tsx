@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 import { EmptyPlaceholder, type MediaData } from "./shared/index";
 import { ShimmerEffect, useTranslation } from "@payloadcms/ui";
 
@@ -47,6 +48,7 @@ export function PresetAdminComponentCell({
 }: Props) {
   const { t } = useTranslation();
   const { width, height, shimmerClass } = SIZE_MAP[size];
+  const [failedUrl, setFailedUrl] = useState<string>();
 
   if (isLoading) {
     return <ShimmerEffect height={height} width={width} className={shimmerClass} />;
@@ -54,7 +56,7 @@ export function PresetAdminComponentCell({
 
   const mediaUrl = media?.url;
 
-  if (!media || !mediaUrl) {
+  if (!media || !mediaUrl || mediaUrl === failedUrl) {
     return <EmptyPlaceholder width={width} height={height} />;
   }
 
@@ -67,6 +69,7 @@ export function PresetAdminComponentCell({
         width={width}
         height={height}
         unoptimized
+        onError={() => setFailedUrl(mediaUrl)}
       />
     </div>
   );

@@ -79,6 +79,7 @@
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
     "copyfiles": "2.4.1",
+    "jsdom": "^25.0.0",
     "payload": "3.90.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
