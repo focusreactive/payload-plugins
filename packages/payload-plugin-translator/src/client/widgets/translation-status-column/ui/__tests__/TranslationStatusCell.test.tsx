@@ -114,8 +114,8 @@ function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
       </TranslationRepositoryProvider>
     </TranslateKitConfigProvider>
   );
-  const view = render(cells());
-  return { getListState, client, rerender: () => view.rerender(cells()) };
+  render(cells());
+  return { getListState, client };
 }
 
 const chipsOf = async (id: string) => {
@@ -153,15 +153,16 @@ describe("the translation status column", () => {
     ]);
   });
 
-  it("counts the time since a translation from the moment the cell is drawn again", async () => {
+  it("counts the time since a translation as time passes, without being drawn again by its parent", async () => {
     const translatedAt = new Date(AT).getTime();
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(translatedAt + HOUR_MS);
-    const { rerender } = showCells();
+    showCells();
     expect((await chipsOf("1"))[0]).toBe("de: translated 1 hour ago");
 
-    vi.setSystemTime(translatedAt + 2 * DAY_MS);
-    rerender();
+    act(() => {
+      vi.advanceTimersByTime(2 * DAY_MS - HOUR_MS);
+    });
 
     expect((await chipsOf("1"))[0]).toBe("de: translated 2 days ago");
   });

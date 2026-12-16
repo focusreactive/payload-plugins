@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HistoryList } from "../src/components/document/HistoryList";
@@ -36,6 +36,7 @@ const VIEW = {
 } as unknown as InstanceView;
 
 const PEOPLE: People = {};
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const dayHeading = () => screen.getByRole("heading", { level: 4 }).textContent;
 
@@ -45,15 +46,15 @@ afterEach(() => {
 });
 
 describe("the history of a run", () => {
-  it("names the day of an entry from the day the list is drawn again", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  it("names the day of an entry anew when the day changes, without being drawn again by its parent", () => {
+    vi.useFakeTimers();
     vi.setSystemTime(local(5, 10));
-    const list = () => <HistoryList people={PEOPLE} view={VIEW} />;
-    const view = render(list());
+    render(<HistoryList people={PEOPLE} view={VIEW} />);
     expect(dayHeading()).toMatch(/timelineToday$/u);
 
-    vi.setSystemTime(local(6, 10));
-    view.rerender(list());
+    act(() => {
+      vi.advanceTimersByTime(DAY_MS);
+    });
 
     expect(dayHeading()).toMatch(/timelineYesterday$/u);
   });

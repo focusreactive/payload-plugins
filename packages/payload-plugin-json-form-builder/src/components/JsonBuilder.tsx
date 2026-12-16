@@ -66,6 +66,7 @@ export const JsonBuilder = ({
   shares?: boolean;
   slug: string;
 }) => {
+  "use no memo";
   const [draft, setDraft] = useState<TypedRoot>(root);
   const [current, setCurrent] = useState("");
   const [at, setAt] = useState<number[]>([]);

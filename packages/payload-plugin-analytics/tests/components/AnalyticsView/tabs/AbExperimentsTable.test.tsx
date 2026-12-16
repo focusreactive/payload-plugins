@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AbExperimentsTable } from "../../../../src/components/AnalyticsView/tabs/ab/AbExperimentsTable";
 import type { AbExperimentListRow } from "../../../../src/types/ab";
@@ -26,22 +26,22 @@ const rows: AbExperimentListRow[] = [
 ];
 
 const noop = () => {};
-const table = () => <AbExperimentsTable rows={rows} onOpen={noop} />;
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe("AbExperimentsTable", () => {
-  it("counts the days running and the time since the update from the moment it is drawn again", () => {
+  it("counts the days running and the time since the update as time passes, without being drawn again by its parent", () => {
     const startedAt = new Date(STARTED_AT).getTime();
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers();
     vi.setSystemTime(startedAt + 2 * HOUR_MS);
-    const view = render(table());
+    render(<AbExperimentsTable rows={rows} onOpen={noop} />);
     expect(screen.getByText("2h ago")).toBeInTheDocument();
 
-    vi.setSystemTime(startedAt + 3 * DAY_MS);
-    view.rerender(table());
+    act(() => {
+      vi.advanceTimersByTime(3 * DAY_MS - 2 * HOUR_MS);
+    });
 
     expect(screen.getByText("3d ago")).toBeInTheDocument();
     expect(screen.getByText("3", { selector: "td" })).toBeInTheDocument();
