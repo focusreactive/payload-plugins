@@ -6,7 +6,11 @@ import {
 } from "@focus-reactive/payload-plugin-guard";
 import type {
   Access,
+  CollectionAdminOptions,
+  CollectionConfig,
   Config,
+  EditConfig,
+  EditConfigWithoutRoot,
   Field,
   Payload,
   PayloadRequest,
@@ -139,6 +143,8 @@ export interface WorkflowsPluginOptions {
   documentAccess?: Partial<Record<WorkflowOperation, DocumentRight>>;
   /** Default `true`: the "Workflows" dashboard widget, first on the default dashboard. */
   dashboard?: boolean;
+  /** The admin nav group of the "Workflows" list. Default: none, Payload's "Collections". */
+  adminGroup?: CollectionAdminOptions["group"];
   /**
    * Who sees which workflows, decided by facts kept on the runs (see `WorkflowVisibility`).
    * Without it, a run is visible to whoever may read its document, resolved per request to at
@@ -149,7 +155,10 @@ export interface WorkflowsPluginOptions {
 
 /** The options as the server reads them back (`config.custom.workflows`), defaults filled in. */
 export type WorkflowsSettings = Required<
-  Omit<WorkflowsPluginOptions, "enabled" | "dashboard" | "visibility" | "documentAccess">
+  Omit<
+    WorkflowsPluginOptions,
+    "enabled" | "dashboard" | "adminGroup" | "visibility" | "documentAccess"
+  >
 > &
   Pick<WorkflowsPluginOptions, "visibility"> & {
     access: Record<WorkflowsCapability, Gate>;
@@ -333,6 +342,36 @@ export const withWidget = (dashboard: Dashboard | undefined): Dashboard => {
   };
 };
 
+/**
+ * The edit views plus the workflow's header action: on `default` (the edit screen, not versions or
+ * API), or on `root` when the host replaced the whole document view. The cast: Payload's index
+ * signature for custom views rejects the optional known views a spread carries.
+ */
+const withHeaderAction = (edit: EditConfig = {}): EditConfig => {
+  const action = componentPath("rsc", "WorkflowHeaderAction");
+  if (edit.root) {
+    return { ...edit, root: { ...edit.root, actions: [...(edit.root.actions ?? []), action] } };
+  }
+  return {
+    ...edit,
+    default: { ...edit.default, actions: [...(edit.default?.actions ?? []), action] },
+  } as EditConfigWithoutRoot;
+};
+
+const withWorkflowUi = (collection: CollectionConfig): CollectionConfig => ({
+  ...collection,
+  admin: {
+    ...collection.admin,
+    components: {
+      ...collection.admin?.components,
+      views: {
+        ...collection.admin?.components?.views,
+        edit: withHeaderAction(collection.admin?.components?.views?.edit),
+      },
+    },
+  },
+});
+
 const RIGHTS: ReadonlySet<string> = new Set<DocumentRight>(["read", "update"]);
 
 const documentAccessOf = (
@@ -389,7 +428,7 @@ const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, Workf
     >;
     const visibilityFields = options.visibility?.fields ?? [];
     const runs = guard.collection({
-      ...runsCollection({ components: enabled, visibilityFields }),
+      ...runsCollection({ adminGroup: options.adminGroup, components: enabled, visibilityFields }),
       locked: ["create", "update", "delete"],
     });
     const events = guard.collection({
@@ -407,23 +446,7 @@ const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, Workf
           if (!subjects.has(collection.slug)) {
             return collection;
           }
-          const edit = collection.admin?.components?.edit;
-          return withWorkflowHooks({
-            ...collection,
-            admin: {
-              ...collection.admin,
-              components: {
-                ...collection.admin?.components,
-                edit: {
-                  ...edit,
-                  beforeDocumentControls: [
-                    ...(edit?.beforeDocumentControls ?? []),
-                    componentPath("client", "WorkflowIndicator"),
-                  ],
-                },
-              },
-            },
-          });
+          return withWorkflowHooks(withWorkflowUi(collection));
         }),
         runs,
         events,

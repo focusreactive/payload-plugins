@@ -61,7 +61,7 @@ export function buildAuditCollection(
         "via",
       ],
       listSearchableFields: ["action", "actor.label", "target.label", "target.docId"],
-      group: "Settings",
+      group: opts.adminGroup,
       description: "Read-only journal of who changed what and when.",
       components: {
         beforeListTable: [clientComponent("AuditExportButton")],

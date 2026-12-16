@@ -10,6 +10,7 @@ import {
   createLocalReq,
   initTransaction,
   killTransaction,
+  type CollectionAdminOptions,
   type CollectionConfig,
   type Field,
   type Payload,
@@ -65,6 +66,7 @@ const LIST_COLUMNS = {
  */
 export const runsCollection = (options: {
   components: boolean;
+  adminGroup?: CollectionAdminOptions["group"];
   /** The host's `visibility.fields`: read-only columns the read rule may query. */
   visibilityFields?: Field[];
 }): Omit<CollectionConfig, "access" | "endpoints"> => {
@@ -77,6 +79,7 @@ export const runsCollection = (options: {
     defaultSort: "-updatedAt",
     admin: {
       description: label("listDescription"),
+      group: options.adminGroup,
       useAsTitle: "workflow",
       defaultColumns: ["subjectId", "workflow", "stage", "status", "assignees", "updatedAt"],
       // The row opens its document, not the run.

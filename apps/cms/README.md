@@ -10,7 +10,7 @@ Production-ready, open-source headless CMS built on [Payload CMS 3](https://payl
 - **Multi-Language + AI Translation** — one-click AI translations on top of Payload's localization plugin.
 - **Scheduled Publishing on Serverless** — works on Vercel and other serverless platforms where Payload's native scheduling can't run.
 - **Editorial Review** - pages and posts go through Drafting, Review and Approved, with publishing on hold during review, for editors and AI agents alike.
-- **Locale-Scoped Semantic Search** — pgvector search that respects the visitor's active locale.
+- **Locale-Scoped Search** — stemmed title and summary matches first, then pgvector semantic matches, in the visitor's active locale.
 - **SSO** — OIDC support for Auth0, Keycloak, Okta, and any OIDC-compliant identity provider.
 - **Modular Page Builder** — composable, localizable blocks with preset and A/B-experiment hooks.
 - **AI Development Ready** — `CLAUDE.md` and `.cursor/rules` ship in-repo so Claude Code, Cursor, and other agents are productive on day one.

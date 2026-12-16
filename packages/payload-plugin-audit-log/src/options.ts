@@ -1,4 +1,7 @@
+import type { CollectionAdminOptions } from "payload";
+
 import {
+  DEFAULT_ADMIN_GROUP,
   DEFAULT_MAX_CHANGED_PATHS,
   DEFAULT_SLUG,
   LOG_PREFIX,
@@ -9,6 +12,7 @@ import type { AuditLogPluginOptions, AuditRetentionOptions } from "./types";
 
 export type ResolvedOptions = {
   slug: string;
+  adminGroup: CollectionAdminOptions["group"];
   excludedCollections: ReadonlySet<string>;
   excludedGlobals: ReadonlySet<string>;
   retention?: AuditRetentionOptions;
@@ -57,6 +61,7 @@ export function normalizeOptions(options: AuditLogPluginOptions = {}): ResolvedO
   }
   return {
     slug,
+    adminGroup: options.adminGroup ?? DEFAULT_ADMIN_GROUP,
     excludedCollections: new Set([slug, ...(options.excludeCollections ?? [])]),
     excludedGlobals: new Set(options.excludeGlobals),
     retention: options.retention,

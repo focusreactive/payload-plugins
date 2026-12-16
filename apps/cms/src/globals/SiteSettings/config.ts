@@ -1,5 +1,6 @@
 import type { GlobalConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { generateSeoFields } from "@/lib/utils/seoFields";
@@ -8,7 +9,7 @@ import { revalidateSiteSettings } from "./hooks/revalidateSiteSettings";
 
 export const SiteSettings: GlobalConfig = {
   admin: {
-    group: "Settings",
+    group: ADMIN_GROUPS.site,
   },
   fields: [
     {

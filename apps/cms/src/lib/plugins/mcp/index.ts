@@ -1,6 +1,7 @@
 import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 import type { Page } from "@/payload-types";
 
@@ -199,7 +200,11 @@ export const mcpPluginConfig = mcpPlugin({
   // collection fields, so a leading UI field lands directly under it.
   overrideApiKeyCollection: (collection) => ({
     ...collection,
-    admin: { ...collection.admin, defaultColumns: ["label", "user", "updatedAt"] },
+    admin: {
+      ...collection.admin,
+      defaultColumns: ["label", "user", "updatedAt"],
+      group: ADMIN_GROUPS.teamAndAccess,
+    },
     // Payload's reveal endpoint runs read and update access, which the policy limits to the key's own user.
     auth: {
       ...(typeof collection.auth === "object" ? collection.auth : {}),

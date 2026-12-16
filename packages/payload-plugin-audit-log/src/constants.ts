@@ -4,6 +4,7 @@ export type AuditCapability = "export";
 export const LOG_PREFIX = `[${PLUGIN_NAME}]`;
 
 export const DEFAULT_SLUG = "audit-events";
+export const DEFAULT_ADMIN_GROUP = "Settings";
 export const DEFAULT_FOLDERS_SLUG = "payload-folders";
 export const DEFAULT_MAX_CHANGED_PATHS = 200;
 export const MAX_RETENTION_DAYS = 36_500;

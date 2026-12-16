@@ -1,5 +1,6 @@
 import type { CollectionConfig, FieldHook } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import type { User } from "@/payload-types";
 
 // The create-first-user form is the only anonymous request that can create an account.
@@ -12,7 +13,7 @@ const firstAccountIsAdmin: FieldHook<User, User["role"] | undefined> = ({
 export const Users: CollectionConfig<"users"> = {
   admin: {
     defaultColumns: ["name", "email", "role", "updatedAt"],
-    group: "Settings",
+    group: ADMIN_GROUPS.teamAndAccess,
     pagination: {
       limits: [20, 50, 100],
     },

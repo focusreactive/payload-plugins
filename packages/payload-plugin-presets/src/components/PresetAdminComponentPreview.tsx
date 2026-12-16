@@ -14,6 +14,7 @@ export const PresetAdminComponentPreview: React.FC = () => {
   const { value } = useField<number | MediaData | null>({ path: "preview" });
   const [media, setMedia] = useState<MediaData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [failedUrl, setFailedUrl] = useState<string>();
 
   const mediaId = typeof value === "number" ? value : value?.id;
 
@@ -53,9 +54,11 @@ export const PresetAdminComponentPreview: React.FC = () => {
     return <ShimmerEffect height="300px" className="preset-admin-preview" />;
   }
 
+  const mediaUrl = media?.url;
+
   return (
     <div className="preset-admin-preview">
-      {!media?.url ? (
+      {!mediaUrl || mediaUrl === failedUrl ? (
         <EmptyPlaceholder
           style={{
             objectFit: "contain",
@@ -66,12 +69,13 @@ export const PresetAdminComponentPreview: React.FC = () => {
         />
       ) : (
         <Image
-          alt={media.alt || t("presetsPlugin:blocksDrawer:presetPreview" as never)}
-          src={media?.url}
+          alt={media?.alt || t("presetsPlugin:blocksDrawer:presetPreview" as never)}
+          src={mediaUrl}
           className="preset-admin-preview__image"
           width={400}
           height={300}
           unoptimized
+          onError={() => setFailedUrl(mediaUrl)}
         />
       )}
     </div>
