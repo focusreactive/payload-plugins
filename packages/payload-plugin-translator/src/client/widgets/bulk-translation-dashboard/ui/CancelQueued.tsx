@@ -7,22 +7,16 @@ import { useState } from "react";
 
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState";
 import type { DocumentId } from "../../../../types/wire/primitives";
-import {
-  liveDocumentsOf,
-  useCancelTranslations,
-  useCollectionRuns,
-} from "../../../entities/translation/index";
-import { plural } from "../../../shared/lib/text/plural";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError";
-import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index";
+import { type CollectionRuns, liveDocumentsOf } from "../../../entities/translation/index";
+import { ReasonedIconButton } from "../../../shared/ui/ReasonedIconButton/index";
 import type { CollectionWords } from "../model/CollectionWords.types";
 import { CancelViewStep } from "./CancelViewStep";
-
-import styles from "./styles.module.scss";
+import { useCancelWithToast } from "./useCancelWithToast";
 
 type CancelQueuedProps = {
   collection: string;
   words: CollectionWords;
+  live: Pick<UseQueryResult<CollectionRuns>, "data" | "isError" | "refetch">;
   list: Pick<UseQueryResult<ListTranslationState>, "data" | "isPending" | "isError">;
 };
 
@@ -56,82 +50,41 @@ function refusalOf(pending: boolean, target: CancelTarget): string | null {
   return null;
 }
 
-function cancelLabelOf(target: CancelTarget): string {
-  if (target.state !== "ticked" || target.live.length === 0) return "Cancel queued";
-  return `Cancel ${target.live.length} queued`;
+function cancelLabelOf(reason: string | null, target: CancelTarget, liveCount: number): string {
+  if (reason !== null) return reason;
+  if (target.state === "ticked") return `Cancel ${target.live.length} ticked`;
+  return `Cancel queued and running (${liveCount})`;
 }
 
-function LiveReadFailed({ onRetry }: { onRetry: () => void }) {
-  return (
-    <span role="alert" className={styles.error}>
-      Couldn’t check for queued runs.{" "}
-      <button type="button" className={styles.link} onClick={onRetry}>
-        Try again
-      </button>
-    </span>
-  );
-}
-
-function CancelProblem({ error, refused }: { error: Error | null; refused: number }) {
-  if (error) {
-    return (
-      <span role="alert" className={styles.error}>
-        {error.message}
-      </span>
-    );
-  }
-  if (refused === 0) return null;
-  return (
-    <span role="status" className={styles.error}>
-      {plural(refused, "document", "documents")} not stopped: you may not cancel runs another user
-      queued.
-    </span>
-  );
-}
-
-export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
-  const live = useCollectionRuns(collection);
+export function CancelQueued({ collection, words, list, live }: CancelQueuedProps) {
   const selection = useSelection();
   const [open, setOpen] = useState(false);
-  const cancel = useCancelTranslations();
-  const { error, run } = useActionError();
+  const cancel = useCancelWithToast(collection);
 
-  if (live.isError && !live.data)
-    return (
-      <LiveReadFailed
-        onRetry={() => {
-          void live.refetch();
-        }}
-      />
-    );
-  const hidden = !live.data || live.data.liveIds.size === 0;
+  const liveCount = live.data?.liveIds.size ?? 0;
 
-  const stop = (ids: readonly DocumentId[]) => {
-    const [first, ...rest] = ids;
-    if (first !== undefined) run(() => cancel.mutateAsync({ collection, ids: [first, ...rest] }));
-  };
   const someRowsTicked =
     selection.count > 0 && selection.selectAll !== SelectAllStatus.AllAvailable;
   const target = cancelTargetOf(someRowsTicked, list, selection.selectedIDs.map(String));
   const viewing = target.state === "view";
+  const reason = refusalOf(cancel.busy, target);
+  const label = cancelLabelOf(reason, target, liveCount);
 
   return (
     <>
-      {!hidden && <CancelProblem error={error} refused={cancel.data?.refused.length ?? 0} />}
-      {!hidden && (
-        <ReasonedButton
-          $variant="outlined-light"
-          reason={refusalOf(cancel.isPending, target)}
-          busy={cancel.isPending}
+      {liveCount > 0 && (
+        <ReasonedIconButton
+          icon="close"
+          label={label}
+          reason={reason}
+          busy={cancel.busy}
           aria-haspopup={viewing ? "dialog" : undefined}
           aria-expanded={viewing ? open : undefined}
           onClick={() => {
             if (target.state === "view") setOpen(true);
-            else if (target.state === "ticked") stop(target.live);
+            else if (target.state === "ticked") cancel.stop(target.live);
           }}
-        >
-          {cancelLabelOf(target)}
-        </ReasonedButton>
+        />
       )}
       <CancelViewStep
         collection={collection}
@@ -141,7 +94,7 @@ export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
         onClose={() => setOpen(false)}
         onConfirm={(ids) => {
           setOpen(false);
-          stop(ids);
+          cancel.stop(ids);
         }}
       />
     </>

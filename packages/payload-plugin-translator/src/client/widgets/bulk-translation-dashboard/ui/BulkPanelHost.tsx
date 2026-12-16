@@ -11,9 +11,9 @@ import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import SideDrawer from "../../../shared/ui/SideDrawer/index";
 import type { CollectionLabels } from "../model/CollectionWords.types";
 import { collectionWords } from "../model/collectionWords";
-import { CancelQueued } from "./CancelQueued";
 import { CollectionPanel } from "./CollectionPanel";
 import { PanelToggle } from "./PanelToggle";
+import { RunStatusStrip } from "./RunStatusStrip";
 import { useFollowEditorTicks } from "./useFollowEditorTicks";
 import { useFreezeView } from "./useFreezeView";
 
@@ -51,15 +51,16 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
 
   return (
     <div className={styles.toolbar}>
-      {abilities.cancel && <CancelQueued collection={collection} words={words} list={list} />}
-      {abilities.translate && (
-        <PanelToggle
-          ref={toggle}
-          count={count}
-          expanded={mode !== "closed"}
-          onToggle={() => (mode === "closed" ? setMode("open") : close())}
-        />
-      )}
+      <RunStatusStrip collection={collection} words={words} list={list}>
+        {abilities.translate && (
+          <PanelToggle
+            ref={toggle}
+            count={count}
+            expanded={mode !== "closed"}
+            onToggle={() => (mode === "closed" ? setMode("open") : close())}
+          />
+        )}
+      </RunStatusStrip>
       <SideDrawer
         open={mode !== "closed"}
         onClose={close}

@@ -24,9 +24,11 @@ const PAYLOAD = vi.hoisted(() => ({
     query: { search: "", where: { _status: { equals: "published" } } },
   },
   selection: { selected: [] as (string | number)[], selectAll: "none", totalDocs: 3 },
+  toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("@payloadcms/ui", () => ({
+vi.mock("@payloadcms/ui", async () => ({
+  Tooltip: (await import("./payloadTooltip.mock")).Tooltip,
   useListQuery: () => ({
     collectionSlug: "pages",
     data: PAYLOAD.list.data,
@@ -45,6 +47,7 @@ vi.mock("@payloadcms/ui", () => ({
     totalDocs: PAYLOAD.selection.totalDocs,
   }),
   useLocale: () => ({ code: "en" }),
+  toast: PAYLOAD.toast,
 }));
 vi.mock("@payloadcms/ui/providers/Selection", () => ({
   SelectAllStatus: {
@@ -82,6 +85,7 @@ function show({
 
 afterEach(() => {
   cleanup();
+  Object.values(PAYLOAD.toast).forEach((fn) => fn.mockClear());
   vi.unstubAllGlobals();
   PAYLOAD.selection.selectAll = "none";
 });
@@ -90,7 +94,7 @@ describe("Cancel queued", () => {
   it("is not offered without the cancel ability", () => {
     show({ panelSelectionIds: ["3"], abilities: { ...EVERY_ABILITY, cancel: false } });
 
-    expect(screen.queryByRole("button", { name: "Cancel queued" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel/u })).toBeNull();
   });
 
   const SEVEN = ["1", "2", "3", "4", "5", "6", "7"].map((id) => ({
@@ -105,7 +109,7 @@ describe("Cancel queued", () => {
     const { repository } = show({ tickedInList: [1, 2, 3], seeds: { "1": QUEUED, "2": QUEUED } });
     const cancel = vi.spyOn(repository, "cancel");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel 2 queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 2 ticked" }));
 
     await waitFor(() =>
       expect(cancel).toHaveBeenCalledWith({ collection: "pages", ids: ["1", "2"] })
@@ -119,11 +123,11 @@ describe("Cancel queued", () => {
     const cancel = vi.spyOn(repository, "cancel");
 
     const button = await screen.findByRole("button", {
-      name: "Cancel queued",
-      description: "None of the ticked documents has a queued or running run.",
+      name: "None of the ticked documents has a queued or running run.",
     });
     fireEvent.click(button);
 
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(cancel).not.toHaveBeenCalled();
   });
@@ -132,7 +136,7 @@ describe("Cancel queued", () => {
     const { repository } = show({ documents: SEVEN, seeds: SIX_LIVE, viewIds: VIEW });
     const cancel = vi.spyOn(repository, "cancel");
 
-    const button = await screen.findByRole("button", { name: "Cancel queued" });
+    const button = await screen.findByRole("button", { name: "Cancel queued and running (6)" });
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     fireEvent.click(button);
     const step = within(await screen.findByRole("dialog", { name: "Cancel queued runs in pages" }));
@@ -159,7 +163,7 @@ describe("Cancel queued", () => {
     });
     const cancel = vi.spyOn(repository, "cancel");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (6)" }));
     const step = within(await screen.findByRole("dialog"));
 
     expect(step.getByText("Every row is ticked, across all pages.")).toBeTruthy();
@@ -174,7 +178,7 @@ describe("Cancel queued", () => {
   it("reads the view narrowed to the live documents, beside the list's own filter", async () => {
     const { view } = show({ documents: SEVEN, seeds: SIX_LIVE, viewIds: VIEW });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (6)" }));
     const step = within(await screen.findByRole("dialog"));
     await step.findByRole("button", { name: "Stop 4 runs" });
 
@@ -186,7 +190,7 @@ describe("Cancel queued", () => {
   it("refuses before confirming when the view holds more runs than one cancel takes", async () => {
     show({ documents: SEVEN, seeds: SIX_LIVE, viewIds: VIEW, most: 3 });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (6)" }));
     const step = within(await screen.findByRole("dialog"));
 
     expect((await step.findByRole("alert")).textContent).toBe(
@@ -209,12 +213,14 @@ describe("Cancel queued", () => {
     });
     await client.invalidateQueries();
 
-    expect(await screen.findByRole("button", { name: "Cancel queued" })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Cancel queued and running (1)" })
+    ).toBeTruthy();
   });
 
   it("keeps the open step, at nothing to stop, when every run settles before the confirm", async () => {
     const { repository, client, view } = show({ documents: SEVEN, seeds: SIX_LIVE, viewIds: VIEW });
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (6)" }));
     const step = within(await screen.findByRole("dialog"));
     expect(await step.findByRole("button", { name: "Stop 4 runs" })).toBeTruthy();
 
@@ -227,25 +233,57 @@ describe("Cancel queued", () => {
     ).toEqual([]);
     fireEvent.click(step.getByRole("button", { name: "Close panel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancel queued" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel/u })).toBeNull();
   });
 
-  it("says how many documents the server refused to stop, and no success", async () => {
+  it("says how many documents were stopped when the server refused none", async () => {
+    const { repository } = show({ tickedInList: [1, 2], seeds: { "1": QUEUED, "2": QUEUED } });
+    vi.spyOn(repository, "cancel").mockResolvedValue({ refused: [] });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 2 ticked" }));
+
+    await waitFor(() => expect(PAYLOAD.toast.success).toHaveBeenCalledWith("2 documents stopped."));
+    expect(PAYLOAD.toast.warning).not.toHaveBeenCalled();
+    expect(PAYLOAD.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("warns with the stopped count and the refusal when the server refused some", async () => {
+    const { repository } = show({ tickedInList: [1, 2], seeds: { "1": QUEUED, "2": QUEUED } });
+    vi.spyOn(repository, "cancel").mockResolvedValue({ refused: ["2"] });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 2 ticked" }));
+
+    await waitFor(() =>
+      expect(PAYLOAD.toast.warning).toHaveBeenCalledWith(
+        "1 document stopped. 1 document not stopped: you may not cancel runs another user queued."
+      )
+    );
+    expect(PAYLOAD.toast.success).not.toHaveBeenCalled();
+    expect(PAYLOAD.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("errors with the refusal when the server refused every document", async () => {
     const { repository } = show({ tickedInList: [2], frozenList: true });
     vi.spyOn(repository, "cancel").mockResolvedValue({ refused: ["2"] });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel 1 queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 1 ticked" }));
 
-    expect((await screen.findByRole("status")).textContent).toBe(
-      "1 document not stopped: you may not cancel runs another user queued."
+    await waitFor(() =>
+      expect(PAYLOAD.toast.error).toHaveBeenCalledWith(
+        "1 document not stopped: you may not cancel runs another user queued."
+      )
     );
+    expect(PAYLOAD.toast.error).toHaveBeenCalledTimes(1);
+    expect(PAYLOAD.toast.success).not.toHaveBeenCalled();
+    expect(PAYLOAD.toast.warning).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("offers no confirm when the view cannot be counted, and Try again", async () => {
     const { view } = show({ documents: SEVEN, seeds: SIX_LIVE, viewIds: VIEW });
     view.failNextMatching(new Error("down"));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (6)" }));
     const step = within(await screen.findByRole("dialog"));
 
     expect(await step.findByRole("button", { name: "Try again" })).toBeTruthy();
@@ -254,7 +292,7 @@ describe("Cancel queued", () => {
 
   it("offers no confirm when the collection read fails while the step is open", async () => {
     const { repository, client } = show({ documents: SEVEN, seeds: SIX_LIVE, viewIds: VIEW });
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (6)" }));
     const step = within(await screen.findByRole("dialog"));
     expect(await step.findByRole("button", { name: "Stop 4 runs" })).toBeTruthy();
 
@@ -269,9 +307,13 @@ describe("Cancel queued", () => {
     const { repository } = show({ tickedInList: [2], frozenList: true });
     vi.spyOn(repository, "cancel").mockRejectedValue(new Error("The runner is unreachable."));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel 1 queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 1 ticked" }));
 
-    expect((await screen.findByRole("alert")).textContent).toBe("The runner is unreachable.");
-    expect(await screen.findByRole("button", { name: "Cancel 1 queued" })).toBeTruthy();
+    await waitFor(() =>
+      expect(PAYLOAD.toast.error).toHaveBeenCalledWith("The runner is unreachable.")
+    );
+    expect(PAYLOAD.toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Cancel 1 ticked" })).toBeTruthy();
   });
 });

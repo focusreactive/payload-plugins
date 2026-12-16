@@ -26,7 +26,8 @@ export function ReasonedButton({
 }: ReasonedButtonProps) {
   const reasonId = useId();
   const operable = reason === null && !busy;
-  const description = reason ?? (operable ? (note ?? null) : null);
+  const described = reason ?? (operable ? (note ?? null) : null);
+  const description = described === props["aria-label"] ? null : described;
   return (
     <>
       {description !== null && (

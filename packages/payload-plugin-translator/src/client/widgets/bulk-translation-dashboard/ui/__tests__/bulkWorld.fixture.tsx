@@ -48,8 +48,12 @@ export const EVERY_ABILITY: Abilities = {
 };
 export const QUEUED: DocumentSeed = { contents: {}, run: { status: "queued", locales: ["de"] } };
 
-const rulesOf = (seeds: Readonly<Record<string, DocumentSeed>>): WorldRules => ({
+const rulesOf = (
+  seeds: Readonly<Record<string, DocumentSeed>>,
+  retryServed: boolean
+): WorldRules => ({
   ...SCENARIOS.empty,
+  servesCancelAndRunNow: retryServed,
   seed: ({ id }) => seeds[id] ?? { contents: {}, run: null },
 });
 
@@ -73,6 +77,7 @@ export type BulkWorld = {
   frozenList?: boolean;
   viewIds?: readonly string[];
   most?: number;
+  retryServed?: boolean;
   selection?: InMemoryBulkSelectionRepository;
 };
 
@@ -85,8 +90,13 @@ export function renderBulkWorld(world: BulkWorld, panel: ReactElement) {
     frozenList = false,
     viewIds = documents.map(({ id }) => id),
     most = 500,
+    retryServed = true,
   } = world;
-  const repository = new InMemoryTranslationRepository(documents, LOCALES, rulesOf(seeds));
+  const repository = new InMemoryTranslationRepository(
+    documents,
+    LOCALES,
+    rulesOf(seeds, retryServed)
+  );
   if (frozenList) freezeFirstListRead(repository);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = new InMemoryCollectionDocumentsRepository(

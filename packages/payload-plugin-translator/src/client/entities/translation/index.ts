@@ -7,6 +7,7 @@ export {
   useQueueListTranslation,
 } from "./mutations/useQueueDocumentTranslation";
 export { useIsQueueingList } from "./mutations/useIsQueueingList";
+export { useRetryCollectionTranslations } from "./mutations/useRetryCollectionTranslations";
 export { useRunDocumentTranslation } from "./mutations/useRunDocumentTranslation";
 export { useTranslateField } from "./mutations/useTranslateField";
 export { useCollectionRuns } from "./queries/useCollectionRuns";
