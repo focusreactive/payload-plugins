@@ -20,8 +20,8 @@ I want to add editorial workflows to my Payload CMS v3 project using
 ## How it works
 
 A workflow is written in TypeScript as stages (Draft → Review → Approved), each with the actions people
-may take (Submit, Approve, Request changes) and transitions between stages. Editors get an indicator next
-to Save / Publish that opens a drawer: the stages, whose turn it is, their action buttons and a history.
+may take (Submit, Approve, Request changes) and transitions between stages. Editors get a workflow button
+in the admin header of the document that opens a drawer: the stages, whose turn it is, their action buttons and a history.
 A "Workflows" dashboard widget shows what waits on each user. A stage's guard can hold publishing until
 review is done (in the admin, REST, GraphQL and the Local API). Nothing is added to your collections; the
 plugin adds two that only it writes: "workflow-instances" (runs, the read-only Workflows list in the nav)
@@ -164,7 +164,7 @@ Every one of them must be refused. If one succeeds, the policy is wrong: stop an
 5. A write to the runs collection with an admin's session cookie, expect 403:
    curl -i -X POST http://localhost:3000/api/workflow-instances -H 'Content-Type: application/json' -d '{}'
 
-Then, as a user who may start workflows, open a post, press Workflow next to Save, Start workflow and
+Then, as a user who may start workflows, open a post, press the workflow button in the header, Start workflow and
 Submit for review. As another user press Publish: it is refused. Approve in the drawer and Publish goes
 through. The dashboard shows the Workflows widget with the documents waiting on you.
 

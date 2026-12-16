@@ -1,29 +1,29 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WorkflowIndicator } from "../src/components/document/WorkflowIndicator";
 import type { WorkflowState } from "../src/server/queries";
 
-vi.mock("@payloadcms/ui", () => ({
-  Button: ({ children, "aria-label": label }: { children: ReactNode; "aria-label"?: string }) => (
-    <button aria-label={label} type="button">
-      {children}
-    </button>
-  ),
-  CheckIcon: () => null,
-  Drawer: () => null,
-  toast: { error: vi.fn(), success: vi.fn() },
-  useAuth: () => ({ user: { id: 1 } }),
-  useConfig: () => ({
+const ui = vi.hoisted(() => ({
+  events: { mostRecentUpdate: null as unknown },
+  auth: { user: { id: 1 } },
+  config: {
     config: { routes: { api: "/api" }, admin: { user: "users" } },
     getEntityConfig: () => undefined,
-  }),
-  useDocumentInfo: () => ({ id: 7, collectionSlug: "pages", lastUpdateTime: 0 }),
+  },
+  translation: { t: (key: string) => key, i18n: { language: "en" } },
+}));
+
+vi.mock("@payloadcms/ui", () => ({
+  Drawer: () => null,
+  toast: { error: vi.fn(), success: vi.fn() },
+  useAuth: () => ui.auth,
+  useConfig: () => ui.config,
+  useDocumentEvents: () => ({ ...ui.events }),
   useDrawerSlug: (slug: string) => slug,
   useModal: () => ({ openModal: vi.fn(), closeModal: vi.fn(), isModalOpen: () => false }),
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+  useTranslation: () => ui.translation,
 }));
 
 const STATE: WorkflowState = {
@@ -52,6 +52,7 @@ const serve = (view: boolean) => {
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 afterEach(() => {
+  ui.events.mostRecentUpdate = null;
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -59,17 +60,44 @@ afterEach(() => {
 describe("WorkflowIndicator", () => {
   it("shows the workflow button to a user with the view capability", async () => {
     serve(true);
-    render(<WorkflowIndicator />);
+    render(<WorkflowIndicator collection="pages" id="7" />);
     expect(await screen.findByRole("button")).toBeTruthy();
   });
 
   it("renders nothing and reads no state for a user without the view capability", async () => {
     const fetch = serve(false);
-    render(<WorkflowIndicator />);
+    render(<WorkflowIndicator collection="pages" id="7" />);
     await settle();
     expect(screen.queryByRole("button")).toBeNull();
     expect(fetch.mock.calls.map(([url]) => url)).not.toContainEqual(
       expect.stringContaining("/workflows/state")
     );
+  });
+
+  it("reads the state again when this document is saved, not when another one is", async () => {
+    const fetch = serve(true);
+    const { rerender } = render(<WorkflowIndicator collection="pages" id="7" />);
+    await screen.findByRole("button");
+    const reads = () =>
+      fetch.mock.calls.filter(([url]) => url.startsWith("/api/workflows/state")).length;
+    const before = reads();
+    ui.events.mostRecentUpdate = {
+      entitySlug: "pages",
+      id: 8,
+      updatedAt: "1",
+      operation: "update",
+    };
+    rerender(<WorkflowIndicator collection="pages" id="7" />);
+    await settle();
+    expect(reads()).toBe(before);
+    ui.events.mostRecentUpdate = {
+      entitySlug: "pages",
+      id: 7,
+      updatedAt: "2",
+      operation: "update",
+    };
+    rerender(<WorkflowIndicator collection="pages" id="7" />);
+    await settle();
+    expect(reads()).toBe(before + 1);
   });
 });

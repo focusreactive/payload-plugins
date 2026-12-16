@@ -7,7 +7,10 @@ import {
 import type {
   Access,
   CollectionAdminOptions,
+  CollectionConfig,
   Config,
+  EditConfig,
+  EditConfigWithoutRoot,
   Field,
   Payload,
   PayloadRequest,
@@ -339,6 +342,36 @@ export const withWidget = (dashboard: Dashboard | undefined): Dashboard => {
   };
 };
 
+/**
+ * The edit views plus the workflow's header action: on `default` (the edit screen, not versions or
+ * API), or on `root` when the host replaced the whole document view. The cast: Payload's index
+ * signature for custom views rejects the optional known views a spread carries.
+ */
+const withHeaderAction = (edit: EditConfig = {}): EditConfig => {
+  const action = componentPath("rsc", "WorkflowHeaderAction");
+  if (edit.root) {
+    return { ...edit, root: { ...edit.root, actions: [...(edit.root.actions ?? []), action] } };
+  }
+  return {
+    ...edit,
+    default: { ...edit.default, actions: [...(edit.default?.actions ?? []), action] },
+  } as EditConfigWithoutRoot;
+};
+
+const withWorkflowUi = (collection: CollectionConfig): CollectionConfig => ({
+  ...collection,
+  admin: {
+    ...collection.admin,
+    components: {
+      ...collection.admin?.components,
+      views: {
+        ...collection.admin?.components?.views,
+        edit: withHeaderAction(collection.admin?.components?.views?.edit),
+      },
+    },
+  },
+});
+
 const RIGHTS: ReadonlySet<string> = new Set<DocumentRight>(["read", "update"]);
 
 const documentAccessOf = (
@@ -413,23 +446,7 @@ const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, Workf
           if (!subjects.has(collection.slug)) {
             return collection;
           }
-          const edit = collection.admin?.components?.edit;
-          return withWorkflowHooks({
-            ...collection,
-            admin: {
-              ...collection.admin,
-              components: {
-                ...collection.admin?.components,
-                edit: {
-                  ...edit,
-                  beforeDocumentControls: [
-                    ...(edit?.beforeDocumentControls ?? []),
-                    componentPath("client", "WorkflowIndicator"),
-                  ],
-                },
-              },
-            },
-          });
+          return withWorkflowHooks(withWorkflowUi(collection));
         }),
         runs,
         events,

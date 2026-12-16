@@ -151,19 +151,19 @@ describe("workflowsPlugin", () => {
       collections: [
         {
           ...config().collections![0]!,
-          admin: { components: { edit: { beforeDocumentControls: ["x"] } } },
+          admin: { components: { views: { edit: { default: { actions: ["x"] } } } } },
         },
         { slug: "posts", fields: [] },
       ],
     } as Config)) as Config;
     const pages = bySlug(result, "pages");
     expect(pages.fields).toEqual([{ name: "title", type: "text" }]);
-    expect(pages.admin?.components?.edit?.beforeDocumentControls).toEqual([
+    expect(pages.admin?.components?.views?.edit?.default?.actions).toEqual([
       "x",
-      "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator",
+      "@focus-reactive/payload-plugin-workflows/rsc#WorkflowHeaderAction",
     ]);
     expect(
-      bySlug(await run(), "pages").admin?.components?.edit?.beforeDocumentControls
+      bySlug(await run(), "pages").admin?.components?.views?.edit?.default?.actions
     ).toHaveLength(1);
     expect(pages.hooks?.afterChange).toHaveLength(2);
     expect(pages.hooks?.beforeChange).toHaveLength(1);
