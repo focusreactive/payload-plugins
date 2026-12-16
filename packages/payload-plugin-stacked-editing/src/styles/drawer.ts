@@ -9,7 +9,7 @@ export const DRAWER_CSS = `
   left: 0;
   right: 0;
 }
-.${BASE}__drawer--confined {
+.${BASE}__drawer:has(.${BASE}__header--confined) {
   /* Payload derives both the drawer padding and the per-level offset from --gutter-h. */
   --gutter-h: calc(var(--base) * 1.2);
   left: var(--stacked-editing-left, 0) !important;
@@ -21,7 +21,7 @@ export const DRAWER_CSS = `
      pushes the bottom of a panel below the top of the Live Preview out of the window. */
   min-height: 0 !important;
 }
-.${BASE}__drawer--confined .${BASE}__header {
+.${BASE}__drawer .${BASE}__header--confined {
   margin-top: calc(var(--base) * 1.2);
 }
 /* The open modal container would otherwise swallow clicks meant for the preview. */
