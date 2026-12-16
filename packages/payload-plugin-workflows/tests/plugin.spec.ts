@@ -320,6 +320,11 @@ describe("the workflows list (runs collection in the admin)", () => {
     expect(url).toBe("/admin/collections/pages/12");
   });
 
+  it("sits in the nav group the host names", async () => {
+    const group = { en: "Editorial" };
+    expect(bySlug(await run({ adminGroup: group }), "workflow-instances").admin?.group).toBe(group);
+  });
+
   it("hides the run's internals and renders names through the plugin's cells", async () => {
     for (const name of [
       "fields",

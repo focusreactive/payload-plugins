@@ -6,6 +6,7 @@ import {
 } from "@focus-reactive/payload-plugin-guard";
 import type {
   Access,
+  CollectionAdminOptions,
   Config,
   Field,
   Payload,
@@ -139,6 +140,8 @@ export interface WorkflowsPluginOptions {
   documentAccess?: Partial<Record<WorkflowOperation, DocumentRight>>;
   /** Default `true`: the "Workflows" dashboard widget, first on the default dashboard. */
   dashboard?: boolean;
+  /** The admin nav group of the "Workflows" list. Default: none, Payload's "Collections". */
+  adminGroup?: CollectionAdminOptions["group"];
   /**
    * Who sees which workflows, decided by facts kept on the runs (see `WorkflowVisibility`).
    * Without it, a run is visible to whoever may read its document, resolved per request to at
@@ -149,7 +152,10 @@ export interface WorkflowsPluginOptions {
 
 /** The options as the server reads them back (`config.custom.workflows`), defaults filled in. */
 export type WorkflowsSettings = Required<
-  Omit<WorkflowsPluginOptions, "enabled" | "dashboard" | "visibility" | "documentAccess">
+  Omit<
+    WorkflowsPluginOptions,
+    "enabled" | "dashboard" | "adminGroup" | "visibility" | "documentAccess"
+  >
 > &
   Pick<WorkflowsPluginOptions, "visibility"> & {
     access: Record<WorkflowsCapability, Gate>;
@@ -389,7 +395,7 @@ const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, Workf
     >;
     const visibilityFields = options.visibility?.fields ?? [];
     const runs = guard.collection({
-      ...runsCollection({ components: enabled, visibilityFields }),
+      ...runsCollection({ adminGroup: options.adminGroup, components: enabled, visibilityFields }),
       locked: ["create", "update", "delete"],
     });
     const events = guard.collection({

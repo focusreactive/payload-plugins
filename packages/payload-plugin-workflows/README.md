@@ -324,6 +324,7 @@ When firing an action in a stage with several activities, name the activity.
 | `documentAccess` | `update` for each | `{ start?, fire?, abort? }`, each `"update"` or `"read"`: the right on the document the caller needs besides the capability. `"read"` lets someone who may only read a document take part in its workflow, e.g. a reviewer who approves but never edits |
 | `visibility` | - | `{ fields, fromDocument, read }`: who sees which workflows, from facts kept on the runs. See *Visibility and multi-tenancy* |
 | `dashboard` | `true` | `false` leaves the dashboard alone (no widget) |
+| `adminGroup` | none | Admin nav group of the "Workflows" list: a string, a `{ [locale]: label }` record, or `false` to leave it out of the nav. Without it the list sits in Payload's default "Collections" group |
 | `enabled` | `true` | `false` keeps the runs collection (its data and schema) and the job tasks, so queued effects still run; it leaves out the hooks and guards, the endpoints, the admin components and the widget |
 
 ## API
