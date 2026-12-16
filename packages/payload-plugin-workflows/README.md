@@ -196,7 +196,7 @@ The plugin adds the workflow button (`admin.components.views.edit.default.action
 It adds no fields to them.
 It also adds the runs collection, the endpoints, two jobs tasks, a dashboard widget and the admin strings.
 The components are referenced through the import map (`/client` for client components, `/rsc` for server ones), hence `generate:importmap`.
-Run it again after upgrading from a version that showed the indicator beside Save and Publish: the import map then names `/client#WorkflowIndicator`, which is gone, instead of `/rsc#WorkflowHeaderAction`.
+Run it again after upgrading from a version that showed the indicator beside Save and Publish: until then the import map still names `/client#WorkflowIndicator`, which now renders nothing, and the header button `/rsc#WorkflowHeaderAction` does not appear.
 
 The plugin adds a **Workflows** widget to Payload's modular dashboard (`admin.dashboard.widgets`).
 The widget has two parts:
