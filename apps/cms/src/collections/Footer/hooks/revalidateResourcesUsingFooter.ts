@@ -1,7 +1,8 @@
 import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook } from "payload";
 
-import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
+import { routing } from "@/lib/i18n/routing";
+import type { Locale } from "@/lib/types";
 import { revalidatePageCache } from "@/lib/utils/revalidatePageCache";
 import { revalidateGlobalTags } from "@/dal/globalCacheTags";
 import type { Footer } from "@/payload-types";
@@ -16,7 +17,7 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
   const { payload, context } = req;
 
   if (!context.disableRevalidate) {
-    const locale = getLocaleFromRequest(req);
+    const locales = routing.locales as Locale[];
 
     const reader = system(
       req,
@@ -29,8 +30,10 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
       relationId(siteSettings?.blog?.footer) === doc.id ||
       relationId(siteSettings?.notFound?.footer) === doc.id
     ) {
-      revalidateGlobalTags({ collection: "site-settings", locale });
-      payload.logger?.info?.(`Revalidated site-settings for locale: ${locale}`);
+      for (const locale of locales) {
+        revalidateGlobalTags({ collection: "site-settings", locale });
+      }
+      payload.logger?.info?.("Revalidated site-settings for every locale");
     }
 
     const pages = await reader.find({
@@ -48,7 +51,7 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
     });
 
     for (const page of pages.docs) {
-      revalidatePageCache({ doc: page, locales: [locale], payload });
+      revalidatePageCache({ doc: page, locales, payload });
     }
   }
 
