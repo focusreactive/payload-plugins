@@ -1,4 +1,7 @@
+import { hasLocale } from "next-intl";
+
 import { getPayloadClient } from "@/dal";
+import { routing } from "@/lib/i18n/routing";
 import type { Locale } from "@/lib/types";
 
 import { generateQueryEmbedding } from "./generateEmbedding";
@@ -27,7 +30,7 @@ const MAX_RESULTS = 12;
 
 export async function search({ query: rawQuery, locale }: Params): Promise<Response> {
   const query = capSearchQuery(rawQuery);
-  if (!query) {
+  if (!(query && hasLocale(routing.locales, locale))) {
     return { data: [], success: true };
   }
   if (await isSearchRateLimited()) {
