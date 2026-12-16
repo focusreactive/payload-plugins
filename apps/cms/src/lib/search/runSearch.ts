@@ -29,6 +29,7 @@ interface RunSearchParams {
 }
 
 // A stemmed title or summary match ranks first: the embedding of a short query can land far from the page it names.
+// The docs CTE filter must match siteReadsPublished in access.policy.ts, or total and paging count documents the site cannot show.
 export async function runSearch({
   pool,
   query,
