@@ -164,19 +164,25 @@ const nearestRenderedContainerOf = (fieldId: string, scope: ParentNode): HTMLEle
   return !ancestor || ancestor.contains(scope) ? scope : ancestor;
 };
 
-type Walk = { isOver: () => boolean };
+type Walk = { isOver: () => boolean; isEnded: () => boolean };
 
 let latestWalk = 0;
+let endedWalks = 0;
 
 export const endWalks = (): void => {
   latestWalk += 1;
+  endedWalks += 1;
 };
 
 const startWalk = (budgetMs: number): Walk => {
   latestWalk += 1;
   const walk = latestWalk;
+  const endedBefore = endedWalks;
   const deadline = Date.now() + budgetMs;
-  return { isOver: () => walk !== latestWalk || Date.now() >= deadline };
+  return {
+    isEnded: () => endedBefore !== endedWalks,
+    isOver: () => walk !== latestWalk || Date.now() >= deadline,
+  };
 };
 
 const waitFor = (predicate: () => boolean, walk: Walk): Promise<boolean> =>
@@ -386,6 +392,7 @@ const focusAndReveal = async (
   if (!isWhollyInView(fieldEl)) {
     scrollSmoothlyIntoView(fieldEl);
     await pause(POST_SCROLL_DELAY_MS);
+    if (walk.isEnded()) return;
   }
 
   const focusable = await focusableOf(fieldEl, walk);
@@ -393,6 +400,7 @@ const focusAndReveal = async (
     const target = focusable ?? (await reachableControlOf(fieldEl, walk));
     if (target) await focusUntilItHolds(target, walk);
   }
+  if (walk.isEnded()) return;
   if (isOutOfView(fieldEl)) scrollSmoothlyIntoView(fieldEl);
 
   revealField(focusable ?? fieldEl);

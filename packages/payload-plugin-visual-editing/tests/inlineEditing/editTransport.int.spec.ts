@@ -572,6 +572,14 @@ describe("the transport of an edit", () => {
         expect(picks()).toHaveLength(2);
       });
 
+      it("waits for no pick that takes too long once it is disposed", () => {
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
+
+        transport.dispose();
+
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
       it.each([
         ["was cancelled", () => postFromAdmin({ ...IMAGE, type: VE_MEDIA_PICK_CANCELLED_TYPE })],
         ["took too long", () => vi.advanceTimersByTime(MEDIA_PICK_TIME_LIMIT_MS)],

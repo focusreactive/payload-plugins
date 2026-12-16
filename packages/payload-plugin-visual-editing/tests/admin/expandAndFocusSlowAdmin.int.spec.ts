@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { applyContainerChain, expandAndFocus } from "../../src/admin/expandAndFocus";
+import { applyContainerChain, endWalks, expandAndFocus } from "../../src/admin/expandAndFocus";
 
 const SLOW_RENDER_MS = 6000;
 const FOCUS_DELAY_MS = 500;
@@ -305,5 +305,23 @@ describe("a field that is already on screen", () => {
     expect(focusedBeforeTheScrollEnds).toBe(false);
     expect(layout.scrolls).toBe(1);
     expect(document.activeElement).toBe(input);
+  });
+
+  it("reveals no field once the walks are ended while it scrolls to it", async () => {
+    document.body.innerHTML = '<div class="doc-controls"></div>';
+    const header = document.querySelector<HTMLElement>(".doc-controls")!;
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 800, 2 * ROW_HEIGHT);
+    const input = inputOf("field-title");
+    document.body.append(input);
+    layOut(input, ROW_HEIGHT);
+
+    const walk = expandAndFocus([], "field-title");
+    await vi.advanceTimersByTimeAsync(FOCUS_DELAY_MS - 1);
+    endWalks();
+    await vi.advanceTimersByTimeAsync(1);
+    await walk;
+
+    expect(input.hasAttribute("data-ve-reveal")).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

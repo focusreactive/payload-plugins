@@ -5,6 +5,7 @@ import {
   type VeBlockTemplateOption,
   type VeRowOperationMessage,
   type VeRowOptions,
+  DATA_VE_ROW_ACTIVE_ATTR,
   VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENT_NOT_SAVED_TYPE,
   VE_DOCUMENT_SAVED_TYPE,
@@ -2724,6 +2725,40 @@ describe("row operations on the page", () => {
     overlay.dispose();
 
     expect(layer()).toBeNull();
+    start();
+  });
+
+  it("mark no row for options that are answered once rows are no longer edited", async () => {
+    start();
+    tellForms();
+    pointAt(hero);
+    await settle();
+
+    ctx = { ...ctx, mode: "off" };
+    overlay.applyMode();
+    await answerOptions();
+
+    expect(document.querySelector(`[${DATA_VE_ROW_ACTIVE_ATTR}]`)).toBeNull();
+  });
+
+  it("open no picker for templates that are late once the overlay is gone", async () => {
+    start();
+    tellForms();
+    pointAt(grid);
+    await settle();
+    const asked = posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1);
+    postFromAdmin({
+      options: OPTIONS,
+      requestId: asked?.requestId,
+      type: VE_ROW_OPTIONS_ANSWER_TYPE,
+    });
+    await settle();
+    await press(ROW_ACTIONS.addAfter);
+
+    overlay.dispose();
+    await vi.advanceTimersByTimeAsync(TEMPLATES_WAIT_MS);
+
+    expect(document.querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)).toBeNull();
     start();
   });
 

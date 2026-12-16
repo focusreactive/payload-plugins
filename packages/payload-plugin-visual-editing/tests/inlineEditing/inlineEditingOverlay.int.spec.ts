@@ -1702,6 +1702,17 @@ describe("editing text on the page", () => {
       expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
     });
 
+    it("waits no longer for a clicked text to be registered once the overlay is gone", async () => {
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+
+      click(rendered);
+      overlay.dispose();
+      await flushMutations();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it("begins nothing later for a click on what shows no field", async () => {
       const plain = render("No field here");
 
