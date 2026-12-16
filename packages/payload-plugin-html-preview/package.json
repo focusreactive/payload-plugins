@@ -77,6 +77,7 @@
   "devDependencies": {
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/ui": "3.90.1",
+    "@repo/build-config": "workspace:*",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "jsdom": "26.1.0",

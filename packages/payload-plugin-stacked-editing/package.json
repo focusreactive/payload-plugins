@@ -68,6 +68,7 @@
   },
   "devDependencies": {
     "@payloadcms/ui": "3.90.1",
+    "@repo/build-config": "workspace:*",
     "@types/react": "19.2.9",
     "jsdom": "^25.0.0",
     "payload": "3.90.1",

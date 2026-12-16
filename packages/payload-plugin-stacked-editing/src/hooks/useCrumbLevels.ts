@@ -13,6 +13,7 @@ export const useCrumbLevels = (
   levels: readonly RowLevel[],
   translate: Translate
 ): { crumbLevels: CrumbLevel[]; documentTitle: string } => {
+  "use no memo";
   const { getFields } = useForm();
   const { title } = useDocumentTitle();
   const entity = useDocumentEntity();

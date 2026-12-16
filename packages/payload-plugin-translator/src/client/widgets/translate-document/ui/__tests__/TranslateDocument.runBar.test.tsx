@@ -8,6 +8,7 @@ import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world
 import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model";
 import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
 import {
+  AT,
   CONTENTS,
   EVERY_ABILITY,
   barOf,
@@ -21,12 +22,14 @@ import {
 } from "./panel.fixture";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
+const SIX_MINUTES_MS = 6 * 60 * 1000;
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: saved.time }) }));
 
 afterEach(() => {
   cleanup();
   saved.time = 0;
+  vi.useRealTimers();
 });
 
 const include = (dialog: HTMLElement, label: string) => {
@@ -895,5 +898,23 @@ describe("the live bar", () => {
 
     expect(barOf(dialog).queryByRole("button", { name: "More ways to translate" })).toBeNull();
     expect(barOf(dialog).queryByRole("button", { name: /Rebuild/u })).toBeNull();
+  });
+
+  it("says there is no news, in the bar and in the row, once an open panel reads a run gone quiet", async () => {
+    const queuedAt = new Date(AT).getTime();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(queuedAt);
+    const { rerender } = show({
+      rules: seeded({ status: "queued", locales: ["de"], queuedAt: AT }),
+    });
+    const dialog = await openPanel();
+    await within(dialog).findByText("Queued: Deutsch");
+
+    vi.setSystemTime(queuedAt + SIX_MINUTES_MS);
+    saved.time = 1;
+    rerender();
+
+    expect(await barOf(dialog).findByText(/^No news since .+: Deutsch$/u)).toBeTruthy();
+    expect(await rowOf(dialog, "Deutsch").findByText(/^No news since/u)).toBeTruthy();
   });
 });

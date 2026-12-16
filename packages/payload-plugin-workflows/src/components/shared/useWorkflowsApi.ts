@@ -2,7 +2,7 @@
 
 import { useAuth, useConfig } from "@payloadcms/ui";
 import { formatAdminURL } from "payload/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ENDPOINTS } from "../../constants";
 import type { WorkflowsCapability } from "../../plugin";
@@ -27,36 +27,33 @@ export const useWorkflowsApi = () => {
       routes: { api: apiRoute },
     },
   } = useConfig();
-  return useCallback(
-    async <R>(
-      path: string,
-      options: { query?: Query; body?: unknown; signal?: AbortSignal } = {}
-    ): Promise<R> => {
-      const search = new URLSearchParams();
-      for (const [key, value] of Object.entries(options.query ?? {})) {
-        if (value !== undefined && value !== "") {
-          search.set(key, String(value));
-        }
+  return async <R>(
+    path: string,
+    options: { query?: Query; body?: unknown; signal?: AbortSignal } = {}
+  ): Promise<R> => {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined && value !== "") {
+        search.set(key, String(value));
       }
-      const url = formatAdminURL({
-        apiRoute,
-        path: `${path}${search.size > 0 ? `?${search}` : ""}` as `/${string}`,
-      });
-      const response = await fetch(url, {
-        method: options.body === undefined ? "GET" : "POST",
-        credentials: "include",
-        headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: options.signal,
-      });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(messageOf(body) ?? (response.statusText || `HTTP ${response.status}`));
-      }
-      return body as R;
-    },
-    [apiRoute]
-  );
+    }
+    const url = formatAdminURL({
+      apiRoute,
+      path: `${path}${search.size > 0 ? `?${search}` : ""}` as `/${string}`,
+    });
+    const response = await fetch(url, {
+      method: options.body === undefined ? "GET" : "POST",
+      credentials: "include",
+      headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(messageOf(body) ?? (response.statusText || `HTTP ${response.status}`));
+    }
+    return body as R;
+  };
 };
 
 /**

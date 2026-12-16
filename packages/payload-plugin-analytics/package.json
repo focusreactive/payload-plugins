@@ -112,6 +112,7 @@
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/next": "3.90.1",
     "@payloadcms/ui": "3.90.1",
+    "@repo/build-config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/react-query": "^5.108.6",
     "@testing-library/dom": "^10.4.2",

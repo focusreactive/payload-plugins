@@ -43,6 +43,7 @@ function lookOf(chip: ListChip, now: Date): ChipLook {
  * in the answer. A row the answer does not hold shows nothing.
  */
 export default function TranslationStatusCell({ rowData }: DefaultCellComponentProps) {
+  "use no memo";
   const { collection, rows } = useListView();
   const { abilities } = useTranslateKitConfig();
   const ids = useMemo(

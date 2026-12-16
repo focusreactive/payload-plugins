@@ -22,6 +22,7 @@ interface SaveAsPresetCoreProps {
 }
 
 export function SaveAsPresetCore({ presetBlockData, rowIndex }: SaveAsPresetCoreProps) {
+  "use no memo";
   const { blockType: presetType } = presetBlockData;
   const { slug, excludeKeys } = usePresetsConfig();
   const openPresetsDrawer = useOpenDrawer();

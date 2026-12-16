@@ -34,6 +34,68 @@ const propName = (name: ts.PropertyName): string | undefined => {
   return undefined;
 };
 
+const declaresName = (name: ts.BindingName, identifier: string): boolean => {
+  if (ts.isIdentifier(name)) {
+    return name.text === identifier;
+  }
+  return name.elements.some(
+    (element) => ts.isBindingElement(element) && declaresName(element.name, identifier)
+  );
+};
+
+type Binding = {
+  declared: boolean;
+  values: ts.Expression[];
+};
+
+const bindingInScope = (scope: ts.Node, identifier: string): Binding => {
+  const binding: Binding = { declared: false, values: [] };
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && declaresName(node.name, identifier)) {
+      binding.declared = true;
+      if (ts.isIdentifier(node.name) && node.initializer) {
+        binding.values.push(node.initializer);
+      }
+    }
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left) &&
+      node.left.text === identifier
+    ) {
+      binding.values.push(node.right);
+    }
+    if (ts.isFunctionLike(node)) {
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  if (ts.isFunctionLike(scope)) {
+    binding.declared = scope.parameters.some((parameter) =>
+      declaresName(parameter.name, identifier)
+    );
+  }
+  ts.forEachChild(scope, visit);
+  return binding;
+};
+
+const valuesAssignedTo = (identifier: ts.Identifier): ts.Expression[] => {
+  const assigned: ts.Expression[] = [];
+  for (let scope: ts.Node | undefined = identifier.parent; scope; scope = scope.parent) {
+    if (!(ts.isFunctionLike(scope) || ts.isSourceFile(scope))) {
+      continue;
+    }
+    const binding = bindingInScope(scope, identifier.text);
+    assigned.push(...binding.values);
+    if (binding.declared) {
+      break;
+    }
+  }
+  return assigned;
+};
+
 export function transformSource(
   code: string,
   fileName: string
@@ -46,6 +108,8 @@ export function transformSource(
     ts.ScriptKind.JS
   );
   const replacements: Replacement[] = [];
+  const replacedLiterals = new Set<ts.Node>();
+  const followedIdentifiers = new Set<ts.Node>();
 
   const fail = (node: ts.Node, message: string): never => {
     const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
@@ -53,6 +117,10 @@ export function transformSource(
   };
 
   const replaceLiteral = (node: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral): void => {
+    if (replacedLiterals.has(node)) {
+      return;
+    }
+    replacedLiterals.add(node);
     const next = prefixClassList(node.text);
     if (next !== node.text) {
       replacements.push({
@@ -66,6 +134,16 @@ export function transformSource(
   const transformClassSubtree = (node: ts.Node): void => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       replaceLiteral(node);
+      return;
+    }
+    if (ts.isIdentifier(node)) {
+      if (followedIdentifiers.has(node)) {
+        return;
+      }
+      followedIdentifiers.add(node);
+      for (const value of valuesAssignedTo(node)) {
+        transformClassSubtree(value);
+      }
       return;
     }
     if (ts.isTemplateExpression(node)) {
@@ -108,7 +186,6 @@ export function transformSource(
       }
       return;
     }
-    // Calls, identifiers, property access, etc.: never descend.
   };
 
   const transformVariants = (variants: ts.ObjectLiteralExpression): void => {
