@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [3.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.0...@focus-reactive/payload-plugin-visual-editing@3.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **visual-editing:** renew the preview grant on an edit, not on a timer ([#400](https://github.com/focusreactive/payload-plugins/issues/400)) ([147e659](https://github.com/focusreactive/payload-plugins/commit/147e659bc0c6408cf4a849285b67bc792b9ff5a8)), closes [#399](https://github.com/focusreactive/payload-plugins/issues/399)
+
 # @focus-reactive/payload-plugin-visual-editing [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.7...@focus-reactive/payload-plugin-visual-editing@3.1.0) (2026-12-16)
 
 
