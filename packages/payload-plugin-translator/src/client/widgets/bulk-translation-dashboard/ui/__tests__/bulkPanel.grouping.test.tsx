@@ -23,7 +23,6 @@ vi.mock("next/navigation.js", () => ({ useSearchParams: () => new URLSearchParam
 vi.mock("@payloadcms/ui", async () => {
   const selection = await import("@payloadcms/ui/providers/Selection");
   return {
-    Tooltip: (await import("./payloadTooltip.mock")).Tooltip,
     useSelection: selection.useSelection,
     useListQuery: () => ({
       collectionSlug: "pages",

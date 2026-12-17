@@ -3,7 +3,8 @@
 import classNames from "classnames";
 import { type ReactNode, useRef } from "react";
 
-import { useTextCut } from "./useTextCut";
+import { useTextCut } from "../../../shared/lib/utils/react/useTextCut";
+import { Hint } from "../../../shared/ui/Hint/index";
 
 import styles from "./styles.module.scss";
 
@@ -18,15 +19,16 @@ export function BarLine({ text, tone, aside }: BarLineProps) {
   const cut = useTextCut(line, text);
   return (
     <div className={styles.line}>
-      <p
-        ref={line}
-        role={tone}
-        tabIndex={-1}
-        title={cut ? text : undefined}
-        className={classNames(styles.text, tone === "alert" && styles.alert)}
-      >
-        {text}
-      </p>
+      <Hint text={cut ? text : ""}>
+        <p
+          ref={line}
+          role={tone}
+          tabIndex={-1}
+          className={classNames(styles.text, tone === "alert" && styles.alert)}
+        >
+          {text}
+        </p>
+      </Hint>
       {aside}
     </div>
   );

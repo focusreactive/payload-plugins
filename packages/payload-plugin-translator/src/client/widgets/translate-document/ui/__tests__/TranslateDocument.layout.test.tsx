@@ -2,12 +2,16 @@
 import { cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { expectNoHint, hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
 import { CONTENTS, openPanel, rowOf, seeded, show, tracked } from "./panel.fixture";
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: 0 }) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const LONG_LABELS = [
   { code: "en", label: "English" },
@@ -25,16 +29,30 @@ const sharedParentOf = (first: Element, second: Element): Element | null => {
 
 describe("the document panel — a long locale label", () => {
   it("keeps the full label on the name, the include checkbox and the expand button", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
     show({ choices: LONG_LABELS });
     const dialog = await openPanel();
     await within(dialog).findByText("Português (Brasil)", { selector: "span" });
 
     for (const label of ["Português (Brasil)", "中文（台灣，繁體）"]) {
       const row = rowOf(dialog, label);
-      expect(row.getByText(label, { selector: "span" }).getAttribute("title")).toBe(label);
+      expect(await hintOf(row.getByText(label, { selector: "span" }))).toBe(label);
       expect(row.getByRole("checkbox", { name: `Include ${label} in the run` })).toBeTruthy();
       expect(row.getByRole("button", { name: `Show ${label} fields` })).toBeTruthy();
     }
+  });
+});
+
+describe("the document panel — a short locale label", () => {
+  it("shows no hint on a name that fits", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    show({ choices: LONG_LABELS });
+    const dialog = await openPanel();
+    const name = await within(dialog).findByText("Português (Brasil)", { selector: "span" });
+
+    await expectNoHint(name);
   });
 });
 
@@ -105,7 +123,7 @@ describe("the document panel — a field's name", () => {
 
 describe("the document panel — rows line up", () => {
   const beforeName = (dialog: HTMLElement, label: string) => {
-    return rowOf(dialog, label).getByText(label, { selector: "span" }).parentElement
+    return rowOf(dialog, label).getByText(label, { selector: "span" }).parentElement?.parentElement
       ?.previousElementSibling;
   };
 

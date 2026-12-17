@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import { translationKeys } from "../../../../entities/translation/index";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture";
 import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError";
@@ -22,7 +23,6 @@ const PAYLOAD = vi.hoisted(() => ({
 }));
 
 vi.mock("@payloadcms/ui", async () => ({
-  Tooltip: (await import("./payloadTooltip.mock")).Tooltip,
   useListQuery: () => ({
     collectionSlug: "pages",
     data: {
@@ -71,25 +71,6 @@ const BulkTranslationDashboard = (await import("../BulkTranslationDashboard")).d
 
 function markOf(group: ReturnType<typeof within>, kind: string) {
   return group.getByText(kind).closest("li") as HTMLElement;
-}
-
-function tooltipOf(target: HTMLElement): HTMLElement {
-  for (let node = target.parentElement; node !== null; node = node.parentElement) {
-    const tooltip = node.querySelector<HTMLElement>('[role="tooltip"]');
-    if (tooltip !== null) return tooltip;
-  }
-  throw new Error("no tooltip around the target");
-}
-
-async function hintOf(target: HTMLElement) {
-  const tooltip = tooltipOf(target);
-  expect(tooltip.classList.contains("tooltip--show")).toBe(false);
-  fireEvent.mouseEnter(target);
-  await waitFor(() => expect(tooltip.classList.contains("tooltip--show")).toBe(true));
-  const text = tooltip.textContent;
-  fireEvent.mouseLeave(target);
-  await waitFor(() => expect(tooltip.classList.contains("tooltip--show")).toBe(false));
-  return text;
 }
 
 const FAILED = { contents: {}, run: { status: "failed" as const, locales: ["de"] } };

@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import type { DefaultCellComponentProps } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type {
   DocumentSeed,
   WorldRules,
@@ -149,7 +150,7 @@ describe("the translation status column", () => {
     ]);
   });
 
-  it("draws a queued locale as a ring and a translating locale as a pulsing dot, keeping the title", async () => {
+  it("draws a queued locale as a ring and a translating locale as a pulsing dot, keeping the hint", async () => {
     showCells();
     await chipsOf("2");
     await chipsOf("3");
@@ -160,10 +161,10 @@ describe("the translation status column", () => {
     )[0] as HTMLElement;
     expect(queued.querySelector('[class*="ring-indicator"]')).not.toBeNull();
     expect(queued.querySelector("svg")).toBeNull();
-    expect(queued.getAttribute("title")).toBe("fr — queued");
+    expect(await hintOf(queued.firstElementChild as HTMLElement)).toBe("fr — queued");
     expect(translating.querySelector('[class*="animated"]')).not.toBeNull();
     expect(translating.querySelector("svg")).toBeNull();
-    expect(translating.getAttribute("title")).toBe("de — translating now");
+    expect(await hintOf(translating.firstElementChild as HTMLElement)).toBe("de — translating now");
   });
 
   it("reads the page once, whatever the number of cells", async () => {

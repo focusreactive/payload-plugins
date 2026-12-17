@@ -74,6 +74,12 @@ describe("the design system's parts are drawn once", () => {
     ).toEqual([]);
   });
 
+  it("draws hover hints only in the hint part", () => {
+    expect(
+      pathsMatching(/from\s*["']@radix-ui\/react-tooltip["']/u).filter(outside("shared/ui/Hint/"))
+    ).toEqual([]);
+  });
+
   it("keeps no close or remove button rule in a widget or feature stylesheet", () => {
     expect(
       pathsMatching(/^\s*\.(close|remove)\b/mu, stylesheets).filter(

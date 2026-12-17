@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type { FieldTranslationResult } from "../../../../../types/wire/field-translation";
 import type { Abilities, GlobalFacts } from "../../../../../types/wire/TranslateKitConfig";
 import type { UserRights } from "../../../../../types/wire/UserRights.types";
@@ -190,13 +191,13 @@ describe("the field control", () => {
     expect(screen.getByRole("button", { name: TRANSLATE })).toBeTruthy();
   });
 
-  it("reads the direction in codes and names the field and both locales", () => {
+  it("reads the direction in codes and names the field and both locales", async () => {
     show();
 
     const button = screen.getByRole("button", { name: TRANSLATE });
 
     expect(button.textContent).toBe("EN → ES");
-    expect(button.getAttribute("title")).toBe(TRANSLATE);
+    expect(await hintOf(button)).toBe(TRANSLATE);
     expect(hasIcon(button)).toBe(true);
   });
 
@@ -232,6 +233,7 @@ describe("the field control", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Couldn’t translate");
+    expect(await hintOf(alert)).toBe("The provider did not answer");
     expect(host.dispatch).not.toHaveBeenCalled();
     expect(host.toast).not.toHaveBeenCalled();
 

@@ -18,7 +18,6 @@ const PAYLOAD = vi.hoisted(() => ({
 }));
 
 vi.mock("@payloadcms/ui", async () => ({
-  Tooltip: (await import("./payloadTooltip.mock")).Tooltip,
   useListQuery: () => ({
     collectionSlug: "pages",
     data: {

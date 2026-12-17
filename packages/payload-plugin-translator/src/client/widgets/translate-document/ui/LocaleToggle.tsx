@@ -1,5 +1,10 @@
 "use client";
 
+import { useRef } from "react";
+
+import { useTextCut } from "../../../shared/lib/utils/react/useTextCut";
+import { Hint } from "../../../shared/ui/Hint/index";
+
 import styles from "./styles.module.scss";
 
 type LocaleToggleProps = {
@@ -10,10 +15,14 @@ type LocaleToggleProps = {
 };
 
 export function LocaleToggle({ expandable, open, label, onToggle }: LocaleToggleProps) {
+  const nameNode = useRef<HTMLSpanElement>(null);
+  const cut = useTextCut(nameNode, label);
   const name = (
-    <span className={styles.name} title={label}>
-      {label}
-    </span>
+    <Hint text={cut ? label : ""}>
+      <span ref={nameNode} className={styles.name}>
+        {label}
+      </span>
+    </Hint>
   );
   if (!expandable) {
     return (

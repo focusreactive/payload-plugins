@@ -3,6 +3,7 @@ import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { expectNoHint, hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type { SeededRun } from "../../../../entities/translation/__tests__/stub-world/model/index";
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index";
 import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model";
@@ -693,20 +694,20 @@ describe("the arrow beside Translate", () => {
 });
 
 describe("the bar's line", () => {
-  it("is one status line, with a title only while its text is cut", async () => {
+  it("is one status line, with a hint only while its text is cut", async () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(100);
     show();
     const dialog = await loadedPanel();
     expect(barOf(dialog).getAllByRole("status")).toHaveLength(1);
-    expect(barOf(dialog).getByRole("status").getAttribute("title")).toBeNull();
+    await expectNoHint(barOf(dialog).getByRole("status"));
 
     width.mockReturnValue(400);
     clickInclude(dialog, "Español");
 
     const line = barOf(dialog).getByRole("status");
     expect(line.textContent).toBe("1 locale · 3 fields");
-    expect(line.getAttribute("title")).toBe("1 locale · 3 fields");
+    expect(await hintOf(line)).toBe("1 locale · 3 fields");
     vi.restoreAllMocks();
   });
 });
@@ -725,7 +726,9 @@ describe("a command's error", () => {
     const alert = await barOf(dialog).findByRole("alert");
     expect(alert.textContent).toBe("The server said no");
     expect(barOf(dialog).getByRole("status")).toBe(status);
-    expect(alert.parentElement?.nextElementSibling).toBe(status.parentElement);
+    expect(alert.parentElement?.parentElement?.nextElementSibling).toBe(
+      status.parentElement?.parentElement
+    );
 
     enqueue.mockResolvedValueOnce({ success: true, queued: 0 });
     fireEvent.click(barButton(dialog, "Translate Français and Español"));

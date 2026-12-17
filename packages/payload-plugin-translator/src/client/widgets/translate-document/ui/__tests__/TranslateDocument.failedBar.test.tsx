@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type { WorldRules } from "../../../../entities/translation/__tests__/stub-world/model/index";
 import { barOf, openPanel, rowOf, seeded, show } from "./panel.fixture";
 
@@ -156,13 +157,13 @@ describe("the run bar after a failed run", () => {
     expect(refusal?.closest("section > div")).toBe(failure.closest("section > div"));
   });
 
-  it("gives the cut line its full text as a title", async () => {
+  it("gives the cut line its full text as a hint", async () => {
     measured(900, 300);
     show({ rules: failing(MESSAGE) });
     const dialog = await openPanel();
     const alert = await within(dialog).findByRole("alert");
 
-    await waitFor(() => expect(alert.getAttribute("title")).toBe("Français failed"));
+    expect(await hintOf(alert)).toBe("Français failed");
     expect(alert.closest("section > div")?.parentElement?.children).toHaveLength(1);
   });
 });

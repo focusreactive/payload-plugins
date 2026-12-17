@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { LeafVerdict, TreeNode } from "../../../../../../types/wire/DocumentTranslationState";
+import { hintOf } from "../../../../../shared/ui/Hint/__tests__/hint.fixture";
 import { FieldTree } from "../FieldTree";
 
 const CHANGED = "The source changed since the translation";
@@ -89,28 +90,28 @@ const itemOf = (label: string) => {
 afterEach(cleanup);
 
 describe("a picked tree names why a field is ticked", () => {
-  it("names why a drifted field is behind", () => {
+  it("names why a drifted field is behind", async () => {
     showTree({ ...ALL_CURRENT, title: "drifted" });
 
     const tag = within(itemOf("Title")).getByRole("img", { name: CHANGED });
     expect(tag.textContent).toBe("Changed");
-    expect(tag.getAttribute("title")).toBe(CHANGED);
+    expect(await hintOf(tag)).toBe(CHANGED);
   });
 
-  it("names why a field that came back empty is ticked", () => {
+  it("names why a field that came back empty is ticked", async () => {
     showTree({ ...ALL_CURRENT, summary: "unanswered" });
 
     const tag = within(itemOf("Summary")).getByRole("img", { name: EMPTY });
     expect(tag.textContent).toBe("! Empty");
-    expect(tag.getAttribute("title")).toBe(EMPTY);
+    expect(await hintOf(tag)).toBe(EMPTY);
   });
 
-  it("names why a field the last translation did not cover is ticked", () => {
+  it("names why a field the last translation did not cover is ticked", async () => {
     showTree({ ...ALL_CURRENT, "meta.keywords": "unrecorded" });
 
     const tag = within(itemOf("Keywords")).getByRole("img", { name: ADDED });
     expect(tag.textContent).toBe("New");
-    expect(tag.getAttribute("title")).toBe(ADDED);
+    expect(await hintOf(tag)).toBe(ADDED);
   });
 
   it("names nothing on a current field, and nothing on a group", () => {

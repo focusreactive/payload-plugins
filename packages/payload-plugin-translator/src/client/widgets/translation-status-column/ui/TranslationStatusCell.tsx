@@ -13,6 +13,7 @@ import {
 import { useTranslateKitConfig } from "../../../shared/config/index";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import { timeAgo } from "../../../shared/lib/time/timeAgo";
+import { Hint } from "../../../shared/ui/Hint/index";
 import RunMark, { type RunKind } from "../../../shared/ui/RunMark/index";
 
 import { SelectedMark } from "./SelectedMark";
@@ -77,14 +78,12 @@ export default function TranslationStatusCell({ rowData }: DefaultCellComponentP
             const chip = listChipOf(state);
             const { className, mark, says } = lookOf(chip, now);
             return (
-              <li
-                key={chip.locale}
-                className={`${styles.chip} ${className}`}
-                title={`${chip.locale} — ${says}`}
-              >
-                {mark && <RunMark kind={mark} />}
-                {chip.locale}
-                <span className={styles.hidden}>: {says}</span>
+              <li key={chip.locale} className={`${styles.chip} ${className}`}>
+                <Hint text={`${chip.locale} — ${says}`}>
+                  {mark && <RunMark kind={mark} />}
+                  {chip.locale}
+                  <span className={styles.hidden}>: {says}</span>
+                </Hint>
               </li>
             );
           })}
