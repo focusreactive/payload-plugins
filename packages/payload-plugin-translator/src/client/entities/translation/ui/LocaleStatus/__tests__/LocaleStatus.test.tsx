@@ -40,6 +40,33 @@ describe("a locale whose run is still open", () => {
   });
 });
 
+describe("the dot beside a locale's status", () => {
+  const dotOf = (kind: "translating" | "queued") => {
+    const { container } = render(
+      <LocaleStatus
+        row={{ kind, queuedAt: STARTED, locales: ["de"] }}
+        labelOf={(locale) => locale}
+        now={minutesAfterStart(2)}
+      />
+    );
+    const dot = container.querySelector('[class*="indicator"]');
+    expect(dot).not.toBeNull();
+    return dot?.className ?? "";
+  };
+
+  it("is a ring for a queued locale", () => {
+    const dot = dotOf("queued");
+    expect(dot).toContain("ring-indicator");
+    expect(dot).not.toContain("animated");
+  });
+
+  it("is a pulsing blue dot for a translating locale", () => {
+    const dot = dotOf("translating");
+    expect(dot).toContain("blue-indicator");
+    expect(dot).toContain("animated");
+  });
+});
+
 /*
  * A run whose work disappeared before anything picked it up never reaches `translating`, so the
  * window added for a run in flight never covered it. It is also the likelier of the two: the work

@@ -189,6 +189,19 @@ describe("the strip's group", () => {
     expect(await hintOf(within(failed).getByText("failed"))).toBe("1 document failed");
   });
 
+  it("draws each mark as a dot, with no icon: a ring, a pulsing dot, a still red dot", async () => {
+    show({ seeds: { "1": QUEUED, "2": RUNNING, "3": FAILED } });
+
+    const group = within(await screen.findByRole("group", { name: GROUP }));
+
+    const dotOf = (kind: string) => markOf(group, kind).querySelector('[class*="indicator"]');
+    expect(dotOf("queued")?.className).toContain("ring-indicator");
+    expect(dotOf("translating")?.className).toContain("animated");
+    expect(dotOf("failed")?.className).toContain("red-indicator");
+    expect(dotOf("failed")?.className).not.toContain("animated");
+    expect(group.getByRole("list").querySelector("svg")).toBeNull();
+  });
+
   it("counts a document with several running locales once, as translating", async () => {
     show({ seeds: { "2": RUNNING } });
 

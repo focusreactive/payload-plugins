@@ -149,6 +149,23 @@ describe("the translation status column", () => {
     ]);
   });
 
+  it("draws a queued locale as a ring and a translating locale as a pulsing dot, keeping the title", async () => {
+    showCells();
+    await chipsOf("2");
+    await chipsOf("3");
+
+    const queued = within(screen.getByTestId("row-2")).getAllByRole("listitem")[1] as HTMLElement;
+    const translating = within(screen.getByTestId("row-3")).getAllByRole(
+      "listitem"
+    )[0] as HTMLElement;
+    expect(queued.querySelector('[class*="ring-indicator"]')).not.toBeNull();
+    expect(queued.querySelector("svg")).toBeNull();
+    expect(queued.getAttribute("title")).toBe("fr — queued");
+    expect(translating.querySelector('[class*="animated"]')).not.toBeNull();
+    expect(translating.querySelector("svg")).toBeNull();
+    expect(translating.getAttribute("title")).toBe("de — translating now");
+  });
+
   it("reads the page once, whatever the number of cells", async () => {
     const { getListState } = showCells();
     await chipsOf("3");

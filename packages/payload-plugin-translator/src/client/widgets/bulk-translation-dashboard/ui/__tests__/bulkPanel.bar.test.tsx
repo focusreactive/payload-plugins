@@ -326,6 +326,7 @@ describe("a selected document that already has a live run", () => {
     const row = await rowOf(panel, "Summer festival");
     expect(within(row).getByText("Translating")).toBeTruthy();
     expect(dotOf(row)?.className).toContain("animated");
+    expect(dotOf(row)?.className).toContain("blue-indicator");
     expect(row.textContent).not.toContain("queued or translating");
   });
 
@@ -340,6 +341,7 @@ describe("a selected document that already has a live run", () => {
     const row = await rowOf(panel, "Pricing");
     expect(within(row).getByText("Queued")).toBeTruthy();
     expect(dotOf(row)?.className).not.toContain("animated");
+    expect(dotOf(row)?.className).toContain("ring-indicator");
   });
 
   it("keeps the skip in the row's accessible text, and leaves a document with no run plain", async () => {

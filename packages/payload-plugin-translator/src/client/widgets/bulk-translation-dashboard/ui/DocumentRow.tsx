@@ -1,7 +1,7 @@
 "use client";
 
-import ColorIndicator from "../../../shared/ui/ColorIndicator/index";
 import IconButton from "../../../shared/ui/IconButton/index";
+import RunMark from "../../../shared/ui/RunMark/index";
 import type { DocumentRowData } from "../model/DocumentRows.types";
 
 import styles from "./styles.module.scss";
@@ -18,7 +18,7 @@ function DocumentNote({ note }: { note: NonNullable<DocumentRowData["note"]> }) 
   return (
     <>
       <span className={styles.live}>
-        <ColorIndicator $color="blue" $animated={note === "translating"} />
+        <RunMark kind={note} />
         {LIVE_WORDS[note]}
       </span>
       <span className={styles.visuallyHidden}>— skipped, already {note}</span>

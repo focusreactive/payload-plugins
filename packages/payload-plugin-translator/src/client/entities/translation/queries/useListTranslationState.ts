@@ -13,5 +13,6 @@ export function useListTranslationState({ collection, ids }: ListStateRequest) {
     queryFn: ids.length === 0 ? skipToken : () => repository.getListState({ collection, ids }),
     refetchInterval: ({ state }) =>
       pollWhileRunning(state.data?.docs.flatMap(({ locales }) => locales) ?? []),
+    refetchOnWindowFocus: "always",
   });
 }

@@ -1,37 +1,31 @@
 import classNames from "classnames";
-import type { ReactElement } from "react";
 
 import type { CollectionRuns } from "../../../entities/translation/index";
-import { FailedIcon } from "../../../shared/lib/assets/icons/FailedIcon";
-import { QueuedIcon } from "../../../shared/lib/assets/icons/QueuedIcon";
-import { TranslatingIcon } from "../../../shared/lib/assets/icons/TranslatingIcon";
 import { plural } from "../../../shared/lib/text/plural";
 import { Hint } from "../../../shared/ui/Hint/index";
+import RunMark, { type RunKind } from "../../../shared/ui/RunMark/index";
 
 import runStatus from "./runStatus.module.scss";
 import styles from "./styles.module.scss";
 
 type Mark = {
-  kind: "queued" | "translating" | "failed";
-  Icon: () => ReactElement;
+  kind: RunKind;
   titleEnd: string;
 };
 
 const MARKS: readonly Mark[] = [
-  { kind: "queued", Icon: QueuedIcon, titleEnd: "queued" },
-  { kind: "translating", Icon: TranslatingIcon, titleEnd: "translating now" },
-  { kind: "failed", Icon: FailedIcon, titleEnd: "failed" },
+  { kind: "queued", titleEnd: "queued" },
+  { kind: "translating", titleEnd: "translating now" },
+  { kind: "failed", titleEnd: "failed" },
 ];
 
 export function RunMarks({ runs }: { runs: CollectionRuns }) {
   return (
     <ul className={runStatus.marks}>
-      {MARKS.filter(({ kind }) => runs[kind] > 0).map(({ kind, Icon, titleEnd }) => (
+      {MARKS.filter(({ kind }) => runs[kind] > 0).map(({ kind, titleEnd }) => (
         <li key={kind} className={classNames(runStatus.mark, runStatus[kind])}>
           <Hint text={`${plural(runs[kind], "document", "documents")} ${titleEnd}`}>
-            <span className={runStatus.glyph} aria-hidden="true">
-              <Icon />
-            </span>
+            <RunMark kind={kind} />
             {runs[kind]}
             <span className={styles.visuallyHidden}>{kind}</span>
           </Hint>
