@@ -20,6 +20,7 @@ Replace the last line with `Scenario: go without my OK.` to skip the review.
 - Network access: Full (Neon, npm, apt, the Chromium download).
 - Environment variables: every line of `apps/cms/.env.local` of the local stand (`~/.t3/worktrees/payload-plugins/video-stand`), plus `VIDEO_ADMIN_EMAIL` and `VIDEO_ADMIN_PASSWORD` from its `apps/cms/.video-credentials`.
   `NEXT_PUBLIC_SERVER_URL` must be `http://localhost:3333`.
+  `DATABASE_URL` must be set here, as an environment variable, and point at the Neon branch `video/youtube`: `cloud-setup.sh` refuses to start without it, even when a setup script of the environment wrote another one into `apps/cms/.env.local`, because recording seeds and anonymises data.
 
 ## Steps
 
