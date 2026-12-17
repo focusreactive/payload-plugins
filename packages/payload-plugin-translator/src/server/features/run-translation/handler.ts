@@ -13,13 +13,12 @@ import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/valid
 import { authorisedToStart } from "../../shared/access/authorisedToStart";
 import {
   assignmentsFromRows,
-  documentRunStatusOf,
   newestRun,
-  reportedRuns,
   type RunRecordStoreFactory,
 } from "../../modules/runs/index";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index";
 import {
+  answerForRunWithNoJob,
   readLocales,
   refusalOfUnavailable,
   requireReadableDocument,
@@ -28,9 +27,6 @@ import {
 } from "../_lib/index";
 
 import type { RunConfig } from "./model";
-
-const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
-const NO_RETRY = "This run can no longer be retried — start the translation again.";
 
 export class RunTranslationHandler {
   private readonly config: RunConfig;
@@ -98,7 +94,7 @@ export class RunTranslationHandler {
     const result = await runner.run(handle);
     if (!result.success) {
       if (result.error === "not_found" || result.error === "already_completed") {
-        return this.answerForRunWithNoJob(req, address, handle);
+        return answerForRunWithNoJob(this.runRecordStoreFactory(req.payload), address, handle);
       }
       if (result.error === "already_running") {
         return ServerResponse.tooManyRequests("Translation task is already in progress");
@@ -106,20 +102,5 @@ export class RunTranslationHandler {
     }
 
     return ServerResponse.noContent();
-  }
-
-  private async answerForRunWithNoJob(
-    req: PayloadRequest,
-    address: DocumentAddress,
-    handle: string
-  ): Promise<Response> {
-    const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));
-    const mine = rows.filter((row) => row.handle === handle);
-    if (mine.length === 0) return ServerResponse.notFound("No run found for this document");
-
-    const status = documentRunStatusOf(reportedRuns(mine));
-    if (status === "queued") return ServerResponse.conflict(LOST_JOB);
-    if (status === "running" || status === null) return ServerResponse.noContent();
-    return ServerResponse.conflict(NO_RETRY);
   }
 }
