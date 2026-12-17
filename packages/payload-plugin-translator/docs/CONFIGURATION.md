@@ -120,3 +120,36 @@ Each `task` is `{ kind, sourceLng, targetLng, handle }` plus `collection` and `i
 ## Provenance and staleness
 
 With `provenance: true` the plugin records, per document and locale, what the source looked like when that locale was translated. The admin flags a locale whose source has moved since; an editor can update it, or keep the current translation of the fields whose source changed. Fields that came back empty, or were added to the source after the translation, stay flagged until a run translates them. Updating translates only the leaves whose source moved, including over text someone corrected by hand; use `{ exclude: true }` to keep a field out for good.
+
+## Running beside the guard
+
+The guard plugin refuses to start when a route is missing from your policy's `allowedEndpoints`, and the translator's routes are your own to list (see [upgrading](UPGRADING.md#keeping-the-guard-for-other-plugins)). The guard's start-up message names each route that is missing.
+
+*Since v2.2.0* the translator adds the retry routes. They are mounted only with a runner that can retry, such as `createPayloadJobsRunner`:
+
+| Route | Right it asks |
+|---|---|
+| `POST /translator/retry/:collection_slug/:collection_id` | `translate`, update access on the document, and the caller's own run or `manageJobs` |
+| `POST /translator/retry/:collection_slug` | `translateInBulk`; each run is then checked like the document route |
+| `POST /translator/global/:global_slug/retry` | `translate`, checked like the document route; mounted only when globals are configured |
+
+```ts
+allowedEndpoints: [
+  // ...
+  {
+    method: "post",
+    path: "/translator/retry/:collection_slug/:collection_id",
+    reason: "The translator checks the translate right and document access before it retries",
+  },
+  {
+    method: "post",
+    path: "/translator/retry/:collection_slug",
+    reason: "The translator checks the translateInBulk right before it retries a collection",
+  },
+  {
+    method: "post",
+    path: "/translator/global/:global_slug/retry",
+    reason: "The translator checks the translate right and global access before it retries",
+  },
+],
+```

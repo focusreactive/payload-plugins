@@ -162,6 +162,7 @@ Rights are also asked when an admin page renders, to decide which controls to dr
 - **The Translations panel does not appear:** run `payload generate:importmap` and restart. A component also needs its module in `modules`, and the signed-in user needs the right the control asks (`translate`; the dashboard asks `translateInBulk`).
 - **Jobs stay queued:** nothing runs the queue. Cron autorun does not fire on serverless hosts such as Vercel; see [task runners](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/CONFIGURATION.md#task-runners).
 - **The model provider answers 429 during a bulk run:** pass `oneAtATime: true` to `createPayloadJobsRunner` to run one translation of the queue at a time. *Since v2.1.0.* It needs `jobs.enableConcurrencyControl` and a database migration; see [task runners](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/CONFIGURATION.md#task-runners).
+- **The guard refuses to start after the update:** it checks every route against `allowedEndpoints`, and since v2.2.0 the translator adds retry routes; see [running beside the guard](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/CONFIGURATION.md#running-beside-the-guard).
 
 ## License
 
