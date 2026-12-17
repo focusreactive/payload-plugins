@@ -1,3 +1,16 @@
+## @focus-reactive/payload-plugin-translator [2.1.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.1.3...@focus-reactive/payload-plugin-translator@2.1.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* **translator:** draw every run state with one dot mark ([8a724ca](https://github.com/focusreactive/payload-plugins/commit/8a724caee3705da19eac126fca8045536185ff77))
+* **translator:** draw the admin icons from one Lucide set ([cfff8fd](https://github.com/focusreactive/payload-plugins/commit/cfff8fd7d6ce699a31e522490b3896ff69da7879))
+* **translator:** keep the bulk panel list and show each row's run state ([306e5ba](https://github.com/focusreactive/payload-plugins/commit/306e5ba57471351db20495e19931fe011da0e282))
+* **translator:** show a spinner on every busy admin button ([c397415](https://github.com/focusreactive/payload-plugins/commit/c3974153f47250ccb08978aa983fe3001e4f73fc))
+* **translator:** show every admin hint in one tooltip style ([b268e09](https://github.com/focusreactive/payload-plugins/commit/b268e09c3341487d2a546fc9db09867e945bddb5))
+* **translator:** show the run marks in the bulk panel header ([c519bcf](https://github.com/focusreactive/payload-plugins/commit/c519bcfa81eb9e629c01bf52a8f42295e3805fc9))
+* **translator:** show the run status strip above the collection list ([dcabaab](https://github.com/focusreactive/payload-plugins/commit/dcabaabc577199256c8fac3288e46f874edaab4e))
+
 ## @focus-reactive/payload-plugin-translator [2.1.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@2.1.2...@focus-reactive/payload-plugin-translator@2.1.3) (2026-12-16)
 
 
