@@ -25,7 +25,8 @@ command -v ffmpeg >/dev/null || { echo "no ffmpeg"; exit 1; }
 export NEXT_PUBLIC_SERVER_URL="${NEXT_PUBLIC_SERVER_URL:-http://localhost:3333}"
 bunx turbo run build --filter=cms...
 (cd apps/cms && nohup bunx next start --port 3333 > /tmp/stand.log 2>&1 &)
-until curl -sf -o /dev/null http://localhost:3333/admin/login; do sleep 2; done
+for _ in $(seq 90); do curl -sf -o /dev/null http://localhost:3333/admin/login && break; sleep 2; done
+curl -sf -o /dev/null http://localhost:3333/admin/login || { echo "stand did not start, last log lines:"; tail -20 /tmp/stand.log; exit 1; }
 
 cat > /tmp/video-env.sh <<ENV
 export CHROME_PATH="$CHROME_PATH"
