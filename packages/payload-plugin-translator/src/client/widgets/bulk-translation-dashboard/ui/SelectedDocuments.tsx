@@ -11,16 +11,26 @@ import type { usePanelSelection } from "./usePanelSelection";
 type SelectedDocumentsProps = {
   selection: ReturnType<typeof usePanelSelection>;
   live: ReadonlyMap<DocumentId, LiveKind>;
+  failed: ReadonlyMap<DocumentId, readonly string[]>;
+  queuedByPanel: ReadonlySet<DocumentId>;
   addAll: ReturnType<typeof useAddAll>;
 };
 
-export function SelectedDocuments({ selection, live, addAll }: SelectedDocumentsProps) {
+export function SelectedDocuments({
+  selection,
+  live,
+  failed,
+  queuedByPanel,
+  addAll,
+}: SelectedDocumentsProps) {
   if (!selection.settled) return null;
   const rows = documentRows({
     entries: selection.entries,
     names: selection.names,
     pageIds: selection.pageIds,
     live,
+    failed,
+    queuedByPanel,
     unavailable: selection.unavailable,
   });
   return (

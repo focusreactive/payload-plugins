@@ -23,7 +23,6 @@ type CollectionPanelProps = {
   defaultLocale: LocaleCode | undefined;
   freeze: FreezeView;
   onAside: () => void;
-  onDone: () => void;
   onClose: () => void;
 };
 
@@ -43,13 +42,12 @@ export function CollectionPanel(props: CollectionPanelProps) {
   const source = locales.find(({ code }) => code === defaultLocale);
   const original = source?.label ?? "the original";
   const kept = batch.queue.length + batch.skipped.length;
-  const { notice, bar } = useCollectionRunBar({
+  const { notice, queuedByPanel, bar } = useCollectionRunBar({
     words,
     original,
     choice,
     selection,
     adding: freeze.pending,
-    onDone: props.onDone,
   });
 
   return (
@@ -87,7 +85,13 @@ export function CollectionPanel(props: CollectionPanelProps) {
           counted={words.counted}
           onAnswer={choice.setAnswer}
         />
-        <SelectedDocuments selection={selection} live={choice.live} addAll={addAll} />
+        <SelectedDocuments
+          selection={selection}
+          live={choice.live}
+          failed={choice.failed}
+          queuedByPanel={queuedByPanel}
+          addAll={addAll}
+        />
       </div>
 
       <footer className={styles.foot}>

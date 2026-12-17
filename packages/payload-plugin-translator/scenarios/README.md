@@ -113,7 +113,14 @@ Stand: `TRANSLATOR_DRY_RUN=fail`, so the fake translator fails every request.
 | --- | --- | --- |
 | [failed-run](failed-run.md) | page Scenario I01 | a failed run says so, and the locale is left as it was |
 | [retry-a-failed-run](retry-a-failed-run.md) | page Scenario I02 | a failed locale can be tried again |
+| [bulk-rows-show-failed](bulk-rows-show-failed.md) | page Scenario I03 (Pages list) | a failed bulk run is shown on the document's row, with one line per locale |
 | [failed-field-translation](failed-field-translation.md) | playground "Deep nest — draft copy (en)", fr Title | a failed field translation says so and keeps the value |
+
+## J. Hints
+
+| Scenario | Target | What it shows |
+| --- | --- | --- |
+| [hints-look-the-same](hints-look-the-same.md) | page Scenario J01 (Pages list) | every hint is one bordered bubble, in both themes, at 800 px, and flips at the top edge |
 
 ## Not covered yet
 

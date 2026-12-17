@@ -2,11 +2,13 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type { DocumentSeed } from "../../../../entities/translation/__tests__/stub-world/model/index";
 import {
   CHOICES,
   EVERY_ABILITY,
   LABELS,
+  QUEUED,
   type BulkWorld,
   entriesOf,
   renderBulkWorld,
@@ -672,8 +674,12 @@ describe("the answers for blocks that don't match", () => {
   });
 });
 
+const rowsOf = (panel: ReturnType<typeof within>) => {
+  return panel.getAllByRole("button", { name: /^Remove .* from the selection$/u });
+};
+
 describe("what happens to the selection after Translate", () => {
-  it("clears the queued documents and keeps the refused and the busy ones, naming how many", async () => {
+  it("keeps every document selected, naming how many were not queued", async () => {
     const { enqueue, selection } = show({ stored: ["1", "2", "3"] });
     enqueue.mockResolvedValueOnce({ success: true, queued: 1, refused: ["2"], busy: ["3"] });
     const panel = await openPanel();
@@ -685,18 +691,22 @@ describe("what happens to the selection after Translate", () => {
         "2 pages not queued — already translating, or refused. They stay selected."
       )
     ).toBeTruthy();
-    expect(selection.read("pages").map(({ id }) => id)).toEqual(["2", "3"]);
+    expect(selection.read("pages").map(({ id }) => id)).toEqual(["1", "2", "3"]);
+    expect(rowsOf(panel)).toHaveLength(3);
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("closes the panel and empties the selection when every document was queued", async () => {
-    const { selection } = show({ stored: ["1", "3"] });
+  it("stays open with its rows and its selection when every document was queued", async () => {
+    const { enqueue, selection } = show({ stored: ["1", "3"], holdsRuns: true });
     const panel = await openPanel();
 
     fireEvent.click(await ready(panel));
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(selection.read("pages")).toEqual([]);
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    expect(await panel.findAllByText("Queued")).toHaveLength(2);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(selection.read("pages").map(({ id }) => id)).toEqual(["1", "3"]);
+    expect(rowsOf(panel)).toHaveLength(2);
   });
 
   it("clears nothing when the server fails", async () => {
@@ -710,8 +720,8 @@ describe("what happens to the selection after Translate", () => {
     expect(selection.read("pages")).toHaveLength(2);
   });
 
-  it("clears the documents after a rebuild too", async () => {
-    const { selection } = show({ stored: ["3"] });
+  it("keeps the documents selected after a rebuild too", async () => {
+    const { selection } = show({ stored: ["3"], holdsRuns: true });
     const panel = await openPanel();
     await ready(panel);
     fireEvent.click(panel.getByRole("button", { name: "More ways to translate" }));
@@ -720,6 +730,128 @@ describe("what happens to the selection after Translate", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Rebuild 1 page" })
     );
 
-    await waitFor(() => expect(selection.read("pages")).toEqual([]));
+    expect(await panel.findByText("Queued")).toBeTruthy();
+    expect(selection.read("pages").map(({ id }) => id)).toEqual(["3"]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("says the same about a document that is up to date, since every row is still listed", async () => {
+    const { enqueue } = show({ stored: ["1", "2"] });
+    enqueue.mockResolvedValueOnce({
+      success: true,
+      queued: 0,
+      refused: [],
+      busy: ["2"],
+      up_to_date: [{ collection_id: "1", target_lng: "de" }],
+    });
+    const panel = await openPanel();
+
+    fireEvent.click(await ready(panel));
+
+    expect(
+      await panel.findByText(
+        /1 page not queued — already translating, or refused\. It stays selected\./u
+      )
+    ).toBeTruthy();
+    expect(panel.getByText(/1 up to date — not queued\./u)).toBeTruthy();
+    expect(rowsOf(panel)).toHaveLength(2);
+  });
+});
+
+describe("the rows after Translate", () => {
+  const LAST = { collection: "pages", id: "3" } as const;
+
+  it("moves a queued row to Translating and to Failed with its lines, without a reload", async () => {
+    const { repository, client } = show({ stored: ["3"], holdsRuns: true });
+    const panel = await openPanel();
+    fireEvent.click(await ready(panel));
+
+    const queued = await rowOf(panel, "Contact");
+    await within(queued).findByText("Queued");
+    expect(dotOf(queued)?.className).toContain("ring-indicator");
+    expect(queued.textContent).not.toContain("skipped");
+    expect(queued.textContent).toContain("— queued");
+
+    repository.world.settle(LAST, "running");
+    await client.invalidateQueries();
+    await within(await rowOf(panel, "Contact")).findByText("Translating");
+    expect(dotOf(await rowOf(panel, "Contact"))?.className).toContain("animated");
+
+    repository.world.settle(LAST, "failed");
+    await client.invalidateQueries();
+    const failed = await rowOf(panel, "Contact");
+    await within(failed).findByText("Failed");
+    expect(dotOf(failed)?.className).toContain("red-indicator");
+    expect(failed.textContent).toContain("de — ");
+    expect(failed.textContent).toContain("fr — Not started: de failed first");
+  });
+
+  it("shows the lines of a failed document, one per locale, in the hint", async () => {
+    show({
+      stored: ["3"],
+      seeds: { "3": { contents: {}, run: { status: "failed", locales: ["de", "fr"] } } },
+    });
+    const panel = await openPanel();
+
+    const failed = await within(await rowOf(panel, "Contact")).findByText("Failed");
+
+    const text = (await hintOf(failed)) ?? "";
+    expect(text.split("\n")).toHaveLength(2);
+    expect(text).toContain("fr — Not started: de failed first");
+  });
+
+  it("shows no mark and no Failed on a document with no run", async () => {
+    show({ stored: ["3"] });
+    const panel = await openPanel();
+
+    const row = await rowOf(panel, "Contact");
+    expect(row.textContent).not.toContain("Failed");
+    expect(dotOf(row)).toBeNull();
+  });
+
+  it("sends a failed document again with the selection, and not the one already queued", async () => {
+    const { enqueue } = show({
+      stored: ["1", "2", "3"],
+      seeds: {
+        "1": { contents: {}, run: { status: "failed", locales: ["de"] } },
+        "2": QUEUED,
+      },
+    });
+    const panel = await openPanel();
+
+    expect(await panel.findByText("2 pages · 3 locales")).toBeTruthy();
+    fireEvent.click(await ready(panel));
+
+    await waitFor(() =>
+      expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ collection_id: ["1", "3"] }))
+    );
+  });
+
+  it("blocks Translate, with a reason and no request, when every kept document is live", async () => {
+    const { enqueue } = show({ stored: ["1", "2"], seeds: { "1": QUEUED, "2": QUEUED } });
+    const panel = await openPanel();
+
+    const button = await panel.findByRole("button", { name: /^Translate/u });
+    await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
+    expect(await panel.findByText("0 pages · 3 locales")).toBeTruthy();
+    fireEvent.click(button);
+
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("counts only what is still to queue on the bar, and every kept document in the title", async () => {
+    const { repository, client } = show({ stored: ["1", "2", "3"], holdsRuns: true });
+    const panel = await openPanel();
+    await panel.findByText("3 pages · 3 locales");
+
+    await repository.enqueueList({
+      target_lng: ["de"],
+      collection_slug: "pages",
+      collection_id: ["1", "2"],
+    });
+    await client.invalidateQueries();
+
+    expect(await panel.findByText("1 page · 3 locales")).toBeTruthy();
+    expect(panel.getByRole("heading", { level: 2 }).textContent).toContain("3 pages");
   });
 });

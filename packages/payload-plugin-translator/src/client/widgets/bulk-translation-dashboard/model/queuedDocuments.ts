@@ -2,12 +2,12 @@ import type { EnqueueResponse } from "../../../../types/wire/ActionBodies";
 import type { DocumentId } from "../../../../types/wire/primitives";
 
 export function queuedDocuments(
-  sent: readonly DocumentId[],
+  toSend: readonly DocumentId[],
   { refused = [], busy = [] }: Pick<EnqueueResponse, "refused" | "busy">
 ): { queued: DocumentId[]; notQueued: number } {
   const left = new Set([...refused, ...busy]);
-  const queued = sent.filter((id) => !left.has(id));
-  return { queued, notQueued: sent.length - queued.length };
+  const queued = toSend.filter((id) => !left.has(id));
+  return { queued, notQueued: toSend.length - queued.length };
 }
 
 export function notQueuedLine(count: number, counted: (count: number) => string): string | null {

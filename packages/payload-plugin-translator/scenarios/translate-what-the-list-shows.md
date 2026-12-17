@@ -17,7 +17,7 @@ has no "Run now", so the run is started from the article's own translations pane
 2. In "Search by Title", type `Scenario C03`. Wait until the list reads `1-1 of 1`.
 3. Press "Translate" above the list. The drawer "Translate articles" opens.
 4. Press "Add all 1 the list shows".
-5. Press "Translate · 3".
+5. Press "Translate · 3". The drawer stays open; close it.
 6. Open "Scenario C03", press the translations button in the document header, and press "Run now".
    Wait until the panel reads `Every locale is up to date`.
 7. Open Articles, clear the search, and set Per Page to 25.

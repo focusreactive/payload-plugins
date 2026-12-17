@@ -76,7 +76,6 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
           defaultLocale={defaultLocale}
           freeze={freeze}
           onAside={() => setMode("tucked")}
-          onDone={close}
           onClose={close}
         />
       </SideDrawer>

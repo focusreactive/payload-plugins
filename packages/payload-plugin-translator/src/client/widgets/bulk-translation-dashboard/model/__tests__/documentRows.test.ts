@@ -18,6 +18,8 @@ describe("the rows of the selection", () => {
       ]),
       pageIds: new Set(["1", "3"]),
       live: new Map(),
+      failed: new Map(),
+      queuedByPanel: new Set(),
       unavailable: new Set(),
     });
 
@@ -38,9 +40,33 @@ describe("the rows of the selection", () => {
         ["2", "queued"],
         ["3", "queued"],
       ]),
+      failed: new Map(),
+      queuedByPanel: new Set(["3"]),
       unavailable: new Set(["2"]),
     });
 
-    expect(rows.map(({ note }) => note)).toEqual(["translating", "unavailable", "queued"]);
+    expect(rows.map(({ note }) => note)).toEqual([
+      { state: "translating", queuedByPanel: false },
+      "unavailable",
+      { state: "queued", queuedByPanel: true },
+    ]);
+  });
+
+  it("notes a failed document with its lines, and none on a document with no run", () => {
+    const rows = documentRows({
+      entries: ENTRIES,
+      names: new Map(),
+      pageIds: new Set(),
+      live: new Map(),
+      failed: new Map([["1", ["de — Provider said no"]]]),
+      queuedByPanel: new Set(),
+      unavailable: new Set(),
+    });
+
+    expect(rows.map(({ note }) => note)).toEqual([
+      { state: "failed", lines: ["de — Provider said no"] },
+      null,
+      null,
+    ]);
   });
 });

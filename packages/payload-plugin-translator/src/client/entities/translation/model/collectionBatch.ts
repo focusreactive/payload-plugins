@@ -6,6 +6,7 @@ import type {
 import type { CollectionSlug, DocumentId, LocaleCode } from "../../../../types/wire/primitives";
 import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types";
 import { hasLiveRun } from "./documentPanelStatus";
+import { listChipOf } from "./listChip";
 
 type Batch = { queue: readonly DocumentId[]; skipped: readonly DocumentId[] };
 
@@ -18,6 +19,20 @@ function liveKindOf(locales: ListDocumentState["locales"]): LiveKind {
 export function liveKindsOf(state: ListTranslationState): ReadonlyMap<DocumentId, LiveKind> {
   const live = state.docs.filter(({ locales }) => hasLiveRun(locales));
   return new Map(live.map(({ id, locales }) => [id, liveKindOf(locales)]));
+}
+
+function failedLinesOfDocument(locales: ListDocumentState["locales"]): string[] {
+  return locales
+    .map(listChipOf)
+    .flatMap((chip) => (chip.kind === "failed" ? [`${chip.locale} — ${chip.message}`] : []));
+}
+
+export function failedLinesOf(
+  state: ListTranslationState
+): ReadonlyMap<DocumentId, readonly string[]> {
+  const settled = state.docs.filter(({ locales }) => !hasLiveRun(locales));
+  const failed = settled.map(({ id, locales }) => [id, failedLinesOfDocument(locales)] as const);
+  return new Map(failed.filter(([, lines]) => lines.length > 0));
 }
 
 export function batchOf(

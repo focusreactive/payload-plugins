@@ -8,12 +8,20 @@ type RowSources = {
   names: ReadonlyMap<DocumentId, string>;
   pageIds: ReadonlySet<DocumentId>;
   live: ReadonlyMap<DocumentId, LiveKind>;
+  failed: ReadonlyMap<DocumentId, readonly string[]>;
+  queuedByPanel: ReadonlySet<DocumentId>;
   unavailable: ReadonlySet<DocumentId>;
 };
 
-function noteOf(id: DocumentId, { live, unavailable }: RowSources): DocumentRowNote | null {
+function noteOf(
+  id: DocumentId,
+  { live, failed, queuedByPanel, unavailable }: RowSources
+): DocumentRowNote | null {
   if (unavailable.has(id)) return "unavailable";
-  return live.get(id) ?? null;
+  const state = live.get(id);
+  if (state !== undefined) return { state, queuedByPanel: queuedByPanel.has(id) };
+  const lines = failed.get(id);
+  return lines === undefined ? null : { state: "failed", lines };
 }
 
 export function documentRows(sources: RowSources): DocumentRowData[] {
