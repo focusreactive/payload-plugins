@@ -13,7 +13,7 @@ const ICONS = { close: CloseIcon, retry: RetryIcon } as const;
 
 type ReasonedIconButtonProps = Omit<
   ComponentProps<typeof ReasonedButton>,
-  "$variant" | "$isIconButton" | "className" | "children" | "aria-label" | "title"
+  "$variant" | "$isIconButton" | "className" | "children" | "aria-label" | "title" | "icon"
 > & {
   icon: keyof typeof ICONS;
   label: string;
@@ -28,10 +28,9 @@ export function ReasonedIconButton({ icon, label, ...props }: ReasonedIconButton
         $variant="unstyled"
         $isIconButton
         className={styles.iconButton}
+        icon={<Icon />}
         aria-label={label}
-      >
-        <Icon />
-      </ReasonedButton>
+      />
     </Hint>
   );
 }

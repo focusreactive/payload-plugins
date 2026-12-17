@@ -4,7 +4,7 @@ import type { DisabledReason, ReasonedButton } from "../ReasonedButton/index";
 
 type Common = Omit<
   ComponentProps<typeof ReasonedButton>,
-  "children" | "aria-label" | "$size" | "$isIconButton" | "$isLoading" | "$startContent" | "reason"
+  "children" | "aria-label" | "$size" | "$isIconButton" | "$startContent" | "reason"
 > & {
   size: "sm" | "md";
   reason: DisabledReason;

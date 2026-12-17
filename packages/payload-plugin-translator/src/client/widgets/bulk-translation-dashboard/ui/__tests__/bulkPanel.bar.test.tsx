@@ -98,6 +98,9 @@ async function openPanel() {
 }
 
 const translateName = /^Translate · \d+$/u;
+const spinnerOf = (button: HTMLElement) => {
+  return button.querySelector('[class*="spinner"]');
+};
 
 async function ready(panel: ReturnType<typeof within>) {
   const button = await panel.findByRole("button", { name: translateName });
@@ -260,6 +263,8 @@ describe("the run bar of the collection panel", () => {
       })
     ).toBeTruthy();
     expect(panel.getByText("Adding…")).toBeTruthy();
+    const adding = panel.getByRole("button", { name: "Add all 3 the list shows" });
+    await waitFor(() => expect(spinnerOf(adding)).not.toBeNull());
     release();
     await ready(panel);
   });
@@ -275,6 +280,8 @@ describe("the run bar of the collection panel", () => {
       description: "Translating the selected documents…",
     });
     fireEvent.click(addAll);
+    const translating = panel.getByRole("button", { name: translateName });
+    await waitFor(() => expect(spinnerOf(translating)).not.toBeNull());
 
     expect(addAll.getAttribute("aria-disabled")).toBe("true");
     expect(view.requests).toEqual([]);

@@ -31,14 +31,8 @@ export const TranslateButton = forwardRef<HTMLButtonElement, TranslateButtonProp
           iconOnly && styles.iconOnly,
           className
         )}
+        icon={<TranslateGlyph />}
       >
-        {busy ? (
-          <span className={styles.mark} aria-hidden="true">
-            <span className={styles.spinner} />
-          </span>
-        ) : (
-          <TranslateGlyph />
-        )}
         {iconOnly ? adornment : children}
       </ReasonedButton>
     );

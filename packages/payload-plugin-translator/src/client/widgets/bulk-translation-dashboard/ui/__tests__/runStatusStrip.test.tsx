@@ -237,6 +237,10 @@ describe("retry absent", () => {
   });
 });
 
+const spinnerOf = (button: HTMLElement) => {
+  return button.querySelector('[class*="spinner"]');
+};
+
 describe("Cancel in the strip", () => {
   it("is named and hinted by what it stops", async () => {
     show({ seeds: { "1": QUEUED, "2": QUEUED } });
@@ -333,17 +337,21 @@ describe("retry sends", () => {
       return send(collection);
     });
 
+    expect(
+      screen.getByRole("button", { name: "Retry 1 failed" }).querySelector("svg")
+    ).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Retry 1 failed" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Retry 1 failed" }).getAttribute("aria-busy")).toBe(
-        "true"
-      )
-    );
+    const busy = await screen.findByRole("button", { name: "Retrying…" });
+    expect(busy.getAttribute("aria-busy")).toBe("true");
+    await waitFor(() => expect(spinnerOf(busy)).not.toBeNull());
+    expect(busy.querySelector("svg")).toBeNull();
     release();
 
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Retry/u })).toBeNull());
     expect(PAYLOAD.toast.success).toHaveBeenCalledWith("1 put back on the queue.");
+    expect(document.querySelector('[class*="spinner"]')).toBeNull();
+    expect(document.querySelector('[class*="indicator"]')).not.toBeNull();
   });
 });
 

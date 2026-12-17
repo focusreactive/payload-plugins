@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TranslateButton } from "../TranslateButton";
@@ -17,7 +18,14 @@ const hasIcon = (button: HTMLElement) => {
   return button.querySelector("svg") !== null;
 };
 
-afterEach(cleanup);
+const hasSpinner = (button: HTMLElement) => {
+  return button.querySelector('[class*="spinner"]') !== null;
+};
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("the translate button", () => {
   it("carries the icon and its words when it can be used", () => {
@@ -58,7 +66,8 @@ describe("the translate button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("shows a spinner in the icon's place while busy and keeps its words", () => {
+  it("shows the shared spinner in the icon's place while busy and keeps its words", () => {
+    vi.useFakeTimers();
     const onClick = vi.fn();
     render(
       <TranslateButton size="sm" reason={null} busy aria-label="Translating" onClick={onClick}>
@@ -67,14 +76,25 @@ describe("the translate button", () => {
     );
     const button = screen.getByRole("button", { name: "Translating" });
 
+    act(() => vi.advanceTimersByTime(300));
     fireEvent.click(button);
 
     expect(hasIcon(button)).toBe(false);
+    expect(hasSpinner(button)).toBe(true);
     expect(button.textContent).toBe("EN → ES");
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(onClick).not.toHaveBeenCalled();
     expect(screen.getAllByRole("button")).toEqual([button]);
+  });
+
+  it("has no spinner rule of its own", () => {
+    const stylesheet = readFileSync(
+      "src/client/shared/ui/TranslateButton/styles.module.scss",
+      "utf-8"
+    );
+
+    expect(stylesheet).not.toMatch(/spinner:|@keyframes/u);
   });
 
   it("draws only the icon and its adornment when icon only", () => {

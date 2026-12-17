@@ -208,6 +208,7 @@ describe("the field control", () => {
 
     fireEvent.click(button);
     const busy = await screen.findByRole("button", { name: TRANSLATING });
+    await waitFor(() => expect(hasIcon(busy)).toBe(false));
     fireEvent.click(busy);
 
     expect(busy).toBe(button);
