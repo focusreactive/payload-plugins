@@ -21,10 +21,11 @@ apps/dev — as set up by the skill (provenance is on).
 7. Open "Open translations" again: Français reads `1 Changed`.
 8. Open Pages. If the list has no Translations column, press "Columns" and turn on "Translations".
 9. Type `Scenario D04` into "Search by Title" and read the chips of the row "Scenario D04" in the
-   Translations column.
+   Translations column. Hover each chip for one second, or Tab to it, and read the
+   `role="tooltip"` bubble.
 
 ## Expect
 
-- The `fr` chip tells the locale is behind its English source: its title reads
+- The `fr` chip tells the locale is behind its English source: its hint reads
   `fr — behind`, not `fr — translated …`.
-- The `de` and `es` chips' titles read `de — not translated` and `es — not translated`.
+- The `de` and `es` chips' hints read `de — not translated` and `es — not translated`.

@@ -19,7 +19,7 @@ has no "Run now", so each run is started from the article's own translations pan
 3. Wait two minutes, so that Français reads `Up to date 2 minutes ago` after a reload.
 4. Open Articles, type `Scenario C06` in "Search by Title", tick the row "Scenario C06" and press
    "Translate · 1" above the list.
-5. Keep Deutsch, Français and Español ticked under Into, and press the "Translate · 3" button.
+5. Keep Deutsch, Français and Español ticked under Into, and press the "Translate · 3" button. The drawer stays open; close it.
 6. Open "Scenario C06", press the translations button in the document header, and press "Run now".
    Wait until no locale reads `Queued`.
 

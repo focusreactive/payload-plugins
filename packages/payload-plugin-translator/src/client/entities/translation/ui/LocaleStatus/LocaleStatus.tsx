@@ -5,6 +5,7 @@ import { clockTime } from "../../../../shared/lib/time/clockTime";
 import { timeAgo } from "../../../../shared/lib/time/timeAgo";
 import ColorIndicator from "../../../../shared/ui/ColorIndicator/index";
 import InfoPopover from "../../../../shared/ui/InfoPopover/index";
+import RunMark from "../../../../shared/ui/RunMark/index";
 import { hasGoneQuiet } from "../../model/goneQuiet";
 import type { LocaleRow } from "../../model/localeRow";
 import { DriftSummary } from "../DriftTag/index";
@@ -56,7 +57,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       if (hasGoneQuiet(row.queuedAt, now)) return <NoNews since={row.queuedAt} />;
       return (
         <span className={styles.status}>
-          <ColorIndicator $color="blue" $animated className={styles.dot} />
+          <RunMark kind="translating" className={styles.dot} />
           Translating <span className={styles.when}>queued {timeAgo(row.queuedAt, now)}</span>
         </span>
       );
@@ -65,7 +66,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       if (hasGoneQuiet(row.queuedAt, now)) return <NoNews since={row.queuedAt} />;
       return (
         <span className={styles.status}>
-          <ColorIndicator $color="gray" className={styles.dot} />
+          <RunMark kind="queued" className={styles.dot} />
           Queued
         </span>
       );
@@ -73,7 +74,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
     case "failed":
       return (
         <span className={`${styles.status} ${styles.error} ${styles.long}`}>
-          <ColorIndicator $color="red" className={styles.dot} />
+          <RunMark kind="failed" className={styles.dot} />
           <span className={styles.message}>Failed — {row.message}</span>
         </span>
       );

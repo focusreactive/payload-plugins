@@ -7,11 +7,14 @@ import type {
   createPayloadJobsRunner,
 } from "@focus-reactive/payload-plugin-translator";
 import type {
+  AuthorisedHandle,
   AuthorisedWork,
   EnqueueAssignment,
   RequestScope,
   RunnerCapabilities,
+  RunResult,
   TaskEvent,
+  TaskRunner,
 } from "@focus-reactive/payload-plugin-translator/runner";
 
 type Keys<T> = Exclude<keyof T, symbol>;
@@ -44,6 +47,18 @@ describe("what a runner is shown", () => {
 
   it("lets a runner declare nothing, which means it can do nothing beyond accepting work", () => {
     expectTypeOf<Record<never, never>>().toExtend<RunnerCapabilities>();
+  });
+
+  it("retries only handles the plugin admitted, and answers one result each", () => {
+    type Retry = NonNullable<TaskRunner["retry"]>;
+    expectTypeOf<Parameters<Retry>[0]>().toEqualTypeOf<AuthorisedHandle[]>();
+    expectTypeOf<Parameters<Retry>[1]>().toEqualTypeOf<RequestScope | undefined>();
+    expectTypeOf<ReturnType<Retry>>().toEqualTypeOf<Promise<RunResult[]>>();
+    const retry = {} as Retry;
+
+    // @ts-expect-error a plain string was never admitted
+    const unadmitted = () => retry(["run-1"]);
+    void unadmitted;
   });
 
   it("carries only the transaction in the scope", () => {

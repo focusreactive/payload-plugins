@@ -410,10 +410,10 @@ describe("the run record store", () => {
       expect(spies.find).not.toHaveBeenCalled();
     });
 
-    it("asks for a collection's recent failures by outcome and moment", async () => {
+    it("asks for a collection's recent undelivered runs, failed and abandoned, by moment", async () => {
       const { payload, spies } = payloadWith({});
 
-      await new PayloadRunRecordStore(payload, SLUG).findRecentlyFailedInCollection(
+      await new PayloadRunRecordStore(payload, SLUG).findRecentlyUndeliveredInCollection(
         "posts" as RunRecord["collectionSlug"],
         new Date("2026-10-20T00:00:00.000Z")
       );
@@ -423,7 +423,7 @@ describe("the run record store", () => {
           where: {
             and: [
               { collectionSlug: { equals: "posts" } },
-              { outcome: { equals: "failed" } },
+              { outcome: { in: ["failed", "abandoned"] } },
               { settledAt: { greater_than: "2026-10-20T00:00:00.000Z" } },
             ],
           },

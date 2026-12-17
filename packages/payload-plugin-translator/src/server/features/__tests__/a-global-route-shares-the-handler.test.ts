@@ -15,6 +15,7 @@ import { TranslateFieldHandler } from "../translate-field/handler";
 import { createFieldRoute } from "../translate-field/route";
 import { translationLanguages } from "../_lib/index";
 import { RunTranslationHandler } from "../run-translation/handler";
+import { RetryTranslationHandler } from "../retry-translation/handler";
 import { createDismissStalenessRoute, createGetDocumentStalenessRoute } from "../staleness/route";
 import { DismissStalenessHandler } from "../staleness/dismissStaleness.handler";
 import { GetDocumentStalenessHandler } from "../staleness/getDocumentStaleness.handler";
@@ -39,7 +40,7 @@ const endpoints = (): Endpoint[] => {
     ...createTranslationRoutes({
       taskRunnerFactory: {
         create: vi.fn(),
-        capabilities: { stop: true, run: true },
+        capabilities: { stop: true, run: true, retry: true },
         report: vi.fn(),
       },
       runRecordStoreFactory: () => storeDouble(),
@@ -77,6 +78,7 @@ const SERVED_BY = [
   ["get", "/translator/global/:global_slug/document-state", GetDocumentStateHandler],
   ["get", "/translator/global/:global_slug/document", GetDocumentStatusHandler],
   ["post", "/translator/global/:global_slug/run", RunTranslationHandler],
+  ["post", "/translator/global/:global_slug/retry", RetryTranslationHandler],
   ["get", "/translator/global/:global_slug/stale", GetDocumentStalenessHandler],
   ["post", "/translator/global/:global_slug/stale/dismiss", DismissStalenessHandler],
   ["post", "/translator/global/:global_slug/field", TranslateFieldHandler],

@@ -23,7 +23,8 @@ export const scenarioPages: ScenarioPage[] = [
   ...["G01", "G02", "G03"].map((id) => page(id)),
   page("G04", { handWritten: "fr" }),
   ...["H01", "H02", "H03", "H05", "H06"].map((id) => page(id)),
-  ...["I01", "I02"].map((id) => page(id)),
+  ...["I01", "I02", "I03"].map((id) => page(id)),
+  page("J01"),
 ];
 
 export const scenarioPageData = ({ id, status }: ScenarioPage) => {

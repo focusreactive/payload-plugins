@@ -19,7 +19,7 @@ has no "Run now", so each article's run is started from its own translations pan
 3. Tick the rows "Scenario C01" and "Scenario C02".
 4. Press "Translate · 2" above the list. The drawer "Translate 2 articles" opens and reads
    `2 articles · 3 locales`.
-5. Leave Deutsch, Français and Español ticked under Into, and press "Translate · 6".
+5. Leave Deutsch, Français and Español ticked under Into, and press "Translate · 6". The drawer stays open; close it.
 6. Open "Scenario C01", press the translations button in the document header, and press "Run now".
    Wait until the panel reads `Every locale is up to date`.
 7. Do the same for "Scenario C02".

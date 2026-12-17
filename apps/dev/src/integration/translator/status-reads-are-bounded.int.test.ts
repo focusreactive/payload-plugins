@@ -140,4 +140,21 @@ describe("the status endpoints read only what they answer about", () => {
       "a count bound would have dropped the oldest locale; a document bound must not"
     ).toContain("fr");
   });
+
+  it("counts the retryable documents from one read of the collection's failures", async () => {
+    const id = await create("Failed once");
+    await enqueue([id], ["de"]);
+
+    watchRunReads();
+    const res = await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
+      routeParams: { collection_slug: "docs" },
+    });
+
+    expect((res.data as { data: { retry?: unknown } }).data.retry).toEqual({ documents: 0 });
+    expect(
+      runRowsPerRead.length,
+      "the count adds a bounded number of reads, however many documents the collection has"
+    ).toBeLessThanOrEqual(5);
+    expect(rowsRead().map(slugOf)).not.toContain("somewhere-else");
+  });
 });

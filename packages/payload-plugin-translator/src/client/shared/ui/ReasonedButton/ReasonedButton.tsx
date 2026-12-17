@@ -1,8 +1,13 @@
 "use client";
 
-import { type ComponentProps, useId } from "react";
+import classNames from "classnames";
+import { type ComponentProps, type ReactNode, useId } from "react";
 
 import Button from "../Button/index";
+import { Spinner } from "../Spinner/index";
+import { useBusyDelay } from "./useBusyDelay";
+
+import styles from "./styles.module.scss";
 
 export type DisabledReason = string | null;
 
@@ -13,6 +18,7 @@ type ReasonedButtonProps = Omit<
   reason: DisabledReason;
   note?: string;
   busy?: boolean;
+  icon?: ReactNode;
   "aria-describedby"?: never;
   "aria-busy"?: never;
 };
@@ -21,12 +27,17 @@ export function ReasonedButton({
   reason,
   note,
   busy = false,
+  icon,
+  className,
+  children,
   onClick,
   ...props
 }: ReasonedButtonProps) {
   const reasonId = useId();
+  const spinning = useBusyDelay(busy);
   const operable = reason === null && !busy;
-  const description = reason ?? (operable ? (note ?? null) : null);
+  const described = reason ?? (operable ? (note ?? null) : null);
+  const description = described === props["aria-label"] ? null : described;
   return (
     <>
       {description !== null && (
@@ -37,13 +48,17 @@ export function ReasonedButton({
       <Button
         type="button"
         {...props}
+        className={classNames(className, spinning && icon === undefined && styles.spinning)}
         aria-disabled={!operable}
         aria-busy={busy || undefined}
         aria-describedby={description === null ? undefined : reasonId}
         onClick={(event) => {
           if (operable) onClick?.(event);
         }}
-      />
+      >
+        {spinning ? <Spinner /> : icon}
+        {children}
+      </Button>
     </>
   );
 }

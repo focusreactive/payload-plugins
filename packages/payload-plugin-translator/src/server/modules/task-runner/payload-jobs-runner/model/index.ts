@@ -5,5 +5,7 @@ export { deliveredLocales } from "./deliveredLocales";
 export { owedOnCancel } from "./owedOnCancel";
 export { WhatOurHandlerDid } from "./WhatOurHandlerDid";
 export { whatALocalesThrowMeans } from "./whatALocalesThrowMeans";
+export { reopenVerdict } from "./reopenVerdict";
+export type { JobVerdict } from "./reopenVerdict.types";
 export { concurrencyOf, assertHostCanHoldOneAtATime } from "./oneAtATime";
 export { staleJobTimeoutOf } from "./staleJobTimeoutOf";

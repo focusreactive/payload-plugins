@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import Button from "../../../shared/ui/Button/index";
+import { Hint } from "../../../shared/ui/Hint/index";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
 import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
 import type { FieldControlView, LocalePair } from "../model/FieldControl.types";
@@ -55,9 +56,11 @@ function Lead({
   }
   if (view.kind === "failed") {
     return (
-      <span role="alert" className={styles.error} title={view.error.message}>
-        <span aria-hidden="true">!</span> Couldn&rsquo;t translate
-      </span>
+      <Hint text={view.error.message}>
+        <span role="alert" className={styles.error}>
+          <span aria-hidden="true">!</span> Couldn&rsquo;t translate
+        </span>
+      </Hint>
     );
   }
   if (view.kind === "ready" && view.notice) {
@@ -113,18 +116,19 @@ export function ControlBody(props: ControlBodyProps) {
   return (
     <>
       <Lead view={view} fieldLabel={props.fieldLabel} onUndo={props.onUndo} />
-      <TranslateButton
-        size="sm"
-        $variant="outlined-light"
-        className={hit.hitArea}
-        reason={null}
-        busy={translate.busy}
-        aria-label={translate.name}
-        title={view.kind === "ready" ? translate.name : undefined}
-        onClick={translate.onPress}
-      >
-        {translate.words}
-      </TranslateButton>
+      <Hint text={(view.kind === "ready" && translate.name) || ""}>
+        <TranslateButton
+          size="sm"
+          $variant="outlined-light"
+          className={hit.hitArea}
+          reason={null}
+          busy={translate.busy}
+          aria-label={translate.name}
+          onClick={translate.onPress}
+        >
+          {translate.words}
+        </TranslateButton>
+      </Hint>
     </>
   );
 }

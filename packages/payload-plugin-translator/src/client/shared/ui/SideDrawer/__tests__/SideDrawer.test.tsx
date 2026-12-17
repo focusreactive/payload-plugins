@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { Hint } from "../../Hint";
 import SideDrawer from "../SideDrawer";
 import { useDrawerOverlay } from "../useDrawerOverlay";
 
@@ -44,6 +45,42 @@ describe("the drawer and Escape", () => {
     } finally {
       document.removeEventListener("keydown", handled, { capture: true });
     }
+  });
+});
+
+describe("the drawer and a hint inside it", () => {
+  it("closes the hint on the first Escape and the drawer on the second", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+    );
+    const onClose = vi.fn();
+    render(
+      <SideDrawer open onClose={onClose} labelledBy="heading">
+        <h2 id="heading">Translations</h2>
+        <Hint text="Queued">
+          <button type="button">Target</button>
+        </Hint>
+      </SideDrawer>
+    );
+    const target = screen.getByRole("button", { name: "Target" });
+    act(() => {
+      target.focus();
+    });
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+
+    fireEvent.keyDown(target, { key: "Escape" });
+
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(target, { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

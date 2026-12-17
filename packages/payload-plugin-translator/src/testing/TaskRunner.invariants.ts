@@ -5,45 +5,21 @@ import type {
   TaskRunnerContext,
   TaskRunnerProvider,
 } from "../server/modules/task-runner/TaskRunnerProvider.interface";
-import type { EnqueueAssignment, TaskEvent, RunRef } from "../server/modules/task-runner/types";
+import type { EnqueueAssignment, RunRef } from "../server/modules/task-runner/types";
 import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised";
-import { documentKeyText } from "../core/domain/document-address/index";
+import { assertRetryContract } from "./retry.invariants";
 import { asHandle, input } from "./runnerWork";
-
-type Addressed = AuthorisedWork | EnqueueAssignment;
-
-const addressOf = (target: Addressed): string => {
-  const work = "work" in target ? target.work : target;
-  return `${documentKeyText(work.document)}/${work.targetLng}`;
-};
-
-const runKey = (run: RunRef): string => `${run.handle}@${run.targetLng}`;
-
-const refOf = (assignment: EnqueueAssignment): RunRef => ({
-  handle: assignment.handle,
-  targetLng: assignment.work.targetLng,
-});
-
-type ReportState = TaskEvent["state"];
-
-const isTerminal = (event: TaskEvent): boolean => event.state !== "queued";
-
-const cancelledAndStillDelivered = (states: ReportState[]): boolean =>
-  states.length === 2 && states.includes("cancelled") && states.includes("delivered");
-
-const settle = async (promise: Promise<unknown>): Promise<"resolved" | "rejected"> => {
-  try {
-    await promise;
-    return "resolved";
-  } catch {
-    return "rejected";
-  }
-};
-
-type Reported = { run: RunRef; event: TaskEvent };
-
-const handlesOf = (answer: EnqueueAssignment[]): AuthorisedHandle[] =>
-  [...new Set(answer.map((assignment) => assignment.handle))].map(asHandle);
+import {
+  addressOf,
+  cancelledAndStillDelivered,
+  handlesOf,
+  isTerminal,
+  refOf,
+  runKey,
+  settle,
+  terminalsPerAssignment,
+} from "./runReports";
+import type { ReportState, Reported } from "./runReports.types";
 
 export type MakeTaskRunner = (
   report: TaskRunnerContext["report"]
@@ -62,7 +38,7 @@ export type MakeTaskRunner = (
  * Importing this module loads `vitest`, so it belongs in a test file; a non-test module that
  * imports it fails at load, not at the call.
  *
- * The checks for `stop` and `run` are registered only when the provider declares those
+ * The checks for `stop`, `run` and `retry` are registered only when the provider declares those
  * capabilities, and the suite first asserts that what it declares, the runner implements.
  *
  * @param name - how the implementation under test is reported
@@ -75,7 +51,7 @@ export function assertTaskRunnerContract(
   make: MakeTaskRunner,
   provider: Pick<TaskRunnerProvider, "capabilities">
 ): void {
-  const { stop: stops = false, run: runs = false } = provider.capabilities;
+  const { stop: stops = false, run: runs = false, retry: retries = false } = provider.capabilities;
   describe(name, () => {
     let runner: TaskRunner;
     let reported: Reported[] = [];
@@ -116,22 +92,16 @@ export function assertTaskRunnerContract(
     const wasReported = (assignment: EnqueueAssignment, state: ReportState): boolean =>
       timesReported(refOf(assignment), state) > 0;
 
-    const terminalsPerAssignment = (): Array<[string, ReportState[]]> => {
-      const collected = new Map<string, ReportState[]>();
-      for (const { run, event } of reported) {
-        if (!isTerminal(event)) continue;
-        const key = runKey(run);
-        collected.set(key, [...(collected.get(key) ?? []), event.state]);
-      }
-      return [...collected];
-    };
-
     describe("a runner does what its provider says it does", () => {
       it("implements every capability the provider declares, and nothing it denies", () => {
         expect(
-          { stop: typeof runner.stop === "function", run: typeof runner.run === "function" },
+          {
+            stop: typeof runner.stop === "function",
+            run: typeof runner.run === "function",
+            retry: typeof runner.retry === "function",
+          },
           "a declared capability decides whether a route exists, so it cannot be a wish"
-        ).toEqual({ stop: stops, run: runs });
+        ).toEqual({ stop: stops, run: runs, retry: retries });
       });
     });
 
@@ -327,7 +297,7 @@ export function assertTaskRunnerContract(
       it("reports at most one terminal event per assignment", async () => {
         await runner.enqueue(twoLocales());
 
-        const several = terminalsPerAssignment().filter(([, states]) => states.length > 1);
+        const several = terminalsPerAssignment(reported).filter(([, states]) => states.length > 1);
 
         expect(several, "one assignment settles once").toEqual([]);
       });
@@ -337,6 +307,15 @@ export function assertTaskRunnerContract(
       ? (handles: AuthorisedHandle[]) => (runner.stop as NonNullable<TaskRunner["stop"]>)(handles)
       : undefined;
 
+    describe.runIf(retries)("retrying is answered, not refused", () =>
+      assertRetryContract({
+        runner: () => runner,
+        enqueued,
+        reported: () => reported,
+        work: twoLocales,
+        stop: stopping,
+      })
+    );
     /**
      * A handle this runner issued and then had cancelled — a made-up one would be rejected by
      * the store rather than answered `not_found` (see `TaskRunner.interface.ts`).
@@ -418,7 +397,7 @@ export function assertTaskRunnerContract(
 
         await stopping?.(handlesOf(answer));
 
-        const several = terminalsPerAssignment().filter(
+        const several = terminalsPerAssignment(reported).filter(
           ([, states]) => states.length > 1 && !cancelledAndStillDelivered(states)
         );
         expect(

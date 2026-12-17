@@ -2,6 +2,8 @@ import type { CollectionSlug } from "payload";
 
 import type { RunRecordStore } from "../../RunRecordStore.interface";
 import type { RunRecord } from "../../RunRecord.types";
+import { isRetryable } from "../../retryableOutcomes";
+import { clearedByRequeue } from "../../progressColumns";
 
 const matches = (row: RunRecord, slug: string, id: string): boolean => {
   return row.collectionSlug === slug && row.collectionId === id;
@@ -10,14 +12,50 @@ const matches = (row: RunRecord, slug: string, id: string): boolean => {
 const isLive = (row: RunRecord) => row.settledAt === null;
 const keyOf = (row: RunRecord) => `${row.handle}\u0000${row.targetLng}`;
 
-export const inMemoryRunRecordStore = (): RunRecordStore & { rows: RunRecord[] } => {
+export type InMemoryOptions = {
+  readCeiling?: number;
+  log?: string[];
+};
+
+type Calls = {
+  findRecentlyUndeliveredInCollection: number;
+  findByDocuments: number;
+  recordRequeued: number;
+};
+
+const newestFirst = (a: RunRecord, b: RunRecord) => b.queuedAt.localeCompare(a.queuedAt);
+
+export const inMemoryRunRecordStore = (
+  options: InMemoryOptions = {}
+): RunRecordStore & { rows: RunRecord[]; calls: Calls } => {
+  const { readCeiling = 500, log } = options;
   const rows: RunRecord[] = [];
+  const calls: Calls = {
+    findRecentlyUndeliveredInCollection: 0,
+    findByDocuments: 0,
+    recordRequeued: 0,
+  };
   const inCollection = (slug: string, ids: readonly string[]) => {
     return rows.filter((row) => row.collectionSlug === slug && ids.includes(row.collectionId));
   };
 
   return {
     rows,
+    calls,
+    async findByDocuments(slug, ids) {
+      calls.findByDocuments += 1;
+      const found = inCollection(slug, ids).sort(newestFirst);
+      return { rows: found.slice(0, readCeiling), truncated: found.length > readCeiling };
+    },
+    async recordRequeued(handles) {
+      calls.recordRequeued += 1;
+      log?.push("recordRequeued");
+      for (const row of rows) {
+        if (handles.includes(row.handle) && isRetryable(row.outcome)) {
+          Object.assign(row, clearedByRequeue);
+        }
+      }
+    },
     async recordQueued({ document, ...details }) {
       const row: RunRecord = {
         ...details,
@@ -57,11 +95,12 @@ export const inMemoryRunRecordStore = (): RunRecordStore & { rows: RunRecord[] }
     async findLiveForDocuments(slug, ids) {
       return inCollection(slug, ids).filter(isLive);
     },
-    async findRecentlyFailedInCollection(slug, since) {
+    async findRecentlyUndeliveredInCollection(slug, since) {
+      calls.findRecentlyUndeliveredInCollection += 1;
       return rows.filter((row) => {
         return (
           row.collectionSlug === slug &&
-          row.outcome === "failed" &&
+          isRetryable(row.outcome) &&
           row.settledAt !== null &&
           new Date(row.settledAt) > since
         );

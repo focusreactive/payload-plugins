@@ -22,7 +22,7 @@ have no per-field control, and every `Scenario E…` playground belongs to anoth
 
 - The control above the Title field reads `! Couldn’t translate`, and its button now reads
   `Try again`.
-- Hovering `Couldn’t translate` shows the reason
+- Hovering `Couldn’t translate` for one second, or Tab to it, shows a `role="tooltip"` bubble with the reason
   `The translation service could not be reached. Check the connection and try again.`
 - The Title field is still empty: the failure wrote nothing into it.
 - "Save Draft" is still disabled: the form holds no change.

@@ -23,34 +23,3 @@
   font-size: 14px;
   cursor: help;
 }
-
-// Same bubble as the Tooltip, so help text looks identical whether hovered (elsewhere) or tapped here.
-.content {
-  max-width: 280px;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  background: var(--theme-elevation-50);
-  color: var(--theme-elevation-800);
-  font-size: 12px;
-  line-height: 1.4;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  z-index: 9999;
-  animation: fadeIn 150ms ease-out;
-}
-
-.arrow {
-  fill: var(--theme-elevation-50);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}

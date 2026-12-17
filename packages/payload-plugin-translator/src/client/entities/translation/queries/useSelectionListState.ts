@@ -42,6 +42,7 @@ export function useSelectionListState(
       queryFn: () => repository.getListState({ collection, ids: chunk, countUnmatched }),
       refetchInterval: ({ state }: { state: { data: ListTranslationState | undefined } }) =>
         pollWhileRunning(state.data?.docs.flatMap(({ locales }) => locales) ?? []),
+      refetchOnWindowFocus: "always" as const,
     })),
   });
 

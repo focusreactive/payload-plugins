@@ -10,6 +10,7 @@ import {
   useDocumentTranslationState,
   type LocaleChoice,
 } from "../../../entities/translation/index";
+import { Hint } from "../../../shared/ui/Hint/index";
 import SideDrawer from "../../../shared/ui/SideDrawer/index";
 import { TranslateButton } from "../../../shared/ui/TranslateButton/index";
 import { TranslationsPanel } from "./TranslationsPanel";
@@ -36,18 +37,19 @@ const TranslateDocument = ({ document, locales }: TranslateDocumentProps) => {
 
   return (
     <>
-      <TranslateButton
-        size="md"
-        iconOnly
-        reason={null}
-        $variant="outlined-light"
-        aria-label={`Open translations — ${title}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title={title}
-        adornment={<PanelStatusMarker tone={tone} />}
-        onClick={() => setOpen(true)}
-      />
+      <Hint text={title}>
+        <TranslateButton
+          size="md"
+          iconOnly
+          reason={null}
+          $variant="outlined-light"
+          aria-label={`Open translations — ${title}`}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          adornment={<PanelStatusMarker tone={tone} />}
+          onClick={() => setOpen(true)}
+        />
+      </Hint>
       <SideDrawer open={open} onClose={() => setOpen(false)} labelledBy={headingId}>
         <TranslationsPanel
           headingId={headingId}

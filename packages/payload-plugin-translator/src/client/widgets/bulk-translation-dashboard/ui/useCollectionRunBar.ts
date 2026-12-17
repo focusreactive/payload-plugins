@@ -1,5 +1,6 @@
 "use client";
 
+import type { DocumentId } from "../../../../types/wire/primitives";
 import { batchRebuildWords } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
 import { plural } from "../../../shared/lib/text/plural";
@@ -16,9 +17,8 @@ type RunBarSources = {
   words: CollectionWords;
   original: string;
   choice: ReturnType<typeof useCollectionBatch>;
-  selection: Pick<ReturnType<typeof usePanelSelection>, "read" | "writes">;
+  selection: Pick<ReturnType<typeof usePanelSelection>, "read">;
   adding: boolean;
-  onDone: () => void;
 };
 
 const noticeOf = (lines: readonly (string | null)[]): string | null => {
@@ -32,15 +32,14 @@ export function useCollectionRunBar({
   choice,
   selection,
   adding,
-  onDone,
-}: RunBarSources): { notice: string | null; bar: CollectionRunBarProps } {
+}: RunBarSources): {
+  notice: string | null;
+  queuedByPanel: ReadonlySet<DocumentId>;
+  bar: CollectionRunBarProps;
+} {
   const { abilities, maxDocumentsPerRequest } = useTranslateKitConfig();
   const { batch, targets } = choice;
-  const queue = useQueueSelection({
-    sent: batch.queue,
-    leave: selection.writes.remove,
-    onAllQueued: onDone,
-  });
+  const queue = useQueueSelection(batch.queue);
   const gate = translateGate({
     targets,
     documents: batch.queue,
@@ -56,6 +55,7 @@ export function useCollectionRunBar({
     };
   };
   return {
+    queuedByPanel: queue.queued,
     notice: noticeOf([
       notQueuedLine(queue.notQueued, words.counted),
       upToDateLine(queue.upToDate.count, queue.upToDate.queued, queue.upToDate.notQueued),

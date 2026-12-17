@@ -13,8 +13,10 @@
   background-color: var(--theme-error-600);
 }
 
-.gray-indicator {
-  background-color: var(--theme-elevation-300);
+.ring-indicator {
+  box-sizing: border-box;
+  border: 1.5px solid var(--theme-elevation-400);
+  background: transparent;
 }
 
 .amber-indicator {
@@ -33,5 +35,11 @@
 
   50% {
     opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated {
+    animation: none;
   }
 }

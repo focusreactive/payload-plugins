@@ -14,29 +14,39 @@ import { useTranslateKitConfig } from "../../../shared/config/index";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import { timeAgo } from "../../../shared/lib/time/timeAgo";
 import { useCurrentMinute } from "../../../shared/lib/time/useCurrentMinute";
+import { Hint } from "../../../shared/ui/Hint/index";
+import RunMark, { type RunKind } from "../../../shared/ui/RunMark/index";
 
 import { SelectedMark } from "./SelectedMark";
 import styles from "./styles.module.scss";
 
-type ChipLook = { className: string; mark: string; says: string };
+type ChipLook = {
+  className: string;
+  mark: RunKind | null;
+  says: string;
+};
 
 function lookOf(chip: ListChip, now: Date | null): ChipLook {
   switch (chip.kind) {
     case "translated":
       return {
         className: styles.translated,
-        mark: "",
+        mark: null,
         says:
           chip.translatedAt && now ? `translated ${timeAgo(chip.translatedAt, now)}` : "translated",
       };
     case "not-translated":
-      return { className: styles.notTranslated, mark: "", says: "not translated" };
+      return { className: styles.notTranslated, mark: null, says: "not translated" };
     case "translating":
-      return { className: styles.translating, mark: "⟳", says: "translating now" };
+      return { className: styles.translating, mark: chip.kind, says: "translating now" };
     case "queued":
-      return { className: styles.queued, mark: "◷", says: "queued" };
+      return { className: styles.queued, mark: chip.kind, says: "queued" };
     case "failed":
-      return { className: styles.failed, mark: "!", says: `the run failed: ${chip.message}` };
+      return {
+        className: styles.failed,
+        mark: chip.kind,
+        says: `the run failed: ${chip.message}`,
+      };
   }
 }
 
@@ -71,14 +81,12 @@ export default function TranslationStatusCell({ rowData }: DefaultCellComponentP
             const chip = listChipOf(state);
             const { className, mark, says } = lookOf(chip, now);
             return (
-              <li
-                key={chip.locale}
-                className={`${styles.chip} ${className}`}
-                title={`${chip.locale} — ${says}`}
-              >
-                {mark && <span aria-hidden="true">{mark}</span>}
-                {chip.locale}
-                <span className={styles.hidden}>: {says}</span>
+              <li key={chip.locale} className={`${styles.chip} ${className}`}>
+                <Hint text={`${chip.locale} — ${says}`}>
+                  {mark && <RunMark kind={mark} />}
+                  {chip.locale}
+                  <span className={styles.hidden}>: {says}</span>
+                </Hint>
               </li>
             );
           })}

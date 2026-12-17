@@ -95,12 +95,15 @@ export type TaskEvent =
   | { state: "cancelled" };
 
 /**
- * What `TaskRunner.run` answers. A runner forwards it and never switches over it: a code added
- * later is the plugin's to handle.
+ * What `TaskRunner.run` and `TaskRunner.retry` answer for one handle. A runner forwards it and
+ * never switches over it: a code added later is the plugin's to handle.
+ *
+ * `could_not_retry` is a run `retry` failed to put back: its store could not be read or written, or
+ * the run stopped again while it was being put back.
  */
 export type RunResult =
   | { success: true }
   | {
       success: false;
-      error: "not_found" | "already_running" | "already_completed";
+      error: "not_found" | "already_running" | "already_completed" | "could_not_retry";
     };

@@ -22,6 +22,7 @@ wait for "Run now" or "Cancel", so the run stays queued.
 
 ## Expect
 
-- Hovering the translations button shows `Translation in progress…`.
+- Hovering the translations button for one second shows a `role="tooltip"` bubble reading
+  `Translation in progress…`.
 - The panel reads `Queued: Deutsch, Français, Español` and offers "Cancel · 3".
 - In Français, the Content field is still empty: the run is only queued.

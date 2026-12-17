@@ -6,6 +6,7 @@ import { useId } from "react";
 
 import type { DocumentId } from "../../../../types/wire/primitives";
 import { narrowedTo, useMatchingDocuments } from "../../../entities/collection-documents/index";
+import type { CollectionRuns } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import { plural } from "../../../shared/lib/text/plural";
@@ -31,7 +32,7 @@ function wordsFor(noun: string): CancelViewWords {
 type CancelViewStepProps = {
   collection: string;
   words: CollectionWords;
-  live: Pick<UseQueryResult<ReadonlySet<DocumentId>>, "data" | "isError" | "refetch">;
+  live: Pick<UseQueryResult<CollectionRuns>, "data" | "isError" | "refetch">;
   open: boolean;
   onClose: () => void;
   onConfirm: (ids: readonly DocumentId[]) => void;
@@ -49,7 +50,7 @@ export function CancelViewStep({
   const { code: locale } = useLocale();
   const { maxDocumentsPerRequest } = useTranslateKitConfig();
   const headingId = useId();
-  const liveIds = live.data;
+  const liveIds = live.data?.liveIds;
   const viewRead = useMatchingDocuments(
     collection,
     narrowedTo({ ...query, locale }, liveIds ?? new Set()),

@@ -7,9 +7,11 @@ export {
   useQueueListTranslation,
 } from "./mutations/useQueueDocumentTranslation";
 export { useIsQueueingList } from "./mutations/useIsQueueingList";
+export { useRetryCollectionTranslations } from "./mutations/useRetryCollectionTranslations";
 export { useRunDocumentTranslation } from "./mutations/useRunDocumentTranslation";
 export { useTranslateField } from "./mutations/useTranslateField";
-export { useCollectionLiveDocuments } from "./queries/useCollectionLiveDocuments";
+export { useCollectionRuns } from "./queries/useCollectionRuns";
+export type { CollectionRuns } from "./model/CollectionRuns.types";
 export { useDocumentTranslationState } from "./queries/useDocumentTranslationState";
 export { translationKeys } from "./queries/translationKeys";
 export { useListTranslationState } from "./queries/useListTranslationState";
@@ -56,6 +58,6 @@ export { localeChoicesOf } from "./model/localeChoices";
 export type { LocaleChoice } from "./model/localeChoices";
 export { listChipOf } from "./model/listChip";
 export type { ListChip } from "./model/listChip";
-export { batchOf, collectionEnqueue, liveDocumentsOf, liveKindsOf } from "./model/collectionBatch";
+export { batchOf, collectionEnqueue, failedLinesOf, liveKindsOf } from "./model/collectionBatch";
 export type { LiveKind } from "./model/collectionBatch";
 export type { UnlinkedListsAnswer } from "./model/CollectionEnqueue.types";

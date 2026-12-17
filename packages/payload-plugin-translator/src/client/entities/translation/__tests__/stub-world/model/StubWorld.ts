@@ -6,7 +6,10 @@ import type {
   LocaleState,
   TreeNode,
 } from "../../../../../../types/wire/DocumentTranslationState";
-import type { EnqueueAssignmentBody } from "../../../../../../types/wire/ActionBodies";
+import type {
+  CollectionRetryResponse,
+  EnqueueAssignmentBody,
+} from "../../../../../../types/wire/ActionBodies";
 import type {
   CollectionStatus,
   CollectionStatusEntry,
@@ -56,6 +59,10 @@ export type WorldRules = {
   failureMessage: string;
   keepsRecords: boolean;
   holdsRuns?: boolean;
+  /**
+   * Off: the collection status leaves out `retry`, as it does when the runner cannot retry.
+   */
+  servesCancelAndRunNow?: boolean;
   actor?: Actor;
 };
 
@@ -100,6 +107,10 @@ const keyOf = ({ collection, id }: DocumentRef): DocumentKey => {
 
 const isLive = (run: Run): boolean => {
   return run.status === "queued" || run.status === "running";
+};
+
+const isFailed = (run: Run): boolean => {
+  return run.status === "failed";
 };
 
 const latestRunCovering = (runs: readonly Run[], locale: LocaleCode): Run | undefined => {
@@ -218,8 +229,10 @@ export class StubWorld {
   ): CollectionStatus {
     for (const id of ids) this.seeded({ collection, id }, locales);
     const runs = [...this.runs.values()].filter((run) => run.collection === collection);
+    const failed = new Set(runs.filter(isFailed).map(({ id }) => id));
     return {
       failed_window_ms: FAILED_WINDOW_MS,
+      ...(this.rules.servesCancelAndRunNow === false ? {} : { retry: { documents: failed.size } }),
       docs: runs.flatMap((run) =>
         run.locales.map((target_lng) => ({
           status: TASK_STATUS[run.status],
@@ -273,6 +286,14 @@ export class StubWorld {
       }
     }
     return refused;
+  }
+
+  retryFailed(collection: string): CollectionRetryResponse {
+    const failed = [...this.runs.values()].filter(
+      (run) => run.collection === collection && isFailed(run)
+    );
+    for (const run of failed) run.status = "queued";
+    return { queued: failed.length, skipped: 0, more: false };
   }
 
   cancelCollection(collection: string): void {

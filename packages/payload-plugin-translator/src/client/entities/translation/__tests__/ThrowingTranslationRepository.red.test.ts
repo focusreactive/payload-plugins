@@ -9,5 +9,6 @@ describe.runIf(process.env.TRANSLATOR_RED_RUN === "1")("red run", () => {
   describeTranslationRepositoryContract("throwing", () => ({
     repository: new ThrowingTranslationRepository(),
     locales: { source: "en", targets: ["de", "fr"] },
+    failRunInFlight: () => undefined,
   }));
 });

@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import type { DefaultCellComponentProps } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type {
   DocumentSeed,
   WorldRules,
@@ -145,12 +146,29 @@ describe("the translation status column", () => {
     const [de, ...rest] = await chipsOf("1");
     expect(de).toMatch(/^de: translated .+ ago$/u);
     expect(rest).toEqual(["fr: not translated", "es: not translated"]);
-    expect(await chipsOf("2")).toEqual(["de: translated", "◷fr: queued", "◷es: queued"]);
+    expect(await chipsOf("2")).toEqual(["de: translated", "fr: queued", "es: queued"]);
     expect(await chipsOf("3")).toEqual([
-      "⟳de: translating now",
+      "de: translating now",
       "fr: not translated",
       "es: not translated",
     ]);
+  });
+
+  it("draws a queued locale as a ring and a translating locale as a pulsing dot, keeping the hint", async () => {
+    showCells();
+    await chipsOf("2");
+    await chipsOf("3");
+
+    const queued = within(screen.getByTestId("row-2")).getAllByRole("listitem")[1] as HTMLElement;
+    const translating = within(screen.getByTestId("row-3")).getAllByRole(
+      "listitem"
+    )[0] as HTMLElement;
+    expect(queued.querySelector('[class*="ring-indicator"]')).not.toBeNull();
+    expect(queued.querySelector("svg")).toBeNull();
+    expect(await hintOf(queued.firstElementChild as HTMLElement)).toBe("fr — queued");
+    expect(translating.querySelector('[class*="animated"]')).not.toBeNull();
+    expect(translating.querySelector("svg")).toBeNull();
+    expect(await hintOf(translating.firstElementChild as HTMLElement)).toBe("de — translating now");
   });
 
   it("counts the time since a translation as time passes, without being drawn again by its parent", async () => {

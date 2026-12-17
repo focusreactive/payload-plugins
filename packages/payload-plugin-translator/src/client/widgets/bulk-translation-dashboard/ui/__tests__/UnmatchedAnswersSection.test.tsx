@@ -36,7 +36,7 @@ describe("the heading of blocks that don't match", () => {
     const tag = screen.getByRole("img", { name: /Doesn't match/u });
     expect(heading.contains(tag)).toBe(true);
     expect(tag.textContent).toContain("Doesn't match");
-    expect(tag.parentElement).toBe(heading);
+    expect(tag.parentElement?.parentElement).toBe(heading);
     expect(heading.firstElementChild?.textContent).toBe("Blocks that don't match the original");
     expect(heading.firstElementChild).not.toBe(tag);
   });

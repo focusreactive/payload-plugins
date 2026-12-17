@@ -18,9 +18,10 @@ apps/dev — as set up by the skill.
 5. Wait until Français reads `Up to date`.
 6. Open Pages. If the list has no Translations column, press "Columns" and turn on "Translations".
 7. Type `Scenario D02` into "Search by Title" and, within a minute of step 5, read the chips of
-   the row "Scenario D02" in the Translations column.
+   the row "Scenario D02" in the Translations column. Hover each chip for one second, or Tab to it, and read the
+   `role="tooltip"` bubble.
 
 ## Expect
 
-- The `fr` chip's title reads `fr — translated just now`.
-- The `de` and `es` chips' titles read `de — not translated` and `es — not translated`.
+- The `fr` chip's hint reads `fr — translated just now`.
+- The `de` and `es` chips' hints read `de — not translated` and `es — not translated`.

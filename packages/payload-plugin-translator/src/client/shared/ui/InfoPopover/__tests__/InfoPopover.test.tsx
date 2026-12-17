@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { InfoCircleIcon } from "../../../lib/assets/icons/InfoCircleIcon";
@@ -27,5 +27,22 @@ describe("InfoPopover", () => {
     fireEvent.click(trigger);
 
     expect(await screen.findByText("Copied as one piece.")).toBeTruthy();
+  });
+
+  it("does not open on hover alone", () => {
+    vi.useFakeTimers();
+    try {
+      render(<InfoPopover label="About blocks added whole" content="Copied as one piece." />);
+      const trigger = screen.getByRole("button", { name: "About blocks added whole" });
+
+      fireEvent.pointerMove(trigger, { pointerType: "mouse" });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      expect(screen.queryByText("Copied as one piece.")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

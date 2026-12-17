@@ -14,7 +14,11 @@ export type ContractLocales = { source: LocaleCode; targets: readonly LocaleCode
  * and the global `"pages"`, every target locale empty and no run, and nothing else. At least two
  * target locales.
  */
-export type ContractBinding = { repository: TranslationRepository; locales: ContractLocales };
+export type ContractBinding = {
+  repository: TranslationRepository;
+  locales: ContractLocales;
+  failRunInFlight: (collection: string, id: DocumentId) => void;
+};
 
 const COLLECTION = "pages";
 const GLOBAL = "pages";
@@ -145,6 +149,36 @@ export function describeTranslationRepositoryContract(
       expect([...liveIdsOf(await repository.getCollectionStatus(COLLECTION))]).toEqual([KNOWN[0]]);
       await repository.cancel({ collection: COLLECTION, ids: [KNOWN[0]] });
       expect(liveIdsOf(await repository.getCollectionStatus(COLLECTION)).size).toBe(0);
+    });
+
+    it("answers a retry with nothing failed as nothing queued", async () => {
+      const { repository } = await setUp();
+
+      expect(await repository.retryCollection(COLLECTION)).toEqual({
+        queued: 0,
+        skipped: 0,
+        more: false,
+      });
+    });
+
+    it("puts a failed document back on the queue and takes it off the retry count", async () => {
+      const { repository, first, failRunInFlight } = await setUp();
+      await repository.enqueueDocument({
+        target_lng: first,
+        collection_slug: COLLECTION,
+        collection_id: [KNOWN[0]],
+      });
+      failRunInFlight(COLLECTION, KNOWN[0]);
+      const before = await repository.getCollectionStatus(COLLECTION);
+      expect(before.retry).toEqual({ documents: 1 });
+      expect(liveIdsOf(before).size).toBe(0);
+
+      const answer = await repository.retryCollection(COLLECTION);
+
+      expect(answer).toEqual({ queued: 1, skipped: 0, more: false });
+      const after = await repository.getCollectionStatus(COLLECTION);
+      expect(after.retry).toEqual({ documents: 0 });
+      expect([...liveIdsOf(after)]).toEqual([KNOWN[0]]);
     });
 
     it("lists one entry per requested known id and leaves out an unknown one", async () => {

@@ -10,6 +10,7 @@ import {
   type UnlinkedListsAnswer,
   batchOf,
   collectionEnqueue,
+  failedLinesOf,
   liveKindsOf,
 } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
@@ -27,6 +28,7 @@ type BatchSource = {
 };
 
 const NONE_KNOWN_LIVE: ReadonlyMap<DocumentId, LiveKind> = new Map();
+const NONE_KNOWN_FAILED: ReadonlyMap<DocumentId, readonly string[]> = new Map();
 
 const toggled = <Item>(set: ReadonlySet<Item>, item: Item): Set<Item> => {
   const next = new Set(set);
@@ -48,6 +50,7 @@ export function useCollectionBatch({
   const [chosen, setChosen] = useState<UnlinkedListsAnswer>("skip");
 
   const live = list === undefined ? NONE_KNOWN_LIVE : liveKindsOf(list);
+  const failed = list === undefined ? NONE_KNOWN_FAILED : failedLinesOf(list);
   const batch = batchOf(documents, unavailable, new Set(live.keys()));
   const candidates = locales.filter(({ code }) => code !== defaultLocale);
   const targets = candidates.map(({ code }) => code).filter((code) => !unticked.has(code));
@@ -69,6 +72,7 @@ export function useCollectionBatch({
   return {
     batch,
     live,
+    failed,
     candidates,
     targets,
     unticked,

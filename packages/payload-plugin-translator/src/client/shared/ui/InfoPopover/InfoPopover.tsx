@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 
 import { InfoCircleIcon } from "../../lib/assets/icons/InfoCircleIcon";
+import bubble from "../Bubble/styles.module.scss";
 import hit from "../HitArea/styles.module.scss";
 
 import styles from "./styles.module.scss";
@@ -47,13 +48,13 @@ export default function InfoPopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={styles.content}
+          className={bubble.bubble}
           side={side}
           sideOffset={sideOffset}
           collisionPadding={12}
         >
           {content}
-          <Popover.Arrow className={styles.arrow} />
+          <Popover.Arrow className={bubble.arrow} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

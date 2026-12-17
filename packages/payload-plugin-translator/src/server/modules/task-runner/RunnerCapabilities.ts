@@ -12,4 +12,10 @@
 export type RunnerCapabilities = {
   stop?: boolean;
   run?: boolean;
+  /**
+   * The runner implements `retry`, which registers the retry routes and the "Retry failed" count.
+   *
+   * @since 2.2.0
+   */
+  retry?: boolean;
 };

@@ -7,7 +7,7 @@ import { guardedRoute } from "../../../../../../server/modules/plugin-config/gua
 import { TRANSLATE } from "../../../../../../server/modules/plugin-config/rights";
 import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpoints";
 
-import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions";
+import { cancel, dismissStaleness, enqueue, enqueueList, retryCollection, runNow } from "./actions";
 import { readCollectionStatus, readDocumentState, readListState } from "./reads";
 import { translateField } from "./translateField";
 import {
@@ -58,6 +58,7 @@ const GLOBALS_STOP_AND_RUN: readonly StubRoute[] = [
 
 const STOP_AND_RUN: readonly StubRoute[] = [
   { name: "cancel", right: "translate", handler: cancel },
+  { name: "collectionRetry", right: "translateInBulk", handler: retryCollection },
   { name: "runNow", right: "translate", handler: runNow },
 ];
 

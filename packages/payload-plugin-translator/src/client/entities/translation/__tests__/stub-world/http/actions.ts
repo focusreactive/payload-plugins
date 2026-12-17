@@ -7,6 +7,7 @@ import {
 import { CancelInputSchema } from "../../../../../../server/features/cancel/model";
 import { CollectionAddressSchema } from "../../../../../../server/shared/validation/index";
 import { DismissStalenessInputSchema } from "../../../../../../server/features/staleness/model";
+import { CollectionRetryInputSchema } from "../../../../../../server/features/retry-translation/model";
 import type { EnqueueResponse } from "../../../../../../types/wire/ActionBodies";
 import type { LocaleCode } from "../../../../../../types/wire/primitives";
 
@@ -75,6 +76,18 @@ export function cancel({ world, managed }: StubDeps): RouteHandler {
     }
     const refused = world.cancel(collection_id.map((id) => ({ collection: collection_slug, id })));
     return ServerResponse.success({ refused });
+  };
+}
+
+export function retryCollection({ world, managed }: StubDeps): RouteHandler {
+  return async (req) => {
+    const parsed = CollectionRetryInputSchema.safeParse(req.routeParams);
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
+
+    const { collection_slug } = parsed.data;
+    if (!managed.has(collection_slug)) return ServerResponse.badRequest(NOT_MANAGED);
+
+    return ServerResponse.success(world.retryFailed(collection_slug));
   };
 }
 

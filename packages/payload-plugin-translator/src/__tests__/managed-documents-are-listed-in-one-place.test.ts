@@ -26,7 +26,7 @@ const rulesOf = (file: string, text: string): string[] => {
 };
 
 const enumerating = (body: string): string => `
-  import { managedDocumentsOf } from "./managedDocuments.js";
+  import { managedDocumentsOf } from "./managedDocuments";
   export const modifier = (config, managed) => {
     for (const entry of managedDocumentsOf(config, managed)) {
       ${body}

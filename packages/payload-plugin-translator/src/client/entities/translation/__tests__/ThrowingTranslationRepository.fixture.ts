@@ -11,6 +11,7 @@ export class ThrowingTranslationRepository implements TranslationRepository {
   enqueueDocument = notImplemented;
   enqueueList = notImplemented;
   cancel = notImplemented;
+  retryCollection = notImplemented;
   runNow = notImplemented;
   dismissStaleness = notImplemented;
   translateField = notImplemented;

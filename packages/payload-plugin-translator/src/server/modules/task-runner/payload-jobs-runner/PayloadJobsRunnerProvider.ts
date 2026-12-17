@@ -69,7 +69,7 @@ type TranslateLocaleTask = {
   input: StoredTaskInput;
 };
 
-const A_QUEUE_CAN_BE_REACHED: RunnerCapabilities = { stop: true, run: true };
+const A_QUEUE_CAN_BE_REACHED: RunnerCapabilities = { stop: true, run: true, retry: true };
 
 class PayloadJobsRunnerProvider implements TaskRunnerProvider {
   readonly capabilities = A_QUEUE_CAN_BE_REACHED;

@@ -27,6 +27,16 @@ describe("a runner that only accepts work", () => {
   it("registers no route it cannot serve", () => {
     expect(paths()).not.toContain("/translator/cancel");
     expect(paths()).not.toContain("/translator/run/:collection_slug/:collection_id");
+    expect(paths()).not.toContain("/translator/retry/:collection_slug/:collection_id");
+    expect(paths()).not.toContain("/translator/retry/:collection_slug");
+  });
+
+  it("leaves the retry count off the collection read", async () => {
+    const res = await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
+      routeParams: { collection_slug: "docs" },
+    });
+
+    expect((res.data as { data: object }).data).not.toHaveProperty("retry");
   });
 
   it("still registers the routes that rest on the plugin's own record", () => {

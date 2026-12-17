@@ -1,13 +1,27 @@
 import type { Payload, Where } from "payload";
 
-import type { DocumentAddress } from "../../../../core/domain/document-address/index";
 import type { TaskRunner } from "../TaskRunner.interface";
 import type { TaskRunnerContext } from "../TaskRunnerProvider.interface";
 import type { EnqueueAssignment, RunResult } from "../types";
 import { JOBS_COLLECTION, type PayloadJobsRunnerConfig } from "./config";
-import { type PayloadJob, type StoredWorkflowInput, ofHandles, pointerOf } from "./store/index";
+import { retryJobs } from "./retryJobs";
+import { runGroupKey } from "./runGroup";
+import {
+  OPEN_JOB_FIELDS,
+  type PayloadJob,
+  type StoredWorkflowInput,
+  findOwnJobs,
+  ofHandles,
+  ownJobs,
+  pointerOf,
+  reclaimStaleJobs,
+} from "./store/index";
 import { owedOnCancel } from "./model/index";
-import { askOf, type AuthorisedWork } from "../../../shared/access/authorised";
+import {
+  askOf,
+  type AuthorisedHandle,
+  type AuthorisedWork,
+} from "../../../shared/access/authorised";
 import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes";
 
 const ENQUEUE_CONCURRENCY = 10;
@@ -19,34 +33,6 @@ type QueueWorkflow = (args: {
   input: StoredWorkflowInput;
   req?: { transactionID?: string | number };
 }) => Promise<{ id?: unknown } | undefined>;
-
-/**
- * What a run stores once for all of its locales. Two requests that differ in any of it cannot share
- * a run, which is why they are grouped by it before anything is queued — and none of it reaches the
- * job row, which carries a pointer.
- */
-type RunGroup = {
-  document: DocumentAddress;
-  sourceLng: string;
-  publishOnTranslation: boolean;
-  requesterId: string | number | null;
-  requesterCollection: string | null;
-};
-
-function runGroupOf(work: AuthorisedWork): RunGroup {
-  const { publishOnTranslation, requester } = askOf(work);
-  return {
-    document: work.document,
-    sourceLng: work.sourceLng,
-    publishOnTranslation,
-    requesterId: requester?.userId ?? null,
-    requesterCollection: requester?.userCollection ?? null,
-  };
-}
-
-function runGroupKey(work: AuthorisedWork): string {
-  return JSON.stringify(runGroupOf(work));
-}
 
 export class PayloadJobsTaskRunner implements TaskRunner {
   private readonly payload: Payload;
@@ -125,7 +111,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
   async stop(handles: string[]): Promise<void> {
     if (handles.length === 0) return;
 
-    const jobs = await this.findRawJobs(ofHandles(handles));
+    const jobs = await findOwnJobs(this.payload, this.config.workflowName, ofHandles(handles));
     for (const job of jobs) {
       const pointer = pointerOf(job);
       if (!pointer) continue;
@@ -141,7 +127,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     const ids = jobs.map((job) => job.id);
     if (ids.length === 0) return;
 
-    const stopped: Where = { and: [this.ownJobs(), { id: { in: ids } }] };
+    const stopped: Where = { and: [ownJobs(this.config.workflowName), { id: { in: ids } }] };
     await this.payload.jobs.cancel({ where: stopped, queue: this.config.queueName });
     // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
     await this.payload.delete({ collection: JOBS_COLLECTION, where: stopped });
@@ -173,23 +159,12 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     return { success: true };
   }
 
-  async reclaimStaleJobs(): Promise<number> {
-    const cutoff = new Date(Date.now() - this.config.staleJobTimeoutMs).toISOString();
-    // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
-    const result = await this.payload.update({
-      collection: JOBS_COLLECTION,
-      depth: 0,
-      where: {
-        and: [
-          this.ownJobs(),
-          { processing: { equals: true } },
-          { completedAt: { exists: false } },
-          { updatedAt: { less_than: cutoff } },
-        ],
-      },
-      data: { processing: false },
-    });
-    return result.docs.length;
+  retry(handles: AuthorisedHandle[], scope?: RequestScope): Promise<RunResult[]> {
+    return retryJobs(this.payload, this.config.workflowName, handles, scope);
+  }
+
+  reclaimStaleJobs(): Promise<number> {
+    return reclaimStaleJobs(this.payload, this.config.workflowName, this.config.staleJobTimeoutMs);
   }
 
   private async clearPickerBlockers(id: string | number): Promise<void> {
@@ -198,7 +173,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
       collection: JOBS_COLLECTION,
       depth: 0,
       where: { id: { equals: id } },
-      data: { processing: false, hasError: false, error: null, waitUntil: null },
+      data: OPEN_JOB_FIELDS,
     });
   }
 
@@ -208,25 +183,8 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     return Date.now() - parsed > this.config.staleJobTimeoutMs;
   }
 
-  private ownJobs(): Where {
-    return { workflowSlug: { equals: this.config.workflowName } };
-  }
-
   private async findJobByHandle(handle: string): Promise<PayloadJob | undefined> {
-    const [job] = await this.findRawJobs(ofHandles([handle]));
+    const [job] = await findOwnJobs(this.payload, this.config.workflowName, ofHandles([handle]));
     return job;
-  }
-
-  private async findRawJobs(where: Where): Promise<PayloadJob[]> {
-    // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
-    const response = await this.payload.find({
-      req: {},
-      collection: JOBS_COLLECTION,
-      depth: 0,
-      pagination: false,
-      where: { and: [this.ownJobs(), where] },
-    });
-
-    return response.docs as PayloadJob[];
   }
 }

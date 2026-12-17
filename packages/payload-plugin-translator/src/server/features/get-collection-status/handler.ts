@@ -4,6 +4,9 @@ import type { CollectionStatus } from "../../../types/wire/CollectionStatus";
 import { ServerResponse } from "../../shared/index";
 import { type RunRecordStoreFactory, reportedRuns } from "../../modules/runs/index";
 import { isCollectionAvailable } from "../_lib/collection-utils";
+import { retryableForCaller } from "../_lib/retryableForCaller";
+import type { RetryableQuery } from "../_lib/retryableForCaller.types";
+import type { AuthorisedHandle } from "../../shared/access/authorised";
 import { visibleIds } from "../../shared/payload/collections";
 
 import { GetCollectionStatusInputSchema, type GetCollectionStatusConfig } from "./model";
@@ -35,9 +38,10 @@ export class GetCollectionStatusHandler {
 
     const { failedWindowMs } = this.config;
     const store = this.runRecordStoreFactory(req.payload);
+    const since = new Date(Date.now() - failedWindowMs);
     const [live, failed] = await Promise.all([
       store.findLiveInCollection(collectionSlug),
-      store.findRecentlyFailedInCollection(collectionSlug, new Date(Date.now() - failedWindowMs)),
+      store.findRecentlyUndeliveredInCollection(collectionSlug, since),
     ]);
     const shown = reportedRuns([...live, ...failed]);
 
@@ -48,6 +52,8 @@ export class GetCollectionStatusHandler {
       req.user
     );
 
+    const retryable = await this.retryableByCaller({ req, collectionSlug, runs: store, since });
+
     const answer: CollectionStatus = {
       failed_window_ms: failedWindowMs,
       docs: shown
@@ -57,7 +63,18 @@ export class GetCollectionStatusHandler {
           collection_id: row.collectionId,
           target_lng: row.targetLng,
         })),
+      ...(retryable && { retry: { documents: retryable.length } }),
     };
     return ServerResponse.success(answer);
+  }
+
+  private async retryableByCaller(
+    query: Omit<RetryableQuery, "mayManageJobs">
+  ): Promise<AuthorisedHandle[] | undefined> {
+    const { countRetryableWith } = this.config;
+    if (!countRetryableWith || !(await countRetryableWith.mayTranslateInBulk(query.req))) {
+      return undefined;
+    }
+    return await retryableForCaller({ ...query, mayManageJobs: countRetryableWith.mayManageJobs });
   }
 }

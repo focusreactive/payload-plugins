@@ -5,15 +5,14 @@ import { useId, useRef, useState } from "react";
 
 import type { LocaleCode } from "../../../../types/wire/primitives";
 import { useBulkSelection } from "../../../entities/bulk-selection/index";
-import { type LocaleChoice, useListTranslationState } from "../../../entities/translation/index";
+import type { LocaleChoice } from "../../../entities/translation/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
-import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import SideDrawer from "../../../shared/ui/SideDrawer/index";
 import type { CollectionLabels } from "../model/CollectionWords.types";
 import { collectionWords } from "../model/collectionWords";
-import { CancelQueued } from "./CancelQueued";
 import { CollectionPanel } from "./CollectionPanel";
 import { PanelToggle } from "./PanelToggle";
+import { RunStatusStrip } from "./RunStatusStrip";
 import { useFollowEditorTicks } from "./useFollowEditorTicks";
 import { useFreezeView } from "./useFreezeView";
 
@@ -33,9 +32,6 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
   const { isGroupingBy } = useListQuery();
   const freeze = useFreezeView(collection);
   useFollowEditorTicks({ collection, enabled: !isGroupingBy, freeze });
-  const view = useListView();
-  const pageIds = view.rows.map(({ id }) => id);
-  const list = useListTranslationState({ collection, ids: pageIds });
   const count = useBulkSelection(collection).data?.length ?? 0;
 
   const [mode, setMode] = useState<PanelMode>("closed");
@@ -51,15 +47,16 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
 
   return (
     <div className={styles.toolbar}>
-      {abilities.cancel && <CancelQueued collection={collection} words={words} list={list} />}
-      {abilities.translate && (
-        <PanelToggle
-          ref={toggle}
-          count={count}
-          expanded={mode !== "closed"}
-          onToggle={() => (mode === "closed" ? setMode("open") : close())}
-        />
-      )}
+      <RunStatusStrip collection={collection} words={words}>
+        {abilities.translate && (
+          <PanelToggle
+            ref={toggle}
+            count={count}
+            expanded={mode !== "closed"}
+            onToggle={() => (mode === "closed" ? setMode("open") : close())}
+          />
+        )}
+      </RunStatusStrip>
       <SideDrawer
         open={mode !== "closed"}
         onClose={close}
@@ -79,7 +76,6 @@ export function BulkPanelHost({ collection, labels, locales, defaultLocale }: Bu
           defaultLocale={defaultLocale}
           freeze={freeze}
           onAside={() => setMode("tucked")}
-          onDone={close}
           onClose={close}
         />
       </SideDrawer>

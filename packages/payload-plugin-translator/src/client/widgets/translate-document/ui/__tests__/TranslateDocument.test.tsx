@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hintOf } from "../../../../shared/ui/Hint/__tests__/hint.fixture";
 import type {
   SeededRun,
   WorldRules,
@@ -434,7 +435,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
     expect(row.getByText("3 of 8 fields")).toBeTruthy();
     const tag = row.getByRole("img", { name: UNMATCHED_IN_ROW });
     expect(tag.textContent).toBe("? 3 Don't match");
-    expect(tag.getAttribute("title")).toBe(UNMATCHED_IN_ROW);
+    expect(await hintOf(tag)).toBe(UNMATCHED_IN_ROW);
     expect(row.queryByText("blocks without links", { exact: false })).toBeNull();
     expect(row.queryByText("Needs a decision", { exact: false })).toBeNull();
   });
@@ -808,7 +809,7 @@ describe("the document's header trigger", () => {
       name: "Open translations — Translations up to date",
     });
 
-    expect(trigger.getAttribute("title")).toBe("Translations up to date");
+    expect(await hintOf(trigger)).toBe("Translations up to date");
     expect(marked(trigger)).toBe(false);
   });
 

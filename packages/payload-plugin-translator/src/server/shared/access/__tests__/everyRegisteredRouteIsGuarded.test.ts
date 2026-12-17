@@ -44,11 +44,12 @@ const audit: TranslationModule = {
 };
 
 const canDoEverything: TaskRunnerProvider = {
-  capabilities: { stop: true, run: true },
+  capabilities: { stop: true, run: true, retry: true },
   create: () => ({
     enqueue: async () => [],
     stop: async (): Promise<void> => undefined,
     run: async () => ({ success: false, error: "not_found" }) as const,
+    retry: async () => [],
   }),
   configure: () => (config) => config,
 };
@@ -107,10 +108,13 @@ describe("every route the plugin registers is behind the guard", () => {
       "/translator/global/:global_slug/document-state",
       "/translator/global/:global_slug/enqueue",
       "/translator/global/:global_slug/field",
+      "/translator/global/:global_slug/retry",
       "/translator/global/:global_slug/run",
       "/translator/global/:global_slug/stale",
       "/translator/global/:global_slug/stale/dismiss",
       "/translator/list-state/:collection_slug",
+      "/translator/retry/:collection_slug",
+      "/translator/retry/:collection_slug/:collection_id",
       "/translator/run/:collection_slug/:collection_id",
       "/translator/stale/:collection_slug/:collection_id",
       "/translator/stale/dismiss",

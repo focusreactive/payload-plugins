@@ -17,7 +17,11 @@ export type InProcessServer = {
   access: StubAccess;
 };
 
-export type InProcessFetch = { fetch: typeof globalThis.fetch; baseURL: ApiBase };
+export type InProcessFetch = {
+  fetch: typeof globalThis.fetch;
+  baseURL: ApiBase;
+  world: StubWorld;
+};
 
 const keyOf = ({ collection, id }: { collection: string; id: string }): string =>
   `${collection}:${id}`;
@@ -29,11 +33,12 @@ const collectionsOf = (documents: readonly DocumentAddress[]) => {
 const SCENARIO = SCENARIOS.empty;
 
 function stubRoutes(
+  world: StubWorld,
   managed: { collections: readonly string[]; globals: readonly string[] },
   access: StubAccess
 ): Endpoint[] {
   return createStubRoutes({
-    world: new StubWorld(SCENARIO),
+    world,
     managed: new Set(managed.collections),
     managedGlobals: new Set(managed.globals),
     access,
@@ -60,7 +65,9 @@ const textOf = (body: RequestInit["body"]): string => (typeof body === "string" 
 
 export function inProcessFetch({ documents, locales, access }: InProcessServer): InProcessFetch {
   const held = new Set(collectionsOf(documents).map(keyOf));
+  const world = new StubWorld(SCENARIO);
   const routes = stubRoutes(
+    world,
     {
       collections: [...new Set(collectionsOf(documents).map(({ collection }) => collection))],
       globals: documents.flatMap((document) =>
@@ -103,5 +110,5 @@ export function inProcessFetch({ documents, locales, access }: InProcessServer):
     return Response.json({ message: `No route for ${method} ${path}` }, { status: 404 });
   };
 
-  return { fetch, baseURL: `${API_ROUTE}${resolveSettings({}).basePath}` };
+  return { fetch, baseURL: `${API_ROUTE}${resolveSettings({}).basePath}`, world };
 }

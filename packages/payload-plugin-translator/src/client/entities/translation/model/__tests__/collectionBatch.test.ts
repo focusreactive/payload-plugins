@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ListTranslationState } from "../../../../../types/wire/ListTranslationState";
-import { batchOf, collectionEnqueue, liveDocumentsOf, liveKindsOf } from "../collectionBatch";
+import { batchOf, collectionEnqueue, failedLinesOf, liveKindsOf } from "../collectionBatch";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const run = { locales: ["de"], queuedAt: AT };
@@ -19,20 +19,6 @@ const LIST: ListTranslationState = {
     },
   ],
 };
-
-describe("the documents with a live run", () => {
-  it("are those with a queued or running run on any locale", () => {
-    expect([...liveDocumentsOf(LIST)].sort()).toEqual(["2", "3"]);
-  });
-
-  it("are not asked of a list state that was not read", () => {
-    const unread = () => {
-      // @ts-expect-error an unread list says nothing about which runs are live
-      return liveDocumentsOf(undefined);
-    };
-    expect(unread).toBeTypeOf("function");
-  });
-});
 
 describe("what a live document is doing", () => {
   it("is translating when any locale runs and queued when every live run only waits", () => {
@@ -161,5 +147,46 @@ describe("the collection's enqueue body", () => {
       return collectionEnqueue({ ...base, targets: [], onlyBehind: false });
     };
     expect([withoutDocuments, withoutLocales]).toHaveLength(2);
+  });
+});
+
+describe("what a failed document says", () => {
+  const failedDe = { status: "failed", message: "Provider said no", ...run } as const;
+  const notStartedFr = { status: "not-started", failedLocale: "de", ...run } as const;
+  const listOf = (...docs: ListTranslationState["docs"]): ListTranslationState => ({
+    collection: "pages",
+    docs,
+  });
+
+  it("gives one line per failed locale, the not-started one in the chip's own words", () => {
+    const state = listOf({
+      id: "1",
+      locales: [
+        { locale: "de", content: empty, run: failedDe },
+        { locale: "fr", content: empty, run: notStartedFr },
+      ],
+    });
+
+    expect(failedLinesOf(state).get("1")).toEqual([
+      "de — Provider said no",
+      "fr — Not started: de failed first",
+    ]);
+  });
+
+  it("leaves out a document with no run, one whose run succeeded and a live one", () => {
+    expect([...failedLinesOf(LIST).keys()]).toEqual(["4"]);
+  });
+
+  it("lets a live locale win over a failed one on the same document", () => {
+    const state = listOf({
+      id: "1",
+      locales: [
+        { locale: "de", content: empty, run: failedDe },
+        { locale: "fr", content: empty, run: { status: "queued", ...run } },
+      ],
+    });
+
+    expect(failedLinesOf(state).size).toBe(0);
+    expect(liveKindsOf(state).get("1")).toBe("queued");
   });
 });

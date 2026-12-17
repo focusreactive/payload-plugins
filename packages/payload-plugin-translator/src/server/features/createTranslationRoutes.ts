@@ -8,8 +8,7 @@ import type { ManagedDocuments } from "../shared/payload/ManagedDocuments.types"
 import type { CollectionCanHoldText } from "./_lib/index";
 
 import { createEnqueueListRoute, createEnqueueRoute } from "./enqueue-translation/index";
-import { createRunRoute } from "./run-translation/index";
-import { createCancelRoute } from "./cancel/index";
+import { queueRoutes } from "./queueRoutes";
 import { createGetDocumentStatusRoute } from "./get-document-status/index";
 import { createGetCollectionStatusRoute } from "./get-collection-status/index";
 import { createGetDocumentStateRoute } from "./get-document-state/index";
@@ -45,7 +44,7 @@ export function createTranslationRoutes({
 }: TranslationRoutesDeps): ModuleRoute[] {
   const { failedWindowMs, maxDocumentsPerRequest } = settings;
   const collectionConfig = { availableCollections: managed.collections };
-  const { stop, run } = taskRunnerFactory.capabilities;
+  const { retry } = taskRunnerFactory.capabilities;
   const enqueueConfig = {
     managed,
     holdsText,
@@ -60,25 +59,7 @@ export function createTranslationRoutes({
       ...enqueueConfig,
       stalenessFactory: state.provenance?.stalenessFactory,
     }),
-    ...(run
-      ? createRunRoute(
-          { managed, mayManageJobs: checks.mayManageJobs },
-          taskRunnerFactory,
-          runRecordStoreFactory
-        )
-      : []),
-    ...(stop
-      ? createCancelRoute(
-          {
-            managed,
-            maxDocumentsPerRequest,
-            mayTranslateInBulk: checks.mayTranslateInBulk,
-            mayManageJobs: checks.mayManageJobs,
-          },
-          taskRunnerFactory,
-          runRecordStoreFactory
-        )
-      : []),
+    ...queueRoutes({ taskRunnerFactory, runRecordStoreFactory, settings, managed, checks }),
     ...createGetDocumentStatusRoute({ managed }, runRecordStoreFactory),
     ...createGetDocumentStateRoute(
       {
@@ -91,7 +72,14 @@ export function createTranslationRoutes({
       },
       runRecordStoreFactory
     ),
-    createGetCollectionStatusRoute({ ...collectionConfig, failedWindowMs }, runRecordStoreFactory),
+    createGetCollectionStatusRoute(
+      {
+        ...collectionConfig,
+        failedWindowMs,
+        countRetryableWith: retry ? checks : undefined,
+      },
+      runRecordStoreFactory
+    ),
     createGetListStateRoute(
       { ...collectionConfig, schemaMap, failedWindowMs, holdsText, ...state },
       runRecordStoreFactory

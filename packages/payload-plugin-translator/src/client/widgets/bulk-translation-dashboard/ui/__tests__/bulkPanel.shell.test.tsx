@@ -14,7 +14,7 @@ const PAYLOAD = vi.hoisted(() => ({
   grouping: false,
 }));
 
-vi.mock("@payloadcms/ui", () => ({
+vi.mock("@payloadcms/ui", async () => ({
   useListQuery: () => ({
     collectionSlug: "pages",
     data: {
@@ -551,7 +551,7 @@ describe("the cancel step's words", () => {
       seeds: { "2": { contents: {}, run: { status: "queued", locales: ["de"] } } },
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued and running (1)" }));
 
     expect(
       await screen.findByRole("heading", { name: "Cancel queued runs in articles" })
