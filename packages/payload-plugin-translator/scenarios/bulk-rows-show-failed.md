@@ -2,8 +2,8 @@
 
 ## Stand
 
-apps/dev with TRANSLATOR_DRY_RUN=fail — every request to the translator fails with
-`forced translation failure`. Queued translations wait for "Run now" or "Cancel", signed in as
+apps/dev with TRANSLATOR_DRY_RUN=fail — every request to the translator fails, and the stand
+allows no retries, so the first failure ends the run. Queued translations wait for "Run now" or "Cancel", signed in as
 `editor@example.com` / `dev123456`.
 
 ## Start
@@ -27,7 +27,7 @@ apps/dev with TRANSLATOR_DRY_RUN=fail — every request to the translator fails 
 
 - After step 4, the drawer is still open and its row "Scenario I03" reads `Queued`.
 - After step 6, the row reads `Failed` with a red mark, and the hint has three lines:
-  `de — forced translation failure`, `fr — Not started: de failed first` and
+  `de — The translation did not finish because of an unexpected problem. Try again in a moment, and if it keeps failing, ask a developer to look into it.`, `fr — Not started: de failed first` and
   `es — Not started: de failed first`.
 - The drawer reads `1 page · 3 locales` and "Translate · 3" can be pressed: the failed page is
   offered again.

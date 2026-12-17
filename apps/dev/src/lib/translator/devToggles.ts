@@ -50,13 +50,16 @@ const askOpenAIOnFirstUse: AskModel = async (request) => {
 /**
  * `TRANSLATOR_SYNC=1` picks the sync runner, which translates inline on enqueue, so lifecycle
  * callbacks fire without a jobs autorun; anything else gets the Payload Jobs runner.
- * `TRANSLATOR_AUTORUN=0` keeps a queued run waiting for "Run now" or "Cancel".
+ * `TRANSLATOR_AUTORUN=0` keeps a queued run waiting for "Run now" or "Cancel". A failed attempt
+ * waits out its retry backoff and nothing picks it up without the autorun, so `TRANSLATOR_DRY_RUN=fail`
+ * allows no retries: the first failure is the final one.
  * `TRANSLATOR_ONE_AT_A_TIME=1` needs `EXCLUSIVE_QUEUE=1`, or the translator throws at boot.
  */
 export function resolveTranslatorRunner(): TaskRunnerProvider {
   if (process.env.TRANSLATOR_SYNC === "1") return createSyncRunner();
   return createPayloadJobsRunner({
     ...(process.env.TRANSLATOR_AUTORUN === "0" ? { autoRun: false } : {}),
+    ...(process.env.TRANSLATOR_DRY_RUN === "fail" ? { retries: { attempts: 0 } } : {}),
     ...(process.env.TRANSLATOR_ONE_AT_A_TIME === "1" ? { oneAtATime: true } : {}),
   });
 }
