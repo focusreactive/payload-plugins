@@ -7,6 +7,8 @@ pre-commit:
         - "**/payload-types.ts"
         - "**/importMap.js"
         - "**/migrations/**"
+        - ".agents/skills/video/**"
+        - "video-assets/**"
       run: bunx ultracite fix {staged_files}
       stage_fixed: true
 
