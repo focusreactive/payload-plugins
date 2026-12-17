@@ -92,7 +92,7 @@ export const boot = async (): Promise<Booted> => {
   if (!url.startsWith(`file:${tmpdir()}`)) {
     throw new Error(`refusing to boot on ${url}`);
   }
-  console.info(`audit-log integration database: ${url}`);
+  process.stdout.write(`audit-log integration database: ${url}\n`);
   const config = await withAccessPolicy(
     policy,
     buildConfig({

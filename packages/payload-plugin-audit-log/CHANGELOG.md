@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-audit-log [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-audit-log@3.0.3...@focus-reactive/payload-plugin-audit-log@3.1.0) (2026-12-16)
+
+
+### Features
+
+* **cms:** tidy the Ideal CMS admin, search and content refresh ([#408](https://github.com/focusreactive/payload-plugins/issues/408)) ([0a7a679](https://github.com/focusreactive/payload-plugins/commit/0a7a679891ae6dbc32e00ff5f7c2e534592bd68d))
+
 ## @focus-reactive/payload-plugin-audit-log [3.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-audit-log@3.0.2...@focus-reactive/payload-plugin-audit-log@3.0.3) (2026-12-14)
 
 

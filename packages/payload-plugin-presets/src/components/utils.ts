@@ -19,6 +19,33 @@ function isLexicalState(obj: Record<string, unknown>) {
   );
 }
 
+const ROW_ID_KEY = "id";
+const ROW_ID_BYTES = 12;
+
+const newRowId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(ROW_ID_BYTES)), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const lostItsRowId = (row: unknown, cleaned: unknown): cleaned is Record<string, unknown> =>
+  isRecord(row) && isRecord(cleaned) && ROW_ID_KEY in row && !(ROW_ID_KEY in cleaned);
+
+const withNewRowIds = (value: unknown, cleaned: unknown): unknown => {
+  if (Array.isArray(value) && Array.isArray(cleaned)) {
+    return cleaned.map((cleanedRow, index) => {
+      const row = withNewRowIds(value[index], cleanedRow);
+      return lostItsRowId(value[index], row) ? { ...row, [ROW_ID_KEY]: newRowId() } : row;
+    });
+  }
+  if (!isRecord(value) || !isRecord(cleaned) || isLexicalState(value)) return cleaned;
+  return Object.fromEntries(
+    Object.entries(cleaned).map(([key, nested]) => [key, withNewRowIds(value[key], nested)])
+  );
+};
+
 export function cleanPresetData(obj: unknown, excludeKeys: Set<string>): unknown {
   if (obj === null || typeof obj !== "object") return obj;
 
@@ -51,7 +78,7 @@ export function buildSubFieldStateFromPreset(
 
   for (const [key, value] of Object.entries(presetBlockItem)) {
     if (excludeSet.has(key)) continue;
-    const cleaned = cleanPresetData(value, excludeSet);
+    const cleaned = withNewRowIds(value, cleanPresetData(value, excludeSet));
     subFieldState[key] = {
       value: cleaned,
       initialValue: cleaned,

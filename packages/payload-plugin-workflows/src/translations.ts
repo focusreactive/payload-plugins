@@ -5,7 +5,7 @@
 export const NAMESPACE = "workflows";
 
 export const en = {
-  // Indicator (beside Save / Publish)
+  // Indicator (the header action of a document)
   indicatorLabel: "Workflow",
   indicatorOpen: "Open workflow.",
   indicatorWaitingYou: "your turn",
@@ -76,7 +76,6 @@ export const en = {
   definitionChanged: "The workflow has changed since this run started.",
   publishRequired: "Required before publishing",
   publishReady: "Approved — ready to publish",
-  publishReadyShort: "Ready to publish",
   publishUsed: "Published with this approval. Further changes need a new workflow.",
   publishUnapproved: "Ended without approval, so it does not allow publishing.",
   you: "you",

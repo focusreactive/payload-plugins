@@ -326,16 +326,20 @@ export function createEditTargets(
     };
   };
 
+  const waitsForRegistration = new Set<ReturnType<typeof setTimeout>>();
+
   const editOnceRegistered = (event: MouseEvent, clicked: Element) => {
     const isAwaited = isAwaitedBy(clicked);
     if (!isAwaited) return;
-    setTimeout(() => {
+    const wait = setTimeout(() => {
+      waitsForRegistration.delete(wait);
       const geometry = measureNow();
       const target = targetUnder(event, geometry);
       const config = target ? registry.get(target) : undefined;
       if (!target || !config || !isAwaited(target) || geometry.isClippedAway(target)) return;
       getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     }, TARGET_REGISTERED_WITHIN_MS);
+    waitsForRegistration.add(wait);
   };
   const releaseTargetsOfReadOnlyDocuments = () => {
     for (const target of registry.targets()) {
@@ -393,6 +397,8 @@ export function createEditTargets(
     main.removeEventListener("click", keepLinkFromNavigating, true);
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
+    for (const wait of waitsForRegistration) clearTimeout(wait);
+    waitsForRegistration.clear();
     stopFollowingMarks();
     cursorStyle.remove();
     document.documentElement.removeAttribute(DATA_VE_MODE_ATTR);
@@ -405,5 +411,6 @@ export function createEditTargets(
     frames?.dispose();
     registry.disposeAll();
     badge.dispose();
+    isShownInThisFrame.dispose();
   };
 }

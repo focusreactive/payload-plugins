@@ -71,7 +71,7 @@ const SURFACES: Record<"tasks" | "workflows" | "adminViews" | "graphQL", Record<
     schedulePublish: "core",
   },
   workflows: { translate_document_locales: "translator" },
-  adminViews: { analytics: "analytics" },
+  adminViews: { analytics: "analytics", "collections.pages.edit": "workflows" },
   graphQL: {},
 };
 

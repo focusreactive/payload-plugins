@@ -151,19 +151,19 @@ describe("workflowsPlugin", () => {
       collections: [
         {
           ...config().collections![0]!,
-          admin: { components: { edit: { beforeDocumentControls: ["x"] } } },
+          admin: { components: { views: { edit: { default: { actions: ["x"] } } } } },
         },
         { slug: "posts", fields: [] },
       ],
     } as Config)) as Config;
     const pages = bySlug(result, "pages");
     expect(pages.fields).toEqual([{ name: "title", type: "text" }]);
-    expect(pages.admin?.components?.edit?.beforeDocumentControls).toEqual([
+    expect(pages.admin?.components?.views?.edit?.default?.actions).toEqual([
       "x",
-      "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator",
+      "@focus-reactive/payload-plugin-workflows/rsc#WorkflowHeaderAction",
     ]);
     expect(
-      bySlug(await run(), "pages").admin?.components?.edit?.beforeDocumentControls
+      bySlug(await run(), "pages").admin?.components?.views?.edit?.default?.actions
     ).toHaveLength(1);
     expect(pages.hooks?.afterChange).toHaveLength(2);
     expect(pages.hooks?.beforeChange).toHaveLength(1);
@@ -318,6 +318,11 @@ describe("the workflows list (runs collection in the admin)", () => {
       req: { payload: { config: { routes: { admin: "/admin" } } } } as never,
     });
     expect(url).toBe("/admin/collections/pages/12");
+  });
+
+  it("sits in the nav group the host names", async () => {
+    const group = { en: "Editorial" };
+    expect(bySlug(await run({ adminGroup: group }), "workflow-instances").admin?.group).toBe(group);
   });
 
   it("hides the run's internals and renders names through the plugin's cells", async () => {

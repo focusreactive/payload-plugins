@@ -1,7 +1,7 @@
 "use client";
 
 import { type LucideIcon, Zap } from "lucide-react";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { BUILT_IN_LEAD_ACTION_REGISTRY } from "../../../utils/leadActions/builtInRegistry";
 import { humanizeType } from "../../../utils/leadActions/humanizeType";
 import type { LeadActionRegistry, LeadActionRegistryEntry } from "../../../types/leadActions";
@@ -25,19 +25,13 @@ export function LeadActionRegistryProvider({
   registry,
   children,
 }: LeadActionRegistryProviderProps) {
-  const merged = useMemo<LeadActionRegistry>(
-    () => ({ ...BUILT_IN_LEAD_ACTION_REGISTRY, ...registry }),
-    [registry]
-  );
+  const merged: LeadActionRegistry = { ...BUILT_IN_LEAD_ACTION_REGISTRY, ...registry };
 
-  const api = useMemo<LeadActionRegistryApi>(
-    () => ({
-      resolveLabel: (type) => merged[type]?.label ?? humanizeType(type),
-      resolveIcon: (type) => merged[type]?.icon ?? FALLBACK_ICON,
-      resolveEntry: (type) => merged[type] ?? { icon: FALLBACK_ICON, label: humanizeType(type) },
-    }),
-    [merged]
-  );
+  const api: LeadActionRegistryApi = {
+    resolveLabel: (type) => merged[type]?.label ?? humanizeType(type),
+    resolveIcon: (type) => merged[type]?.icon ?? FALLBACK_ICON,
+    resolveEntry: (type) => merged[type] ?? { icon: FALLBACK_ICON, label: humanizeType(type) },
+  };
 
   return (
     <LeadActionRegistryContext.Provider value={api}>{children}</LeadActionRegistryContext.Provider>

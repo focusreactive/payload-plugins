@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 const asError = (reason: unknown): Error =>
   reason instanceof Error ? reason : new Error(String(reason));
@@ -6,7 +6,7 @@ const asError = (reason: unknown): Error =>
 /** The failure of the last action started here; starting another clears it. */
 export function useActionError() {
   const [error, setError] = useState<Error | null>(null);
-  const run = useCallback((action: () => Promise<unknown>) => {
+  const run = (action: () => Promise<unknown>) => {
     setError(null);
     const settle = async () => {
       try {
@@ -16,6 +16,6 @@ export function useActionError() {
       }
     };
     void settle();
-  }, []);
+  };
   return { error, run };
 }

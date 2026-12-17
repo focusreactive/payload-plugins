@@ -14,24 +14,20 @@ const tr = (locale: string, s: string) => (s.trim() ? `${locale}:${s}` : s);
 
 type Block = { id?: string; blockType: string; heading?: string; caption?: string };
 
-const filtersFrom = (rules?: string[], addresses?: string[]) => [
+type Narrowing = { rules?: string[]; addresses?: string[] };
+
+const filtersFrom = ({ rules, addresses }: Narrowing) => [
   ...(rules ?? []).map((name) => ({ kind: "rule", name })),
   ...(addresses ? [{ kind: "leaves", addresses }] : []),
 ];
 
-const enqueue = (
-  ctx: TestPayload,
-  id: string,
-  target: string,
-  rules?: string[],
-  addresses?: string[]
-) =>
+const enqueue = (ctx: TestPayload, id: string, target: string, narrowing: Narrowing = {}) =>
   callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: target,
       collection_slug: "docs",
       collection_id: [id],
-      filters: filtersFrom(rules, addresses),
+      filters: filtersFrom(narrowing),
       publish_on_translation: true,
     },
   });
@@ -214,7 +210,7 @@ describe("blocks — id-based pairing, ordering, partial differences", () => {
       },
     });
 
-    await enqueue(ctx, id, "de", undefined, [`sections.${en[1].id}:hero.heading`]);
+    await enqueue(ctx, id, "de", { addresses: [`sections.${en[1].id}:hero.heading`] });
 
     const de = await sectionsOf(ctx, id, "de");
     expect(de[0]?.heading, "its address was not named").toBe(tr("de", "Src A"));

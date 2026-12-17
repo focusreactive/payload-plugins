@@ -1,12 +1,13 @@
 import { type CollectionConfig, slugField } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 
 export const Categories: CollectionConfig<"categories"> = {
   admin: {
     defaultColumns: ["title", "slug", "updatedAt"],
-    group: "Blog",
+    group: ADMIN_GROUPS.blog,
     useAsTitle: "title",
   },
   fields: [

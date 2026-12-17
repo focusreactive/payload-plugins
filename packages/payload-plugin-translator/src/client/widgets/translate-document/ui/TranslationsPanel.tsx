@@ -18,6 +18,7 @@ import {
 } from "../../../entities/translation/index";
 import { RunBar, useRunCommands } from "../../../features/run-bar/index";
 import { useTranslateKitConfig } from "../../../shared/config/index";
+import { useCurrentMinute } from "../../../shared/lib/time/useCurrentMinute";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
 import IconButton from "../../../shared/ui/IconButton/index";
 import InfoPopover from "../../../shared/ui/InfoPopover/index";
@@ -51,10 +52,19 @@ type RowsProps = {
   plan: RunPlan;
   runCommandPending: boolean;
   drafting: RunDrafting;
+  now: Date;
 };
 
-function Rows({ document, state, source, labelOf, plan, runCommandPending, drafting }: RowsProps) {
-  const now = new Date();
+function Rows({
+  document,
+  state,
+  source,
+  labelOf,
+  plan,
+  runCommandPending,
+  drafting,
+  now,
+}: RowsProps) {
   return (
     <ul className={styles.rows}>
       {state.locales.map((locale, index) => {
@@ -138,6 +148,8 @@ export function TranslationsPanel({
   onClose,
 }: TranslationsPanelProps) {
   const { collections, globals, abilities } = useTranslateKitConfig();
+  const currentMinute = useCurrentMinute();
+  const now = new Date(currentMinute ?? read.dataUpdatedAt);
   const labelOf = (code: LocaleCode) =>
     locales.find((choice) => choice.code === code)?.label ?? code;
   const drafting = useRunDraft(read.data);
@@ -173,7 +185,7 @@ export function TranslationsPanel({
         commands={commands}
         labelOf={labelOf}
         original={labelOf(source)}
-        now={new Date()}
+        now={now}
       />
 
       <div className={styles.body}>
@@ -185,6 +197,7 @@ export function TranslationsPanel({
           labelOf={labelOf}
           runCommandPending={commands.pending !== null}
           drafting={drafting}
+          now={now}
         />
         {auto && read.data && (
           <p className={styles.auto}>

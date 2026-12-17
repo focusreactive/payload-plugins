@@ -20,6 +20,7 @@ import {
   type TimelineDay,
   type TimelineRow,
 } from "../shared/history";
+import { useCurrentMinute } from "../shared/useCurrentMinute";
 import { useWorkflowsApi } from "../shared/useWorkflowsApi";
 import { useWorkflowsT } from "../shared/useWorkflowsT";
 
@@ -131,6 +132,8 @@ const dayLabel = (day: TimelineDay, t: T, language: string): string => {
  */
 export const HistoryList = ({ view, people }: { view?: InstanceView; people: People }) => {
   const { t, language } = useWorkflowsT();
+  const currentMinute = useCurrentMinute();
+  const now = currentMinute === null ? null : new Date(currentMinute);
   const api = useWorkflowsApi();
   const [all, setAll] = useState(false);
   const [loaded, setLoaded] = useState<WorkflowEvent[]>([]);
@@ -191,7 +194,7 @@ export const HistoryList = ({ view, people }: { view?: InstanceView; people: Peo
         <p className="field-description workflows-history__empty">{t("historyEmpty")}</p>
       ) : null}
       {run
-        ? groupByDay(shown, new Date()).map((day) => (
+        ? groupByDay(shown, now).map((day) => (
             <div className="workflows-history__day" key={day.key}>
               <h4 className="workflows-history__day-label">{dayLabel(day, t, language)}</h4>
               <ol className="workflows-history__list">

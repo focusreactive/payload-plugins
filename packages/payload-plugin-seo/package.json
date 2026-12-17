@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-seo",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
   "keywords": [
@@ -112,6 +112,7 @@
     "@payloadcms/next": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
+    "@repo/build-config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.1.0",
     "@types/react": "19.2.9",

@@ -1,3 +1,24 @@
+## @focus-reactive/payload-plugin-visual-editing [3.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.0...@focus-reactive/payload-plugin-visual-editing@3.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **visual-editing:** renew the preview grant on an edit, not on a timer ([#400](https://github.com/focusreactive/payload-plugins/issues/400)) ([147e659](https://github.com/focusreactive/payload-plugins/commit/147e659bc0c6408cf4a849285b67bc792b9ff5a8)), closes [#399](https://github.com/focusreactive/payload-plugins/issues/399)
+
+# @focus-reactive/payload-plugin-visual-editing [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.7...@focus-reactive/payload-plugin-visual-editing@3.1.0) (2026-12-16)
+
+
+### Features
+
+* **cms:** tidy the Ideal CMS admin, search and content refresh ([#408](https://github.com/focusreactive/payload-plugins/issues/408)) ([0a7a679](https://github.com/focusreactive/payload-plugins/commit/0a7a679891ae6dbc32e00ff5f7c2e534592bd68d))
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.7](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.6...@focus-reactive/payload-plugin-visual-editing@3.0.7) (2026-12-16)
+
+
+### Bug Fixes
+
+* **visual-editing:** stop timers and pending work once an overlay is disposed ([#402](https://github.com/focusreactive/payload-plugins/issues/402)) ([138d053](https://github.com/focusreactive/payload-plugins/commit/138d0539c770a7dd33650f5e92912d17f09a1a00))
+
 ## @focus-reactive/payload-plugin-visual-editing [3.0.6](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.5...@focus-reactive/payload-plugin-visual-editing@3.0.6) (2026-12-15)
 
 

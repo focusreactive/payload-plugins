@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
 import type { DateRange, Comparison, DeviceCategory, DateRangePreset } from "../../../types/query";
 
 export type AnalyticsTab = "overview" | "lead-actions" | "sessions" | "ab";
@@ -41,40 +40,21 @@ export function useAnalyticsParams(): UseAnalyticsParamsResult {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const tab = useMemo<AnalyticsTab>(() => {
-    const raw = searchParams.get("tab") as AnalyticsTab;
+  const rawTab = searchParams.get("tab") as AnalyticsTab;
+  const tab: AnalyticsTab = VALID_TABS.has(rawTab) ? rawTab : "overview";
 
-    return VALID_TABS.has(raw) ? raw : "overview";
-  }, [searchParams]);
+  const from = searchParams.get("from");
+  const to = searchParams.get("to");
+  const rawPreset = searchParams.get("range") as DateRangePreset;
+  const dateRange: DateRange =
+    from && to ? { from, to } : { preset: VALID_PRESETS.has(rawPreset) ? rawPreset : "last-14d" };
 
-  const dateRange = useMemo<DateRange>(() => {
-    const from = searchParams.get("from");
-    const to = searchParams.get("to");
+  const rawComparison = searchParams.get("compare") as Comparison["kind"];
+  const comparison: Comparison = { kind: rawComparison || "none" };
 
-    if (from && to) {
-      return {
-        from,
-        to,
-      };
-    }
+  const selectedExperiment = tab === "ab" ? searchParams.get("experiment") : null;
 
-    const rawPreset = searchParams.get("range") as DateRangePreset;
-    const preset = VALID_PRESETS.has(rawPreset) ? rawPreset : "last-14d";
-
-    return { preset };
-  }, [searchParams]);
-
-  const comparison = useMemo<Comparison>(() => {
-    const raw = searchParams.get("compare") as Comparison["kind"];
-
-    return { kind: raw || "none" };
-  }, [searchParams]);
-
-  const selectedExperiment = useMemo<string | null>(() => {
-    return tab === "ab" ? searchParams.get("experiment") : null;
-  }, [searchParams, tab]);
-
-  const sessions: SessionsFilters = useMemo(() => {
+  const readSessionsFilters = (): SessionsFilters => {
     if (tab !== "sessions") return {};
 
     const filters: SessionsFilters = {};
@@ -92,78 +72,57 @@ export function useAnalyticsParams(): UseAnalyticsParamsResult {
     if (country) filters.country = country;
 
     return filters;
-  }, [searchParams, tab]);
+  };
+  const sessions = readSessionsFilters();
 
-  const writeParams = useCallback(
-    (patch: Record<string, string | null | undefined>) => {
-      const next = new URLSearchParams(window.location.search);
+  const writeParams = (patch: Record<string, string | null | undefined>) => {
+    const next = new URLSearchParams(window.location.search);
 
-      for (const [k, v] of Object.entries(patch)) {
-        if (v == null || v === "") next.delete(k);
-        else next.set(k, v);
-      }
+    for (const [k, v] of Object.entries(patch)) {
+      if (v == null || v === "") next.delete(k);
+      else next.set(k, v);
+    }
 
-      const qs = next.toString();
-      window.history.replaceState(null, "", `${pathname}${qs ? `?${qs}` : ""}`);
-    },
-    [pathname]
-  );
+    const qs = next.toString();
+    window.history.replaceState(null, "", `${pathname}${qs ? `?${qs}` : ""}`);
+  };
 
-  const setTab = useCallback(
-    (nextTab: AnalyticsTab) => {
-      writeParams({ tab: nextTab });
-    },
-    [writeParams]
-  );
+  const setTab = (nextTab: AnalyticsTab) => {
+    writeParams({ tab: nextTab });
+  };
 
-  const setDateRange = useCallback(
-    (range: DateRange) => {
-      if ("preset" in range) {
-        writeParams({
-          range: range.preset,
-          from: null,
-          to: null,
-        });
-      } else {
-        writeParams({
-          range: null,
-          from: range.from,
-          to: range.to,
-        });
-      }
-    },
-    [writeParams]
-  );
-
-  const setComparison = useCallback(
-    (cmp: Comparison) => {
-      writeParams({ compare: cmp.kind || null });
-    },
-    [writeParams]
-  );
-
-  const setSelectedExperiment = useCallback(
-    (manifestKey: string | null) => {
-      writeParams({ experiment: manifestKey ?? null });
-    },
-    [writeParams]
-  );
-
-  const setSessions = useCallback(
-    (filters: Partial<SessionsFilters>) => {
+  const setDateRange = (range: DateRange) => {
+    if ("preset" in range) {
       writeParams({
-        hadLead: filters.hadLeadAction
-          ? "true"
-          : filters.hadLeadAction === false
-            ? null
-            : undefined,
-        src: filters.source ?? undefined,
-        dev: filters.device ?? undefined,
-        cnt: filters.country ?? undefined,
+        range: range.preset,
+        from: null,
+        to: null,
       });
-    },
-    [writeParams]
-  );
+    } else {
+      writeParams({
+        range: null,
+        from: range.from,
+        to: range.to,
+      });
+    }
+  };
+
+  const setComparison = (cmp: Comparison) => {
+    writeParams({ compare: cmp.kind || null });
+  };
+
+  const setSelectedExperiment = (manifestKey: string | null) => {
+    writeParams({ experiment: manifestKey ?? null });
+  };
+
+  const setSessions = (filters: Partial<SessionsFilters>) => {
+    writeParams({
+      hadLead: filters.hadLeadAction ? "true" : filters.hadLeadAction === false ? null : undefined,
+      src: filters.source ?? undefined,
+      dev: filters.device ?? undefined,
+      cnt: filters.country ?? undefined,
+    });
+  };
 
   return {
     tab,

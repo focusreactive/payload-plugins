@@ -36,6 +36,7 @@ type BlocksFieldWithPresetsProps = {
 };
 
 export const BlocksFieldWithPresets: React.FC<BlocksFieldWithPresetsProps> = (props) => {
+  "use no memo";
   const { field, path, schemaPath, readOnly } = props;
   const blocks = field.blocks;
 

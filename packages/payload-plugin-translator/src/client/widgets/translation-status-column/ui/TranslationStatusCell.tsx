@@ -13,6 +13,7 @@ import {
 import { useTranslateKitConfig } from "../../../shared/config/index";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView";
 import { timeAgo } from "../../../shared/lib/time/timeAgo";
+import { useCurrentMinute } from "../../../shared/lib/time/useCurrentMinute";
 import { Hint } from "../../../shared/ui/Hint/index";
 import RunMark, { type RunKind } from "../../../shared/ui/RunMark/index";
 
@@ -25,13 +26,14 @@ type ChipLook = {
   says: string;
 };
 
-function lookOf(chip: ListChip, now: Date): ChipLook {
+function lookOf(chip: ListChip, now: Date | null): ChipLook {
   switch (chip.kind) {
     case "translated":
       return {
         className: styles.translated,
         mark: null,
-        says: chip.translatedAt ? `translated ${timeAgo(chip.translatedAt, now)}` : "translated",
+        says:
+          chip.translatedAt && now ? `translated ${timeAgo(chip.translatedAt, now)}` : "translated",
       };
     case "not-translated":
       return { className: styles.notTranslated, mark: null, says: "not translated" };
@@ -62,13 +64,14 @@ export default function TranslationStatusCell({ rowData }: DefaultCellComponentP
   const read = useListTranslationState({ collection, ids });
   const { isInDrawer } = useListDrawerContext();
   const selectedIds = useSelectedIds(collection);
+  const currentMinute = useCurrentMinute();
 
   const id = String(rowData.id);
   const document = read.data?.docs.find((doc) => doc.id === id);
   const selected = !isInDrawer && selectedIds?.has(id) === true;
   if (!document && !selected) return null;
 
-  const now = new Date();
+  const now = currentMinute === null ? null : new Date(currentMinute);
   return (
     <div className={styles.cell}>
       {selected && <SelectedMark />}

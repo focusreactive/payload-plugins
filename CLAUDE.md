@@ -48,7 +48,14 @@ Every package builds with `tsup` (`tsup.config.ts`), and relative imports omit t
 - `payload-plugin-analytics`, `payload-plugin-comments` and `payload-plugin-seo` also build file to file, without `tsc-alias`: the specifiers in their `dist` have no extension, so a bundler resolves them and plain Node does not.
 - `payload-plugin-ab`, `payload-plugin-audit-log`, `payload-plugin-guard`, `payload-plugin-scheduling` and `create-ideal-cms` bundle their entries. `create-ideal-cms` is a CLI and keeps `.js` in its relative imports.
 
-React Compiler runs at build time in `payload-plugin-visual-editing` and `payload-plugin-audit-log`, through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`. Visual-editing also runs it in its tests (`vitest.config.ts`), because its compiled components no longer memoize by hand. The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.
+React Compiler runs at build time in every package that ships React components (all plugins except `payload-plugin-guard` and `payload-plugin-scheduling`, which have none), through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`.
+
+- `include` names the client files of the package, `exclude` the files among them that the compiler must leave alone: server components, and a component whose memo depends on a value it does not read.
+- `target` is `"19"`, or `"18"` with the `react-compiler-runtime` dependency when the React peer range allows 18 (`payload-plugin-translator`, `payload-plugin-visual-editing`).
+- A package whose compiled components no longer memoize by hand runs the compiler in its tests too (`reactCompilerForVite` in `vitest.config.ts`).
+- The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.
+- The compiler assumes render is pure. A component or hook that reads something React does not track while it renders (`getData()` / `getFields()` of the Payload form) would keep the first value, so that one function opts out with the `"use no memo"` directive and keeps its manual memoization. The clock is not read in render at all: a relative-time label takes the time from the package's `useCurrentMinute` hook, which re-renders it every minute.
+- The compiler infers dependencies from what a function reads. A `useMemo` whose dependency only resets the value, without being read in the body, loses that reset once compiled, so write the reset in a form that reads the dependency.
 
 ## Commands
 

@@ -13,6 +13,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 
 - Adds a "Save as preset" action to every block, which stores that block's field values as one preset.
 - Replaces the blocks drawer with one that lists the saved presets of each block type, with optional preview images from your media collection.
+  A preview whose file can not be loaded, for example one deleted from storage, shows the empty placeholder instead of a broken image.
 - Applies a preset to the open form with one click.
   The document is saved only when the editor saves it.
 - Finds blocks fields in collections and globals itself, with no change to block or collection configs.

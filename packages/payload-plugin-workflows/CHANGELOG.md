@@ -1,3 +1,17 @@
+# @focus-reactive/payload-plugin-workflows [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-workflows@3.0.4...@focus-reactive/payload-plugin-workflows@3.1.0) (2026-12-16)
+
+
+### Features
+
+* **cms:** tidy the Ideal CMS admin, search and content refresh ([#408](https://github.com/focusreactive/payload-plugins/issues/408)) ([0a7a679](https://github.com/focusreactive/payload-plugins/commit/0a7a679891ae6dbc32e00ff5f7c2e534592bd68d))
+
+## @focus-reactive/payload-plugin-workflows [3.0.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-workflows@3.0.3...@focus-reactive/payload-plugin-workflows@3.0.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* **plugins:** keep relative time labels current under React Compiler ([#405](https://github.com/focusreactive/payload-plugins/issues/405)) ([a24277f](https://github.com/focusreactive/payload-plugins/commit/a24277f0a280657318d05f56081a16ee96c3c1d2))
+
 ## @focus-reactive/payload-plugin-workflows [3.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-workflows@3.0.2...@focus-reactive/payload-plugin-workflows@3.0.3) (2026-12-15)
 
 ## @focus-reactive/payload-plugin-workflows [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-workflows@3.0.1...@focus-reactive/payload-plugin-workflows@3.0.2) (2026-12-10)

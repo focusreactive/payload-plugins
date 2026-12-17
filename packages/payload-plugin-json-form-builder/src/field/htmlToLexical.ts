@@ -1,3 +1,4 @@
+import type { DefaultTypedEditorState } from "@payloadcms/richtext-lexical";
 import { attribute, parseHtml, safeUrl, type HtmlNode as Node } from "./richHtml";
 
 export const textNode = (text: string, format: number) => ({
@@ -82,7 +83,7 @@ const paragraph = (children: Inline[]) => element("paragraph", children, { textF
 export type Holds = { headings?: boolean; quotes?: boolean; rules?: boolean };
 export const SIMPLE: Holds = { headings: false, quotes: false, rules: false };
 
-export const listItem = (children: any[], value: number) => ({
+export const listItem = (children: Inline[], value: number) => ({
   type: "listitem",
   direction: "ltr",
   format: "",
@@ -194,11 +195,14 @@ const blocks = (nodes: Node[], holds: Holds): Lexical[] => {
   return out;
 };
 
-export const root = (children: any[]) => ({
+export const root = (children: Lexical[]) => ({
   root: { type: "root", direction: "ltr", format: "", indent: 0, version: 1, children },
 });
 
-export const htmlToLexical = (html?: string | null, holds: Holds = {}): any => {
+export const htmlToLexical = (
+  html?: string | null,
+  holds: Holds = {}
+): DefaultTypedEditorState | null => {
   const children = blocks(parseHtml(html || ""), holds);
-  return children.length ? root(children) : null;
+  return children.length ? (root(children) as DefaultTypedEditorState) : null;
 };

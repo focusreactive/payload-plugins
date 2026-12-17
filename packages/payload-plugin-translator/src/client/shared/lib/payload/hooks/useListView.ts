@@ -1,5 +1,4 @@
 import { useConfig, useListQuery } from "@payloadcms/ui";
-import { useMemo } from "react";
 
 import type { ViewDocument, ViewDocumentsQuery } from "../../../../../types/wire/ViewDocuments";
 import { idOf } from "../../../utils/idOf";
@@ -33,11 +32,9 @@ export function useListView(): ListView {
   const { where, search, sort, page, limit } = query;
   const sortText = Array.isArray(sort) ? sort.join(",") : sort;
 
-  return useMemo(() => {
-    return {
-      collection: collectionSlug,
-      rows: rowsOf(data?.docs ?? [], useAsTitle),
-      query: { where, search, sort: sortText, page, limit },
-    };
-  }, [collectionSlug, data, useAsTitle, where, search, sortText, page, limit]);
+  return {
+    collection: collectionSlug,
+    rows: rowsOf(data?.docs ?? [], useAsTitle),
+    query: { where, search, sort: sortText, page, limit },
+  };
 }

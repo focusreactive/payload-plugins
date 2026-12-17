@@ -234,6 +234,7 @@ export function createRowEditing(
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
   let isWaitingForTemplates = false;
+  let isDisposed = false;
   const picker = createBlockPicker(document);
 
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
@@ -420,7 +421,7 @@ export function createRowEditing(
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
     const fieldAddress = rowsFieldAddressOf(field);
     const options = await operations.optionsOf(field, rowId);
-    if (waitingOperations > 0) return;
+    if (isDisposed || waitingOperations > 0) return;
     const offered = options && offeredFor(fieldAddress, options);
     if (offered) optionsOfFields.set(fieldAddress, offered);
     else optionsOfFields.delete(fieldAddress);
@@ -429,6 +430,7 @@ export function createRowEditing(
   };
 
   const askForOptions = async () => {
+    if (isDisposed) return;
     const asked = new Map<string, Promise<void>>();
     for (const row of chain) {
       const fieldAddress = rowsFieldAddressOf(row);
@@ -593,6 +595,7 @@ export function createRowEditing(
       return;
     }
     const templates = await templatesInTime(target);
+    if (isDisposed) return;
     const presets = presetsOf(templates, options.blocks);
     const [onlyBlock, ...otherBlocks] = options.blocks;
     if (presets.length === 0 && onlyBlock && otherBlocks.length === 0) {
@@ -973,6 +976,7 @@ export function createRowEditing(
 
   return {
     dispose() {
+      isDisposed = true;
       stopClearing();
       if (placing !== null) clearTimeout(placing);
       for (const waited of waitsForNewRows) clearTimeout(waited);

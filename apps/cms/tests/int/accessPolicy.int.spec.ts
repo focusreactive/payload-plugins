@@ -37,9 +37,10 @@ vi.mock("@/lib/auth/oidc/discovery", () => ({
 
 vi.mock("@/components/shared/RichText/Body", () => ({ RichTextBody: () => null }));
 
-vi.mock("@/lib/search/generateEmbedding", () => ({
-  generateEmbedding: async () => Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0)),
-}));
+vi.mock("@/lib/search/generateEmbedding", () => {
+  const embedding = async () => Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0));
+  return { generateEmbedding: embedding, generateQueryEmbedding: vi.fn(embedding) };
+});
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const SERVER = "http://localhost:3333";
@@ -296,11 +297,23 @@ describe("access policy of the CMS template", () => {
     const result = await search({ locale: "en", query: "search" });
 
     expect(result.success).toBe(true);
-    const ids = result.success
-      ? result.data.flatMap((group) => group.items.map((item) => item.documentId))
-      : [];
+    const ids = result.success ? result.data.map((item) => item.documentId) : [];
     expect(ids).toContain(String(published.id));
     expect(ids).not.toContain(String(unpublished.id));
+  });
+
+  it("finds a page by a word of its title when the query embedding is unavailable", async () => {
+    const pricing = await publishPage("pricing");
+    requestHeaders.current = new Headers({ "x-forwarded-for": "198.51.100.2" });
+    const { generateQueryEmbedding } = await import("@/lib/search/generateEmbedding");
+    vi.mocked(generateQueryEmbedding).mockResolvedValueOnce(null);
+
+    const { search } = await import("@/lib/search/search");
+    const result = await search({ locale: "en", query: "price" });
+
+    expect(result.success && result.data.map((item) => item.documentId)).toEqual([
+      String(pricing.id),
+    ]);
   });
 });
 

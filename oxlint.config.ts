@@ -388,7 +388,6 @@ export default defineConfig({
     "unicorn/prefer-at": "off",
     "unicorn/no-useless-switch-case": "off",
     "unicorn/no-typeof-undefined": "off",
-    "unicorn/no-static-only-class": "off",
     "unicorn/no-new-array": "off",
     "typescript/consistent-indexed-object-style": "off",
     // TODO/FIXME comments are tracking devices, not errors.
@@ -409,7 +408,6 @@ export default defineConfig({
     "no-useless-return": "off",
     "prefer-template": "off",
     "promise/no-return-wrap": "off",
-    "typescript/no-extraneous-class": "off",
     "typescript/no-import-type-side-effects": "off",
     "typescript/no-inferrable-types": "off",
     "typescript/no-invalid-void-type": "off",
@@ -420,7 +418,7 @@ export default defineConfig({
     // Variant key management uses dynamic delete intentionally.
     "typescript/no-dynamic-delete": "error",
     "no-console": ["error", { allow: ["warn", "error"] }],
-    "max-lines-per-function": "off",
+    "max-lines-per-function": ["error", { max: 350 }],
     "max-depth": ["error", 4],
     "max-params": ["error", 4],
     "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description" }],
@@ -730,11 +728,32 @@ export default defineConfig({
       rules: { "require-unicode-regexp": "off" },
     },
     {
-      files: [
-        "packages/payload-plugin-json-form-builder/src/field/htmlToLexical.ts",
-        "packages/payload-plugin-workflows/src/agent.ts",
-      ],
+      files: ["packages/payload-plugin-workflows/src/agent.ts"],
       rules: { "typescript/no-explicit-any": "off" },
+    },
+    {
+      files: ["packages/payload-plugin-translator/src/__tests__/translation-quality/measure.ts"],
+      rules: { "no-console": ["error", { allow: ["warn", "error", "table"] }] },
+    },
+    {
+      files: ["**/src/testing/**"],
+      rules: { "max-lines-per-function": "off" },
+    },
+    {
+      files: [
+        "apps/dev/src/seed/pages.ts",
+        `${ANALYTICS}/src/components/AnalyticsView/tabs/ab/AbDrawer/index.tsx`,
+        "packages/payload-plugin-json-form-builder/src/components/JsonBuilder.tsx",
+        "packages/payload-plugin-netlify-deploy/src/components/DeployPanel.tsx",
+        `${VISUAL_EDITING}/client/inlineEditing/editTransport.ts`,
+        `${VISUAL_EDITING}/client/inlineEditing/richText/toolbar.ts`,
+        `${VISUAL_EDITING}/client/inlineEditing/richTextEditing.ts`,
+        `${VISUAL_EDITING}/client/overlay/fieldTracker.ts`,
+        `${VISUAL_EDITING}/client/rows/foreseenRows.ts`,
+        `${VISUAL_EDITING}/client/rows/rowEditing.ts`,
+        `${VISUAL_EDITING}/client/rows/rowToolbar.ts`,
+      ],
+      rules: { "max-lines-per-function": "off" },
     },
     {
       files: ["packages/payload-plugin-html-preview/src/frame/click-to-edit.js"],
@@ -766,10 +785,6 @@ export default defineConfig({
         "typescript/no-non-null-assertion": "off",
         "typescript/no-explicit-any": "off",
         "unicorn/consistent-function-scoping": "off",
-        "max-params": "off",
-        "no-console": "off",
-        "promise/prefer-await-to-then": "off",
-        "no-use-before-define": "off",
       },
     },
   ],

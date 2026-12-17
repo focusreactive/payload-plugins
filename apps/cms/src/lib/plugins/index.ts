@@ -62,6 +62,7 @@ import {
 } from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
+import { orderNavGroups } from "./orderNavGroups";
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -180,7 +181,10 @@ export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ["page", "posts"],
     overrides: {
-      admin: { defaultColumns: ["from", "type", "isActive", "updatedAt"], group: "Settings" },
+      admin: {
+        defaultColumns: ["from", "type", "isActive", "updatedAt"],
+        group: ADMIN_GROUPS.site,
+      },
       // @ts-expect-error - `.map()` over the `Field` union returns spread object literals that TS
       // will not re-narrow to `Field`, so the callback's return type is not assignable to
       // `FieldsOverride`'s `Field[]`.
@@ -465,6 +469,7 @@ export const plugins: Plugin[] = [
   }),
 
   workflowsPlugin({
+    adminGroup: ADMIN_GROUPS.editorial,
     workflows: [editorialReview],
     access: accessPolicy.plugins.workflows,
   }),
@@ -496,6 +501,7 @@ export const plugins: Plugin[] = [
 
   auditLogPlugin({
     access: accessPolicy.plugins["audit-log"],
+    adminGroup: ADMIN_GROUPS.teamAndAccess,
   }),
 
   mcpPluginConfig,
@@ -515,4 +521,6 @@ export const plugins: Plugin[] = [
       schemaPromptMode: "auto",
     })
   ),
+
+  orderNavGroups,
 ];

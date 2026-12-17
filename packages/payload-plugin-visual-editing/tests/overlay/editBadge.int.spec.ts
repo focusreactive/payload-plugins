@@ -138,4 +138,19 @@ describe("the edit badge", () => {
     expect(label.style.transform).toMatch(/^translate\(.+px, 88px\)$/u);
     editBadge.dispose();
   });
+
+  it("says where a click goes, as the colour of the frame does", () => {
+    const target = document.createElement("h1");
+    document.body.append(target);
+    const editBadge = createEditBadge();
+    const textFor = (mark: "inline" | "admin" | "global") => {
+      editBadge.show(target, { clickHandler: () => undefined, href: "/admin", mark });
+      return editBadge.labelElement.textContent;
+    };
+
+    expect(textFor("admin")).toBe("Edit in admin");
+    expect(textFor("global")).toBe("Edit in admin");
+    expect(textFor("inline")).toBe("Edit");
+    editBadge.dispose();
+  });
 });

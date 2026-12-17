@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-json-form-builder [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@3.0.1...@focus-reactive/payload-plugin-json-form-builder@3.0.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **plugins:** keep relative time labels current under React Compiler ([#405](https://github.com/focusreactive/payload-plugins/issues/405)) ([a24277f](https://github.com/focusreactive/payload-plugins/commit/a24277f0a280657318d05f56081a16ee96c3c1d2))
+
 ## @focus-reactive/payload-plugin-json-form-builder [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@3.0.0...@focus-reactive/payload-plugin-json-form-builder@3.0.1) (2026-12-15)
 
 # @focus-reactive/payload-plugin-json-form-builder [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@2.2.0...@focus-reactive/payload-plugin-json-form-builder@3.0.0) (2026-12-09)

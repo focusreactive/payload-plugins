@@ -16,7 +16,8 @@ const rowKindOf = (level: RowLevel, translate: Translate): string =>
   blockLabelOf(level, translate) ?? translate(level.field.labels?.singular);
 
 const PanelHeader = ({ depth, onClose }: { depth: number; onClose: () => void }) => {
-  const { crumbLevels, documentTitle, keepPanels, levels, translate } = usePanelStackContext();
+  const { confined, crumbLevels, documentTitle, keepPanels, levels, translate } =
+    usePanelStackContext();
   const level = levels[depth];
   const crumbs = buildBreadcrumbs({ documentTitle, levels: crumbLevels, depth });
   const title = crumbLevels[depth]?.rowLabel ?? "";
@@ -24,7 +25,11 @@ const PanelHeader = ({ depth, onClose }: { depth: number; onClose: () => void })
   const showKind = kind && !title.startsWith(kind);
 
   return (
-    <div className={`${BASE}__header`}>
+    <div
+      className={[`${BASE}__header`, confined && `${BASE}__header--confined`]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <Breadcrumbs crumbs={crumbs} onNavigate={keepPanels} />
       <div className={`${BASE}__title-row`}>
         <h2 className={`${BASE}__title`} title={title}>
@@ -58,7 +63,7 @@ const PanelFields = ({ level }: { level: RowLevel }) => {
 };
 
 export const Panel = ({ depth }: { depth: number }) => {
-  const { confined, keepPanels, levels, ownerId } = usePanelStackContext();
+  const { keepPanels, levels, ownerId } = usePanelStackContext();
   const slug = `stacked-editing-${ownerId}-${depth}`;
   const { close } = usePanelModal(slug, () => keepPanels(depth));
   const level = levels[depth];
@@ -68,9 +73,7 @@ export const Panel = ({ depth }: { depth: number }) => {
 
   return (
     <Drawer
-      className={[`${BASE}__drawer`, confined && `${BASE}__drawer--confined`]
-        .filter(Boolean)
-        .join(" ")}
+      className={`${BASE}__drawer`}
       Header={<PanelHeader depth={depth} onClose={close} />}
       slug={slug}
     >

@@ -16,6 +16,16 @@ export interface AnalyticsFetchOptions {
 
 const API_BASE = "/api";
 
+async function errorMessageOf(res: Response): Promise<string> {
+  try {
+    const raw = (await res.json()) as { error?: unknown };
+
+    return typeof raw?.error === "string" ? raw.error : res.statusText;
+  } catch {
+    return res.statusText;
+  }
+}
+
 export async function analyticsFetch<TBody, TRes>(
   path: string,
   body: TBody,
@@ -30,17 +40,7 @@ export async function analyticsFetch<TBody, TRes>(
   });
 
   if (!res.ok) {
-    let message = res.statusText;
-
-    try {
-      const raw = (await res.json()) as { error?: unknown };
-
-      if (typeof raw?.error === "string") message = raw.error;
-    } catch {
-      message = res.statusText;
-    }
-
-    throw new AnalyticsHttpError(res.status, message);
+    throw new AnalyticsHttpError(res.status, await errorMessageOf(res));
   }
 
   return (await res.json()) as TRes;

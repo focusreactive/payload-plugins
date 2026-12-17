@@ -87,8 +87,7 @@ const world = (readable: boolean) => {
 };
 
 const call = async (
-  routes: Endpoint[],
-  payload: Payload,
+  { routes, payload }: { routes: Endpoint[]; payload: Payload },
   route: [string, string],
   routeParams: Record<string, string>,
   body: unknown = {}
@@ -128,8 +127,7 @@ describe("a user who may update the collection `header` but not the global `head
     const { routes, payload, writes } = world(true);
 
     const status = await call(
-      routes,
-      payload,
+      { routes, payload },
       ["post", `${G}/stale/dismiss`],
       { global_slug: "header" },
       { target_lng: "de" }
@@ -145,8 +143,7 @@ describe("a user who may update the collection `header` but not the global `head
     const { routes, payload } = world(true);
 
     const status = await call(
-      routes,
-      payload,
+      { routes, payload },
       ["post", "/translator/stale/dismiss"],
       {},
       { collection_slug: "header", collection_id: "1", target_lng: "de" }
@@ -160,8 +157,7 @@ describe("a user who may update the collection `header` but not the global `head
     const { routes, payload, runner, store } = world(true);
 
     const response = await call(
-      routes,
-      payload,
+      { routes, payload },
       ["post", `${G}/enqueue`],
       { global_slug: "header" },
       { target_lng: "de" }
@@ -184,7 +180,7 @@ describe("a user with no read on the global", () => {
     const { routes, payload } = world(false);
 
     expect(
-      await call(routes, payload, ["get", `${G}/document-state`], { global_slug: "header" })
+      await call({ routes, payload }, ["get", `${G}/document-state`], { global_slug: "header" })
     ).toBe(404);
   });
 
@@ -194,7 +190,7 @@ describe("a user with no read on the global", () => {
       await grants({ globals: { header: {} } });
       const { routes, payload, store } = world(false);
 
-      const status = await call(routes, payload, ["get", `${G}/${leaf}`], {
+      const status = await call({ routes, payload }, ["get", `${G}/${leaf}`], {
         global_slug: "header",
       });
 

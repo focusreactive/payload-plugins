@@ -214,9 +214,6 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     return Promise.resolve({ json: () => Promise.resolve(answer), ok } as Response);
   };
 
-  const refreshesAsked = () =>
-    isNextToAnAdmin ? toldToAdmin(VE_DOCUMENT_WRITTEN_TYPE).length : onEdited.mock.calls.length;
-
   const operations = () =>
     asked.filter(({ path }) => path === VE_ROW_OPERATION_PATH).map(({ body }) => body);
 
@@ -224,6 +221,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     postToAdmin.mock.calls
       .map(([message]) => message as Message)
       .filter((message) => message.type === type);
+
+  const refreshesAsked = () =>
+    isNextToAnAdmin ? toldToAdmin(VE_DOCUMENT_WRITTEN_TYPE).length : onEdited.mock.calls.length;
 
   const start = async () => {
     ctx = overlayCtx({

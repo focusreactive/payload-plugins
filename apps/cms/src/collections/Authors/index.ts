@@ -1,9 +1,11 @@
 import type { CollectionConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
+
 export const Authors: CollectionConfig<"authors"> = {
   admin: {
     defaultColumns: ["name", "avatar", "updatedAt"],
-    group: "Blog",
+    group: ADMIN_GROUPS.blog,
     pagination: {
       limits: [20, 50, 100],
     },

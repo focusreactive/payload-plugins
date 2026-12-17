@@ -1,9 +1,11 @@
 import type { CollectionConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
+
 export const Testimonials: CollectionConfig<"testimonials"> = {
   admin: {
     defaultColumns: ["author", "company", "rating", "updatedAt"],
-    group: "Content",
+    group: ADMIN_GROUPS.content,
     useAsTitle: "author",
   },
   fields: [

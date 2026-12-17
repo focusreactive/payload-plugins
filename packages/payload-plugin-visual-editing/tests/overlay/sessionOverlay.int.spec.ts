@@ -300,7 +300,7 @@ describe("the session of a page, followed", () => {
     it("stays in view while the editor hovers editable text", async () => {
       page = { ...FRAMED, chosenMode: "always" };
       start();
-      startSessionOverlay(main, () => scope, session);
+      const overlay = startSessionOverlay(main, () => scope, session);
       await flushMutations();
 
       heading.dispatchEvent(new MouseEvent("mouseenter"));
@@ -308,6 +308,7 @@ describe("the session of a page, followed", () => {
 
       expect(host()?.isConnected).toBe(true);
       expect(host()?.getAttributeNames()).not.toContain("data-hidden");
+      overlay.dispose();
     });
 
     it("reports the mode the editor picks", () => {

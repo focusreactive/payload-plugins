@@ -1,3 +1,5 @@
+import type { CollectionAdminOptions } from "payload";
+
 import type {
   ACTOR_SOURCES,
   ACTOR_TYPES,
@@ -78,6 +80,7 @@ export type AuditRetentionOptions = {
 export type AuditLogPluginOptions = {
   enabled?: boolean;
   slug?: string;
+  adminGroup?: CollectionAdminOptions["group"];
   excludeCollections?: string[];
   excludeGlobals?: string[];
   retention?: AuditRetentionOptions;

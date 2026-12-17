@@ -29,7 +29,7 @@ import { BlocksFieldWithPresets as BlocksFieldWithPresets_f0a4a6f21f15d606fa328a
 import { VariantsField as VariantsField_1e5bf2338fb8c7d4f6284f3e67c93951 } from '@focus-reactive/payload-plugin-ab/admin/VariantsField'
 import { default as default_f92a3d296845594e652be9bf4e33832b } from '@focus-reactive/payload-plugin-translator/client/shared/ui/GuardedTarget/GuardedTarget.server'
 import { SeoButton as SeoButton_0275c4dc7702e5d88e7eb977a6a3d442 } from '@focus-reactive/payload-plugin-seo/components/SeoButton'
-import { WorkflowIndicator as WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8 } from '@focus-reactive/payload-plugin-workflows/client'
+import { WorkflowHeaderAction as WorkflowHeaderAction_63e386ba431515598c367cace1b00e26 } from '@focus-reactive/payload-plugin-workflows/rsc'
 import { BlockLabelWithPresets as BlockLabelWithPresets_f0a4a6f21f15d606fa328a5e35f17d11 } from '@focus-reactive/payload-plugin-presets/client'
 import { PresetAdminComponentPreview as PresetAdminComponentPreview_f0a4a6f21f15d606fa328a5e35f17d11 } from '@focus-reactive/payload-plugin-presets/client'
 import { PresetAdminComponentCellWrapper as PresetAdminComponentCellWrapper_f0a4a6f21f15d606fa328a5e35f17d11 } from '@focus-reactive/payload-plugin-presets/client'
@@ -89,7 +89,7 @@ export const importMap = {
   "@focus-reactive/payload-plugin-ab/admin/VariantsField#VariantsField": VariantsField_1e5bf2338fb8c7d4f6284f3e67c93951,
   "@focus-reactive/payload-plugin-translator/client/shared/ui/GuardedTarget/GuardedTarget.server#default": default_f92a3d296845594e652be9bf4e33832b,
   "@focus-reactive/payload-plugin-seo/components/SeoButton#SeoButton": SeoButton_0275c4dc7702e5d88e7eb977a6a3d442,
-  "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator": WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8,
+  "@focus-reactive/payload-plugin-workflows/rsc#WorkflowHeaderAction": WorkflowHeaderAction_63e386ba431515598c367cace1b00e26,
   "@focus-reactive/payload-plugin-presets/client#BlockLabelWithPresets": BlockLabelWithPresets_f0a4a6f21f15d606fa328a5e35f17d11,
   "@focus-reactive/payload-plugin-presets/client#PresetAdminComponentPreview": PresetAdminComponentPreview_f0a4a6f21f15d606fa328a5e35f17d11,
   "@focus-reactive/payload-plugin-presets/client#PresetAdminComponentCellWrapper": PresetAdminComponentCellWrapper_f0a4a6f21f15d606fa328a5e35f17d11,

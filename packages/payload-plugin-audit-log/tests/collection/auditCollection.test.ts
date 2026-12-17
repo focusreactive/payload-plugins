@@ -102,6 +102,12 @@ describe("buildAuditCollection", () => {
     expect(named).toEqual([]);
   });
 
+  it("sits in the admin group the project names, Settings by default", () => {
+    expect(c.admin?.group).toBe("Settings");
+    const group = { en: "Team & access" };
+    expect(buildAuditCollection(normalizeOptions({ adminGroup: group })).admin?.group).toBe(group);
+  });
+
   it("lists the newest events first", () => {
     expect(c.defaultSort).toBe("-occurredAt");
   });

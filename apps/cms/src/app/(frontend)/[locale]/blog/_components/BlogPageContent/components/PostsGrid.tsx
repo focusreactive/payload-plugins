@@ -1,4 +1,4 @@
-import { BlogPostCard } from "@/components/blog";
+import { BlogCardGrid, BlogPostCard } from "@/components/blog";
 import { getTranslations } from "next-intl/server";
 import NextImage from "next/image";
 
@@ -16,7 +16,7 @@ export async function PostsGrid({ posts }: PostsGridProps) {
   const t = await getTranslations("blog");
 
   return (
-    <div className="grid grid-cols-1 gap-[22px] min-[621px]:grid-cols-2 min-[981px]:grid-cols-3">
+    <BlogCardGrid>
       {posts.map((post) => {
         const heroImage =
           typeof post.heroImage === "object" && post.heroImage !== null
@@ -47,6 +47,6 @@ export async function PostsGrid({ posts }: PostsGridProps) {
           </Link>
         );
       })}
-    </div>
+    </BlogCardGrid>
   );
 }

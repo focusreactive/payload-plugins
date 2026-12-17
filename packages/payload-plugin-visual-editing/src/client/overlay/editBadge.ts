@@ -35,6 +35,12 @@ export type OwnerOf = (document: VeDocument) => string | null;
 
 const noOwner: OwnerOf = () => null;
 
+const LABEL_TEXT_BY_MARK: Record<TargetMark, string> = {
+  admin: "Edit in admin",
+  global: "Edit in admin",
+  inline: "Edit",
+};
+
 export type BadgeAction = {
   label: string;
   run: (openField: () => void) => void;
@@ -159,8 +165,11 @@ export function createEditBadge(
   } as Partial<CSSStyleDeclaration>);
 
   const label = document.createElement("a");
-  // security-allow raw-html: a constant SVG icon and label of the plugin
-  label.innerHTML = `${LABEL_ICON_SVG}<span>Edit</span>`;
+  // security-allow raw-html: a constant SVG icon of the plugin
+  label.innerHTML = LABEL_ICON_SVG;
+  const labelText = document.createElement("span");
+  labelText.textContent = LABEL_TEXT_BY_MARK.inline;
+  label.append(labelText);
   const owner = document.createElement("span");
   owner.setAttribute(DATA_VE_OWNER_ATTR, "");
   Object.assign(owner.style, OWNER_STYLES);
@@ -245,6 +254,7 @@ export function createEditBadge(
       const mark = config.mark ?? "inline";
       anchor.style.border = activeBorderOf(mark);
       label.style.background = accentOfMark(mark);
+      labelText.textContent = LABEL_TEXT_BY_MARK[mark];
       action.style.background = accentOfMark(mark);
       nameOwner(config.document ? ownerOf(config.document) : null);
       reposition(target);

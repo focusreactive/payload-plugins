@@ -3,7 +3,7 @@
 import { cn } from "@/components/utils";
 import { Link } from "@/components/shared";
 
-import { useBlogFilter } from "../../app/(frontend)/[locale]/blog/_components/BlogPageContent/components/BlogFilterProvider";
+import { usePendingNavigation } from "@/components/PendingNavigation";
 
 interface FilterChipProps {
   href: string;
@@ -12,7 +12,7 @@ interface FilterChipProps {
 }
 
 export function FilterChip({ href, label, isActive }: FilterChipProps) {
-  const { isPending, pendingHref, navigate } = useBlogFilter();
+  const { isPending, pendingHref, navigate } = usePendingNavigation();
 
   const isTarget = isActive || pendingHref === href;
   const isDimmed = isPending && !isTarget;

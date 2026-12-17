@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import type { KeyphraseEntry } from "./keyphraseState";
 import { entriesOrBlank } from "./keyphraseStorage";
 import type { RemoteSaver } from "./remoteSaver";
@@ -27,30 +27,30 @@ export function useRemoteSync({
 }: RemoteSyncArgs): RemoteSync {
   const pendingRef = useRef(pending);
 
-  const cancelSync = useCallback(() => {
+  const cancelSync = () => {
     pendingRef.current = null;
-  }, []);
+  };
 
-  const uploadBrowserCopy = useCallback(async () => {
+  const uploadBrowserCopy = async () => {
     const uploaded = listRef.current;
     const outcome = await saver?.save(uploaded, { ifAbsent: true });
     if (outcome?.status === "exists" && listRef.current === uploaded) {
       replaceList(entriesOrBlank(outcome.keyphrases));
     }
-  }, [listRef, replaceList, saver]);
+  };
 
-  const retryUnsaved = useCallback(() => {
+  const retryUnsaved = () => {
     saver?.schedule(listRef.current);
     void saver?.flush();
-  }, [listRef, saver]);
+  };
 
-  const syncOnOpen = useCallback(() => {
+  const syncOnOpen = () => {
     const sync = pendingRef.current;
     pendingRef.current = null;
 
     if (sync === "upload") void uploadBrowserCopy();
     if (sync === "retry") retryUnsaved();
-  }, [retryUnsaved, uploadBrowserCopy]);
+  };
 
   return { syncOnOpen, cancelSync };
 }

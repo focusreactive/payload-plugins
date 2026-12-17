@@ -191,6 +191,7 @@ Pick the values for your own proxy chain; the plugin cannot tell how many proxie
 | `access` | required | `{ export }`: the gate from your access policy, `accessPolicy.plugins["audit-log"]` |
 | `enabled` | `true` | `false` adds nothing to the config |
 | `slug` | `"audit-events"` | Slug of the log collection |
+| `adminGroup` | `"Settings"` | Admin nav group of the log: a string, a `{ [locale]: label }` record, or `false` to leave it out of the nav |
 | `excludeCollections` | `[]` | Collections not to log; the log itself is always excluded |
 | `excludeGlobals` | `[]` | Globals not to log |
 | `retention` | not set | `{ days, queue?, cron? }`: delete events older than `days` (1-36500) |

@@ -1,7 +1,7 @@
 "use client";
 
 import { toast, useConfig } from "@payloadcms/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PLUGIN_NAME } from "../lib/constants";
 import type { DeployCapabilities, DeployLog, DeployStatus } from "../types";
@@ -69,7 +69,7 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
     };
   }, [base]);
 
-  const load = useCallback(async () => {
+  const load = async () => {
     if (!can?.viewStatus) {
       return;
     }
@@ -91,7 +91,7 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
     setMissing(false);
     setError(null);
     setStatus(body);
-  }, [base, query, can]);
+  };
 
   const phase = status?.phase;
   const active = phase === "queued" || phase === "building" || pending !== null;
@@ -155,34 +155,31 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
     };
   }, [wantLog, deployId, phase, base, query]);
 
-  const act = useCallback(
-    async (action: DeployAction, body: Record<string, string> = {}) => {
-      setPending(action);
-      const res = await fetch(`${base}/${action}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...target, ...body }),
-      }).catch(() => null);
-      const result = res ? await res.json().catch(() => null) : null;
-      if (!res?.ok) {
-        setPending(null);
-        toast.error(failureMessage(res?.status, result?.error));
-        await load();
-        return;
-      }
+  const act = async (action: DeployAction, body: Record<string, string> = {}) => {
+    setPending(action);
+    const res = await fetch(`${base}/${action}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...target, ...body }),
+    }).catch(() => null);
+    const result = res ? await res.json().catch(() => null) : null;
+    if (!res?.ok) {
+      setPending(null);
+      toast.error(failureMessage(res?.status, result?.error));
       await load();
-      if (action === "build") {
-        setTimeout(
-          () => setPending((current) => (current === "build" ? null : current)),
-          STARTING_MS
-        );
-      } else {
-        setPending(null);
-      }
-    },
-    [base, query, load]
-  );
+      return;
+    }
+    await load();
+    if (action === "build") {
+      setTimeout(
+        () => setPending((current) => (current === "build" ? null : current)),
+        STARTING_MS
+      );
+    } else {
+      setPending(null);
+    }
+  };
 
   return {
     can,

@@ -240,12 +240,11 @@ describe("the client lint zones", () => {
     for (const probe of PROBES) rmSync(probeDir(probe), { recursive: true, force: true });
   });
 
-  it.each(PROBES.map((p) => [p.zone, p.refused ? "refuses" : "allows", p.at, p.file, p] as const))(
-    "%s %s %s/%s",
-    (_zone, _verdict, _at, _file, probe) => {
-      expect(refusedFiles.has(relative(REPO_ROOT, probePath(probe))), probe.specifier).toBe(
-        probe.refused
-      );
-    }
-  );
+  it.each(
+    PROBES.map((p) => [p.zone, p.refused ? "refuses" : "allows", `${p.at}/${p.file}`, p] as const)
+  )("%s %s %s", (_zone, _verdict, _location, probe) => {
+    expect(refusedFiles.has(relative(REPO_ROOT, probePath(probe))), probe.specifier).toBe(
+      probe.refused
+    );
+  });
 });

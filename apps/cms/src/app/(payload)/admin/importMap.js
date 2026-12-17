@@ -37,7 +37,7 @@ import { VariantsField as VariantsField_1e5bf2338fb8c7d4f6284f3e67c93951 } from 
 import { default as default_f92a3d296845594e652be9bf4e33832b } from '@focus-reactive/payload-plugin-translator/client/shared/ui/GuardedTarget/GuardedTarget.server'
 import { PreserveAutosaveEdits as PreserveAutosaveEdits_39eb0920977e9164f764a165b8c797cc } from '../../../components/admin/PreserveAutosaveEdits'
 import { SeoButton as SeoButton_0275c4dc7702e5d88e7eb977a6a3d442 } from '@focus-reactive/payload-plugin-seo/components/SeoButton'
-import { WorkflowIndicator as WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8 } from '@focus-reactive/payload-plugin-workflows/client'
+import { WorkflowHeaderAction as WorkflowHeaderAction_63e386ba431515598c367cace1b00e26 } from '@focus-reactive/payload-plugin-workflows/rsc'
 import { PreviewPageBridge as PreviewPageBridge_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
 import { OpenFormAnnouncer as OpenFormAnnouncer_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
 import { FormFocusSync as FormFocusSync_ec3bc0b0b5b9a6c0c60998da34f40f5d } from '@focus-reactive/payload-plugin-visual-editing/admin'
@@ -125,7 +125,7 @@ export const importMap = {
   "@focus-reactive/payload-plugin-translator/client/shared/ui/GuardedTarget/GuardedTarget.server#default": default_f92a3d296845594e652be9bf4e33832b,
   "/components/admin/PreserveAutosaveEdits#PreserveAutosaveEdits": PreserveAutosaveEdits_39eb0920977e9164f764a165b8c797cc,
   "@focus-reactive/payload-plugin-seo/components/SeoButton#SeoButton": SeoButton_0275c4dc7702e5d88e7eb977a6a3d442,
-  "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator": WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8,
+  "@focus-reactive/payload-plugin-workflows/rsc#WorkflowHeaderAction": WorkflowHeaderAction_63e386ba431515598c367cace1b00e26,
   "@focus-reactive/payload-plugin-visual-editing/admin#PreviewPageBridge": PreviewPageBridge_ec3bc0b0b5b9a6c0c60998da34f40f5d,
   "@focus-reactive/payload-plugin-visual-editing/admin#OpenFormAnnouncer": OpenFormAnnouncer_ec3bc0b0b5b9a6c0c60998da34f40f5d,
   "@focus-reactive/payload-plugin-visual-editing/admin#FormFocusSync": FormFocusSync_ec3bc0b0b5b9a6c0c60998da34f40f5d,

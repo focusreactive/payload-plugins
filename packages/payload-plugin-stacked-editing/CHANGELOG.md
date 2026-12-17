@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-stacked-editing [2.1.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.1.2...@focus-reactive/payload-plugin-stacked-editing@2.1.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **stacked-editing:** keep an open panel visible when Live Preview toggles ([#404](https://github.com/focusreactive/payload-plugins/issues/404)) ([1b86352](https://github.com/focusreactive/payload-plugins/commit/1b863520bc11f81272ec9cefe6b8f816c21af42e))
+
 ## @focus-reactive/payload-plugin-stacked-editing [2.1.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.1.1...@focus-reactive/payload-plugin-stacked-editing@2.1.2) (2026-12-15)
 
 ## @focus-reactive/payload-plugin-stacked-editing [2.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.1.0...@focus-reactive/payload-plugin-stacked-editing@2.1.1) (2026-12-10)

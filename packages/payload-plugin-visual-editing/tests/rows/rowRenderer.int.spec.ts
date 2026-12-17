@@ -18,6 +18,13 @@ const PLACEHOLDER_HEIGHT = 240;
 
 const RENDERED_HEIGHT = 600;
 
+const placeholder = () => {
+  const element = document.createElement("div");
+  element.setAttribute("style", "height: 60px");
+  element.textContent = "Cards";
+  return element;
+};
+
 const drawnPlaceholder = () => {
   const element = placeholder();
   element.getBoundingClientRect = () =>
@@ -31,13 +38,6 @@ const CARDS: RowToRender = {
   docId: "7",
   kind: "collection",
   path: "layout",
-};
-
-const placeholder = () => {
-  const element = document.createElement("div");
-  element.setAttribute("style", "height: 60px");
-  element.textContent = "Cards";
-  return element;
 };
 
 const showHtml = (into: HTMLElement, html: string, shown: () => void) => {
