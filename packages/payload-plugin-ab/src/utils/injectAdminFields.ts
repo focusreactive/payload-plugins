@@ -27,10 +27,27 @@ function hideOnVariant(field: Field): Field {
   } as Field;
 }
 
-/** Find a top-level field by name and patch it. Returns the new fields array. */
+/**
+ * Find a field by name and patch it. Returns the new fields array.
+ *
+ * Looks through containers that add no data level (row, collapsible, unnamed group, unnamed tab),
+ * because a field inside them still lives at the document's top level. Named groups, named tabs,
+ * arrays and blocks are not entered: a field there has a different data path.
+ */
 function patchField(fields: Field[], name: string, patcher: (f: Field) => Field): Field[] {
   return fields.map((f) => {
     if ("name" in f && f.name === name) return patcher(f);
+    if (f.type === "row" || f.type === "collapsible" || (f.type === "group" && !("name" in f))) {
+      return { ...f, fields: patchField(f.fields, name, patcher) } as Field;
+    }
+    if (f.type === "tabs") {
+      return {
+        ...f,
+        tabs: f.tabs.map((tab) =>
+          "name" in tab ? tab : { ...tab, fields: patchField(tab.fields, name, patcher) }
+        ),
+      } as Field;
+    }
     return f;
   });
 }
