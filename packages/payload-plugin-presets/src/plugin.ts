@@ -13,12 +13,10 @@ import type {
   Tab,
 } from "payload";
 
-import packageJson from "../package.json";
 import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates";
+import { PACKAGE_NAME } from "./constants";
 import { PRESETS_SKILL } from "./mcp/skill";
 
-/** Default npm package name */
-const DEFAULT_PACKAGE_NAME = packageJson.name;
 const DEFAULT_SLUG = "presets";
 
 /**
@@ -37,7 +35,7 @@ export function getPluginComponentPath(
   componentName: string,
   entry: "client" | "rsc" = "client"
 ): string {
-  const resolvedName = packageName ?? DEFAULT_PACKAGE_NAME;
+  const resolvedName = packageName ?? PACKAGE_NAME;
 
   // If it looks like a local path (@/ or ./ or ../), use full component path
   if (

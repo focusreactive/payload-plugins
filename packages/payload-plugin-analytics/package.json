@@ -66,7 +66,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && tsc -p tsconfig.build.json --emitDeclarationOnly --declarationMap",
+    "build": "tsup && tsc -p tsconfig.build.json --emitDeclarationOnly --declarationMap && tsc-alias -p tsconfig.build.json --resolve-full-paths",
     "dev": "tsup --watch",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
@@ -130,6 +130,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.3.5",
+    "tsc-alias": "1.9.12",
     "tsup": "8.0.0",
     "typescript": "5.7.3",
     "vitest": "^5.1.2"

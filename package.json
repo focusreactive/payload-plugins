@@ -16,6 +16,7 @@
     "check-types": "turbo run check-types && tsgo --noEmit -p scripts",
     "check-security": "bun packages/security-check/src/cli.ts",
     "check-audit": "bun scripts/audit.ts",
+    "check-node-imports": "bun scripts/check-node-imports.ts",
     "release": "multi-semantic-release --ignore-private-packages",
     "prepare": "lefthook install"
   },
