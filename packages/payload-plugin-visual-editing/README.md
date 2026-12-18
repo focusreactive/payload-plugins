@@ -2,7 +2,7 @@
 
 `@focus-reactive/payload-plugin-visual-editing`
 
-[visual editing demo](https://github.com/user-attachments/assets/14cd7b50-26ce-4fe9-834f-e50c8900346a)
+[visual editing demo](https://github.com/user-attachments/assets/f2ba7c85-572a-4de4-8c9a-5cd86561dc91)
 
 This plugin adds click-to-edit to the Payload CMS Live Preview.
 On draft reads the plugin writes an invisible marker into every text value.
