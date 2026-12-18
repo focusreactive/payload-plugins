@@ -2,15 +2,12 @@ import type { Payload } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Rest } from "../support/restRequests";
-import type { Site } from "../support/realPayload";
-
 import { STALE_SAVE_MESSAGE, STALE_SAVE_STATUS } from "../../src/server/hooks/staleSaveHook";
 import { rememberPageWrite } from "../../src/server/pageWrites";
 import { storedDocumentOf } from "../../src/server/storedDocument";
 import { withoutMarker } from "../../src/shared/stegaText";
-import { START_TIMEOUT_MS, seedSite, startRealPayload } from "../support/realPayload";
-import { restOf } from "../support/restRequests";
+import { START_TIMEOUT_MS, type Site, seedSite, startRealPayload } from "../support/realPayload";
+import { type Rest, restOf } from "../support/restRequests";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
 const NAME = "stale-saves";

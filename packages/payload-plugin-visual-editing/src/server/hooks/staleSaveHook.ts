@@ -1,6 +1,9 @@
-import type { CollectionBeforeChangeHook, GlobalBeforeChangeHook, PayloadRequest } from "payload";
-
-import { APIError } from "payload";
+import {
+  APIError,
+  type CollectionBeforeChangeHook,
+  type GlobalBeforeChangeHook,
+  type PayloadRequest,
+} from "payload";
 
 import type { VeDocument } from "../../shared/protocol";
 

@@ -41,12 +41,12 @@ import {
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
-import { FORESEEN_MOVE_MS } from "../../src/client/rows/foreseenRows";
 import {
   DATA_VE_FORESEEN_ATTR,
   DATA_VE_GHOST_ATTR,
   FORESEEN_GONE,
   FORESEEN_HIDDEN,
+  FORESEEN_MOVE_MS,
 } from "../../src/client/rows/foreseenRows";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 
