@@ -2,15 +2,14 @@ import type { FormState } from "payload";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { RowsForm } from "../../src/admin/inlineEditing/rowOperation";
+import { type RowsForm, turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
 import type { OpenDocumentForm } from "../../src/admin/inlineEditing/useOpenDocumentForm";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
 import type { VeRowOperation } from "../../src/shared/protocol";
-import type { PayloadForm } from "../support/payloadForm";
+import { type PayloadForm, emptyRowBuilder, payloadFormOf } from "../support/payloadForm";
 
 import { createUnsavedRowOperations } from "../../src/admin/inlineEditing/unsavedRowOperations";
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import { turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
 import { answerRowsRequest } from "../../src/admin/inlineEditing/rowsRequest";
 import { ROW_ADD_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import {
@@ -22,8 +21,6 @@ import {
   ROWS_SETTLE_CHECK_MS,
   writesInTurnOf,
 } from "../../src/admin/inlineEditing/settlingRows";
-
-import { emptyRowBuilder, payloadFormOf } from "../support/payloadForm";
 
 const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
 

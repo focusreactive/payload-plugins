@@ -1,4 +1,4 @@
-import type { VeRowOperation, VeRowOptions } from "../../shared/protocol.js";
+import type { VeRowOperation, VeRowOptions } from "../../shared/protocol";
 
 export type RowAvailability = {
   add: boolean;

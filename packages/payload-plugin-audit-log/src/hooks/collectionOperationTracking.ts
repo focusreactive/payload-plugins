@@ -13,13 +13,11 @@ import {
   takeOpFlags,
   withOperationFlags,
 } from "../core/requestState";
-import { flagsOfSave } from "../core/saveFlags";
-import type { OpFlags, SaveArgs } from "../core/saveFlags";
+import { flagsOfSave, type OpFlags, type SaveArgs } from "../core/saveFlags";
 import { submittedSecretFields } from "../core/secretFields";
 import { openWrittenDocCapture, takeWrittenDoc } from "../db/writtenDocCapture";
 import { failOpen } from "../utils/failOpen";
-import { readsWithFallbackLocale } from "../utils/locales";
-import type { LocaleOfRequest } from "../utils/locales";
+import { readsWithFallbackLocale, type LocaleOfRequest } from "../utils/locales";
 import { hasAutosave, hasDrafts } from "../utils/versions";
 
 type Doc = Record<string, unknown>;

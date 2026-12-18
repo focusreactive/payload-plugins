@@ -16,14 +16,9 @@ afterAll(async () => {
   await ctx?.cleanup();
 });
 
-describe("apps/dev translator access", () => {
+describe("apps/dev translator access guard", () => {
   it("lets a user of the admin user collection through", async () => {
-    const user = await createUser(ctx.payload, "translator-caller@test.dev");
-
-    const res = await callEndpoint(ctx.payload, "get", COLLECTION_STATUS, {
-      routeParams,
-      user: { ...user, collection: "users" },
-    });
+    const res = await callEndpoint(ctx.payload, "get", COLLECTION_STATUS, { routeParams });
 
     expect(res.status).toBe(200);
   });
@@ -37,7 +32,7 @@ describe("apps/dev translator access", () => {
 
     const res = await callEndpoint(ctx.payload, "get", COLLECTION_STATUS, {
       routeParams,
-      user: { ...key, collection: MCP_KEYS },
+      user: { id: key.id, collection: MCP_KEYS },
     });
 
     expect(res.status).toBe(403);

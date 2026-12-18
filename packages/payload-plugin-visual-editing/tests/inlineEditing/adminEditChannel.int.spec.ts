@@ -1,16 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type {
-  AdminAnswers,
-  AdminEditChannel,
-} from "../../src/client/inlineEditing/adminEditChannel";
-import type {
-  VeFieldEditMessage,
-  VePickMediaMessage,
-  VeRichTextStateRequestMessage,
-} from "../../src/shared/protocol";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type AdminAnswers,
+  type AdminEditChannel,
   CLOSED_ADMIN_CHECK_MS,
   createAdminEditChannel,
   MEDIA_API_TIME_LIMIT_MS,
@@ -19,6 +11,9 @@ import {
   ROW_ANSWER_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/adminEditChannel";
 import {
+  type VeFieldEditMessage,
+  type VePickMediaMessage,
+  type VeRichTextStateRequestMessage,
   VE_DOCUMENT_SAVED_TYPE,
   VE_BLOCK_TEMPLATES_PATH,
   VE_ENDPOINT_ANSWER_TYPE,
@@ -68,7 +63,7 @@ const STATE = editorState(paragraph(textNode("Hello")));
 
 const FORMATS = { hasLinks: false, hasQuotes: false, headings: [], lists: [], textFormats: 1 };
 
-type AdminWindow = { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
+type AdminWindow = { closed: boolean; postMessage: Mock };
 
 const answersOf = <Answer>() => ({
   answered: vi.fn<(answer: Answer) => void>(),

@@ -1,8 +1,6 @@
-import type { ElementNode, LexicalNode, RangeSelection } from "lexical";
+import { type ElementNode, type LexicalNode, type RangeSelection, $isTextNode } from "lexical";
 
-import { $isTextNode } from "lexical";
-
-import { $isPageLinkNode, PageLinkNode } from "./pageLinkNode.js";
+import { $isPageLinkNode, PageLinkNode } from "./pageLinkNode";
 
 export const $linkAround = (node: LexicalNode): PageLinkNode | null => {
   for (let ancestor: LexicalNode | null = node; ancestor; ancestor = ancestor.getParent()) {

@@ -1,20 +1,19 @@
-import type { PlainObject } from "./plainObject.js";
-import type {
-  VeBlockOption,
-  VeBlockTemplateOption,
-  VeDocument,
-  VeRowOperation,
-  VeRowOperationAnswer,
-  VeRowOptions,
-  VeRowPlace,
-  VeRowRefusal,
-  VeRowsField,
-} from "./protocol.js";
+import { type PlainObject, isPlainObject } from "./plainObject";
+import {
+  type VeBlockOption,
+  type VeBlockTemplateOption,
+  type VeDocument,
+  type VeRowOperation,
+  type VeRowOperationAnswer,
+  type VeRowOptions,
+  type VeRowPlace,
+  type VeRowRefusal,
+  type VeRowsField,
+  VE_ROW_REFUSALS,
+} from "./protocol";
 
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey.js";
-import { isPlainObject } from "./plainObject.js";
-import { VE_ROW_REFUSALS } from "./protocol.js";
-import { documentAddressOf, isVeDocument, veDocumentOf } from "./veDocument.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey";
+import { documentAddressOf, isVeDocument, veDocumentOf } from "./veDocument";
 
 export const ROWS_CHANGED: VeRowRefusal = "changed";
 

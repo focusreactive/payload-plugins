@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
-import type { PageRow, RowTargets } from "../../src/client/rows/rowTargets";
+import { type FieldTracker, createFieldTracker } from "../../src/client/overlay/fieldTracker";
+import { type PageRow, type RowTargets, createRowTargets } from "../../src/client/rows/rowTargets";
 
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
-import { createRowTargets } from "../../src/client/rows/rowTargets";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 import { DATA_VE_LAYER_ATTR } from "../../src/client/overlay/constants";
 import { rowAddressOf, rowsFieldAddressOf } from "../../src/shared/rowOperation";

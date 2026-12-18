@@ -1,14 +1,17 @@
-import type { DOMExportOutput, LexicalNode, NodeKey, SerializedLexicalNode } from "lexical";
+import {
+  type DOMExportOutput,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedLexicalNode,
+  DecoratorNode,
+} from "lexical";
 
-import { DecoratorNode } from "lexical";
+import type { EditorNode } from "../../../shared/richText/editorNodes";
+import { type OpaqueNodeJson, OPAQUE_NODE_TYPE, OPAQUE_NODE_VERSION } from "./editableState";
 
-import type { EditorNode } from "../../../shared/richText/editorNodes.js";
-import type { OpaqueNodeJson } from "./editableState.js";
-
-import { isPlainObject } from "../../../shared/plainObject.js";
-import { ACCENT_VAR, DEFAULT_ACCENT } from "../../overlay/constants.js";
-import { DATA_VE_OPAQUE_ATTR } from "../richTextTwin.js";
-import { OPAQUE_NODE_TYPE, OPAQUE_NODE_VERSION } from "./editableState.js";
+import { isPlainObject } from "../../../shared/plainObject";
+import { ACCENT_VAR, DEFAULT_ACCENT } from "../../overlay/constants";
+import { DATA_VE_OPAQUE_ATTR } from "../richTextTwin";
 
 export { DATA_VE_OPAQUE_ATTR };
 

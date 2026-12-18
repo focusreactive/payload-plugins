@@ -1,8 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useId } from "react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { CategoryResult } from "../../../../engine/types/analysis";
 import { IconButton } from "../../../../ui/IconButton";
 import { Notice } from "../../../../ui/Notice";

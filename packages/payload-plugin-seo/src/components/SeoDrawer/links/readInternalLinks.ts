@@ -1,6 +1,5 @@
 import { MAX_LINKED_DOCS } from "../../../constants";
-import type { DocTarget } from "../../../keyphrases/docTarget";
-import { docTargetKey, readDocId } from "../../../keyphrases/docTarget";
+import { type DocTarget, docTargetKey, readDocId } from "../../../keyphrases/docTarget";
 import { isRecord } from "../../../utils/isRecord";
 
 type UnknownRecord = Record<string, unknown>;

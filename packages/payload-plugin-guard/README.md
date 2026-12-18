@@ -416,6 +416,71 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 - It throws when the plugin or the capability does not exist, or when the config did not go through `withAccessPolicy`, because that is a mistake in the code, not an answer.
 - A capability is never enough on its own: check the user's right on the document as well, as a panel endpoint does.
 
+### MCP tools and skills
+
+A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`.
+MCP access is closed by default: a tool exists only for a capability the project grants for MCP, in the plugin's policy entry.
+
+```ts
+plugins: {
+  ab: {
+    createVariant: isEditor,
+    splitTraffic: isAdmin,
+    mcp: { createVariant: isEditor },
+  },
+},
+```
+
+An agent acts for the user who owns the MCP API key and never gets more than that user has in the panel.
+`mcp` only narrows: a capability works over MCP when the panel gate admits the user and the `mcp` gate of that capability admits them too.
+A capability with no `mcp` gate is refused over MCP.
+Write `mcp: "all"` to allow every capability over MCP with the panel gates alone:
+
+```ts
+plugins: {
+  ab: { createVariant: isEditor, splitTraffic: isAdmin, mcp: "all" },
+},
+```
+
+The gates a plugin reads from `options.access` follow the same rule for a caller on the `mcp` channel.
+So a plugin hook that checks a capability also holds when an agent writes through Payload's own collection tools.
+When the project has `mcpPlugin` and the plugin's entry has `mcp`, the guard adds the plugin's skill and its granted tools to the MCP plugin's options before it runs.
+
+```ts
+import { z } from "zod";
+
+setup: ({ config, guard }) => {
+  guard.tool({
+    name: "createVariant",
+    capability: "createVariant",
+    description: "Creates an A/B test variant of a page. Read the ab skill first.",
+    parameters: { collection: z.enum(["pages"]), id: z.union([z.string(), z.number()]) },
+    input: parseCreateVariantInput(guard.slug),
+    handler: async ({ input, caller }) => await createVariant({ input, caller }),
+  });
+  guard.skill({
+    description: "A/B tests of pages: create a variant, edit it, split traffic, stop a test.",
+    body: "# A/B testing\n\nA variant is a copy of an original page...",
+  });
+  return config;
+};
+```
+
+- The tool is named `<plugin>_<name>` (`ab_createVariant`).
+  It runs only for a panel user on the `mcp` channel whom both the panel gate and the `mcp` gate admit; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
+- A tool whose capability has no `mcp` grant is not registered.
+  The skill is registered when the plugin's entry has `mcp`, even an empty `mcp: {}`, which suits a plugin that agents use only through collection tools.
+- `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
+- The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
+  A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
+- Text that people wrote and a tool returns goes through `fenceUntrusted(text)`, which strips every `<untrusted>` tag variant and wraps the text in `<untrusted>...</untrusted>`; add `untrustedText: UNTRUSTED_NOTICE` to the answer.
+  `fenceUntrustedDeep(value)` does the same for every string inside an object or array, keys and non-string values untouched; use it when a tool returns a whole result of visitor- or user-written strings.
+- The skill is short Markdown for agents: when to use the plugin, the steps, and the rules.
+  The guard adds one `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before it uses a plugin's tools.
+- Each tool, `getSkill` included, gets a switch on every MCP API key, like any custom MCP tool.
+  Payload turns a new switch on for existing keys, and with database migrations each tool adds a column to `payload-mcp-api-keys`, so create a migration.
+- The plugin must run before `mcpPlugin`, which Payload runs with `order: 10`; otherwise building the config fails with an error that says so.
+
 ### Local API: `caller` and `system`
 
 `caller` runs the Local API as the requesting user, with `overrideAccess: false`; it does not accept `overrideAccess`, `user` or `showHiddenFields`.

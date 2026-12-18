@@ -1,19 +1,17 @@
-import type { LiveRichTextIdentity } from "../client/instantPreview/liveRichTextOf.js";
+import { type LiveRichTextIdentity, liveRichTextOf } from "../client/instantPreview/liveRichTextOf";
 import type {
   LiveRichText,
   RenderUnsavedRichText,
-} from "../client/instantPreview/unsavedRender/liveRichText.js";
+} from "../client/instantPreview/unsavedRender/liveRichText";
 import type {
   RenderSources,
   RichTextRenders,
-} from "../client/instantPreview/unsavedRender/renderSources.js";
-import type { OverlayScope } from "../client/overlayScope.js";
+} from "../client/instantPreview/unsavedRender/renderSources";
+import { type OverlayScope, startLiveRichText } from "../client/overlayScope";
 
-import { liveRichTextOf } from "../client/instantPreview/liveRichTextOf.js";
-import { startLiveRichText } from "../client/overlayScope.js";
-import { withVisualEditingPath } from "../client/withVisualEditingPath.js";
-import { isPlainObject } from "../shared/plainObject.js";
-import { DATA_VE_LIVE_RICH_TEXT_ATTR } from "../shared/protocol.js";
+import { withVisualEditingPath } from "../client/withVisualEditingPath";
+import { isPlainObject } from "../shared/plainObject";
+import { DATA_VE_LIVE_RICH_TEXT_ATTR } from "../shared/protocol";
 
 export type RenderRichTextHtml = RenderUnsavedRichText<string>;
 
@@ -45,13 +43,17 @@ export const richTextAttributes = (value: unknown): Record<string, string> => {
   };
 };
 
+type LiveRichTextWiring = {
+  scope: OverlayScope;
+  adminOrigin: () => string;
+  sources: RenderSources;
+  renders: RichTextRenders<string>;
+};
+
 const startElement = (
   element: Element,
   identity: LiveRichTextIdentity,
-  scope: OverlayScope,
-  adminOrigin: () => string,
-  sources: RenderSources,
-  renders: RichTextRenders<string>
+  { scope, adminOrigin, sources, renders }: LiveRichTextWiring
 ): (() => void) => {
   const saved = { node: element.innerHTML, shape: identity.shape };
   let live: LiveRichText<string> | null = null;
@@ -82,18 +84,13 @@ const startElement = (
 
 export function startLiveRichTextElements(
   root: HTMLElement,
-  scope: OverlayScope,
-  adminOrigin: () => string,
-  sources: RenderSources,
-  renders: RichTextRenders<string>
+  wiring: LiveRichTextWiring
 ): () => void {
-  if (!sources.canShow(renders)) return stopNothing;
+  if (!wiring.sources.canShow(wiring.renders)) return stopNothing;
   const stops = [...root.querySelectorAll(`[${DATA_VE_LIVE_RICH_TEXT_ATTR}]`)].flatMap(
     (element) => {
       const identity = identityOf(element);
-      return identity
-        ? [startElement(element, identity, scope, adminOrigin, sources, renders)]
-        : [];
+      return identity ? [startElement(element, identity, wiring)] : [];
     }
   );
   return () => {

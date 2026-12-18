@@ -3,6 +3,7 @@ export type LeafType =
   | "textarea"
   | "number"
   | "date"
+  | "color"
   | "richText"
   | "upload"
   | "checkbox"
@@ -50,6 +51,7 @@ export const TYPES = [
   "textarea",
   "number",
   "date",
+  "color",
   "richText",
   "upload",
   "checkbox",
@@ -75,30 +77,31 @@ export const isTyped = (value: unknown): value is TypedRoot =>
 
 export type ResolveUpload = (url: string) => unknown;
 
-const fieldsOf = (fields: TypedNode[], resolve?: ResolveUpload) =>
-  Object.fromEntries(
-    fields
-      .filter((field) => !field.hidden)
-      .map((field) => [field.name, flattenNode(field, resolve)])
-  );
+const blankValue = (type: LeafType | string) =>
+  type === "checkbox" ? false : type === "number" || type === "date" ? null : "";
 
-const flattenNode = (node: TypedNode, resolve?: ResolveUpload): unknown => {
-  if (node.type === "array") {
-    return (node.rows ?? [])
-      .filter(
-        (row) =>
-          !row.some((field) => field.name === HIDDEN && "value" in field && field.value === true)
-      )
-      .map((row) =>
-        row.length === 1 && !row[0].name ? flattenNode(row[0], resolve) : fieldsOf(row, resolve)
-      );
-  }
-  if ("fields" in node) return fieldsOf(node.fields, resolve);
-  if (!isKnown(node)) return node;
-  const value = node.value ?? blankValue(node.type);
-  if (node.type === "upload" && resolve && typeof value === "string" && value)
-    return resolve(value);
-  return value;
+const fieldsOf = (fields: TypedNode[], resolve?: ResolveUpload) => {
+  const flattenNode = (node: TypedNode): unknown => {
+    if (node.type === "array") {
+      return (node.rows ?? [])
+        .filter(
+          (row) =>
+            !row.some((field) => field.name === HIDDEN && "value" in field && field.value === true)
+        )
+        .map((row) =>
+          row.length === 1 && !row[0].name ? flattenNode(row[0]) : fieldsOf(row, resolve)
+        );
+    }
+    if ("fields" in node) return fieldsOf(node.fields, resolve);
+    if (!isKnown(node)) return node;
+    const value = node.value ?? blankValue(node.type);
+    if (node.type === "upload" && resolve && typeof value === "string" && value)
+      return resolve(value);
+    return value;
+  };
+  return Object.fromEntries(
+    fields.filter((field) => !field.hidden).map((field) => [field.name, flattenNode(field)])
+  );
 };
 
 export const uploadUrls = (value: unknown): string[] => {
@@ -115,16 +118,13 @@ export const uploadUrls = (value: unknown): string[] => {
   return found;
 };
 
-const blankValue = (type: LeafType | string) =>
-  type === "checkbox" ? false : type === "number" || type === "date" ? null : "";
-
 export const flatten = (value: unknown, resolve?: ResolveUpload) =>
   isTyped(value) ? fieldsOf(value, resolve) : value;
 
 export const blankRow = (shape: TypedNode[]): TypedNode[] =>
   shape.map((field) =>
     field.type === "array"
-      ? { ...field, fields: rowShape(field), rows: [] }
+      ? { ...field, fields: blankRow(field.rows?.[0] ?? field.fields ?? []), rows: [] }
       : "fields" in field
         ? { ...field, fields: blankRow(field.fields ?? []) }
         : { ...field, value: blankValue(field.type) }

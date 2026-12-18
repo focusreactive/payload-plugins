@@ -1,3 +1,34 @@
+## @focus-reactive/payload-plugin-comments [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@3.0.1...@focus-reactive/payload-plugin-comments@3.0.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **plugins:** keep relative time labels current under React Compiler ([#405](https://github.com/focusreactive/payload-plugins/issues/405)) ([a24277f](https://github.com/focusreactive/payload-plugins/commit/a24277f0a280657318d05f56081a16ee96c3c1d2))
+
+## @focus-reactive/payload-plugin-comments [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@3.0.0...@focus-reactive/payload-plugin-comments@3.0.1) (2026-12-10)
+
+# @focus-reactive/payload-plugin-comments [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.1.0...@focus-reactive/payload-plugin-comments@3.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
 # @focus-reactive/payload-plugin-comments [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.0.2...@focus-reactive/payload-plugin-comments@2.1.0) (2026-12-08)
 
 

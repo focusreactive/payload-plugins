@@ -2,32 +2,32 @@ import type { CollectionConfig, Field, GlobalConfig } from "payload";
 
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
-import type { ValueExcludePredicate } from "./excludeValues.js";
-import type { Enrichment } from "./server/markedReads.js";
+import { type ValueExcludePredicate, defaultExcludeValues } from "./excludeValues";
+import type { Enrichment } from "./server/markedReads";
 
-import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "./shared/mediaOption.js";
-import { PACKAGE_NAME } from "./shared/packageName.js";
-import { defaultExcludeValues } from "./excludeValues.js";
-import { createReadHooks } from "./server/hooks/readHooks.js";
+import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "./shared/mediaOption";
+import { PACKAGE_NAME } from "./shared/packageName";
+import { createReadHooks } from "./server/hooks/readHooks";
 import {
   createGlobalUnsavedRichTextHook,
   createUnsavedRichTextHook,
-} from "./server/unsavedRichText/hooks.js";
-import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
+} from "./server/unsavedRichText/hooks";
+import { createSchemaCache, withSchemaCache } from "./server/schemaCache";
 import {
   createCollectionStaleSaveHook,
   createGlobalStaleSaveHook,
-} from "./server/hooks/staleSaveHook.js";
-import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
-import { withStoredValuesKept } from "./server/hooks/storedValuesHook.js";
-import { registerVisualEditingEndpoints } from "./server/endpoints.js";
-import type { RenderHtml } from "./server/endpoints.js";
-import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
-import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded.js";
+} from "./server/hooks/staleSaveHook";
+import { createStripStegaHook } from "./server/hooks/stripStegaHook";
+import { withStoredValuesKept } from "./server/hooks/storedValuesHook";
+import { registerVisualEditingEndpoints, type RenderHtml } from "./server/endpoints";
+import type { BlockTemplates } from "./server/rowTemplates/blockTemplates";
+import { VISUAL_EDITING_SKILL } from "./mcp/skill";
+import { registerPreviewTool } from "./mcp/tools";
+import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded";
 import {
   withDocumentControlsCollection,
   withDocumentControlsGlobal,
-} from "./server/withDocumentControls.js";
+} from "./server/withDocumentControls";
 
 export {
   defaultExcludeValues,
@@ -36,14 +36,14 @@ export {
   isSlug,
   isUrl,
   type ValueExcludePredicate,
-} from "./excludeValues.js";
+} from "./excludeValues";
 
-export { stripMarkers } from "./stripMarkers.js";
+export { stripMarkers } from "./stripMarkers";
 export {
   OPEN_FIELD_EVENT,
   announceOpenField,
   type OpenFieldEventDetail,
-} from "./shared/openFieldEvent.js";
+} from "./shared/openFieldEvent";
 
 export {
   DEFAULT_MAX_UNSAVED_STATE_LENGTH,
@@ -51,10 +51,10 @@ export {
   readUnsavedRichText,
   type ReadUnsavedRichTextArgs,
   type UnsavedRichTextDepth,
-} from "./readUnsavedRichText.js";
-export { newRowOf, type NewRow, type NewRowOfArgs } from "./newRowOf.js";
-export { isUnsavedRichTextRead } from "./server/unsavedRichText/readContext.js";
-export type { LiveRichTextField, LiveRichTextRequest } from "./shared/protocol.js";
+} from "./readUnsavedRichText";
+export { newRowOf, type NewRow, type NewRowOfArgs } from "./newRowOf";
+export { isUnsavedRichTextRead } from "./server/unsavedRichText/readContext";
+export type { LiveRichTextField, LiveRichTextRequest } from "./shared/protocol";
 
 declare module "payload" {
   interface RequestContext {
@@ -94,12 +94,12 @@ export type VisualEditingPluginConfig = {
   syncScroll?: boolean;
 };
 
-export type { RenderHtml } from "./server/endpoints.js";
+export type { RenderHtml } from "./server/endpoints";
 export type {
   BlockTemplate,
   BlockTemplates,
   BlockTemplatesArgs,
-} from "./server/rowTemplates/blockTemplates.js";
+} from "./server/rowTemplates/blockTemplates";
 
 export const visualEditingPlugin = createGuardedPlugin<
   VisualEditingPluginConfig,
@@ -152,6 +152,8 @@ export const visualEditingPlugin = createGuardedPlugin<
       : [];
     const fieldsOf = (fields: Field[]) => (inlineEditing ? withStoredValuesKept(fields) : fields);
 
+    registerPreviewTool(guard, adminBasePath);
+    guard.skill(VISUAL_EDITING_SKILL);
     if (instantPreview) {
       registerVisualEditingEndpoints(guard, {
         blockTemplates: pluginConfig.blockTemplates,
@@ -159,6 +161,7 @@ export const visualEditingPlugin = createGuardedPlugin<
         inlineEditing,
         readWholeDocument: pluginConfig.readWholeDocument,
         renderHtml: pluginConfig.renderHtml,
+        rowOperations: documentControlsOptions.rowOperations,
         rowVisibilityField: pluginConfig.rowVisibilityField,
       });
     }

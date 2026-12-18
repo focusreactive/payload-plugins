@@ -1,5 +1,7 @@
-import { getTitleProgress } from "@yoast/search-metadata-previews/build/helpers/progress";
-import type { LengthProgress } from "@yoast/search-metadata-previews/build/helpers/progress";
+import {
+  getTitleProgress,
+  type LengthProgress,
+} from "@yoast/search-metadata-previews/build/helpers/progress";
 import { AVG_GLYPH_PX } from "../../constants/generation";
 
 export { AVG_GLYPH_PX };

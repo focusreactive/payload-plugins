@@ -1,5 +1,6 @@
 import type { GlobalConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { generateSeoFields } from "@/lib/utils/seoFields";
@@ -8,7 +9,7 @@ import { revalidateSiteSettings } from "./hooks/revalidateSiteSettings";
 
 export const SiteSettings: GlobalConfig = {
   admin: {
-    group: "Settings",
+    group: ADMIN_GROUPS.site,
   },
   fields: [
     {
@@ -57,14 +58,14 @@ export const SiteSettings: GlobalConfig = {
                   type: "upload",
                   relationTo: "media",
                   label: {
-                    en: "Admin Panel Icon",
-                    es: "Icono del panel de administración",
+                    en: "Site Icon",
+                    es: "Icono del sitio",
                   },
                   admin: {
                     width: "50%",
                     description: {
-                      en: "Shown when the sidebar is collapsed. SVG or PNG, 32×32px.",
-                      es: "Se muestra con la barra lateral colapsada. SVG o PNG, 32×32px.",
+                      en: "Browser tab icon of the site and the admin, and the collapsed sidebar icon. Square SVG or PNG, at least 32×32px.",
+                      es: "Icono de la pestaña del navegador del sitio y del panel, y de la barra lateral colapsada. SVG o PNG cuadrado, de al menos 32×32px.",
                     },
                   },
                 },

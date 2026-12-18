@@ -1,9 +1,9 @@
 import type { Payload } from "payload";
 
-import type { VeDocument } from "../shared/protocol.js";
+import type { VeDocument } from "../shared/protocol";
 
-import { isPlainObject } from "../shared/plainObject.js";
-import { documentAddressOf } from "../shared/veDocument.js";
+import { isPlainObject } from "../shared/plainObject";
+import { documentAddressOf } from "../shared/veDocument";
 
 const keyOf = (document: VeDocument): string =>
   `visual-editing:written-on-the-page:${documentAddressOf(document)}`;

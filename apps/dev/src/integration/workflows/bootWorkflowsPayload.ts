@@ -242,7 +242,15 @@ const workflowsPolicy = (config: SanitizedConfig) =>
       },
     },
     jobs: { run: isUser, queue: isUser, cancel: isUser },
-    plugins: { workflows: { view: isUser, start: isUser, fire: isUser, abort: isUser } },
+    plugins: {
+      workflows: {
+        view: isUser,
+        start: isUser,
+        fire: isUser,
+        abort: isUser,
+        mcp: "all",
+      },
+    },
     allowedEndpoints: (["get", "post"] as const).map((method) => ({
       method,
       path: "/mcp",
@@ -395,7 +403,13 @@ export async function bootWorkflowsPayload(
             throw new Error(`handler boom ${"x".repeat(300)}`);
           },
         },
-        access: { view: isUser, start: isUser, fire: isUser, abort: isUser },
+        access: {
+          view: isUser,
+          start: isUser,
+          fire: isUser,
+          abort: isUser,
+          mcp: "all",
+        },
         ...(options.rules ? { rules: options.rules } : {}),
         ...(options.documentAccess ? { documentAccess: options.documentAccess } : {}),
         ...(options.visibility ? { visibility: options.visibility } : {}),

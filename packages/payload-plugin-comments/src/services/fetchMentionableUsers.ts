@@ -1,9 +1,8 @@
-import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
-import type { CommentsServer } from "./context";
+import type { CommentsServer, PanelCall } from "./context";
 import { scopeOf } from "./tenancy";
 import { mentionableUsers } from "./users";
 
 export const fetchMentionableUsers =
   (server: CommentsServer) =>
-  async ({ req, principal }: PanelHandlerArgs<undefined>) =>
+  async ({ req, principal }: Pick<PanelCall<undefined>, "principal" | "req">) =>
     await mentionableUsers(req, server, scopeOf(server, principal.user));

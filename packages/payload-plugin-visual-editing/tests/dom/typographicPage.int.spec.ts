@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VisualEditing } from "../../src/dom";
-import type { TypographicCard } from "../support/typographicText";
-
-import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { STORAGE_KEY } from "../../src/client/visualEditingMode";
-import { mountVisualEditing } from "../../src/dom";
-import { ADMIN_ORIGIN, restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
-import { flushMutations } from "../support/time";
+import { type VisualEditing, mountVisualEditing } from "../../src/dom";
 import {
+  type TypographicCard,
   countObserverCallbacks,
   markedAt,
   PAGE_CARD_COUNT,
@@ -16,6 +10,11 @@ import {
   SETTLED_OBSERVER_CALLBACKS,
   typographicCards,
 } from "../support/typographicText";
+
+import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
+import { STORAGE_KEY } from "../../src/client/visualEditingMode";
+import { ADMIN_ORIGIN, restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
+import { flushMutations } from "../support/time";
 
 const cardElementOf = ({ author, label, photo, photoPath, title, titlePath }: TypographicCard) => {
   const card = document.createElement("article");

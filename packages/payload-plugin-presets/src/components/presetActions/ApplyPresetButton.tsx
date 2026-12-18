@@ -10,12 +10,13 @@ import {
   useAuth,
 } from "@payloadcms/ui";
 import type { Data, FormState } from "payload";
-import { getParentPath, getPresetTypeFromPath, buildSubFieldStateFromPreset } from "../utils.js";
-import { usePresetsConfig } from "../usePresetsConfig.js";
+import { getParentPath, getPresetTypeFromPath, buildSubFieldStateFromPreset } from "../utils";
+import { usePresetsConfig } from "../usePresetsConfig";
 
 import "./index.scss";
 
 export function ApplyPresetButton() {
+  "use no memo";
   const { slug: collectionSlug, presetTypes, excludeKeys } = usePresetsConfig();
 
   const { user, permissions } = useAuth();

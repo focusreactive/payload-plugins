@@ -11,6 +11,7 @@ import { generateNotFoundMeta } from "@/lib/utils/generateNotFoundMeta";
 import { parseSlugToPath } from "@/lib/utils/parseSlugToPath";
 import { BreadcrumbsJsonLd } from "@/components/seo/components";
 import type { Locale } from "@/lib/types";
+import { getAbOriginalPage } from "@/dal/getAbOriginalPage";
 import { getPageBySlug } from "@/dal/getPageBySlug";
 import { isEditingTheDraft } from "@/dal";
 import { PayloadRedirects } from "@/components/PayloadRedirects";
@@ -42,6 +43,8 @@ export default async function Page({ params }: Args) {
     return <PayloadRedirects url={url} locale={locale} />;
   }
 
+  const original = await getAbOriginalPage(page, locale);
+
   const pageRef =
     decodedSegments[0] === "home" || decodedSegments.length === 0
       ? SYNTHETIC_REFS.home
@@ -53,7 +56,7 @@ export default async function Page({ params }: Args) {
       <Header data={page.header as HeaderType} editable={draft} />
       <main>
         <div>
-          <BreadcrumbsJsonLd items={page.breadcrumbs} locale={locale} />
+          <BreadcrumbsJsonLd items={original?.breadcrumbs ?? page.breadcrumbs} locale={locale} />
 
           <PayloadRedirects disableNotFound url={url} locale={locale} />
 

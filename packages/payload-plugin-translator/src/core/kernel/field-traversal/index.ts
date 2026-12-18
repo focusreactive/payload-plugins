@@ -1,31 +1,14 @@
-export { findFieldByPath } from "./findFieldByPath.js";
-export type { FieldPathResult } from "./findFieldByPath.js";
-export { hasFields, isBlockItem, isTabsField } from "./guards.js";
-export { classifyField, matchElementById, resolveBlockFields, tabScopes } from "./kernel.js";
-export { projectFieldsToFieldLike } from "./projectFieldLike.js";
-export {
-  fieldAffectsData,
-  fieldIsArrayType,
-  fieldIsBlockType,
-  fieldIsGroupType,
-  tabHasName,
-} from "./predicates.js";
+export { findFieldByPath } from "./findFieldByPath";
+export { classifyField, resolveBlockFields, tabScopes } from "./kernel";
+export { projectFieldsToFieldLike } from "./projectFieldLike";
+export { referencedBlocks } from "./referencedBlocks";
 export type {
   ArrayFieldLike,
   BlockLike,
   BlocksFieldLike,
   ChildCursor,
-  ChildOutput,
-  ContainerInfo,
   FieldLike,
-  FieldStructure,
   FieldWalker,
-  GroupFieldLike,
-  LeafField,
-  LeafFieldLike,
-  TabLike,
-  TabScope,
-  TabsFieldLike,
-  WalkSignal,
-} from "./types.js";
-export { walkFields } from "./walkFields.js";
+} from "./types";
+export { walkFields } from "./walkFields";
+export { ARRAY_ELEMENT, blockElement, elementName, inlineBlocks, walkSchema } from "./walkSchema";

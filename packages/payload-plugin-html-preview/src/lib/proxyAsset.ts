@@ -1,7 +1,7 @@
 import { sandboxHeaders } from "@focus-reactive/payload-plugin-guard";
 
-import { MAX_ASSET_BYTES } from "./constants.js";
-import { siteFetch } from "./siteFetch.js";
+import { MAX_ASSET_BYTES } from "./constants";
+import { siteFetch } from "./siteFetch";
 
 const PASSED_HEADERS = ["content-type", "cache-control", "etag", "last-modified"];
 

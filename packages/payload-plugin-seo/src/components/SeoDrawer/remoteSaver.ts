@@ -128,7 +128,9 @@ export function createRemoteSaver(
     pending = list;
     saveKeyphrases(backupKey, list);
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), KEYPHRASE_SAVE_DELAY_MS);
+    timer = setTimeout(() => {
+      void flush();
+    }, KEYPHRASE_SAVE_DELAY_MS);
   };
 
   return { schedule, save, flush };

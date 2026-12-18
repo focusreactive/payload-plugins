@@ -7,7 +7,10 @@ import { confidence } from "./confidence";
  * lift, and the session floor; the leader is the highest-confidence variant overall.
  */
 export function pickWinner(candidates: WinnerCandidate[], opts: WinnerOpts): WinnerPick {
-  if (candidates.length === 0) {
+  const byConfidence = [...candidates].sort((a, b) => confidence(b.zScore) - confidence(a.zScore));
+  const [leader] = byConfidence;
+
+  if (!leader) {
     return {
       winnerBucket: null,
       leaderBucket: null,
@@ -15,9 +18,6 @@ export function pickWinner(candidates: WinnerCandidate[], opts: WinnerOpts): Win
   }
 
   const confidenceThreshold = 1 - opts.alpha / 2;
-  const byConfidence = [...candidates].sort((a, b) => confidence(b.zScore) - confidence(a.zScore));
-
-  const leaderBucket = byConfidence[0]!.bucket;
   const winner = byConfidence.find(
     (c) =>
       confidence(c.zScore) >= confidenceThreshold &&
@@ -27,6 +27,6 @@ export function pickWinner(candidates: WinnerCandidate[], opts: WinnerOpts): Win
 
   return {
     winnerBucket: winner?.bucket ?? null,
-    leaderBucket,
+    leaderBucket: leader.bucket,
   };
 }

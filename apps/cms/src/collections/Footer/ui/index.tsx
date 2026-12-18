@@ -1,7 +1,6 @@
 import { NextLink } from "@/components/shared/NextLink";
 
-import { Media } from "@/components/media";
-import type { MediaProps, PreparedMedia } from "@/components/media";
+import { Media, type MediaProps, type PreparedMedia } from "@/components/media";
 import { SOCIAL_PLATFORM_LABELS, SocialIcon } from "@/components/SocialIcon";
 import { cn } from "@/components/utils";
 import type { FooterLink, IFooterProps } from "./types";
@@ -97,7 +96,7 @@ export function Footer({
               className="flex flex-col gap-6"
               {...group.rowAttrs}
             >
-              <h5 className="text-overline text-subtle-foreground">{group.label}</h5>
+              <p className="text-overline text-subtle-foreground">{group.label}</p>
               <ul className="flex flex-col gap-3">
                 {group.links.map((link, linkIndex) => (
                   <li key={linkIndex} {...link.rowAttrs}>

@@ -10,5 +10,5 @@ export function getPathFromBreadcrumbs(breadcrumbs?: Page["breadcrumbs"]): strin
     return undefined;
   }
 
-  return lastBreadcrumb.url.replace(/^\//, "");
+  return lastBreadcrumb.url.replace(/^\//u, "");
 }

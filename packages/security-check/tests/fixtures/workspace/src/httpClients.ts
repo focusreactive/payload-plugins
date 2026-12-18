@@ -1,5 +1,5 @@
 import axios from "axios";
-import got from "got";
+import { got } from "got";
 import * as http from "node:http";
 import { request } from "node:https";
 

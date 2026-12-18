@@ -1,4 +1,4 @@
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey";
 
 type Rows = Readonly<
   Record<

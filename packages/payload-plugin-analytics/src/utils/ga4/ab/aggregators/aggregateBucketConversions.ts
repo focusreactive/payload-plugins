@@ -1,5 +1,4 @@
-import { dim, metricInt } from "../../rows";
-import type { Ga4Row } from "../../rows";
+import { dim, metricInt, type Ga4Row } from "../../rows";
 
 export function aggregateBucketConversions(rows: Ga4Row[]): {
   byBucket: Record<string, { convertingSessions: number; rawConversions: number }>;
@@ -20,12 +19,25 @@ export function aggregateBucketConversions(rows: Ga4Row[]): {
     rawByBucket.set(bucket, (rawByBucket.get(bucket) ?? 0) + count);
 
     if (sid) {
-      (convSessions.get(bucket) ?? convSessions.set(bucket, new Set()).get(bucket)!).add(sid);
+      let sessions = convSessions.get(bucket);
+      if (!sessions) {
+        sessions = new Set();
+        convSessions.set(bucket, sessions);
+      }
+      sessions.add(sid);
 
       if (leadType) {
-        const perLead =
-          leadSessions.get(bucket) ?? leadSessions.set(bucket, new Map()).get(bucket)!;
-        (perLead.get(leadType) ?? perLead.set(leadType, new Set()).get(leadType)!).add(sid);
+        let perLead = leadSessions.get(bucket);
+        if (!perLead) {
+          perLead = new Map();
+          leadSessions.set(bucket, perLead);
+        }
+        let perLeadSessions = perLead.get(leadType);
+        if (!perLeadSessions) {
+          perLeadSessions = new Set();
+          perLead.set(leadType, perLeadSessions);
+        }
+        perLeadSessions.add(sid);
       }
     }
   }
@@ -39,8 +51,9 @@ export function aggregateBucketConversions(rows: Ga4Row[]): {
 
   const byBucketLead: Record<string, Record<string, number>> = {};
   for (const [b, perLead] of leadSessions) {
-    byBucketLead[b] = {};
-    for (const [lt, set] of perLead) byBucketLead[b]![lt] = set.size;
+    const counts: Record<string, number> = {};
+    for (const [lt, set] of perLead) counts[lt] = set.size;
+    byBucketLead[b] = counts;
   }
   return { byBucket, byBucketLead };
 }

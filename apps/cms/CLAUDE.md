@@ -50,7 +50,7 @@ src/
 │   ├── plugins/               #   plugin wiring (index.ts, seoPlugin, mcp) + per-plugin app glue (ab/, analytics/)
 │   ├── dal/                   #   Domain Access Layer — import root @/dal — see lib/dal/README.md
 │   ├── database/              #   Postgres adapter + migrations
-│   ├── search/                #   pgvector semantic search
+│   ├── search/                #   site search: stemmed text match + pgvector semantic match
 │   ├── config/                #   i18n, blog, customPages
 │   ├── constants/             #   default values
 │   ├── i18n/                  #   next-intl integration
@@ -111,6 +111,7 @@ so a deeply nested field inside a block can overflow and make `payload migrate:c
 - `@focus-reactive/payload-plugin-scheduling` — scheduled publishing on serverless
 - `@focus-reactive/payload-plugin-translator` — AI translation (OpenAI provider)
 - `@focus-reactive/payload-plugin-ab` — A/B testing with middleware-driven variant rewrites
+- `@focus-reactive/payload-plugin-workflows` - Editorial review of pages and posts (`lib/plugins/workflows/`), not required to publish
 - MCP plugin — exposes content tools to AI agents
 
 A plugin's **app-side wiring** (config, adapters, provider components) lives under `src/lib/plugins/<name>/` — e.g. `lib/plugins/ab/` (middleware adapter, cookies, variant data) and `lib/plugins/analytics/` (GA4 provider). The published feature itself lives in the monorepo `packages/payload-plugin-<name>/`.

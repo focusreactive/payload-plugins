@@ -1,28 +1,26 @@
-import type { EndpointCaller } from "../../shared/endpointCaller.js";
-import type { MediaApi } from "../../shared/mediaApi.js";
-import type {
-  VeDocument,
-  VeEditedField,
-  VePickedMedia,
-  VePickMediaMessage,
-  VeRichTextStateRequestMessage,
-} from "../../shared/protocol.js";
-import type { RowExecutor } from "../rows/rowExecutor.js";
+import { type EndpointCaller, directEndpointCaller } from "../../shared/endpointCaller";
+import { type MediaApi, payloadMediaApi } from "../../shared/mediaApi";
+import {
+  type VeDocument,
+  type VeEditedField,
+  type VePickedMedia,
+  type VePickMediaMessage,
+  type VeRichTextStateRequestMessage,
+  VE_DOCUMENT_WRITTEN_TYPE,
+} from "../../shared/protocol";
+import type { RowExecutor } from "../rows/rowExecutor";
 import type {
   AdminAnswers,
   AdminEditChannel,
   AnsweredRichText,
   VeToldOfAnEdit,
-} from "./adminEditChannel.js";
-import type { AdminFormRoute, AdminForms } from "./adminForms.js";
+} from "./adminEditChannel";
+import type { AdminFormRoute, AdminForms } from "./adminForms";
 
-import { directEndpointCaller } from "../../shared/endpointCaller.js";
-import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { VE_DOCUMENT_WRITTEN_TYPE } from "../../shared/protocol.js";
-import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument";
 
-import { findAdminWindow, isFramedByAdmin } from "../adminWindow.js";
-import { endpointRowExecutor } from "../rows/endpointRowExecutor.js";
+import { findAdminWindow, isFramedByAdmin } from "../adminWindow";
+import { endpointRowExecutor } from "../rows/endpointRowExecutor";
 
 export interface AdminOfThePage {
   readonly endpoint: EndpointCaller;

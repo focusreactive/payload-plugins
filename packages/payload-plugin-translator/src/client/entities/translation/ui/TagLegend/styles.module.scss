@@ -1,0 +1,16 @@
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+.entry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+
+  dd {
+    margin: 0;
+  }
+}

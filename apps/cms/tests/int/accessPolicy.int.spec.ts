@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import { census } from "@focus-reactive/payload-plugin-guard";
+import { accessPolicy } from "@/access.policy";
 import type { Migration, Payload, SanitizedConfig } from "payload";
 import { Client, type Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -36,9 +37,10 @@ vi.mock("@/lib/auth/oidc/discovery", () => ({
 
 vi.mock("@/components/shared/RichText/Body", () => ({ RichTextBody: () => null }));
 
-vi.mock("@/lib/search/generateEmbedding", () => ({
-  generateEmbedding: async () => Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0)),
-}));
+vi.mock("@/lib/search/generateEmbedding", () => {
+  const embedding = async () => Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0));
+  return { generateEmbedding: embedding, generateQueryEmbedding: vi.fn(embedding) };
+});
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const SERVER = "http://localhost:3333";
@@ -48,7 +50,12 @@ let adminUrl: URL;
 let payload: Payload;
 let config: SanitizedConfig;
 let handleEndpoints: typeof import("payload").handleEndpoints;
-const tokens: Record<"admin" | "author" | "editor", string> = { admin: "", author: "", editor: "" };
+const tokens: Record<"admin" | "author" | "editor" | "user", string> = {
+  admin: "",
+  author: "",
+  editor: "",
+  user: "",
+};
 
 const localDatabaseUrl = () => {
   const url = new URL(process.env.DATABASE_URL ?? "");
@@ -106,6 +113,7 @@ beforeAll(async () => {
   process.env.GA4_MEASUREMENT_ID = "G-TEST0000";
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = "G-TEST0000";
   process.env.GA4_PROPERTY_ID = "000000000";
+  process.env.MCP_API_KEY = "local-content-agent-key";
 
   ({ handleEndpoints } = await import("payload"));
   config = await (await import("@/payload.config")).default;
@@ -116,6 +124,7 @@ beforeAll(async () => {
   await signIn("admin");
   await signIn("author");
   await signIn("editor");
+  await signIn("user");
 }, 120_000);
 
 afterAll(async () => {
@@ -127,9 +136,27 @@ afterAll(async () => {
 });
 
 const ADMIN_ONLY_PLUGIN_ENDPOINTS = [
-  ["POST", "/ab/variants"],
-  ["GET", "/audit-log/export"],
-  ["DELETE", "/translator/cancel-by-collection"],
+  ["POST", "/ab/variants", {}],
+  ["GET", "/audit-log/export", undefined],
+  // Translating one document is ordinary staff work; queueing a list of them is the bulk right,
+  // which an editor does not hold. The cancel route is absent here: the sync runner cannot stop work.
+  [
+    "POST",
+    "/translator/enqueue-list",
+    { collection_slug: "page", collection_id: ["1"], target_lng: "es" },
+  ],
+] as const;
+
+const CONTENT_AGENT_ENDPOINTS = [
+  ["POST", "/content-agent/chat"],
+  ["GET", "/content-agent/conversations"],
+  ["GET", "/content-agent/messages"],
+  ["GET", "/content-agent/init"],
+  ["POST", "/content-agent/init"],
+  ["GET", "/content-agent/diff"],
+  ["POST", "/content-agent/publish"],
+  ["GET", "/content-agent/changes"],
+  ["POST", "/content-agent/discard"],
 ] as const;
 
 const publishPage = async (slug: string) => {
@@ -143,10 +170,16 @@ const publishPage = async (slug: string) => {
 
 describe("access policy of the CMS template", () => {
   it("boots with every endpoint either core, made by the guard, or listed with a reason", () => {
-    const unregistered = census(payload)
+    const listed = new Set(
+      (accessPolicy.allowedEndpoints ?? []).map(
+        ({ method, path }) => `${method.toUpperCase()} ${path}`
+      )
+    );
+    const unlisted = census(payload)
       .endpoints.filter((endpoint) => endpoint.origin === "unregistered")
-      .map(({ method, path }) => `${method} ${path}`);
-    expect(unregistered.toSorted()).toEqual(["GET /mcp", "POST /mcp"]);
+      .map(({ method, path }) => `${method} ${path}`)
+      .filter((route) => !listed.has(route));
+    expect(unlisted.toSorted()).toEqual([]);
   });
 
   it("refuses an anonymous caller on every plugin endpoint", async () => {
@@ -165,13 +198,21 @@ describe("access policy of the CMS template", () => {
   });
 
   it("refuses the lowest role on the admin-only plugin actions", async () => {
-    for (const [method, path] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
-      const { status } = await request(path, {
-        as: "editor",
-        body: method === "GET" ? undefined : {},
-        method,
-      });
+    for (const [method, path, body] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
+      const { status } = await request(path, { as: "editor", body, method });
       expect(status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it("refuses the content agent to anonymous callers and non-admins", async () => {
+    expect((await request("/content-agent/init", { as: "admin" })).status).toBe(200);
+    for (const [method, path] of CONTENT_AGENT_ENDPOINTS) {
+      const body = method === "GET" ? undefined : {};
+      expect((await request(path, { body, method })).status, `${method} ${path}`).toBe(401);
+      for (const role of ["user", "editor", "author"] as const) {
+        const { status } = await request(path, { as: role, body, method });
+        expect(status, `${role} ${method} ${path}`).toBe(403);
+      }
     }
   });
 
@@ -256,11 +297,23 @@ describe("access policy of the CMS template", () => {
     const result = await search({ locale: "en", query: "search" });
 
     expect(result.success).toBe(true);
-    const ids = result.success
-      ? result.data.flatMap((group) => group.items.map((item) => item.documentId))
-      : [];
+    const ids = result.success ? result.data.map((item) => item.documentId) : [];
     expect(ids).toContain(String(published.id));
     expect(ids).not.toContain(String(unpublished.id));
+  });
+
+  it("finds a page by a word of its title when the query embedding is unavailable", async () => {
+    const pricing = await publishPage("pricing");
+    requestHeaders.current = new Headers({ "x-forwarded-for": "198.51.100.2" });
+    const { generateQueryEmbedding } = await import("@/lib/search/generateEmbedding");
+    vi.mocked(generateQueryEmbedding).mockResolvedValueOnce(null);
+
+    const { search } = await import("@/lib/search/search");
+    const result = await search({ locale: "en", query: "price" });
+
+    expect(result.success && result.data.map((item) => item.documentId)).toEqual([
+      String(pricing.id),
+    ]);
   });
 });
 

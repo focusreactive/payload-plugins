@@ -1,4 +1,5 @@
 import {
+  type CANCEL_SYMBOL,
   cancel,
   confirm,
   intro,
@@ -42,11 +43,11 @@ function bail(): never {
   process.exit(0);
 }
 
-function unwrap<T>(value: T | symbol): T {
+function unwrap<T>(value: T | typeof CANCEL_SYMBOL): T {
   if (isCancel(value)) {
     bail();
   }
-  return value as T;
+  return value;
 }
 
 export function templateSource(argv: { ref?: string; fromLocal?: string }): TemplateSource {

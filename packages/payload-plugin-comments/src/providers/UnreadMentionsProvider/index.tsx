@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 
 interface UnreadMentionsContextValue {
   markedReadIds: ReadonlySet<number>;
@@ -18,12 +17,9 @@ interface Props {
 export function UnreadMentionsProvider({ children }: Props) {
   const [markedReadIds, setMarkedReadIds] = useState<ReadonlySet<number>>(() => new Set<number>());
 
-  const isMarkedRead = useCallback(
-    (commentId: number) => markedReadIds.has(commentId),
-    [markedReadIds]
-  );
+  const isMarkedRead = (commentId: number) => markedReadIds.has(commentId);
 
-  const rememberRead = useCallback((commentId: number) => {
+  const rememberRead = (commentId: number) => {
     setMarkedReadIds((prev) => {
       if (prev.has(commentId)) return prev;
 
@@ -32,12 +28,9 @@ export function UnreadMentionsProvider({ children }: Props) {
 
       return next;
     });
-  }, []);
+  };
 
-  const value = useMemo(
-    () => ({ markedReadIds, isMarkedRead, rememberRead }),
-    [markedReadIds, isMarkedRead, rememberRead]
-  );
+  const value = { markedReadIds, isMarkedRead, rememberRead };
 
   return <UnreadMentionsContext.Provider value={value}>{children}</UnreadMentionsContext.Provider>;
 }

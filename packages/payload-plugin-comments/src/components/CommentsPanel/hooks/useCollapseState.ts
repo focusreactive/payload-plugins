@@ -12,10 +12,13 @@ function readStorage(): Record<string, boolean> {
   }
 }
 
-function writeStorage(data: Record<string, boolean>) {
+function writeStorage(data: Record<string, boolean>): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function useCollapseState(
@@ -41,7 +44,7 @@ export function useCollapseState(
       if (next) {
         stored[groupKey] = true;
       } else {
-        delete stored[groupKey];
+        Reflect.deleteProperty(stored, groupKey);
       }
 
       writeStorage(stored);

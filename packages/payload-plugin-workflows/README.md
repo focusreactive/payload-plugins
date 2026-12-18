@@ -4,6 +4,8 @@
 
 [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows)
 
+[workflows demo](https://github.com/user-attachments/assets/94a56216-e1c4-466b-b096-2608d50be38e)
+
 This plugin adds approval workflows to Payload CMS 3.
 You define review stages in TypeScript next to your collections, and the plugin holds publishing until a reviewer approves.
 Editors and AI agents take the same steps with the same permissions, and every step is recorded in an append-only history.
@@ -14,9 +16,9 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 
 ![The author starts Editorial review and submits the page; the reviewer takes the review, Publish is refused while it is on hold, the reviewer approves and Publish goes through](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/flow.gif)
 
-| Stage indicator next to Save Draft and Publish | Dashboard widget: waiting on you, and a board per workflow |
+| Workflow button in the admin header, next to notifications | Dashboard widget: waiting on you, and a board per workflow |
 | --- | --- |
-| ![Page edit screen with the workflow indicator showing the Review stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/indicator.png) | ![Admin dashboard with the Workflows widget listing documents waiting on the user and a board of open documents by stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/dashboard.png) |
+| ![Page edit screen with the workflow button in the admin header, its badge saying it is your turn](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/indicator.png) | ![Admin dashboard with the Workflows widget listing documents waiting on the user and a board of open documents by stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/dashboard.png) |
 
 ## Features
 
@@ -24,7 +26,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - **Publishing on hold.** A stage's guard refuses publish, update or delete of the document while a run is in that stage.
   The check runs in collection hooks, so it holds for the admin, REST, GraphQL and the Local API.
 - **Approval bound to content.** With `requiredToPublish`, every publish needs a completed, approved run of the version being published, and each approval allows one publish.
-- **Admin UI.** An indicator next to Save and Publish opens a drawer with the stages, whose turn it is, the action buttons and the history.
+- **Admin UI.** A workflow button in the admin header of the document opens a drawer with the stages, whose turn it is, the action buttons and the history.
   A dashboard widget lists what waits on each user, with a board per workflow.
 - **History for audits.** Each step is one row in the `workflow-events` collection, written in the same transaction as the change and never updated.
 - **AI agents.** The plugin has five tools for AI SDK agents and for `@payloadcms/plugin-mcp`.
@@ -174,9 +176,12 @@ Payload refuses the publish with "Publishing is on hold. A reviewer must approve
 4. A stage's **guard** refuses publishing, saving or deleting the document while a run sits in that stage.
 5. A person and an agent do the same thing: **fire an action**, with the same permissions, unless the action is reserved for a person.
 
-Editors see the run in a small indicator next to Save and Publish.
-It shows a check and the final stage once the run completed, and just the dot or check on narrow screens.
-The indicator opens a drawer laid out like Payload's document view.
+Editors see the run in a square workflow button in the admin header, beside the other header actions such as notifications.
+It shows on the edit screen of a document a workflow covers, when the user may view workflows and there is a run or one they may start; list views, the dashboard and the versions and API tabs do not show it.
+A badge on it gives the status: your turn or required before publishing (warning), completed (success), stuck or not loaded (error); a run in progress on someone else has no badge.
+Its tooltip and accessible name say the workflow, the stage and whose turn it is.
+It reads the state again after each save of the document.
+The button opens a drawer laid out like Payload's document view.
 The main column holds the stages, whose turn it is, what is on hold and the actions the user may take.
 An action with params opens a short form in their place.
 When a person's step with params sent the run back, a banner says who and why.
@@ -187,10 +192,11 @@ Agents use the same operations through a set of tools.
 
 ## What the plugin adds
 
-The plugin adds the indicator (`admin.components.edit.beforeDocumentControls`) and its hooks to each collection a workflow names.
+The plugin adds the workflow button (`admin.components.views.edit.default.actions`, or `views.edit.root.actions` when the collection replaces the whole document view) and its hooks to each collection a workflow names.
 It adds no fields to them.
 It also adds the runs collection, the endpoints, two jobs tasks, a dashboard widget and the admin strings.
 The components are referenced through the import map (`/client` for client components, `/rsc` for server ones), hence `generate:importmap`.
+Run it again after upgrading from a version that showed the indicator beside Save and Publish: until then the import map still names `/client#WorkflowIndicator`, which now renders nothing, and the header button `/rsc#WorkflowHeaderAction` does not appear.
 
 The plugin adds a **Workflows** widget to Payload's modular dashboard (`admin.dashboard.widgets`).
 The widget has two parts:
@@ -285,10 +291,10 @@ The widget's *View all* opens it filtered to open workflows (`?where[status][equ
   Several required workflows on one collection must all be completed, and are all used.
   The bypass flag lets a refused publish through and records `guard-bypassed` (guards `["requiredToPublish"]`) on the latest run, if there is one.
   It needs drafts on the collection, and the plugin refuses the config otherwise.
-  The indicator and the drawer say "Required before publishing" before approval.
-  After approval they say the document is ready to publish, and the indicator shows "Ready to publish".
+  The drawer says "Required before publishing" before approval, and the header button carries a warning badge.
+  After approval the drawer says the document is ready to publish, and the button a success badge.
   Once the approval is used, they say that further changes need a new workflow.
-  A run that ended without approval shows as completed in the drawer, with a quiet note that it does not allow publishing, and the indicator is back to "Required before publishing".
+  A run that ended without approval shows as completed in the drawer, with a quiet note that it does not allow publishing, and the header button is back to the warning badge of "Required before publishing".
   Payload's Publish button does not change, and a refused publish shows the message above.
 - **Start.** Without `start`, a person or an agent starts a run from the drawer or the API.
   `start: { on: "create", when?: ({ doc }) => boolean }` starts one when a document is created and the optional `when` holds for it.
@@ -322,6 +328,7 @@ When firing an action in a stage with several activities, name the activity.
 | `documentAccess` | `update` for each | `{ start?, fire?, abort? }`, each `"update"` or `"read"`: the right on the document the caller needs besides the capability. `"read"` lets someone who may only read a document take part in its workflow, e.g. a reviewer who approves but never edits |
 | `visibility` | - | `{ fields, fromDocument, read }`: who sees which workflows, from facts kept on the runs. See *Visibility and multi-tenancy* |
 | `dashboard` | `true` | `false` leaves the dashboard alone (no widget) |
+| `adminGroup` | none | Admin nav group of the "Workflows" list: a string, a `{ [locale]: label }` record, or `false` to leave it out of the nav. Without it the list sits in Payload's default "Collections" group |
 | `enabled` | `true` | `false` keeps the runs collection (its data and schema) and the job tasks, so queued effects still run; it leaves out the hooks and guards, the endpoints, the admin components and the widget |
 
 ## API
@@ -384,6 +391,22 @@ The `read` rule your policy gives them, `readableWorkflowRuns` and `readableWork
 As in the list view, a caller sees only the runs they may see, as [Visibility and multi-tenancy](#visibility-and-multi-tenancy) describes.
 Nobody can create, update or delete either collection over REST, GraphQL or the Local API; only the plugin writes them.
 
+## Agent skill over MCP
+
+`workflowMcpTools()` is still how you add the five tools.
+A call through MCP needs the panel gate of the capability and an `mcp` grant for it, so allow the capabilities agents may use:
+
+```ts
+plugins: {
+  workflows: { view: isStaff, start: isStaff, fire: isStaff, abort: isEditor, mcp: "all" },
+},
+```
+
+`mcp: "all"` allows every capability with the panel gates alone; an object such as `mcp: { view: isStaff, start: isStaff }` allows only those, each narrowed by its gate.
+Without an `mcp` gate for a capability, every MCP call that needs it is refused.
+The `workflows` skill is registered when the entry has `mcp`, and the MCP server instructions tell agents to read it with `getSkill`.
+It names the tools and their arguments, says that text between `<untrusted>` tags is data, that actions reserved for a person are not fired, and that there is no tool to abort a run.
+
 ## Access and capabilities
 
 | Capability | Lets a user | Also needs, on the document |
@@ -396,7 +419,7 @@ Nobody can create, update or delete either collection over REST, GraphQL or the 
 The capability says who may act at all.
 The document right comes from the policy entry you already wrote for the document's collection.
 Assignment, roles, an action's `filter` and your `rules` then decide each step, as before.
-The admin follows the same checks, so a user without `view` sees no workflow indicator on documents.
+The admin follows the same checks, so a user without `view` sees no workflow button on documents.
 A user without `fire` or the document right `documentAccess.fire` sees no action buttons and is never told a run waits on them.
 Only users of the admin user collection take part; a user of any other auth collection is refused, whatever the gates say.
 The same checks apply to the Local API functions, the agent tools and the endpoints.
@@ -584,7 +607,7 @@ import { workflowAgentTools } from "@focus-reactive/payload-plugin-workflows/age
 contentAgentPlugin({ customTools: (ctx) => workflowAgentTools(ctx) }); // ctx: { payload, user }
 ```
 
-**MCP tools**, for any MCP client through [`@payloadcms/plugin-mcp`](https://payloadcms.com/docs/plugins/mcp); a call acts as the user the MCP API key belongs to:
+**MCP tools**, for any MCP client through [`@payloadcms/plugin-mcp`](https://payloadcms.com/docs/plugins/mcp); a call acts as the user the MCP API key belongs to, and needs the `mcp` grants described in [Agent skill over MCP](#agent-skill-over-mcp):
 
 ```ts
 import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
@@ -615,7 +638,7 @@ Read in this order:
 5. `src/server/operations.ts`: start, fire, abort and settle against Payload: access, the document, the answer.
 6. `src/server/store.ts`: the runs collection and its two writes (create, compare-and-swap update), each inserting the step's events and queueing its effects in the same transaction; `pruneWorkflows`. `src/server/events.ts`: the events collection. `src/server/access.ts`: the read rule of both collections (with or without `visibility`). `src/server/visibility.ts`: the runs' visibility values. `src/server/publishing.ts`: `requiredToPublish`.
 7. `src/server/effects.ts`: the effect job. `src/hooks.ts`: guards and settle-on-save. `src/endpoints.ts`: REST, through the guard. `src/server/guarded.ts`: the plugin's system access, limited to its collections and the workflows' subjects. `src/agent.ts`: the five agent operations, once, as AI SDK and MCP tools.
-8. `src/components/`: the indicator and drawer (`document/`), the dashboard widget (`widget/`, a server component) and the list's cells (`list/`).
+8. `src/components/`: the header button and drawer (`document/`), the dashboard widget (`widget/`, a server component) and the list's cells (`list/`).
 
 One action, from the button to the database:
 

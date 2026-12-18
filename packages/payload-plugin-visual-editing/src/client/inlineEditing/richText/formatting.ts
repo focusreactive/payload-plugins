@@ -1,6 +1,5 @@
-import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-
 import {
+  type VeRichTextFormats,
   BOLD_FORMAT,
   CODE_FORMAT,
   ITALIC_FORMAT,
@@ -8,7 +7,7 @@ import {
   SUBSCRIPT_FORMAT,
   SUPERSCRIPT_FORMAT,
   UNDERLINE_FORMAT,
-} from "../../../shared/richText/formats.js";
+} from "../../../shared/richText/formats";
 
 export const TEXT_FORMATS = [
   "bold",

@@ -47,7 +47,7 @@ export function formatFieldValue(value: unknown, options: FormatDocumentFieldOpt
 
           const fields = Object.entries(block)
             .filter(([key]) => key !== "blockType" && key !== "blockName" && key !== "id")
-            .map(([key, value]) => formatFieldLine(key, value, 1, options))
+            .map(([key, fieldValue]) => formatFieldLine(key, fieldValue, 1, options))
             .join("\n");
 
           return fields ? `${header}\n${fields}` : header;
@@ -56,7 +56,7 @@ export function formatFieldValue(value: unknown, options: FormatDocumentFieldOpt
           const header = `- [${i}]:`;
 
           const fields = Object.entries(item as Record<string, unknown>)
-            .map(([key, value]) => formatFieldLine(key, value, 1, options))
+            .map(([key, fieldValue]) => formatFieldLine(key, fieldValue, 1, options))
             .join("\n");
 
           return fields ? `${header}\n${fields}` : header;
@@ -73,7 +73,7 @@ export function formatFieldValue(value: unknown, options: FormatDocumentFieldOpt
 
   const fields = Object.entries(obj)
     .filter(([key]) => key !== "blockType" && key !== "blockName" && key !== "id")
-    .map(([key, value]) => formatFieldLine(key, value, 0, options))
+    .map(([key, fieldValue]) => formatFieldLine(key, fieldValue, 0, options))
     .join("\n");
 
   return fields ? `## Fields:\n${fields}` : "## Fields:\nnull";

@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-scheduling`
 
+[publish scheduling demo](https://github.com/user-attachments/assets/42efbc3a-6e6f-42cd-a7ad-563b162f86af)
+
 Set a future publish date on a draft in Payload CMS v3, and a cron publishes it with the rights of the user who scheduled it.
 The plugin turns on Payload's built-in `schedulePublish` on the collections and globals you list.
 It runs the jobs in their own queue and checks the scheduler's update right again when each job runs.
@@ -250,6 +252,19 @@ The endpoint answers:
 - If the collection has no `versions` config, the plugin adds `{ drafts: { schedulePublish: true } }`.
 - If `versions` is `true` or has `drafts: true`, the plugin replaces `drafts` with `{ schedulePublish: true }`.
 - If `versions.drafts` is an object, the plugin merges `schedulePublish: true` into it and keeps other draft options such as `autosave`.
+
+## AI agents over MCP
+
+The plugin adds no tool for agents: Payload's collection tools cannot create or cancel a scheduled publish, which stays a step in the admin.
+Grant the skill in the policy:
+
+```ts
+plugins: { "scheduled-publish": { mcp: {} } },
+```
+
+The `scheduled-publish` skill tells agents what they can do: prepare the document as a draft with the collection's update tool, say plainly that they cannot schedule, and send the user to the Schedule Publish control in the sidebar.
+It forbids publishing now as a substitute.
+The MCP server instructions tell agents to read it with `getSkill`, which has its own switch in **MCP > API Keys**.
 
 ## Migrating from 1.x
 

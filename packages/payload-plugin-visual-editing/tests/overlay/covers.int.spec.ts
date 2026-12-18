@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { MeasuredPage } from "../support/measuredPage";
+import { type MeasuredPage, measuredPage } from "../support/measuredPage";
 
 import {
   DATA_VE_COVER_ATTR,
@@ -8,8 +8,6 @@ import {
   measureTargets,
 } from "../../src/client/overlay/targetGeometry";
 import { placeFrame } from "../../src/client/overlay/frameLayer";
-
-import { measuredPage } from "../support/measuredPage";
 
 const rect = (left: number, top: number, width: number, height: number): DOMRect =>
   ({

@@ -1,11 +1,7 @@
 import type { FormState } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  isEditorState,
-  refreshDetachedEditors,
-  staleEditorPaths,
-} from "../src/lib/staleEditors.js";
+import { isEditorState, refreshDetachedEditors, staleEditorPaths } from "../src/lib/staleEditors";
 
 const editor = (text: string) => ({ root: { children: [{ text }], type: "root" } });
 

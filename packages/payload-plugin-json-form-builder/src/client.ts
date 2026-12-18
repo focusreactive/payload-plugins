@@ -1,3 +1,3 @@
 "use client";
 
-export { useJsonFormConfig } from "./useJsonFormConfig.js";
+export { useJsonFormConfig } from "./useJsonFormConfig";

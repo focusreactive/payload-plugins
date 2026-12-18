@@ -9,8 +9,9 @@ import {
   rest,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 let ctx: AuditTestPayload;
 let signedInAdmin: Record<string, string>;

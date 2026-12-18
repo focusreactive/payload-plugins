@@ -72,7 +72,8 @@ export const fetchFieldLabels = async ({
           )
         : null;
       registry[slug] ??= {};
-      const documentRegistry = (registry[slug][documentId] ??= {});
+      registry[slug][documentId] ??= {};
+      const documentRegistry = registry[slug][documentId];
       for (const fieldPath of fieldPaths) {
         documentRegistry[fieldPath] = resolveFieldPath(fieldPath.split("."), schemaFields, docData);
       }
@@ -96,7 +97,8 @@ export const fetchFieldLabels = async ({
       ? await readOrNull(() => caller.findGlobal({ slug: slug as GlobalSlug, depth: 0 }))
       : null;
     registry[slug] ??= {};
-    const documentRegistry = (registry[slug][0] ??= {});
+    registry[slug][0] ??= {};
+    const documentRegistry = registry[slug][0];
     for (const fieldPath of fieldPaths) {
       documentRegistry[fieldPath] = resolveFieldPath(fieldPath.split("."), schemaFields, docData);
     }

@@ -84,9 +84,12 @@ export interface Config {
     presets: Preset;
     comments: Comment;
     'comment-reads': CommentRead;
+    'translator-runs': TranslatorRun;
     'ab-experiments': AbExperiment;
-    'payload-mcp-api-keys': PayloadMcpApiKey;
+    'workflow-instances': WorkflowInstance;
+    'workflow-events': WorkflowEvent;
     'audit-events': AuditEvent;
+    'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-folders': FolderInterface;
@@ -116,9 +119,12 @@ export interface Config {
     presets: PresetsSelect<false> | PresetsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
+    'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
-    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
+    'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
+    'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
+    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
@@ -140,11 +146,14 @@ export interface Config {
   };
   locale: 'en' | 'es';
   widgets: {
+    'workflows-plugin': WorkflowsPluginWidget;
     collections: CollectionsWidget;
   };
   user: User | PayloadMcpApiKey;
   jobs: {
     tasks: {
+      workflowsPluginEffect: TaskWorkflowsPluginEffect;
+      workflowsPluginTick: TaskWorkflowsPluginTick;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -390,6 +399,7 @@ export interface Page {
         doc?: (number | null) | Page;
         url?: string | null;
         label?: string | null;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -483,10 +493,12 @@ export interface Header {
                   customPage?: ('blog' | 'search') | null;
                   newTab?: boolean | null;
                 };
+                translatorKitSource?: string | null;
                 id?: string | null;
               }[]
             | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -509,6 +521,7 @@ export interface Header {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -616,6 +629,7 @@ export interface ContentBlock {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -635,6 +649,7 @@ export interface ContentBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -674,6 +689,7 @@ export interface FaqBlock {
       };
       [k: string]: unknown;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -691,6 +707,7 @@ export interface FaqBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'faq';
@@ -704,6 +721,7 @@ export interface TestimonialsListBlock {
   testimonialItems?:
     | {
         testimonial: number | Testimonial;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -728,6 +746,7 @@ export interface TestimonialsListBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'testimonialsList';
@@ -783,6 +802,14 @@ export interface CardsGridBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
@@ -807,6 +834,7 @@ export interface CardsGridBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   /**
@@ -831,6 +859,7 @@ export interface CardsGridBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'cardsGrid';
@@ -860,6 +889,7 @@ export interface CarouselBlock {
       };
       [k: string]: unknown;
     } | null;
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   effect?: ('slide' | 'fade') | null;
@@ -878,6 +908,7 @@ export interface CarouselBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'carousel';
@@ -908,6 +939,7 @@ export interface LogosBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   alignVariant?: ('left' | 'center' | 'right') | null;
@@ -926,6 +958,7 @@ export interface LogosBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'logos';
@@ -946,8 +979,10 @@ export interface ChartBlock {
     dataPoints: {
       label: string;
       value: number;
+      translatorKitSource?: string | null;
       id?: string | null;
     }[];
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -965,6 +1000,7 @@ export interface ChartBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'chart';
@@ -993,6 +1029,7 @@ export interface CtaBandBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -1010,6 +1047,7 @@ export interface CtaBandBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'ctaBand';
@@ -1038,6 +1076,7 @@ export interface NewsletterBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'newsletter';
@@ -1050,6 +1089,7 @@ export interface StatsBlock {
   items: {
     value: string;
     label: string;
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -1067,6 +1107,7 @@ export interface StatsBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'stats';
@@ -1092,6 +1133,7 @@ export interface RawHtmlBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'rawHtml';
@@ -1154,8 +1196,10 @@ export interface Footer {
             customPage?: ('blog' | 'search') | null;
             newTab?: boolean | null;
           };
+          translatorKitSource?: string | null;
           id?: string | null;
         }[];
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1177,6 +1221,7 @@ export interface Footer {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1229,6 +1274,7 @@ export interface HeroBlock {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1247,6 +1293,7 @@ export interface HeroBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'hero';
@@ -1261,6 +1308,7 @@ export interface GlobalSectionSlotBlock {
    */
   reference: number | GlobalBlock;
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'globalSectionSlot';
@@ -1587,6 +1635,14 @@ export interface Preset {
                 | 'lightbulb'
                 | 'monitor'
                 | 'notification-box'
+                | 'mic'
+                | 'pen-line'
+                | 'signpost'
+                | 'chart-line'
+                | 'phone'
+                | 'mail'
+                | 'funnel'
+                | 'trending-up'
               )
             | null;
           description?: string | null;
@@ -1942,6 +1998,31 @@ export interface CommentRead {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs".
+ */
+export interface TranslatorRun {
+  id: number;
+  handle: string;
+  collectionSlug: string;
+  collectionId: string;
+  sourceLng: string;
+  targetLng: string;
+  filters?: string | null;
+  lists?: string | null;
+  publishOnTranslation: boolean;
+  requesterId?: string | null;
+  requesterCollection?: string | null;
+  queuedAt: string;
+  startedAt?: string | null;
+  settledAt?: string | null;
+  outcome?: string | null;
+  error?: string | null;
+  attempts?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ab-experiments".
  */
 export interface AbExperiment {
@@ -1965,6 +2046,176 @@ export interface AbExperiment {
   startedAt: string;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances".
+ */
+export interface WorkflowInstance {
+  id: number;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage: string;
+  status: 'active' | 'completed' | 'aborted';
+  fields?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  activities?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  fired?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  visit: number;
+  visited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  nextSeq: number;
+  startedBy?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  schemaVersion: number;
+  definitionVersion?: string | null;
+  assignees?: string | null;
+  revision: number;
+  activeKey: string;
+  completedAt?: string | null;
+  publishedAt?: string | null;
+  approved?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events".
+ */
+export interface WorkflowEvent {
+  id: number;
+  run: number | WorkflowInstance;
+  seq: number;
+  type: string;
+  at: string;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage?: string | null;
+  actorId?: string | null;
+  via?: string | null;
+  cause?: string | null;
+  activity?: string | null;
+  action?: string | null;
+  transition?: string | null;
+  toStage?: string | null;
+  effect?: string | null;
+  status?: string | null;
+  detail?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * Read-only journal of who changed what and when.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-events".
+ */
+export interface AuditEvent {
+  id: number;
+  occurredAt: string;
+  action: string;
+  status?: ('success' | 'failure') | null;
+  actor: {
+    type: 'user' | 'api_key' | 'agent' | 'system' | 'anonymous';
+    docId?: string | null;
+    collection?: string | null;
+    label?: string | null;
+    source?: ('context' | 'als' | 'auth' | 'inferred' | 'plugin') | null;
+  };
+  onBehalfOf?: {
+    collection?: string | null;
+    docId?: string | null;
+    label?: string | null;
+  };
+  agent?: {
+    keyId?: string | null;
+    name?: string | null;
+    model?: string | null;
+    tool?: string | null;
+  };
+  via?: ('admin' | 'rest' | 'graphql' | 'local' | 'mcp' | 'job') | null;
+  target?: {
+    kind?: ('collection' | 'global' | 'auth' | 'audit' | 'system') | null;
+    slug?: string | null;
+    docId?: string | null;
+    label?: string | null;
+    locale?: string | null;
+  };
+  changes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  overrideAccess?: boolean | null;
+  requestId?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
 }
 /**
  * API keys control which collections, resources, tools, and prompts MCP clients can access
@@ -2139,6 +2390,142 @@ export interface PayloadMcpApiKey {
      * Upload one or more images to the media library from http(s) URLs on the hosts the server allows (MCP_UPLOAD_ALLOWED_HOSTS). Call this tool BEFORE any create/update operation that requires a media relationship field. Pass the returned `id` values as the value of those fields in subsequent create/update calls. Always derive `alt` from the visible or described image content — never copy the filename. Uploads are processed concurrently (up to 3 at a time). Partial failures are tolerated — check the `failed` array in the response.
      */
     uploadImage?: boolean | null;
+    /**
+     * List the editorial workflows configured in this CMS: their names, the collections they run on and their stages.
+     */
+    workflowsListDefinitions?: boolean | null;
+    /**
+     * List workflow runs. scope 'mine' returns runs waiting on the current user; 'all' returns every run. Filter by workflow name and status.
+     */
+    workflowsListInstances?: boolean | null;
+    /**
+     * Get the workflow runs on one document: current stage, activities, the actions you may fire (with reasons when you may not and the params they take), holding guards and history. Also lists workflows that can be started on it, and, when a workflow is required before publishing (`requiredToPublish`), whether the document may be published now (`publish.clear`, else `publish.reason`).
+     */
+    workflowsGetState?: boolean | null;
+    /**
+     * Start a workflow on a document. Fails if it is already running there. `fields` may only set the workflow's input fields (declared with `input: true`); any other field is refused with code invalid-patch.
+     */
+    workflowsStart?: boolean | null;
+    /**
+     * Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several. Pass `documentVersion` from workflows_get_state when it gave one: the action is then refused (code conflict) if the document changed since you read it.
+     */
+    workflowsFireAction?: boolean | null;
+    /**
+     * Runs the SEO analysis the editor panel shows on the saved or draft document: score, keyphrase, on-page, readability and inclusive checks with recommendations. Read the seo skill first.
+     */
+    seoGetAnalysis?: boolean | null;
+    /**
+     * Reads the focus keyphrases stored for a document, and whether the caller may change them. Read the seo skill first.
+     */
+    seoGetKeyphrases?: boolean | null;
+    /**
+     * Replaces the focus keyphrases of a document: the first is the main one, the others are related. An empty list clears them. Read the seo skill first.
+     */
+    seoSetKeyphrases?: boolean | null;
+    /**
+     * Lists the other documents, in the same locale, that already use a keyphrase. Read the seo skill first.
+     */
+    seoGetKeyphraseUsage?: boolean | null;
+    /**
+     * Returns the instructions for one plugin of this CMS. Call it before you use that plugin's tools.
+     */
+    getSkill?: boolean | null;
+    /**
+     * Lists the comments on one document or global, newest first, or on every document the user can read when no target is given. Read the comments-plugin skill first.
+     */
+    commentsPluginListComments?: boolean | null;
+    /**
+     * Counts the unresolved comments that mention the user and that the user has not read yet.
+     */
+    commentsPluginUnreadMentions?: boolean | null;
+    /**
+     * Adds a comment to a document or global, optionally on one field. Mention a user with @(<user id>) in the text. Read the comments-plugin skill first.
+     */
+    commentsPluginAddComment?: boolean | null;
+    /**
+     * Resolves a comment, or reopens a resolved one.
+     */
+    commentsPluginResolveComment?: boolean | null;
+    /**
+     * Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.
+     */
+    commentsPluginDeleteComment?: boolean | null;
+    /**
+     * Lists the users a comment may mention, with the ids to write as @(<user id>).
+     */
+    commentsPluginMentionableUsers?: boolean | null;
+    /**
+     * Queues the translation of one document from its source locale into target locales. It costs provider money. Read the translator skill first.
+     */
+    translatorTranslateDocument?: boolean | null;
+    /**
+     * Queues the translation of several documents of one collection into target locales. It costs provider money in proportion to documents times locales: confirm the scope with the user first. Read the translator skill first.
+     */
+    translatorTranslateInBulk?: boolean | null;
+    /**
+     * Queues translations and publishes each target locale when its translation is done, so site visitors see it. Confirm with the user first. Read the translator skill first.
+     */
+    translatorTranslateAndPublish?: boolean | null;
+    /**
+     * Returns the latest translation job of a document for each target locale.
+     */
+    translatorGetDocumentStatus?: boolean | null;
+    /**
+     * Returns the translation jobs in flight and the recent failures across a collection.
+     */
+    translatorGetCollectionStatus?: boolean | null;
+    /**
+     * Returns the target locales of a document whose translation is older than its source.
+     */
+    translatorGetStaleness?: boolean | null;
+    /**
+     * Marks the stale translation of one target locale as acknowledged. Use it only when the user says the old translation is fine.
+     */
+    translatorDismissStaleness?: boolean | null;
+    /**
+     * Runs a queued translation job now instead of waiting for the queue. It costs provider money.
+     */
+    translatorRunJob?: boolean | null;
+    /**
+     * Cancels queued translation jobs by id. The user's own jobs, or any job for a holder of manage-jobs. A running job is not stopped.
+     */
+    translatorCancelJobs?: boolean | null;
+    /**
+     * Cancels every queued translation job of a collection that the user may cancel. Confirm with the user first.
+     */
+    translatorCancelCollectionJobs?: boolean | null;
+    /**
+     * Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.
+     */
+    abCreateVariant?: boolean | null;
+    /**
+     * Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.
+     */
+    abGetTest?: boolean | null;
+    /**
+     * Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.
+     */
+    abSplitTraffic?: boolean | null;
+    /**
+     * Returns the admin link of a document and the link of its live preview, for a user signed in to the admin. Read the visual-editing skill first.
+     */
+    visualEditingGetPreviewUrl?: boolean | null;
+    /**
+     * Changes one text, textarea or upload field of a document in its latest draft, the way editing on the page does. It never publishes. Read the visual-editing skill first.
+     */
+    visualEditingEditField?: boolean | null;
+    /**
+     * Reads the rows of a blocks or array field: their ids, the blocks that can be added, and what may be done. Read the visual-editing skill first.
+     */
+    visualEditingGetRows?: boolean | null;
+    /**
+     * Moves, duplicates, removes, hides or adds a row of a blocks or array field in the latest draft, or restores a removed row. It never publishes. Read the visual-editing skill first.
+     */
+    visualEditingChangeRows?: boolean | null;
+    /**
+     * Lists audit log events: who changed what, newest first, for a time range of at most 31 days. Read the audit-log skill first.
+     */
+    auditLogQueryEvents?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2147,66 +2534,6 @@ export interface PayloadMcpApiKey {
   apiKeyIndex?: string | null;
   hasAPIKey?: boolean | null;
   collection: 'payload-mcp-api-keys';
-}
-/**
- * Read-only journal of who changed what and when.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-events".
- */
-export interface AuditEvent {
-  id: number;
-  occurredAt: string;
-  action: string;
-  status?: ('success' | 'failure') | null;
-  actor: {
-    type: 'user' | 'api_key' | 'agent' | 'system' | 'anonymous';
-    docId?: string | null;
-    collection?: string | null;
-    label?: string | null;
-    source?: ('context' | 'als' | 'auth' | 'inferred' | 'plugin') | null;
-  };
-  onBehalfOf?: {
-    collection?: string | null;
-    docId?: string | null;
-    label?: string | null;
-  };
-  agent?: {
-    keyId?: string | null;
-    name?: string | null;
-    model?: string | null;
-    tool?: string | null;
-  };
-  via?: ('admin' | 'rest' | 'graphql' | 'local' | 'mcp' | 'job') | null;
-  target?: {
-    kind?: ('collection' | 'global' | 'auth' | 'audit' | 'system') | null;
-    slug?: string | null;
-    docId?: string | null;
-    label?: string | null;
-    locale?: string | null;
-  };
-  changes?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  overrideAccess?: boolean | null;
-  requestId?: string | null;
-  ip?: string | null;
-  userAgent?: string | null;
-  metadata?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2277,7 +2604,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'schedulePublish';
+        taskSlug: 'inline' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -2310,7 +2637,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2389,8 +2716,20 @@ export interface PayloadLockedDocument {
         value: number | CommentRead;
       } | null)
     | ({
+        relationTo: 'translator-runs';
+        value: number | TranslatorRun;
+      } | null)
+    | ({
         relationTo: 'ab-experiments';
         value: number | AbExperiment;
+      } | null)
+    | ({
+        relationTo: 'workflow-instances';
+        value: number | WorkflowInstance;
+      } | null)
+    | ({
+        relationTo: 'workflow-events';
+        value: number | WorkflowEvent;
       } | null)
     | ({
         relationTo: 'payload-mcp-api-keys';
@@ -2622,6 +2961,7 @@ export interface PageSelect<T extends boolean = true> {
         doc?: T;
         url?: T;
         label?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   _abVariantOf?: T;
@@ -2658,6 +2998,7 @@ export interface HeroBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2676,6 +3017,7 @@ export interface HeroBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2710,6 +3052,7 @@ export interface ContentBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   layout?: T;
@@ -2729,6 +3072,7 @@ export interface ContentBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2743,6 +3087,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
     | {
         question?: T;
         answer?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2761,6 +3106,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2774,6 +3120,7 @@ export interface TestimonialsListBlockSelect<T extends boolean = true> {
     | T
     | {
         testimonial?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   showRating?: T;
@@ -2795,6 +3142,7 @@ export interface TestimonialsListBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2827,6 +3175,7 @@ export interface CardsGridBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   columns?: T;
@@ -2849,6 +3198,7 @@ export interface CardsGridBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2867,6 +3217,7 @@ export interface CarouselBlockSelect<T extends boolean = true> {
               image?: T;
             };
         text?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   effect?: T;
@@ -2886,6 +3237,7 @@ export interface CarouselBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2913,6 +3265,7 @@ export interface LogosBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   alignVariant?: T;
@@ -2932,6 +3285,7 @@ export interface LogosBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2952,8 +3306,10 @@ export interface ChartBlockSelect<T extends boolean = true> {
           | {
               label?: T;
               value?: T;
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2972,6 +3328,7 @@ export interface ChartBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2995,6 +3352,7 @@ export interface CtaBandBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3013,6 +3371,7 @@ export interface CtaBandBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3041,6 +3400,7 @@ export interface NewsletterBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3054,6 +3414,7 @@ export interface StatsBlockSelect<T extends boolean = true> {
     | {
         value?: T;
         label?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3072,6 +3433,7 @@ export interface StatsBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3097,6 +3459,7 @@ export interface RawHtmlBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3107,6 +3470,7 @@ export interface RawHtmlBlockSelect<T extends boolean = true> {
 export interface GlobalSectionSlotBlockSelect<T extends boolean = true> {
   reference?: T;
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3244,9 +3608,11 @@ export interface HeaderSelect<T extends boolean = true> {
                           customPage?: T;
                           newTab?: T;
                         };
+                    translatorKitSource?: T;
                     id?: T;
                   };
             };
+        translatorKitSource?: T;
         id?: T;
       };
   actions?:
@@ -3263,6 +3629,7 @@ export interface HeaderSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -3294,8 +3661,10 @@ export interface FooterSelect<T extends boolean = true> {
                     customPage?: T;
                     newTab?: T;
                   };
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   legalLinks?:
@@ -3311,6 +3680,7 @@ export interface FooterSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   socialLinks?:
@@ -3895,6 +4265,30 @@ export interface CommentReadsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs_select".
+ */
+export interface TranslatorRunsSelect<T extends boolean = true> {
+  handle?: T;
+  collectionSlug?: T;
+  collectionId?: T;
+  sourceLng?: T;
+  targetLng?: T;
+  filters?: T;
+  lists?: T;
+  publishOnTranslation?: T;
+  requesterId?: T;
+  requesterCollection?: T;
+  queuedAt?: T;
+  startedAt?: T;
+  settledAt?: T;
+  outcome?: T;
+  error?: T;
+  attempts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ab-experiments_select".
  */
 export interface AbExperimentsSelect<T extends boolean = true> {
@@ -3905,6 +4299,107 @@ export interface AbExperimentsSelect<T extends boolean = true> {
   startedAt?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances_select".
+ */
+export interface WorkflowInstancesSelect<T extends boolean = true> {
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  status?: T;
+  fields?: T;
+  activities?: T;
+  fired?: T;
+  visit?: T;
+  visited?: T;
+  nextSeq?: T;
+  startedBy?: T;
+  schemaVersion?: T;
+  definitionVersion?: T;
+  assignees?: T;
+  revision?: T;
+  activeKey?: T;
+  completedAt?: T;
+  publishedAt?: T;
+  approved?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events_select".
+ */
+export interface WorkflowEventsSelect<T extends boolean = true> {
+  run?: T;
+  seq?: T;
+  type?: T;
+  at?: T;
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  actorId?: T;
+  via?: T;
+  cause?: T;
+  activity?: T;
+  action?: T;
+  transition?: T;
+  toStage?: T;
+  effect?: T;
+  status?: T;
+  detail?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-events_select".
+ */
+export interface AuditEventsSelect<T extends boolean = true> {
+  occurredAt?: T;
+  action?: T;
+  status?: T;
+  actor?:
+    | T
+    | {
+        type?: T;
+        docId?: T;
+        collection?: T;
+        label?: T;
+        source?: T;
+      };
+  onBehalfOf?:
+    | T
+    | {
+        collection?: T;
+        docId?: T;
+        label?: T;
+      };
+  agent?:
+    | T
+    | {
+        keyId?: T;
+        name?: T;
+        model?: T;
+        tool?: T;
+      };
+  via?: T;
+  target?:
+    | T
+    | {
+        kind?: T;
+        slug?: T;
+        docId?: T;
+        label?: T;
+        locale?: T;
+      };
+  changes?: T;
+  overrideAccess?: T;
+  requestId?: T;
+  ip?: T;
+  userAgent?: T;
+  metadata?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3990,6 +4485,40 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         getGlobalDocument?: T;
         getField?: T;
         uploadImage?: T;
+        workflowsListDefinitions?: T;
+        workflowsListInstances?: T;
+        workflowsGetState?: T;
+        workflowsStart?: T;
+        workflowsFireAction?: T;
+        seoGetAnalysis?: T;
+        seoGetKeyphrases?: T;
+        seoSetKeyphrases?: T;
+        seoGetKeyphraseUsage?: T;
+        getSkill?: T;
+        commentsPluginListComments?: T;
+        commentsPluginUnreadMentions?: T;
+        commentsPluginAddComment?: T;
+        commentsPluginResolveComment?: T;
+        commentsPluginDeleteComment?: T;
+        commentsPluginMentionableUsers?: T;
+        translatorTranslateDocument?: T;
+        translatorTranslateInBulk?: T;
+        translatorTranslateAndPublish?: T;
+        translatorGetDocumentStatus?: T;
+        translatorGetCollectionStatus?: T;
+        translatorGetStaleness?: T;
+        translatorDismissStaleness?: T;
+        translatorRunJob?: T;
+        translatorCancelJobs?: T;
+        translatorCancelCollectionJobs?: T;
+        abCreateVariant?: T;
+        abGetTest?: T;
+        abSplitTraffic?: T;
+        visualEditingGetPreviewUrl?: T;
+        visualEditingEditField?: T;
+        visualEditingGetRows?: T;
+        visualEditingChangeRows?: T;
+        auditLogQueryEvents?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -3997,55 +4526,6 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
   apiKey?: T;
   apiKeyIndex?: T;
   hasAPIKey?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-events_select".
- */
-export interface AuditEventsSelect<T extends boolean = true> {
-  occurredAt?: T;
-  action?: T;
-  status?: T;
-  actor?:
-    | T
-    | {
-        type?: T;
-        docId?: T;
-        collection?: T;
-        label?: T;
-        source?: T;
-      };
-  onBehalfOf?:
-    | T
-    | {
-        collection?: T;
-        docId?: T;
-        label?: T;
-      };
-  agent?:
-    | T
-    | {
-        keyId?: T;
-        name?: T;
-        model?: T;
-        tool?: T;
-      };
-  via?: T;
-  target?:
-    | T
-    | {
-        kind?: T;
-        slug?: T;
-        docId?: T;
-        label?: T;
-        locale?: T;
-      };
-  changes?: T;
-  overrideAccess?: T;
-  requestId?: T;
-  ip?: T;
-  userAgent?: T;
-  metadata?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4145,7 +4625,7 @@ export interface SiteSetting {
      */
     logo?: (number | null) | Media;
     /**
-     * Shown when the sidebar is collapsed. SVG or PNG, 32×32px.
+     * Browser tab icon of the site and the admin, and the collapsed sidebar icon. Square SVG or PNG, at least 32×32px.
      */
     icon?: (number | null) | Media;
   };
@@ -4296,6 +4776,16 @@ export interface _AbManifestSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflows-plugin_widget".
+ */
+export interface WorkflowsPluginWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -4303,6 +4793,29 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginEffect".
+ */
+export interface TaskWorkflowsPluginEffect {
+  input: {
+    instanceId: string;
+    effect: string;
+    activity: string;
+    action: string;
+    stage: string;
+    visit: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginTick".
+ */
+export interface TaskWorkflowsPluginTick {
+  input?: unknown;
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4373,6 +4886,14 @@ export interface CardsGridInlineBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;

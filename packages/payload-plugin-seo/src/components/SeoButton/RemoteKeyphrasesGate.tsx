@@ -3,9 +3,8 @@
 import { useConfig, usePayloadAPI } from "@payloadcms/ui";
 import { KEYPHRASES_ENDPOINT_PATH } from "../../constants";
 import type { StoredKeyphrase } from "../../keyphrases/stored";
-import { SeoButtonInner } from "./SeoButtonInner";
+import { SeoButtonInner, type SeoButtonProps } from "./SeoButtonInner";
 import { SeoTriggerButton } from "./SeoTriggerButton";
-import type { SeoButtonProps } from "./SeoButtonInner";
 
 interface RemoteKeyphrasesGateProps extends SeoButtonProps {
   docId: string;

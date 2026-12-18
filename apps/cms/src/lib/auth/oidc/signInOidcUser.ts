@@ -8,13 +8,19 @@ import type { User } from "@/payload-types";
 
 export const OIDC_PROVISIONING_ACTOR: AuditActorInput = { label: "oidc", type: "system" };
 
-export async function signInOidcUser<Session>(
-  payload: Payload,
-  identity: SSOUserInput,
-  role: ProvisionedRole,
-  startSession: (user: User) => Promise<Session>,
-  headers: Headers
-): Promise<{ user: User; session: Session }> {
+export async function signInOidcUser<Session>({
+  payload,
+  identity,
+  role,
+  startSession,
+  headers,
+}: {
+  payload: Payload;
+  identity: SSOUserInput;
+  role: ProvisionedRole;
+  startSession: (user: User) => Promise<Session>;
+  headers: Headers;
+}): Promise<{ user: User; session: Session }> {
   const signedIn = await withAuditActor(OIDC_PROVISIONING_ACTOR, async () => {
     const user = await findOrCreateSsoUser(await createLocalReq({}, payload), identity, role);
     return { user, session: await startSession(user) };

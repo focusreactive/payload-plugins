@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 let ctx: TestPayload;
 let rowId: string | number;
@@ -28,7 +27,6 @@ describe("the translation receipts are closed to the outside", () => {
       collection: "docs" as "pages",
       locale: "en",
       data: { title: "Recorded", _status: "published" } as never,
-      user: ctx.editor,
     });
     const { docs } = await ctx.payload.find({
       collection: "translator-provenance" as "pages",
@@ -64,7 +62,7 @@ describe("the translation receipts are closed to the outside", () => {
         ctx.payload.update({
           collection: "translator-provenance" as "pages",
           id: rowId,
-          data: { dismissedFingerprint: "forged" } as never,
+          data: { sourceFingerprint: "forged" },
           overrideAccess: false,
           user: SIGNED_IN,
         })

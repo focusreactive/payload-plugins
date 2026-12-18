@@ -1,30 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
-import type { EditRoutes } from "../../src/client/inlineEditing/editRoutes";
-import type {
-  EditTransport,
-  FieldEdit,
-  ShownImage,
-} from "../../src/client/inlineEditing/editTransport";
-import type { EndpointReply } from "../../src/shared/endpointCaller";
-import type { VeEditedField, VeEditorState } from "../../src/shared/protocol";
-import type { EndpointsInMemory } from "../support/endpoints";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type AdminEditChannel,
   createAdminEditChannel,
   MEDIA_PICK_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/adminEditChannel";
-import { createAdminForms } from "../../src/client/inlineEditing/adminForms";
-import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
+import { type AdminForms, createAdminForms } from "../../src/client/inlineEditing/adminForms";
 import {
+  type EditRoutes,
+  createEditRoutes,
+  endpointsOf,
+} from "../../src/client/inlineEditing/editRoutes";
+import {
+  type EditTransport,
+  type FieldEdit,
+  type ShownImage,
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
   EDIT_SEND_PAUSE_MS,
 } from "../../src/client/inlineEditing/editTransport";
-import { KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
+import { type EndpointReply, KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
 import {
+  type VeEditedField,
+  type VeEditorState,
   VE_DOCUMENT_SAVED_TYPE,
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
@@ -39,9 +37,9 @@ import {
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
 } from "../../src/shared/protocol";
+import { type EndpointsInMemory, endpointsInMemory } from "../support/endpoints";
 
 import { editorState, paragraph, textNode } from "../support/editorState";
-import { endpointsInMemory } from "../support/endpoints";
 
 import {
   ADMIN_ORIGIN,
@@ -97,9 +95,9 @@ const savedResponse = () =>
   ({ json: () => Promise.resolve({ saved: true }), ok: true }) as Response;
 
 type PageImage = ShownImage & {
-  show: ReturnType<typeof vi.fn>;
-  openField: ReturnType<typeof vi.fn>;
-  putBack: ReturnType<typeof vi.fn>;
+  show: Mock;
+  openField: Mock;
+  putBack: Mock;
 };
 
 const pageImage = (shownMediaId: string | null = null): PageImage => {
@@ -572,6 +570,14 @@ describe("the transport of an edit", () => {
         transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
         expect(picks()).toHaveLength(2);
+      });
+
+      it("waits for no pick that takes too long once it is disposed", () => {
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
+
+        transport.dispose();
+
+        expect(vi.getTimerCount()).toBe(0);
       });
 
       it.each([
@@ -1411,7 +1417,7 @@ describe("the transport of an edit", () => {
   });
 
   describe("of a page on its own, through the fetch of the page", () => {
-    let fetchEndpoint: ReturnType<typeof vi.fn>;
+    let fetchEndpoint: Mock;
 
     beforeEach(() => {
       fetchEndpoint = vi.fn(() => Promise.resolve(savedResponse()));

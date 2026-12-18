@@ -1,7 +1,7 @@
 import type { FormState, Row, SanitizedDocumentPermissions } from "payload";
 
-import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields.js";
-import type { FieldStep } from "../../shared/fieldKey.js";
+import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/schemaOfFields";
+import { type FieldStep, FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey";
 import type {
   VeBlockOption,
   VeBlockTemplateData,
@@ -13,13 +13,12 @@ import type {
   VeRowPlace,
   VeRowRefusal,
   VeRowsField,
-} from "../../shared/protocol.js";
-import type { PlainObject } from "../../shared/plainObject.js";
-import type { PreparedRows } from "./preparedRows.js";
-import type { RemovedRow, RemovedRows } from "./removedRows.js";
-import type { RowsFieldConfig } from "./rowsFieldConfig.js";
+} from "../../shared/protocol";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { PreparedRows } from "./preparedRows";
+import type { RemovedRow, RemovedRows } from "./removedRows";
+import { type RowsFieldConfig, rowsFieldConfigAt } from "./rowsFieldConfig";
 
-import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
 import {
   refusedRows,
   ROW_AT_THE_EDGE,
@@ -29,23 +28,21 @@ import {
   ROWS_NOT_EDITABLE,
   ROWS_STILL_LOADING,
   shapeOfRowsPath,
-} from "../../shared/rowOperation.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { formPathOfKey } from "../openField/formPathOfKey.js";
-import { mayUpdateFieldAt } from "./fieldPermissions.js";
+} from "../../shared/rowOperation";
+import { documentAddressOf } from "../../shared/veDocument";
+import { formPathOfKey } from "../openField/formPathOfKey";
+import { mayUpdateFieldAt } from "./fieldPermissions";
 import {
   isRichText,
   RENDERED_STATE,
   stateOfANewRow,
   withFreshNodeIds,
   withoutWhatTheAdminRendered,
-} from "./newRowState.js";
-import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
-import { showOrHide, visibilityOfRows } from "./rowVisibility.js";
-import type { Deadline, UntilRendered } from "./settlingRows.js";
-
+} from "./newRowState";
+import { showOrHide, visibilityOfRows } from "./rowVisibility";
 import {
+  type Deadline,
+  type UntilRendered,
   deadlineIn,
   haveRowsSettled,
   isPast,
@@ -55,7 +52,7 @@ import {
   ROW_OPERATION_TIME_LIMIT_MS,
   TIMED_OUT,
   withinDeadline,
-} from "./settlingRows.js";
+} from "./settlingRows";
 
 export type RowActions = {
   set(args: { path: string; value: unknown }): void;
@@ -466,11 +463,11 @@ const dataOfANewRow = async (
   return template.blockType === blockType ? { data: template.data } : refusing(ROWS_NOT_EDITABLE);
 };
 
+type NewRowOfAField = { field: VeRowsField; config: RowsFieldConfig; row: VeNewRow };
+
 const builtStateOf = async (
   builder: RowTemplates,
-  field: VeRowsField,
-  config: RowsFieldConfig,
-  row: VeNewRow,
+  { field, config, row }: NewRowOfAField,
   signal?: AbortSignal
 ): Promise<StateOfARow | Refused> => {
   const asked = await dataOfANewRow(builder, field, row, signal);
@@ -482,6 +479,9 @@ const builtStateOf = async (
 
 const preparedKeyOf = (form: RowsForm, config: RowsFieldConfig, row: VeNewRow): string =>
   JSON.stringify([
+    form.document.kind,
+    form.document.collectionSlug,
+    form.document.docId ?? null,
     form.document.locale ?? null,
     schemaPathOfARow(config, row.blockType),
     row.templateId ?? null,
@@ -501,23 +501,21 @@ export const prepareANewRow = (
   if (!prepared || !held || !mayChange(form, held)) return;
   if (!takesBlock(held.config, held.offeredBlocks, row.blockType)) return;
   prepared.prepare(preparedKeyOf(form, held.config, row), () =>
-    builtStateOf(builder, field, held.config, row)
+    builtStateOf(builder, { config: held.config, field, row })
   );
 };
 
 const stateOfANewRowFor = async (
   form: RowsForm,
   turn: TurnOfARowOperation,
-  field: VeRowsField,
-  { config }: HeldRows,
-  operation: AddedRow
+  added: NewRowOfAField
 ): Promise<BuiltRow | Refused> => {
-  const prepared = turn.builder.prepared?.take(preparedKeyOf(form, config, operation));
+  const prepared = turn.builder.prepared?.take(preparedKeyOf(form, added.config, added.row));
   try {
     const built = await withinDeadline(async (signal): Promise<StateOfARow | Refused> => {
       const ready = await prepared?.catch(() => null);
       if (isReady(ready)) return ready;
-      return builtStateOf(turn.builder, field, config, operation, signal);
+      return builtStateOf(turn.builder, added, signal);
     }, turn.mutatesBefore);
     if (built === TIMED_OUT) return refusing(ROWS_STILL_LOADING);
     if ("refused" in built) return built;
@@ -537,7 +535,11 @@ const add = async (
 ): Promise<VeRowOperationAnswer> => {
   const asked = placeOfANewRow(form, field, operation);
   if ("refused" in asked) return asked.refused;
-  const built = await stateOfANewRowFor(form, turn, field, asked.held, operation);
+  const built = await stateOfANewRowFor(form, turn, {
+    config: asked.held.config,
+    field,
+    row: operation,
+  });
   if ("refused" in built) return built.refused;
   if (!(await haveRowsSettled(form, turn.mutatesBefore))) return refusedRows(ROWS_STILL_LOADING);
   const place = placeOfANewRow(form, field, operation);

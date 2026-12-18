@@ -1,32 +1,33 @@
-import type { EndpointCaller, EndpointReply } from "../../shared/endpointCaller.js";
-import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type { MediaApi } from "../../shared/mediaApi.js";
-import type { PlainObject } from "../../shared/plainObject.js";
-import type {
-  VeDocument,
-  VeDocumentWrittenMessage,
-  VeEditedField,
-  VeEditorState,
-  VeEndpointRequestMessage,
-  VeFieldEditMessage,
-  VeMediaOptionsRequestMessage,
-  VeMediaUploadMessage,
-  VePickMediaMessage,
-  VeRichTextEditEndedMessage,
-  VeRichTextEditMessage,
-  VeRichTextStateRequestMessage,
-  VePickedMedia,
-  VeRowOperationMessage,
-  VeRowOptionsRequestMessage,
-} from "../../shared/protocol.js";
-import type { RowExecutor } from "../rows/rowExecutor.js";
-import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-import type { SavedDocument } from "../saveEvents.js";
-
-import { NO_REPLY, timeLimitOfPath } from "../../shared/endpointCaller.js";
-import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared/fieldEdit.js";
-import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
+  type EndpointCaller,
+  type EndpointReply,
+  NO_REPLY,
+  timeLimitOfPath,
+} from "../../shared/endpointCaller";
+import {
+  type SaveRefusal,
+  readEditedField,
+  readRichTextEdit,
+  readSaveRefusal,
+} from "../../shared/fieldEdit";
+import type { MediaApi } from "../../shared/mediaApi";
+import type { PlainObject } from "../../shared/plainObject";
+import {
+  type VeDocument,
+  type VeDocumentWrittenMessage,
+  type VeEditedField,
+  type VeEditorState,
+  type VeEndpointRequestMessage,
+  type VeFieldEditMessage,
+  type VeMediaOptionsRequestMessage,
+  type VeMediaUploadMessage,
+  type VePickMediaMessage,
+  type VeRichTextEditEndedMessage,
+  type VeRichTextEditMessage,
+  type VeRichTextStateRequestMessage,
+  type VePickedMedia,
+  type VeRowOperationMessage,
+  type VeRowOptionsRequestMessage,
   VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENT_NOT_SAVED_TYPE,
   VE_DOCUMENT_SAVED_TYPE,
@@ -51,16 +52,19 @@ import {
   VE_ROW_OPTIONS_ANSWER_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
   VE_ROW_PREPARE_TYPE,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
+import type { RowExecutor } from "../rows/rowExecutor";
+import { type VeRichTextFormats, readFormats } from "../../shared/richText/formats";
+import { type SavedDocument, savedDocumentOf } from "../saveEvents";
+
+import { readPickedMediaAnswer } from "../../shared/mediaOption";
 import {
   readBlockTemplateOptions,
   readRowOperationAnswer,
   readRowOptions,
-} from "../../shared/rowOperation.js";
-import { readFormats } from "../../shared/richText/formats.js";
-import { editedFieldAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { adminOriginOf, hearTheAdmin } from "../adminWindow.js";
-import { savedDocumentOf } from "../saveEvents.js";
+} from "../../shared/rowOperation";
+import { editedFieldAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument";
+import { adminOriginOf, hearTheAdmin } from "../adminWindow";
 
 export const MEDIA_PICK_TIME_LIMIT_MS = 60_000;
 

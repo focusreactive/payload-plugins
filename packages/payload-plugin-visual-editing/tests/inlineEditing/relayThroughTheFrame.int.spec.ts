@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   MEDIA_API_TIME_LIMIT_MS,
@@ -25,7 +25,7 @@ type Sent = { type: string; path: string; body: unknown; requestId: string };
 
 describe("the calls of a framed page to the API of Payload", () => {
   const postToAdmin = vi.fn();
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let stop: () => void;
   let admin: { postMessage: typeof postToAdmin };
 

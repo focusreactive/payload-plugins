@@ -8,11 +8,11 @@ import type { Locale } from "@/lib/types";
 import { orderDocsByIds } from "@/lib/utils/orderDocsByIds";
 import { generateEmbedding } from "@/lib/search/generateEmbedding";
 import { capSearchQuery, isSearchRateLimited } from "@/lib/search/searchLimits";
+import { runSearch } from "@/lib/search/runSearch";
 import { vectorPool } from "@/lib/search/vectorPool";
 
 import type { getPosts } from "./getPosts";
 import { getPayloadClient, getSite } from "./payload-client";
-import { runPostSemanticSearch } from "./runPostSemanticSearch";
 
 type PostsResult = Awaited<ReturnType<typeof getPosts>>;
 
@@ -39,23 +39,35 @@ function emptyResult(page: number, limit: number): PostsResult {
   };
 }
 
-async function searchPostsQuery(
-  query: string,
-  page: number,
-  limit: number,
-  locale: Locale,
-  category: string | undefined
-): Promise<PostsResult> {
+interface SearchPostsQuery {
+  query: string;
+  page: number;
+  limit: number;
+  locale: Locale;
+  category: string | undefined;
+  embedding: number[] | null;
+}
+
+async function searchPostsQuery({
+  query,
+  page,
+  limit,
+  locale,
+  category,
+  embedding,
+}: SearchPostsQuery): Promise<PostsResult> {
   const payload = await getPayloadClient();
-  const embedding = await generateEmbedding(query);
-  const { ids, total } = await runPostSemanticSearch({
+  const { hits, total } = await runSearch({
     category,
+    collections: ["post"],
     embedding,
     limit,
     locale,
     offset: (page - 1) * limit,
     pool: vectorPool(payload),
+    query,
   });
+  const ids = hits.map((hit) => Number(hit.documentId));
 
   if (ids.length === 0) {
     return emptyResult(page, limit);
@@ -110,7 +122,15 @@ const searchPostsCached = cache(
     category: string | undefined
   ) =>
     scopedCache(
-      () => searchPostsQuery(query, page, limit, locale, category),
+      async () =>
+        searchPostsQuery({
+          category,
+          embedding: await generateEmbedding(query),
+          limit,
+          locale,
+          page,
+          query,
+        }),
       ["searchPosts", query, page.toString(), limit.toString(), locale, category ?? ""],
       {
         tags: [cacheTag({ locale, type: "postsList" })],
@@ -133,6 +153,20 @@ export const searchPosts = async ({
 
   try {
     return await searchPostsCached(query, page, limit, resolvedLocale, category);
+  } catch (error) {
+    console.error("[searchPosts] semantic search failed, matching by text only:", error);
+  }
+
+  // Uncached, so the text-only answer is not kept once the embedding works again.
+  try {
+    return await searchPostsQuery({
+      category,
+      embedding: null,
+      limit,
+      locale: resolvedLocale,
+      page,
+      query,
+    });
   } catch (error) {
     console.error("[searchPosts] error:", error);
     return emptyResult(page, limit);

@@ -23,11 +23,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
   line-height: 1.6;
 }
 

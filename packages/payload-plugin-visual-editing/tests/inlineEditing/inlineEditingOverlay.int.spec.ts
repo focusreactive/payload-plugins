@@ -1,10 +1,16 @@
-import type { MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-
-import { createOverlay } from "../../src/client/createOverlay";
 import { TARGET_REGISTERED_WITHIN_MS } from "../../src/client/overlay/editTargets";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import {
@@ -51,7 +57,7 @@ const statusLabel = () =>
   document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)?.shadowRoot?.querySelector("span")
     ?.textContent;
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 const type = (element: HTMLElement, text: string) => {
@@ -103,7 +109,7 @@ describe("editing text on the page", () => {
   let heading: HTMLElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
   let open: MockInstance<typeof window.open>;
 
   const render = (text: string, tag = "p") => {
@@ -921,11 +927,23 @@ describe("editing text on the page", () => {
         });
 
         it.each([
-          ["Delete", "before", "deleteContentForward", () => 1, startOfTheText],
-          ["Backspace", "after", "deleteContentBackward", () => endOfTheText() + 1, endOfTheText],
+          [
+            "Delete",
+            "before",
+            { caret: () => 1, edge: startOfTheText, inputType: "deleteContentForward" },
+          ],
+          [
+            "Backspace",
+            "after",
+            {
+              caret: () => endOfTheText() + 1,
+              edge: endOfTheText,
+              inputType: "deleteContentBackward",
+            },
+          ],
         ])(
           "lets %s with the caret in the whitespace the page puts %s the value delete from the edge of the value",
-          (key, _, inputType, caret, edge) => {
+          (key, _, { caret, edge, inputType }) => {
             putCaretAt(caret());
 
             const keyEvent = press(line, key);
@@ -1315,7 +1333,7 @@ describe("editing text on the page", () => {
 
     describe("line breaks", () => {
       const LINES = "One\r\nTwo\u2028Three\vFour";
-      let execCommand: ReturnType<typeof vi.fn>;
+      let execCommand: Mock;
       let summary: HTMLElement;
 
       beforeEach(() => {
@@ -1694,6 +1712,17 @@ describe("editing text on the page", () => {
       await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
 
       expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("waits no longer for a clicked text to be registered once the overlay is gone", async () => {
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+
+      click(rendered);
+      overlay.dispose();
+      await flushMutations();
+
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it("begins nothing later for a click on what shows no field", async () => {
@@ -2464,17 +2493,19 @@ describe("editing text on the page", () => {
     });
 
     it.each([
-      ["Delete", "before", "deleteContentForward", 3, 21],
+      ["Delete", "before", { caret: 3, edge: 21, inputType: "deleteContentForward" }],
       [
         "Backspace",
         "after",
-        "deleteContentBackward",
-        21 + "Headless CMS".length + 1,
-        21 + "Headless CMS".length,
+        {
+          caret: 21 + "Headless CMS".length + 1,
+          edge: 21 + "Headless CMS".length,
+          inputType: "deleteContentBackward",
+        },
       ],
     ])(
       "lets %s with the caret in the whitespace of the template %s the value delete from the edge of the value",
-      (key, _, inputType, caret, edge) => {
+      (key, _, { caret, edge, inputType }) => {
         caretAt(caret);
 
         const keyEvent = press(link, key);

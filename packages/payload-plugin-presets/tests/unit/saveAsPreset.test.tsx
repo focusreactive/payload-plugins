@@ -21,11 +21,11 @@ vi.mock("@payloadcms/ui", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock("../../src/components/usePresetsConfig.js", () => ({
+vi.mock("../../src/components/usePresetsConfig", () => ({
   usePresetsConfig: () => ({ slug: "presets", excludeKeys: [] }),
 }));
 
-vi.mock("../../src/components/blocksDrawer/OpenDrawerContext.js", () => ({
+vi.mock("../../src/components/blocksDrawer/OpenDrawerContext", () => ({
   useOpenDrawer: () => undefined,
 }));
 

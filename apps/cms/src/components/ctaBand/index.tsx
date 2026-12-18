@@ -1,6 +1,5 @@
 import { GlowBackdrop } from "@/components/GlowBackdrop";
-import type { SectionHeadingContent } from "@/components/SectionHeading";
-import { SectionHeading } from "@/components/SectionHeading";
+import { type SectionHeadingContent, SectionHeading } from "@/components/SectionHeading";
 
 interface CtaBandProps {
   heading?: SectionHeadingContent | null;

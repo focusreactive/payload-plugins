@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReadTurns } from "../../src/server/unsavedRichText/latestReads";
-
-import { createLatestReads } from "../../src/server/unsavedRichText/latestReads";
+import { type ReadTurns, createLatestReads } from "../../src/server/unsavedRichText/latestReads";
 
 import { waitFor } from "../support/time";
 

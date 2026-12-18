@@ -1,3 +1,50 @@
+## @focus-reactive/payload-plugin-ab [4.0.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.3...@focus-reactive/payload-plugin-ab@4.0.4) (2026-12-16)
+
+## @focus-reactive/payload-plugin-ab [4.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.2...@focus-reactive/payload-plugin-ab@4.0.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **cms:** give A/B variants the original's robots instead of noindex ([#376](https://github.com/focusreactive/payload-plugins/issues/376)) ([ea669a3](https://github.com/focusreactive/payload-plugins/commit/ea669a31e01b1ceb424a85cca5c46d621f10ed9f))
+
+## @focus-reactive/payload-plugin-ab [4.0.3-next.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.2...@focus-reactive/payload-plugin-ab@4.0.3-next.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **cms:** give A/B variants the original's robots instead of noindex ([#376](https://github.com/focusreactive/payload-plugins/issues/376)) ([ea669a3](https://github.com/focusreactive/payload-plugins/commit/ea669a31e01b1ceb424a85cca5c46d621f10ed9f))
+
+## @focus-reactive/payload-plugin-ab [4.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.1...@focus-reactive/payload-plugin-ab@4.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **cms:** keep A/B variants out of the sitemap, search and canonical signals ([#372](https://github.com/focusreactive/payload-plugins/issues/372)) ([df2c53c](https://github.com/focusreactive/payload-plugins/commit/df2c53cbc603a5da1731fa7527954573cd72c747))
+
+## @focus-reactive/payload-plugin-ab [4.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.0...@focus-reactive/payload-plugin-ab@4.0.1) (2026-12-10)
+
+# @focus-reactive/payload-plugin-ab [4.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.1.0...@focus-reactive/payload-plugin-ab@4.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
 # @focus-reactive/payload-plugin-ab [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.0.2...@focus-reactive/payload-plugin-ab@3.1.0) (2026-12-08)
 
 

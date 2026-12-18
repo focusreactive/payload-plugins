@@ -9,13 +9,13 @@ import config from "../src/payload.config";
 
 const ADAPTER = process.env.DB_ADAPTER ?? "sqlite";
 const SLUG = "translator-provenance";
-const ok = (m: string) => console.log(`  ✓ ${m}`);
+const ok = (m: string) => process.stdout.write(`  ✓ ${m}\n`);
 const fail = (m: string) => {
   console.error(`  ✗ ${m}`);
   process.exitCode = 1;
 };
 
-console.log(`\n── provenance verify · adapter=${ADAPTER} ──`);
+process.stdout.write(`\n── provenance verify · adapter=${ADAPTER} ──\n`);
 const payload = await getPayload({ config });
 
 // 1. The sidecar collection is registered and its table/collection exists.
@@ -27,7 +27,7 @@ try {
   process.exit(1);
 }
 
-// 2. dismissedFingerprint: null round-trips (the deferred cross-DB null check).
+// 2. A receipt round-trips through the active adapter.
 const created = await payload.create({
   collection: SLUG,
   data: {
@@ -37,14 +37,11 @@ const created = await payload.create({
     sourceLocale: "en",
     sourceFingerprint: "fp-verify",
     translatedAt: new Date().toISOString(),
-    dismissedFingerprint: null,
   },
 });
 const reread = await payload.findByID({ collection: SLUG, id: created.id });
-if (reread.dismissedFingerprint === null) ok("dismissedFingerprint: null round-trips");
-else fail(`dismissedFingerprint expected null, got ${JSON.stringify(reread.dismissedFingerprint)}`);
 if (reread.sourceFingerprint === "fp-verify" && reread.targetLocale === "de")
-  ok("other fields round-trip");
+  ok("receipt fields round-trip");
 else fail("field round-trip mismatch");
 
 // 3. Composite key (collectionSlug, documentId, targetLocale) uniqueness. Hard check on SQL; on Mongo
@@ -62,7 +59,6 @@ try {
       sourceLocale: "en",
       sourceFingerprint: "fp-dup",
       translatedAt: new Date().toISOString(),
-      dismissedFingerprint: null,
     },
   });
   duplicateAllowed = true;
@@ -71,8 +67,8 @@ try {
 }
 if (!duplicateAllowed) ok("composite unique rejects a duplicate key");
 else if (ADAPTER === "mongo")
-  console.log(
-    "  ⚠ duplicate allowed (Mongo builds unique indexes in background; upsert guards via find-first)"
+  process.stdout.write(
+    "  ⚠ duplicate allowed (Mongo builds unique indexes in background; upsert guards via find-first)\n"
   );
 else fail("duplicate key was allowed — composite unique NOT enforced");
 
@@ -92,7 +88,6 @@ for (const locale of ["de", "fr"]) {
       sourceLocale: "en",
       sourceFingerprint: "fp-doc",
       translatedAt: new Date().toISOString(),
-      dismissedFingerprint: null,
     },
   });
 }
@@ -119,5 +114,7 @@ else fail(`deleteByDocument failed (before=${before.totalDocs}, after=${after.to
 // Tidy up the step-2 row so re-runs stay clean.
 await payload.delete({ collection: SLUG, where: { documentId: { equals: "verify-doc-1" } } });
 
-console.log(process.exitCode ? `── ${ADAPTER}: FAILED ──` : `── ${ADAPTER}: PASSED ──`);
+process.stdout.write(
+  process.exitCode ? `── ${ADAPTER}: FAILED ──\n` : `── ${ADAPTER}: PASSED ──\n`
+);
 process.exit(process.exitCode ?? 0);

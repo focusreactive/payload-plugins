@@ -1,10 +1,16 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Pages } from "../support/richTextPages";
+import {
+  type Pages,
+  article,
+  nodeMarkersOf,
+  page,
+  seedPages,
+  topLevelTypesOf,
+} from "../support/richTextPages";
 
 import { DEFAULT_UNSAVED_READ_TIME_LIMIT_MS } from "../../src/index";
 import { signPreviewGrant } from "../../src/server/previewGrant";
@@ -12,7 +18,6 @@ import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../../src/shar
 import { documentAddressOf } from "../../src/shared/veDocument";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { article, nodeMarkersOf, page, seedPages, topLevelTypesOf } from "../support/richTextPages";
 import { EDITOR, OUTSIDER, signIn } from "../support/unsavedRichTextRequests";
 
 const SITE_ORIGIN = "https://site.example";

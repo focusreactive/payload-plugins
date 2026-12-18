@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ensureLanguagePack } from "../../src/components/SeoDrawer/languagePacks";
+import { ensureLanguagePack } from "../../src/engine/languagePacks";
 import { buildPaper } from "../../src/engine/buildPaper";
 import { runAnalysis } from "../../src/engine/runAnalysis";
 import { makeResearcher } from "../../src/engine/researcherAdapter";

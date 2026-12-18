@@ -3,7 +3,7 @@
 import { Pill, SectionTitle, useRowLabel, useTranslation } from "@payloadcms/ui";
 import { SaveAsPresetCore } from "./SaveAsPresetCore";
 import { PresetBlockData } from "./types";
-import { useBlocksConfig } from "../../blocksDrawer/BlocksConfigContext.js";
+import { useBlocksConfig } from "../../blocksDrawer/BlocksConfigContext";
 
 const baseClass = "blocks-field";
 

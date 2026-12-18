@@ -39,7 +39,7 @@ const content = {
 const contentAgentEndpoint = (method: string, path: string) => ({
   method,
   path: `/content-agent/${path}`,
-  reason: "payload-content-agent route; the plugin refuses callers that canUseContentAgent refuses",
+  reason: "content agent route; the plugin refuses callers that canUseContentAgent refuses",
 });
 
 export const accessPolicy = defineAccessPolicy({
@@ -98,7 +98,6 @@ export const accessPolicy = defineAccessPolicy({
     contentAgentEndpoint("get", "diff"),
     contentAgentEndpoint("post", "publish"),
     contentAgentEndpoint("get", "changes"),
-    contentAgentEndpoint("get", "rating"),
-    contentAgentEndpoint("post", "rating"),
+    contentAgentEndpoint("post", "discard"),
   ],
 }) satisfies AccessPolicy<Config>;

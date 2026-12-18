@@ -1,14 +1,18 @@
-import { createLocalReq } from "payload";
-import type {
-  CollectionAfterChangeHook,
-  CollectionBeforeValidateHook,
-  CollectionConfig,
-  Field,
+import {
+  createLocalReq,
+  type CollectionAfterChangeHook,
+  type CollectionBeforeValidateHook,
+  type CollectionConfig,
+  type Field,
 } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { bootAuditPayload, targetEvents, timestampAfterEverythingSoFar } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
+import {
+  bootAuditPayload,
+  targetEvents,
+  timestampAfterEverythingSoFar,
+  type AuditTestPayload,
+} from "./bootAuditPayload";
 
 const NESTED = "savedByBulkUpdate";
 const BULK_NOTE = "set by bulk update";

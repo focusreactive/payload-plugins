@@ -1,14 +1,11 @@
 import { act, useContext, useEffect } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpenFormsContext } from "../../src/admin/openField/openForms";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
-import { OPEN_FIELD_EVENT } from "../../src/shared/openFieldEvent";
-import type { OpenFieldEventDetail } from "../../src/shared/openFieldEvent";
-import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
-import type { VeOpenFieldMessage } from "../../src/shared/protocol";
+import { OPEN_FIELD_EVENT, type OpenFieldEventDetail } from "../../src/shared/openFieldEvent";
+import { VE_MESSAGE_TYPE, type VeOpenFieldMessage } from "../../src/shared/protocol";
 
 vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({

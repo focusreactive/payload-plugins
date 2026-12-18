@@ -6,12 +6,13 @@ function logGamma(x: number): number {
     0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
     -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
     1.5056327351493116e-7,
-  ];
+  ] as const;
   if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
   x -= 1;
-  let a = c[0]!;
+  const [first, ...rest] = c;
+  let a: number = first;
   const t = x + g + 0.5;
-  for (let i = 1; i < g + 2; i++) a += c[i]! / (x + i);
+  for (const [i, coefficient] of rest.entries()) a += coefficient / (x + i + 1);
   return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
 }
 
@@ -68,7 +69,7 @@ export function sampleRatioMismatchCheck(
 
   let chiSquared = 0;
   observedCounts.forEach((observed, i) => {
-    const expected = totalSessions * expectedShares[i]!;
+    const expected = totalSessions * (expectedShares[i] ?? 0);
     if (expected > 0) chiSquared += ((observed - expected) * (observed - expected)) / expected;
   });
 

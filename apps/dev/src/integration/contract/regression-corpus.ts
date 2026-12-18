@@ -22,7 +22,6 @@ export interface CorpusEntry {
 
 const variant = { collection: "pages", id: "{page}" };
 const enqueue = {
-  source_lng: "en",
   target_lng: ["de"],
   collection_slug: "pages",
   collection_id: ["{page}"],
@@ -270,7 +269,7 @@ export const REGRESSION_CORPUS: CorpusEntry[] = [
     name: "a user without a role cannot start a bulk translation",
     principal: "lowest",
     method: "POST",
-    path: "/translator/enqueue",
+    path: "/translator/enqueue-list",
     body: { ...enqueue, select_all: true },
     expect: { status: [403], unchanged: { collection: "payload-jobs" } },
   },
@@ -286,8 +285,8 @@ export const REGRESSION_CORPUS: CorpusEntry[] = [
     name: "a user without a role cannot cancel the translations of a collection",
     principal: "lowest",
     method: "DELETE",
-    path: "/translator/cancel-by-collection",
-    body: { collection_slug: "pages" },
+    path: "/translator/cancel",
+    body: { collection_slug: "pages", select_all: true },
     expect: { status: [403], unchanged: { collection: "payload-jobs" } },
   },
   {
@@ -302,8 +301,8 @@ export const REGRESSION_CORPUS: CorpusEntry[] = [
     name: "anonymous cannot run a translation job",
     principal: "anonymous",
     method: "POST",
-    path: "/translator/run",
-    body: { id: "1" },
+    path: "/translator/run/pages/{page}",
+    body: {},
     expect: { status: [401] },
   },
   {

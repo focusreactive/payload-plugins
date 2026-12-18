@@ -27,7 +27,7 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
     }
 
     const entries = req.context?.[AB_PENDING_CONTEXT_KEY] as VariantPercentageEntry[] | undefined;
-    if (req.context) delete req.context[AB_PENDING_CONTEXT_KEY];
+    if (req.context) Reflect.deleteProperty(req.context, AB_PENDING_CONTEXT_KEY);
 
     if (entries && entries.length > 0) {
       const writer = system("apply the traffic split the caller saved on the original page");

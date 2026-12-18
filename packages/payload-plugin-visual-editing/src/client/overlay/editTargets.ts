@@ -1,24 +1,18 @@
-import type { ActionOf, OwnerOf } from "./editBadge.js";
-import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
-import type { TargetMark } from "./constants.js";
-import type { Marker } from "./markerExtractor.js";
-import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
-import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
-import type { VeDocument } from "../../shared/protocol.js";
-
-import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
-import { hasMarker } from "../../shared/stegaText.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { type ActionOf, type OwnerOf, createEditBadge } from "./editBadge";
+import type { FieldMatch, FieldTracker } from "./fieldTracker";
 import {
+  type TargetMark,
   CURSOR_STYLE,
   CURSOR_STYLE_ID,
   DATA_VE_MARK_ATTR,
   DATA_VE_MODE_ATTR,
   LABEL_CLASS,
-} from "./constants.js";
-import { createEditBadge } from "./editBadge.js";
-import { createFrameLayer } from "./frameLayer.js";
+} from "./constants";
+import { type Marker, groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor";
 import {
+  type Measure,
+  type Point,
+  type TargetGeometry,
   geometryOncePerFrame,
   grownBy,
   hasArea,
@@ -27,12 +21,16 @@ import {
   liveMeasure,
   measureTargets,
   pointOf,
-} from "./targetGeometry.js";
-import { createHoverController } from "./hoverController.js";
-import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
-import { createTargetRegistry } from "./targetRegistry.js";
-import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector.js";
-import { createTargetsAtPoint } from "./targetsAtPoint.js";
+} from "./targetGeometry";
+import { type TargetConfig, type TargetRegistryCtx, createTargetRegistry } from "./targetRegistry";
+import { type VeDocument, DATA_VE_PATH_ATTR } from "../../shared/protocol";
+
+import { hasMarker } from "../../shared/stegaText";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { createFrameLayer } from "./frameLayer";
+import { createHoverController } from "./hoverController";
+import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector";
+import { createTargetsAtPoint } from "./targetsAtPoint";
 
 export const CLICK_LEFT_TO_THE_PAGE = "page";
 
@@ -113,6 +111,12 @@ const showsAMarkerOfItsOwn = (element: Element): boolean =>
     (node) => node.nodeType === Node.TEXT_NODE && hasMarker(node.textContent ?? "")
   );
 
+const keepLinkFromNavigating = (event: MouseEvent) => {
+  if (!isPlainPrimaryClick(event)) return;
+  const element = elementOf(event);
+  if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
+  event.preventDefault();
+};
 export function createEditTargets(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -167,15 +171,15 @@ export function createEditTargets(
     const beneath = targetsAtPoint.innermostAt(point);
     return beneath && !beneath.contains(target) ? beneath : target;
   };
-  const hover = createHoverController(
+  const hover = createHoverController({
+    actionOf: (target) => getCtx().actionOf?.(target) ?? null,
     badge,
-    registry,
-    (target) => getCtx().actionOf?.(target) ?? null,
     isShown,
-    (target, at) => pointedTarget(target, at, measureNow()),
+    markOf: markOfTarget,
     measure,
-    markOfTarget
-  );
+    pointedTarget: (target, at) => pointedTarget(target, at, measureNow()),
+    registry,
+  });
   const frames =
     getCtx().mode === "always"
       ? createFrameLayer(main, isShownInThisFrame, measure, markOfTarget)
@@ -322,16 +326,20 @@ export function createEditTargets(
     };
   };
 
+  const waitsForRegistration = new Set<ReturnType<typeof setTimeout>>();
+
   const editOnceRegistered = (event: MouseEvent, clicked: Element) => {
     const isAwaited = isAwaitedBy(clicked);
     if (!isAwaited) return;
-    setTimeout(() => {
+    const wait = setTimeout(() => {
+      waitsForRegistration.delete(wait);
       const geometry = measureNow();
       const target = targetUnder(event, geometry);
       const config = target ? registry.get(target) : undefined;
       if (!target || !config || !isAwaited(target) || geometry.isClippedAway(target)) return;
       getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     }, TARGET_REGISTERED_WITHIN_MS);
+    waitsForRegistration.add(wait);
   };
   const releaseTargetsOfReadOnlyDocuments = () => {
     for (const target of registry.targets()) {
@@ -370,12 +378,6 @@ export function createEditTargets(
     event.stopPropagation();
     config.clickHandler(event);
   };
-  const keepLinkFromNavigating = (event: MouseEvent) => {
-    if (!isPlainPrimaryClick(event)) return;
-    const element = elementOf(event);
-    if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
-    event.preventDefault();
-  };
   const cursorStyle = document.createElement("style");
   cursorStyle.id = CURSOR_STYLE_ID;
   cursorStyle.textContent = CURSOR_STYLE;
@@ -395,6 +397,8 @@ export function createEditTargets(
     main.removeEventListener("click", keepLinkFromNavigating, true);
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
+    for (const wait of waitsForRegistration) clearTimeout(wait);
+    waitsForRegistration.clear();
     stopFollowingMarks();
     cursorStyle.remove();
     document.documentElement.removeAttribute(DATA_VE_MODE_ATTR);
@@ -407,5 +411,6 @@ export function createEditTargets(
     frames?.dispose();
     registry.disposeAll();
     badge.dispose();
+    isShownInThisFrame.dispose();
   };
 }

@@ -15,7 +15,17 @@ export const readsWithFallbackLocale = ({ locale, fallbackLocale }: LocaleOfRequ
 export const localeOfSave = ({ locale }: LocaleOfRequest, localized: boolean): string | undefined =>
   localized && typeof locale === "string" && locale !== ALL_LOCALES ? locale : undefined;
 
-export const configuredLocalesOf = (req: PayloadRequest): readonly string[] => {
-  const localization = (req.payload.config as LocalizationShape | undefined)?.localization;
+export const configuredLocalesOf = ({
+  payload,
+}: Pick<PayloadRequest, "payload">): readonly string[] => {
+  const localization = (payload.config as LocalizationShape | undefined)?.localization;
   return localization ? (localization.localeCodes ?? []) : [];
+};
+
+export const configuredLocale = (
+  locale: unknown,
+  configuredLocales: readonly string[]
+): string | undefined => {
+  if (typeof locale !== "string" || configuredLocales.length === 0) return undefined;
+  return locale === ALL_LOCALES || configuredLocales.includes(locale) ? locale : undefined;
 };

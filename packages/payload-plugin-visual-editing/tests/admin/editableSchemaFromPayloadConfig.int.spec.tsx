@@ -1,12 +1,11 @@
 import { renderHook } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { PayloadConfigs } from "../support/payloadConfig";
+import { type PayloadConfigs, buildPayloadConfigs } from "../support/payloadConfig";
 
 import { useEditableSchema } from "../../src/admin/instantPreview/useEditableSchema";
 import { markRead } from "../../src/server/markRead";
 import { createSchemaCache } from "../../src/server/schemaCache";
-import { buildPayloadConfigs } from "../support/payloadConfig";
 import { markerIn } from "../support/markedData";
 
 type EntityLookup = { collectionSlug?: string; globalSlug?: string };

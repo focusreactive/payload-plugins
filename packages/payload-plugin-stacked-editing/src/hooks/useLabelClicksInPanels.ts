@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { panelInputOfLabel } from "../lib/domPath.js";
+import { panelInputOfLabel } from "../lib/domPath";
 
 export const useLabelClicksInPanels = (ownerId: string) => {
   useEffect(() => {

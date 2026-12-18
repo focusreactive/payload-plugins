@@ -1,0 +1,44 @@
+.iconButton {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--style-radius-s);
+  background: none;
+  color: var(--theme-elevation-600);
+  font-size: 16px;
+  line-height: 0;
+  cursor: pointer;
+  transition: background 0.1s ease-in-out;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  & > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover:not([aria-disabled="true"]),
+  &:focus-visible {
+    background: var(--theme-elevation-100);
+    color: var(--theme-elevation-800);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--theme-elevation-800);
+    outline-offset: 2px;
+  }
+
+  &[aria-disabled="true"] {
+    cursor: not-allowed;
+    color: var(--theme-elevation-300);
+  }
+}

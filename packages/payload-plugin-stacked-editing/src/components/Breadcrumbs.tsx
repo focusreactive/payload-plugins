@@ -1,11 +1,10 @@
 "use client";
 
-import { useId } from "react";
-import type { RefObject } from "react";
+import { useId, type RefObject } from "react";
 
-import { useCrumbFit } from "../hooks/useCrumbFit.js";
-import { useHiddenLevelsMenu } from "../hooks/useHiddenLevelsMenu.js";
-import type { Crumb } from "../lib/breadcrumbs.js";
+import { useCrumbFit } from "../hooks/useCrumbFit";
+import { useHiddenLevelsMenu } from "../hooks/useHiddenLevelsMenu";
+import type { Crumb } from "../lib/breadcrumbs";
 
 const BASE = "stacked-editing";
 const MENU_INDENT_PX = 12;

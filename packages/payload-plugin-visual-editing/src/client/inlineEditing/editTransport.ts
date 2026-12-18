@@ -1,47 +1,39 @@
-import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type {
-  VeDocument,
-  VeDocumentWrittenMessage,
-  VeEdit,
-  VeEditedField,
-  VeEditorState,
-  VeFieldEditMessage,
-  VeLiveDocument,
-  VeMediaOption,
-  VePickMediaMessage,
-  VeRichTextEditEndedMessage,
-  VeRichTextEditMessage,
-  VePickedMedia,
-} from "../../shared/protocol.js";
-import type { EndpointCaller } from "../../shared/endpointCaller.js";
-import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
-import type { AdminOfThePage, EditRoutes } from "./editRoutes.js";
-import type {
-  EditStatus,
-  EditValue,
-  EndpointAnswer,
-  FieldRecord,
-  FieldState,
-  OnSaveEnded,
-  WaitingEdit,
-} from "./fieldRecord.js";
-
-import { answerOfReply } from "../../shared/endpointCaller.js";
-import { CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
-import { isPlainObject } from "../../shared/plainObject.js";
+import { type SaveRefusal, CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit";
 import {
+  type VeDocument,
+  type VeDocumentWrittenMessage,
+  type VeEdit,
+  type VeEditedField,
+  type VeEditorState,
+  type VeFieldEditMessage,
+  type VeLiveDocument,
+  type VeMediaOption,
+  type VePickMediaMessage,
+  type VeRichTextEditEndedMessage,
+  type VeRichTextEditMessage,
+  type VePickedMedia,
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_TYPE,
   VE_PICK_MEDIA_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
-} from "../../shared/protocol.js";
-import { isSameValue } from "../../shared/sameValue.js";
-import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-
-import { MEDIA_PICK_TIME_LIMIT_MS } from "./adminEditChannel.js";
+} from "../../shared/protocol";
+import { type EndpointCaller, answerOfReply } from "../../shared/endpointCaller";
 import {
+  type AdminEditChannel,
+  type DocumentNews,
+  MEDIA_PICK_TIME_LIMIT_MS,
+} from "./adminEditChannel";
+import type { AdminOfThePage, EditRoutes } from "./editRoutes";
+import {
+  type EditStatus,
+  type EditValue,
+  type EndpointAnswer,
+  type FieldRecord,
+  type FieldState,
+  type OnSaveEnded,
+  type WaitingEdit,
   countSaveOnTheWay,
   deliverToTheForm,
   endInTheForm,
@@ -62,9 +54,13 @@ import {
   takeAnswer,
   takeFailure,
   takeTurn,
-} from "./fieldRecord.js";
+} from "./fieldRecord";
 
-export type { EditStatus, EditValue } from "./fieldRecord.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { isSameValue } from "../../shared/sameValue";
+import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument";
+
+export type { EditStatus, EditValue } from "./fieldRecord";
 
 export type EditTransportCtx = { payloadApi: string; onEdited?: () => void };
 
@@ -151,6 +147,15 @@ const postToEndpoint = async (caller: EndpointCaller, edit: VeEdit): Promise<End
   return { autosaves: answer.autosave !== false, refusal: null, stored: answer.value };
 };
 
+const tellTheAdminItWasWritten = (admin: AdminOfThePage, edit: VeEdit) => {
+  const written: VeDocumentWrittenMessage = {
+    ...veDocumentOf(edit),
+    ...(edit.locale !== undefined && { locale: edit.locale }),
+    type: VE_DOCUMENT_WRITTEN_TYPE,
+  };
+  admin.tell(written);
+};
+
 export function createEditTransport(
   getCtx: () => EditTransportCtx,
   onStatus: OnStatus,
@@ -166,6 +171,7 @@ export function createEditTransport(
   let pageLeave = nextPageLeave();
   let openEdit: OpenEdit | null = null;
   let isDisposed = false;
+  const mediaPickTimeLimits = new Set<ReturnType<typeof setTimeout>>();
 
   const recordOf = (field: VeEditedField): FieldRecord => {
     const address = editedFieldAddressOf(field);
@@ -216,15 +222,6 @@ export function createEditTransport(
 
   const statusAfterASave = (): EditStatus =>
     STATUS_OF_THE_STATES.find(([state]) => recordsIn(state).length > 0)?.[1] ?? "saved";
-
-  const tellTheAdminItWasWritten = (admin: AdminOfThePage, edit: VeEdit) => {
-    const written: VeDocumentWrittenMessage = {
-      ...veDocumentOf(edit),
-      ...(edit.locale !== undefined && { locale: edit.locale }),
-      type: VE_DOCUMENT_WRITTEN_TYPE,
-    };
-    admin.tell(written);
-  };
 
   const post = async (record: FieldRecord, edit: VeEdit): Promise<PostedAnswer> => {
     if (isChangedElsewhere(record)) {
@@ -397,7 +394,11 @@ export function createEditTransport(
       },
     });
     if (!isNewlyAsked) return;
-    setTimeout(releaseFinished, MEDIA_PICK_TIME_LIMIT_MS);
+    const pickTimeLimit = setTimeout(() => {
+      mediaPickTimeLimits.delete(pickTimeLimit);
+      releaseFinished();
+    }, MEDIA_PICK_TIME_LIMIT_MS);
+    mediaPickTimeLimits.add(pickTimeLimit);
     holdInForm(field);
   };
 
@@ -491,6 +492,8 @@ export function createEditTransport(
     dispose() {
       flush();
       isDisposed = true;
+      for (const pickTimeLimit of mediaPickTimeLimits) clearTimeout(pickTimeLimit);
+      mediaPickTimeLimits.clear();
       stopHearingRefusals();
       stopHearingNews();
       return saves;

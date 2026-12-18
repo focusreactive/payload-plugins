@@ -70,15 +70,16 @@ vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({ config: { admin: { custom: { jsonFormBuilder: {} } } } }),
   useDrawerSlug: (slug: string) => slug,
   useField: () => ({ setValue: vi.fn(), showError: false, value: ROOT }),
+  useForm: () => ({ dispatchFields: vi.fn(), getDataByPath: vi.fn(), setModified: vi.fn() }),
   useModal: () => ({ openModal: vi.fn() }),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock("../../src/components/JsonBuilder.js", () => ({
+vi.mock("../../src/components/JsonBuilder", () => ({
   JsonBuilder: () => <div data-json-builder="" />,
 }));
 
-vi.mock("../../src/components/JsonRichText.js", () => ({ JsonRichText: Nothing }));
+vi.mock("../../src/components/JsonRichText", () => ({ JsonRichText: Nothing }));
 
 const render = (readOnly: boolean) =>
   renderToStaticMarkup(

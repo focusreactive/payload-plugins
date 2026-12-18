@@ -36,6 +36,7 @@
     "search": {
       "all": "Todas",
       "label": "Buscar artículos",
+      "placeholder": "Buscar artículos",
       "open": "Buscar artículos",
       "close": "Cerrar búsqueda",
       "clear": "Borrar búsqueda"
@@ -54,6 +55,28 @@
     "metadata": {
       "title": "Anuncios",
       "description": "{count, plural, =0 {No hay anuncios} =1 {1 anuncio} other {# anuncios}} para el tenant {tenant}"
+    }
+  },
+  "search": {
+    "metaTitle": "Buscar",
+    "eyebrow": "Buscar",
+    "title": "Encuentra una página o un artículo",
+    "description": "Busca en todas las páginas del producto y los artículos del Journal por tema, función o pregunta.",
+    "label": "Buscar en el sitio",
+    "placeholder": "Prueba con “forecast” o “precios”",
+    "clear": "Borrar búsqueda",
+    "resultCount": "{count, plural, one {# resultado} other {# resultados}} para “{query}”",
+    "types": {
+      "page": "Página",
+      "post": "Artículo"
+    },
+    "noResults": {
+      "title": "Nada coincide con “{query}”",
+      "description": "Prueba con una palabra más corta o con otra forma de decirlo."
+    },
+    "error": {
+      "title": "La búsqueda no está disponible ahora",
+      "description": "Inténtalo de nuevo en un momento."
     }
   }
 }

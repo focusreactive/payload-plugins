@@ -5,6 +5,7 @@ import { CodeInlineBlock } from "@/blocks/Code/inlineConfig";
 import { contentBlocks } from "@/blocks/contentBlocks";
 import { CtaBannerInlineBlock } from "@/blocks/CtaBanner/inlineConfig";
 import { LogosInlineBlock } from "@/blocks/Logos/inlineConfig";
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import {
@@ -33,7 +34,7 @@ export const Posts: CollectionConfig<"posts"> = {
       edit: createLivePreviewEditComponents(),
     },
     defaultColumns: ["title", PUBLIC_URL_FIELD_NAME, "heroImage", "updatedAt"],
-    group: "Blog",
+    group: ADMIN_GROUPS.blog,
     livePreview: {
       url: ({ data, locale: localeProp }) => {
         const locale = localeProp.code ?? localeProp.fallbackLocale;
@@ -89,7 +90,7 @@ export const Posts: CollectionConfig<"posts"> = {
               type: "textarea",
             },
             {
-              defaultValue: async () => getDefaultMediaId(),
+              defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
               label: {
                 en: "Cover image",
                 es: "Imagen de portada",

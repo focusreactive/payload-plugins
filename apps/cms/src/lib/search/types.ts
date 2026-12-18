@@ -1,29 +1,14 @@
 export type SearchCollection = "page" | "post";
 
-export interface SearchRawItem {
-  documentId: string;
+export interface SearchHit {
   collection: SearchCollection;
-  locale: string;
-  score: number;
+  documentId: string;
 }
 
-export interface SearchResultItem {
-  documentId: string;
-  collection: SearchCollection;
+export interface SearchResultItem extends SearchHit {
   title: string;
-  slug: string;
+  summary: string | null;
   url: string;
   imageUrl: string | null;
   imageAlt: string | null;
-  score: number;
-}
-
-export interface SearchResultGroup {
-  collection: SearchCollection;
-  items: SearchResultItem[];
-  topScore: number;
-}
-
-export interface SearchResponse {
-  groups: SearchResultGroup[];
 }

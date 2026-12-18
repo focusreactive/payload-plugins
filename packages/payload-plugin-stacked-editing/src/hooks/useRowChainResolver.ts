@@ -4,9 +4,13 @@ import { useConfig, useDocumentInfo, useForm, useOperation } from "@payloadcms/u
 import type { ClientField } from "payload";
 import { useCallback } from "react";
 
-import { blockTypeOf } from "../lib/formRows.js";
-import { resolveRowChain } from "../lib/resolveRowChain.js";
-import type { FieldsPermissions, ResolveRowChainArgs, RowChain } from "../lib/resolveRowChain.js";
+import { blockTypeOf } from "../lib/formRows";
+import {
+  resolveRowChain,
+  type FieldsPermissions,
+  type ResolveRowChainArgs,
+  type RowChain,
+} from "../lib/resolveRowChain";
 
 export type ResolveRowChain = (
   rowPath: string,

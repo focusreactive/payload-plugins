@@ -1,6 +1,5 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BlockTemplate, BlockTemplatesArgs } from "../../src/index";
@@ -42,9 +41,11 @@ const postTo = async (
   payload: Payload,
   path: string,
   body: unknown,
-  headers: Headers | null,
-  contentType = "application/json",
-  ofTheBrowser: Record<string, string> = FROM_THE_ADMIN
+  {
+    headers,
+    contentType = "application/json",
+    ofTheBrowser = FROM_THE_ADMIN,
+  }: { headers: Headers | null; contentType?: string; ofTheBrowser?: Record<string, string> }
 ): Promise<Answer & { headers: Headers }> => {
   const endpoint = payload.config.endpoints.find((candidate) => candidate.path === path);
   const user = headers ? (await payload.auth({ headers })).user : null;
@@ -83,7 +84,7 @@ describe("the block templates endpoints", () => {
   });
 
   const list = (path: string, headers: Headers | null = editor, locale?: string) =>
-    postTo(payload, VE_BLOCK_TEMPLATES_PATH, fieldOf(path, locale ?? "en"), headers);
+    postTo(payload, VE_BLOCK_TEMPLATES_PATH, fieldOf(path, locale ?? "en"), { headers });
 
   const one = (
     path: string,
@@ -95,9 +96,7 @@ describe("the block templates endpoints", () => {
       payload,
       VE_BLOCK_TEMPLATE_PATH,
       { ...fieldOf(path), templateId },
-      headers,
-      undefined,
-      ofTheBrowser
+      { headers, ofTheBrowser }
     );
 
   beforeAll(async () => {
@@ -186,13 +185,10 @@ describe("the block templates endpoints", () => {
 
   it("refuses a locale the project does not have, and a body that is not JSON as an unsupported type", async () => {
     const unknownLocale = await list("layout", editor, "fr");
-    const asText = await postTo(
-      payload,
-      VE_BLOCK_TEMPLATES_PATH,
-      fieldOf("layout"),
-      editor,
-      "text/plain"
-    );
+    const asText = await postTo(payload, VE_BLOCK_TEMPLATES_PATH, fieldOf("layout"), {
+      contentType: "text/plain",
+      headers: editor,
+    });
 
     expect(unknownLocale.status).toBe(400);
     expect(asText.status).toBe(415);
@@ -301,14 +297,10 @@ describe("the block templates endpoints", () => {
 
     it("is refused to a site the project lists in its cors, while the list of templates is answered", async () => {
       const ofOne = await one("layout", "t-hero", editor, FROM_THE_SITE);
-      const ofTheList = await postTo(
-        payload,
-        VE_BLOCK_TEMPLATES_PATH,
-        fieldOf("layout"),
-        editor,
-        undefined,
-        FROM_THE_SITE
-      );
+      const ofTheList = await postTo(payload, VE_BLOCK_TEMPLATES_PATH, fieldOf("layout"), {
+        headers: editor,
+        ofTheBrowser: FROM_THE_SITE,
+      });
 
       expect(payload.config.cors).toEqual([FROM_THE_SITE.Origin]);
       expect(ofOne.status).toBe(403);

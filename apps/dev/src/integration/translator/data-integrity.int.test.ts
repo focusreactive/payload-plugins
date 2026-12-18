@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // THE most important contract: translation must never RUIN data — never delete, never overwrite where
@@ -42,11 +41,10 @@ const EN = {
 const enqueue = (ctx: TestPayload, id: string, target: string, publish = true) =>
   callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: target,
       collection_slug: "docs",
       collection_id: [id],
-      strategy: "overwrite",
+
       publish_on_translation: publish,
     },
   });

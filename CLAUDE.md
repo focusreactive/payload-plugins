@@ -40,13 +40,22 @@ Before you finish a code change, run the `work-right-fast` skill on it.
 
 ## Build
 
-Packages use one of two builders, and relative imports follow the builder:
+Every package builds with `tsup` (`tsup.config.ts`), and relative imports omit the extension (`import { x } from './foo'`).
 
-- `swc` packages (`.swcrc`, `build:swc` script): swc does not rewrite specifiers and the output is native ESM, so every relative import must end in `.js` (`import { x } from './foo.js'`).
-  Types come from a separate `tsc --emitDeclarationOnly` step.
-- `tsup` packages (`tsup.config.ts`): most omit the extension.
+- `payload-plugin-html-preview`, `payload-plugin-json-form-builder`, `payload-plugin-netlify-deploy`, `payload-plugin-presets`, `payload-plugin-stacked-editing`, `payload-plugin-translator`, `payload-plugin-visual-editing` and `payload-plugin-workflows` build file to file (`bundle: false`).
+  Types come from a separate `tsc --emitDeclarationOnly` step, and `tsc-alias --resolve-full-paths` writes `.js` back into the specifiers of `dist`, both `.js` and `.d.ts`, so the package still loads in plain Node and types resolve under `nodenext`.
+  Their `dev` script keeps `dist` (`--no-clean`) and runs `tsc-alias` after each rebuild, so the types and copied styles of the last full build stay in place.
+- `payload-plugin-analytics`, `payload-plugin-comments` and `payload-plugin-seo` also build file to file, without `tsc-alias`: the specifiers in their `dist` have no extension, so a bundler resolves them and plain Node does not.
+- `payload-plugin-ab`, `payload-plugin-audit-log`, `payload-plugin-guard`, `payload-plugin-scheduling` and `create-ideal-cms` bundle their entries. `create-ideal-cms` is a CLI and keeps `.js` in its relative imports.
 
-Follow the existing style of the package you are editing.
+React Compiler runs at build time in every package that ships React components (all plugins except `payload-plugin-guard` and `payload-plugin-scheduling`, which have none), through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`.
+
+- `include` names the client files of the package, `exclude` the files among them that the compiler must leave alone: server components, and a component whose memo depends on a value it does not read.
+- `target` is `"19"`, or `"18"` with the `react-compiler-runtime` dependency when the React peer range allows 18 (`payload-plugin-translator`, `payload-plugin-visual-editing`).
+- A package whose compiled components no longer memoize by hand runs the compiler in its tests too (`reactCompilerForVite` in `vitest.config.ts`).
+- The compiler leaves a component it cannot compile as it is, so such a component keeps its `useMemo` / `useCallback`.
+- The compiler assumes render is pure. A component or hook that reads something React does not track while it renders (`getData()` / `getFields()` of the Payload form) would keep the first value, so that one function opts out with the `"use no memo"` directive and keeps its manual memoization. The clock is not read in render at all: a relative-time label takes the time from the package's `useCurrentMinute` hook, which re-renders it every minute.
+- The compiler infers dependencies from what a function reads. A `useMemo` whose dependency only resets the value, without being read in the body, loses that reset once compiled, so write the reset in a form that reads the dependency.
 
 ## Commands
 
@@ -69,6 +78,9 @@ bunx multi-semantic-release --dry-run --ignore-private-packages  # preview a rel
 The plugins take `next` and `payload` as peer deps, and the isolated linker installs duplicate copies that TypeScript treats as unrelated types, which breaks `check-types` across plugin boundaries.
 Root `package.json` `overrides` pin `payload`, `@payloadcms/*`, `next`, `react`, `react-dom` and `@types/react*` to one version each.
 Bump them together there, never in a single workspace.
+
+Dependabot opens npm PRs only for security advisories, and weekly PRs for GitHub Actions.
+Bump the other npm dependencies by hand about once a month, in one PR with every check passing.
 
 ## Releases
 

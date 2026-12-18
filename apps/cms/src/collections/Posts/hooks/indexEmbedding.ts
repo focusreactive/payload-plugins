@@ -1,10 +1,10 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from "payload";
 
 import { extractPostText } from "@/collections/Posts/extractPostText";
-import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
 import type { Post } from "@/payload-types";
-import { upsertEmbedding, deleteEmbedding } from "@/lib/search/dbOperations";
-import { generateEmbedding } from "@/lib/search/generateEmbedding";
+import { deleteEmbedding } from "@/lib/search/dbOperations";
+import { indexInEveryLocale } from "@/lib/search/indexInEveryLocale";
 import { vectorPool } from "@/lib/search/vectorPool";
 
 export const indexPostEmbedding: CollectionAfterChangeHook<Post> = async ({ doc, req }) => {
@@ -12,21 +12,21 @@ export const indexPostEmbedding: CollectionAfterChangeHook<Post> = async ({ doc,
     return doc;
   }
 
-  try {
-    const locale = getLocaleFromRequest(req);
-    const text = extractPostText(doc);
-    const embedding = await generateEmbedding(text);
-
-    await upsertEmbedding({
-      collection: "post",
-      documentId: String(doc.id),
-      embedding,
-      locale,
-      pool: vectorPool(req.payload),
-    });
-  } catch (error) {
-    req.payload.logger.error({ error }, "Failed to index post embedding");
-  }
+  const posts = system(req, "read a published post to index it for the site search", ["posts"]);
+  await indexInEveryLocale({
+    collection: "post",
+    documentId: doc.id,
+    req,
+    textIn: async (locale) => {
+      const post = await posts.findByIDOrNull({
+        collection: "posts",
+        depth: 1,
+        id: doc.id,
+        locale,
+      });
+      return post?._status === "published" ? extractPostText(post) : null;
+    },
+  });
 
   return doc;
 };

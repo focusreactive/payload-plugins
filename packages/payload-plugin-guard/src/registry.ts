@@ -24,14 +24,15 @@ const KEY = Symbol.for("@focus-reactive/payload-plugin-guard");
 const host = globalThis as typeof globalThis & { [KEY]?: Registry };
 
 // One registry per process, so two installed copies of the guard recognise each other's handlers and predicates.
-export const registry: Registry = (host[KEY] ??= {
+host[KEY] ??= {
   applied: new WeakMap(),
   failedBoots: new WeakMap(),
   branded: new WeakSet(),
   handlers: new WeakSet(),
   predicates: new WeakMap(),
   singletons: new Map(),
-});
+};
+export const registry: Registry = host[KEY];
 
 export const singleton = <T>(name: string, create: () => T): T => {
   if (!registry.singletons.has(name)) {

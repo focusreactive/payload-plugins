@@ -1,8 +1,7 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaPickReceiver } from "../../src/admin/inlineEditing/MediaPickReceiver";
 import {
@@ -149,7 +148,7 @@ const select = (doc: Record<string, unknown>) =>
 describe("MediaPickReceiver", () => {
   let root: Root;
   let container: HTMLElement;
-  let fetchMedia: ReturnType<typeof vi.fn>;
+  let fetchMedia: Mock;
 
   beforeEach(() => {
     fetchMedia = vi.fn(() =>
@@ -455,7 +454,7 @@ describe("MediaPickReceiver, for the list of media of a page in a pop-up", () =>
   };
   let root: Root;
   let container: HTMLElement;
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
 
   const answered = (body: unknown, ok = true) =>
     fetchApi.mockResolvedValue({ json: () => Promise.resolve(body), ok } as Response);

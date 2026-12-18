@@ -4,6 +4,7 @@ import { registerLinkSuggestionsEndpoint } from "../links/endpoint";
 import { createKeyphraseCleanupHook } from "./cleanupHook";
 import { createKeyphraseCollection } from "./collection";
 import { registerKeyphraseEndpoints } from "./endpoints";
+import { registerKeyphraseTools } from "./tools";
 import type { KeyphraseScope, SeoGuard } from "./types";
 
 export function withKeyphraseIndex(
@@ -13,6 +14,7 @@ export function withKeyphraseIndex(
   guard: SeoGuard
 ): Config {
   registerKeyphraseEndpoints(guard, scope, options.access);
+  registerKeyphraseTools(guard, scope, options.access);
   registerLinkSuggestionsEndpoint(guard, scope);
 
   const collections = (incoming.collections ?? []).map((collection) => {

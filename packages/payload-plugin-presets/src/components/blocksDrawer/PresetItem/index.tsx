@@ -3,7 +3,7 @@
 import { MediaData, Preset } from "../../shared";
 import { useEffect, useRef, useState } from "react";
 import { useAuth, useTranslation, useDocumentDrawer } from "@payloadcms/ui";
-import { usePresetsConfig } from "../../usePresetsConfig.js";
+import { usePresetsConfig } from "../../usePresetsConfig";
 import { TrashIcon } from "@payloadcms/ui/icons/Trash";
 import { EditIcon } from "@payloadcms/ui/icons/Edit";
 import * as Popover from "@radix-ui/react-popover";
@@ -140,17 +140,20 @@ export function PresetItem({
       return;
     }
 
-    setIsLoading(true);
-    fetch(`/api/${mediaCollection}/${mediaId}`)
-      .then((res) => res.json())
-      .then((data) => {
+    const loadMedia = async () => {
+      try {
+        const res = await fetch(`/api/${mediaCollection}/${mediaId}`);
+        const data = await res.json();
         setMedia(data);
         setIsLoading(false);
-      })
-      .catch(() => {
+      } catch {
         setMedia(null);
         setIsLoading(false);
-      });
+      }
+    };
+
+    setIsLoading(true);
+    void loadMedia();
   }, [mediaId, preview, mediaCollection]);
 
   const hasPreview = !isLoading && !!media && !!mediaUrl;
@@ -200,9 +203,9 @@ export function PresetItem({
                   setIsHovered(false);
                   setIsKeyboardFocused(false);
                 }}
-                onDrawerOpenChange={(isOpen) => {
-                  if (!isOpen) suppressNextFocus.current = true;
-                  setIsEditDrawerOpen(isOpen);
+                onDrawerOpenChange={(isDrawerOpen) => {
+                  if (!isDrawerOpen) suppressNextFocus.current = true;
+                  setIsEditDrawerOpen(isDrawerOpen);
                 }}
               />
             )}

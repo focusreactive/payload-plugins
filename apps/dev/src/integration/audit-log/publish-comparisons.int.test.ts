@@ -10,8 +10,9 @@ import {
   rest,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 const AUTOSAVE = { drafts: { autosave: true } } as const;
 const KEEPING_TWO_VERSIONS = { maxPerDoc: 2, ...AUTOSAVE } as const;

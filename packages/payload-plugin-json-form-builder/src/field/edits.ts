@@ -1,5 +1,13 @@
-import { HIDDEN, holdsFields } from "./typedJson.js";
-import type { ArrayNode, Container, Leaf, TypedNode, TypedRoot } from "./typedJson.js";
+import {
+  blankRow,
+  HIDDEN,
+  holdsFields,
+  type ArrayNode,
+  type Container,
+  type Leaf,
+  type TypedNode,
+  type TypedRoot,
+} from "./typedJson";
 
 export type Spot = { section: string; at: number[] };
 
@@ -10,11 +18,15 @@ export const shapeOf = (node: TypedNode): TypedNode[] =>
 
 // A hidden row is marked by a field the schema does not have, so it belongs to the row rather than
 // to the shape: taken from the row being dressed, never from the one the shape was read off.
-export const dressed = (shape: TypedNode[], row: TypedNode[]): TypedNode[] => {
+const dressedBy = (
+  wear: (shape: TypedNode, own: TypedNode | undefined) => TypedNode,
+  shape: TypedNode[],
+  row: TypedNode[]
+): TypedNode[] => {
   const worn = shape
     .filter((field) => field.name !== HIDDEN)
     .map((field) =>
-      valued(field, field.name ? row.find((entry) => entry.name === field.name) : undefined)
+      wear(field, field.name ? row.find((entry) => entry.name === field.name) : undefined)
     );
   const mark = row.find((field) => field.name === HIDDEN);
   return mark ? [...worn, mark] : worn;
@@ -25,7 +37,8 @@ export const dressed = (shape: TypedNode[], row: TypedNode[]): TypedNode[] => {
 // the other half of the pair — there row one *is* the shape, because it is the edit it came from.
 export const valued = (shape: TypedNode, own: TypedNode | undefined): TypedNode => {
   if (!own) return shape;
-  const head = { ...shape, hidden: own.hidden };
+  const { hidden: _hidden, ...bare } = shape;
+  const head = own.hidden === undefined ? bare : { ...bare, hidden: own.hidden };
 
   // A list carries rows, a container carries fields and a leaf carries a value, so a kind that
   // turned into another kind has nothing to hand over — except between the containers, which hold
@@ -33,23 +46,27 @@ export const valued = (shape: TypedNode, own: TypedNode | undefined): TypedNode 
   if (shape.type === "array") {
     if (own.type !== "array") return shape;
     const { fields: _shape, ...rest } = head as ArrayNode;
-    return {
-      ...rest,
-      rows: ((own as ArrayNode).rows ?? []).map((row) => dressed(shapeOf(shape), row)),
-    } as TypedNode;
+    const rows = ((own as ArrayNode).rows ?? []).map((row) =>
+      dressedBy(valued, shapeOf(shape), row)
+    );
+    const blank = blankRow(shapeOf(shape)).filter((field) => field.name !== HIDDEN);
+    return (rows.length ? { ...rest, rows } : { ...rest, fields: blank, rows }) as TypedNode;
   }
 
   if (holdsFields(shape)) {
     if (!holdsFields(own)) return shape;
     return {
       ...head,
-      fields: dressed(shapeOf(shape), (own as Container).fields ?? []),
+      fields: dressedBy(valued, shapeOf(shape), (own as Container).fields ?? []),
     } as TypedNode;
   }
 
   if (own.type !== shape.type) return shape;
   return { ...head, value: (own as Leaf).value } as TypedNode;
 };
+
+export const dressed = (shape: TypedNode[], row: TypedNode[]): TypedNode[] =>
+  dressedBy(valued, shape, row);
 
 // Row one is the shape itself — it is where the edit came from — and the rest are re-dressed in it.
 export const withShape = (node: TypedNode, shape: TypedNode[]): TypedNode => {
@@ -62,6 +79,14 @@ export const withShape = (node: TypedNode, shape: TypedNode[]): TypedNode => {
     rows: rows.map((row, index) => (index ? dressed(shape, row) : shape)),
   } as TypedNode;
 };
+
+export const blankSection = (section: TypedNode): TypedNode => blankRow([section])[0];
+
+export const reworn = (sections: TypedRoot, own: TypedRoot): TypedRoot =>
+  own.map((section) => {
+    const shape = sections.find((entry) => entry.name === section.name);
+    return shape ? valued(blankSection(shape), section) : section;
+  });
 
 const childrenOf = (node: TypedNode) => (holdsFields(node) ? shapeOf(node) : undefined);
 
@@ -103,7 +128,7 @@ export const editAt = (
 export const keyFault = (key: string, taken: string[]): string => {
   if (!key) return "A key is needed.";
   if (key.length < 3) return "A key is three characters or more.";
-  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(key))
+  if (!/^[A-Za-z][A-Za-z0-9]*$/u.test(key))
     return "A key is letters and digits, starting with a letter — no dashes, spaces or symbols.";
   return taken.includes(key) ? "Something beside this one already has that key." : "";
 };

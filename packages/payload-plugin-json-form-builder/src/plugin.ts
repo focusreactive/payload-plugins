@@ -1,16 +1,16 @@
-import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
-import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
+import {
+  createGuardedPlugin,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
 import type { Config, Field, GlobalConfig, JSONField, Plugin, RichTextField } from "payload";
-import { anchorField } from "./field/anchorField.js";
-import { jsonLibraryField } from "./library/jsonLibraryField.js";
-import type { JsonLibraryOptions } from "./library/jsonLibraryField.js";
-import { MARKER } from "./field/index.js";
-import type { Mark } from "./field/index.js";
-import type { Holds } from "./field/htmlToLexical.js";
-import { jsonFormServer } from "./field/server.js";
-import { CONFIG_KEY } from "./config.js";
-import type { JsonFormClientConfig } from "./config.js";
-import type { TypedNode } from "./field/typedJson.js";
+import { anchorField } from "./field/anchorField";
+import { jsonLibraryField, type JsonLibraryOptions } from "./library/jsonLibraryField";
+import { MARKER, type Mark } from "./field/index";
+import type { Holds } from "./field/htmlToLexical";
+import { jsonFormServer } from "./field/server";
+import { CONFIG_KEY, type JsonFormClientConfig } from "./config";
+import type { TypedNode } from "./field/typedJson";
+import { registerJsonFormTools } from "./mcp/tools";
 
 const FIELD = "@focus-reactive/payload-plugin-json-form-builder/rsc#JsonFormField";
 const ANCHOR_NAME = "jsonFormAnchor";
@@ -39,12 +39,17 @@ export type JsonFormPluginConfig = {
   shapes?: Record<string, TypedNode[]>;
 };
 
-const walk = (fields: Field[] | undefined, visit: (field: Field) => void) => {
+const walk = (
+  fields: Field[] | undefined,
+  visit: (field: Field, inRow: boolean) => void,
+  inRow = false
+) => {
   for (const field of fields ?? []) {
-    visit(field);
-    if ("fields" in field && Array.isArray(field.fields)) walk(field.fields, visit);
+    visit(field, inRow);
+    if ("fields" in field && Array.isArray(field.fields))
+      walk(field.fields, visit, inRow || field.type === "array");
     if ("tabs" in field && Array.isArray(field.tabs))
-      for (const tab of field.tabs) walk(tab.fields, visit);
+      for (const tab of field.tabs) walk(tab.fields, visit, inRow);
     if ("blocks" in field && Array.isArray(field.blocks)) {
       for (const block of field.blocks) if (typeof block === "object") walk(block.fields, visit);
     }
@@ -84,11 +89,12 @@ export const jsonFormPlugin: (
       uploads = "media",
     } = options;
     const config: Config = { ...incoming };
+    registerJsonFormTools(guard, options);
 
     let library: JsonFormClientConfig["library"] = null;
 
-    const attach = (fields: Field[], global = "") => {
-      walk(fields, (field) => {
+    const attach = (fields: Field[], owner = "") => {
+      walk(fields, (field, inRow) => {
         const own = marked(field);
         if (!own) return;
         if (own.library && "name" in field) {
@@ -96,8 +102,8 @@ export const jsonFormPlugin: (
             console.warn(
               `[json-form-builder] the library field is mounted more than once; keeping global.${library.global}.${library.field}`
             );
-          } else if (global) {
-            library = { global, field: field.name };
+          } else if (owner) {
+            library = { global: owner, field: field.name };
           } else {
             console.warn(
               "[json-form-builder] the library field belongs in a global; this one is ignored"
@@ -105,6 +111,8 @@ export const jsonFormPlugin: (
           }
         }
         const json = field as JSONField;
+        const rows = inRow && !own.library;
+        json.custom = { ...json.custom, [MARKER]: { ...own, rows } };
         json.admin = {
           ...json.admin,
           components: {
@@ -114,6 +122,7 @@ export const jsonFormPlugin: (
               serverProps: {
                 library: Boolean(own.library),
                 shares: Boolean(own.shares),
+                rows,
               },
             },
           },

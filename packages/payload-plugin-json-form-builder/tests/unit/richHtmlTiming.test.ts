@@ -6,17 +6,27 @@ const SMALL = 10_000;
 const LARGE = 160_000;
 const MAX_RATIO = 64;
 
-const timeOf = (html: string) => {
+const SMALL_RUNS_PER_LARGE_RUN = LARGE / SMALL;
+const ROUNDS = 15;
+
+const timeOf = (html: string, runs: number) => {
   const start = performance.now();
-  safeHtml(html);
+  for (let run = 0; run < runs; run++) safeHtml(html);
   return performance.now() - start;
 };
 
-const best = (html: string) => Math.min(timeOf(html), timeOf(html), timeOf(html));
+const median = (values: number[]) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
 const growth = (build: (size: number) => string) => {
-  best(build(2000));
-  return best(build(LARGE)) / Math.max(best(build(SMALL)), 0.05);
+  const small = build(SMALL);
+  const large = build(LARGE);
+  const growthInARound = () => {
+    const timeOfOneSmallRun = timeOf(small, SMALL_RUNS_PER_LARGE_RUN) / SMALL_RUNS_PER_LARGE_RUN;
+    return timeOf(large, 1) / timeOfOneSmallRun;
+  };
+  growthInARound();
+  return median(Array.from({ length: ROUNDS }, growthInARound));
 };
 
 describe("rich html parsing time", () => {

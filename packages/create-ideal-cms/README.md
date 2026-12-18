@@ -60,6 +60,8 @@ my-app/
 │   ├── security-check/       # `check-security` static checker
 │   ├── tailwind-config/
 │   └── typescript-config/
+├── .github/workflows/
+│   └── cleanup-neon-preview-branch.yml # deletes the Neon preview branch when a PR closes
 ├── turbo.json
 ├── package.json              # bun workspaces
 └── …
@@ -70,6 +72,11 @@ The versions are pinned to the exact versions released from the same revision as
 A fresh project always starts on the plugins that match its code, and stays independent afterwards.
 If a version isn't on npm yet, the scaffold stops with an error.
 Private workspace packages stay in the project as local workspace packages.
+
+The source monorepo's other GitHub workflows are release machinery and are not copied.
+`cleanup-neon-preview-branch.yml` is: the Neon and Vercel integration creates a `preview/<branch>` database branch for every preview deployment and removes it only when Vercel removes that deployment, which can take months.
+The workflow deletes that branch when the pull request closes.
+It needs the repository secrets `NEON_PROJECT_ID` and `NEON_API_KEY`, which the integration does not set in GitHub; without them the job skips instead of failing.
 
 `@focus-reactive/payload-plugin-guard` follows the same rule.
 While it is private it ships as `packages/payload-plugin-guard` and `apps/cms` depends on it as `workspace:*`.

@@ -1,3 +1,3 @@
-export { ApplyPresetButton } from "./ApplyPresetButton.js";
-export { BlockLabelWithPresets } from "./BlockLabelWithPresets/index.js";
-export { SaveAsPresetCore } from "./BlockLabelWithPresets/SaveAsPresetCore.js";
+export { ApplyPresetButton } from "./ApplyPresetButton";
+export { BlockLabelWithPresets } from "./BlockLabelWithPresets/index";
+export { SaveAsPresetCore } from "./BlockLabelWithPresets/SaveAsPresetCore";

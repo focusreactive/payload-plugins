@@ -10,6 +10,7 @@ import {
   createLocalReq,
   initTransaction,
   killTransaction,
+  type CollectionAdminOptions,
   type CollectionConfig,
   type Field,
   type Payload,
@@ -19,9 +20,9 @@ import {
 
 import { formatAdminURL } from "payload/shared";
 
-import { encodeAssignees } from "../assignees.js";
-import { approvingStages } from "../define.js";
-import type { TKey } from "../components/shared/format.js";
+import { encodeAssignees } from "../assignees";
+import { approvingStages } from "../define";
+import type { TKey } from "../components/shared/format";
 import {
   EFFECT_TASK,
   JOBS_QUEUE,
@@ -29,14 +30,14 @@ import {
   RUNS_SLUG,
   SCHEMA_VERSION,
   componentPath,
-} from "../constants.js";
-import { WorkflowError } from "../engine/errors.js";
-import { NAMESPACE } from "../translations.js";
-import { waitingOnOf } from "../engine/view.js";
-import type { Actor, InstanceState, Result, WorkflowDefinition } from "../types.js";
-import { insertEvents } from "./events.js";
-import { EVENTS, isStoredID, RUNS, systemOf } from "./guarded.js";
-import { transactionLost, transactionOf, writing } from "./transaction.js";
+} from "../constants";
+import { WorkflowError } from "../engine/errors";
+import { NAMESPACE } from "../translations";
+import { waitingOnOf } from "../engine/view";
+import type { Actor, InstanceState, Result, WorkflowDefinition } from "../types";
+import { insertEvents } from "./events";
+import { EVENTS, isStoredID, RUNS, systemOf } from "./guarded";
+import { transactionLost, transactionOf, writing } from "./transaction";
 
 /** A label in the admin's language, from the plugin's strings. */
 const label =
@@ -65,6 +66,7 @@ const LIST_COLUMNS = {
  */
 export const runsCollection = (options: {
   components: boolean;
+  adminGroup?: CollectionAdminOptions["group"];
   /** The host's `visibility.fields`: read-only columns the read rule may query. */
   visibilityFields?: Field[];
 }): Omit<CollectionConfig, "access" | "endpoints"> => {
@@ -77,6 +79,7 @@ export const runsCollection = (options: {
     defaultSort: "-updatedAt",
     admin: {
       description: label("listDescription"),
+      group: options.adminGroup,
       useAsTitle: "workflow",
       defaultColumns: ["subjectId", "workflow", "stage", "status", "assignees", "updatedAt"],
       // The row opens its document, not the run.
@@ -421,8 +424,7 @@ const queueEffects = async (
 const approvalOf = async (
   req: PayloadRequest,
   def: WorkflowDefinition | undefined,
-  before: InstanceState | null,
-  after: InstanceState,
+  { before, after }: { before: InstanceState | null; after: InstanceState },
   subject: Subject
 ): Promise<{ approved?: ApprovedVersion | null }> =>
   def &&
@@ -456,9 +458,15 @@ export const createRun = async (
   req: PayloadRequest,
   def: WorkflowDefinition,
   result: Result,
-  subject: Subject,
-  visibility: Record<string, unknown> = {},
-  recheck?: (inserted: InstanceDoc) => Promise<Record<string, unknown> | undefined>
+  {
+    subject,
+    visibility = {},
+    recheck,
+  }: {
+    subject: Subject;
+    visibility?: Record<string, unknown>;
+    recheck?: (inserted: InstanceDoc) => Promise<Record<string, unknown> | undefined>;
+  }
 ): Promise<Committed> => {
   const began = await transactionOf(req);
   try {
@@ -469,7 +477,7 @@ export const createRun = async (
         data: {
           ...visibility,
           ...toData(result.state, def, subject),
-          ...(await approvalOf(req, def, null, result.state, subject)),
+          ...(await approvalOf(req, def, { before: null, after: result.state }, subject)),
           revision: 1,
         } as never,
         depth: 0,
@@ -516,8 +524,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export const mutateRun = async (
   req: PayloadRequest,
-  def: WorkflowDefinition | undefined,
-  from: JobId | InstanceDoc,
+  { def, from }: { def: WorkflowDefinition | undefined; from: JobId | InstanceDoc },
   compute: (state: InstanceState) => Result | null,
   attempts = ATTEMPTS
 ): Promise<Committed> => {
@@ -534,7 +541,12 @@ export const mutateRun = async (
       if (!result || result.state === state) {
         return { doc, jobs: [] };
       }
-      const approval = await approvalOf(req, def, state, result.state, subjectOf(doc));
+      const approval = await approvalOf(
+        req,
+        def,
+        { before: state, after: result.state },
+        subjectOf(doc)
+      );
       // SQL: a single conditional UPDATE (no read-then-write), `null` when the revision moved.
       const updated = await writing(req, () =>
         systemOf(req, "move a workflow run").updateRowIf({

@@ -6,13 +6,11 @@ import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
   DATA_VE_VALUE_ID_ATTR,
-} from "../shared/protocol.js";
-import type { VeIdentity } from "../shared/shared.js";
+} from "../shared/protocol";
+import { type VeIdentity, isMetaInfo, META_KEY, veIdentityOf } from "../shared/shared";
 
-import { isMetaInfo, META_KEY, veIdentityOf } from "../shared/shared.js";
-import type { PlainObject } from "../shared/plainObject.js";
-import { isPlainObject } from "../shared/plainObject.js";
-import { idOf } from "../shared/veDocument.js";
+import { type PlainObject, isPlainObject } from "../shared/plainObject";
+import { idOf } from "../shared/veDocument";
 
 type Attrs = Partial<{
   [DATA_VE_PATH_ATTR]: string;

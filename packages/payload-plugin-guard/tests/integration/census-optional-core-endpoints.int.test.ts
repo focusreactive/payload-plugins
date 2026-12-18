@@ -12,13 +12,12 @@ import {
 
 const withOptionalCoreEndpoints = (config: Config): Config => ({
   ...config,
-  collections: (config.collections ?? []).map(
-    (collection): CollectionConfig =>
-      collection.slug === "users"
-        ? { ...collection, auth: { useAPIKey: { reveal: true } } }
-        : collection.slug === "pages"
-          ? { ...collection, orderable: true }
-          : collection
+  collections: (config.collections ?? []).map((collection): CollectionConfig =>
+    collection.slug === "users"
+      ? { ...collection, auth: { useAPIKey: { reveal: true } } }
+      : collection.slug === "pages"
+        ? { ...collection, orderable: true }
+        : collection
   ),
 });
 

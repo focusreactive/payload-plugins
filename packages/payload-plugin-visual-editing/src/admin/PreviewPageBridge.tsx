@@ -3,17 +3,20 @@
 import type { DocumentEvent } from "payload";
 
 import { useConfig, useDocumentEvents, useDocumentInfo, useLocale } from "@payloadcms/ui";
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 
-import type { VeDocument, VeDocumentSavedMessage } from "../shared/protocol.js";
+import {
+  type VeDocument,
+  type VeDocumentSavedMessage,
+  VE_DOCUMENT_SAVED_TYPE,
+} from "../shared/protocol";
 
-import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
-import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument.js";
-import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
-import { PreviewPagesContext } from "./previewPages.js";
-import { reportedSaves, savedAtOf } from "./reportedSaves.js";
-import { useAdminApiUrl } from "./useAdminApiUrl.js";
-import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments.js";
+import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument";
+import { usePreviewWindow } from "./instantPreview/usePreviewWindow";
+import { PreviewPagesContext } from "./previewPages";
+import { reportedSaves, savedAtOf } from "./reportedSaves";
+import { useAdminApiUrl } from "./useAdminApiUrl";
+import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments";
 
 type SavedEvent = Pick<DocumentEvent, "entitySlug" | "id">;
 
@@ -43,14 +46,11 @@ export function PreviewPageBridge() {
   const savedAt = savedAtOf(data);
   const storedVersion = useRef<StoredVersion | null>(null);
 
-  const reportOnce = useCallback(
-    (saved: SavedEvent, savedAtOfTheSave: string) => {
-      const document = savedDocumentOf(saved);
-      if (reportedSaves.isReported(document, savedAtOfTheSave)) return;
-      if (post([savedMessageOf(saved, locale)])) reportedSaves.remember(document, savedAtOfTheSave);
-    },
-    [locale, post]
-  );
+  const reportOnce = (saved: SavedEvent, savedAtOfTheSave: string) => {
+    const document = savedDocumentOf(saved);
+    if (reportedSaves.isReported(document, savedAtOfTheSave)) return;
+    if (post([savedMessageOf(saved, locale)])) reportedSaves.remember(document, savedAtOfTheSave);
+  };
 
   useEffect(() => {
     if (!origin) return;

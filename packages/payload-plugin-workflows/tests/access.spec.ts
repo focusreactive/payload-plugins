@@ -1,8 +1,8 @@
 import type { Payload, PayloadRequest, Where } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { readWorkflowEvents, readWorkflows, throughPath } from "../src/server/access.js";
-import { editorialReview } from "./fixtures.js";
+import { readWorkflowEvents, readWorkflows, throughPath } from "../src/server/access";
+import { editorialReview } from "./fixtures";
 
 /** A payload with `pages` (whose read access is `pagesRead`) and the given `visibility`. */
 const payloadWith = (pagesRead: () => unknown, visibility?: { read: () => unknown }) => {

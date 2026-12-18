@@ -1,5 +1,4 @@
-import { dim } from "../../rows";
-import type { Ga4Row } from "../../rows";
+import { dim, type Ga4Row } from "../../rows";
 
 export function aggregateDailyByBucket(rows: Ga4Row[]): Record<string, Record<string, number>> {
   const map = new Map<string, Map<string, Set<string>>>();
@@ -11,14 +10,24 @@ export function aggregateDailyByBucket(rows: Ga4Row[]): Record<string, Record<st
 
     if (!bucket || !date || !sid) continue;
 
-    const perBucket = map.get(bucket) ?? map.set(bucket, new Map()).get(bucket)!;
-    (perBucket.get(date) ?? perBucket.set(date, new Set()).get(date)!).add(sid);
+    let perBucket = map.get(bucket);
+    if (!perBucket) {
+      perBucket = new Map();
+      map.set(bucket, perBucket);
+    }
+    let sessions = perBucket.get(date);
+    if (!sessions) {
+      sessions = new Set();
+      perBucket.set(date, sessions);
+    }
+    sessions.add(sid);
   }
 
   const out: Record<string, Record<string, number>> = {};
   for (const [b, perDate] of map) {
-    out[b] = {};
-    for (const [d, set] of perDate) out[b]![d] = set.size;
+    const counts: Record<string, number> = {};
+    for (const [d, set] of perDate) counts[d] = set.size;
+    out[b] = counts;
   }
 
   return out;

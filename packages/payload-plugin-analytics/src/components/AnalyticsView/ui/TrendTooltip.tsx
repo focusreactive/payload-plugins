@@ -38,9 +38,11 @@ export function TrendTooltip({
   payload,
   metric,
 }: RechartsTooltipProps & { metric: TrendMetric }) {
-  if (!active || !payload?.length) return null;
+  const point = payload?.[0]?.payload;
 
-  const { current, date, previous } = payload[0]!.payload;
+  if (!active || !point) return null;
+
+  const { current, date, previous } = point;
 
   return (
     <div className="bg-[var(--theme-elevation-0)] border border-[var(--theme-border-color)] rounded-[var(--style-radius-s)] px-2.5 py-2 text-xs shadow-popover">

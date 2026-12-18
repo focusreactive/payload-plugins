@@ -1,17 +1,24 @@
-import type { TargetMark } from "./constants.js";
-import type { Measure, TargetGeometry } from "./targetGeometry.js";
-import type { ShownInAFrame } from "./targetSelector.js";
-
 import {
+  type TargetMark,
   DATA_VE_FRAME_ATTR,
   DATA_VE_LAYER_ATTR,
   FRAME_IDLE_WIDTH,
   FRAME_RADIUS,
   idleBorderOf,
-} from "./constants.js";
-import { clipUnderCovers } from "./covers.js";
-import { areaOf, hasArea, isPinned, liveMeasure, measureTargets } from "./targetGeometry.js";
-import { rectInZoomOf } from "./zoom.js";
+} from "./constants";
+import {
+  type Measure,
+  type TargetGeometry,
+  areaOf,
+  hasArea,
+  isPinned,
+  liveMeasure,
+  measureTargets,
+} from "./targetGeometry";
+import type { ShownInAFrame } from "./targetSelector";
+
+import { clipUnderCovers } from "./covers";
+import { rectInZoomOf } from "./zoom";
 
 export const placeFrame = (
   box: HTMLElement,

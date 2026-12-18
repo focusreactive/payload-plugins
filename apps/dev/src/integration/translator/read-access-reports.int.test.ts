@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CollectionConfig } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildTestCollections } from "./testCollections";
 import { callEndpoint } from "./callEndpoint";
 
@@ -42,7 +41,6 @@ describe("a report shows only what its caller may read", () => {
       id,
       locale: "en",
       data: { title: "Editor wrote this", _status: "published" } as never,
-      user: ctx.editor,
     });
 
   beforeAll(async () => {
@@ -109,13 +107,12 @@ describe("a report shows only what its caller may read", () => {
   });
 
   it('queues nothing for "translate everything" when the caller may read nothing', async () => {
-    const { data } = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+    const { data } = await callEndpoint(ctx.payload, "post", "/translator/enqueue-list", {
       user: refused as never,
       body: {
         collection_slug: "docs",
         collection_id: [docId],
         select_all: true,
-        source_lng: "en",
         target_lng: ["de"],
       },
     });

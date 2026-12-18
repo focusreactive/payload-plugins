@@ -7,9 +7,9 @@ import {
   EDITOR_COLUMN_SELECTOR,
   PREVIEW_COLUMN_SELECTOR,
   editorColumnBounds,
-} from "../lib/confine.js";
-import { CONFINED_ATTRIBUTE } from "../lib/constants.js";
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
+} from "../lib/confine";
+import { CONFINED_ATTRIBUTE } from "../lib/constants";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 
 const BOUND_PROPERTIES = ["left", "top", "width"] as const;
 

@@ -1,4 +1,4 @@
-export { netlifyDeployPlugin } from "./plugin.js";
+export { netlifyDeployPlugin } from "./plugin";
 export type {
   DeployChange,
   DeployEventArgs,
@@ -6,4 +6,4 @@ export type {
   NetlifyDeployOptions,
   SiteArgs,
   SiteTarget,
-} from "./types.js";
+} from "./types";

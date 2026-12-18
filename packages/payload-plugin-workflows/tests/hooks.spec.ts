@@ -2,10 +2,10 @@ import { nobody, system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionBeforeChangeHook, CollectionConfig, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { EVENTS_SLUG, RUNS_SLUG } from "../src/constants.js";
-import { withWorkflowHooks } from "../src/hooks.js";
-import type { WorkflowsSettings } from "../src/plugin.js";
-import { editorialReview } from "./fixtures.js";
+import { EVENTS_SLUG, RUNS_SLUG } from "../src/constants";
+import { withWorkflowHooks } from "../src/hooks";
+import type { WorkflowsSettings } from "../src/plugin";
+import { editorialReview } from "./fixtures";
 
 // A run of the editorial review sitting in "review", where "hold-publish" holds.
 const inReview = {

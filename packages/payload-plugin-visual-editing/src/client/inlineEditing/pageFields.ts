@@ -1,10 +1,10 @@
-import type { VeDocument, VeDocumentInfo, VeEditedField } from "../../shared/protocol.js";
-import type { VeIdentity } from "../../shared/shared.js";
-import type { AdminFormRoute } from "./adminForms.js";
+import type { VeDocument, VeDocumentInfo, VeEditedField } from "../../shared/protocol";
+import type { VeIdentity } from "../../shared/shared";
+import type { AdminFormRoute } from "./adminForms";
 
-import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
-import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { isRoutedToTheForm } from "./editRoutes.js";
+import { fieldKeyOfMarker } from "../../shared/fieldKey";
+import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { isRoutedToTheForm } from "./editRoutes";
 
 export type OpenForms = {
   holdsValueOf(document: VeDocument, key: string): boolean;

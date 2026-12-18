@@ -1,56 +1,20 @@
-import { caller, principalOf } from "@focus-reactive/payload-plugin-guard";
+import { principalOf } from "@focus-reactive/payload-plugin-guard";
 import type { FieldHook, PayloadRequest } from "payload";
 import { getPluginConfig, getResolvedThresholds } from "../config";
 import { PLUGIN_NAME } from "../constants";
-import {
-  compact,
-  heading,
-  html,
-  image,
-  link,
-  paragraph,
-  richText,
-  video,
-} from "../content/schema/helpers";
-import { serialize } from "../content/schema/serialize";
-import type {
-  ContentHelpers,
-  ExtractToolkit,
-  SeoCollectionConfig,
-  SeoPluginOptions,
-} from "../types/config";
-import { fieldRangeOf, fieldRangesFor } from "../measure/fieldRanges";
+import type { SeoCollectionConfig, SeoPluginOptions } from "../types/config";
+import { generationRange } from "../measure/fieldRanges";
 import type { RangeOverride } from "../measure/measure";
 import { resolveApiKey } from "../server/generate/apiKey";
-import { createServerResolveDocs } from "../server/generate/serverResolveDocs";
+import { extractContentHtml } from "../server/extractContent";
 import { generateForField } from "../server/generate/generateForField";
 import { takeGenerationSlot } from "../server/generate/throttle";
 import type { SeoFieldKind } from "../server/generate/prompts";
-
-const helpers: ContentHelpers = {
-  heading,
-  paragraph,
-  link,
-  image,
-  video,
-  html,
-  richText,
-  compact,
-};
 
 const CONTEXT_KEY = "__fr_seo_content__";
 
 function isEmpty(v: unknown): boolean {
   return typeof v !== "string" || v.trim().length === 0;
-}
-
-function rangeFor(kind: SeoFieldKind, override: RangeOverride | undefined) {
-  const base = fieldRangesFor(getResolvedThresholds())[kind];
-
-  return {
-    ...fieldRangeOf(base, override),
-    unit: (kind === "title" ? "px" : "char") as "px" | "char",
-  };
 }
 
 async function mayGenerate(req: PayloadRequest, config: SeoPluginOptions): Promise<boolean> {
@@ -90,23 +54,19 @@ export function makeGenerateOnPublishHook(args: {
       const cacheKey = `${slug}:${localeCode ?? ""}`;
       let contentHtml = bucket[cacheKey];
       if (contentHtml === undefined) {
-        const toolkit: ExtractToolkit = {
-          resolveDocs: createServerResolveDocs(caller(req), localeCode),
-          helpers,
-        };
-        const ir = await extractor(
+        contentHtml = await extractContentHtml(
+          req,
+          extractor,
           data as Record<string, unknown>,
-          { locale: localeCode },
-          toolkit
+          localeCode
         );
-        contentHtml = serialize(ir);
         bucket[cacheKey] = contentHtml;
       }
 
       return await generateForField({
         kind: args.kind,
         contentHtml,
-        range: rangeFor(args.kind, args.range),
+        range: generationRange(args.kind, getResolvedThresholds(), args.range),
         locale: localeCode,
         config: config.generation ?? {},
         apiKey,

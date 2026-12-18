@@ -1,7 +1,3 @@
-export {
-  getFieldTranslationConfig,
-  getTranslateKitFieldConfig,
-  isFieldExcludedFromTranslation,
-} from "./getFieldConfig.js";
-export { TRANSLATE_KIT_CUSTOM_KEY } from "./types.js";
-export type { FieldTranslationConfig, TranslateKitFieldConfig } from "./types.js";
+export { getFieldTranslationConfig, isFieldExcludedFromTranslation } from "./getFieldConfig";
+export { TRANSLATE_KIT_CUSTOM_KEY } from "./types";
+export type { FieldTranslationConfig } from "./types";

@@ -1,11 +1,15 @@
-import type { VeDocument, VePreviewGrantMessage } from "../../shared/protocol.js";
+import {
+  type VeDocument,
+  type VePreviewGrantMessage,
+  VE_PREVIEW_GRANT_PATH,
+  VE_PREVIEW_GRANT_TYPE,
+} from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_PREVIEW_GRANT_PATH, VE_PREVIEW_GRANT_TYPE } from "../../shared/protocol.js";
+import { isPlainObject } from "../../shared/plainObject";
 
 export const GRANT_RENEWAL_MARGIN_MS = 2 * 60 * 1000;
 
-export const GRANT_RENEWAL_INTERVAL_MS = 4 * 60 * 1000;
+export const GRANT_RETRY_AFTER_MS = 60 * 1000;
 
 export type FetchGrant = (document: VeDocument) => Promise<unknown>;
 
@@ -36,7 +40,11 @@ const askedFor = async (
 };
 
 export function createPreviewGrants(fetchGrant: FetchGrant, now = Date.now): PreviewGrants {
-  let held: { address: string; message: Promise<VePreviewGrantMessage | null> } | null = null;
+  let held: {
+    address: string;
+    askedAt: number;
+    message: Promise<VePreviewGrantMessage | null>;
+  } | null = null;
 
   let sent: { grant: string; pageId: string } | null = null;
 
@@ -45,9 +53,13 @@ export function createPreviewGrants(fetchGrant: FetchGrant, now = Date.now): Pre
 
   const current: PreviewGrants["current"] = async (document) => {
     const address = JSON.stringify(document);
-    if (held?.address === address && isFresh(await held.message)) return held.message;
+    if (held?.address === address) {
+      const message = await held.message;
+      if (isFresh(message)) return message;
+      if (!message && now() - held.askedAt < GRANT_RETRY_AFTER_MS) return null;
+    }
     const message = askedFor(fetchGrant, document);
-    held = { address, message };
+    held = { address, askedAt: now(), message };
     return message;
   };
 

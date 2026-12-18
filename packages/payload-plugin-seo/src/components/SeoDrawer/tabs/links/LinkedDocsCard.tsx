@@ -2,8 +2,7 @@
 
 import { useConfig, useLocale } from "@payloadcms/ui";
 import { docTargetKey } from "../../../../keyphrases/docTarget";
-import { adminDocHref } from "../../../../keyphrases/usage";
-import type { UsageDoc } from "../../../../keyphrases/usage";
+import { adminDocHref, type UsageDoc } from "../../../../keyphrases/usage";
 import { useSeoTranslation } from "../../../../translations/useSeoTranslation";
 import { Pill } from "../../../../ui/Pill";
 import { SectionCard } from "../../../../ui/SectionCard";

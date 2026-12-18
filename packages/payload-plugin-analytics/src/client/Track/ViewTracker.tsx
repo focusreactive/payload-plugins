@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactElement, Ref } from "react";
-import { cloneElement, useEffect, useRef } from "react";
+import { type ReactElement, type Ref, cloneElement, useEffect, useRef } from "react";
 import type { AnalyticsProvider } from "../../types/provider";
 
 interface ViewTrackerProps {

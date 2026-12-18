@@ -4,10 +4,15 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const ROOTS = ["server", "core"];
+const ROOTS = ["server", "core", "traversal"];
 
+/**
+ * Four roots, not one: the traversal engine keeps its own family because it depends on nothing,
+ * and that family reaching into this package is the first thing that would have to be unpicked to
+ * move the engine out of it.
+ */
 const DECLARES =
-  /class ([A-Za-z_][A-Za-z0-9_]*) extends (TranslatorError|TranslationProviderError)\b/gu;
+  /class ([A-Za-z_][A-Za-z0-9_]*) extends (TranslatorError|TranslationProviderError|TraversalError)\b/gu;
 
 /** Matches literal `throw new X(...)` only. A thrown variable or a rethrow is out of reach here. */
 const THROW = /throw new ([A-Za-z_][A-Za-z0-9_]*)\(/gu;
@@ -32,9 +37,6 @@ const declaredSubclasses = (files: string[]): Set<string> => {
   return found;
 };
 
-/** An endpoint's refusal: the guard answers it with its own status before any transaction exists. */
-const GUARD_REFUSAL = "GuardError";
-
 describe("every literal `throw new X(...)` constructs one of ours", () => {
   const files = [...ROOTS, "translation-providers"].flatMap((r) => sourceFilesIn(join(SRC, r)));
   const ours = declaredSubclasses(files);
@@ -54,6 +56,6 @@ describe("every literal `throw new X(...)` constructs one of ours", () => {
   it.each(files.map((f) => [relative(SRC, f), f]))("%s", (_label, file) => {
     const thrown = [...readFileSync(file, "utf-8").matchAll(THROW)].map((m) => m[1] as string);
 
-    expect(thrown.filter((name) => !ours.has(name) && name !== GUARD_REFUSAL)).toEqual([]);
+    expect(thrown.filter((name) => !ours.has(name))).toEqual([]);
   });
 });

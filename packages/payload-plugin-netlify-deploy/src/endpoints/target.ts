@@ -1,12 +1,14 @@
 import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { DEPLOY_ID } from "../lib/constants.js";
-import { type NetlifyClient, netlifyClient, type NetlifySite } from "../lib/netlify.js";
-import type { NetlifyDeployOptions, SiteArgs, SiteTarget } from "../types.js";
+import { DEPLOY_ID } from "../lib/constants";
+import { type NetlifyClient, netlifyClient, type NetlifySite } from "../lib/netlify";
+import type { NetlifyDeployOptions, SiteArgs, SiteTarget } from "../types";
 
 export type TargetInput = { collection: CollectionSlug | null; id: string | null };
 export type DeployInput = TargetInput & { deployId: string };
+
+export type ToolArgs<I> = Pick<PanelHandlerArgs<I>, "input" | "caller" | "req" | "system">;
 
 export type Context = {
   req: PayloadRequest;
@@ -51,7 +53,7 @@ export const parseDeploy =
 // The site comes from the configuration and a document the caller may read, never from the request.
 export const openSite = async (
   options: NetlifyDeployOptions,
-  { input, caller, req }: PanelHandlerArgs<TargetInput>
+  { input, caller, req }: ToolArgs<TargetInput>
 ): Promise<Context> => {
   if (!options.token) {
     throw new GuardError(500, "The Netlify token is not configured");

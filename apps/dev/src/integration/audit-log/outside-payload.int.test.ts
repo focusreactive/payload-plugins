@@ -2,12 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createLocalReq } from "payload";
-import type { Migration, Payload, PayloadRequest } from "payload";
+import { createLocalReq, type Migration, type Payload, type PayloadRequest } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootAuditPayload, events, targetEvents } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
+import { bootAuditPayload, events, targetEvents, type AuditTestPayload } from "./bootAuditPayload";
 
 const MIGRATION_NAME = "20261105_120000_add_welcome_post";
 const WELCOME_TITLE = "Welcome, added by a migration";

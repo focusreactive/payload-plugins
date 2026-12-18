@@ -1,17 +1,29 @@
-import type { TranslatorGuard } from "../../shared/index.js";
-import { parseInput } from "../../shared/index.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { FieldTranslationConfig } from "./model.js";
-import { FieldTranslationInputSchema } from "./model.js";
-import { TranslateFieldHandler } from "./handler.js";
+import { withJsonBody } from "../../shared/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-export function registerFieldRoute(guard: TranslatorGuard, config: FieldTranslationConfig): void {
-  guard.endpoint({
-    kind: "panel",
-    capability: "translate",
-    method: "post",
-    path: "/field",
-    input: (raw) => parseInput(FieldTranslationInputSchema, raw),
-    handler: new TranslateFieldHandler({ ...config, guard }).handle,
-  });
+import { routesFor } from "../_lib/routesFor";
+import type { FieldTranslationConfig } from "./model";
+import { TranslateFieldHandler } from "./handler";
+
+export function createFieldRoute(config: FieldTranslationConfig): ModuleRoute[] {
+  const handler = new TranslateFieldHandler(config);
+
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.translateField.path,
+      method: ENDPOINTS.translateField.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handle.bind(handler)),
+    },
+    {
+      path: ENDPOINTS.globalTranslateField.path,
+      method: ENDPOINTS.globalTranslateField.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handleGlobal.bind(handler)),
+    }
+  );
 }

@@ -1,7 +1,6 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";

@@ -1,10 +1,10 @@
-import type { SerializedLexicalNode, SerializedLexicalRoot, SerializedTextNode } from "./types.js";
-import { isObject } from "../utils/isObject.js";
+import type { SerializedLexicalNode, SerializedLexicalRoot, SerializedTextNode } from "./types";
+import { isObject } from "../utils/isObject";
 
 /**
  * Node with children property.
  */
-export type SerializedLexicalNodeWithChildren = SerializedLexicalNode & {
+type SerializedLexicalNodeWithChildren = SerializedLexicalNode & {
   children: SerializedLexicalNode[];
 };
 

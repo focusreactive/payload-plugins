@@ -5,8 +5,7 @@ import { TrendingUp } from "lucide-react";
 import { useKpisQuery } from "../hooks/queries/useKpisQuery";
 import { DataCard } from "../ui/DataCard";
 import { MetricSwitcher } from "../ui/MetricSwitcher";
-import { TrendChart } from "../ui/TrendChart";
-import type { TrendMetric } from "../ui/TrendChart";
+import { TrendChart, type TrendMetric } from "../ui/TrendChart";
 import type { BlockComponentProps } from "../../../types/layout";
 
 export function TrendChartBlock({ dateRange, comparison, className }: BlockComponentProps) {

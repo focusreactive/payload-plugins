@@ -1,10 +1,9 @@
-import { defineConfig } from "oxlint";
+import { defineConfig, type DummyRuleMap, type OxlintOverride } from "oxlint";
 import core from "ultracite/oxlint/core";
 import next from "ultracite/oxlint/next";
 
 // Curated overrides on top of ultracite's React/Next ruleset.
 // Disabled rules are noisy on this codebase without catching real bugs.
-// Warn-level rules are kept as nudges, not commit blockers.
 
 // ── Architectural import boundaries for payload-plugin-analytics ──────────
 // Ported from the package's former eslint.config.js. Restriction fragments
@@ -33,7 +32,7 @@ const TEST_SEAM = {
 // src/core/** is the consolidated framework-agnostic surface (slice 7, Option C):
 // no Payload, no React/Next, and no downward edges into the plugin adapter
 // (src/server, src/client). The cheap in-repo backstop is
-// src/core/no-payload-boundary.test.ts; this lint makes the boundary fail at edit
+// src/core/__tests__/no-payload-boundary.test.ts; this lint makes the boundary fail at edit
 // time too. Test files in this zone are exempt (the conformance test deliberately
 // imports payload types to assert structural compatibility).
 const TRANSLATOR = "packages/payload-plugin-translator";
@@ -49,6 +48,21 @@ const TRANSLATOR_CORE_PATHS = [
   },
   { name: "next", message: "translator-core must stay framework-agnostic — no next import." },
 ];
+// ── The traversal engine (payload-plugin-translator/src/traversal) ────────
+// The engine depends on nothing: not a library, not the plugin wrapped around it. That is two
+// bans, and only one of them a glob can state at every depth. The framework ban can. The "nothing
+// above your own folder" ban cannot — `*` does not cross `/`, and no glob counts how far a `..`
+// climbs — so it is written one directory at a time, and what the depths miss is caught by
+// src/traversal/__tests__/depends-on-nothing.test.ts, which resolves each path over the files the
+// engine ships. Its tests and fixtures are exempt here and held by the two scans that read them.
+const ENGINE_ESCAPE = "The traversal engine imports nothing above its own folder.";
+const ENGINE_BARREL_ONLY = {
+  group: ["**/traversal/**", "!**/traversal/index"],
+  message: "Enter the traversal engine through traversal/index; its internals are its own.",
+};
+const ENGINE_ROOT_ESCAPE = { group: ["../**"], message: ENGINE_ESCAPE };
+const ENGINE_NESTED_ESCAPE = { group: ["../../**"], message: ENGINE_ESCAPE };
+
 const TRANSLATOR_CORE_PATTERNS = [
   {
     group: ["payload/*"],
@@ -69,6 +83,142 @@ const TRANSLATOR_CORE_PATTERNS = [
   {
     group: ["**/client/**"],
     message: "translator-core (src/core) may not depend on the plugin adapter (src/client).",
+  },
+];
+
+// ── payload-plugin-translator: client layers (app > widgets > features > entities > shared) ──
+// The written rules are in the package CLAUDE.md, "Client layers". A glob sees a specifier only as
+// text, so a sibling slice reached as `../../other-feature` is caught by
+// src/client/__tests__/layersHold.test.ts, not here.
+const TRANSLATOR_CLIENT = `${TRANSLATOR}/src/client`;
+type ClientLayer = "app" | "widgets" | "features" | "entities" | "shared";
+const CLIENT_LAYERS: readonly ClientLayer[] = ["app", "widgets", "features", "entities", "shared"];
+
+const CLIENT_ROOTS = {
+  group: ["**/core/**", "**/server/**", "**/composition/**"],
+  message:
+    "The admin client does not import the core, the server or the composition; only boundary files (*.server.ts(x), *.export.ts(x)) may reach server/shared and core/domain.",
+};
+const BOUNDARY_ROOTS = {
+  group: [
+    "**/core/**",
+    "!**/core/domain/**",
+    "**/server/**",
+    "!**/server/shared/**",
+    "**/composition/**",
+  ],
+  message: "A boundary file may reach only server/shared and core/domain outside the client.",
+};
+const CLIENT_TYPES = {
+  group: ["**/types/**", "!**/types/wire/**"],
+  allowTypeImports: true,
+  message:
+    "The admin client imports values only from src/types/wire; the rest of src/types is `import type`.",
+};
+const upward = (layer: ClientLayer, message: string) => ({
+  group: [`**/${layer}/**`],
+  message,
+});
+const CLIENT_LAYER_BANS: Record<ClientLayer, object[]> = {
+  app: [],
+  widgets: [
+    upward("app", "A widget does not import the app layer."),
+    upward("widgets", "A widget does not import another widget."),
+  ],
+  features: [
+    upward("app", "A feature does not import the app layer."),
+    upward("widgets", "A feature does not import a widget."),
+    upward("features", "A feature does not import another feature."),
+  ],
+  entities: [
+    upward("app", "An entity does not import the app layer."),
+    upward("widgets", "An entity does not import a widget."),
+    upward("features", "An entity does not import a feature."),
+    {
+      ...upward("entities", "An entity takes only types from another entity."),
+      allowTypeImports: true,
+    },
+  ],
+  shared: (["app", "widgets", "features", "entities"] as const).map((layer) =>
+    upward(layer, "shared imports no layer above it.")
+  ),
+};
+// Keeping Payload out of the entity's data path is what lets its hooks and repository run in vitest
+// without mocking @payloadcms/ui.
+const PAYLOAD_RUNTIME_PATH = {
+  name: "payload",
+  allowTypeImports: true,
+  message: "An entity's model, api, queries and mutations take only types from Payload.",
+};
+const PAYLOAD_RUNTIME_PATTERN = {
+  group: ["payload/**", "@payloadcms/**"],
+  allowTypeImports: true,
+  message: "An entity's model, api, queries and mutations take only types from Payload.",
+};
+const OFETCH = {
+  name: "ofetch",
+  message: "Talk to the server through client/shared/api, not ofetch directly.",
+};
+
+type ClientZone = {
+  layer: ClientLayer;
+  boundary?: boolean;
+  payloadFree?: boolean;
+  fetches?: boolean;
+};
+const clientImportRules = ({
+  layer,
+  boundary,
+  payloadFree,
+  fetches,
+}: ClientZone): DummyRuleMap => ({
+  "no-restricted-imports": [
+    "error",
+    {
+      paths: [...(fetches ? [] : [OFETCH]), ...(payloadFree ? [PAYLOAD_RUNTIME_PATH] : [])],
+      patterns: [
+        boundary ? BOUNDARY_ROOTS : CLIENT_ROOTS,
+        CLIENT_TYPES,
+        ...CLIENT_LAYER_BANS[layer],
+        ...(payloadFree ? [PAYLOAD_RUNTIME_PATTERN] : []),
+      ],
+    },
+  ],
+});
+const sourcesIn = (dir: string) => [`${dir}/**/*.ts`, `${dir}/**/*.tsx`];
+const boundaryFilesIn = (dir: string) =>
+  ["server.ts", "server.tsx", "export.ts", "export.tsx"].map((tag) => `${dir}/**/*.${tag}`);
+const ENTITY_INTERNALS = ["model", "api", "queries", "mutations"].map(
+  (folder) => `${TRANSLATOR_CLIENT}/entities/*/${folder}`
+);
+
+// Broad → specific: options replace and the last matching override wins, so each zone restates
+// every restriction its files carry.
+const TRANSLATOR_CLIENT_ZONES: OxlintOverride[] = [
+  ...CLIENT_LAYERS.map((layer) => ({
+    files: sourcesIn(`${TRANSLATOR_CLIENT}/${layer}`),
+    rules: clientImportRules({ layer }),
+  })),
+  {
+    files: sourcesIn(`${TRANSLATOR_CLIENT}/shared/api`),
+    rules: clientImportRules({ layer: "shared", fetches: true }),
+  },
+  {
+    files: ENTITY_INTERNALS.flatMap(sourcesIn),
+    rules: clientImportRules({ layer: "entities", payloadFree: true }),
+  },
+  ...CLIENT_LAYERS.map((layer) => ({
+    files: boundaryFilesIn(`${TRANSLATOR_CLIENT}/${layer}`),
+    rules: clientImportRules({ layer, boundary: true }),
+  })),
+  {
+    files: ENTITY_INTERNALS.flatMap(boundaryFilesIn),
+    rules: clientImportRules({ layer: "entities", boundary: true, payloadFree: true }),
+  },
+  // Client tests import fixtures, the stub and whatever they exercise.
+  {
+    files: [`${TRANSLATOR_CLIENT}/**/__tests__/**`],
+    rules: { "no-restricted-imports": "off" },
   },
 ];
 
@@ -135,8 +285,8 @@ export default defineConfig({
     // `!= null` / `== null` is the standard nullish-coalescing check.
     "no-eq-null": "off",
     eqeqeq: "off",
-    "typescript/no-non-null-assertion": "warn",
-    "typescript/no-explicit-any": "warn",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-explicit-any": "error",
 
     // Async / await ─────────────────────────────────────────────────────
     // Next.js requires `async` on certain exports even without await.
@@ -202,11 +352,11 @@ export default defineConfig({
     // Callback-to-await rewrites change semantics; leave to humans.
     "promise/prefer-await-to-callbacks": "off",
     // One import statement per module: `import { value, type Type } from "x"`.
-    "no-duplicate-imports": "warn",
+    "no-duplicate-imports": "error",
     "import/no-duplicates": "off",
     // Type-only imports are nice but not load-bearing.
     "typescript/consistent-type-imports": "off",
-    "import/no-cycle": "warn",
+    "import/no-cycle": "error",
     // Barrel files (re-export indexes) are a deliberate API surface choice here.
     "oxc/no-barrel-file": "off",
     // `Array.prototype.reduce` is fine.
@@ -224,7 +374,7 @@ export default defineConfig({
     "import/no-named-default": "off",
     // Object shorthand — autofixable, leave for editor.
     "object-shorthand": "off",
-    "no-empty": "warn",
+    "no-empty": "error",
     // Other unicorn micro-style rules.
     "unicorn/prefer-ternary": "off",
     "unicorn/prefer-dom-node-dataset": "off",
@@ -238,7 +388,6 @@ export default defineConfig({
     "unicorn/prefer-at": "off",
     "unicorn/no-useless-switch-case": "off",
     "unicorn/no-typeof-undefined": "off",
-    "unicorn/no-static-only-class": "off",
     "unicorn/no-new-array": "off",
     "typescript/consistent-indexed-object-style": "off",
     // TODO/FIXME comments are tracking devices, not errors.
@@ -259,7 +408,6 @@ export default defineConfig({
     "no-useless-return": "off",
     "prefer-template": "off",
     "promise/no-return-wrap": "off",
-    "typescript/no-extraneous-class": "off",
     "typescript/no-import-type-side-effects": "off",
     "typescript/no-inferrable-types": "off",
     "typescript/no-invalid-void-type": "off",
@@ -267,33 +415,34 @@ export default defineConfig({
     "unicorn/no-array-reverse": "off",
     "unicorn/no-immediate-mutation": "off",
 
-    // Warn-level downgrades — visible but non-blocking ──────────────────
     // Variant key management uses dynamic delete intentionally.
-    "typescript/no-dynamic-delete": "warn",
-    "no-console": ["warn", { allow: ["warn", "error"] }],
-    "max-lines-per-function": ["warn", { max: 80, skipBlankLines: true, skipComments: true }],
-    "max-depth": ["warn", 4],
-    "max-params": ["warn", 4],
+    "typescript/no-dynamic-delete": "error",
+    "no-console": ["error", { allow: ["warn", "error"] }],
+    "max-lines-per-function": ["error", { max: 350 }],
+    "max-depth": ["error", 4],
+    "max-params": ["error", 4],
     "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description" }],
     "no-useless-catch": "error",
     "no-empty-function": "error",
     // Parameter properties are intentional for DI in classes.
-    "typescript/parameter-properties": "warn",
+    "typescript/parameter-properties": "error",
     // Some helpers are intentionally closed over for state isolation.
-    "unicorn/consistent-function-scoping": "warn",
-    "unicorn/prefer-default-parameters": "warn",
+    "unicorn/consistent-function-scoping": "error",
+    "unicorn/prefer-default-parameters": "error",
     // Callback-heavy preset logic uses promise chains for readability.
-    "promise/prefer-await-to-then": "warn",
+    "promise/prefer-await-to-then": "error",
     // Large component files use forward refs intentionally.
-    "no-use-before-define": "warn",
+    "no-use-before-define": "error",
     // Most existing regexes are ASCII-only; `u` flag adds no safety.
-    "require-unicode-regexp": "warn",
+    "require-unicode-regexp": "error",
     // Off: its default demands a separate `import type`, which no-duplicate-imports forbids.
     "import/consistent-type-specifier-style": "off",
-    // Shadowing is occasionally meaningful — flag it but don't block.
-    "no-shadow": "warn",
+    "no-shadow": "error",
     // Unused vars allowed when prefixed with `_`; flag otherwise.
-    "no-unused-vars": "warn",
+    "no-unused-vars": "error",
+    "getter-return": "error",
+    "no-unreachable": "error",
+    "oxc/bad-match-all-arg": "error",
   },
   overrides: [
     {
@@ -310,6 +459,7 @@ export default defineConfig({
         "max-lines-per-function": "off",
         "typescript/no-non-null-assertion": "off",
         "typescript/no-explicit-any": "off",
+        "unicorn/consistent-function-scoping": "off",
       },
     },
     {
@@ -441,7 +591,14 @@ export default defineConfig({
     // ── payload-plugin-translator: framework-agnostic core boundary ───────
     // Same last-match-wins / options-REPLACE semantics as the analytics zones
     // above: each region restates the full restriction set it needs.
-    // (T1) The consolidated payload-free core (slice 7, Option C): no payload /
+    // (T1) Everything in the package enters the traversal engine through its barrel.
+    {
+      files: [`${TRANSLATOR}/src/**/*.ts`, `${TRANSLATOR}/src/**/*.tsx`],
+      rules: {
+        "no-restricted-imports": ["error", { patterns: [ENGINE_BARREL_ONLY] }],
+      },
+    },
+    // (T2) The consolidated payload-free core (slice 7, Option C): no payload /
     //      react / next at all, and no downward edges into the plugin adapter
     //      (src/server, src/client). One zone now covers the whole surface —
     //      field-traversal, lexical, content-projection, field-config, utils,
@@ -451,16 +608,72 @@ export default defineConfig({
       rules: {
         "no-restricted-imports": [
           "error",
+          {
+            paths: TRANSLATOR_CORE_PATHS,
+            patterns: [...TRANSLATOR_CORE_PATTERNS, ENGINE_BARREL_ONLY],
+          },
+        ],
+      },
+    },
+    // (T3) The traversal engine at every depth: never a framework, never the plugin's own halves.
+    {
+      files: [`${TRANSLATOR}/src/traversal/**/*.ts`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
           { paths: TRANSLATOR_CORE_PATHS, patterns: TRANSLATOR_CORE_PATTERNS },
         ],
       },
     },
-    // (T2) Test files in the core zone are exempt — the conformance/boundary tests
-    //      deliberately import payload types to assert structural compatibility.
+    // (T4) The engine's own files, at its root — and nothing above the folder.
     {
-      files: [`${TRANSLATOR}/src/core/**/*.test.ts`],
+      files: [`${TRANSLATOR}/src/traversal/*.ts`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: TRANSLATOR_CORE_PATHS,
+            patterns: [...TRANSLATOR_CORE_PATTERNS, ENGINE_ROOT_ESCAPE],
+          },
+        ],
+      },
+    },
+    // (T5) The same, one directory down.
+    {
+      files: [`${TRANSLATOR}/src/traversal/*/*.ts`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: TRANSLATOR_CORE_PATHS,
+            patterns: [...TRANSLATOR_CORE_PATTERNS, ENGINE_NESTED_ESCAPE],
+          },
+        ],
+      },
+    },
+    // (T6) Tests are exempt throughout: the conformance/boundary tests deliberately import
+    //      payload types to assert structural compatibility, and a language's tests read what
+    //      a walk collected through the engine's own fixtures.
+    {
+      files: [`${TRANSLATOR}/src/**/*.test.ts`, `${TRANSLATOR}/src/**/*.test.tsx`],
       rules: { "no-restricted-imports": "off" },
     },
+    // (T3) The wire contracts sit below the client and the server alike, so they import nothing
+    //      but each other: any other import would drag one side's code into the other.
+    {
+      files: [`${TRANSLATOR}/src/types/wire/*.ts`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              { group: ["**", "!./*"], message: "Wire contracts import only each other." },
+            ],
+          },
+        ],
+      },
+    },
+    ...TRANSLATOR_CLIENT_ZONES,
     {
       files: [`${VISUAL_EDITING}/server/**`],
       rules: {
@@ -499,6 +712,80 @@ export default defineConfig({
     {
       files: [`${VISUAL_EDITING}/client/react/**`],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      files: [`${VISUAL_EDITING}/client/visualEditingRow.ts`],
+      rules: { "max-params": "off" },
+    },
+    {
+      files: ["apps/cms/src/lib/dal/searchPosts.ts"],
+      rules: { "max-params": "off" },
+    },
+    {
+      files: [
+        "packages/payload-plugin-translator/src/server/modules/plugin-config/openSegments.ts",
+      ],
+      rules: { "require-unicode-regexp": "off" },
+    },
+    {
+      files: ["packages/payload-plugin-workflows/src/agent.ts"],
+      rules: { "typescript/no-explicit-any": "off" },
+    },
+    {
+      files: ["packages/payload-plugin-translator/src/__tests__/translation-quality/measure.ts"],
+      rules: { "no-console": ["error", { allow: ["warn", "error", "table"] }] },
+    },
+    {
+      files: ["**/src/testing/**"],
+      rules: { "max-lines-per-function": "off" },
+    },
+    {
+      files: [
+        "apps/dev/src/seed/pages.ts",
+        `${ANALYTICS}/src/components/AnalyticsView/tabs/ab/AbDrawer/index.tsx`,
+        "packages/payload-plugin-json-form-builder/src/components/JsonBuilder.tsx",
+        "packages/payload-plugin-netlify-deploy/src/components/DeployPanel.tsx",
+        `${VISUAL_EDITING}/client/inlineEditing/editTransport.ts`,
+        `${VISUAL_EDITING}/client/inlineEditing/richText/toolbar.ts`,
+        `${VISUAL_EDITING}/client/inlineEditing/richTextEditing.ts`,
+        `${VISUAL_EDITING}/client/overlay/fieldTracker.ts`,
+        `${VISUAL_EDITING}/client/rows/foreseenRows.ts`,
+        `${VISUAL_EDITING}/client/rows/rowEditing.ts`,
+        `${VISUAL_EDITING}/client/rows/rowToolbar.ts`,
+      ],
+      rules: { "max-lines-per-function": "off" },
+    },
+    {
+      files: ["packages/payload-plugin-html-preview/src/frame/click-to-edit.js"],
+      rules: { "unicorn/consistent-function-scoping": "off" },
+    },
+    {
+      files: ["packages/**", "apps/dev/**"],
+      rules: { "nextjs/no-img-element": "off" },
+    },
+    {
+      files: [
+        "packages/payload-plugin-json-form-builder/src/components/JsonArray.tsx",
+        "packages/payload-plugin-json-form-builder/src/components/JsonHolder.tsx",
+        "packages/payload-plugin-json-form-builder/src/components/JsonNode.tsx",
+        "packages/payload-plugin-json-form-builder/src/components/JsonTabs.tsx",
+      ],
+      rules: { "import/no-cycle": "off" },
+    },
+    {
+      files: [
+        "**/tests/**",
+        "**/__tests__/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+      ],
+      rules: {
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-explicit-any": "off",
+        "unicorn/consistent-function-scoping": "off",
+      },
     },
   ],
 });

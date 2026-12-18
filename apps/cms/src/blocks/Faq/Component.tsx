@@ -1,8 +1,7 @@
 import { FaqJsonLd } from "@/components/seo/components";
 import { SectionContainer } from "@/components/shared";
 import { FaqSection } from "@/components/FaqSection";
-import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { type WithEditedRows, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { FaqBlock as FaqBlockProps } from "@/payload-types";
 
 export const FaqBlockComponent: React.FC<WithEditedRows<FaqBlockProps>> = ({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const OPEN_DELAY_MS = 150;
 const CLOSE_DELAY_MS = 250;
@@ -11,10 +11,10 @@ export const useHiddenLevelsMenu = (hasHiddenLevels: boolean) => {
   const timer = useRef(0);
   const [isOpen, setIsOpen] = useState(false);
 
-  const setOpenAfter = useCallback((next: boolean, delay: number) => {
+  const setOpenAfter = (next: boolean, delay: number) => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setIsOpen(next), delay);
-  }, []);
+  };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 

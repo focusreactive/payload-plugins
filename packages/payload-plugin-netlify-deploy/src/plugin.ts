@@ -4,20 +4,21 @@ import {
 } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, Plugin } from "payload";
 
-import { build } from "./endpoints/build.js";
-import { discard } from "./endpoints/discard.js";
-import { log } from "./endpoints/log.js";
-import { publish } from "./endpoints/publish.js";
-import { status } from "./endpoints/status.js";
-import { parseDeploy, parseTarget } from "./endpoints/target.js";
+import { build } from "./endpoints/build";
+import { discard } from "./endpoints/discard";
+import { log } from "./endpoints/log";
+import { publish } from "./endpoints/publish";
+import { status } from "./endpoints/status";
+import { parseDeploy, parseTarget } from "./endpoints/target";
 import {
   BUILDS_SLUG,
   BUTTON_COMPONENT,
   CAPABILITIES,
   LOCKS_SLUG,
   PLUGIN_NAME,
-} from "./lib/constants.js";
-import type { NetlifyDeployCapability, NetlifyDeployOptions } from "./types.js";
+} from "./lib/constants";
+import { registerNetlifyTools } from "./mcp/tools";
+import type { NetlifyDeployCapability, NetlifyDeployOptions } from "./types";
 
 const button = (placement: "document" | "header") => ({
   path: BUTTON_COMPONENT,
@@ -76,7 +77,7 @@ export const netlifyDeployPlugin: (
       method: "post",
       path: "/build",
       input: target,
-      handler: build(options),
+      handler: (args) => build(options)({ ...args, startedBy: args.principal.user.id }),
     });
     guard.endpoint({
       kind: "panel",
@@ -94,6 +95,8 @@ export const netlifyDeployPlugin: (
       input: deploy,
       handler: publish(options),
     });
+
+    registerNetlifyTools(guard, options);
 
     return {
       ...config,

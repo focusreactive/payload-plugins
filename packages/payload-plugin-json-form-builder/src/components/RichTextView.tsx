@@ -1,9 +1,7 @@
-import { createElement } from "react";
-import type { ReactNode } from "react";
-import { safeHtml } from "../field/richHtml.js";
-import type { SafeNode } from "../field/richHtml.js";
+import { createElement, type ReactNode } from "react";
+import { safeHtml, type SafeNode } from "../field/richHtml";
 
-const STYLE = /^text-decoration: (.+)$/;
+const STYLE = /^text-decoration: (.+)$/u;
 
 const propsOf = (attrs: Record<string, string>, key: number) => {
   const { style, ...rest } = attrs;

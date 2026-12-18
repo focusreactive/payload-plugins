@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 
 // R5 — auto-translate (#51), one dedicated case per behavior. Trigger is the real afterChange hook:
 // publishing source-locale content runs the sync pipeline inline and writes the targets.
@@ -32,7 +31,6 @@ describe("auto-translate — targets de, fr", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Auto src" },
-      user: ctx.editor,
     });
     const id = String(created.id);
     const de = await ctx.payload.findByID({ collection: "docs", id, locale: "de" });
@@ -58,7 +56,6 @@ describe("auto-translate — targets de, fr", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Drift src" },
-      user: ctx.editor,
     });
     const id = String(created.id);
     // Overwrite the auto-produced de value, then re-publish en with identical content.
@@ -73,7 +70,6 @@ describe("auto-translate — targets de, fr", () => {
       id,
       locale: "en",
       data: { _status: "published", title: "Drift src" }, // unchanged translatable content
-      user: ctx.editor,
     });
     const de = await ctx.payload.findByID({ collection: "docs", id, locale: "de" });
     expect(de.title).toBe("MANUAL DE"); // drift-gate skipped → manual value survived
@@ -90,7 +86,6 @@ describe("auto-translate — targets de, fr", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Loop src" },
-      user: ctx.editor,
     });
     const id = String(created.id);
     const passes = ctx.translateCount() - before;

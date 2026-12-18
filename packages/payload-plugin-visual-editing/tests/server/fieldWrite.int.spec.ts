@@ -2,18 +2,19 @@ import type { Field, FormState, SanitizedDocumentPermissions } from "payload";
 
 import { describe, expect, it } from "vitest";
 
-import type { FieldHolder, HeldField } from "../../src/shared/fieldWrite";
-
-import { fieldsOfForm } from "../../src/admin/inlineEditing/formEdit";
-import { storedFieldsOf } from "../../src/server/fieldEdit/editedField";
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
-import { valueAtKey } from "../../src/shared/fieldKey";
 import {
+  type FieldHolder,
+  type HeldField,
   richTextWrittenInto,
   textWrittenInto,
   uploadOf,
   uploadWrittenInto,
 } from "../../src/shared/fieldWrite";
+
+import { fieldsOfForm } from "../../src/admin/inlineEditing/formEdit";
+import { storedFieldsOf } from "../../src/server/fieldEdit/editedField";
+import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
+import { valueAtKey } from "../../src/shared/fieldKey";
 
 const FILTERED = { alt: { exists: true } };
 
@@ -166,13 +167,28 @@ describe.each([storedDocument, openForm])(
     };
 
     describe("as text", () => {
-      it.each<[string, string, string, string, Values?]>([
-        ["joins the lines of a single-line field", "title", "One\nTwo", "One Two"],
-        ["keeps the lines of a textarea", "summary", "One\nTwo", "One\nTwo"],
-        ["writes a field of a row", "layout.row-a.heading", "Changed", "Changed"],
-        ["writes a field that holds no value", "title", "New", "New", {}],
-        ["writes a field that holds null", "title", "New", "New", { title: null }],
-      ])("%s", (_name, key, value, expected, values = SHOWN) => {
+      it.each<[string, { key: string; value: string; expected: string; values?: Values }]>([
+        [
+          "joins the lines of a single-line field",
+          { expected: "One Two", key: "title", value: "One\nTwo" },
+        ],
+        [
+          "keeps the lines of a textarea",
+          { expected: "One\nTwo", key: "summary", value: "One\nTwo" },
+        ],
+        [
+          "writes a field of a row",
+          { expected: "Changed", key: "layout.row-a.heading", value: "Changed" },
+        ],
+        [
+          "writes a field that holds no value",
+          { expected: "New", key: "title", value: "New", values: {} },
+        ],
+        [
+          "writes a field that holds null",
+          { expected: "New", key: "title", value: "New", values: { title: null } },
+        ],
+      ])("%s", (_name, { key, value, expected, values = SHOWN }) => {
         expect(writtenText(key, value, values)).toBe(expected);
       });
 

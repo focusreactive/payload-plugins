@@ -1,6 +1,6 @@
 import type { FormState } from "payload";
 
-import type { RowLevel } from "./resolveRowChain.js";
+import type { RowLevel } from "./resolveRowChain";
 
 export type RowState = { id?: string; blockType?: string; collapsed?: boolean };
 

@@ -11,7 +11,6 @@ const LEXICAL = /^(?:lexical|@lexical\/[^/]+)$/u;
 const CLIENT_ENTRY = resolve(SOURCE_ROOT, "client/index.ts");
 const RICH_TEXT_ENTRY = resolve(SOURCE_ROOT, "rich-text/index.ts");
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
-const COMPILED_EXTENSION = /\.js$/u;
 
 const importsOf = (file: string): string[] =>
   [...readFileSync(file, "utf-8").matchAll(IMPORTED_MODULE)].map(
@@ -19,11 +18,9 @@ const importsOf = (file: string): string[] =>
   );
 
 const sourceOf = (importer: string, specifier: string): string => {
-  const compiled = resolve(dirname(importer), specifier);
-  const sources = SOURCE_EXTENSIONS.map((extension) =>
-    compiled.replace(COMPILED_EXTENSION, extension)
-  );
-  return sources.find((source) => existsSync(source)) ?? compiled;
+  const imported = resolve(dirname(importer), specifier);
+  const sources = SOURCE_EXTENSIONS.map((extension) => `${imported}${extension}`);
+  return sources.find((source) => existsSync(source)) ?? imported;
 };
 
 const packagesImportedFrom = (entry: string): Map<string, string> => {

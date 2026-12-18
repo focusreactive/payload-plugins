@@ -1,10 +1,4 @@
-import type {
-  ArrayFieldLike,
-  BlocksFieldLike,
-  FieldLike,
-  GroupFieldLike,
-  TabLike,
-} from "./types.js";
+import type { ArrayFieldLike, BlocksFieldLike, FieldLike, GroupFieldLike, TabLike } from "./types";
 
 /**
  * Framework-agnostic re-implementations of Payload's field predicates, defined over the

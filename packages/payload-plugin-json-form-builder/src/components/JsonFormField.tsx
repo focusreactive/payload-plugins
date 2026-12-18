@@ -1,10 +1,11 @@
 import type { JSONFieldServerComponent } from "payload";
 import type { ComponentProps } from "react";
-import { serverOf } from "../field/index.js";
-import { JsonFormClient } from "./JsonFormClient.js";
+import { serverOf } from "../field/index";
+import { JsonFormClient } from "./JsonFormClient";
 
 type Props = ComponentProps<JSONFieldServerComponent> & {
   library?: boolean;
+  rows?: boolean;
   shares?: boolean;
 };
 
@@ -16,6 +17,7 @@ export const JsonFormField = async ({
   permissions,
   readOnly,
   req,
+  rows,
   schemaPath,
 }: Props) => (
   <JsonFormClient
@@ -26,6 +28,7 @@ export const JsonFormField = async ({
     path={path}
     permissions={permissions}
     readOnly={readOnly}
+    rows={Boolean(rows)}
     schemaPath={schemaPath}
   />
 );

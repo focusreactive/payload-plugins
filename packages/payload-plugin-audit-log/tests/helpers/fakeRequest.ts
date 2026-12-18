@@ -1,8 +1,7 @@
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 import type { Config } from "payload";
-import { vi } from "vitest";
+import { vi, type Mock } from "vitest";
 import { SYSTEM_CONFIG_KEY } from "../../src/constants";
-import type { Mock } from "vitest";
 
 type RecordedEvent = Record<string, any>;
 
@@ -21,6 +20,8 @@ const ownedByAuditLog = await createGuardedPlugin<object, never>({
   }),
 })({ access: {} })({} as Config);
 
+const LOCALIZATION = { localeCodes: ["en", "de", "fr"] };
+
 export const guardedConfig = () => ({ custom: ownedByAuditLog.custom ?? {} });
 
 export function fakeRequest(overrides: Record<string, unknown> = {}) {
@@ -33,7 +34,7 @@ export function fakeRequest(overrides: Record<string, unknown> = {}) {
     payloadAPI: "local",
     headers: new Headers(),
     query: {},
-    payload: { db, logger: { error }, config: guardedConfig() },
+    payload: { db, logger: { error }, config: { ...guardedConfig(), localization: LOCALIZATION } },
     ...overrides,
   };
   return { req, db, create, error };

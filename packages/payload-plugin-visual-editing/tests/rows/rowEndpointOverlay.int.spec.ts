@@ -1,11 +1,31 @@
-import type { MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VeBlockTemplateOption,
+  type VeRowOptions,
+  VE_BLOCK_TEMPLATES_PATH,
+  VE_DOCUMENT_WRITTEN_TYPE,
+  VE_DOCUMENTS_PATH,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_TYPE,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_PATH,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
+} from "../../src/shared/protocol";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-import type { VeBlockTemplateOption, VeRowOptions } from "../../src/shared/protocol";
-
-import { createOverlay } from "../../src/client/createOverlay";
 import {
   BLOCK_TEMPLATES_KEPT_MS,
   ROW_OPTIONS_KEPT_MS,
@@ -21,19 +41,6 @@ import {
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
 import { applyVisualEditingRow } from "../../src/client/visualEditingRow";
-import {
-  VE_BLOCK_TEMPLATES_PATH,
-  VE_DOCUMENT_WRITTEN_TYPE,
-  VE_DOCUMENTS_PATH,
-  VE_ENDPOINT_ANSWER_TYPE,
-  VE_ENDPOINT_REQUEST_TYPE,
-  VE_MESSAGE_TYPE,
-  VE_OPEN_FORMS_TYPE,
-  VE_ROW_OPERATION_PATH,
-  VE_ROW_OPERATION_TYPE,
-  VE_ROW_OPTIONS_PATH,
-  VE_ROW_OPTIONS_REQUEST_TYPE,
-} from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
@@ -170,9 +177,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
   let options: VeRowOptions;
   let templates: VeBlockTemplateOption[] | null;
   let operationReply: (body: Record<string, unknown>) => Reply;
-  let postToAdmin: ReturnType<typeof vi.fn>;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
-  let onEdited: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
+  let fetchEndpoint: Mock;
+  let onEdited: Mock;
   let open: MockInstance<typeof window.open>;
 
   const replyTo = (path: string, body: Record<string, unknown>): Reply => {
@@ -207,9 +214,6 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     return Promise.resolve({ json: () => Promise.resolve(answer), ok } as Response);
   };
 
-  const refreshesAsked = () =>
-    isNextToAnAdmin ? toldToAdmin(VE_DOCUMENT_WRITTEN_TYPE).length : onEdited.mock.calls.length;
-
   const operations = () =>
     asked.filter(({ path }) => path === VE_ROW_OPERATION_PATH).map(({ body }) => body);
 
@@ -217,6 +221,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     postToAdmin.mock.calls
       .map(([message]) => message as Message)
       .filter((message) => message.type === type);
+
+  const refreshesAsked = () =>
+    isNextToAnAdmin ? toldToAdmin(VE_DOCUMENT_WRITTEN_TYPE).length : onEdited.mock.calls.length;
 
   const start = async () => {
     ctx = overlayCtx({

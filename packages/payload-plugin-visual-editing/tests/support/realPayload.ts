@@ -1,12 +1,13 @@
-import type {
-  Access,
-  Block,
-  CollectionConfig,
-  Field,
-  FieldAccess,
-  GlobalConfig,
-  Payload,
-  Plugin,
+import {
+  type Access,
+  type Block,
+  type CollectionConfig,
+  type Field,
+  type FieldAccess,
+  type GlobalConfig,
+  type Payload,
+  type Plugin,
+  getPayload,
 } from "payload";
 
 import { mkdtempSync } from "node:fs";
@@ -23,11 +24,9 @@ import {
   UploadFeature,
   lexicalEditor,
 } from "@payloadcms/richtext-lexical";
-import { getPayload } from "payload";
 
-import type { VisualEditingPluginConfig } from "../../src/index";
+import { type VisualEditingPluginConfig, visualEditingPlugin } from "../../src/index";
 
-import { visualEditingPlugin } from "../../src/index";
 import { buildGuardedConfig, capabilitiesOfTheUsers } from "./accessPolicy";
 
 export const START_TIMEOUT_MS = 60_000;
@@ -36,7 +35,7 @@ export const SHORT_TIME_LIMIT_MS = 100;
 
 export const sqliteFileUrl = (name: string): string => {
   const url = `file:${join(mkdtempSync(join(tmpdir(), "visual-editing-")), `${name}.db`)}`;
-  console.log(`[visual-editing tests] database ${url}`);
+  process.stdout.write(`[visual-editing tests] database ${url}\n`);
   return url;
 };
 const SKIPPED_COLLECTIONS = ["plainAuthors", "documents"];

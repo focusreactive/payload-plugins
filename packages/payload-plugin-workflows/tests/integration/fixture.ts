@@ -22,9 +22,9 @@ import {
   type TypedUser,
 } from "payload";
 
-import { defineWorkflow } from "../../src/define.js";
-import { readableWorkflowEvents, readableWorkflowRuns } from "../../src/server/access.js";
-import { workflowsPlugin } from "../../src/plugin.js";
+import { defineWorkflow } from "../../src/define";
+import { readableWorkflowEvents, readableWorkflowRuns } from "../../src/server/access";
+import { workflowsPlugin } from "../../src/plugin";
 
 export type Role = "admin" | "editor" | "author" | "viewer" | "reviewer";
 
@@ -160,7 +160,7 @@ export const boot = async (): Promise<Booted> => {
   if (!url.startsWith(`file:${tmpdir()}`)) {
     throw new Error(`refusing to boot on ${url}`);
   }
-  console.info(`workflows integration database: ${url}`);
+  process.stdout.write(`workflows integration database: ${url}\n`);
   const config = await withAccessPolicy(
     policy,
     buildConfig({

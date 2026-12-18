@@ -1,6 +1,5 @@
 import { PLUGIN_NAME } from "./constants";
-import { resolvePagesConfig } from "./config/resolvePagesConfig";
-import type { ResolvedPagesConfig } from "./config/resolvePagesConfig";
+import { resolvePagesConfig, type ResolvedPagesConfig } from "./config/resolvePagesConfig";
 import type { AnalyticsOptions } from "./types/config";
 import type { BlockDefinition, BlockId, ResolvedLayout } from "./types/layout";
 

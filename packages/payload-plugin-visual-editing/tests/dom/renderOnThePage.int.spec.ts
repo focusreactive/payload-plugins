@@ -1,14 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MountVisualEditingOptions, VisualEditing } from "../../src/dom";
-import type { EditorNode } from "../../src/shared/richText/editorNodes";
+import {
+  type MountVisualEditingOptions,
+  type VisualEditing,
+  mountVisualEditing,
+  richTextAttributes,
+  stripMarkers,
+} from "../../src/dom";
+import { type EditorNode, childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 
 import { optimisticValueOf } from "../../src/client/instantPreview/unsavedRender/optimisticValue";
 import {
   SERVER_CHECK_PAUSE_MS,
   STRUCTURE_SETTLE_MS,
 } from "../../src/client/instantPreview/unsavedRender/unsavedRender";
-import { mountVisualEditing, richTextAttributes, stripMarkers } from "../../src/dom";
 import {
   VE_DOCUMENT_SAVED_TYPE,
   VE_FIELD_PATCH_TYPE,
@@ -17,7 +22,6 @@ import {
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../src/shared/protocol";
 import { withoutBlockFields } from "../../src/shared/richText/blockNodes";
-import { childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 import { markTextLeaves } from "../../src/shared/richText/markTextLeaves";
 import { richTextNodeKeyOf } from "../../src/shared/richText/nodeKey";
 import { shapeOf } from "../../src/shared/richText/shapeOf";
@@ -104,7 +108,7 @@ describe("a rich text structure rendered on a page without React", () => {
   let saved: ReturnType<typeof draftReadOf>;
   let asked: Asked[];
   let answerOf: (asked: Asked) => unknown;
-  let renderRichTextValue: ReturnType<typeof vi.fn<(value: unknown) => string>>;
+  let renderRichTextValue: Mock<(value: unknown) => string>;
 
   const askedForState = () => asked.filter(({ request }) => request.state !== undefined);
   const askedForBase = () => asked.filter(({ request }) => request.state === undefined);

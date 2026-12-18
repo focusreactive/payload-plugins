@@ -1,22 +1,11 @@
 import { cacheTag } from "@/lib/utils/cacheTags";
-import { revalidateScopedTag, scopedCache } from "@/lib/utils/scopedCache";
+import { scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
 import { getSite } from "@/dal/payload-client";
 
 import type { SiteReader } from "./getSiteReader";
-
-type GlobalSlug = "site-settings";
-
-export function formatGlobalCacheTag(collection: GlobalSlug, locale?: Locale): string {
-  return `${collection}${locale ? `_${locale}` : ""}`;
-}
-
-export function revalidateGlobalTags(params: { collection: GlobalSlug; locale: Locale }): void {
-  const { collection, locale } = params;
-  revalidateScopedTag(formatGlobalCacheTag(collection), "max");
-  revalidateScopedTag(formatGlobalCacheTag(collection, locale), "max");
-}
+import { formatGlobalCacheTag, type GlobalSlug } from "./globalCacheTags";
 
 async function getGlobal(
   slug: GlobalSlug,

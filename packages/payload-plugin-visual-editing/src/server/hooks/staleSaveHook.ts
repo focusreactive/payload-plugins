@@ -2,10 +2,10 @@ import type { CollectionBeforeChangeHook, GlobalBeforeChangeHook, PayloadRequest
 
 import { APIError } from "payload";
 
-import type { VeDocument } from "../../shared/protocol.js";
+import type { VeDocument } from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { isWrittenOnThePage, timeOf } from "../pageWrites.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { isWrittenOnThePage, timeOf } from "../pageWrites";
 
 export const STALE_SAVE_STATUS = 409;
 

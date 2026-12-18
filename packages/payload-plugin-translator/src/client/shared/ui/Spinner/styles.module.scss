@@ -1,0 +1,23 @@
+.spinner {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--spinner-size, 14px);
+  height: var(--spinner-size, 14px);
+  border: 2px solid var(--theme-elevation-200);
+  border-top-color: var(--theme-elevation-800);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

@@ -1,52 +1,35 @@
 import { getSite } from "@/dal";
 import type { Locale } from "@/lib/types";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
+import type { Media } from "@/payload-types";
 
-import type { SearchCollection } from "./types";
+import type { SearchCollection, SearchResultItem } from "./types";
 
-interface DisplayData {
-  title: string;
-  slug: string;
-  url: string;
-  imageUrl: string | null;
-  imageAlt: string | null;
-}
+type DisplayData = Omit<SearchResultItem, "collection" | "documentId">;
+
+const firstImage = (...candidates: (number | Media | null | undefined)[]) => {
+  const image = candidates.find((candidate): candidate is Media => typeof candidate === "object");
+  return { imageAlt: image?.alt ?? null, imageUrl: image?.url ?? null };
+};
 
 export async function getDocumentSearchData(
   documentId: string,
   collection: SearchCollection,
-  locale: string
+  locale: Locale
 ): Promise<DisplayData | null> {
   const site = await getSite();
 
   if (collection === "page") {
-    const doc = await site.findByIDOrNull({
-      collection: "page",
-      depth: 1,
-      id: documentId,
-      locale: locale as Locale,
-    });
-    if (!doc) {
+    const doc = await site.findByIDOrNull({ collection: "page", depth: 1, id: documentId, locale });
+    if (!doc || doc._abVariantOf) {
       return null;
     }
 
     const [hero] = doc.hero ?? [];
-    let imageUrl: string | null = null;
-    let imageAlt: string | null = null;
-
-    if (hero && hero.blockType === "hero") {
-      const image = hero.image?.image;
-
-      if (image && typeof image !== "number") {
-        imageUrl = image.url ?? null;
-        imageAlt = image.alt;
-      }
-    }
 
     return {
-      imageAlt,
-      imageUrl,
-      slug: doc.slug,
+      ...firstImage(hero?.blockType === "hero" ? hero.image?.image : null, doc.meta?.image),
+      summary: doc.meta?.description ?? null,
       title: doc.title,
       url:
         buildUrl({
@@ -59,39 +42,15 @@ export async function getDocumentSearchData(
     };
   }
 
-  if (collection === "post") {
-    const doc = await site.findByIDOrNull({
-      collection: "posts",
-      depth: 1,
-      id: documentId,
-      locale: locale as Locale,
-    });
-    if (!doc) {
-      return null;
-    }
-
-    const { heroImage } = doc;
-    let imageUrl: string | null = null;
-    let imageAlt: string | null = null;
-
-    if (heroImage && typeof heroImage !== "number") {
-      imageUrl = heroImage.url ?? null;
-      imageAlt = heroImage.alt;
-    }
-
-    return {
-      imageAlt,
-      imageUrl,
-      slug: doc.slug,
-      title: doc.title,
-      url: buildUrl({
-        absolute: false,
-        collection: "posts",
-        locale,
-        slug: doc.slug,
-      }),
-    };
+  const doc = await site.findByIDOrNull({ collection: "posts", depth: 1, id: documentId, locale });
+  if (!doc) {
+    return null;
   }
 
-  return null;
+  return {
+    ...firstImage(doc.heroImage, doc.meta?.image),
+    summary: doc.excerpt,
+    title: doc.title,
+    url: buildUrl({ absolute: false, collection: "posts", locale, slug: doc.slug }),
+  };
 }

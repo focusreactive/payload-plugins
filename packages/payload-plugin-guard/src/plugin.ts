@@ -22,6 +22,8 @@ import {
   type CollectionOperation,
   descriptorsOf,
   GUARD_KEY,
+  MCP_ALL,
+  MCP_KEY,
   type GlobalOperation,
   type PluginDescriptor,
 } from "./descriptor";
@@ -29,7 +31,9 @@ import { assertBooted, checkBeforeInit } from "./boot";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller, pluginSystem, type System } from "./localApi";
-import { type Gate, kindOf, nobody } from "./predicates";
+import { buildTool, contributeToMcp, type SkillDefinition, type ToolDefinition } from "./mcp";
+import { type Gate, gate, kindOf, nobody } from "./predicates";
+import { principalOf } from "./principal";
 
 type GuardSlug = CollectionSlug | GlobalSlug;
 
@@ -64,6 +68,8 @@ export interface Guard<TCaps extends string> {
   endpoint<const M extends EndpointMethod, I = unknown, R = unknown>(
     definition: EndpointDefinition<TCaps, M, I, R>
   ): void;
+  tool<I>(definition: ToolDefinition<TCaps, I>): void;
+  skill(definition: SkillDefinition): void;
   collection(definition: OwnedCollection): CollectionConfig;
   global(definition: OwnedGlobal): GlobalConfig;
   serverField<F extends Field>(field: F): F;
@@ -96,7 +102,7 @@ export interface GuardedPluginDefinition<TOptions, TCaps extends string> {
 }
 
 export type GuardedPluginOptions<TOptions, TCaps extends string> = TOptions & {
-  access: Record<TCaps, Gate>;
+  access: Record<TCaps, Gate> & { mcp?: Partial<Record<TCaps, Gate>> | typeof MCP_ALL };
 };
 
 const mergeHooks = (
@@ -247,9 +253,11 @@ const createGuard = <TCaps extends string>(
     [...owned.collections, ...owned.globals, ...managed],
     readsOf
   );
-  const owner = { ...descriptor, system: boundSystem };
+  const owner = { ...descriptor, access: descriptor.gates, system: boundSystem };
   const endpoints: Endpoint[] =
     descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
+  const tools: ReturnType<typeof buildTool>[] = [];
+  let skill: SkillDefinition | undefined;
   let open = true;
   const during =
     <A extends unknown[], R>(what: string, run: (...args: A) => R) =>
@@ -268,6 +276,15 @@ const createGuard = <TCaps extends string>(
       if (endpoint) {
         endpoints.push(endpoint);
       }
+    }),
+    tool: during("tool", (definition) => {
+      const { capability } = definition;
+      if (descriptor.mcp[capability] && descriptor.access[capability]) {
+        tools.push(buildTool(descriptor.name, definition, descriptor.gates[capability] as Gate));
+      }
+    }),
+    skill: during("skill", (definition) => {
+      skill = definition;
     }),
     collection: during("collection", (definition) =>
       ownEntity<CollectionConfig>(descriptor, owned, "collections", definition)
@@ -299,29 +316,54 @@ const createGuard = <TCaps extends string>(
         `[guard] ${descriptor.name}: owned ${missing.join(", ")} must be created with guard.collection() or guard.global()`
       );
     }
-    return endpoints;
+    return { endpoints, tools, skill };
   };
 
   return { guard, close };
 };
 
+const grantProblems = (
+  where: string,
+  capabilities: readonly string[],
+  grants: Record<string, unknown>,
+  required: boolean
+) => [
+  ...capabilities
+    .filter((cap) => (required || cap in grants) && kindOf(grants[cap]) !== "gate")
+    .map((cap) => `${where}.${cap} must be a gate`),
+  ...Object.keys(grants)
+    .filter((key) => !capabilities.includes(key))
+    .map((key) => `${where}.${key} is not a capability`),
+];
+
 const checkAccessOption = (name: string, capabilities: readonly string[], access: unknown) => {
   if (typeof access !== "object" || access === null) {
     throw new TypeError(`[guard] ${name}: the "access" option is required`);
   }
-  const given = Object.keys(access);
-  const problems = [
-    ...capabilities
-      .filter((cap) => kindOf((access as Record<string, unknown>)[cap]) !== "gate")
-      .map((cap) => `access.${cap} must be a gate`),
-    ...given
-      .filter((key) => !capabilities.includes(key))
-      .map((key) => `access.${key} is not a capability`),
-  ];
+  const { [MCP_KEY]: mcp = {}, ...panel } = access as Record<string, unknown>;
+  const mcpProblems =
+    mcp === MCP_ALL
+      ? []
+      : typeof mcp === "object" && mcp !== null
+        ? grantProblems(`access.${MCP_KEY}`, capabilities, mcp as Record<string, unknown>, false)
+        : [`access.${MCP_KEY} must be "${MCP_ALL}" or an object of gates`];
+  const problems = [...grantProblems("access", capabilities, panel, true), ...mcpProblems];
   if (problems.length > 0) {
     throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
   }
 };
+
+const overMcp = (panel: Gate, mcp: Gate): Gate =>
+  mcp === panel
+    ? panel
+    : gate(async (args) => (await panel(args)) === true && (await mcp(args)) === true);
+
+const byChannel = (panel: Gate, mcp: Gate | undefined): Gate =>
+  gate(async ({ req }) => {
+    const onMcp = (await principalOf(req)).channel === "mcp";
+    const via = onMcp ? mcp && overMcp(panel, mcp) : panel;
+    return via ? (await via({ req })) === true : false;
+  });
 
 const PLUGIN_NAME = /^[a-z][a-z0-9-]*$/u;
 
@@ -337,16 +379,29 @@ export const createGuardedPlugin =
         `[guard] the plugin name "${name}" must be lowercase letters, digits and dashes; it becomes the endpoint path prefix`
       );
     }
+    if ((capabilities as readonly string[]).includes(MCP_KEY)) {
+      throw new TypeError(`[guard] ${name}: "${MCP_KEY}" is reserved and cannot be a capability`);
+    }
     checkAccessOption(name, capabilities, options?.access);
+    const { mcp = {}, ...access } = options.access;
     const existing = descriptorsOf(incoming);
     if (existing.some((plugin) => plugin.name === name)) {
       throw new Error(`[guard] the plugin "${name}" is installed twice`);
     }
     const owns = definition.owns?.(options) ?? {};
+    const panelGates = access as Record<string, Gate>;
+    const mcpGates = (mcp === MCP_ALL ? access : mcp) as Record<string, Gate>;
     const descriptor: PluginDescriptor = {
       name,
       capabilities,
-      access: options.access,
+      access: panelGates,
+      mcp: mcpGates,
+      gates: Object.fromEntries(
+        Object.entries(panelGates).map(([capability, panel]) => [
+          capability,
+          byChannel(panel, mcpGates[capability]),
+        ])
+      ),
       locked: { collections: {}, globals: {} },
     };
     const { guard, close } = createGuard<TCaps>(
@@ -355,8 +410,16 @@ export const createGuardedPlugin =
       definition.manages?.(options) ?? [],
       (sanitized) => definition.reads?.(options, sanitized) ?? []
     );
-    const config = await definition.setup({ config: incoming, options, guard });
-    const endpoints = close();
+    const config = await definition.setup({
+      config: incoming,
+      options: {
+        ...options,
+        access: { ...descriptor.gates, [MCP_KEY]: descriptor.mcp } as never,
+      },
+      guard,
+    });
+    const { endpoints, tools, skill } = close();
+    contributeToMcp(incoming, name, tools, MCP_KEY in options.access ? skill : undefined);
     return {
       ...config,
       ...(config.db && {

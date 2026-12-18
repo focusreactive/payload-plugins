@@ -7,8 +7,9 @@ import {
   loginHeaders,
   rest,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 type Rows = { id: string; label?: unknown; caption?: unknown }[];
 

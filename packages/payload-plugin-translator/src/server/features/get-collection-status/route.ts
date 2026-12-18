@@ -1,17 +1,22 @@
-import type { TranslatorGuard } from "../../shared/index.js";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import type { GetCollectionStatusDeps } from "./handler.js";
-import { GetCollectionStatusHandler } from "./handler.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-export function registerGetCollectionStatusRoute(
-  guard: TranslatorGuard,
-  deps: Omit<GetCollectionStatusDeps, "guard">
-): void {
-  guard.endpoint({
-    kind: "panel",
-    capability: "translate",
-    method: "get",
-    path: "/collection/:collection_slug",
-    handler: new GetCollectionStatusHandler({ ...deps, guard }).handle,
-  });
+import type { GetCollectionStatusConfig } from "./model";
+import { GetCollectionStatusHandler } from "./handler";
+
+export function createGetCollectionStatusRoute(
+  config: GetCollectionStatusConfig,
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute {
+  const handler = new GetCollectionStatusHandler(config, runRecordStoreFactory);
+
+  return {
+    path: ENDPOINTS.collectionStatus.path,
+    method: ENDPOINTS.collectionStatus.method,
+    right: TRANSLATE,
+    handler: handler.handle.bind(handler),
+  };
 }

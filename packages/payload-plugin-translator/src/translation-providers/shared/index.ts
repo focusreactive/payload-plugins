@@ -1,21 +1,16 @@
-export { createTranslationProvider } from "./CompletionProvider.provider.js";
-export type {
-  CompletionFn,
-  CompletionRequest,
-  TranslationProviderConfig,
-} from "./CompletionProvider.provider.js";
+export { createTranslationProvider } from "./AskModel.provider";
+export type { AskModel, ModelRequest, TranslationProviderConfig } from "./AskModel.provider";
 
-export type { JsonSchemaObject } from "./buildResponseSchema.js";
-export type { SystemPromptBuilder, SystemPromptContext } from "./buildSystemPrompt.js";
-export type { DryRunConfig, DryRunTransformer } from "./runDryRun.js";
+export type { JsonSchemaObject } from "./buildResponseSchema";
+export { canEncodeSegments, decodeSegments, encodeSegments } from "./wire/index";
+export type { SystemPromptBuilder, SystemPromptContext } from "./buildSystemPrompt";
 
-export { errorMessageLower } from "./errors/index.js";
+export { errorMessageLower } from "./errors/index";
 export {
-  TranslationProviderError,
   NoContentError,
   UnparseableReplyError,
   KeySetMismatchError,
   TransportError,
   ProviderConfigurationError,
-} from "./errors/index.js";
-export type { TranslationFailureCode } from "./errors/index.js";
+} from "./errors/index";
+export type { TranslationFailureCode } from "./errors/index";

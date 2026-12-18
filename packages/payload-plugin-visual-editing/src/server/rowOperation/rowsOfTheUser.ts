@@ -1,12 +1,9 @@
-import type { PayloadRequest } from "payload";
+import { type PayloadRequest, validateBlocksFilterOptions } from "payload";
 
-import type { PlainObject } from "../../shared/plainObject.js";
-import type { StoredRows } from "./storedRows.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import type { StoredRows } from "./storedRows";
 
-import { validateBlocksFilterOptions } from "payload";
-
-import { isPlainObject } from "../../shared/plainObject.js";
-import { listOf, namedFieldIn, slugOfBlock } from "../../shared/rowsFieldSchema.js";
+import { listOf, namedFieldIn, slugOfBlock } from "../../shared/rowsFieldSchema";
 
 export type RowsOfTheUser = StoredRows & { mayUpdateTheField: boolean };
 

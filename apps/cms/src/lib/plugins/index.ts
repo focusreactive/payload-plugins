@@ -8,13 +8,21 @@ import { seoPlugin as seoAnalysisPlugin } from "@focus-reactive/payload-plugin-s
 import { stackedEditing } from "@focus-reactive/payload-plugin-stacked-editing";
 import {
   translatorPlugin,
-  createOpenAIProvider,
+  documentTranslation,
+  translateDocumentControl,
+  bulkTranslationDashboard,
   createSyncRunner,
+  createTranslationProvider,
+  askOpenAI,
+  type AskModel,
 } from "@focus-reactive/payload-plugin-translator";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
+import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
+import { contentAgentPlugin } from "@focus-reactive/payload-plugin-content-agent";
 import { nestedDocsPlugin } from "@payloadcms/plugin-nested-docs";
 import { redirectsPlugin } from "@payloadcms/plugin-redirects";
 import { vercelBlobStorage } from "@payloadcms/storage-vercel-blob";
+
 import type { Field, PayloadRequest, Plugin } from "payload";
 
 import { Authors } from "@/collections/Authors";
@@ -27,6 +35,7 @@ import serverExtractPageContent from "@/collections/Page/serverExtractPageConten
 import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
@@ -35,7 +44,7 @@ import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
-import { BLOG_CONFIG } from "@/lib/config/blog";
+import { editorialReview } from "@/lib/plugins/workflows/editorialReview";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
 import { validateRedirectPath } from "@/lib/utils/redirectUrl";
@@ -45,9 +54,15 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { accessPolicy } from "@/access.policy";
+import {
+  accessPolicy,
+  canUseContentAgent,
+  documentTranslationAccess,
+  translatorAccess,
+} from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
+import { orderNavGroups } from "./orderNavGroups";
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -114,6 +129,41 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 
+let translationAsk: Promise<AskModel> | undefined;
+
+/**
+ * The SDK's own default is ten minutes, which would hold a live editor request that long.
+ */
+const OPENAI_TIMEOUT_MS = 60_000;
+
+const buildTranslationAsk = async (): Promise<AskModel> => {
+  const { default: OpenAI } = await import("openai");
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: OPENAI_TIMEOUT_MS });
+
+  return askOpenAI({ client, params: { model: "gpt-4o-mini" } });
+};
+
+/**
+ * Loaded on the first translation, not at config load: the `openai` constructor throws without
+ * OPENAI_API_KEY, which `apps/cms/README.md` documents as optional, and evaluating the module
+ * costs ~55ms / ~7MB (openai@4.104.0, measured 2026-11).
+ */
+const askTranslationModel: AskModel = async (request) => {
+  translationAsk ??= buildTranslationAsk();
+
+  let ask: AskModel;
+  try {
+    ask = await translationAsk;
+  } catch (cause) {
+    translationAsk = undefined;
+    throw cause;
+  }
+
+  return await ask(request);
+};
+
+const isPreview = process.env.VERCEL_ENV === "preview";
+
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
 
@@ -131,7 +181,10 @@ export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ["page", "posts"],
     overrides: {
-      admin: { defaultColumns: ["from", "type", "isActive", "updatedAt"], group: "Settings" },
+      admin: {
+        defaultColumns: ["from", "type", "isActive", "updatedAt"],
+        group: ADMIN_GROUPS.site,
+      },
       // @ts-expect-error - `.map()` over the `Field` union returns spread object literals that TS
       // will not re-narrow to `Field`, so the callback's return type is not assignable to
       // `FieldsOverride`'s `Field[]`.
@@ -253,7 +306,7 @@ export const plugins: Plugin[] = [
     ],
     site: {
       baseUrl: getServerSideURL(),
-      faviconUrl: "/favicon.ico",
+      faviconUrl: SITE_ICON_PATH,
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
     generation: { apiKey: process.env.OPENAI_API_KEY },
@@ -357,12 +410,12 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: accessPolicy.plugins.translator,
+    access: translatorAccess,
     runner: createSyncRunner(),
-    translationProvider: createOpenAIProvider({
-      apiKey: process.env.OPENAI_API_KEY!,
-      dryRun: false,
-      model: "gpt-4o-mini",
+    modules: [documentTranslation({ access: documentTranslationAccess })],
+    components: [translateDocumentControl(), bulkTranslationDashboard()],
+    translationProvider: createTranslationProvider({
+      askModel: askTranslationModel,
       systemPrompt: ({ defaultPrompt }) =>
         `${defaultPrompt}\nUse formal language. Keep brand names unchanged.`,
     }),
@@ -395,10 +448,10 @@ export const plugins: Plugin[] = [
   analyticsPlugin({
     access: accessPolicy.plugins.analytics,
     ga4: {
-      measurementId: process.env.GA4_MEASUREMENT_ID!,
-      propertyId: process.env.GA4_PROPERTY_ID!,
+      measurementId: process.env.GA4_MEASUREMENT_ID ?? "",
+      propertyId: process.env.GA4_PROPERTY_ID ?? "",
       serviceAccount: {
-        clientEmail: process.env.GA4_CLIENT_EMAIL!,
+        clientEmail: process.env.GA4_CLIENT_EMAIL ?? "",
         privateKey: (process.env.GA4_PRIVATE_KEY ?? "").replace(/\\n/gu, "\n"),
       },
     },
@@ -413,6 +466,12 @@ export const plugins: Plugin[] = [
       syntheticRefs: ["__home", "__blog-index", "__search"],
       resolvePagePath: resolveAnalyticsPagePath,
     },
+  }),
+
+  workflowsPlugin({
+    adminGroup: ADMIN_GROUPS.editorial,
+    workflows: [editorialReview],
+    access: accessPolicy.plugins.workflows,
   }),
 
   visualEditingPlugin({
@@ -432,18 +491,36 @@ export const plugins: Plugin[] = [
       "comments",
       "comment-reads",
       "ab-experiments",
+      "workflow-instances",
+      "workflow-events",
       "payload-mcp-api-keys",
       "seo-keyphrases",
     ],
     skipGlobals: ["site-settings"],
   }),
 
+  auditLogPlugin({
+    access: accessPolicy.plugins["audit-log"],
+    adminGroup: ADMIN_GROUPS.teamAndAccess,
+  }),
+
   mcpPluginConfig,
 
   runAfter(
     mcpPluginConfig,
-    auditLogPlugin({
-      access: accessPolicy.plugins["audit-log"],
+    contentAgentPlugin({
+      access: canUseContentAgent,
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      disabled: !process.env.MCP_API_KEY,
+      mcpApiKey: process.env.MCP_API_KEY ?? "",
+      // On a preview serverURL is the production domain.
+      imageInput: !isPreview,
+      mcpUrl: isPreview ? `https://${process.env.VERCEL_URL}/api/mcp` : undefined,
+      memoryDatabaseUrl: process.env.DATABASE_URL,
+      provider: "anthropic",
+      schemaPromptMode: "auto",
     })
   ),
+
+  orderNavGroups,
 ];

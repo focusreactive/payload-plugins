@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { RowToRender } from "../../src/client/rows/rowRenderer";
-
-import { FORESEEN_MOVE_MS } from "../../src/client/rows/foreseenRows";
-
 import {
+  type RowToRender,
   createRowRenderer,
   inTheLocaleOf,
   RENDERED_ROW_KEPT_MS,
 } from "../../src/client/rows/rowRenderer";
+
+import { FORESEEN_MOVE_MS } from "../../src/client/rows/foreseenRows";
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -18,6 +17,13 @@ const nextFrames = () =>
 const PLACEHOLDER_HEIGHT = 240;
 
 const RENDERED_HEIGHT = 600;
+
+const placeholder = () => {
+  const element = document.createElement("div");
+  element.setAttribute("style", "height: 60px");
+  element.textContent = "Cards";
+  return element;
+};
 
 const drawnPlaceholder = () => {
   const element = placeholder();
@@ -32,13 +38,6 @@ const CARDS: RowToRender = {
   docId: "7",
   kind: "collection",
   path: "layout",
-};
-
-const placeholder = () => {
-  const element = document.createElement("div");
-  element.setAttribute("style", "height: 60px");
-  element.textContent = "Cards";
-  return element;
 };
 
 const showHtml = (into: HTMLElement, html: string, shown: () => void) => {

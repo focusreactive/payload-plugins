@@ -12,11 +12,11 @@ import {
   toneOf,
   turnOf,
   waitsOn,
-} from "../src/components/shared/indicator.js";
-import { createWorkflowSimulator } from "../src/engine/simulator.js";
-import type { WorkflowState } from "../src/server/queries.js";
-import type { InstanceView, WorkflowDefinition } from "../src/types.js";
-import { author, editor, editorialReview } from "./fixtures.js";
+} from "../src/components/shared/indicator";
+import { createWorkflowSimulator } from "../src/engine/simulator";
+import type { WorkflowState } from "../src/server/queries";
+import type { InstanceView, WorkflowDefinition } from "../src/types";
+import { author, editor, editorialReview } from "./fixtures";
 
 const available = [{ name: "editorial-review", title: "Editorial review", stages: [] }];
 

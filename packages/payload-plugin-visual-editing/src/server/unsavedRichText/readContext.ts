@@ -1,8 +1,8 @@
 import type { PayloadRequest, RequestContext } from "payload";
 
-import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
+import type { LiveRichTextField, VeEditorState } from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
+import { isPlainObject } from "../../shared/plainObject";
 
 export const UNSAVED_RICH_TEXT_CONTEXT_KEY = "__visualEditingUnsavedRichText";
 

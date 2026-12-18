@@ -3,6 +3,7 @@ import {
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, CollectionSlug, Config, Plugin } from "payload";
+import { z } from "zod";
 
 import { buildExperimentsCollection } from "./collections/buildExperimentsCollection";
 import { DEFAULT_SLUG_FIELD, GUARD_NAME } from "./constants";
@@ -19,6 +20,8 @@ import { buildVariantLinkHook } from "./hooks/variantLinkHook";
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
 import { injectAdminFields } from "./utils/injectAdminFields";
 import { isFieldPathExists } from "./utils/isFieldPathExists";
+import { AB_SKILL } from "./mcp/skill";
+import { getTest, parseSplitTrafficInput, splitTraffic } from "./mcp/test";
 
 const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
   const slugs = Object.keys(options.collections ?? {});
@@ -86,14 +89,50 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
     }
     checkCollections(config, options);
 
+    const variantOf = createVariant(options);
     guard.endpoint({
       kind: "panel",
       capability: "createVariant",
       method: "post",
       path: "/variants",
       input: parseCreateVariantInput(guard.slug),
-      handler: createVariant(options),
+      handler: async (args) => Response.json(await variantOf(args), { status: 201 }),
     });
+    const pageParameters = {
+      collection: z.enum(Object.keys(options.collections) as [string, ...string[]]),
+      id: z.union([z.string(), z.number()]),
+    };
+    guard.tool({
+      name: "createVariant",
+      capability: "createVariant",
+      description:
+        "Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.",
+      parameters: pageParameters,
+      input: parseCreateVariantInput(guard.slug),
+      handler: variantOf,
+    });
+    guard.tool({
+      name: "getTest",
+      capability: "createVariant",
+      description:
+        "Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.",
+      parameters: pageParameters,
+      input: parseCreateVariantInput(guard.slug),
+      handler: getTest(options),
+    });
+    guard.tool({
+      name: "splitTraffic",
+      capability: "splitTraffic",
+      description:
+        "Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.",
+      parameters: {
+        ...pageParameters,
+        split: z.record(z.string().max(64), z.number().int().min(1).max(99)),
+      },
+      input: parseSplitTrafficInput(parseCreateVariantInput(guard.slug)),
+      handler: splitTraffic(options),
+    });
+    guard.skill(AB_SKILL);
 
     const withAb = (collection: CollectionConfig): CollectionConfig => {
       const abConfig: CollectionABConfig | undefined = options.collections[collection.slug];

@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { findTargetAncestor, pickTargetForGroup } from "../../src/client/overlay/targetSelector";
+import {
+  findTargetAncestor,
+  pickTargetForGroup,
+  shownOncePerFrame,
+} from "../../src/client/overlay/targetSelector";
 
 const isShown = () => true;
 
@@ -69,5 +73,24 @@ describe("findTargetAncestor", () => {
     const leaf = document.querySelector("#leaf")!;
     const section = document.querySelector("section")!;
     expect(findTargetAncestor(leaf, isShown)).toBe(section);
+  });
+});
+
+describe("shownOncePerFrame", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits for no frame once it is disposed of", () => {
+    const isShownInThisFrame = shownOncePerFrame(isShown);
+
+    isShownInThisFrame(document.createElement("div"));
+    isShownInThisFrame.dispose();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

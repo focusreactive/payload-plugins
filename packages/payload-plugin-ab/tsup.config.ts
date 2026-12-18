@@ -1,4 +1,5 @@
 import { defineConfig } from "tsup";
+import { reactCompilerForEsbuild } from "@repo/build-config/reactCompiler";
 
 export default defineConfig({
   entry: {
@@ -17,4 +18,10 @@ export default defineConfig({
   clean: true,
   external: ["payload", "react", "next", "@vercel/edge-config", "@payloadcms/ui"],
   injectStyle: true,
+  esbuildPlugins: [
+    reactCompilerForEsbuild({
+      include: /\/src\/(admin|analytics)\/components\/.*\.tsx?$/u,
+      target: "19",
+    }),
+  ],
 });

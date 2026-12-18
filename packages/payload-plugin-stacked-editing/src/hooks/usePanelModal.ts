@@ -3,8 +3,8 @@
 import { useModal } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
-import { onNextFrame } from "../lib/nextFrame.js";
-import { useLatest } from "./useLatest.js";
+import { onNextFrame } from "../lib/nextFrame";
+import { useLatest } from "./useLatest";
 
 export const usePanelModal = (slug: string, onClosedByDrawer: () => void) => {
   const { closeModal, modalState, openModal } = useModal();

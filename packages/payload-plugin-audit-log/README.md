@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-audit-log`
 
+[audit log demo](https://github.com/user-attachments/assets/3f02ec0e-cfbd-4a9f-8bc5-94e291e9f63b)
+
 An append-only audit log for Payload CMS 3.
 It records who changed which document or global and when, sign-ins and failed sign-ins, and changes made with API keys or by AI agents over MCP.
 You can export it as CSV or NDJSON.
@@ -75,7 +77,7 @@ export default withAccessPolicy(
 - On Postgres / SQLite run `payload migrate:create` and `payload migrate` after installing and after upgrades that change select options.
 - Run `payload generate:importmap` for the export buttons.
 - Place the plugin after plugins that add collections or globals.
-  `@payloadcms/plugin-mcp` has `order: 10`, so give the audit plugin a higher `order` to audit its API keys.
+  It audits the API keys of `@payloadcms/plugin-mcp` wherever it is placed.
 - With `retention`, Payload adds its jobs collection and the `payload-jobs-stats` global, so the policy also needs `"payload-jobs": "payload-default"` and `globals: { "payload-jobs-stats": { read: nobody, update: nobody } }`.
 
 ## Events
@@ -103,6 +105,8 @@ export default withAccessPolicy(
   Array and block rows are matched by id: an edited row gives `items.2.title`, an added row `items.2`, a removed or reordered row `items`.
   JSON and rich text fields are reported by their own path.
 - When the changed paths cannot be worked out, the event is still recorded, with `changes: ["…"]`, and the cause is logged.
+- `target.locale` is a locale code from the project's `localization` config, or `all` for an operation on all locales.
+  A request that names any other locale is recorded without one.
 - Event fields: `occurredAt`, `action`, `status`, `actor`, `onBehalfOf`, `agent`, `via`, `target` (`kind`, `slug`, `docId`, `label`, `locale`), `changes`, `overrideAccess`, `requestId`, `ip`, `userAgent`, `metadata`.
 - `via` is `admin` for a REST request of a user of the admin user collection signed in with the admin panel's session cookie.
   It is `rest` for any other REST request, such as one with an API key, a token in the `Authorization` header, a user of another auth collection or no user.
@@ -117,7 +121,10 @@ export default withAccessPolicy(
   The actor is `anonymous`, without a label.
 - At most 30 failed logins a minute are recorded per server process.
   20 of the 30 go to the first attempts that arrive.
-  The other 10 are kept for identifiers that failed at least 3 times in the same minute, so a flood of different identifiers cannot hide repeated attempts on one account.
+  The other 10 are kept for identifiers that failed at least 3 times in the same minute.
+  So while a flood of different identifiers fills the first 20, attempts on one account are recorded from its third attempt in that minute, up to 10 a minute for all such accounts together.
+  One or two attempts a minute on an account are not recorded during such a flood, only counted.
+  Payload's own lockout (`maxLoginAttempts` in the collection's `auth` config) is what limits repeated attempts on one account.
   The first one recorded after a pause carries `metadata.notRecordedBefore` with the number that were left out.
 - GraphQL login mutations are recorded whether they are sent under their own name or an alias, with the identifier inline or as a variable.
 
@@ -184,6 +191,7 @@ Pick the values for your own proxy chain; the plugin cannot tell how many proxie
 | `access` | required | `{ export }`: the gate from your access policy, `accessPolicy.plugins["audit-log"]` |
 | `enabled` | `true` | `false` adds nothing to the config |
 | `slug` | `"audit-events"` | Slug of the log collection |
+| `adminGroup` | `"Settings"` | Admin nav group of the log: a string, a `{ [locale]: label }` record, or `false` to leave it out of the nav |
 | `excludeCollections` | `[]` | Collections not to log; the log itself is always excluded |
 | `excludeGlobals` | `[]` | Globals not to log |
 | `retention` | not set | `{ days, queue?, cron? }`: delete events older than `days` (1-36500) |
@@ -219,6 +227,40 @@ The policy entry is required, and the guard refuses to boot without it.
   Each export writes an `audit.export` event.
 - A collection of your own with the slug `audit-log` would hide the endpoints, so the guard refuses such a config at boot.
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "audit-log": { export: isAdmin, mcp: { export: isAdmin } },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two things to its MCP server:
+
+- The `audit-log_queryEvents` tool, capability `export`.
+  It lists events newest first, through the same read path as the export, so the `read` rule of the log applies to each event.
+  Arguments, all optional: `from` and `to` (ISO dates; the range is at most 31 days and defaults to the last 7), `collection` (the target slug), `userId` (the actor's id), `action` (one of the actions in [Events](#events)), `limit` (1 to 100, default 50) and `cursor` (the `nextCursor` of the previous answer).
+  It answers `{ untrustedText, from, to, nextCursor, events }`; `nextCursor` is present when more events match.
+  Each event has `id`, `occurredAt`, `action`, `status`, `via`, `actor`, `target` and up to 50 `changes`; it never returns IP addresses, user agents or metadata.
+  Labels (`actor.label`, `onBehalfOf.label`, `target.label`) are wrapped in `<untrusted>` tags, because people using the CMS wrote them.
+  So is a document id (`actor.docId`, `target.docId`) that is not a number, an ObjectId or a UUID: such an id was typed by somebody.
+  The id itself is the text between the tags, except that a tag written inside an id is removed.
+  Each query writes an `audit.export` event with `metadata.format: "mcp"`.
+- The `audit-log` skill, short instructions for agents.
+  The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
+
+Each MCP API key has a switch for `audit-log_queryEvents` and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
+The audit plugin must run before `@payloadcms/plugin-mcp` to add the tool, which is the default.
+It still audits the MCP API keys, through the MCP plugin's `overrideApiKeyCollection`.
+With an `order` above 10 the plugin logs a warning and adds no tool.
+
 ## Retention
 
 `retention.days` registers a job that runs daily at 03:00 on queue `default`.
@@ -240,6 +282,7 @@ Without retention, events are kept forever.
 ## Limitations
 
 - Writes outside Payload operations, such as raw SQL, `payload.db` or direct database access, are not audited, by design.
+- Writing an event never blocks the user's operation: if the write fails, the operation succeeds without an event and the cause is in the server log.
 - There is no hash chain, so anyone with database access can change rows.
 - Without a transaction, a failed save keeps what it already wrote.
   A change may have no event, or an event may remain for a failed save.
@@ -282,7 +325,7 @@ See [Access and capabilities](#access-and-capabilities) and [Limitations](#limit
 ### Are changes made by AI agents through MCP logged?
 
 Yes, with the actor `agent` and `via: "mcp"`.
-Give the audit plugin a higher `order` than `@payloadcms/plugin-mcp` so it also audits the MCP API keys.
+The MCP API keys are audited too, and agents can read the log through the [query tool](#ai-agents-over-mcp).
 See [Quick start](#quick-start).
 
 ### How long are events kept?

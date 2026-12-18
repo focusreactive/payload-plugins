@@ -1,12 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldMatch, FieldTracker } from "../../src/client/overlay/fieldTracker";
-import type { MarkerCleaner } from "../../src/client/overlay/markerCleaner";
-import type { MutationPipeline } from "../../src/client/overlay/mutationPipeline";
+import {
+  type FieldMatch,
+  type FieldTracker,
+  createFieldTracker,
+} from "../../src/client/overlay/fieldTracker";
+import { type MarkerCleaner, cleanPageAround } from "../../src/client/overlay/markerCleaner";
+import {
+  type MutationPipeline,
+  createMutationPipeline,
+} from "../../src/client/overlay/mutationPipeline";
 
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
-import { cleanPageAround } from "../../src/client/overlay/markerCleaner";
-import { createMutationPipeline } from "../../src/client/overlay/mutationPipeline";
 import { flushMutations } from "../support/time";
 import {
   countObserverCallbacks,
@@ -22,7 +26,7 @@ const settle = async () => {
   await flushMutations();
 };
 
-const pathsOf = (onFields: ReturnType<typeof vi.fn>) =>
+const pathsOf = (onFields: Mock) =>
   onFields.mock.calls.flatMap(([, matches]) => (matches as FieldMatch[]).map(({ path }) => path));
 
 describe.each(TYPOGRAPHIC_TEXTS)("the field tracker on a page with %s", (_name, text) => {

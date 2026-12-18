@@ -1,11 +1,5 @@
-import type { LexicalEditor } from "lexical";
-import type { MockInstance } from "vitest";
-
 import {
-  DATA_VE_OPENING_ATTR,
-  OPENING_LOADER_DELAY_MS,
-} from "../../src/client/inlineEditing/openingLoader";
-import {
+  type LexicalEditor,
   $createNodeSelection,
   $getRoot,
   $getSelection,
@@ -15,11 +9,24 @@ import {
   KEY_BACKSPACE_COMMAND,
   UNDO_COMMAND,
 } from "lexical";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import {
+  DATA_VE_OPENING_ATTR,
+  OPENING_LOADER_DELAY_MS,
+} from "../../src/client/inlineEditing/openingLoader";
 
-import { createOverlay } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
+
 import {
   EDIT_SAVE_PAUSE_MS,
   EDIT_SEND_PAUSE_MS,
@@ -193,7 +200,7 @@ const statusLabel = () =>
   document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)?.shadowRoot?.querySelector("span")
     ?.textContent;
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 type Hit = { offset: number; offsetNode: Node } | null;
@@ -209,12 +216,12 @@ describe("editing rich text on the page", () => {
   let wrapper: HTMLElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let open: MockInstance<typeof window.open>;
   let storedState: unknown;
   let valueStatus: number;
   let isSaved: boolean;
-  let onEdited: ReturnType<typeof vi.fn>;
+  let onEdited: Mock;
 
   const renderRichText = (path = "body") => {
     const rendered = document.createElement("section");

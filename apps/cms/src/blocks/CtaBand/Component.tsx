@@ -1,7 +1,6 @@
 import { SectionContainer } from "@/components/shared";
 import { CtaBandSection } from "@/components/CtaBandSection";
-import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { type WithEditedRows, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { CtaBandBlock } from "@/payload-types";
 
 export const CtaBandBlockComponent: React.FC<WithEditedRows<CtaBandBlock>> = ({

@@ -2,13 +2,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
-import type { ForeseenRows, LayoutOf } from "../../src/client/rows/foreseenRows";
-import type { RowTargets } from "../../src/client/rows/rowTargets";
-import type { VeRowOptions } from "../../src/shared/protocol";
-
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
+import { type FieldTracker, createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import {
+  type ForeseenRows,
+  type LayoutOf,
   createForeseenRows,
   DATA_VE_FORESEEN_ATTR,
   DATA_VE_FORESEEN_GROW_ATTR,
@@ -20,9 +17,10 @@ import {
   FORESEEN_MOVE_MS,
   FORESEEN_SHOWN,
 } from "../../src/client/rows/foreseenRows";
-import { createRowTargets } from "../../src/client/rows/rowTargets";
+import { type RowTargets, createRowTargets } from "../../src/client/rows/rowTargets";
+import { type VeRowOptions, DATA_VE_ROW_ATTR } from "../../src/shared/protocol";
+
 import { applyVisualEditingRow, visualEditingRow } from "../../src/client/visualEditingRow";
-import { DATA_VE_ROW_ATTR } from "../../src/shared/protocol";
 import { rowsFieldAddressOf } from "../../src/shared/rowOperation";
 
 import { markedText } from "../support/markedData";
@@ -213,6 +211,20 @@ describe("rows foreseen before the page shows an operation", () => {
 
       expect(shiftOf(rows.a)).toBeNull();
       expect(shiftOf(rows.b)).toBeNull();
+    });
+
+    it("draws nothing for an answer that comes once it is disposed of", () => {
+      vi.useFakeTimers();
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { by: 1, rowId: "a", type: "move" },
+        { options: OPTIONS }
+      );
+
+      foreseen.dispose();
+      foresight.settle({ ok: true });
+
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it("gives up on the shift when the page never shows the answer", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { T } from "../src/components/shared/format.js";
+import type { T } from "../src/components/shared/format";
 import {
   actorKind,
   dayKey,
@@ -15,11 +15,11 @@ import {
   rowWho,
   stepSentence,
   timelineRows,
-} from "../src/components/shared/history.js";
-import { createWorkflowSimulator } from "../src/engine/simulator.js";
-import { en } from "../src/translations.js";
-import type { KnownWorkflowEvent, WorkflowEvent } from "../src/types.js";
-import { editor, editorialReview } from "./fixtures.js";
+} from "../src/components/shared/history";
+import { createWorkflowSimulator } from "../src/engine/simulator";
+import { en } from "../src/translations";
+import type { KnownWorkflowEvent, WorkflowEvent } from "../src/types";
+import { editor, editorialReview } from "./fixtures";
 
 /** Payload's interpolation and `_one` / `_other` plurals over the English strings. */
 const t: T = (key, vars = {}) => {

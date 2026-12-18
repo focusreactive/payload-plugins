@@ -6,23 +6,21 @@
 }
 
 .blue-indicator {
-  background-color: #3b82f6;
-}
-
-.green-indicator {
-  background-color: #10b981;
+  background-color: var(--color-blue-500);
 }
 
 .red-indicator {
   background-color: var(--theme-error-600);
 }
 
-.gray-indicator {
-  background-color: var(--color-base-250);
+.ring-indicator {
+  box-sizing: border-box;
+  border: 1.5px solid var(--theme-elevation-400);
+  background: transparent;
 }
 
 .amber-indicator {
-  background-color: #b45309; // amber-700 — matches the panel trigger's out-of-date marker
+  background-color: var(--theme-warning-650);
 }
 
 .animated {
@@ -37,5 +35,11 @@
 
   50% {
     opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated {
+    animation: none;
   }
 }

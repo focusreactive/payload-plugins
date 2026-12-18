@@ -2,7 +2,7 @@
 
 import { clsx as cn } from "clsx";
 import type { ReactNode } from "react";
-import { Tip } from "./Tip.js";
+import { Tip } from "./Tip";
 
 export const IconButton = ({
   children,

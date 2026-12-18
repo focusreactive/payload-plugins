@@ -1,12 +1,14 @@
-import type { Access, Payload, PayloadRequest } from "payload";
+import { type Access, type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { VeMediaOptions } from "../../src/shared/protocol";
+import {
+  type VeMediaOptions,
+  VE_FIELD_EDIT_PATH,
+  VE_MEDIA_OPTIONS_PATH,
+} from "../../src/shared/protocol";
 
 import { MEDIA_PAGE_SIZE } from "../../src/server/fieldEdit/mediaOptionsEndpoint";
-import { VE_FIELD_EDIT_PATH, VE_MEDIA_OPTIONS_PATH } from "../../src/shared/protocol";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";

@@ -26,14 +26,14 @@ function findCollection(config: Config, slug: string): CollectionConfig | undefi
 }
 
 function indexed() {
-  const { guard, definitions } = fakeGuard(["posts"]);
+  const { guard, definitions, tools } = fakeGuard(["posts"]);
   const config = withKeyphraseIndex(
     incoming,
     options,
     { collections: ["posts"], locales: ["en"] },
     guard
   );
-  return { config, definitions };
+  return { config, definitions, tools };
 }
 
 describe("withKeyphraseIndex", () => {
@@ -49,6 +49,16 @@ describe("withKeyphraseIndex", () => {
     ]);
     expect(findCollection(config, "posts")?.hooks?.afterDelete).toHaveLength(1);
     expect(findCollection(config, "media")?.hooks?.afterDelete).toBeUndefined();
+  });
+
+  it("adds the keyphrase tools, each on the capability of its endpoint", () => {
+    const { tools } = indexed();
+
+    expect(tools.map(({ name, capability }) => `${name} ${capability}`)).toEqual([
+      "getKeyphrases viewKeyphrases",
+      "setKeyphrases editKeyphrases",
+      "getKeyphraseUsage viewKeyphrases",
+    ]);
   });
 
   it("the hook deletes the document's rows in every locale, one by one", async () => {

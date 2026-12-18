@@ -1,10 +1,10 @@
-import type { TargetMark } from "./constants.js";
-import type { ActionOf, EditBadge } from "./editBadge.js";
-import type { TargetRegistry } from "./targetRegistry.js";
-import type { IsShown } from "./targetSelector.js";
-import type { Measure, Point } from "./targetGeometry.js";
-
+import type { TargetMark } from "./constants";
+import type { ActionOf, EditBadge } from "./editBadge";
+import type { TargetRegistry } from "./targetRegistry";
+import { type IsShown, findTargetAncestor } from "./targetSelector";
 import {
+  type Measure,
+  type Point,
   areaOf,
   hasArea,
   holds,
@@ -12,10 +12,19 @@ import {
   liveMeasure,
   measureTargets,
   pointOf,
-} from "./targetGeometry.js";
-import { findTargetAncestor } from "./targetSelector.js";
+} from "./targetGeometry";
 
 export type PointedTarget = (target: HTMLElement, at: Point) => HTMLElement;
+
+export type HoverControllerDeps = {
+  badge: EditBadge;
+  registry: TargetRegistry;
+  actionOf: ActionOf;
+  isShown: IsShown;
+  pointedTarget: PointedTarget;
+  measure?: Measure;
+  markOf?: (target: HTMLElement) => TargetMark;
+};
 
 export interface HoverController {
   attach(target: HTMLElement): void;
@@ -95,15 +104,15 @@ const spanOf = (one: DOMRect, other: DOMRect): DOMRect => {
 
 const isSamePoint = (one: Point, other: Point): boolean => one.x === other.x && one.y === other.y;
 
-export function createHoverController(
-  badge: EditBadge,
-  registry: TargetRegistry,
-  actionOf: ActionOf,
-  isShown: IsShown,
-  pointedTarget: PointedTarget,
-  measure: Measure = liveMeasure,
-  markOf: (target: HTMLElement) => TargetMark = () => "inline"
-): HoverController {
+export function createHoverController({
+  badge,
+  registry,
+  actionOf,
+  isShown,
+  pointedTarget,
+  measure = liveMeasure,
+  markOf = () => "inline",
+}: HoverControllerDeps): HoverController {
   const badgeElements: HTMLElement[] = [badge.labelElement, badge.actionElement];
   const isOfBadge = (element: Element): boolean =>
     badgeElements.some((part) => part === element || part.contains(element));

@@ -1,10 +1,12 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InstantPreviewBroadcaster } from "../../src/admin/InstantPreviewBroadcaster";
-import { GRANT_RENEWAL_MARGIN_MS } from "../../src/admin/instantPreview/previewGrants";
+import {
+  GRANT_RENEWAL_MARGIN_MS,
+  GRANT_RETRY_AFTER_MS,
+} from "../../src/admin/instantPreview/previewGrants";
 import {
   VE_ANNOUNCE_REQUEST_TYPE,
   VE_FIELD_PATCH_TYPE,
@@ -321,6 +323,12 @@ describe("InstantPreviewBroadcaster", () => {
       vi.unstubAllGlobals();
     });
 
+    const mountWithFakeTimers = (toFake: ("Date" | "setInterval" | "setTimeout")[]) => {
+      act(() => root.render(null));
+      vi.useFakeTimers({ toFake });
+      render();
+    };
+
     const grantMessages = () =>
       admin.postMessage.mock.calls.filter(([message]) => message.type === VE_PREVIEW_GRANT_TYPE);
 
@@ -405,6 +413,59 @@ describe("InstantPreviewBroadcaster", () => {
         "about to expire",
         "renewed",
       ]);
+    });
+
+    it("renews a grant that went stale when the editor changes the form", async () => {
+      const answerWith = (grant: string, expiresAt: number) =>
+        fetchGrant.mockImplementation(async () => Response.json({ expiresAt, grant }));
+
+      answerWith("about to expire", Date.now() + GRANT_RENEWAL_MARGIN_MS / 2);
+      announcePreview();
+      await act(async () => undefined);
+      answerWith("renewed", EXPIRES_AT);
+      edit("Hello");
+      await act(async () => undefined);
+
+      expect(grantMessages().map(([message]) => message.grant)).toEqual([
+        "about to expire",
+        "renewed",
+      ]);
+    });
+
+    it("asks Payload nothing while the form is left open", async () => {
+      mountWithFakeTimers(["Date", "setInterval", "setTimeout"]);
+      try {
+        announcePreview();
+        await act(async () => undefined);
+        await act(async () => {
+          vi.advanceTimersByTime(60 * 60 * 1000);
+        });
+
+        expect(fetchGrant).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("waits before asking again after Payload refused a grant", async () => {
+      mountWithFakeTimers(["Date"]);
+      try {
+        fetchGrant.mockResolvedValue(new Response(null, { status: 401 }));
+        announcePreview();
+        await act(async () => undefined);
+        edit("Hello");
+        await act(async () => undefined);
+
+        expect(fetchGrant).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(Date.now() + GRANT_RETRY_AFTER_MS);
+        edit("Hello again");
+        await act(async () => undefined);
+
+        expect(fetchGrant).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("sends no grant when Payload refuses one", async () => {

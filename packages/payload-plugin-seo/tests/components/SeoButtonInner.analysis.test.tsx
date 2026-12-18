@@ -50,7 +50,7 @@ vi.mock("@payloadcms/ui", async () => {
 
 vi.mock("../../src/components/SeoDrawer", () => ({ SeoDrawer: () => null }));
 
-vi.mock("../../src/components/SeoDrawer/languagePacks", () => ({
+vi.mock("../../src/engine/languagePacks", () => ({
   ensureLanguagePack: () => Promise.resolve(),
 }));
 

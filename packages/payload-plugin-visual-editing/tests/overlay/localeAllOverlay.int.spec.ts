@@ -1,9 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
 import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { createOverlay } from "../../src/client/createOverlay";
 import {
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MESSAGE_TYPE,
@@ -39,7 +38,7 @@ describe("a page that renders a field in every locale", () => {
   let english: HTMLElement;
   let german: HTMLElement;
   let overlay: Overlay;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const start = (overrides: Partial<OverlayCtx> = {}) => {
     overlay = createOverlay(main, () => ({ ...ctx, ...overrides }));

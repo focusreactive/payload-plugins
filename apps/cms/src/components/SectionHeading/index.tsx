@@ -1,7 +1,6 @@
 import { cn } from "@/components/utils";
 import { DisplayHeading } from "../DisplayHeading";
-import type { EyebrowTone } from "../Eyebrow";
-import { Eyebrow } from "../Eyebrow";
+import { type EyebrowTone, Eyebrow } from "../Eyebrow";
 
 export interface SectionHeadingContent {
   eyebrow?: string | null;

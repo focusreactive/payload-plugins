@@ -1,4 +1,4 @@
-import { isPlainObject } from "./plainObject.js";
+import { isPlainObject } from "./plainObject";
 
 export type BlocksOfTheProject = Readonly<Record<string, unknown>>;
 

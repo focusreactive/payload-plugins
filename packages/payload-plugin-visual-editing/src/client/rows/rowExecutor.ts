@@ -5,7 +5,7 @@ import type {
   VeRowOperationAnswer,
   VeRowOptions,
   VeRowsField,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
 export interface RowExecutor {
   operate(field: VeRowsField, operation: VeRowOperation): Promise<VeRowOperationAnswer>;

@@ -1,5 +1,4 @@
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
+import { cva, type VariantProps } from "class-variance-authority";
 
 export const outcomeBadgeVariants = cva(
   "inline-flex items-center gap-[5px] whitespace-nowrap rounded-full border py-[3px] pl-2 pr-[9px] text-[11px] font-medium",

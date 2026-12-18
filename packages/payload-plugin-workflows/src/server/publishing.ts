@@ -6,12 +6,12 @@
 
 import { APIError, type PayloadRequest } from "payload";
 
-import { approvingStages } from "../define.js";
-import { findStage, recordBypass, recordPublish } from "../engine/engine.js";
-import { isWorkflowError } from "../engine/errors.js";
-import type { WorkflowDefinition } from "../types.js";
-import { RUNS, systemOf } from "./guarded.js";
-import { settingsOf, titleIn, userRefOf, writerOf } from "./operations.js";
+import { approvingStages } from "../define";
+import { findStage, recordBypass, recordPublish } from "../engine/engine";
+import { isWorkflowError } from "../engine/errors";
+import type { WorkflowDefinition } from "../types";
+import { RUNS, settingsOf, systemOf } from "./guarded";
+import { titleIn, userRefOf, writerOf } from "./operations";
 import {
   latestVersionOf,
   mutateRun,
@@ -19,7 +19,7 @@ import {
   type ApprovedVersion,
   type InstanceDoc,
   type Subject,
-} from "./store.js";
+} from "./store";
 
 /** The workflows required before publishing a document of `collection`. */
 export const requiredWorkflows = (req: PayloadRequest, collection: string): WorkflowDefinition[] =>
@@ -103,9 +103,19 @@ export const changedSinceApproval = (req: PayloadRequest, workflow: WorkflowDefi
   return `The document changed after the ${title} approved it; publishing it needs a new ${title}.`;
 };
 
+/** An error whose message reaches the user as is. */
+export class Refusal extends APIError {
+  // Payload answers "An unknown error occurred." for an error with an empty name, and a minified build leaves APIError's class anonymous.
+  override name = "WorkflowRefusal";
+
+  constructor(message: string, status = 403) {
+    super(message, status, null, true);
+  }
+}
+
 /** A refused publish, as the save's error (the admin shows its message). */
-export const refusedPublish = (message: string | undefined): APIError =>
-  new APIError(message ?? "Publishing is not allowed.", 403, null, true);
+export const refusedPublish = (message: string | undefined): Refusal =>
+  new Refusal(message ?? "Publishing is not allowed.");
 
 /**
  * Each required workflow's latest run on the document (one indexed read each, full access) and
@@ -162,13 +172,15 @@ export const usePublish = async (
     }
     if (check.refusal) {
       // Only with the bypass flag: the trace of what it let through.
-      await mutateRun(req, workflow, run, (state) =>
+      await mutateRun(req, { def: workflow, from: run }, (state) =>
         recordBypass(state, { operation: "publish", guards: ["requiredToPublish"], actor }, env)
       );
       continue;
     }
     try {
-      await mutateRun(req, workflow, run, (state) => recordPublish(state, { actor }, env));
+      await mutateRun(req, { def: workflow, from: run }, (state) =>
+        recordPublish(state, { actor }, env)
+      );
     } catch (error) {
       if (bypassed || !isWorkflowError(error) || error.code !== "instance-not-active") {
         throw error;

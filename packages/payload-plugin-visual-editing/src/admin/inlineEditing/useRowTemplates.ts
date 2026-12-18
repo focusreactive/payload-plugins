@@ -1,15 +1,14 @@
-import { useMemo } from "react";
+import { useState } from "react";
 
-import type { VeBlockTemplateData } from "../../shared/protocol.js";
-import type { PreparedRowState, RowTemplates } from "./rowOperation.js";
+import { type VeBlockTemplateData, VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol";
+import type { PreparedRowState, RowTemplates } from "./rowOperation";
 
-import { createPreparedRows } from "./preparedRows.js";
+import { createPreparedRows } from "./preparedRows";
 
-import { jsonOf } from "../../shared/endpointAnswer.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
-import { useRowStateBuilder } from "./useRowStateBuilder.js";
+import { jsonOf } from "../../shared/endpointAnswer";
+import { isPlainObject } from "../../shared/plainObject";
+import { useAdminApiUrl } from "../useAdminApiUrl";
+import { useRowStateBuilder } from "./useRowStateBuilder";
 
 export const readTemplateData = (answer: unknown): VeBlockTemplateData | null => {
   const template = isPlainObject(answer) ? answer.template : null;
@@ -21,24 +20,21 @@ export const readTemplateData = (answer: unknown): VeBlockTemplateData | null =>
 export function useRowTemplates(): RowTemplates {
   const { stateOf } = useRowStateBuilder();
   const apiUrl = useAdminApiUrl();
-  const prepared = useMemo(() => createPreparedRows<PreparedRowState>(), [stateOf]);
+  const [prepared] = useState(() => createPreparedRows<PreparedRowState>());
 
-  return useMemo(
-    (): RowTemplates => ({
-      async dataOf(field, templateId, signal) {
-        // security-allow server-fetch: a browser call from the admin to this Payload API, not a server request
-        const response = await window.fetch(`${apiUrl}${VE_BLOCK_TEMPLATE_PATH}`, {
-          body: JSON.stringify({ ...field, templateId }),
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          method: "POST",
-          signal,
-        });
-        return response.ok ? readTemplateData(await jsonOf(response)) : null;
-      },
-      stateOf,
-      prepared,
-    }),
-    [apiUrl, prepared, stateOf]
-  );
+  return {
+    async dataOf(field, templateId, signal) {
+      // security-allow server-fetch: a browser call from the admin to this Payload API, not a server request
+      const response = await window.fetch(`${apiUrl}${VE_BLOCK_TEMPLATE_PATH}`, {
+        body: JSON.stringify({ ...field, templateId }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+        signal,
+      });
+      return response.ok ? readTemplateData(await jsonOf(response)) : null;
+    },
+    stateOf,
+    prepared,
+  };
 }

@@ -3,9 +3,9 @@
 // own (saying what caused them), rows grouped by day. Entries of a type this version does not know
 // are shown as such, never dropped. Pure (no React, no Payload), so it is unit-tested directly.
 
-import type { Actor, Cause, InstanceView, WorkflowEvent } from "../../types.js";
-import { isKnownEvent } from "../../vocabulary.js";
-import { humanize, operationsText, personName, titleIn, type People, type T } from "./format.js";
+import type { Actor, Cause, InstanceView, WorkflowEvent } from "../../types";
+import { isKnownEvent } from "../../vocabulary";
+import { humanize, operationsText, personName, titleIn, type People, type T } from "./format";
 
 /** Who did a step: a person in the admin, a person through the API, an agent for a person, the workflow. */
 export type ActorKind = "person" | "api" | "agent" | "system";
@@ -114,9 +114,9 @@ export interface TimelineDay {
 }
 
 /** Rows (newest first) under one heading per local day, in the same order. */
-export const groupByDay = (rows: TimelineRow[], now: Date): TimelineDay[] => {
-  const today = dayKey(now);
-  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+export const groupByDay = (rows: TimelineRow[], now: Date | null): TimelineDay[] => {
+  const today = now && dayKey(now);
+  const yesterday = now && dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const days: TimelineDay[] = [];
   for (const row of rows) {
     const key = dayKey(new Date(row.at));

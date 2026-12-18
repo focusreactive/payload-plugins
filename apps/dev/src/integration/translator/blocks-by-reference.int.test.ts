@@ -1,8 +1,7 @@
 import type { Block, CollectionConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // No self-referencing block: @payloadcms/drizzle 3.90 overflows the stack building its tables (seen on
@@ -89,11 +88,9 @@ describe("blocks wired by blockReferences", () => {
 
     await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "docs",
         collection_id: [id],
-        strategy: "overwrite",
         publish_on_translation: true,
       },
     });

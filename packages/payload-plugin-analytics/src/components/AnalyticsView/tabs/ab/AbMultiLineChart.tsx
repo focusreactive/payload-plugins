@@ -31,8 +31,8 @@ interface TooltipProps {
 }
 
 function ChartTooltip({ active, payload, label, lines }: TooltipProps) {
-  if (!active || !payload?.length) return null;
-  const row = payload[0]!.payload;
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
 
   return (
     <div className="pointer-events-none z-[4] min-w-[130px] rounded-(--style-radius-s) border border-(--theme-border-color) bg-(--theme-elevation-0) px-2.5 py-2 text-[11.5px] shadow-popover">
@@ -56,9 +56,9 @@ function ChartTooltip({ active, payload, label, lines }: TooltipProps) {
 
 export function AbMultiLineChart({ data }: { data: AbTimeSeriesResponse }) {
   const series = data.series;
-  const n = series[0]?.days.length ?? 0;
+  const [firstSeries] = series;
 
-  if (!series.length || n === 0) {
+  if (!firstSeries || firstSeries.days.length === 0) {
     return (
       <div className="relative grid h-[240px] place-items-center text-(--theme-elevation-500)">
         No data in range
@@ -73,10 +73,11 @@ export function AbMultiLineChart({ data }: { data: AbTimeSeriesResponse }) {
     strokeWidth: si === 0 ? 1.8 : 2,
   }));
 
-  const rows = series[0]!.days.map((_, i) => {
-    const row: Record<string, number | string> = { date: series[0]!.days[i]!.date };
+  const rows = firstSeries.days.map(({ date }, i) => {
+    const row: Record<string, number | string> = { date };
     series.forEach((s) => {
-      row[s.bucket] = conversionRate(s.days[i]!);
+      const day = s.days[i];
+      if (day) row[s.bucket] = conversionRate(day);
     });
     return row;
   });

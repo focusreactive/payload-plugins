@@ -9,6 +9,8 @@ const FILES: Record<string, string> = {
     devDependencies: { "multi-semantic-release": "3.0.0" },
   }),
   ".releaserc.json": "{}",
+  ".github/workflows/release.yml": "name: Release\n",
+  ".github/workflows/cleanup-neon-preview-branch.yml": "name: Cleanup Neon preview branch\n",
   "apps/cms/package.json": JSON.stringify({
     name: "cms",
     dependencies: {

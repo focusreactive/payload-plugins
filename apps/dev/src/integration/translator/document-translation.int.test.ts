@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // R3 — document translation happy path. Manual translation via the real `POST /translator/enqueue`
@@ -38,11 +37,10 @@ describe("document translation (manual enqueue, en -> de/fr)", () => {
     for (const target of ["de", "fr"]) {
       const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
         body: {
-          source_lng: "en",
           target_lng: target,
           collection_slug: "docs",
           collection_id: [id],
-          strategy: "overwrite",
+
           publish_on_translation: true,
         },
       });

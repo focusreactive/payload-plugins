@@ -1,3 +1,80 @@
+## @focus-reactive/payload-plugin-visual-editing [3.1.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.1...@focus-reactive/payload-plugin-visual-editing@3.1.2) (2026-12-18)
+
+## @focus-reactive/payload-plugin-visual-editing [3.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.0...@focus-reactive/payload-plugin-visual-editing@3.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **visual-editing:** renew the preview grant on an edit, not on a timer ([#400](https://github.com/focusreactive/payload-plugins/issues/400)) ([147e659](https://github.com/focusreactive/payload-plugins/commit/147e659bc0c6408cf4a849285b67bc792b9ff5a8)), closes [#399](https://github.com/focusreactive/payload-plugins/issues/399)
+
+# @focus-reactive/payload-plugin-visual-editing [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.7...@focus-reactive/payload-plugin-visual-editing@3.1.0) (2026-12-16)
+
+
+### Features
+
+* **cms:** tidy the Ideal CMS admin, search and content refresh ([#408](https://github.com/focusreactive/payload-plugins/issues/408)) ([0a7a679](https://github.com/focusreactive/payload-plugins/commit/0a7a679891ae6dbc32e00ff5f7c2e534592bd68d))
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.7](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.6...@focus-reactive/payload-plugin-visual-editing@3.0.7) (2026-12-16)
+
+
+### Bug Fixes
+
+* **visual-editing:** stop timers and pending work once an overlay is disposed ([#402](https://github.com/focusreactive/payload-plugins/issues/402)) ([138d053](https://github.com/focusreactive/payload-plugins/commit/138d0539c770a7dd33650f5e92912d17f09a1a00))
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.6](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.5...@focus-reactive/payload-plugin-visual-editing@3.0.6) (2026-12-15)
+
+
+### Bug Fixes
+
+* **visual-editing:** keep a prepared row state apart per document ([#398](https://github.com/focusreactive/payload-plugins/issues/398)) ([e9f34f9](https://github.com/focusreactive/payload-plugins/commit/e9f34f9d448d997ca0552ebc5d4945069817d20f))
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.5](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.4...@focus-reactive/payload-plugin-visual-editing@3.0.5) (2026-12-14)
+
+
+### Bug Fixes
+
+* **visual-editing, audit-log:** a restore token works once, and audit events survive unusual requests ([#390](https://github.com/focusreactive/payload-plugins/issues/390)) ([05319cf](https://github.com/focusreactive/payload-plugins/commit/05319cfe9293ec33c0ef708d1c7847088a163e91))
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.3...@focus-reactive/payload-plugin-visual-editing@3.0.4) (2026-12-14)
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.2...@focus-reactive/payload-plugin-visual-editing@3.0.3) (2026-12-13)
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.1...@focus-reactive/payload-plugin-visual-editing@3.0.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **visual-editing:** answer a page that states a locale when the admin has none ([#384](https://github.com/focusreactive/payload-plugins/issues/384)) ([c5e6688](https://github.com/focusreactive/payload-plugins/commit/c5e6688d40cb75f48ffffa9e50364f927af80011))
+
+## @focus-reactive/payload-plugin-visual-editing [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.0.0...@focus-reactive/payload-plugin-visual-editing@3.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **visual-editing:** show the stored-row error message in a production build ([#367](https://github.com/focusreactive/payload-plugins/issues/367)) ([efb23d5](https://github.com/focusreactive/payload-plugins/commit/efb23d5324d329fa7653a91ff70a3c72f69e0229)), closes [#361](https://github.com/focusreactive/payload-plugins/issues/361)
+
+# @focus-reactive/payload-plugin-visual-editing [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.2.0...@focus-reactive/payload-plugin-visual-editing@3.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
 # @focus-reactive/payload-plugin-visual-editing [2.2.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.1.0...@focus-reactive/payload-plugin-visual-editing@2.2.0) (2026-12-08)
 
 

@@ -3,8 +3,7 @@ import type { Field } from "payload";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { imageField } from "@/lib/fields/imageField";
-import { buttonsField } from "@/lib/fields/link";
-import type { LinkAppearances } from "@/lib/fields/link";
+import { buttonsField, type LinkAppearances } from "@/lib/fields/link";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
 
 const defaultHeroLinkItem = (label: string, appearance: LinkAppearances) => ({
@@ -19,7 +18,7 @@ const defaultHeroLinkItem = (label: string, appearance: LinkAppearances) => ({
 
 export const heroFields: Field[] = [
   sectionHeadingField({
-    eyebrow: { en: "New · Cadence 3.0", es: "Nuevo · Cadence 3.0" },
+    eyebrow: { en: "New", es: "Nuevo" },
     title: DEFAULT_VALUES.blocks.hero.title,
     description: DEFAULT_VALUES.blocks.hero.description,
   }),

@@ -1,22 +1,42 @@
-import type {
-  VeBlockOption,
-  VeBlockTemplateOption,
-  VeNewRow,
-  VeRowOperation,
-  VeRowOptions,
-  VeRowSide,
-} from "../../shared/protocol.js";
-import type { VeDocument } from "../../shared/protocol.js";
-import type { PickedItem, PickerItem, PickerSource } from "./blockPicker.js";
-import type { RowRenderer } from "./rowRenderer.js";
+import {
+  type VeBlockOption,
+  type VeBlockTemplateOption,
+  type VeNewRow,
+  type VeRowOperation,
+  type VeRowOptions,
+  type VeRowSide,
+  type VeDocument,
+  DATA_VE_ROW_ACTIVE_ATTR,
+} from "../../shared/protocol";
+import {
+  type PickedItem,
+  type PickerItem,
+  type PickerSource,
+  createBlockPicker,
+} from "./blockPicker";
+import type { RowRenderer } from "./rowRenderer";
 
-import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
-import type { FieldTracker } from "../overlay/fieldTracker.js";
-import type { Measure, Point } from "../overlay/targetGeometry.js";
-import type { RowAvailability } from "./rowAvailability.js";
-import type { Foresight } from "./foreseenRows.js";
-import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
-import type { PageRow, PageRows } from "./rowTargets.js";
+import type { FieldTracker } from "../overlay/fieldTracker";
+import {
+  type Measure,
+  type Point,
+  grownBy,
+  hasArea,
+  isOfTheOverlay,
+  liveMeasure,
+  pointOf,
+} from "../overlay/targetGeometry";
+import {
+  type RowAvailability,
+  availabilityOf,
+  canAct,
+  isHiddenIn,
+  optionsAfter,
+  takesNewRow,
+} from "./rowAvailability";
+import { type Foresight, createForeseenRows, FORESEEN_MOVE_MS } from "./foreseenRows";
+import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations";
+import { type PageRow, type PageRows, createRowTargets } from "./rowTargets";
 
 import {
   refusedRows,
@@ -25,29 +45,12 @@ import {
   ROWS_CHANGED,
   ROWS_STILL_LOADING,
   rowsFieldAddressOf,
-} from "../../shared/rowOperation.js";
-import { FIELD_PATH_SEPARATOR, pathOf } from "../../shared/fieldKey.js";
-import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
-import {
-  grownBy,
-  hasArea,
-  isOfTheOverlay,
-  liveMeasure,
-  pointOf,
-} from "../overlay/targetGeometry.js";
-import { createBlockPicker } from "./blockPicker.js";
-import { createForeseenRows, FORESEEN_MOVE_MS } from "./foreseenRows.js";
-import {
-  availabilityOf,
-  canAct,
-  isHiddenIn,
-  optionsAfter,
-  takesNewRow,
-} from "./rowAvailability.js";
-import { createRowTargets } from "./rowTargets.js";
-import { createRowToolbar } from "./rowToolbar.js";
-import { distanceTo, isOnTheWayTo } from "./toolbarAim.js";
+} from "../../shared/rowOperation";
+import { FIELD_PATH_SEPARATOR, pathOf } from "../../shared/fieldKey";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing";
+import { createRowToolbar } from "./rowToolbar";
+import { distanceTo, isOnTheWayTo } from "./toolbarAim";
 
 export type RowEditingDeps = {
   operations: RowOperations;
@@ -173,6 +176,22 @@ const presetsOf = (
       }))
   );
 
+const addressesOf = (rows: readonly PageRow[]): string => rows.map(addressOf).join(",");
+
+const levelOf = (rows: readonly PageRow[], address: string | undefined): number =>
+  Math.max(
+    0,
+    rows.findIndex((row) => addressOf(row) === address)
+  );
+
+const endedEitherWay = async (running: Promise<void>): Promise<void> => {
+  try {
+    await running;
+  } catch {
+    return;
+  }
+};
+
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -215,6 +234,7 @@ export function createRowEditing(
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
   let isWaitingForTemplates = false;
+  let isDisposed = false;
   const picker = createBlockPicker(document);
 
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
@@ -401,7 +421,7 @@ export function createRowEditing(
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
     const fieldAddress = rowsFieldAddressOf(field);
     const options = await operations.optionsOf(field, rowId);
-    if (waitingOperations > 0) return;
+    if (isDisposed || waitingOperations > 0) return;
     const offered = options && offeredFor(fieldAddress, options);
     if (offered) optionsOfFields.set(fieldAddress, offered);
     else optionsOfFields.delete(fieldAddress);
@@ -410,6 +430,7 @@ export function createRowEditing(
   };
 
   const askForOptions = async () => {
+    if (isDisposed) return;
     const asked = new Map<string, Promise<void>>();
     for (const row of chain) {
       const fieldAddress = rowsFieldAddressOf(row);
@@ -521,17 +542,19 @@ export function createRowEditing(
     showActiveRow();
     const leavesARowToRemove = expected.rowIds.length > expected.minRows;
     const canBeUndone = !ADDS_A_ROW.has(operation.type) || leavesARowToRemove;
-    lastOperation = runInTurn(
-      target,
-      operation,
-      {
-        canBeUndone,
-        foresight,
-        isOfAHiddenRow,
-        newRowToOpenAt: opensTheNewRow && newRowAt !== NO_ROW ? newRowAt : null,
-      },
-      lastOperation
-    ).catch(() => undefined);
+    lastOperation = endedEitherWay(
+      runInTurn(
+        target,
+        operation,
+        {
+          canBeUndone,
+          foresight,
+          isOfAHiddenRow,
+          newRowToOpenAt: opensTheNewRow && newRowAt !== NO_ROW ? newRowAt : null,
+        },
+        lastOperation
+      )
+    );
   };
 
   const run = (operationOf: (row: PageRow) => VeRowOperation) => {
@@ -559,6 +582,11 @@ export function createRowEditing(
     }
   };
 
+  const prepareRow = (target: PageRow | PageRows, row: VeNewRow) => {
+    operations.prepare(target, row);
+    rowRenderer?.prefetch({ ...target, ...row });
+  };
+
   const addBeside = async (side: VeRowSide) => {
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
@@ -582,6 +610,7 @@ export function createRowEditing(
       return;
     }
     const templates = await templatesInTime(target);
+    if (isDisposed) return;
     const presets = presetsOf(templates, options.blocks);
     const [onlyBlock, ...otherBlocks] = options.blocks;
     if (presets.length === 0 && onlyBlock && otherBlocks.length === 0) {
@@ -615,11 +644,6 @@ export function createRowEditing(
     );
   };
 
-  const prepareRow = (target: PageRow | PageRows, row: VeNewRow) => {
-    operations.prepare(target, row);
-    rowRenderer?.prefetch({ ...target, ...row });
-  };
-
   const prepareAdd = () => {
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
@@ -633,7 +657,9 @@ export function createRowEditing(
   toolbar.onPlaced(placeStatus);
 
   toolbar.listen({
-    add: (side) => void addBeside(side),
+    add: (side) => {
+      void addBeside(side);
+    },
     prepareAdd,
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
     setVisibility: (hidden) => run(({ rowId }) => ({ hidden, rowId, type: "setVisibility" })),
@@ -658,8 +684,6 @@ export function createRowEditing(
 
   const offeredRowsAt = (element: Element): PageRow[] =>
     targets.chainAt(element).filter((row) => operations.isOfferedFor(row));
-
-  const addressesOf = (rows: readonly PageRow[]): string => rows.map(addressOf).join(",");
 
   const activate = (rows: readonly PageRow[], rowsUp = 0) => {
     stopClearing();
@@ -839,12 +863,6 @@ export function createRowEditing(
     point(target);
   };
 
-  const levelOf = (rows: readonly PageRow[], address: string | undefined): number =>
-    Math.max(
-      0,
-      rows.findIndex((row) => addressOf(row) === address)
-    );
-
   const showFollowedRow = (): boolean => {
     const row = followed && Date.now() <= followed.until ? targets.rowAt(followed.address) : null;
     if (!row || !followed) return false;
@@ -982,6 +1000,7 @@ export function createRowEditing(
 
   return {
     dispose() {
+      isDisposed = true;
       stopClearing();
       if (placing !== null) clearTimeout(placing);
       for (const waited of waitsForNewRows) clearTimeout(waited);

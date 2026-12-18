@@ -1,70 +1,80 @@
-import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { collectionOf, jobRights, parseInput } from "../../shared/index.js";
-import type { TranslatorAccess, TranslatorGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { cancellableRows } from "../_lib/bulkCancel.js";
-import { visibleIds } from "../_lib/collection-utils.js";
+import type { CollectionStatus } from "../../../types/wire/CollectionStatus";
+import { ServerResponse } from "../../shared/index";
+import { type RunRecordStoreFactory, reportedRuns } from "../../modules/runs/index";
+import { isCollectionAvailable } from "../_lib/collection-utils";
+import { retryableForCaller } from "../_lib/retryableForCaller";
+import type { RetryableQuery } from "../_lib/retryableForCaller.types";
+import type { AuthorisedHandle } from "../../shared/access/authorised";
+import { visibleIds } from "../../shared/payload/collections";
 
-import { GetCollectionStatusInputSchema } from "./model.js";
-import type { GetCollectionStatusOutput } from "./model.js";
-
-export type GetCollectionStatusDeps = {
-  access: TranslatorAccess;
-  taskRunnerFactory: TaskRunnerFactory;
-  failedWindowMs: number;
-  guard: TranslatorGuard;
-};
+import { GetCollectionStatusInputSchema, type GetCollectionStatusConfig } from "./model";
 
 /** What a collection is doing: runs in flight, plus failures inside the configured window. */
 export class GetCollectionStatusHandler {
-  constructor(private readonly deps: GetCollectionStatusDeps) {}
+  private readonly config: GetCollectionStatusConfig;
+  private readonly runRecordStoreFactory: RunRecordStoreFactory;
 
-  handle = async ({
-    params,
-    req,
-    caller,
-    system,
-    principal,
-  }: PanelHandlerArgs<undefined>): Promise<{ data: GetCollectionStatusOutput }> => {
-    const { collection_slug } = parseInput(GetCollectionStatusInputSchema, params);
-    const collection = collectionOf(this.deps.guard, collection_slug);
-    const { failedWindowMs } = this.deps;
+  constructor(config: GetCollectionStatusConfig, runRecordStoreFactory: RunRecordStoreFactory) {
+    this.config = config;
+    this.runRecordStoreFactory = runRecordStoreFactory;
+  }
 
-    const runner = this.deps.taskRunnerFactory.create(req.payload);
-    const tasks = await runner.findByCollection(collection, {
-      excludeCompleted: true,
-      excludeGivenUpBefore: new Date(Date.now() - failedWindowMs),
-    });
-    const visible = await visibleIds(
-      caller,
-      collection,
-      tasks.map((task) => String(task.input.collectionId))
+  async handle(req: PayloadRequest): Promise<Response> {
+    const validationResult = GetCollectionStatusInputSchema.safeParse(req.routeParams);
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
+    }
+
+    const collectionSlug = isCollectionAvailable(
+      validationResult.data.collection_slug,
+      this.config.availableCollections
     );
-    const shown = tasks.filter((task) => visible.has(String(task.input.collectionId)));
-    const allowed = await jobRights({
-      req,
-      caller,
-      system,
-      user: principal.user,
-      access: this.deps.access,
-      tasks: shown,
-      action: "cancel",
-    });
 
-    return {
-      data: {
-        failed_window_ms: failedWindowMs,
-        cancellable_pending: cancellableRows(shown, allowed).filter(
-          (task) => task.status === "pending"
-        ).length,
-        docs: shown.map((task) => ({
-          id: task.id,
-          status: task.status,
-          collection_id: String(task.input.collectionId),
-          target_lng: task.input.targetLng,
+    if (!collectionSlug) {
+      return ServerResponse.badRequest("Collection not available for translation");
+    }
+
+    const { failedWindowMs } = this.config;
+    const store = this.runRecordStoreFactory(req.payload);
+    const since = new Date(Date.now() - failedWindowMs);
+    const [live, failed] = await Promise.all([
+      store.findLiveInCollection(collectionSlug),
+      store.findRecentlyUndeliveredInCollection(collectionSlug, since),
+    ]);
+    const shown = reportedRuns([...live, ...failed]);
+
+    const visible = await visibleIds(
+      req.payload,
+      collectionSlug,
+      shown.map(({ row }) => row.collectionId),
+      req.user
+    );
+
+    const retryable = await this.retryableByCaller({ req, collectionSlug, runs: store, since });
+
+    const answer: CollectionStatus = {
+      failed_window_ms: failedWindowMs,
+      docs: shown
+        .filter(({ row }) => visible.has(row.collectionId))
+        .map(({ row, status }) => ({
+          status,
+          collection_id: row.collectionId,
+          target_lng: row.targetLng,
         })),
-      },
+      ...(retryable && { retry: { documents: retryable.length } }),
     };
-  };
+    return ServerResponse.success(answer);
+  }
+
+  private async retryableByCaller(
+    query: Omit<RetryableQuery, "mayManageJobs">
+  ): Promise<AuthorisedHandle[] | undefined> {
+    const { countRetryableWith } = this.config;
+    if (!countRetryableWith || !(await countRetryableWith.mayTranslateInBulk(query.req))) {
+      return undefined;
+    }
+    return await retryableForCaller({ ...query, mayManageJobs: countRetryableWith.mayManageJobs });
+  }
 }

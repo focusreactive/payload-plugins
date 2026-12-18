@@ -1,7 +1,6 @@
 import { Facebook, Github, Instagram, Linkedin, Youtube } from "lucide-react";
 
-import { SOCIAL_PLATFORM_LABELS, SOCIAL_PLATFORMS } from "./platforms";
-import type { SocialPlatform } from "./platforms";
+import { SOCIAL_PLATFORM_LABELS, SOCIAL_PLATFORMS, type SocialPlatform } from "./platforms";
 
 export { SOCIAL_PLATFORM_LABELS, SOCIAL_PLATFORMS };
 export type { SocialPlatform };

@@ -1,5 +1,4 @@
-import { blankRow, HIDDEN, isObject, isTyped } from "./typedJson.js";
-import type { TypedNode } from "./typedJson.js";
+import { blankRow, HIDDEN, isObject, isTyped, type TypedNode } from "./typedJson";
 
 type Node = Record<string, unknown>;
 
@@ -32,11 +31,13 @@ const formOf = (node: Node) => {
   return Object.fromEntries(Object.entries(node).filter(([key]) => !content.includes(key)));
 };
 
-const listFits = (before: unknown, after: unknown): boolean =>
+type Fits = (before: unknown, after: unknown) => boolean;
+
+const listFits = (fit: Fits, before: unknown, after: unknown): boolean =>
   Array.isArray(before) &&
   Array.isArray(after) &&
   before.length === after.length &&
-  before.every((node, at) => fits(node, after[at]));
+  before.every((node, at) => fit(node, after[at]));
 
 const rowsOf = (node: Node): unknown[][] =>
   Array.isArray(node.rows) ? node.rows.filter((row) => Array.isArray(row)) : [];
@@ -50,14 +51,14 @@ const blankOf = (row: unknown[]): unknown[][] => {
   }
 };
 
-const rowsFit = (before: Node, after: Node): boolean => {
+const rowsFit = (fit: Fits, before: Node, after: Node): boolean => {
   if (after.rows !== undefined && !Array.isArray(after.rows)) return false;
   const shape = rowsOf(before)[0] ?? (Array.isArray(before.fields) ? before.fields : []);
   const existingOrBlank = [shape, ...rowsOf(before)]
     .map(unmarked)
     .flatMap((row) => [row, ...blankOf(row)]);
   const fitsOne = (row: unknown) =>
-    Array.isArray(row) && existingOrBlank.some((own) => listFits(own, unmarked(row)));
+    Array.isArray(row) && existingOrBlank.some((own) => listFits(fit, own, unmarked(row)));
   return (
     (after.fields === undefined || fitsOne(after.fields)) &&
     ((after.rows as unknown[] | undefined) ?? []).every(fitsOne)
@@ -67,8 +68,8 @@ const rowsFit = (before: Node, after: Node): boolean => {
 const fits = (before: unknown, after: unknown): boolean => {
   if (!isObject(before) || !isObject(after) || before.readOnly === true) return same(before, after);
   if (!same(formOf(before), formOf(after))) return false;
-  if (before.type === "array") return rowsFit(before, after);
-  if (Array.isArray(before.fields)) return listFits(before.fields, after.fields);
+  if (before.type === "array") return rowsFit(fits, before, after);
+  if (Array.isArray(before.fields)) return listFits(fits, before.fields, after.fields);
   return true;
 };
 
@@ -80,15 +81,31 @@ const sectionsOf = (value: unknown): Node[] | undefined => {
 
 const named = (nodes: Node[], name: unknown) => nodes.filter((node) => node.name === name);
 
+const bare = (node: unknown): Node[] => {
+  if (!isObject(node)) return [];
+  const { hidden: _hidden, ...rest } = node;
+  return [rest];
+};
+
 // Content is what the form itself offers: values, hiding, reordering and deleting sections, and list rows also added.
-export const changesOnlyContent = (previous: unknown, next: unknown): boolean => {
+// `offered` holds the sections of the other rows of the same list, which the form lets anyone attach.
+export const changesOnlyContent = (
+  previous: unknown,
+  next: unknown,
+  offered: unknown[] = []
+): boolean => {
   const before = sectionsOf(previous);
   const after = sectionsOf(next);
   if (!before || !after) return same(previous, next);
+  const near = offered
+    .filter(isObject)
+    .flatMap((section) => [...bare(section), ...bare(blankOf([section])[0]?.[0])]);
   return (
     after.every((section) => {
       const own = named(before, section.name);
-      return named(after, section.name).length <= own.length && fits(own[0], section);
+      const count = named(after, section.name).length;
+      if (own.length) return count <= own.length && fits(own[0], section);
+      return count <= 1 && named(near, section.name).some((known) => fits(known, section));
     }) &&
     before.every((section) => section.readOnly !== true || named(after, section.name).length > 0)
   );

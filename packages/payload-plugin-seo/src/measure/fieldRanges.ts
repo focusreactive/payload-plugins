@@ -1,7 +1,7 @@
 import { DEFAULT_SEO_THRESHOLDS, SHORT_TITLE_WIDTH_PX } from "../constants";
 import type { SeoFieldKind } from "../server/generate/prompts";
 import type { ResolvedSeoThresholds } from "../types/config";
-import type { RangeOverride } from "./measure";
+import type { LengthUnit, RangeOverride } from "./measure";
 
 export type FieldRange = Required<RangeOverride>;
 
@@ -22,3 +22,14 @@ export function fieldRangeOf(base: FieldRange, override: RangeOverride | undefin
 }
 
 export const DEFAULT_FIELD_RANGES = fieldRangesFor(DEFAULT_SEO_THRESHOLDS);
+
+export function generationRange(
+  kind: SeoFieldKind,
+  thresholds: ResolvedSeoThresholds,
+  override?: RangeOverride
+): FieldRange & { unit: LengthUnit } {
+  return {
+    ...fieldRangeOf(fieldRangesFor(thresholds)[kind], override),
+    unit: kind === "title" ? "px" : "char",
+  };
+}

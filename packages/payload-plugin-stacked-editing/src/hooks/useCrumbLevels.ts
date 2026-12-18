@@ -3,17 +3,17 @@
 import { useDocumentTitle, useForm } from "@payloadcms/ui";
 import { useCallback } from "react";
 
-import type { CrumbLevel } from "../lib/breadcrumbs.js";
-import { rowCountOf } from "../lib/formRows.js";
-import { blockLabelOf, fieldLabelOf, rowLabelOf } from "../lib/labels.js";
-import type { Translate } from "../lib/labels.js";
-import type { RowLevel } from "../lib/resolveRowChain.js";
-import { useDocumentEntity } from "./useRowChainResolver.js";
+import type { CrumbLevel } from "../lib/breadcrumbs";
+import { rowCountOf } from "../lib/formRows";
+import { blockLabelOf, fieldLabelOf, rowLabelOf, type Translate } from "../lib/labels";
+import type { RowLevel } from "../lib/resolveRowChain";
+import { useDocumentEntity } from "./useRowChainResolver";
 
 export const useCrumbLevels = (
   levels: readonly RowLevel[],
   translate: Translate
 ): { crumbLevels: CrumbLevel[]; documentTitle: string } => {
+  "use no memo";
   const { getFields } = useForm();
   const { title } = useDocumentTitle();
   const entity = useDocumentEntity();

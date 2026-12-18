@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-presets`
 
+[presets demo](https://github.com/user-attachments/assets/949530c8-8382-482f-af3e-77ee6490cc18)
+
 Editors save a configured block as a preset and insert it again from the blocks drawer in any document of a Payload CMS v3 admin.
 The plugin stores presets in a `presets` collection and finds blocks fields on its own, so your blocks and collections stay unchanged.
 
@@ -11,6 +13,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 
 - Adds a "Save as preset" action to every block, which stores that block's field values as one preset.
 - Replaces the blocks drawer with one that lists the saved presets of each block type, with optional preview images from your media collection.
+  A preview whose file can not be loaded, for example one deleted from storage, shows the empty placeholder instead of a broken image.
 - Applies a preset to the open form with one click.
   The document is saved only when the editor saves it.
 - Finds blocks fields in collections and globals itself, with no change to block or collection configs.
@@ -184,6 +187,31 @@ Mirror every gated field this way, including one inside a named group or array i
 | `presets` (or `slug`) | collection | your policy's `create`, `update` and `delete` | your policy's `read` |
 
 With `enabled: false` the collection is left out, and so is its policy entry.
+
+## AI agents over MCP
+
+Presets need no tool of their own: agents save, find and apply them with Payload's collection tools.
+Grant the skill in the policy, and enable the collections in `mcpPlugin`:
+
+```ts
+// access.policy.ts
+plugins: { "presets-plugin": { mcp: {} } },
+
+// payload.config.ts
+mcpPlugin({
+  collections: {
+    presets: { enabled: { find: true, create: true } },
+    pages: { enabled: { find: true, update: true } },
+  },
+});
+```
+
+- The `presets-plugin` skill teaches agents to find presets by block type, put one on a page, and save a page's block as a preset.
+  The MCP server instructions tell agents to read it with `getSkill`.
+  It is registered when the policy entry has `mcp`, even an empty one.
+- The plugin adds no tool, so a key needs only the switch of `getSkill` and of the collection tools you enabled.
+  Payload's per-key switches default to on for new keys.
+- Agents act as the API key's user, with that user's rights on `presets` and on the page collection.
 
 ## Translations
 

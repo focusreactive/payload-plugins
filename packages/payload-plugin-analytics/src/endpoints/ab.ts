@@ -1,4 +1,5 @@
 import { GuardError, type Guard } from "@focus-reactive/payload-plugin-guard";
+import { z } from "zod";
 import { getPluginConfig } from "../config";
 import { type ResolvedAbConfig, resolveAbConfig } from "../config/resolveAbConfig";
 import { getAbExperimentRecordByKey } from "../services/queries/getAbExperimentRecords";
@@ -14,7 +15,7 @@ import {
 import type { AbExperimentQuery } from "../types/ab";
 import type { AnalyticsCapability } from "../types/config";
 import { abSetupGate } from "./ab/shared";
-import { type QueryArgs, registerQuery } from "./query";
+import { type QueryArgs, registerQuery, registerQueryTool } from "./query";
 import { AbExperimentQuerySchema, AnalyticsQuerySchema } from "./validateBody";
 
 // GA4 without the A/B custom dimensions answers with an error; the tab shows what is missing.
@@ -111,6 +112,12 @@ export function registerAbEndpoints(guard: Guard<AnalyticsCapability>): void {
     path: "/ab/kpis",
     capability,
     schema: AnalyticsQuerySchema,
+    tool: {
+      name: "getAbKpis",
+      description:
+        "Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.",
+      parameters: AnalyticsQuerySchema.shape,
+    },
     run: ({ input, req, caller }) =>
       orSetupGate(
         async () => (await getAbOverview(input, { req, caller })).kpis,
@@ -122,11 +129,40 @@ export function registerAbEndpoints(guard: Guard<AnalyticsCapability>): void {
     path: "/ab/experiments",
     capability,
     schema: AnalyticsQuerySchema,
+    tool: {
+      name: "listAbExperiments",
+      description: "Lists A/B experiments with their results for a date range.",
+      parameters: AnalyticsQuerySchema.shape,
+    },
     run: ({ input, req, caller }) =>
       orSetupGate(
         async () => ({ rows: (await getAbOverview(input, { req, caller })).rows }),
         (missing) => ({ rows: [], missing })
       ),
+  });
+
+  const ExperimentToolSchema = AbExperimentQuerySchema.extend({
+    panel: z.enum(Object.keys(EXPERIMENT_PANELS) as [string, ...string[]]),
+  });
+  registerQueryTool(guard, {
+    capability,
+    schema: ExperimentToolSchema,
+    tool: {
+      name: "getAbExperiment",
+      description:
+        "One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.",
+      parameters: ExperimentToolSchema.shape,
+    },
+    run: async (args) => {
+      const entry = EXPERIMENT_PANELS[args.input.panel];
+      if (!entry) throw new GuardError(400, "panel is not valid");
+      const { panel, fallback } = entry;
+      const found = await experiment(args);
+      return orSetupGate(
+        () => panel(args, found),
+        (missing) => fallback(missing, args, found.ab)
+      );
+    },
   });
 
   for (const [name, { panel, fallback }] of Object.entries(EXPERIMENT_PANELS)) {

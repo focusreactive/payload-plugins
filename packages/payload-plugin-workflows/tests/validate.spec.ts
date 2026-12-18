@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { defineWorkflow, definitionIssues, definitionVersionOf } from "../src/define.js";
-import type { WorkflowDefinition } from "../src/types.js";
-import { editorialReview, minimal } from "./fixtures.js";
+import { defineWorkflow, definitionIssues, definitionVersionOf } from "../src/define";
+import type { WorkflowDefinition } from "../src/types";
+import { editorialReview, minimal } from "./fixtures";
 
 const issuesOf = (change: (def: WorkflowDefinition) => void): string[] => {
   const def = minimal();

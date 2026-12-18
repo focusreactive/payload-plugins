@@ -10,7 +10,6 @@
 // it in another locale reads it again, only when something is to be evaluated.
 
 import {
-  APIError,
   type CollectionAfterChangeHook,
   type CollectionAfterDeleteHook,
   type CollectionBeforeChangeHook,
@@ -21,14 +20,14 @@ import {
   type SanitizedCollectionConfig,
 } from "payload";
 
-import { WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants.js";
+import { WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants";
 import {
   SYSTEM,
   findStage,
   holdMessage,
   holdingGuards,
   start as startState,
-} from "./engine/engine.js";
+} from "./engine/engine";
 import {
   abortRun,
   canRunInline,
@@ -36,32 +35,32 @@ import {
   languageOf,
   loadSubject,
   runJobsInline,
-  settingsOf,
   settleRun,
   startRun,
   traceBypass,
   userRefOf,
-} from "./server/operations.js";
-import { RUNS, systemOf } from "./server/guarded.js";
+} from "./server/operations";
+import { RUNS, settingsOf, systemOf } from "./server/guarded";
 import {
   changedSinceApproval,
   changesContent,
   publishChecks,
+  Refusal,
   refusedPublish,
   requiredWorkflows,
   usePublish,
-} from "./server/publishing.js";
-import { findRuns, subjectWhere, toState, type InstanceDoc, type JobId } from "./server/store.js";
-import { transactionLost, transactionOf, type TransactionId } from "./server/transaction.js";
+} from "./server/publishing";
+import { findRuns, subjectWhere, toState, type InstanceDoc, type JobId } from "./server/store";
+import { transactionLost, transactionOf, type TransactionId } from "./server/transaction";
 import {
   applyVisibility,
   sameValues,
   valuesOfRun,
   visibilityOf,
   type VisibilityValues,
-} from "./server/visibility.js";
-import type { GuardDef, GuardOperation, StartOnCreate } from "./types.js";
-import { labelText } from "./vocabulary.js";
+} from "./server/visibility";
+import type { GuardDef, GuardOperation, StartOnCreate } from "./types";
+import { labelText } from "./vocabulary";
 
 type Doc = Record<string, unknown>;
 
@@ -118,9 +117,9 @@ const logged = (req: PayloadRequest, msg: string, error: unknown) =>
   req.payload.logger.error({ err: error, msg: `workflows: ${msg}` });
 
 /** A save the hook fails on purpose (the cause is logged); passed through `handled` as is. */
-class SaveFailed extends APIError {
+class SaveFailed extends Refusal {
   constructor(message: string) {
-    super(message, 500, null, true);
+    super(message, 500);
   }
 }
 
@@ -189,7 +188,7 @@ const holdingOn = async (
 };
 
 const refusal = (req: PayloadRequest, guard: GuardDef, operation: GuardOperation) =>
-  new APIError(holdMessage([operation], labelText(guard.title, languageOf(req))), 403, null, true);
+  new Refusal(holdMessage([operation], labelText(guard.title, languageOf(req))));
 
 const bypassed = (req: PayloadRequest) => req.context?.[WORKFLOW_BYPASS] === true;
 const skipped = (req: PayloadRequest) => req.context?.[WORKFLOW_SKIP] === true;
@@ -369,10 +368,11 @@ const guardChange: CollectionBeforeChangeHook = async ({
     if (isPublishing(req, collection, incoming)) {
       if (!bypassed(req)) {
         const doc = inOtherLocale(req) ? inDefaultLocale(collection, {}, incoming) : incoming;
-        for (const guard of holdingOnCreate(req, collection.slug, doc)) {
-          if (holds(guard, "publish")) {
-            throw refusal(req, guard, "publish");
-          }
+        const holding = holdingOnCreate(req, collection.slug, doc).find((guard) =>
+          holds(guard, "publish")
+        );
+        if (holding) {
+          throw refusal(req, holding, "publish");
         }
       }
       await requirePublish(req, collection.slug, {});
@@ -414,12 +414,13 @@ const guardChange: CollectionBeforeChangeHook = async ({
   return data;
 };
 
+const deleting = (guard: GuardDef) => (holds(guard, "delete") ? "delete" : undefined);
+
 const guardDelete: CollectionBeforeDeleteHook = async ({ collection, id, req }) => {
   // The latest draft, in the default locale, as every other condition sees it.
   const holding = await holdingOn(req, collection.slug, id, () =>
     loadSubject(req, { collection: collection.slug, id: String(id) }, "system").catch(() => null)
   );
-  const deleting = (guard: GuardDef) => (holds(guard, "delete") ? "delete" : undefined);
   if (bypassed(req)) {
     await traceBypasses(req, holding, deleting);
     return;

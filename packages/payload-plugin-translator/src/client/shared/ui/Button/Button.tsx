@@ -1,18 +1,13 @@
 import classNames from "classnames";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
-import { forwardRef } from "react";
-
-import Loading from "../Loading/index.js";
+import { type ComponentPropsWithRef, type CSSProperties, type ReactNode, forwardRef } from "react";
 
 import styles from "./styles.module.scss";
 
 type ButtonProps = ComponentPropsWithRef<"button"> & {
   $fullWidth?: boolean;
   $variant?: "outlined" | "outlined-light" | "filled" | "unstyled" | "transparent" | "light";
-  /** Leading content (e.g. an icon) before children. Hidden while `$isLoading` — the spinner replaces it. */
   $startContent?: ReactNode;
   $size?: "sm" | "md" | "lg";
-  $isLoading?: boolean;
   $isIconButton?: boolean;
 };
 
@@ -39,7 +34,6 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     style,
     $startContent,
     $variant,
-    $isLoading,
     $size = "md",
     $isIconButton,
     ...props
@@ -66,10 +60,8 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 
   return (
     <button {...props} style={_style} ref={ref} className={buttonClassName}>
-      {!$isLoading && $startContent && (
-        <div className={styles["start-content"]}>{$startContent}</div>
-      )}
-      {$isLoading ? <Loading size={$size} compact={$isIconButton} /> : children}
+      {$startContent && <div className={styles["start-content"]}>{$startContent}</div>}
+      {children}
     </button>
   );
 });

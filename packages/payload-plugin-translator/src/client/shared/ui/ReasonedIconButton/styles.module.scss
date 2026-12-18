@@ -1,0 +1,20 @@
+button.iconButton {
+  --spinner-size: 16px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--width);
+  height: var(--height);
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: var(--theme-text);
+
+  &:hover:not([aria-disabled="true"]),
+  &:focus-visible {
+    border-color: var(--theme-elevation-400);
+  }
+
+  &[aria-disabled="true"] {
+    color: var(--theme-elevation-400);
+  }
+}

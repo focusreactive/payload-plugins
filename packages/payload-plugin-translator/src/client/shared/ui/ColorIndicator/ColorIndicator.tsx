@@ -3,21 +3,15 @@ import classNames from "classnames";
 import styles from "./styles.module.scss";
 
 type ColorIndicatorProps = {
-  $color: "red" | "green" | "blue" | "gray" | "amber";
+  $color: "red" | "blue" | "ring" | "amber";
   $animated?: boolean;
-  title?: string;
   className?: string;
 };
 
-export default function ColorIndicator({
-  $color,
-  $animated,
-  title,
-  className,
-}: ColorIndicatorProps) {
+export default function ColorIndicator({ $color, $animated, className }: ColorIndicatorProps) {
   return (
     <div
-      title={title}
+      aria-hidden="true"
       className={classNames(
         styles.indicator,
         styles[`${$color}-indicator`],

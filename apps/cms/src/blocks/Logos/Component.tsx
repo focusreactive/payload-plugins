@@ -1,14 +1,12 @@
 import { Logos } from "./ui";
-import { AlignVariant } from "./ui/types";
-import type { ILogoItem } from "./ui/types";
+import { AlignVariant, type ILogoItem } from "./ui/types";
 import React from "react";
 
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
-import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { fieldOfRow, rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { type WithEditedRows, fieldOfRow, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { LogosBlock } from "@/payload-types";
 
 export const LogosBlockComponent: React.FC<WithEditedRows<LogosBlock>> = async ({

@@ -3,23 +3,24 @@
 import { useConfig, useListDrawer } from "@payloadcms/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { VeEditedField } from "../../shared/protocol.js";
-import type { MediaPick } from "./mediaPick.js";
-import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+import {
+  type VeEditedField,
+  VE_MEDIA_PICK_CANCELLED_TYPE,
+  VE_MEDIA_PICKED_TYPE,
+} from "../../shared/protocol";
+import { type MediaPick, fetchPickedMedia, mediaPickOf } from "./mediaPick";
+import { type OpenDocumentForm, useOpenDocumentForm } from "./useOpenDocumentForm";
 
-import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit";
 import {
   DEFAULT_IMAGE_DESCRIPTION_FIELD,
   descriptionFieldOf,
   pickedMediaOf,
-} from "../../shared/mediaOption.js";
-import { VE_MEDIA_PICK_CANCELLED_TYPE, VE_MEDIA_PICKED_TYPE } from "../../shared/protocol.js";
-import { idOf } from "../../shared/veDocument.js";
-import { MediaLibraryReceiver } from "./MediaLibraryReceiver.js";
-import { fetchPickedMedia, mediaPickOf } from "./mediaPick.js";
-import { chosenMediaOf, pickOfDocument } from "./pageMessages.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
-import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
+} from "../../shared/mediaOption";
+import { idOf } from "../../shared/veDocument";
+import { MediaLibraryReceiver } from "./MediaLibraryReceiver";
+import { chosenMediaOf, pickOfDocument } from "./pageMessages";
+import { useAdminApiUrl } from "../useAdminApiUrl";
 
 type AskedPick = MediaPick & { request: number };
 
@@ -62,6 +63,10 @@ function MediaDrawer({ collection, onClosed, onDismissed, onPicked }: MediaDrawe
   );
 }
 
+const tellPickCancelled = (form: OpenDocumentForm, field: VeEditedField) => {
+  form.tell({ ...field, type: VE_MEDIA_PICK_CANCELLED_TYPE });
+};
+
 export function MediaPickReceiver({
   excludeFieldNames,
   imageDescriptionField = DEFAULT_IMAGE_DESCRIPTION_FIELD,
@@ -75,10 +80,6 @@ export function MediaPickReceiver({
   const requests = useRef(0);
 
   const forgetPick = useCallback(() => setAsked(null), []);
-
-  const tellPickCancelled = (form: OpenDocumentForm, field: VeEditedField) => {
-    form.tell({ ...field, type: VE_MEDIA_PICK_CANCELLED_TYPE });
-  };
 
   const writePicked = (
     form: OpenDocumentForm,
@@ -158,7 +159,9 @@ export function MediaPickReceiver({
           key={asked.request}
           onClosed={forgetPick}
           onDismissed={() => tellPickCancelled(form, asked.field)}
-          onPicked={(media) => void takePicked(form, asked, media)}
+          onPicked={(media) => {
+            void takePicked(form, asked, media);
+          }}
         />
       )}
     </>

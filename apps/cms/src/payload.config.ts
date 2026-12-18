@@ -24,6 +24,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/constants/uploadLimits";
 import { createDatabaseAdapter } from "@/lib/database";
 import { SiteSettings } from "@/globals/SiteSettings/config";
 import { plugins } from "@/lib/plugins";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { getServerSideURL } from "@/lib/utils/getURL";
 
 import { accessPolicy } from "./access.policy";
@@ -56,6 +57,9 @@ export default withAccessPolicy(
       },
       importMap: {
         baseDir,
+      },
+      meta: {
+        icons: [{ rel: "icon", url: SITE_ICON_PATH }],
       },
       livePreview: {
         breakpoints: [
@@ -109,6 +113,7 @@ export default withAccessPolicy(
         en: {
           sso: {
             dividerLabel: "SSO",
+            notConnected: "Sign-in with {{provider}} is not connected yet.",
             signInWith: "Sign in with {{provider}}",
           },
           // Payload's own list-length errors read "This field requires at least 1 Rows."
@@ -120,6 +125,7 @@ export default withAccessPolicy(
         es: {
           sso: {
             dividerLabel: "SSO",
+            notConnected: "El inicio de sesión con {{provider}} aún no está conectado.",
             signInWith: "Iniciar sesión con {{provider}}",
           },
           validation: {

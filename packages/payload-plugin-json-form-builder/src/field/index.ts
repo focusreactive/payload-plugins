@@ -1,8 +1,7 @@
 import type { FieldHook, JSONField, PayloadRequest } from "payload";
-import { CONFIG_KEY } from "../config.js";
-import type { JsonFormServer } from "../config.js";
-import { jsonErrors } from "./checks.js";
-import { deepMerge } from "./deepMerge.js";
+import { CONFIG_KEY, type JsonFormServer } from "../config";
+import { jsonErrors } from "./checks";
+import { deepMerge } from "./deepMerge";
 
 export const MARKER = "jsonFormBuilder";
 
@@ -10,7 +9,7 @@ export type JsonFieldOptions = {
   shares?: boolean;
 };
 
-export type Mark = { library?: boolean; shares?: boolean };
+export type Mark = { library?: boolean; shares?: boolean; rows?: boolean };
 
 export const serverOf = (req: PayloadRequest): JsonFormServer => {
   const server = req.payload.config.custom?.[CONFIG_KEY] as JsonFormServer | undefined;

@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-visual-editing`
 
+[visual editing demo](https://github.com/user-attachments/assets/f2ba7c85-572a-4de4-8c9a-5cd86561dc91)
+
 This plugin adds click-to-edit to the Payload CMS Live Preview.
 On draft reads the plugin writes an invisible marker into every text value.
 An overlay on your frontend frames each marked element with an **Edit** badge that focuses the field in the Payload admin.
@@ -299,6 +301,9 @@ This plugin works inside that Live Preview and adds the way back from the page t
 
 Open a document in the admin, open **Live Preview** and set the toggle to **Always** or **Hover**.
 Editable text gets a frame and an **Edit** badge.
+With editing on the page, the colour of the frame says where a click goes: violet edits the text on the page, amber opens the field of the page's own document in the admin, and teal opens a field of another document, such as the header, in the admin.
+The badge of an amber or teal frame reads **Edit in admin**.
+A field opens in the admin when the page cannot edit it in place, for example a heading the template splits into an accented `<em>` and marks with `data-ve-opens="admin"`, a document without drafts, or a document whose form is not open.
 The frame is one rectangle around the element and its text, also when its text wraps or its letters are taller than its line height, and it is drawn above the page, so the page's own styles are not changed.
 On a page that sets CSS `zoom` on an ancestor, such as `body { zoom: 1.25 }`, the frames, the badge, the toolbar of rich text and the toggle sit where the zoomed content is drawn.
 This works in a browser that reports the zoom of an element through `currentCSSZoom`.
@@ -1368,7 +1373,7 @@ With `otherDocuments: 'inline'` a text, a rich text or an image of such a docume
 - The edit is saved at once as a **draft of that document**, through `field-edit`, as in a tab of its own.
   The admin calls the endpoint for the page on its own origin, so it works when the site runs on another origin than Payload and the page carries no session cookie.
   The page posts `ve:endpoint-request` to the admin, and the admin answers `ve:endpoint-answer`.
-  The admin takes such a request only from the Live Preview window, on the origin of its URL, for `field-edit`, `rich-text-value`, `media-options` and `documents`.
+  The admin takes such a request only from the Live Preview window, on the origin of its URL, for `field-edit`, `rich-text-value`, `media-options`, `documents`, `row-options`, `row-operation` and `block-templates`.
   It takes an upload only into the collection `media-options` names for the field.
 - The draft is published on its own, in the admin.
   Publishing the page does not publish it.
@@ -1385,7 +1390,7 @@ The endpoints save a draft of any document the editor may update, whatever the p
 
 **What the admin trusts.**
 The admin calls these endpoints with the session of the editor for any script that runs in the Live Preview window on the origin of its URL.
-Such a script can therefore read and write the drafts of every document the editor may update through `field-edit`, `rich-text-value`, `media-options` and `documents`, and upload into the media collection of a field, as far as the access control of Payload lets the editor, and publish nothing.
+Such a script can therefore read and write the drafts of every document the editor may update through `field-edit`, `rich-text-value`, `media-options`, `documents`, `row-options`, `row-operation` and `block-templates`, and upload into the media collection of a field, as far as the access control of Payload lets the editor, and publish nothing.
 Point Live Preview only at an origin you trust as you trust the admin, and limit the third-party scripts that run there.
 The admin posts no body of more than 4 MiB to an endpoint and uploads no file of more than 50 MiB for the page (`PROXIED_BODY_LIMIT_BYTES`, `PROXIED_UPLOAD_LIMIT_BYTES`).
 A larger one is refused with the reason `unreadable`.
@@ -1511,7 +1516,7 @@ import { visualEditingRows } from '@focus-reactive/payload-plugin-visual-editing
 
 `visualEditingRows(owner, path, options?)` returns `data-ve-rows*` attributes; without React, `applyVisualEditingRows(element, owner, path, options?)` from `./dom` sets them. While the field holds no row, the pointer over that element shows its frame and one **+** in its middle, which adds the first row; inside a row, **Select the parent row** next to it goes to that row. An element whose field holds rows is left alone, so it may wrap them at all times. A field with a `defaultValue` is never empty on the page: Payload fills the default into every read of a document whose value for that field is missing, which for a localized `blocks` or `array` field is what an emptied one looks like, so the removed rows are followed by the default ones, with new ids on each read. Give a new document its first rows in a `beforeValidate` hook of the field on `create` instead, and an emptied field stays empty. For a field inside a row pass `options.key`, the path with the ids of the rows around it (`layout.${block.id}.items` for `layout.2.items`), so the admin finds the list of that block after the blocks moved; without it the admin takes the path as the page rendered it. Pass the attributes only in draft mode.
 
-`rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, on the page no toolbar is drawn.
+`rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, the server registers no `row-operation` and `row-options` endpoints and no `getRows` and `changeRows` MCP tools, and on the page no toolbar is drawn.
 
 #### Showing a new row as the site renders it
 
@@ -1630,7 +1635,7 @@ The rows of another document shown on the page, such as the links of a header or
 - `POST <payloadApi>/visual-editing/row-options` takes `{ kind, collectionSlug, docId, path, key?, locale }` and answers `{ options }` in the shape the form answers: the kind of the field, the ids of its rows, its limits, its blocks with their labels and thumbnails, which rows can be hidden and which are, and `canUpdate`, which is `false` for a user who may not update the document, for a user the `access.update` of the field refuses, and for a collection or global without drafts; the page shows no toolbar for such rows, and a click on a text of that document opens the admin as before. A row is listed as one that can be hidden only when the `access.update` of the field named by `rowVisibilityField` allows the user. For a blocks field with `filterOptions` the blocks are the ones the filter allows for this user and this document; the filter is asked with the whole stored document, as Payload asks it, and a filter that throws on the server offers no block and takes none, since nothing else checks a draft. A localized field that holds no rows in the locale asked for, while the page shows the rows of the fallback locale, answers `canUpdate: false` and no rows. `options` is `null` for a field that holds no rows.
 - `POST <payloadApi>/visual-editing/row-operation` takes the same field with `operation`, `base`, the ids of the rows the page knew, without which the request is refused with `400`, and an optional `operationId`: an operation sent again under the same id within five minutes gets the answer the first one got and is not applied twice (kept per server process; across instances `base` is the guard). It reads the whole stored draft at depth 0, never with `select`, which leaves out what Payload stores beside a row, and writes an explicit empty value for every relationship, upload and `hasMany` text or number of every row, so no row takes over the value of the row that was at its index before. It checks the operation as the admin does (the block is one the field declares and its `filterOptions` allows, `minRows` and `maxRows`, `admin.readOnly`, `admin.isSortable`, the field named by `rowVisibilityField`, and the `access.update` of the field and of the visibility field, evaluated before anything is written, since Payload validates neither the filter nor required fields on a draft save and drops a field the user may not update silently), applies it and saves a draft of that document with the user's access (`overrideAccess: false`, `draft: true`, the locale asked for, no fallback locale), one operation of a document at a time. It answers `{ ok: true, rowIds, options, newRowId?, restoreToken?, inOneLocaleOnly? }`, where `options` are the options of the field after the operation, so the page asks for none again. A new row gets an id shaped as Payload's and the default values Payload fills on the save; a row added from a template is built on the server from the `templateId`, so what the template holds still never reaches the page; a copy gets new ids for itself, the rows inside it and the blocks in its rich text, and is saved with the user's access, so it holds no value of a field the user may not update. The operations of one document wait for each other within one server process; across instances the last save wins, as for text edits.
 - Refusals are those of `field-edit`: `401` signed out, `403` a user who may not update, `409` no drafts, `412` the rows are no longer the ones in `base` or the row is gone, `422` an operation the field does not allow, `423` locked. A limit of the field (`limit`, `edge`) is answered with `200` and `{ ok: false, refusal }`.
-- **Undo of a removal** needs the removed row, and the server keeps nothing between requests: the answer to a removal carries `restoreToken`, which holds the row as it is stored, with the fields the editor may not read and its values of every locale, and the row it came after. The token is encrypted with a key derived from the secret of Payload (AES-256-GCM), so the page can read nothing in it, and it is bound to the document, the field, the row key, the locale and the user: posted back as `{ type: "restore", token }` anywhere else, by anyone else, changed, or after ten minutes, it is refused. The row comes back in every locale it had values in, written as the token holds it once every check of the user passed, so the fields the user may not update come back too; when a locale other than the one asked for cannot be written, the row is back in that locale only and the answer says `inOneLocaleOnly`. A row whose token would be larger than 64 000 bytes is not removed from the page at all, since a removal there is always undone: the request is refused with `422` before anything is saved, and the row can be removed in the admin. When a hook of the field changes the rows on the save, the answer carries the ids of the rows as they were saved.
+- **Undo of a removal** needs the removed row, and the server keeps no row between requests: the answer to a removal carries `restoreToken`, which holds the row as it is stored, with the fields the editor may not read and its values of every locale, and the row it came after. The token is encrypted with a key derived from the secret of Payload (AES-256-GCM), so the page can read nothing in it, and it is bound to the document, the field, the row key, the locale and the user: posted back as `{ type: "restore", token }` anywhere else, by anyone else, changed, or after ten minutes, it is refused. A token works once: after the restore the server keeps its id in the key-value store of Payload (`payload.kv`) until the ten minutes are over, so a second restore with it is refused with `412`. With the default `kv` adapter of Payload, which keeps the store in the database, or another store shared by the server processes, that holds on every process; with a store that is not shared, such as `InMemoryKVAdapter`, it holds within one process only. The row comes back in every locale it had values in, written as the token holds it once every check of the user passed, so the fields the user may not update come back too; when a locale other than the one asked for cannot be written, the row is back in that locale only and the answer says `inOneLocaleOnly`. A row whose token would be larger than 64 000 bytes is not removed from the page at all, since a removal there is always undone: the request is refused with `422` before anything is saved, and the row can be removed in the admin. When a hook of the field changes the rows on the save, the answer carries the ids of the rows as they were saved.
 
 Next to the admin the page asks both through the admin, as it asks `documents`, for a document that is not open in a form, when the admin names `row-endpoints` in `supports` of `ve:open-forms`; a document a drawer of the admin holds, and every other document of a site with `otherDocuments: 'admin'`, gets no toolbar. In a tab of its own the page calls the endpoints itself, and so does a window an admin opened that tells it no forms, such as the tab of Payload's **Preview** button, once the admin had two seconds to answer. Through the admin a request for rows, for templates or for an operation is given up after ten seconds, not the minute of other requests, and the page waits five seconds for the templates of a field.
 
@@ -1820,7 +1825,7 @@ mountVisualEditing({
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
 | `toggle` | `true` | Shows the Off / Hover / Always toggle. |
 | `accentColor`, `accentTextColor` | violet, white | Colour of the frames, the **Edit** badge and the toggle's "on" dot, and of the badge text. Same as on `VisualEditing.Provider`. |
-| `adminAccentColor`, `globalAccentColor` | amber, teal | Colour of the frames and the **Edit** badge of a field of the page's own document that opens in the admin (amber), and of a field of another document that opens in the admin (teal). Same as on `VisualEditing.Provider`. |
+| `adminAccentColor`, `globalAccentColor` | amber, teal | Colour of the frames and the **Edit in admin** badge of a field of the page's own document that opens in the admin (amber), and of a field of another document that opens in the admin (teal). Same as on `VisualEditing.Provider`. |
 | `onSave` | none | Called after the admin saves the document, autosave included. |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
@@ -1976,7 +1981,9 @@ With `instantPreview` on, the plugin adds two endpoints:
   It answers `404` with `{ grant: null }` for a document that does not exist or that the user may not read.
   The grant names the user, the session it was given in and the document, expires after ten minutes and is signed with a key derived from the Payload secret.
   The admin posts it to the preview window, only to the origin of the Live Preview URL.
-  It posts it once to every page that loads there or asks for it, and again when it has renewed the grant, which it checks every four minutes while the form is open.
+  It posts it once to every page that loads there or asks for it, and again when it has renewed the grant.
+  It renews the grant when the editor changes the form and the grant expires within two minutes, never on a timer, so a form left open calls Payload no more.
+  After Payload refuses a grant it asks again on a change a minute later at the earliest.
 - `POST /api/visual-editing/unsaved-rich-text`.
   The page posts the grant and the request as `application/json`.
   On every request the endpoint loads the user the grant names again.
@@ -2071,8 +2078,8 @@ A translation or a truncation is such a change.
 | `framedOnly` | `false` | Only run inside the Live Preview: its iframe or the window it opens. Elsewhere a draft page only loses its markers. |
 | `accentColor` | `#7c3aed` (violet) | Colour of the frames, the **Edit** badge and the toggle's "on" dot. Pick one the site does not use, so the frames never blend into the page; a violet brand might take `#ea580c`. Any CSS colour. |
 | `accentTextColor` | `#ffffff` | Text on the **Edit** badge. Use a dark colour with a light `accentColor`. |
-| `adminAccentColor` | `#d97706` (amber) | Colour of the frames and the **Edit** badge of a field of the page's own document that a click opens in the admin instead of editing on the page, such as a document without drafts or a field of a form that is not open. With `inlineEditing` off every click opens the admin, and the targets keep `accentColor`. Any CSS colour; also settable as the CSS variable `--ve-accent-admin`. |
-| `globalAccentColor` | `#0d9488` (teal) | Colour of the frames and the **Edit** badge of a field of a document that is not the page's own, which opens in the admin unless `otherDocuments` is `'inline'`. The name and the CSS variable `--ve-accent-global` stay from the time only globals were drawn this way. |
+| `adminAccentColor` | `#d97706` (amber) | Colour of the frames and the **Edit in admin** badge of a field of the page's own document that a click opens in the admin instead of editing on the page, such as a document without drafts or a field of a form that is not open. With `inlineEditing` off every click opens the admin, and the targets keep `accentColor`. Any CSS colour; also settable as the CSS variable `--ve-accent-admin`. |
+| `globalAccentColor` | `#0d9488` (teal) | Colour of the frames and the **Edit in admin** badge of a field of a document that is not the page's own, which opens in the admin unless `otherDocuments` is `'inline'`. The name and the CSS variable `--ve-accent-global` stay from the time only globals were drawn this way. |
 | `adminBasePath` | `/admin` | Must match the plugin option. |
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. A value that is no `http` or `https` URL is ignored: the page then talks to its own origin and asks no `payloadApi`. |
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
@@ -2135,6 +2142,50 @@ The plugin reads with its own rights in two places, and never returns what it re
   The endpoint loads that user by the id the signed grant holds, to check their session and capability again.
 - An edit on the page is written into the stored draft of the top-level field, so the fields of a row the editor cannot read stay as they are.
   The plugin reads that field as it is stored, and saves the result with the editor's access.
+
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "visual-editing": {
+    preview: isEditor,
+    editInline: isEditor,
+    mcp: { preview: isEditor, editInline: isEditor },
+  },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the matching `mcp` gate must admit, and who needs the same rights as in the admin: read access to the document and, for an edit, update access to the document and the field.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `visual-editing_getPreviewUrl` | `preview` | the admin link of a document and the link of its Live Preview, taken from `admin.livePreview.url` as the admin does; the link opens only for a user signed in to the admin |
+| `visual-editing_editField` | `editInline` | changes one text, textarea or upload field in the latest draft, as `POST /api/visual-editing/field-edit` does; the field is addressed by its key, with a row's `id` in place of its index; pass `base`, the value you read, and the tool refuses when the field changed since |
+| `visual-editing_getRows` | `editInline` | reads the rows of a blocks or array field, the blocks that can be added and what may be done, as `POST /api/visual-editing/row-options` does; not registered with `rowOperations: false` |
+| `visual-editing_changeRows` | `editInline` | moves, duplicates, removes, hides, adds or restores a row, as `POST /api/visual-editing/row-operation` does; not registered with `rowOperations: false` |
+
+The three `editInline` tools exist only with `instantPreview` and `inlineEditing`, like their endpoints.
+They write drafts and never publish, and they refuse a collection or global without `versions.drafts`.
+They do not edit rich text, and they do not add a row from a block template: for those, an agent uses the collection's own update tool.
+`visual-editing_getPreviewUrl` calls the project's `livePreview.url` function with the document as the editor sees it.
+
+The `visual-editing` skill gives agents short instructions: how a field is addressed, how to change a field or rows, and what the tools never do.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
+## Upgrading from 3.0
+
+No config change is needed.
+The badge of a field that a click opens in the admin, framed in amber or teal, now reads **Edit in admin** instead of **Edit**.
+A site that styles or finds the badge by its text sees the new label.
 
 ## Upgrading from 2.0
 

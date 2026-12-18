@@ -3,37 +3,39 @@
 import { useAuth } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
-import type { VeEditedField } from "../../shared/protocol.js";
-import type { PostedRichTextEdit } from "./pageMessages.js";
-import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
-
-import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
-import { VE_RICH_TEXT_STATE_REFUSED_TYPE, VE_RICH_TEXT_STATE_TYPE } from "../../shared/protocol.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { allowedFormatsOf } from "../../shared/richText/formats.js";
 import {
+  type VeEditedField,
+  VE_RICH_TEXT_STATE_REFUSED_TYPE,
+  VE_RICH_TEXT_STATE_TYPE,
+} from "../../shared/protocol";
+import {
+  type PostedRichTextEdit,
   endedEditOfDocument,
   richTextEditOfDocument,
   stateRequestOfDocument,
-} from "./pageMessages.js";
+} from "./pageMessages";
+import { type OpenDocumentForm, useOpenDocumentForm } from "./useOpenDocumentForm";
+
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit";
+import { documentAddressOf } from "../../shared/veDocument";
+import { allowedFormatsOf } from "../../shared/richText/formats";
 import {
   createRunningEdits,
   fetchEditorFormatsFrom,
   richTextFormEditOf,
   richTextOfForm,
   stateForThePage,
-} from "./richTextFormEdit.js";
-import { useAdminApiUrl } from "../useAdminApiUrl.js";
-import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
+} from "./richTextFormEdit";
+import { useAdminApiUrl } from "../useAdminApiUrl";
+
+const heldInForm = (form: OpenDocumentForm, field: VeEditedField) =>
+  form.held((open) => richTextOfForm(field, open));
 
 export function RichTextEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const runningEdits = useRef(createRunningEdits()).current;
   const apiUrl = useAdminApiUrl();
   const { user } = useAuth();
   const editorFormatsOf = fetchEditorFormatsFrom(apiUrl, user?.id);
-
-  const heldInForm = (form: OpenDocumentForm, field: VeEditedField) =>
-    form.held((open) => richTextOfForm(field, open));
 
   const answer = async (form: OpenDocumentForm, field: VeEditedField) => {
     const ofEditor = heldInForm(form, field) ? await editorFormatsOf(field) : null;

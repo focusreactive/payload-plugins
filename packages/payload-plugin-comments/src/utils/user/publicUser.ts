@@ -73,12 +73,10 @@ function publicRelation(value: RelationValue, users: Map<string, User>): Comment
 }
 
 function stripUsers(comment: Comment, users: Map<string, User>): Comment {
-  const mentions = comment.mentions?.map(
-    (mention): CommentMention => ({
-      ...mention,
-      user: publicRelation(mention.user, users),
-    })
-  );
+  const mentions = comment.mentions?.map((mention): CommentMention => ({
+    ...mention,
+    user: publicRelation(mention.user, users),
+  }));
 
   return {
     ...comment,

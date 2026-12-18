@@ -1,4 +1,4 @@
-import type { SaveRefusal } from "./fieldEdit.js";
+import type { SaveRefusal } from "./fieldEdit";
 
 export const DATA_VE_PATH_ATTR = "data-ve-path";
 export const DATA_VE_DOC_ID_ATTR = "data-ve-doc-id";

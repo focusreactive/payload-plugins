@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { reactCompilerForEsbuild } from "@repo/build-config/reactCompiler";
 import { transformDistDirectory } from "./scripts/prefix-classes";
 import { verifyCss, verifyJs } from "./scripts/verify-dist";
 
@@ -32,6 +33,12 @@ const compileCss = async () => {
   copyFileSync("dist/admin.css", "dist/components/AnalyticsView/admin.css");
 };
 
+export const COMPILED_BY_REACT_COMPILER = {
+  include: /\/src\/(client|providers|components\/AnalyticsView)\/.*\.tsx?$/u,
+  exclude: /\/AnalyticsView\/(index|AnalyticsHeaderAction)\.tsx$/u,
+  target: "19",
+} as const;
+
 export default defineConfig({
   entry: ["src/**/*.{ts,tsx}"],
   bundle: false,
@@ -39,6 +46,7 @@ export default defineConfig({
   dts: false,
   sourcemap: true,
   clean: true,
+  esbuildPlugins: [reactCompilerForEsbuild(COMPILED_BY_REACT_COMPILER)],
   external: [
     "payload",
     "react",
@@ -54,7 +62,7 @@ export default defineConfig({
   ],
   async onSuccess() {
     const changed = transformDistDirectory("dist");
-    console.log(`[prefix-classes] prefixed class literals in ${changed} files`);
+    process.stdout.write(`[prefix-classes] prefixed class literals in ${changed} files\n`);
 
     await compileCss();
 

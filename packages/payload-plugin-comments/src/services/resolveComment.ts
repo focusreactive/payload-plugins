@@ -1,8 +1,8 @@
-import { GuardError, type PanelHandlerArgs, project } from "@focus-reactive/payload-plugin-guard";
+import { GuardError, project } from "@focus-reactive/payload-plugin-guard";
 import { DEFAULT_COLLECTION_SLUG } from "../constants";
 import type { Comment } from "../types";
 import { loadComment, toClientComments } from "./comments";
-import type { CommentsServer } from "./context";
+import type { CommentsServer, PanelCall } from "./context";
 import { isId, recordOf } from "./input";
 
 export interface ResolveCommentArgs {
@@ -20,7 +20,7 @@ export const parseResolveInput = (raw: unknown): ResolveCommentArgs => {
 
 export const resolveComment =
   (server: CommentsServer) =>
-  async ({ input, caller, system, req, principal }: PanelHandlerArgs<ResolveCommentArgs>) => {
+  async ({ input, caller, system, req, principal }: PanelCall<ResolveCommentArgs>) => {
     await loadComment(server, { caller, system, req }, input.id);
     const updated = await system(
       "record who resolved or reopened a comment on a document the caller can read"

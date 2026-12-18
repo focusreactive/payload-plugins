@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay } from "../../src/client/createOverlay";
-import type { VeRenderedMessage } from "../../src/shared/protocol";
-
-import { createOverlay } from "../../src/client/createOverlay";
-import { VE_FIELD_SNAPSHOT_TYPE, VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VeRenderedMessage,
+  VE_FIELD_SNAPSHOT_TYPE,
+  VE_FIELDS_RENDERED_TYPE,
+} from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
 import { overlayCtx } from "../support/overlay";
@@ -25,7 +26,7 @@ describe("two overlays on one page", () => {
   let header: HTMLElement;
   let body: HTMLElement;
   let overlays: Overlay[];
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const announcements = (): VeRenderedMessage<typeof VE_FIELDS_RENDERED_TYPE>[] =>
     postToAdmin.mock.calls

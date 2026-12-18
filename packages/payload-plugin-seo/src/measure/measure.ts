@@ -1,6 +1,5 @@
 import { getTitleProgressGuarded } from "../engine/helpers/title-progress";
-import { DEFAULT_FIELD_RANGES, fieldRangeOf } from "./fieldRanges";
-import type { FieldRange } from "./fieldRanges";
+import { DEFAULT_FIELD_RANGES, fieldRangeOf, type FieldRange } from "./fieldRanges";
 
 export type LengthStatus = "good" | "short" | "long";
 export type LengthUnit = "px" | "char";

@@ -30,7 +30,7 @@ const listOf = (value: string | undefined) =>
 const isProvisionedRole = (value: string): value is ProvisionedRole =>
   PROVISIONED_ROLES.includes(value);
 
-/** Null unless the provider, the redirect URI and an allow-list of identities are all configured. */
+/** Null unless a valid issuer URL, the client credentials, the redirect URI and an allow-list of identities are all configured. */
 export function getOIDCConfig(): OIDCConfig | null {
   const issuer = process.env.OIDC_ISSUER?.replace(/\/$/u, "");
   const clientId = process.env.OIDC_CLIENT_ID;
@@ -42,7 +42,7 @@ export function getOIDCConfig(): OIDCConfig | null {
   const defaultRole = process.env.OIDC_DEFAULT_ROLE || "editor";
 
   if (
-    !(issuer && clientId && clientSecret) ||
+    !(issuer && URL.canParse(issuer) && clientId && clientSecret) ||
     (allowedEmails.length === 0 && allowedEmailDomains.length === 0) ||
     !isProvisionedRole(defaultRole)
   ) {

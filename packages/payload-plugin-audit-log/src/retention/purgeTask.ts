@@ -1,8 +1,7 @@
 import type { CollectionSlug, PayloadRequest, TaskConfig } from "payload";
 import { DEFAULT_PURGE_CRON, DEFAULT_PURGE_QUEUE, PURGE_TASK_SLUG } from "../constants";
 import { auditSystemOf } from "../core/auditSystem";
-import { recordAuditEvent } from "../core/writeEvent";
-import type { EventSettings } from "../core/writeEvent";
+import { recordAuditEvent, type EventSettings } from "../core/writeEvent";
 import type { AuditRetentionOptions } from "../types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

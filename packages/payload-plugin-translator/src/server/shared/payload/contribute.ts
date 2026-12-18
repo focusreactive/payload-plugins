@@ -2,10 +2,7 @@
  * What a host's config may hold where a plugin wants to add to a list: nothing yet, the list
  * itself, or a function that produces it. Payload declares `jobs.autoRun` exactly this way.
  */
-export type Contributable<T, A extends unknown[]> =
-  | T[]
-  | ((...args: A) => T[] | Promise<T[]>)
-  | undefined;
+type Contributable<T, A extends unknown[]> = T[] | ((...args: A) => T[] | Promise<T[]>) | undefined;
 
 const appended = <T>(into: T[], entries: T[], identity: (entry: T) => string): T[] => {
   const present = new Set(into.map(identity));
@@ -63,5 +60,15 @@ export function chain<A extends unknown[]>(
   return async (...args: A) => {
     if (existing) await existing(...args);
     await mine(...args);
+  };
+}
+
+export function chainBefore<A extends unknown[]>(
+  existing: ((...args: A) => void | Promise<void>) | undefined,
+  mine: (...args: A) => void | Promise<void>
+): (...args: A) => Promise<void> {
+  return async (...args: A) => {
+    await mine(...args);
+    if (existing) await existing(...args);
   };
 }

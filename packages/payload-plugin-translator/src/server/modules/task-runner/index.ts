@@ -2,10 +2,10 @@ export type {
   TaskRunnerProvider,
   TaskRunnerFactory,
   TaskRunnerContext,
-} from "./TaskRunnerProvider.interface.js";
-export type { EnqueueAssignment, Task, TaskStatus } from "./types.js";
-export { createPayloadJobsRunner } from "./payload-jobs-runner/index.js";
-export type { PayloadJobsRunnerOptions } from "./payload-jobs-runner/index.js";
-export { createSyncRunner } from "./sync-runner/index.js";
-export type { TaskFilter, TaskRunner } from "./TaskRunner.interface.js";
-export { toTaskFilter } from "./toTaskFilter.js";
+} from "./TaskRunnerProvider.interface";
+export type { TaskInput, TaskStatus } from "./types";
+export type { RunnerCapabilities } from "./RunnerCapabilities";
+export { createPayloadJobsRunner } from "./payload-jobs-runner/index";
+export type { PayloadJobsRunnerOptions } from "./payload-jobs-runner/index";
+export { createSyncRunner } from "./sync-runner/index";
+export type { TaskRunner } from "./TaskRunner.interface";

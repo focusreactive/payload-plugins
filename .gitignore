@@ -18,6 +18,7 @@ CLAUDE.local.md
 
 # Testing
 coverage
+.translation-quality
 
 # Turbo
 .turbo

@@ -8,5 +8,6 @@ declare module "axios" {
 
 declare module "got" {
   const got: (url: string) => Promise<unknown>;
+  export { got };
   export default got;
 }

@@ -2,12 +2,11 @@ import type { Payload } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { Pages } from "../support/richTextPages";
+import { type Pages, article, page, seedPages } from "../support/richTextPages";
 
 import { readUnsavedRichText } from "../../src/index";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { article, page, seedPages } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
 describe("an unsaved rich text state of a field the plugin excludes", () => {

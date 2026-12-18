@@ -1,3 +1,4 @@
+import { editorWithBlocks } from "../blocks/RichTextBlocks";
 import type { CollectionConfig } from "payload";
 import { withFieldTranslation } from "@focus-reactive/payload-plugin-translator";
 
@@ -20,6 +21,7 @@ export const Articles: CollectionConfig = {
       localized: true,
       name: "content",
       type: "richText",
+      editor: editorWithBlocks,
     }),
   ],
 };

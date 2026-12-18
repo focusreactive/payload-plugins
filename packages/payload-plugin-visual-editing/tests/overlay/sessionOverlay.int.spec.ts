@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OverlayScope } from "../../src/client/overlayScope";
-import type { PageState, SessionOptions } from "../../src/client/session";
-import type { FollowingSession } from "../../src/client/sessionOverlay";
+import { type OverlayScope, savedShapesWithin } from "../../src/client/overlayScope";
+import { type PageState, type SessionOptions, sessionOf } from "../../src/client/session";
+import {
+  type FollowingSession,
+  startSessionOverlay,
+  startSessionToggle,
+} from "../../src/client/sessionOverlay";
 
 import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { savedShapesWithin } from "../../src/client/overlayScope";
-import { sessionOf } from "../../src/client/session";
-import { startSessionOverlay, startSessionToggle } from "../../src/client/sessionOverlay";
 import { DATA_VE_TOGGLE_ATTR } from "../../src/client/toggle";
 import { VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
 import { markedText } from "../support/markedData";
@@ -299,7 +300,7 @@ describe("the session of a page, followed", () => {
     it("stays in view while the editor hovers editable text", async () => {
       page = { ...FRAMED, chosenMode: "always" };
       start();
-      startSessionOverlay(main, () => scope, session);
+      const overlay = startSessionOverlay(main, () => scope, session);
       await flushMutations();
 
       heading.dispatchEvent(new MouseEvent("mouseenter"));
@@ -307,6 +308,7 @@ describe("the session of a page, followed", () => {
 
       expect(host()?.isConnected).toBe(true);
       expect(host()?.getAttributeNames()).not.toContain("data-hidden");
+      overlay.dispose();
     });
 
     it("reports the mode the editor picks", () => {

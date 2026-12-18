@@ -1,7 +1,6 @@
-import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { Where } from "payload";
 import { unreadCommentIds } from "./comments";
-import type { CommentsServer } from "./context";
+import type { CommentsServer, PanelCall } from "./context";
 import { visibleComments } from "./findAllComments";
 import { optionalString, recordOf } from "./input";
 import { parseOptionalTarget, type Target } from "./target";
@@ -30,7 +29,7 @@ export const parseCountInput =
 
 export const countUnreadMentions =
   (server: CommentsServer) =>
-  async ({ input, caller, system, req, principal }: PanelHandlerArgs<CountInput>) => {
+  async ({ input, caller, system, req, principal }: PanelCall<CountInput>) => {
     const me = principal.user.id;
     const mentionsMe: Where[] = [
       { "mentions.user": { equals: me } },

@@ -16,10 +16,16 @@ export type StandalonePreviewCollection =
 export const isStandalonePreviewSegment = (segment: string): segment is StandalonePreviewSegment =>
   Object.hasOwn(STANDALONE_PREVIEW_COLLECTIONS, segment);
 
-const segmentOf = (collection: StandalonePreviewCollection): StandalonePreviewSegment =>
-  (Object.keys(STANDALONE_PREVIEW_COLLECTIONS) as StandalonePreviewSegment[]).find(
+const segmentOf = (collection: StandalonePreviewCollection): StandalonePreviewSegment => {
+  const found = (Object.keys(STANDALONE_PREVIEW_COLLECTIONS) as StandalonePreviewSegment[]).find(
     (segment) => STANDALONE_PREVIEW_COLLECTIONS[segment] === collection
-  )!;
+  );
+  if (!found) {
+    throw new TypeError(`Expected a standalone preview collection, got "${collection}"`);
+  }
+
+  return found;
+};
 
 const standalonePreviewPath = (
   collection: StandalonePreviewCollection,

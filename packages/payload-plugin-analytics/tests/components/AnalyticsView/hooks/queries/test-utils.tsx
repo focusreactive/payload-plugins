@@ -1,7 +1,6 @@
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import { vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { createAnalyticsQueryClient } from "../../../../../src/components/AnalyticsView/hooks/queries/queryClient";
 
 export interface TestQueryClientOptions {

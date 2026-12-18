@@ -1,12 +1,18 @@
-import type { MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
 import type { ImageSize } from "../../src/client/inlineEditing/shownImage";
 
-import { createOverlay } from "../../src/client/createOverlay";
 import { MEDIA_API_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import { THUMBNAIL_SIZE } from "../../src/client/inlineEditing/imageReplacement";
 import { DATA_VE_MEDIA_PICKER_ATTR } from "../../src/client/inlineEditing/mediaPicker";
@@ -89,7 +95,7 @@ const retryButton = () =>
 
 const retry = () => retryButton()?.click();
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 const renderImage = (src = "/old.jpg") => {
@@ -104,7 +110,7 @@ describe("replacing an image on the page", () => {
   let image: HTMLImageElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let isSaved: boolean;
   let listed: object[];
   let optionsStatus: number;
@@ -574,7 +580,7 @@ describe("replacing an image on the page", () => {
       await flushMutations();
     };
 
-    const answerTheListOf = (admin: ReturnType<typeof vi.fn>, answer: unknown, ok = true) => {
+    const answerTheListOf = (admin: Mock, answer: unknown, ok = true) => {
       const [request] = messagesOfType(admin, VE_MEDIA_OPTIONS_REQUEST_TYPE).slice(-1) as {
         requestId?: string;
       }[];

@@ -1,5 +1,11 @@
-import { heading, link, paragraph, richText } from "@focus-reactive/payload-plugin-seo/content";
-import type { ContentExtractor, ContentNode } from "@focus-reactive/payload-plugin-seo/content";
+import {
+  heading,
+  link,
+  paragraph,
+  richText,
+  type ContentExtractor,
+  type ContentNode,
+} from "@focus-reactive/payload-plugin-seo/content";
 
 type Section = Record<string, unknown> & { blockType?: string };
 

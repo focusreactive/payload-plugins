@@ -3,9 +3,8 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useField, useTranslation, ShimmerEffect } from "@payloadcms/ui";
-import { EmptyPlaceholder } from "./shared/index.js";
-import type { MediaData } from "./shared/index.js";
-import { usePresetsConfig } from "./usePresetsConfig.js";
+import { EmptyPlaceholder, type MediaData } from "./shared/index";
+import { usePresetsConfig } from "./usePresetsConfig";
 
 import "./PresetAdminComponent.scss";
 
@@ -15,6 +14,7 @@ export const PresetAdminComponentPreview: React.FC = () => {
   const { value } = useField<number | MediaData | null>({ path: "preview" });
   const [media, setMedia] = useState<MediaData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [failedUrl, setFailedUrl] = useState<string>();
 
   const mediaId = typeof value === "number" ? value : value?.id;
 
@@ -34,26 +34,31 @@ export const PresetAdminComponentPreview: React.FC = () => {
       return;
     }
 
-    setIsLoading(true);
-    fetch(`/api/${mediaCollection}/${mediaId}`)
-      .then((res) => res.json())
-      .then((data) => {
+    const loadMedia = async () => {
+      try {
+        const res = await fetch(`/api/${mediaCollection}/${mediaId}`);
+        const data = await res.json();
         setMedia(data);
         setIsLoading(false);
-      })
-      .catch(() => {
+      } catch {
         setMedia(null);
         setIsLoading(false);
-      });
+      }
+    };
+
+    setIsLoading(true);
+    void loadMedia();
   }, [mediaId, value, mediaCollection]);
 
   if (isLoading) {
     return <ShimmerEffect height="300px" className="preset-admin-preview" />;
   }
 
+  const mediaUrl = media?.url;
+
   return (
     <div className="preset-admin-preview">
-      {!media?.url ? (
+      {!mediaUrl || mediaUrl === failedUrl ? (
         <EmptyPlaceholder
           style={{
             objectFit: "contain",
@@ -64,12 +69,13 @@ export const PresetAdminComponentPreview: React.FC = () => {
         />
       ) : (
         <Image
-          alt={media.alt || t("presetsPlugin:blocksDrawer:presetPreview" as never)}
-          src={media?.url}
+          alt={media?.alt || t("presetsPlugin:blocksDrawer:presetPreview" as never)}
+          src={mediaUrl}
           className="preset-admin-preview__image"
           width={400}
           height={300}
           unoptimized
+          onError={() => setFailedUrl(mediaUrl)}
         />
       )}
     </div>

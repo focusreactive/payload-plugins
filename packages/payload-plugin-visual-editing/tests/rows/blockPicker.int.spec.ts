@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { BlockPicker, PickerSource } from "../../src/client/rows/blockPicker";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type BlockPicker,
+  type PickerSource,
   BLOCK_PICKER_LAYER,
   createBlockPicker,
   DATA_VE_BLOCK_PICKER_ATTR,
@@ -72,7 +72,7 @@ const press = (key: string, init: KeyboardEventInit = {}) => {
 
 describe("the picker of a block for a new row", () => {
   let picker: BlockPicker;
-  let onPick: ReturnType<typeof vi.fn>;
+  let onPick: Mock;
   let opener: HTMLButtonElement;
 
   beforeEach(() => {

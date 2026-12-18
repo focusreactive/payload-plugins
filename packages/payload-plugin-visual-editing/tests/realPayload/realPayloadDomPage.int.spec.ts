@@ -1,14 +1,12 @@
-import type { Payload, PayloadRequest } from "payload";
+import { type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VisualEditing } from "../../src/dom";
-import type { EditorNode } from "../../src/shared/richText/editorNodes";
-import type { Pages } from "../support/richTextPages";
+import { type VisualEditing, mountVisualEditing, richTextAttributes } from "../../src/dom";
+import { type EditorNode, childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
+import { type Pages, page, readStored, seedPages } from "../support/richTextPages";
 
 import { stripMarkers } from "../../src/index";
-import { mountVisualEditing, richTextAttributes } from "../../src/dom";
 import {
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
@@ -17,7 +15,6 @@ import {
   VE_READ_HEADER,
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../src/shared/protocol";
-import { childrenOf, rootOf } from "../../src/shared/richText/editorNodes";
 import { shapeOf } from "../../src/shared/richText/shapeOf";
 import { isTextLeaf } from "../../src/shared/richText/textLeaves";
 import { keyedFieldAddressOf } from "../../src/shared/veDocument";
@@ -30,7 +27,6 @@ import {
   stubAdminWindow,
 } from "../support/previewWindow";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { page, readStored, seedPages } from "../support/richTextPages";
 import { EDITOR, userWithSession } from "../support/unsavedRichTextRequests";
 import { waitFor } from "../support/time";
 import { withBody } from "../support/accessPolicy";

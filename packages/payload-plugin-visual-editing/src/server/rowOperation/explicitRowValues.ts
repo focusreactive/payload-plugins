@@ -1,8 +1,10 @@
-import type { PlainObject } from "../../shared/plainObject.js";
-import type { BlocksBySlug } from "../../shared/rowsFieldSchema.js";
-
-import { isPlainObject } from "../../shared/plainObject.js";
-import { declaredBlocksOf, listOf, slugOfBlock } from "../../shared/rowsFieldSchema.js";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import {
+  type BlocksBySlug,
+  declaredBlocksOf,
+  listOf,
+  slugOfBlock,
+} from "../../shared/rowsFieldSchema";
 
 const RELATED: ReadonlySet<unknown> = new Set(["relationship", "upload"]);
 

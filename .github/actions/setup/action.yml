@@ -1,5 +1,5 @@
 name: Set up the workspace
-description: Install the Bun version from package.json, restore the Bun and Turborepo caches and install every workspace except apps/content-agent-demo from the frozen lockfile.
+description: Install the Bun version from package.json, restore the Bun and Turborepo caches and install every workspace from the frozen lockfile.
 
 runs:
   using: composite
@@ -23,9 +23,6 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.sha }}
         restore-keys: turbo-${{ runner.os }}-
 
-    # apps/content-agent-demo depends on a private repository. It is left out here so that no
-    # job needs a token to install, and so that its source never lands in the shared Bun cache,
-    # which pull requests from forks can restore.
     - name: Install dependencies
       shell: bash
-      run: bun install --frozen-lockfile --filter '!./apps/content-agent-demo'
+      run: bun install --frozen-lockfile
