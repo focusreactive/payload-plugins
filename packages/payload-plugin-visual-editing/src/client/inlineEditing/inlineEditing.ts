@@ -105,6 +105,9 @@ const isTheSameField = (one: FieldMatch, other: FieldMatch): boolean =>
   documentAddressOf(one) === documentAddressOf(other) &&
   (one.key ?? one.path) === (other.key ?? other.path);
 
+const isTheSameDocument = (one: VeDocument | null, other: VeDocument): boolean =>
+  one !== null && documentAddressOf(one) === documentAddressOf(other);
+
 const hasTheFocusMovedOn = (rendered: Element): boolean => {
   const focused = rendered.ownerDocument.activeElement;
   const isNowhere = focused === null || focused === rendered.ownerDocument.body;
@@ -245,9 +248,9 @@ export function createInlineEditing(
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
     openRow(rowsDocument, row) {
-      const { href, open } = rowInTheAdmin(rowsDocument, row);
-      if (!routes.currentAdmin()) return window.open(href, "_blank") !== null;
-      open(new MouseEvent("click"));
+      const ofTheForm = routes.currentAdmin() ? adminForms.takesEdits() : null;
+      if (!isTheSameDocument(ofTheForm, rowsDocument)) return false;
+      rowInTheAdmin(rowsDocument, row).open(new MouseEvent("click"));
       return true;
     },
     rowInTheAdminOf: (rowsDocument, row) => ({
