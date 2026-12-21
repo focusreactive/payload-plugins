@@ -50,7 +50,7 @@ src/
 │   ├── plugins/               #   plugin wiring (index.ts, seoPlugin, mcp) + per-plugin app glue (ab/, analytics/)
 │   ├── dal/                   #   Domain Access Layer — import root @/dal — see lib/dal/README.md
 │   ├── database/              #   Postgres adapter + migrations
-│   ├── search/                #   site search: stemmed text match + pgvector semantic match
+│   ├── search/                #   site search: stemmed and prefix text match + pgvector semantic match
 │   ├── config/                #   i18n, blog, customPages
 │   ├── constants/             #   default values
 │   ├── i18n/                  #   next-intl integration

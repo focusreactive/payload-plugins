@@ -28,7 +28,8 @@ interface RunSearchParams {
   offset?: number;
 }
 
-// A stemmed title or summary match ranks first: the embedding of a short query can land far from the page it names.
+// A title or summary match ranks first: the embedding of a short query can land far from the page it names.
+// Each query word also matches as a word prefix with no stop-word list, so a stop word such as "how" and a word still being typed match too.
 // The docs CTE filter must match siteReadsPublished in access.policy.ts, or total and paging count documents the site cannot show.
 export async function runSearch({
   pool,
@@ -71,6 +72,8 @@ export async function runSearch({
          d.id::text AS document_id,
          setweight(to_tsvector($3::regconfig, coalesce(d.title, '')), 'A')
            || setweight(to_tsvector($3::regconfig, coalesce(d.summary, '')), 'B') AS text,
+         setweight(to_tsvector('simple', coalesce(d.title, '')), 'A')
+           || setweight(to_tsvector('simple', coalesce(d.summary, '')), 'B') AS words,
          de.embedding <=> $1::vector AS distance
        FROM docs d
        LEFT JOIN document_embeddings de
@@ -79,14 +82,19 @@ export async function runSearch({
         AND de.locale = $2
        WHERE d.collection = ANY($5::text[])
      ),
+     prefixes AS (
+       SELECT to_tsquery('simple', coalesce(string_agg(word || ':*', ' & '), '')) AS prefix_query
+       FROM regexp_split_to_table(lower($4), '[^[:alnum:]]+') AS word
+       WHERE word <> ''
+     ),
      matched AS (
        SELECT
          collection,
          document_id,
          distance,
-         text @@ q AS matches,
-         ts_rank(text, q) AS keyword_rank
-       FROM scored, websearch_to_tsquery($3::regconfig, $4) AS q
+         text @@ q OR words @@ prefix_query AS matches,
+         ts_rank(text, q) + ts_rank(words, prefix_query) AS keyword_rank
+       FROM scored, websearch_to_tsquery($3::regconfig, $4) AS q, prefixes
      )
      SELECT collection, document_id, COUNT(*) OVER() AS total
      FROM matched
