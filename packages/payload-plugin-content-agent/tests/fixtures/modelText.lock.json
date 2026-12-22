@@ -1,11 +1,11 @@
 {
   "systemPrompt": {
-    "localized, auto, memory on": "911fdb192371ef5af13fc8ef45f2729d1c1234af923a448a607a57b02ea74a6d",
-    "localized, auto, memory off": "de8f49e995231b4f117dc975839b6fa5b990257fc69bae090e9acc749d02af39",
-    "localized, full, memory on": "911fdb192371ef5af13fc8ef45f2729d1c1234af923a448a607a57b02ea74a6d",
-    "localized, compact, memory on": "1f091b00572ee999ab120968fe2de7b4d9e4edba829e559cedf2354040d8cb24",
-    "single locale, auto, memory on": "e4db18f8fca4461351cca3d37625bd8658e9f596eb9b797739417b612cc8c78d",
-    "localized, auto, every optional part": "18ace5f53f2b2a74ba047b942ffdcceb4e9eb3e843004e9a6fc2f6ae728a7411"
+    "localized, auto, memory on": "be91e93f4e59e41ac89164033173d456b65ef1d060c450b543571b1a998e80aa",
+    "localized, auto, memory off": "d352f8b006a18709749715d345aca680e9e5427acc8a1ead4e157334248d003f",
+    "localized, full, memory on": "be91e93f4e59e41ac89164033173d456b65ef1d060c450b543571b1a998e80aa",
+    "localized, compact, memory on": "f3a96938e4623f26f429f2a5c3f93302a235d57968cf5d23f01c1a0cd56ba967",
+    "single locale, auto, memory on": "6ca9fc81dcc594c84aa38b24ed5d1cc9e5a525f8868cc6711ebf43bb41c7be61",
+    "localized, auto, every optional part": "58ab26a4f0ae264b43ec62c49914d113a5fb84c1ed0b8bbbc1f88776355ceaee"
   },
   "prompts": {
     "contentEditor": "92347e4f2396b827956802d75f029e078b5ab787497217bfceb0b2720c774433",

@@ -376,11 +376,15 @@ describe("the model of a chat turn", () => {
 
     expect(editorPrompt).not.toContain("secret-notes");
     expect(editorPrompt).toContain("- May not update: locked-notes");
+    expect(editorPrompt).toContain("by the CMS role of the person in this chat");
   });
 
   it("gets no word about limits for a person without limits", async () => {
     expect((await chatOf(admin)).access.note).toBe("");
-    expect(await promptFor(admin)).not.toContain("What This Person May Do");
+    const adminPrompt = await promptFor(admin);
+
+    expect(adminPrompt).not.toContain("What This Person May Do");
+    expect(adminPrompt).toContain("the same for every person in this chat");
   });
 });
 

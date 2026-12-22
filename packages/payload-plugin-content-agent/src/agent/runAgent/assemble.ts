@@ -148,6 +148,7 @@ export function buildInstructionMessages(
     moduleNote: moduleTurn.note,
     alwaysInstructionsNote: buildInstructionsNote(agentInstructions, "always"),
     modulePrompt: moduleTurn.prompt,
+    limitedByRole: turn.access.note !== "",
   });
   const instructions: SystemModelMessage[] = [cachedInstructions(systemPromptParts.stable)];
 
