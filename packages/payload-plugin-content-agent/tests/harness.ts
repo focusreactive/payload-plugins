@@ -33,6 +33,25 @@ export function pluginOptions(
   return { ...base, ...overrides };
 }
 
+/**
+ * A Payload of a site with this schema and no access rules of its own: each logged in user may
+ * do everything, the default of Payload.
+ */
+export const openPayload = (schema: SchemaContext): any => ({
+  secret: "test-secret",
+  config: {
+    serverURL: "http://localhost:3000",
+    admin: { user: "users" },
+    i18n: {
+      fallbackLanguage: "en",
+      supportedLanguages: { en: { dateFNSKey: "en-US", translations: {} } },
+      translations: {},
+    },
+    collections: schema.collections.map(({ slug }) => ({ slug, fields: [], access: {} })),
+    globals: schema.globals.map(({ slug }) => ({ slug, fields: [], access: {} })),
+  },
+});
+
 /** The memory of a turn: one conversation "c-1", no history, every write recorded. */
 export const fakeMemory = (): any => ({
   db: { query: vi.fn() },
@@ -62,10 +81,7 @@ interface Turn {
 export async function turnBody({ messages, schema, memory, options }: Turn): Promise<string> {
   const response = await runAgent({
     messages: messages as never,
-    payload: {
-      secret: "test-secret",
-      config: { serverURL: "http://localhost:3000", admin: { user: "users" } },
-    } as never,
+    payload: openPayload(schema),
     user: { id: 1, collection: "users" } as never,
     schema,
     options: pluginOptions(options),

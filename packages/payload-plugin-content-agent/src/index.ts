@@ -5,6 +5,7 @@ export type { DefaultTools } from "./mcpLayer/host.js";
 export { pruneContentAgentData, type PruneResult } from "./maintenance.js";
 export type {
   ContentAgentPluginOptions,
+  McpToolAccess,
   SchemaContext,
   SchemaCollection,
   SchemaGlobal,

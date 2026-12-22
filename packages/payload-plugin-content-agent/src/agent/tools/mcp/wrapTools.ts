@@ -211,7 +211,7 @@ function reportWrapping({
   if (passthroughTools.length) {
     reportOnce(
       console.log,
-      `[Content Agent] ${passthroughTools.length} MCP tool(s) outside the recognized content CRUD convention passed through as-is (no write-gate/changeset-recording; draft:true by default when the tool declares \`draft\`; output size is still capped): ${passthroughTools.join(", ")}.`
+      `[Content Agent] ${passthroughTools.length} MCP tool(s) outside the recognized content CRUD convention passed through as-is (no write-gate/changeset-recording; draft:true by default when the tool declares \`draft\`; output size is still capped): ${passthroughTools.join(", ")}. A tool here that is no find, create or update tool of a collection or global runs with the rights of the MCP key for every chat user: set \`mcpToolAccess\` to decide who may call it.`
     );
   }
 

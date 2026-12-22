@@ -77,6 +77,7 @@ The plugin loads the provider package (`@ai-sdk/anthropic` or `@ai-sdk/openai`) 
 | `mcpApiKey` | `string` | required | API key of `@payloadcms/plugin-mcp`. The plugin stops at startup if it is empty. See [Safety and security](#safety-and-security). |
 | `mcpUrl` | `string` | `<routes.api>/mcp` | Path or full URL of the MCP endpoint. The default follows `routes.api` of your Payload config (`/api/mcp` when you did not change it). A path is resolved against `serverURL`, then `http://localhost:<PORT>` (default port 3000). The address of the request is never used: the call carries the MCP key. A site that is not reached on localhost, such as a serverless deployment, needs `serverURL` or a full URL here. When the endpoint cannot be reached, the chat answers with status 503 and a message that names the URL. |
 | `access` | `({ req }) => boolean \| Promise<boolean>` | admin users | Decides who can use the agent endpoints. By default, only users of the admin auth collection (`config.admin.user`). If the function throws, access is denied. |
+| `mcpToolAccess` | `({ req, toolName }) => boolean \| Promise<boolean>` | all chat users | Decides who may call a tool of the MCP endpoint that is no `find`, `create` or `update` tool of a collection or global. It runs for each such tool in each chat request. A tool without `true` is not offered to the model. If the function throws, the tool is not offered. `toolName` is the name on the MCP server. |
 | `mcpOnly` | `boolean` | `false` | The agent reads and writes content through the MCP tools only, with no Local API behind them. See [The Local API path](#the-local-api-path). |
 | `imageInput` | `boolean` | `true` | The agent gets the tool `viewImage` when the schema has an upload collection. The tool loads a png, jpeg, webp or gif file by its address (a stored size of at least 768 pixels when Payload made one, at most 5 MB) and gives it to the model with the result. A picture of another type (avif, svg, tiff and others) with no such stored size is converted to WebP of at most 1568 pixels with the `sharp` of the Payload config; without `sharp` the tool says that it cannot show the file. A relative address of a file is resolved against `serverURL`, else against the origin of the MCP endpoint (`mcpUrl`), never against the origin of the request. The request goes to the address of the file with the login of the person who chats, so the person's read access applies; the login is sent only to the host of the site and to no host that it redirects to. Set `false` when the model takes no picture as input: the tool is then not there. |
 | `collections` | `string[]` | all | Collections that the agent sees. Modules read the list too (`ConfigContext`). |
@@ -119,16 +120,28 @@ The plugin loads the provider package (`@ai-sdk/anthropic` or `@ai-sdk/openai`) 
 
 ### Access control on the MCP path
 
-The agent reads and writes collections through the MCP endpoint of the same site, with the one `mcpApiKey`. This has three consequences:
+The agent reads and writes collections through the MCP endpoint of the same site, with the one `mcpApiKey`. The server runs each call with the rights of that key. The plugin checks the Payload access of the person who chats before each call, so a call runs only when the key and the person both allow it.
 
-- **Every chat user acts with the scope of the key.** The scope does not depend on the Payload role of the person in the chat. If the key can update `pages`, every person who can open the chat can update `pages` through the agent.
-- **The agent can use every tool that the MCP server gives for the key, except `delete*` tools.** The plugin does not filter tools by name. The model calls the `find`, `create` and `update` tools of your collections and globals through five document tools that take the collection as a parameter (`listDocuments`, `readDocument`, `findDocuments`, `createDocument`, `updateDocument`), so its tool list does not grow with the schema. Every other tool of the server goes to the model under its own name. This includes the config tools of `@payloadcms/plugin-mcp`.
+- **The rules come from your Payload config.** The plugin runs the `access` functions of the collections, globals and fields with the user of the chat. There is nothing to configure in the plugin.
+- **No read access: the agent does not know the collection.** The collection or global is not in the schema that the model gets, and its tools are not there. The name can still appear as the target of a relationship field in a collection that the person reads.
+- **A read rule with a condition** (a `where`) limits the documents. The agent reads the list as the person first and then asks the MCP tool for these documents only. Pages and totals are the ones of the person.
+- **A field without read access** is taken out of each answer, also inside groups, rows, blocks and rich text blocks.
+- **An update** is checked with the id and the data of the write. A rule with a condition must match the stored document. The agent refuses a new value for a field that the person may not set, and names the field. A field that comes back with its stored value is no change.
+- **A create** is checked with the data of the new document.
+- **A refusal names what is open to the person.** A write tool that the role excludes is refused before the chat asks for a confirmation. A person with limits also gets a short list of them in the system prompt.
+- **Operations without an id.** The plugin asks each collection rule once per chat request without a document, as the admin does for its navigation. A rule that answers `false` there closes the operation for the whole collection, also when it would allow one document by its id.
+
+The access of the collections is read once per chat request. A person whose rules have no condition gets the answers of the MCP tools with no more queries. A list or a document of a person with conditions or with read rules on fields costs one more query.
+
+Other points:
+
+- **Other tools of the server run with the rights of the key.** The plugin does not know what they do. By default every chat user may call them. Set `mcpToolAccess` to decide who may call each tool. This includes the config tools of `@payloadcms/plugin-mcp`.
+- **The model calls the content tools through five document tools** that take the collection as a parameter (`listDocuments`, `readDocument`, `findDocuments`, `createDocument`, `updateDocument`), so its tool list does not grow with the schema. Every other tool of the server goes to the model under its own name.
 - **The agent never deletes documents.** A tool whose name starts with `delete` does not reach the agent. The server log names these tools at start.
 - **Only `find`, `create` and `update` tools for your collections and globals get the safety wrappers** (drafts, the destructive-update gate, change recording). Other tools run as the MCP server defines them.
+- **The shared memory of the init scan describes the whole site**, so it is left out for a person who reads only a part of it.
 
-For this reason, the default `access` option allows only users of the admin auth collection. Widen it on purpose only.
-
-The plugin prints a warning about the shared scope once per MCP URL.
+By default, the `access` option allows only users of the admin auth collection.
 
 ### The Local API path
 
@@ -136,7 +149,7 @@ Globals, and collections for which the key has no MCP tool, go through the Paylo
 
 A write also goes this way when the MCP update tool of the collection cannot take the document: a field with the name of a control parameter of the tool, or a `null` in a field for which the tool takes no `null` (an empty optional select in a row of a block). This path does not pass the flags of the MCP key.
 
-With `mcpOnly: true` the agent has no Local API path. Every read and write of content goes through an MCP tool of the key, so the flags of the key are the whole access of the agent. The cost:
+With `mcpOnly: true` the agent has no Local API path. Every read and write of content goes through an MCP tool of the key, so nobody gets more than the flags of the key. The plugin still reads through the Local API, as the person, to check their access. The cost:
 
 - A collection without an MCP tool for the operation is out of reach, and the tool error says so.
 - Every global is out of reach: the agent reads and writes globals through the Local API only.
@@ -675,7 +688,7 @@ The prompt contains the summaries of older messages, the messages that no summar
 
 ### Init scan
 
-The chat shows a button at first use. It calls `POST /content-agent/init`, which reads your content and stores shared entries: a content map per collection and global (the fields, and the document counts with the day of the scan), an identity entry and a behaviour entry. A new scan is possible 5 minutes after the last one.
+The chat shows a button at first use. It calls `POST /content-agent/init`, which reads your content and stores shared entries: a content map per collection and global (the fields, and the document counts with the day of the scan), an identity entry and a behaviour entry. The scan reads collections with the rights of the MCP key, because the entries are the same for everyone. A new scan is possible 5 minutes after the last one.
 
 ### Embeddings
 

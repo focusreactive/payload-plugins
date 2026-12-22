@@ -7,6 +7,7 @@ import { prepareEarlierTurns } from "../earlierTurns.js";
 import { buildSystemPrompt } from "../systemPrompt.js";
 import { createEditRecorder, createTools } from "../tools/index.js";
 import { getMcpTools } from "../mcpClient.js";
+import { guardMcpTools } from "../access/guardTools.js";
 import {
   INSTRUCTION_SCOPES,
   buildInstructionsNote,
@@ -86,6 +87,10 @@ export function connectTurn(
     }),
   ]);
 }
+
+/** The MCP tools as the person of the turn may use them. */
+export const toolsOfPerson = (turn: TurnScope, mcpTools: McpTools): Promise<McpTools> =>
+  guardMcpTools(mcpTools, turn.access, turn.mayCallTool);
 
 export function describeToolCoverage(
   turn: TurnScope,
@@ -184,19 +189,19 @@ export function lastPersonMessage(messages: UIMessage[]): string | undefined {
 export function assembleTools(
   turn: TurnScope,
   {
-    mcpTools,
+    guardedTools,
     moduleTurn,
     agentInstructions,
     recordEdits,
   }: {
-    mcpTools: McpTools;
+    guardedTools: McpTools;
     moduleTurn: ModuleTurn;
     agentInstructions: AgentInstructions;
     recordEdits: (refs: EditRecordRef[]) => void;
   }
 ) {
   const foundUrls = foundUrlsOf(turn.messages, turn.payload?.config?.serverURL);
-  const tools = createTools(mcpTools, turn.schema, turn.options, {
+  const tools = createTools(guardedTools, turn.schema, turn.options, {
     memory: turn.activeMemory ?? undefined,
     conversationId: turn.conversationId,
     userId: turn.userId,
@@ -211,6 +216,7 @@ export function assembleTools(
     personMessage: lastPersonMessage(turn.messages),
     foundUrls,
     approvals: turn.approvals,
+    access: turn.access,
     budget: turn.budget,
   });
 

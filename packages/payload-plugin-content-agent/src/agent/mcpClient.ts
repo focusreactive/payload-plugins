@@ -21,7 +21,6 @@ interface CachedClient {
 // On `globalThis` so a Next.js dev reload does not orphan open clients.
 // Keyed by URL and credential: two callers may use one server with different credentials.
 const CLIENTS_KEY = Symbol.for("payload-content-agent.mcp-clients");
-const WARNED_SCOPE_KEY = Symbol.for("payload-content-agent.mcp-scope-warned");
 
 const MAX_CLIENTS_PER_URL = 4;
 
@@ -81,27 +80,6 @@ function makeRoomFor(registry: Map<string, RegistryEntry>, url: string): void {
     registry.delete(key);
     closeClient(entry.clientPromise);
   }
-}
-
-function warnedScopeRegistry(): Set<string> {
-  const globalStore = globalThis as Record<symbol, unknown>;
-
-  if (!globalStore[WARNED_SCOPE_KEY]) globalStore[WARNED_SCOPE_KEY] = new Set<string>();
-
-  return globalStore[WARNED_SCOPE_KEY] as Set<string>;
-}
-
-function warnSharedScope(mcpUrl: string): void {
-  const warned = warnedScopeRegistry();
-
-  if (warned.has(mcpUrl)) return;
-  warned.add(mcpUrl);
-  console.warn(
-    "[Content Agent] MCP-path writes execute with the fixed permission scope of the configured `mcpApiKey` " +
-      "- the SAME scope for every chat user, regardless of that user's own Payload role or collection access. " +
-      "Per-user authorization only exists on the Local API fallback path. Every tool the key exposes " +
-      'is available to the agent (it gets no delete tool), so grant the key only what the chat should be able to do. See DOCS.md, "Safety and security".'
-  );
 }
 
 /** The headers of the chat's own calls to the MCP endpoint of the site. */
@@ -184,8 +162,6 @@ export async function getMcpToolsFrom(
 }
 
 export async function getMcpTools(mcpUrl: string, mcpApiKey: string): Promise<McpServerTools> {
-  warnSharedScope(mcpUrl);
-
   return getMcpToolsFrom(mcpUrl, chatMcpHeaders(mcpApiKey), mcpApiKey);
 }
 

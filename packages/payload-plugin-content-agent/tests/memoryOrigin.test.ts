@@ -59,7 +59,7 @@ const memory = (embeddings: unknown, found: unknown[]) =>
 
 describe("runReflection", () => {
   it("shows the author and the date of an entry found by full text", async () => {
-    await runReflection("q", "user-1", memory(null, [entry({})]), {} as any);
+    await runReflection("q", { userId: "user-1" }, memory(null, [entry({})]), {} as any);
 
     expect(evidence()).toContain(
       "[/notes/a] A note (scope: shared, by user-2, updated 2026-03-04): The body."
@@ -72,7 +72,7 @@ describe("runReflection", () => {
       hybridSearchLtm: vi.fn(async () => [entry({ userId: "user-1", score: 0.5 })]),
     };
 
-    await runReflection("q", "user-1", memory(embeddings, []), {} as any);
+    await runReflection("q", { userId: "user-1" }, memory(embeddings, []), {} as any);
 
     expect(evidence()).toContain(
       "[/notes/a] A note (scope: user:user-1, by user-2, updated 2026-03-04, score:0.500): The body."

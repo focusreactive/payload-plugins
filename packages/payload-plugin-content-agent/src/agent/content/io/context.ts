@@ -1,6 +1,7 @@
 import { isRecord } from "../../../borders.js";
 import type { McpCallOptions, McpTools, Payload, PayloadUser } from "../../../borders.js";
 import type { SchemaContext } from "../../../types.js";
+import type { UserAccess } from "../../access/userAccess.js";
 import type { TurnApprovals } from "../../approvals.js";
 import { findMcpToolName } from "../../mcpNames.js";
 import type { DocTarget, IoTransport, IoTransports } from "../documentIo.js";
@@ -36,6 +37,8 @@ export interface IoContext {
   local: LocalApi | null;
   /** The approvals of the request: they hold the targets without drafts the person opened. */
   approvals?: TurnApprovals;
+  /** What the person of the chat may do. The tools of the MCP endpoint have none. */
+  access?: UserAccess;
 }
 
 export const mcpTool = (
@@ -93,7 +96,21 @@ export function callMcp(
   return execute(input, callOptions(callId));
 }
 
+/** The transports without the operations that the role of the person excludes. */
 export function transports(io: IoContext, target: DocTarget): IoTransports {
+  const found = siteTransports(io, target);
+  const { access } = io;
+
+  if (!access) return found;
+
+  return {
+    read: access.allows("read", target) ? found.read : null,
+    write: access.allows("update", target) ? found.write : null,
+    create: access.allows("create", target) ? found.create : null,
+  };
+}
+
+function siteTransports(io: IoContext, target: DocTarget): IoTransports {
   const hasLocal = io.local !== null;
 
   if (target.global) {
@@ -114,12 +131,31 @@ export function transports(io: IoContext, target: DocTarget): IoTransports {
   return { read, write, create };
 }
 
-export const noAccess = (io: IoContext, target: DocTarget, verb: string) => ({
-  error: target.global
+const OPERATIONS = { read: "read", write: "update", create: "create" } as const;
+
+/** The refusal of the role of the person, when the target is one they can read. */
+function roleRefusal(
+  io: IoContext,
+  target: DocTarget,
+  verb: keyof typeof OPERATIONS
+): string | null {
+  const known = target.global ? globalOf(io, target.global) : collectionOf(io, target.collection);
+  const operation = OPERATIONS[verb];
+
+  return known && io.access && !io.access.allows(operation, target)
+    ? io.access.refusal(operation, target)
+    : null;
+}
+
+const siteRefusal = (io: IoContext, target: DocTarget, verb: keyof typeof OPERATIONS): string =>
+  target.global
     ? globalOf(io, target.global)
       ? `Cannot ${verb} ${targetLabel(target)} - globals require the Local API (payload/user unavailable in this run).`
       : unknownTargetError(io.schema, target)
     : collectionOf(io, target.collection)
       ? `Cannot ${verb} ${targetLabel(target)} - no MCP ${verb === "read" ? "find" : verb === "create" ? "create" : "update"} tool and no Local API fallback available.`
-      : unknownTargetError(io.schema, target),
+      : unknownTargetError(io.schema, target);
+
+export const noAccess = (io: IoContext, target: DocTarget, verb: keyof typeof OPERATIONS) => ({
+  error: roleRefusal(io, target, verb) ?? siteRefusal(io, target, verb),
 });

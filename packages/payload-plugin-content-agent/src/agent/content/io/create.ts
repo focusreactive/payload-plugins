@@ -12,6 +12,7 @@ import {
   undeclaredError,
 } from "./context.js";
 import type { IoContext } from "./context.js";
+import { localRefusal } from "./localAccess.js";
 
 /** Returns null when the write falls through to the Local API. */
 async function createThroughMcp(
@@ -64,9 +65,13 @@ async function createInCollection(
   }
 
   if (!io.local) return noAccess(io, target, "create");
+  const draft = { ...data, _status: "draft" };
+  const refused = await localRefusal(io, "create", target, { data: draft, locale });
+
+  if (refused) return { error: refused };
   const doc: PayloadDoc = await io.local.payload.create({
     collection,
-    data: { ...data, _status: "draft" },
+    data: draft,
     draft: true,
     depth: 0,
     overrideAccess: false,
@@ -88,6 +93,7 @@ export async function create(
     };
   }
 
+  if (io.access && !io.access.allows("create", target)) return noAccess(io, target, "create");
   const refusal = noDraftsCreateRefusal(io.schema, target);
 
   if (refusal) return { error: refusal };

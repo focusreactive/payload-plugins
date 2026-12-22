@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { PayloadHandler } from "payload";
+import type { PayloadHandler, PayloadRequest } from "payload";
 import { isRecord } from "../borders.js";
 import type { SchemaContext, ResolvedPluginOptions } from "../types.js";
 import type { MemoryService } from "../memory/index.js";
@@ -74,7 +74,8 @@ function sessionHeadersOf(headers?: Headers): Record<string, string> {
   );
 }
 
-const requestFactsOf = (req: { headers?: Headers }) => ({
+const requestFactsOf = (req: PayloadRequest) => ({
+  req,
   sessionHeaders: sessionHeadersOf(req.headers),
 });
 

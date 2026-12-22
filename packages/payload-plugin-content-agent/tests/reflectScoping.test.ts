@@ -75,7 +75,7 @@ describe("runReflection: user scoping (IDOR)", () => {
   it("passes the requesting userId down to searchAllMessages and searchSummaries", async () => {
     const memory = makeMemory();
 
-    await runReflection("what happened", "user-a", memory, {} as any);
+    await runReflection("what happened", { userId: "user-a" }, memory, {} as any);
     expect(memory.temporal.searchAllMessages).toHaveBeenCalledWith("user-a", "what happened", 10);
     expect(memory.embeddings.searchSummaries).toHaveBeenCalledWith("user-a", "what happened", 5);
     expect(memory.embeddings.hybridSearchLtm).toHaveBeenCalledWith("user-a", "what happened", 5);
@@ -87,7 +87,7 @@ describe("runReflection: user scoping (IDOR)", () => {
   ])("$search of long-term memory is scoped to the user", async ({ embeddings }) => {
     const memory = makeMemory({ embeddings });
 
-    await runReflection("what happened", "user-a", memory, {} as any);
+    await runReflection("what happened", { userId: "user-a" }, memory, {} as any);
 
     const ai = await import("ai");
     const spy = vi.mocked(ai.generateText as any);

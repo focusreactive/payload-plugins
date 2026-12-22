@@ -59,6 +59,7 @@ async function buildOptions(runtime: PluginRuntime): Promise<ResolvedPluginOptio
     turnTokenBudget: pluginOptions.turnTokenBudget ?? 3_000_000,
     mcpApiKey: pluginOptions.mcpApiKey,
     mcpUrl: pluginOptions.mcpUrl,
+    mcpToolAccess: pluginOptions.mcpToolAccess,
     apiRoute: pluginOptions.apiRoute ?? DEFAULTS.apiRoute,
     collections: pluginOptions.collections,
     globals: pluginOptions.globals,

@@ -10,6 +10,8 @@ import type {
 } from "../../types.js";
 import type { MemoryService } from "../../memory/index.js";
 import type { TelemetryStorage } from "../../memory/storage/telemetry.js";
+import type { UserAccess } from "../access/userAccess.js";
+import { refuseClosedWrites } from "../access/toolCalls.js";
 import { createSchemaInfoTool } from "./schemaInfo.js";
 import { createMemoryTools } from "./memoryTools.js";
 import { createGlossaryProposalTool, glossaryTargetOf } from "./glossaryProposal.js";
@@ -108,6 +110,8 @@ export interface CreateToolsContext {
   foundUrls?: FoundUrls;
   approvals?: TurnApprovals;
   budget?: TurnBudget;
+  /** What the person of the request may do. The MCP tools are already guarded with it. */
+  access?: UserAccess;
   request?: ChatRequestFacts;
 }
 
@@ -213,6 +217,16 @@ function turnReadTools(
   );
 }
 
+function turnMemoryTools(
+  options: ResolvedPluginOptions,
+  { memory, conversationId, userId, access }: CreateToolsContext
+) {
+  if (!memory || !conversationId || !userId) return {};
+  const hidesShared = access?.readsPart ?? false;
+
+  return createMemoryTools({ memory, options, conversationId, userId, hidesShared });
+}
+
 export function createTools<McpToolType extends McpTool>(
   mcpTools: Record<string, McpToolType>,
   schema: SchemaContext,
@@ -222,7 +236,6 @@ export function createTools<McpToolType extends McpTool>(
   const {
     memory,
     conversationId,
-    userId,
     telemetry,
     payload,
     user,
@@ -231,6 +244,7 @@ export function createTools<McpToolType extends McpTool>(
     personMessage,
     foundUrls,
     approvals,
+    access,
   } = context;
   const recordEdits = editRecorderFor(schema, options, context);
 
@@ -244,11 +258,12 @@ export function createTools<McpToolType extends McpTool>(
     // Without them the document layer has no Local API to fall back on.
     ...(options.mcpOnly ? {} : { payload, user }),
     approvals,
+    access,
   });
 
   documents.io = io;
 
-  if (approvals) askBeforeWrites({ approvals, schema, io });
+  if (approvals) askBeforeWrites({ approvals, schema, io, access });
 
   const untrustedInput = { seen: false };
   const marksUntrusted = createUntrustedMarker(untrustedInput);
@@ -288,11 +303,8 @@ export function createTools<McpToolType extends McpTool>(
       recordEdits,
       approvals,
     }),
+    ...turnMemoryTools(options, context),
   };
-
-  if (memory && conversationId && userId) {
-    Object.assign(tools, createMemoryTools({ memory, options, conversationId, userId }));
-  }
 
   const glossaryTarget = glossaryTargetOf(options.instructions, payload?.config?.routes?.admin);
 
@@ -304,5 +316,5 @@ export function createTools<McpToolType extends McpTool>(
   if (!schema.locales?.length) delete tools.translateContent;
   mergeModuleTools(tools, moduleTools, marksUntrusted);
 
-  return omitLocaleParam(tools, schema);
+  return omitLocaleParam(access ? refuseClosedWrites(tools, access) : tools, schema);
 }

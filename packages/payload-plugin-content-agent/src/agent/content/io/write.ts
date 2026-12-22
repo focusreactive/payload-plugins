@@ -19,6 +19,7 @@ import {
 } from "./context.js";
 import type { IoContext } from "./context.js";
 import { lockRefusal } from "./editLock.js";
+import { localRefusal } from "./localAccess.js";
 
 // A target without drafts has no draft to save: the write is the live document.
 const draftSave = (io: IoContext, target: DocTarget, patch: Record<string, unknown>) =>
@@ -35,6 +36,12 @@ async function writeGlobal(
   const { patch, locale } = opts;
 
   if (!io.local) return noAccess(io, target, "write");
+  const refused = await localRefusal(io, "update", target, {
+    data: draftSave(io, target, patch).data,
+    locale,
+  });
+
+  if (refused) return { error: refused };
   const doc: PayloadDoc = await io.local.payload.updateGlobal({
     slug,
     ...draftSave(io, target, patch),
@@ -128,6 +135,13 @@ async function writeCollectionDoc(
   }
 
   if (!io.local) return noAccess(io, target, "write");
+  const refused = await localRefusal(io, "update", target, {
+    id,
+    data: draftSave(io, target, patch).data,
+    locale,
+  });
+
+  if (refused) return { error: refused };
   const doc: PayloadDoc = await io.local.payload.update({
     collection,
     id,
@@ -147,6 +161,7 @@ export async function write(
   target: DocTarget,
   opts: WriteOptions
 ): Promise<DocResult> {
+  if (io.access && !io.access.allows("update", target)) return noAccess(io, target, "write");
   const refusal = noDraftsRefusal(io.schema, target, CHAT_SURFACE, {
     approvals: io.approvals,
     ids: opts.id === undefined ? [] : [opts.id],

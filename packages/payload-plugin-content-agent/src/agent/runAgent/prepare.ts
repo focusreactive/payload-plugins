@@ -1,10 +1,11 @@
 import { isToolUIPart } from "ai";
+import { SHARED_USER_ID } from "../../memory/storage/ltm.js";
 import type { UIMessage } from "ai";
 import type { MemoryService } from "../../memory/index.js";
 import { describeAttachments, normalizeAttachments } from "../attachments.js";
 import type { AttachmentOutcome, NormalizedAttachments } from "../attachments.js";
 import { changedDocumentsNote, titleFieldsOf } from "../changedDocuments.js";
-import type { SchemaContext } from "../../types.js";
+import type { UserAccess } from "../access/userAccess.js";
 import type { TurnMemory } from "./scope.js";
 
 export async function normalizeTurnAttachments(
@@ -89,11 +90,11 @@ export interface TurnMemoryInput {
   userId: string;
   messages: UIMessage[];
   attachmentOutcomes: AttachmentOutcome[];
-  schema: SchemaContext;
+  access: UserAccess;
 }
 
 export async function loadTurnMemory(
-  { memory, conversationId, userId, messages, attachmentOutcomes, schema }: TurnMemoryInput,
+  { memory, conversationId, userId, messages, attachmentOutcomes, access }: TurnMemoryInput,
   turnMemory: TurnMemory
 ): Promise<void> {
   try {
@@ -121,11 +122,22 @@ export async function loadTurnMemory(
       }
     }
 
-    turnMemory.assembledContext = await memory.assembleContext(conversationId, userId);
-    const changed = await memory.changesets.listChanged(conversationId, titleFieldsOf(schema));
+    const assembled = await memory.assembleContext(conversationId, userId);
+
+    // The shared entries describe the whole site.
+    if (access.readsPart) {
+      if (assembled.ltmIdentity?.userId === SHARED_USER_ID) assembled.ltmIdentity = null;
+      if (assembled.ltmBehavior?.userId === SHARED_USER_ID) assembled.ltmBehavior = null;
+    }
+
+    turnMemory.assembledContext = assembled;
+    const changed = await memory.changesets.listChanged(
+      conversationId,
+      titleFieldsOf(access.schema)
+    );
 
     turnMemory.promptAdditions =
-      memory.getSystemPromptAdditions(turnMemory.assembledContext) + changedDocumentsNote(changed);
+      memory.getSystemPromptAdditions(assembled) + changedDocumentsNote(changed);
 
     await memory.conversations.touch(conversationId);
   } catch (err) {

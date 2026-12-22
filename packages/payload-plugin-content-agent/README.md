@@ -79,7 +79,7 @@ npx payload generate:importmap
 
 1. Start Payload and open the admin.
 2. Go to **MCP API Keys** and create a key.
-3. Give the key access to the collections and globals that the agent may use (see [The MCP API key is the permission boundary](#the-mcp-api-key-is-the-permission-boundary)).
+3. Give the key access to the collections and globals that the agent may use (see [Who may do what through the agent](#who-may-do-what-through-the-agent)).
 4. Put the key in the `MCP_API_KEY` environment variable and restart Payload.
 
 The chat panel is now available in the admin.
@@ -115,14 +115,23 @@ After the agent saves a change, the chat shows **Review N changes**. Click it to
 
 ![The review panel shows the meta descriptions of two posts before and after the change](https://raw.githubusercontent.com/focusreactive/payload-plugin-content-agent/main/.github/assets/review-panel.png)
 
-## The MCP API key is the permission boundary
+## Who may do what through the agent
 
 Read this section before you give the agent to editors.
 
-- **Every chat user acts with the scope of the one MCP API key.** The scope does not depend on the Payload role of the person who chats. If the key can update `pages`, every person who can open the chat can update `pages` through the agent.
-- **The agent receives every tool that the MCP server gives for the key.** The plugin does not filter tools by name. This includes the collection and config tools of `@payloadcms/plugin-mcp`.
+- **A person gets what both the MCP API key and their own Payload access allow.** The agent checks the access rules of your collections, globals and fields for the person who chats, before each read, create and update. An editor who cannot update `pages` in the admin cannot update `pages` through the agent.
+- **The agent does not see what the person cannot read.** A collection or global with no read access is not in the schema that the model gets, and its tools are not there. When the agent refuses an action, it says what the person can access.
+- **Other tools of the MCP server run with the rights of the key.** The plugin does not know what they do, and by default every person who can open the chat can use them. This includes the collection and config tools of `@payloadcms/plugin-mcp`. Set `mcpToolAccess` to decide who may call each tool.
 - **The agent never deletes documents.** The agent does not get a `delete*` tool of the key. A person deletes a document in the admin.
 - **The plugin adds safety checks only to `find`, `create` and `update` tools.** These tools always use drafts, and the plugin refuses an update that removes content the agent did not review. Other tools run without these checks.
+
+```ts
+contentAgentPlugin({
+  // ...
+  mcpToolAccess: ({ req, toolName }) =>
+    toolName !== 'purgeCache' || req.user?.role === 'admin',
+})
+```
 
 Recommended scope for the key:
 
@@ -192,7 +201,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 
 | Option | Default | Description |
 |---|---|---|
-| `mcpApiKey` | required | MCP API key. See [The MCP API key is the permission boundary](#the-mcp-api-key-is-the-permission-boundary). |
+| `mcpApiKey` | required | MCP API key. The most that the agent can do for anyone. See [Who may do what through the agent](#who-may-do-what-through-the-agent). |
 | `provider` | - | `'anthropic'` or `'openai'`. Selects default models. You must set `provider` or `model`. |
 | `model` | per provider | Main model. A model id (needs `provider`) or an AI SDK `LanguageModel`. |
 | `backgroundModel`, `subagentModel` | per provider | Models for memory tasks and sub-agents. |
@@ -205,6 +214,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 | `embeddingModel` | per provider | AI SDK embedding model for vector search. |
 | `collections`, `globals` | all | Limit the collections and globals that the agent sees. |
 | `access` | admin users | Function that decides who can use the agent. |
+| `mcpToolAccess` | all chat users | Function that decides who can call the tools of the MCP server that are no `find`, `create` or `update` tool of a collection or global. |
 | `customInstructions` | - | Text that the plugin adds to the system prompt. |
 | `instructions` | off | Editable instructions in the admin. Adds a global. |
 | `chatRating` | `false` | Shows a 1-5 star rating under the chat. |

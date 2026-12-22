@@ -78,6 +78,8 @@ export function createInitHandlers(
         );
       }
 
+      // The map is one for the whole site, so it is read with the rights of the MCP key and not
+      // of the person who starts the scan. A chat user who reads a part of the site never gets it.
       const io = createDocumentIO({
         mcpTools,
         schema,

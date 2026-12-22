@@ -8,6 +8,8 @@ import type { TelemetryStorage } from "../../memory/storage/telemetry.js";
 import type { WaitUntil } from "../keepAlive.js";
 import type { PageContext } from "../index.js";
 import type { TurnApprovals } from "../approvals.js";
+import type { UserAccess } from "../access/userAccess.js";
+import type { ToolRule } from "../access/guardTools.js";
 import type { ChatRequestFacts } from "../tools/index.js";
 
 export interface TurnMemory {
@@ -26,7 +28,11 @@ export interface TurnScope {
   messages: UIMessage[];
   payload: BasePayload;
   user: TypedUser;
+  /** What the person may read, of the schema of the agent. */
   schema: SchemaContext;
+  access: UserAccess;
+  /** Who may call a tool of the site that is no content tool. */
+  mayCallTool: ToolRule;
   options: ResolvedPluginOptions;
   pageContext: PageContext | undefined;
   /** The title of the open document, read as the person. Text of the CMS: data. */

@@ -81,6 +81,12 @@ export interface EditReport {
   criteria: CriterionReport[];
 }
 
+/** Decides whether the person of a chat request may call a tool of the site's MCP endpoint. */
+export type McpToolAccess = (args: {
+  req: PayloadRequest;
+  toolName: string;
+}) => boolean | Promise<boolean>;
+
 /** Configuration options for the Content Agent plugin. */
 export interface ContentAgentPluginOptions {
   /** Disable the plugin without removing it from config. */
@@ -108,11 +114,21 @@ export interface ContentAgentPluginOptions {
   /**
    * API key for the Payload MCP plugin (`@payloadcms/plugin-mcp`),
    * created in the admin under "MCP API Keys".
-   * Its scope is the agent's permission boundary for every chat user: every tool the key exposes
-   * reaches the model. Grant only what the agent should be able to do.
-   * The agent refuses `delete*` tools.
+   * Its scope is the most that the agent can do for anyone. For the content of the site a person
+   * gets what both the key and their own Payload access allow. Every other tool of the key is
+   * open to each chat user: see `mcpToolAccess`. The agent refuses `delete*` tools.
    */
   mcpApiKey: string;
+
+  /**
+   * Who may call the tools of the MCP endpoint that are no `find`, `create` or `update` tool of a
+   * collection or global. They run with the rights of the key, and the plugin does not know what
+   * they do. Runs per tool and chat request; a tool without `true` is not offered to the model.
+   * Default: every chat user may call each of them.
+   * @example mcpToolAccess: ({ req, toolName }) =>
+   *   toolName !== 'purgeCache' || req.user?.role === 'admin'
+   */
+  mcpToolAccess?: McpToolAccess;
 
   /**
    * Path or full URL of the Payload MCP endpoint. Change it only with a custom MCP `basePath`.
@@ -162,7 +178,7 @@ export interface ContentAgentPluginOptions {
 
   /**
    * Who may use the agent endpoints. Return true to allow. Default: users of the admin auth
-   * collection only, because MCP calls run under the plugin API key, not the caller's permissions.
+   * collection only. What a person may read and change follows their own Payload access.
    * @example access: ({ req }) => ['users', 'editors'].includes(req.user?.collection)
    */
   access?: (args: { req: PayloadRequest }) => boolean | Promise<boolean>;
@@ -284,12 +300,14 @@ export interface ResolvedPluginOptions extends Required<
     | "embeddingModel"
     | "contextBudget"
     | "mcpUrl"
+    | "mcpToolAccess"
   >
 > {
   model: LanguageModel;
   subagentModel: LanguageModel;
   /** Not set: the path is read from the Payload config at request time. */
   mcpUrl?: string;
+  mcpToolAccess?: McpToolAccess;
   bulkConcurrency: number;
   findReplaceConcurrency: number;
   bulkTimeBudgetMs: number;

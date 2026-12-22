@@ -14,15 +14,19 @@ function firstText(result: unknown): string | undefined {
 
 export const isMcpError = (result: unknown): boolean => isRecord(result) && Boolean(result.isError);
 
+// A refusal names what the person can access, so it is longer than an error of the server.
+const MAX_ERROR_CHARS = 2000;
+
 export function mcpText(result: unknown): string {
   return firstText(result) ?? (typeof result === "string" ? result : JSON.stringify(result));
 }
 
 // plugin-mcp does not throw on a rejected write: it returns a normal result whose text is an error.
 export function mcpWriteError(result: unknown): string | null {
-  if (isMcpError(result)) return mcpText(result).slice(0, 400);
+  if (isMcpError(result)) return mcpText(result).slice(0, MAX_ERROR_CHARS);
   // The write gate refuses with a plain `{ error }`, not with a tool result.
-  if (isRecord(result) && typeof result.error === "string") return result.error.slice(0, 400);
+  if (isRecord(result) && typeof result.error === "string")
+    return result.error.slice(0, MAX_ERROR_CHARS);
   const text = mcpText(result);
   // Only the status prefix is matched:
   // the echoed document's own prose may contain words like "error".

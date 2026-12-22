@@ -57,13 +57,27 @@ async function messageResults(
   return results;
 }
 
+const LTM_RESULTS = 5;
+/** Enough to keep results of the person's own after the shared ones are left out. */
+const LTM_CANDIDATES = 50;
+
+export interface ReflectionScope {
+  /** Leaves out the shared entries. They describe the whole site. */
+  hidesShared?: boolean;
+}
+
 async function ltmResults(
   memory: MemoryService,
   userId: string,
-  question: string
+  question: string,
+  { hidesShared = false }: ReflectionScope
 ): Promise<string[]> {
+  const limit = hidesShared ? LTM_CANDIDATES : LTM_RESULTS;
+  const visible = <Entry extends FoundEntry>(found: Entry[]): Entry[] =>
+    found.filter((entry) => !hidesShared || entry.userId !== SHARED_USER_ID).slice(0, LTM_RESULTS);
+
   if (memory.embeddings) {
-    const entries = await memory.embeddings.hybridSearchLtm(userId, question, 5);
+    const entries = visible(await memory.embeddings.hybridSearchLtm(userId, question, limit));
     const formatted = entries
       .map(
         (entry) =>
@@ -74,7 +88,7 @@ async function ltmResults(
     return entries.length ? [`LTM search "${question}" (hybrid):\n${formatted}`] : [];
   }
 
-  const entries = await memory.ltm.searchWithShared(userId, question, 5);
+  const entries = visible(await memory.ltm.searchWithShared(userId, question, limit));
   const formatted = entries
     .map((entry) => `${entryLine(entry)}): ${entry.body.slice(0, 300)}`)
     .join("\n");
@@ -84,14 +98,14 @@ async function ltmResults(
 
 export async function runReflection(
   question: string,
-  userId: string,
+  { userId, ...scope }: ReflectionScope & { userId: string },
   memory: MemoryService,
   model: LanguageModel
 ): Promise<string> {
   try {
     const searchResults = [
       ...(await messageResults(memory, userId, question)),
-      ...(await ltmResults(memory, userId, question)),
+      ...(await ltmResults(memory, userId, question, scope)),
     ];
 
     if (searchResults.length === 0) {
