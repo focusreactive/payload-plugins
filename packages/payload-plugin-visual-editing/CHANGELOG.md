@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [3.1.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.2...@focus-reactive/payload-plugin-visual-editing@3.1.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **visual-editing:** row operations follow-ups from the demo QA ([#320](https://github.com/focusreactive/payload-plugins/issues/320)) ([045acc9](https://github.com/focusreactive/payload-plugins/commit/045acc92de74c4dca9d968610c196a1054cc3f6a))
+
 ## @focus-reactive/payload-plugin-visual-editing [3.1.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.1...@focus-reactive/payload-plugin-visual-editing@3.1.2) (2026-12-18)
 
 ## @focus-reactive/payload-plugin-visual-editing [3.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@3.1.0...@focus-reactive/payload-plugin-visual-editing@3.1.1) (2026-12-17)
