@@ -34,6 +34,9 @@ jobs:
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'
 
+      - name: Load the built packages in Node
+        run: bun run check-node-imports
+
       - name: Check types
         run: |
           bunx turbo run check-types
