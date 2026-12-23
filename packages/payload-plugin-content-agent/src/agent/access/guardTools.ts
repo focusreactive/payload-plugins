@@ -1,7 +1,7 @@
 import { isDocId } from "../../borders.js";
 import type { McpCallOptions, McpTool } from "../../borders.js";
 import { mcpToolName } from "../mcpNames.js";
-import { dropsRowIds, fitNulls } from "../mcpNulls.js";
+import { dropsRowIds, fitNulls, rowIdsRefusal } from "../mcpNulls.js";
 import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../mcpParse.js";
 import type { AccessEntity, AccessOperation } from "./entities.js";
 import type { UserAccess } from "./userAccess.js";
@@ -66,9 +66,7 @@ async function write(guarded: GuardedWrite, params: Params, options: McpCallOpti
   const { input } = fitNulls(tool, fitted.data);
 
   if (operation === "update" && access.needsRowIds(target) && dropsRowIds(tool, input))
-    return errorResult(
-      `Error: Nothing was written: ${name} takes no \`id\` in a row, so the write would lose the values in the rows that the person in this chat may not change. Tell them that a developer has to update @payloadcms/plugin-mcp to 3.95 or newer.`
-    );
+    return errorResult(`Error: ${rowIdsRefusal(name)}`);
   const result = await executeMcpWrite(execute, { ...call, ...input }, options);
   const failure = mcpWriteError(result);
 

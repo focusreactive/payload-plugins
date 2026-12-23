@@ -52,6 +52,19 @@ describe.skipIf(!ADMIN_URL)("the chat on a real Payload", () => {
       expect(await count()).toBe(1);
     });
 
+    it("creates a document when the model gives a new row an id", async () => {
+      const data = { title: "N", rows: [{ id: "a1", label: "x" }] };
+
+      for (const role of ["admin", "editor"] as const) {
+        const { results } = await site.chat(await site.person(role), [
+          ["createDocument", { collection: "reports", data }],
+        ]);
+
+        expect(results[0].error).toBeUndefined();
+        expect(results[0].doc.rows).toMatchObject([{ label: "x" }]);
+      }
+    });
+
     it("changes a global for the admin and not for the editor", async () => {
       const save = async (who: Person) =>
         (await site.chat(who, [["updateDocument", { global: "billing", data: { plan: "gold" } }]]))

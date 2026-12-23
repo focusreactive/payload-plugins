@@ -324,7 +324,8 @@ async function writeThroughTool(
     !mcpTool ||
     fitNulls(mcpTool, params).refused ||
     dropsWriteParam(mcpTool, params) ||
-    (context.access?.needsRowIds(written) && dropsRowIds(mcpTool, params))
+    // A new document has no stored rows to find.
+    (call.verb === "update" && context.access?.needsRowIds(written) && dropsRowIds(mcpTool, params))
   )
     return writeThroughIo(context, call);
   const result = await executeMcpWrite(

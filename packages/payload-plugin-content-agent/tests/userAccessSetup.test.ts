@@ -56,6 +56,29 @@ describe.skipIf(!ADMIN_URL)("the setup of the MCP plugin", { timeout: 60_000 }, 
     expect(JSON.stringify(results)).not.toContain("The plan");
   });
 
+  // The tools of `@payloadcms/plugin-mcp` before 3.95 take no `id` in a row, the newer ones do.
+  it.each(["admin", "editor"] as const)("ends a row edit by the %s with mcpOnly", async (role) => {
+    const on = await start({ plugin: { mcpOnly: true } });
+    const { id, rows } = await on.add("reports", {
+      title: "R",
+      rows: [{ label: "old", code: "c" }],
+    });
+    const target = { collection: "reports", id };
+    const who = await on.person(role);
+    const turns = [
+      await on.edit(who, target, { [`rows[${rows[0].id}].label`]: "new" }),
+      await on.chat(who, [
+        ["updateDocument", { ...target, data: { rows: [{ id: rows[0].id, label: "new" }] } }],
+      ]),
+    ];
+    const [row] = (await on.stored("reports", id)).rows;
+    const answers = turns.map(({ results }) => JSON.stringify(results));
+
+    expect(row).toMatchObject({ id: rows[0].id, code: "c" });
+    if (row.label === "old") for (const answer of answers) expect(answer).toContain("3.95");
+    else expect(answers[0]).not.toContain("3.95");
+  });
+
   it("answers with the fix when mcpOnly has no safe way", async () => {
     const on = await start({ setup: "old", plugin: { mcpOnly: true } });
     const { status, out } = await on.chat(await on.person("admin"), []);
