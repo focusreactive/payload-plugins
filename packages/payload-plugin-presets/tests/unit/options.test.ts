@@ -1,6 +1,7 @@
 import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
-import { buildConfig, type CollectionConfig, type Config, type Field } from "payload";
+import { multiTenantPlugin } from "@payloadcms/plugin-multi-tenant";
+import { buildConfig, type CollectionConfig, type Config } from "payload";
 import { describe, expect, it } from "vitest";
 
 import { presetsPlugin } from "../../src/plugin";
@@ -17,32 +18,36 @@ const configWith = (options: unknown, extra: Partial<Config> = {}) =>
     ...extra,
   });
 
-const pagesWith = (fields: Field[]): Partial<Config> => ({
+const withPages: Partial<Config> = {
   collections: [
+    { slug: "users", auth: true, fields: [] },
     { slug: "media", upload: true, fields: [] },
     { slug: "tenants", fields: [{ name: "name", type: "text" }] },
     {
       slug: "pages",
-      fields: [
-        ...fields,
-        { name: "layout", type: "blocks", blocks: [{ slug: "hero", fields: [] }] },
-      ],
+      fields: [{ name: "layout", type: "blocks", blocks: [{ slug: "hero", fields: [] }] }],
     },
   ],
-});
+};
 
 const withPageTemplates = {
   access: policy.plugins["presets-plugin"],
   pageTemplates: { collections: ["pages"] },
 };
 
-const pageTemplatesFieldOf = async (name: string, extra: Partial<Config>) => {
+const pageTemplatesFieldsNamed = async (name: string, extra: Partial<Config>) => {
   const config = await configWith(withPageTemplates, extra);
   const collection = config.collections.find(
     ({ slug }) => slug === "page-templates"
   ) as CollectionConfig;
-  return collection.fields.find((field) => "name" in field && field.name === name);
+  return collection.fields.filter((field) => "name" in field && field.name === name);
 };
+
+const multiTenant = multiTenantPlugin({ collections: { pages: {}, "page-templates": {} } });
+
+const presetsWithPageTemplates = presetsPlugin(
+  withPageTemplates as Parameters<typeof presetsPlugin>[0]
+);
 
 describe("the plugin's options", () => {
   it("require access", async () => {
@@ -83,7 +88,7 @@ describe("the plugin's options", () => {
           ...withPageTemplates,
           pageTemplates: { collections: ["pages"], overrides: { access: { read: () => true } } },
         },
-        pagesWith([])
+        withPages
       )
     ).rejects.toThrow(/pageTemplates\.overrides\.access is not accepted/u);
   });
@@ -93,25 +98,35 @@ describe("the plugin's options", () => {
     expect(config.collections.some(({ slug }) => slug === "page-templates")).toBe(false);
   });
 
-  it("relate page templates to the tenant of the collections they capture", async () => {
-    const tenantField = { name: "tenant", type: "relationship", relationTo: "tenants" } as const;
-    expect(await pageTemplatesFieldOf("tenant", pagesWith([tenantField]))).toMatchObject({
-      type: "relationship",
-      relationTo: "tenants",
-      admin: { position: "sidebar" },
+  it("leave the page templates tenant to multi-tenant registered after presets", async () => {
+    const fields = await pageTemplatesFieldsNamed("tenant", {
+      ...withPages,
+      plugins: [presetsWithPageTemplates, multiTenant],
     });
+    expect(fields).toHaveLength(1);
   });
 
-  it("add no tenant to page templates when the captured collections have none", async () => {
-    expect(await pageTemplatesFieldOf("tenant", pagesWith([]))).toBeUndefined();
+  it("add no tenant of its own to page templates", async () => {
+    const tenantedPages: Partial<Config> = {
+      collections: [
+        ...(withPages.collections ?? []).filter(({ slug }) => slug !== "pages"),
+        {
+          slug: "pages",
+          fields: [
+            { name: "tenant", type: "relationship", relationTo: "tenants" },
+            { name: "layout", type: "blocks", blocks: [{ slug: "hero", fields: [] }] },
+          ],
+        },
+      ],
+    };
+    expect(await pageTemplatesFieldsNamed("tenant", tenantedPages)).toHaveLength(0);
   });
 
   it("localize the page template name only when the config is localized", async () => {
     const localization = { locales: ["en", "es"], defaultLocale: "en" };
-    expect(await pageTemplatesFieldOf("name", pagesWith([]))).not.toHaveProperty("localized", true);
-    expect(await pageTemplatesFieldOf("name", { ...pagesWith([]), localization })).toHaveProperty(
-      "localized",
-      true
-    );
+    const [unlocalized] = await pageTemplatesFieldsNamed("name", withPages);
+    const [localized] = await pageTemplatesFieldsNamed("name", { ...withPages, localization });
+    expect(unlocalized).not.toHaveProperty("localized", true);
+    expect(localized).toHaveProperty("localized", true);
   });
 });

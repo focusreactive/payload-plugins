@@ -69,7 +69,27 @@ describe("the page templates collection", () => {
     expect((await booted.request("/page-templates", { headers: callers.viewer })).status).toBe(200);
   });
 
-  it("is registered by the pageTemplates option", () => {
-    expect(booted.payload.collections["page-templates"]).toBeDefined();
+  it("keeps only the captured fields when content is patched alone", async () => {
+    const created = await save("editor", TEMPLATE);
+    const { doc } = (await created.json()) as { doc: { id: number } };
+    const response = await booted.request(
+      `/page-templates/${doc.id}`,
+      send({ content: { ...TEMPLATE.content, title: "x" } }, callers.editor)
+    );
+    expect(response.status).toBe(200);
+    const { doc: patched } = (await response.json()) as {
+      doc: { content: Record<string, unknown> };
+    };
+    expect(patched.content).not.toHaveProperty("title");
+  });
+
+  it("leaves a missing collection to the field validation", async () => {
+    const { collection: _, ...withoutCollection } = TEMPLATE;
+    const response = await save("editor", withoutCollection);
+    expect(response.status).toBe(400);
+    const { errors } = (await response.json()) as {
+      errors: { data?: { errors?: { path: string }[] } }[];
+    };
+    expect(errors[0]?.data?.errors?.map(({ path }) => path)).toContain("collection");
   });
 });

@@ -5,40 +5,19 @@ import {
   type CollectionConfig,
   type CollectionSlug,
   type Field,
-  type RelationshipField,
 } from "payload";
 
 import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG } from "../constants";
 import { sanitizeContent } from "./snapshot";
 import type { CapturedField, PageTemplatesOptions } from "./types";
 
-const TENANT_FIELD_NAME = "tenant";
-
 interface Args {
   guard: Guard<never>;
   options: PageTemplatesOptions;
   captured: Record<string, CapturedField[]>;
-  targets: CollectionConfig[];
   localeCodes: readonly string[] | undefined;
   mediaCollection: string;
 }
-
-const isTenantField = (field: Field): field is RelationshipField =>
-  field.type === "relationship" && field.name === TENANT_FIELD_NAME;
-
-const tenantFieldOf = (targets: CollectionConfig[]): Field[] => {
-  const tenant = targets.flatMap(({ fields }) => fields).find(isTenantField);
-  return tenant
-    ? [
-        {
-          name: TENANT_FIELD_NAME,
-          type: "relationship",
-          relationTo: tenant.relationTo,
-          admin: { position: "sidebar" },
-        } as RelationshipField,
-      ]
-    : [];
-};
 
 const keepCapturedContent =
   (
@@ -46,10 +25,11 @@ const keepCapturedContent =
     localeCodes: readonly string[] | undefined
   ): CollectionBeforeChangeHook =>
   ({ data, originalDoc }) => {
-    const collection = data.collection ?? originalDoc?.collection;
-    const fields = typeof collection === "string" ? captured[collection] : undefined;
+    const collection: unknown = data.collection ?? originalDoc?.collection;
+    if (typeof collection !== "string") return data;
+    const fields = Object.hasOwn(captured, collection) ? captured[collection] : undefined;
     if (fields === undefined) {
-      throw new APIError(`Page templates are not enabled for "${String(collection)}"`, 400);
+      throw new APIError(`Page templates are not enabled for "${collection}"`, 400);
     }
     return data.content === undefined
       ? data
@@ -60,7 +40,6 @@ export const createPageTemplatesCollection = ({
   guard,
   options,
   captured,
-  targets,
   localeCodes,
   mediaCollection,
 }: Args): CollectionConfig => {
@@ -94,7 +73,6 @@ export const createPageTemplatesCollection = ({
       options: options.collections.map((value) => ({ label: value, value })),
       admin: { readOnly: true, position: "sidebar" },
     },
-    ...tenantFieldOf(targets),
     { name: "content", type: "json", required: true, admin: { hidden: true } },
   ];
 
@@ -105,11 +83,9 @@ export const createPageTemplatesCollection = ({
       useAsTitle: "name",
       defaultColumns: ["name", "preview", "collection", "updatedAt"],
       group: ADMIN_GROUP,
-      hidden: false,
       ...overrides.admin,
     },
     fields: overrides.fields ? overrides.fields(defaultFields) : defaultFields,
-    timestamps: true,
     hooks: {
       ...overrides.hooks,
       beforeChange: [

@@ -401,7 +401,6 @@ const pageTemplatesCollectionsOf = ({
       guard,
       options: pageTemplates,
       captured,
-      targets,
       localeCodes: localeCodesOf(localization),
       mediaCollection,
     }),
