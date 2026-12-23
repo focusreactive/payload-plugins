@@ -1,9 +1,10 @@
 export const PRESETS_SKILL = {
   description:
-    "Block presets: find a saved block, put it on a page, save a page's block as a preset.",
+    "Block presets and page templates: find a saved block, put it on a page, save a page's block as a preset, start a page from a template.",
   body: `# Block presets
 
 Use this when the user wants to reuse a configured block: put a saved preset on a page, find presets, or save a block of a page as a preset.
+It also covers page templates, which hold all the blocks of a page.
 
 ## How it works
 
@@ -44,6 +45,22 @@ A preset has one block type, so filter by the block the user wants.
 3. Call \`createPresets\` with \`data\` set to \`{ "name": "<name>", "presetBlock": [ <row> ] }\`.
    Set \`tenant\` when the collection has the field and the page has a tenant.
    Pass \`locale\` when the user names the language of the preset.
+
+## Page templates
+
+- A project may also have page templates: documents of the \`page-templates\` collection, unless the project renamed it.
+  One template holds every blocks field of one page.
+- \`name\` is the template's name, \`collection\` the slug of the collection it belongs to, and \`content\` its rows.
+- \`content\` maps the data path of each blocks field, such as \`layout\` or \`content.sections\`, to its rows: \`{ "<field path>": [ <row>, ... ] }\`.
+  A localized field has rows per locale instead: \`{ "<field path>": { "<locale>": [ <row>, ... ] } }\`.
+  Rows have no \`id\`, and keep \`blockType\` at every level.
+- To create a page from a template, read the template with \`depth: 0\` and check that its \`collection\` is the page's collection.
+  Take the rows of the user's locale, else those of the default locale.
+  Call the page collection's create tool with \`draft: true\`, the rows at their field paths, and the other required fields the user gives you.
+  Leave out rows whose \`blockType\` the field does not take, and tell the user.
+- To save a page as a template, read the page with \`draft: true\` and \`depth: 0\`, take its blocks fields, and remove \`id\` at every level.
+  Call the template collection's create tool with \`data\` set to \`{ "name": "<name>", "collection": "<page collection slug>", "content": { ... } }\`.
+  Set \`tenant\` when the collection has the field and the page has a tenant.
 
 ## Rules
 
