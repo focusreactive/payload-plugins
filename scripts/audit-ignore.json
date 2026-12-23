@@ -1,7 +1,7 @@
 [
   {
     "package": "glob",
-    "advisories": ["GHSA-3g3m-2fjr-6pw4", "GHSA-c6wh-w8c3-cv3g"],
+    "advisories": ["GHSA-3g3m-2fjr-6pw4"],
     "reason": "payload-plugin-analytics > @google-analytics/data 5 > google-gax 5 > rimraf 5 > glob 10. google-gax declares rimraf but never imports it, so glob is never loaded. The fix is @google-analytics/data 7 (google-gax 6, no rimraf), which requires Node 22 and is a breaking change for the plugin.",
     "expires": "2027-03-03"
   },
@@ -33,6 +33,17 @@
     "package": "uuid",
     "advisories": ["GHSA-w5hq-g745-h8pq"],
     "reason": "payload-plugin-seo > @yoast/search-metadata-previews 3.0.0 (latest) > @wordpress/components > uuid 9. The bug needs a caller-supplied buffer to v3, v5 or v6; @wordpress/components only calls v4() without one.",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "domutils",
+    "advisories": [
+      "GHSA-42h4-gpjh-8xhf",
+      "GHSA-f3vc-4w2g-4762",
+      "GHSA-5pwf-qwq7-cwxj",
+      "GHSA-pvqx-4ghw-x6gp"
+    ],
+    "reason": "payload-plugin-seo > yoastseo 3.7.0 (latest) > htmlparser2 3, which pins domutils ^1.5.1; the fix is domutils 4.1.0. yoastseo only uses the htmlparser2 Parser with its own callbacks, and htmlparser2 3 loads domutils lazily from the DomUtils and FeedHandler getters, so domutils is never loaded.",
     "expires": "2027-03-03"
   }
 ]
