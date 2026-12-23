@@ -185,10 +185,13 @@ describe("creating a document from a page template", () => {
     expect(page.layout?.[0]?.children).toMatchObject([{ blockType: "card", text: "Kept" }]);
   });
 
-  it.each(["999999", "not-an-id"])("ignores a template that cannot be found: %s", async (id) => {
-    const page = await createdPage(`pageTemplate=${id}`);
-    expect(page.layout ?? []).toEqual([]);
-  });
+  it.each(["999999", "not-an-id", "1.5", "1e400"])(
+    "ignores a template that cannot be found: %s",
+    async (id) => {
+      const page = await createdPage(`pageTemplate=${id}`);
+      expect(page.layout ?? []).toEqual([]);
+    }
+  );
 
   it("ignores a template of another collection", async () => {
     const id = await templateWith(TEMPLATE.content);

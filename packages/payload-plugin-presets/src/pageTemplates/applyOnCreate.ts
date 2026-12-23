@@ -38,12 +38,21 @@ const askedTemplateOf = (req: PayloadRequest): string | undefined => {
   return typeof asked === "string" && asked !== "" ? asked : undefined;
 };
 
-const templateIdOf = (req: PayloadRequest, templatesSlug: string, asked: string) => {
+const integerIdOf = (asked: string): number | undefined => {
+  const id = Number(asked);
+  return Number.isSafeInteger(id) ? id : undefined;
+};
+
+const templateIdOf = (
+  req: PayloadRequest,
+  templatesSlug: string,
+  asked: string
+): TemplateId | undefined => {
   const idType =
     req.payload.collections[templatesSlug as CollectionSlug]?.customIDType ??
     req.payload.db.defaultIDType;
-  const id: TemplateId = idType === "number" ? Number(asked) : asked;
-  return isValidID(id, idType) ? id : undefined;
+  const id = idType === "number" ? integerIdOf(asked) : asked;
+  return id !== undefined && isValidID(id, idType) ? id : undefined;
 };
 
 const blocksAllowedBy = (field: BlocksField, referenced: readonly BlockShape[]): BlockShape[] =>
