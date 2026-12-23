@@ -164,6 +164,7 @@ Every collection named in `collections` must exist when `presetsPlugin` runs, or
 The plugin adds a `page-templates` collection (or `slug`) with these fields:
 
 - `name`: the template's name, localized when the config has localization.
+  In a locale it was not saved in, the admin shows the template as "<No Name>".
 - `preview`: an optional image from the media collection (`mediaCollection`).
 - `collection`: the collection the template belongs to, read-only.
 - `content`: the stored rows, a hidden JSON field.
@@ -203,20 +204,22 @@ It lists the templates of that collection and opens `/collections/<slug>/create?
 The document is filled in one of two ways:
 
 - In a collection with drafts and autosave, and without `versions.drafts.validate`, Payload creates the draft on the server when the create view opens.
-  A `beforeValidate` hook the plugin adds to the collection fills that draft from the template.
+  A `beforeOperation` hook the plugin adds to the collection fills that draft from the template, before Payload runs the fields.
 - In any other collection, including one with `versions.drafts.validate`, a hidden `ui` field named `pageTemplateOnCreate` fills the create form.
   The plugin appends it to each collection in `collections`.
   It stores no data, adds no column and no type, and is left out of list columns and bulk edit.
 
 The same hook fills any create through the REST API that carries `?pageTemplate=<id>`, such as `POST /api/pages?draft=true&pageTemplate=<id>`.
+Only the first create of a request takes the template; creates that hooks make during it are left alone.
 A create in every locale at once (`locale=all`) is left alone.
+The hook reports a template it does not apply, and rows it leaves out, only in the server log; the create form reports them in toasts.
 
 Either way:
 
 - The rows of the editor's locale are used, else those of the default locale.
 - Every row gets a new id.
-- Rows of a block the field no longer takes are left out, at any depth.
-  The toast of the create form and the warning of the server hook count only the top-level rows; nested rows are dropped without a count.
+- Rows of a block the field no longer takes are left out, at any depth, and counted in the toast or the server warning.
+- The field access, default values and field hooks of the collection apply to the template rows: a field the user may not create is left out of the document.
 - A template of another collection, or of another tenant, is not applied.
 - The template is read with the user's own rights; a template the user may not read is not applied.
 
@@ -257,6 +260,7 @@ plugins: [
 ```
 
 With `presetsPlugin` after `multiTenantPlugin`, the collection does not exist yet when multi-tenant runs: multi-tenant only logs a "missing collections" warning, and page templates get no tenant field and no tenant isolation.
+The tenant field must be named `tenant`; a `tenantField` renamed in multi-tenant is not supported.
 With `page-templates` not registered in multi-tenant, the templates are shared by every tenant, and the list of templates to overwrite shows them all.
 "New from template" relies on the list filter of multi-tenant to show only the templates of the current tenant.
 
