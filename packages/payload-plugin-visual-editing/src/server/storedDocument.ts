@@ -24,6 +24,7 @@ import type { VeDocument } from "../shared/protocol";
 import { topLevelNameOf } from "../shared/fieldKey";
 import { isPlainObject } from "../shared/plainObject";
 import { fieldEditContextOf } from "./hooks/storedValuesHook";
+import { rememberPageWrite } from "./pageWrites";
 
 type User = PayloadRequest["user"];
 
@@ -290,10 +291,16 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
     },
     readAsTheEditor: async (read) =>
       kind.find(await callerOf(payload, read.user), readOptionsOf(read)),
-    saveDraft: async (save) => kind.update(await callerOf(payload, save.user), saveOptionsOf(save)),
+    saveDraft: async (save) => {
+      const saved = await kind.update(await callerOf(payload, save.user), saveOptionsOf(save));
+      await rememberPageWrite(payload, document, saved);
+      return saved;
+    },
     saveDraftAsStored: async (save) => {
       const writer = await storedWriterOf(payload, save.user, kind.slug);
-      return project(await kind.update(writer, saveOptionsOf(save)), (doc) => doc);
+      const saved = await kind.update(writer, saveOptionsOf(save));
+      await rememberPageWrite(payload, document, saved);
+      return project(saved, (doc) => doc);
     },
     titleField() {
       const admin = entity()?.admin;

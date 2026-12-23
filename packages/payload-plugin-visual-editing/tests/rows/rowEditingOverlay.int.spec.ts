@@ -46,6 +46,7 @@ import {
   DATA_VE_GHOST_ATTR,
   FORESEEN_GONE,
   FORESEEN_HIDDEN,
+  FORESEEN_MOVE_MS,
 } from "../../src/client/rows/foreseenRows";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 
@@ -668,6 +669,63 @@ describe("row operations on the page", () => {
 
       expect(clickOnTheToolbarByThePointer().defaultPrevented).toBe(true);
       chip.remove();
+    });
+
+    it("take a press on the toolbar that came under the pointer resting on its row", async () => {
+      start();
+      await enterTheRowAt(FROM);
+
+      (layer() as Element).dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+
+      expect(clickOnTheToolbarByThePointer().defaultPrevented).toBe(false);
+    });
+
+    it("keep a row moved from the toolbar under the pointer, so the next press lands on the same toolbar", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      moveOnto(layer() as Element);
+      const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+
+      await press(ROW_ACTIONS.up);
+      drawn(grid, 0);
+      await vi.advanceTimersByTimeAsync(FORESEEN_MOVE_MS);
+
+      expect(scrollBy).toHaveBeenCalledWith({ behavior: "instant", top: -200 });
+      scrollBy.mockRestore();
+    });
+
+    it("keep that row under the pointer after the page renders its rows again, until the pointer moves", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      moveOnto(layer() as Element);
+      const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+
+      await press(ROW_ACTIONS.up);
+      await vi.advanceTimersByTimeAsync(FORESEEN_MOVE_MS);
+      drawn(grid, 120);
+      main.append(element("p", "rendered again"));
+      await settle();
+      expect(scrollBy).toHaveBeenLastCalledWith({ behavior: "instant", top: -80 });
+
+      pointAt(grid, { x: FROM.x + 40, y: FROM.y });
+      drawn(grid, 60);
+      main.append(element("p", "rendered once more"));
+      await settle();
+      expect(scrollBy).toHaveBeenCalledTimes(1);
+      scrollBy.mockRestore();
+    });
+
+    it("leave the scroll of the page alone after a move pressed by keyboard", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+
+      await press(ROW_ACTIONS.up);
+      drawn(grid, 0);
+      await vi.advanceTimersByTimeAsync(FORESEEN_MOVE_MS);
+
+      expect(scrollBy).not.toHaveBeenCalled();
+      scrollBy.mockRestore();
     });
 
     it("stay on their row while the pointer rests right at the toolbar, off the straight way to it", async () => {
