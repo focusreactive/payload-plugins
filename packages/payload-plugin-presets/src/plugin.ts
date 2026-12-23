@@ -15,49 +15,15 @@ import type {
 } from "payload";
 
 import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates";
-import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG, PACKAGE_NAME } from "./constants";
+import { getPluginComponentPath } from "./componentPath";
+import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG } from "./constants";
 import { PRESETS_SKILL } from "./mcp/skill";
 import { capturedFieldsOf } from "./pageTemplates/capturedFields";
 import { createPageTemplatesCollection } from "./pageTemplates/collection";
-import type {
-  CapturedField,
-  PageTemplatesClientConfig,
-  PageTemplatesOptions,
-} from "./pageTemplates/types";
-import { withPageTemplateComponents } from "./pageTemplates/wire";
+import type { PageTemplatesClientConfig, PageTemplatesOptions } from "./pageTemplates/types";
+import { wirePageTemplates } from "./pageTemplates/wire";
 
 const DEFAULT_SLUG = "presets";
-
-/**
- * Generates component path for Payload admin components.
- *
- * For npm packages: 'package-name/client#ComponentName'
- * For local dev: 'basePath/componentPath#ComponentName'
- *
- * @param packageName - npm package name or local path (e.g. '@focusreactive/payload-plugin-presets' or '@/plugins/presetsPlugin')
- * @param componentPath - relative path within plugin (e.g. 'components/PresetAdminComponentPreview')
- * @param componentName - exported component name
- */
-export function getPluginComponentPath(
-  packageName: string | undefined,
-  componentPath: string,
-  componentName: string,
-  entry: "client" | "rsc" = "client"
-): string {
-  const resolvedName = packageName ?? PACKAGE_NAME;
-
-  // If it looks like a local path (@/ or ./ or ../), use full component path
-  if (
-    resolvedName.startsWith("@/") ||
-    resolvedName.startsWith("./") ||
-    resolvedName.startsWith("../")
-  ) {
-    return `${resolvedName}/${componentPath}#${componentName}`;
-  }
-
-  // For npm package: 'package-name/client#Component' or 'package-name/rsc#Component'
-  return `${resolvedName}/${entry}#${componentName}`;
-}
 
 /** Client-side config stored in admin.custom.presetsPlugin */
 export interface PresetsPluginClientConfig {
@@ -373,7 +339,7 @@ const localeCodesOf = (localization: Config["localization"]): string[] | undefin
     ? localization.locales.map((locale) => (typeof locale === "string" ? locale : locale.code))
     : undefined;
 
-const pageTemplatesCollectionsOf = ({
+const pageTemplatesOf = ({
   guard,
   pageTemplates,
   collections,
@@ -385,8 +351,8 @@ const pageTemplatesCollectionsOf = ({
   collections: CollectionConfig[];
   localization: Config["localization"];
   mediaCollection: string;
-}): { collections: CollectionConfig[]; captured: Record<string, CapturedField[]> } => {
-  if (!pageTemplates) return { collections: [], captured: {} };
+}): { collections: CollectionConfig[]; client?: PageTemplatesClientConfig } => {
+  if (!pageTemplates) return { collections: [] };
   if (pageTemplates.overrides && "access" in pageTemplates.overrides) {
     throw new TypeError(
       "[presets] pageTemplates.overrides.access is not accepted: access comes from the access policy"
@@ -412,7 +378,7 @@ const pageTemplatesCollectionsOf = ({
         mediaCollection,
       }),
     ],
-    captured,
+    client: { slug: pageTemplates.slug ?? DEFAULT_PAGE_TEMPLATES_SLUG, collections: captured },
   };
 };
 
@@ -616,37 +582,21 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
 
       const presetsCollection = createPresetsCollection(guard, config, effectivePresetTypes);
 
-      const { collections: pageTemplatesCollections, captured } = pageTemplatesCollectionsOf({
-        guard,
-        pageTemplates: config.pageTemplates,
-        collections: transformedCollections,
-        localization: incomingConfig.localization,
-        mediaCollection,
-      });
-
-      const pageTemplateComponentPath = (componentName: string) =>
-        getPluginComponentPath(
-          packageName,
-          `components/pageTemplates/${componentName}`,
-          componentName
-        );
-      const wiredCollections = transformedCollections.map((collection) =>
-        Object.hasOwn(captured, collection.slug)
-          ? withPageTemplateComponents(collection, pageTemplateComponentPath)
-          : collection
-      );
+      const { collections: pageTemplatesCollections, client: pageTemplatesClient } =
+        pageTemplatesOf({
+          guard,
+          pageTemplates: config.pageTemplates,
+          collections: transformedCollections,
+          localization: incomingConfig.localization,
+          mediaCollection,
+        });
 
       const clientConfig: PresetsPluginClientConfig = {
         slug: slug as CollectionSlug,
         presetTypes: effectivePresetTypes.map((pt) => pt.slug),
         excludeKeys: ["id", "blockType", "blockName", "experiment"],
         mediaCollection,
-        ...(config.pageTemplates && {
-          pageTemplates: {
-            slug: config.pageTemplates.slug ?? DEFAULT_PAGE_TEMPLATES_SLUG,
-            collections: captured,
-          },
-        }),
+        ...(pageTemplatesClient && { pageTemplates: pageTemplatesClient }),
       };
 
       // Merge translations with English fallback for unsupported languages
@@ -703,7 +653,11 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
           ...incomingConfig.i18n,
           translations: mergedTranslations,
         },
-        collections: [...wiredCollections, presetsCollection, ...pageTemplatesCollections],
+        collections: [
+          ...wirePageTemplates(transformedCollections, pageTemplatesClient, packageName),
+          presetsCollection,
+          ...pageTemplatesCollections,
+        ],
         globals: transformedGlobals,
       };
     },

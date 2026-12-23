@@ -1,10 +1,13 @@
 import type { CollectionConfig } from "payload";
 
+import { getPluginComponentPath } from "../componentPath";
+import type { PageTemplatesClientConfig } from "./types";
+
 type ComponentPathOf = (componentName: string) => string;
 
 const appended = <T>(existing: T[] | undefined, added: T): T[] => [...(existing ?? []), added];
 
-export const withPageTemplateComponents = (
+const withPageTemplateComponents = (
   collection: CollectionConfig,
   pathOf: ComponentPathOf
 ): CollectionConfig => ({
@@ -31,3 +34,18 @@ export const withPageTemplateComponents = (
     },
   },
 });
+
+export const wirePageTemplates = (
+  collections: CollectionConfig[],
+  client: PageTemplatesClientConfig | undefined,
+  packageName: string | undefined
+): CollectionConfig[] => {
+  if (!client) return collections;
+  const pathOf: ComponentPathOf = (componentName) =>
+    getPluginComponentPath(packageName, `components/pageTemplates/${componentName}`, componentName);
+  return collections.map((collection) =>
+    Object.hasOwn(client.collections, collection.slug)
+      ? withPageTemplateComponents(collection, pathOf)
+      : collection
+  );
+};

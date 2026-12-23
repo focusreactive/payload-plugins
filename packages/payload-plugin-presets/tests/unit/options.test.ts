@@ -144,7 +144,7 @@ describe("the plugin's options", () => {
     expect(pages?.admin?.components?.edit?.beforeDocumentControls).toContain(
       "@focus-reactive/payload-plugin-presets/client#ApplyPageTemplateOnCreate"
     );
-    expect(media?.admin?.components?.listMenuItems).toBeUndefined();
+    expect(media?.admin?.components).toEqual({});
     expect(config.admin?.custom?.presetsPlugin?.pageTemplates).toEqual({
       slug: "page-templates",
       collections: { pages: [{ path: "layout", localizedAt: null, blockSlugs: ["hero"] }] },
@@ -202,5 +202,18 @@ describe("the plugin's options", () => {
     ]);
     expect(pages.admin?.components?.listMenuItems).toEqual(["./OwnListItem#OwnListItem"]);
     expect(pages.admin?.components?.edit?.editMenuItems).toEqual(["./OwnEditItem#OwnEditItem"]);
+    expect(pages.admin?.components?.edit?.beforeDocumentControls).toEqual([
+      "./OwnControl#OwnControl",
+    ]);
+  });
+
+  it("hang nothing on any collection without the page templates option", async () => {
+    const config = await configWith({ access: policy.plugins["presets-plugin"] }, withPages);
+    const pages = config.collections.find(({ slug }) => slug === "pages");
+
+    expect(pages?.admin?.components?.listMenuItems).toBeUndefined();
+    expect(pages?.admin?.components?.edit?.editMenuItems).toBeUndefined();
+    expect(pages?.admin?.components?.edit?.beforeDocumentControls).toBeUndefined();
+    expect(config.admin?.custom?.presetsPlugin).not.toHaveProperty("pageTemplates");
   });
 });
