@@ -3,7 +3,8 @@ import { reactCompilerForEsbuild } from "@repo/build-config/reactCompiler";
 
 export const COMPILED_BY_REACT_COMPILER = {
   include: /\/src\/components\/.*\.tsx?$/u,
-  exclude: /\/presetActions\/BlockLabelServerWrapper\.tsx$/u,
+  exclude:
+    /\/(?:presetActions\/BlockLabelServerWrapper|pageTemplates\/ApplyPageTemplateOnCreate)\.tsx$/u,
   target: "19",
 } as const;
 

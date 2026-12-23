@@ -27,3 +27,9 @@ export interface PageTemplatesClientConfig {
   slug: string;
   collections: Record<string, CapturedField[]>;
 }
+
+export interface PageTemplateOnCreateProps {
+  templatesSlug: string;
+  captured: CapturedField[];
+  defaultLocale?: string;
+}

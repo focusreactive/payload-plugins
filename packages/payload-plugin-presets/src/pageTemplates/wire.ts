@@ -1,10 +1,11 @@
-import type { CollectionConfig } from "payload";
+import type { CollectionConfig, Field } from "payload";
 
 import { getPluginComponentPath } from "../componentPath";
+import { PAGE_TEMPLATE_FIELD } from "../constants";
 import { applyPageTemplateOnCreate } from "./applyOnCreate";
-import type { PageTemplatesClientConfig } from "./types";
+import type { PageTemplateOnCreateProps, PageTemplatesClientConfig } from "./types";
 
-type ComponentPathOf = (componentName: string) => string;
+type ComponentPathOf = (componentName: string, entry?: "client" | "rsc") => string;
 
 const appended = <T>(existing: T[] | undefined, added: T): T[] => [...(existing ?? []), added];
 
@@ -27,33 +28,49 @@ const withPageTemplateComponents = (
           collection.admin?.components?.edit?.editMenuItems,
           pathOf("SaveAsPageTemplate")
         ),
-        beforeDocumentControls: appended(
-          collection.admin?.components?.edit?.beforeDocumentControls,
-          pathOf("ApplyPageTemplateOnCreate")
-        ),
       },
     },
   },
 });
 
+const pageTemplateOnCreateField = (
+  pathOf: ComponentPathOf,
+  serverProps: PageTemplateOnCreateProps
+): Field => {
+  const [path, exportName] = pathOf("ApplyPageTemplateOnCreate", "rsc").split("#");
+  return {
+    name: PAGE_TEMPLATE_FIELD,
+    type: "ui",
+    admin: {
+      disableListColumn: true,
+      components: { Field: { path, exportName, serverProps } },
+    },
+  };
+};
+
 const withPageTemplateOnCreate = (
   collection: CollectionConfig,
   client: PageTemplatesClientConfig,
-  defaultLocale: string | undefined
-): CollectionConfig => ({
-  ...collection,
-  hooks: {
-    ...collection.hooks,
-    beforeValidate: appended(
-      collection.hooks?.beforeValidate,
-      applyPageTemplateOnCreate({
-        templatesSlug: client.slug,
-        captured: client.collections[collection.slug] ?? [],
-        defaultLocale,
-      })
-    ),
-  },
-});
+  defaultLocale: string | undefined,
+  pathOf: ComponentPathOf
+): CollectionConfig => {
+  const onCreate: PageTemplateOnCreateProps = {
+    templatesSlug: client.slug,
+    captured: client.collections[collection.slug] ?? [],
+    ...(defaultLocale !== undefined && { defaultLocale }),
+  };
+  return {
+    ...collection,
+    fields: appended(collection.fields, pageTemplateOnCreateField(pathOf, onCreate)),
+    hooks: {
+      ...collection.hooks,
+      beforeValidate: appended(
+        collection.hooks?.beforeValidate,
+        applyPageTemplateOnCreate(onCreate)
+      ),
+    },
+  };
+};
 
 export const wirePageTemplates = (
   collections: CollectionConfig[],
@@ -62,14 +79,20 @@ export const wirePageTemplates = (
   defaultLocale: string | undefined
 ): CollectionConfig[] => {
   if (!client) return collections;
-  const pathOf: ComponentPathOf = (componentName) =>
-    getPluginComponentPath(packageName, `components/pageTemplates/${componentName}`, componentName);
+  const pathOf: ComponentPathOf = (componentName, entry) =>
+    getPluginComponentPath(
+      packageName,
+      `components/pageTemplates/${componentName}`,
+      componentName,
+      entry
+    );
   return collections.map((collection) =>
     Object.hasOwn(client.collections, collection.slug)
       ? withPageTemplateOnCreate(
           withPageTemplateComponents(collection, pathOf),
           client,
-          defaultLocale
+          defaultLocale,
+          pathOf
         )
       : collection
   );

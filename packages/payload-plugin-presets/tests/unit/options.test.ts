@@ -1,7 +1,7 @@
 import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { multiTenantPlugin } from "@payloadcms/plugin-multi-tenant";
-import { buildConfig, type CollectionConfig, type Config } from "payload";
+import { buildConfig, type CollectionConfig, type Config, type UIField } from "payload";
 import { describe, expect, it } from "vitest";
 
 import { presetsPlugin } from "../../src/plugin";
@@ -44,6 +44,11 @@ const pageTemplatesFieldsNamed = async (name: string, extra: Partial<Config>) =>
 };
 
 const multiTenant = multiTenantPlugin({ collections: { pages: {}, "page-templates": {} } });
+
+const onCreateFieldOf = (collection: CollectionConfig | undefined) =>
+  collection?.fields.find(
+    (field): field is UIField => field.type === "ui" && field.name === "pageTemplateOnCreate"
+  );
 
 const presetsWithPageTemplates = presetsPlugin(
   withPageTemplates as Parameters<typeof presetsPlugin>[0]
@@ -130,6 +135,16 @@ describe("the plugin's options", () => {
     expect(localized).toHaveProperty("localized", true);
   });
 
+  it("tell the create form applier the default locale of a localized config", async () => {
+    const localization = { locales: ["en", "es"], defaultLocale: "es" };
+    const config = await configWith(withPageTemplates, { ...withPages, localization });
+    const pages = config.collections.find(({ slug }) => slug === "pages");
+
+    expect(onCreateFieldOf(pages)?.admin?.components?.Field).toMatchObject({
+      serverProps: { defaultLocale: "es" },
+    });
+  });
+
   it("hang the page template components on the chosen collections and pass their fields to the admin", async () => {
     const config = await configWith(withPageTemplates, withPages);
     const pages = config.collections.find(({ slug }) => slug === "pages");
@@ -141,10 +156,25 @@ describe("the plugin's options", () => {
     expect(pages?.admin?.components?.listMenuItems).toContain(
       "@focus-reactive/payload-plugin-presets/client#NewFromPageTemplate"
     );
-    expect(pages?.admin?.components?.edit?.beforeDocumentControls).toContain(
-      "@focus-reactive/payload-plugin-presets/client#ApplyPageTemplateOnCreate"
-    );
+    expect(onCreateFieldOf(pages)).toMatchObject({
+      name: "pageTemplateOnCreate",
+      type: "ui",
+      admin: {
+        disableListColumn: true,
+        components: {
+          Field: {
+            path: "@focus-reactive/payload-plugin-presets/rsc",
+            exportName: "ApplyPageTemplateOnCreate",
+            serverProps: {
+              templatesSlug: "page-templates",
+              captured: [{ path: "layout", localizedAt: null, blockSlugs: ["hero"] }],
+            },
+          },
+        },
+      },
+    });
     expect(media?.admin?.components).toEqual({});
+    expect(onCreateFieldOf(media)).toBeUndefined();
     expect(config.admin?.custom?.presetsPlugin?.pageTemplates).toEqual({
       slug: "page-templates",
       collections: { pages: [{ path: "layout", localizedAt: null, blockSlugs: ["hero"] }] },
@@ -164,9 +194,10 @@ describe("the plugin's options", () => {
     expect(pages?.admin?.components?.listMenuItems).toContain(
       "@/plugins/presets/components/pageTemplates/NewFromPageTemplate#NewFromPageTemplate"
     );
-    expect(pages?.admin?.components?.edit?.beforeDocumentControls).toContain(
-      "@/plugins/presets/components/pageTemplates/ApplyPageTemplateOnCreate#ApplyPageTemplateOnCreate"
-    );
+    expect(onCreateFieldOf(pages)?.admin?.components?.Field).toMatchObject({
+      path: "@/plugins/presets/components/pageTemplates/ApplyPageTemplateOnCreate",
+      exportName: "ApplyPageTemplateOnCreate",
+    });
   });
 
   it("keep the chosen collection's own menu items and controls", async () => {
@@ -198,7 +229,6 @@ describe("the plugin's options", () => {
     ]);
     expect(wired?.admin?.components?.edit?.beforeDocumentControls).toEqual([
       "./OwnControl#OwnControl",
-      "@focus-reactive/payload-plugin-presets/client#ApplyPageTemplateOnCreate",
     ]);
     expect(pages.admin?.components?.listMenuItems).toEqual(["./OwnListItem#OwnListItem"]);
     expect(pages.admin?.components?.edit?.editMenuItems).toEqual(["./OwnEditItem#OwnEditItem"]);
@@ -213,7 +243,7 @@ describe("the plugin's options", () => {
 
     expect(pages?.admin?.components?.listMenuItems).toBeUndefined();
     expect(pages?.admin?.components?.edit?.editMenuItems).toBeUndefined();
-    expect(pages?.admin?.components?.edit?.beforeDocumentControls).toBeUndefined();
+    expect(onCreateFieldOf(pages)).toBeUndefined();
     expect(config.admin?.custom?.presetsPlugin).not.toHaveProperty("pageTemplates");
   });
 });
