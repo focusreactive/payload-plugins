@@ -10,6 +10,7 @@ import type {
 import { caller } from "@focus-reactive/payload-plugin-guard";
 
 import { cleanPresetData } from "./components/utils";
+import { BLOCK_TYPE_KEY, type DocumentId, idOf, isRecord, TENANT_FIELD } from "./documentValues";
 
 type BlockTemplate = {
   id: string;
@@ -45,8 +46,6 @@ type PresetBlockTemplatesOptions = {
 
 type CustomConfig = Config["custom"];
 
-type DocumentId = number | string;
-
 type Picture = { imageURL?: string; imageAltText?: string };
 
 type PresetTemplate = { template: BlockTemplate; preview: DocumentId | undefined };
@@ -57,27 +56,14 @@ export const BLOCK_TEMPLATES_CUSTOM_KEY = "blockTemplates";
 
 export const PRESET_TEMPLATES_LIMIT = 100;
 
-const TENANT_FIELD = "tenant";
-
-const BLOCK_TYPE_KEY = "blockType";
-
 const BLOCK_TYPE_OF_A_PRESET = "presetBlock.blockType";
 
 const PRESET_FIELDS: SelectType = { name: true, presetBlock: true, preview: true };
 
 const TENANT_ALONE: SelectType = { [TENANT_FIELD]: true };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const textOf = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
-
-const idOf = (value: unknown): DocumentId | undefined => {
-  if (typeof value === "string" && value !== "") return value;
-  if (typeof value === "number") return value;
-  return isRecord(value) ? idOf(value.id) : undefined;
-};
 
 const dataOf = (block: Record<string, unknown>, excludeKeys: Set<string>) => {
   const excludedInsideTheBlock = new Set(excludeKeys);

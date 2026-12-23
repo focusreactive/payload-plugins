@@ -20,7 +20,7 @@ it("shows the nav groups in order, each with its collections and globals", () =>
   expect([...groups]).toEqual([
     ["Content", ["media", "page", "testimonials"]],
     ["Blog", ["categories", "authors", "posts"]],
-    ["Visual sections", ["header", "footer", "globalBlock", "presets"]],
+    ["Visual sections", ["header", "footer", "globalBlock", "presets", "page-templates"]],
     ["Editorial", ["workflow-instances"]],
     ["Site", ["redirects", "site-settings"]],
     ["Team & access", ["users", "audit-events", "payload-mcp-api-keys"]],

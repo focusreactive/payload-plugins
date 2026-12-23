@@ -337,6 +337,10 @@ export const plugins: Plugin[] = [
       fields: (defaultFields: Field[]) => defaultFields.map(withBlockNameCell),
     },
     packageName: "@focus-reactive/payload-plugin-presets",
+    pageTemplates: {
+      collections: ["page"],
+      overrides: { admin: { group: ADMIN_GROUPS.visualSections } },
+    },
   }),
 
   // `presets` only exists once presetsPlugin has run, so it gets its own pass. The plugin is

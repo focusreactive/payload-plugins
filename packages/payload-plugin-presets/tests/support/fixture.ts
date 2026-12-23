@@ -19,7 +19,7 @@ import {
 
 import { presetsPlugin } from "../../src/plugin";
 
-export type Role = "admin" | "editor" | "viewer";
+export type Role = "admin" | "editor" | "author" | "viewer";
 
 const rolesOf = (req: PayloadRequest): readonly string[] =>
   req.user?.collection === "users" ? ((req.user as { roles?: string[] }).roles ?? []) : [];
@@ -29,6 +29,8 @@ const hasRole = (...roles: Role[]) =>
 
 const isAdmin = hasRole("admin");
 const isEditor = hasRole("admin", "editor");
+const isAuthor = hasRole("admin", "editor", "author");
+const readsTemplates = hasRole("admin", "editor", "viewer");
 const isStaff = gate(({ req }) => req.user?.collection === "users");
 
 export const policy = defineAccessPolicy({
@@ -42,9 +44,24 @@ export const policy = defineAccessPolicy({
       admin: isStaff,
     },
     customers: { create: nobody, read: nobody, update: nobody, delete: nobody, admin: nobody },
-    pages: { create: isEditor, read: isStaff, update: isEditor, delete: isAdmin },
+    pages: {
+      create: isAuthor,
+      read: isStaff,
+      update: isAuthor,
+      delete: isAdmin,
+      readVersions: isStaff,
+      fields: { "layout.hero.script": { create: isAdmin } },
+    },
+    tenants: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
+    landings: { create: isAuthor, read: isStaff, update: isAuthor, delete: isAdmin },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
+    "page-templates": {
+      create: isEditor,
+      read: readsTemplates,
+      update: isEditor,
+      delete: isEditor,
+    },
     "payload-kv": "payload-default",
     "payload-locked-documents": "payload-default",
     "payload-preferences": "payload-default",
@@ -57,13 +74,29 @@ export const policy = defineAccessPolicy({
   },
 });
 
+export const FAILING_TITLE = "boom";
+
+export const TENANT_HEADER = "x-tenant";
+
+const tenantOfTheRequest = ({ req }: { req: PayloadRequest }) => {
+  const tenant = Number(req.headers.get(TENANT_HEADER));
+  return Number.isSafeInteger(tenant) && tenant > 0 ? tenant : undefined;
+};
+
+export const COPYING_TITLE = "copied on save";
+
+export const COPY_TITLE = "the copy";
+
+export const queriesOfTheLastPage: { beforeValidate?: unknown; afterChange?: unknown } = {};
+
 const config = (dir: string, url: string) =>
   buildConfig({
     secret: "presets-integration-secret",
     telemetry: false,
     typescript: { autoGenerate: false },
-    db: sqliteAdapter({ client: { url } }),
+    db: sqliteAdapter({ client: { url }, transactionOptions: {} }),
     admin: { user: "users" },
+    localization: { locales: ["en", "es"], defaultLocale: "en" },
     collections: [
       {
         slug: "users",
@@ -73,16 +106,21 @@ const config = (dir: string, url: string) =>
             name: "roles",
             type: "select",
             hasMany: true,
-            options: ["admin", "editor", "viewer"],
+            options: ["admin", "editor", "author", "viewer"],
           },
         ],
       },
       { slug: "customers", auth: true, fields: [] },
-      { slug: "media", upload: { staticDir: join(dir, "media") }, fields: [] },
+      { slug: "tenants", fields: [{ name: "name", type: "text" }] },
       {
-        slug: "pages",
+        slug: "landings",
         fields: [
-          { name: "title", type: "text" },
+          {
+            name: "tenant",
+            type: "relationship",
+            relationTo: "tenants",
+            defaultValue: tenantOfTheRequest,
+          },
           {
             name: "layout",
             type: "blocks",
@@ -90,8 +128,102 @@ const config = (dir: string, url: string) =>
           },
         ],
       },
+      { slug: "media", upload: { staticDir: join(dir, "media") }, fields: [] },
+      {
+        slug: "pages",
+        versions: { drafts: { autosave: true } },
+        hooks: {
+          beforeValidate: [
+            ({ data, req }) => {
+              queriesOfTheLastPage.beforeValidate = { ...req.query };
+              return data;
+            },
+          ],
+          afterChange: [
+            async ({ doc, req }) => {
+              queriesOfTheLastPage.afterChange = { ...req.query };
+              if (doc.title === FAILING_TITLE) throw new Error(`${FAILING_TITLE} was refused`);
+              if (doc.title === COPYING_TITLE) {
+                await req.payload.create({
+                  collection: "pages",
+                  data: { title: COPY_TITLE },
+                  draft: true,
+                  req,
+                });
+              }
+              return doc;
+            },
+          ],
+        },
+        fields: [
+          { name: "title", type: "text" },
+          {
+            type: "tabs",
+            tabs: [
+              {
+                label: "Hero",
+                fields: [
+                  {
+                    name: "hero",
+                    type: "blocks",
+                    localized: true,
+                    blocks: [{ slug: "heroBanner", fields: [{ name: "heading", type: "text" }] }],
+                  },
+                ],
+              },
+              {
+                label: "Content",
+                fields: [
+                  {
+                    name: "layout",
+                    type: "blocks",
+                    blocks: [
+                      {
+                        slug: "hero",
+                        fields: [
+                          { name: "heading", type: "text" },
+                          { name: "script", type: "text" },
+                          { name: "variant", type: "text", defaultValue: () => "plain" },
+                        ],
+                      },
+                      {
+                        slug: "cards",
+                        fields: [
+                          {
+                            name: "items",
+                            type: "array",
+                            fields: [{ name: "label", type: "text" }],
+                          },
+                          {
+                            name: "children",
+                            type: "blocks",
+                            blocks: [{ slug: "card", fields: [{ name: "text", type: "text" }] }],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
     ],
-    plugins: [presetsPlugin({ access: policy.plugins["presets-plugin"] })],
+    plugins: [
+      presetsPlugin({
+        access: policy.plugins["presets-plugin"],
+        pageTemplates: {
+          collections: ["pages", "landings"],
+          overrides: {
+            fields: (defaults) => [
+              ...defaults,
+              { name: "tenant", type: "relationship", relationTo: "tenants" },
+            ],
+          },
+        },
+      }),
+    ],
   });
 
 export interface Booted {

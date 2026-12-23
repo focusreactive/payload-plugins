@@ -7,6 +7,7 @@ import type {
   Block,
   CollectionConfig,
   CollectionSlug,
+  Config,
   Field,
   Plugin,
   StaticLabel,
@@ -14,41 +15,16 @@ import type {
 } from "payload";
 
 import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates";
-import { PACKAGE_NAME } from "./constants";
+import { getPluginComponentPath } from "./componentPath";
+import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG } from "./constants";
 import { PRESETS_SKILL } from "./mcp/skill";
+import { capturedFieldsOf } from "./pageTemplates/capturedFields";
+import { createPageTemplatesCollection } from "./pageTemplates/collection";
+import { localeCodesOf } from "./pageTemplates/localeCodes";
+import type { PageTemplatesClientConfig, PageTemplatesOptions } from "./pageTemplates/types";
+import { wirePageTemplates } from "./pageTemplates/wire";
 
 const DEFAULT_SLUG = "presets";
-
-/**
- * Generates component path for Payload admin components.
- *
- * For npm packages: 'package-name/client#ComponentName'
- * For local dev: 'basePath/componentPath#ComponentName'
- *
- * @param packageName - npm package name or local path (e.g. '@focusreactive/payload-plugin-presets' or '@/plugins/presetsPlugin')
- * @param componentPath - relative path within plugin (e.g. 'components/PresetAdminComponentPreview')
- * @param componentName - exported component name
- */
-export function getPluginComponentPath(
-  packageName: string | undefined,
-  componentPath: string,
-  componentName: string,
-  entry: "client" | "rsc" = "client"
-): string {
-  const resolvedName = packageName ?? PACKAGE_NAME;
-
-  // If it looks like a local path (@/ or ./ or ../), use full component path
-  if (
-    resolvedName.startsWith("@/") ||
-    resolvedName.startsWith("./") ||
-    resolvedName.startsWith("../")
-  ) {
-    return `${resolvedName}/${componentPath}#${componentName}`;
-  }
-
-  // For npm package: 'package-name/client#Component' or 'package-name/rsc#Component'
-  return `${resolvedName}/${entry}#${componentName}`;
-}
 
 /** Client-side config stored in admin.custom.presetsPlugin */
 export interface PresetsPluginClientConfig {
@@ -58,6 +34,7 @@ export interface PresetsPluginClientConfig {
   excludeKeys: string[];
   /** Media collection slug for preview images (default: 'media') */
   mediaCollection: string;
+  pageTemplates?: PageTemplatesClientConfig;
 }
 
 export interface PresetType {
@@ -99,6 +76,7 @@ export interface PresetsPluginConfig {
     /** Admin config overrides */
     admin?: Partial<CollectionConfig["admin"]>;
   };
+  pageTemplates?: PageTemplatesOptions;
 }
 
 const createPresetsCollection = (
@@ -188,7 +166,7 @@ const createPresetsCollection = (
     admin: {
       useAsTitle: "name",
       defaultColumns: ["name", "preview", "updatedAt"],
-      group: "Collections",
+      group: ADMIN_GROUP,
       description: {
         en: "One preset = one block type. Add one block to store its field values.",
         es: "Un preset = un tipo de bloque. Añade un bloque para guardar sus valores.",
@@ -357,6 +335,49 @@ function buildEffectivePresetTypes(
   }));
 }
 
+const pageTemplatesOf = ({
+  guard,
+  pageTemplates,
+  collections,
+  localization,
+  mediaCollection,
+}: {
+  guard: Guard<never>;
+  pageTemplates: PageTemplatesOptions | undefined;
+  collections: CollectionConfig[];
+  localization: Config["localization"];
+  mediaCollection: string;
+}): { collections: CollectionConfig[]; client?: PageTemplatesClientConfig } => {
+  if (!pageTemplates) return { collections: [] };
+  if (pageTemplates.overrides && "access" in pageTemplates.overrides) {
+    throw new TypeError(
+      "[presets] pageTemplates.overrides.access is not accepted: access comes from the access policy"
+    );
+  }
+  const targets = pageTemplates.collections.map((target) => {
+    const collection = collections.find(({ slug: candidate }) => candidate === target);
+    if (!collection) {
+      throw new TypeError(`[presets] pageTemplates.collections: no collection "${target}"`);
+    }
+    return collection;
+  });
+  const captured = Object.fromEntries(
+    targets.map(({ slug, fields }) => [slug, capturedFieldsOf(fields, Boolean(localization))])
+  );
+  return {
+    collections: [
+      createPageTemplatesCollection({
+        guard,
+        options: pageTemplates,
+        captured,
+        localeCodes: localeCodesOf(localization),
+        mediaCollection,
+      }),
+    ],
+    client: { slug: pageTemplates.slug ?? DEFAULT_PAGE_TEMPLATES_SLUG, collections: captured },
+  };
+};
+
 const pluginTranslations = {
   en: {
     presetsPlugin: {
@@ -402,6 +423,25 @@ const pluginTranslations = {
         cancel: "Cancel",
         errorForbidden: 'You don\'t have permission to delete the preset "{{name}}".',
         errorFailed: 'The preset "{{name}}" could not be deleted. Try again.',
+      },
+      pageTemplates: {
+        saveMenuItem: "Save as page template",
+        saveHeading: "Save as page template",
+        saveNote:
+          "The template is taken from the last saved version. Unsaved changes are not included.",
+        nameLabel: "Template name",
+        overwriteLabel: "Or overwrite a template",
+        overwriteNone: "New template",
+        save: "Save template",
+        saving: "Saving…",
+        saved: "Saved page template {{name}}",
+        saveFailed: "Couldn't save the page template: {{message}}",
+        newMenuItem: "New from template",
+        applied: "Started from template {{name}}",
+        skipped_one: "{{count}} section was skipped: its block no longer exists",
+        skipped_other: "{{count}} sections were skipped: their block no longer exists",
+        wrongCollection: "This template belongs to another collection",
+        loadFailed: "Couldn't load the page template",
       },
     },
   },
@@ -450,6 +490,25 @@ const pluginTranslations = {
         errorForbidden: 'No tienes permiso para eliminar el preset "{{name}}".',
         errorFailed: 'No se pudo eliminar el preset "{{name}}". Inténtalo de nuevo.',
       },
+      pageTemplates: {
+        saveMenuItem: "Guardar como plantilla de página",
+        saveHeading: "Guardar como plantilla de página",
+        saveNote:
+          "La plantilla se toma de la última versión guardada. Los cambios sin guardar no se incluyen.",
+        nameLabel: "Nombre de la plantilla",
+        overwriteLabel: "O sobrescribir una plantilla",
+        overwriteNone: "Plantilla nueva",
+        save: "Guardar plantilla",
+        saving: "Guardando…",
+        saved: "Plantilla de página {{name}} guardada",
+        saveFailed: "No se pudo guardar la plantilla de página: {{message}}",
+        newMenuItem: "Nueva desde plantilla",
+        applied: "Creada desde la plantilla {{name}}",
+        skipped_one: "Se omitió {{count}} sección: su bloque ya no existe",
+        skipped_other: "Se omitieron {{count}} secciones: su bloque ya no existe",
+        wrongCollection: "Esta plantilla pertenece a otra colección",
+        loadFailed: "No se pudo cargar la plantilla de página",
+      },
     },
   },
 };
@@ -458,7 +517,11 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
   createGuardedPlugin<PresetsPluginConfig, never>({
     name: "presets-plugin",
     capabilities: [],
-    owns: ({ enabled = true, slug = DEFAULT_SLUG }) => ({ collections: enabled ? [slug] : [] }),
+    owns: ({ enabled = true, slug = DEFAULT_SLUG, pageTemplates }) => ({
+      collections: enabled
+        ? [slug, ...(pageTemplates ? [pageTemplates.slug ?? DEFAULT_PAGE_TEMPLATES_SLUG] : [])]
+        : [],
+    }),
     setup: ({ config: incomingConfig, options: config, guard }) => {
       const {
         enabled = true,
@@ -515,11 +578,21 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
 
       const presetsCollection = createPresetsCollection(guard, config, effectivePresetTypes);
 
+      const { collections: pageTemplatesCollections, client: pageTemplatesClient } =
+        pageTemplatesOf({
+          guard,
+          pageTemplates: config.pageTemplates,
+          collections: transformedCollections,
+          localization: incomingConfig.localization,
+          mediaCollection,
+        });
+
       const clientConfig: PresetsPluginClientConfig = {
         slug: slug as CollectionSlug,
         presetTypes: effectivePresetTypes.map((pt) => pt.slug),
         excludeKeys: ["id", "blockType", "blockName", "experiment"],
         mediaCollection,
+        ...(pageTemplatesClient && { pageTemplates: pageTemplatesClient }),
       };
 
       // Merge translations with English fallback for unsupported languages
@@ -576,7 +649,16 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
           ...incomingConfig.i18n,
           translations: mergedTranslations,
         },
-        collections: [...transformedCollections, presetsCollection],
+        collections: [
+          ...wirePageTemplates(
+            transformedCollections,
+            pageTemplatesClient,
+            packageName,
+            incomingConfig.localization ? incomingConfig.localization.defaultLocale : undefined
+          ),
+          presetsCollection,
+          ...pageTemplatesCollections,
+        ],
         globals: transformedGlobals,
       };
     },
