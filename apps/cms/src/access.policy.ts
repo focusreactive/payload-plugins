@@ -159,6 +159,12 @@ export const accessPolicy = defineAccessPolicy({
       delete: isPageAuthor,
       fields: { "presetBlock.rawHtml.html": scriptOnlyByAdmins },
     },
+    "page-templates": {
+      create: isPageAuthor,
+      read: isStaff,
+      update: isPageAuthor,
+      delete: isPageAuthor,
+    },
     comments: pluginOwned,
     "comment-reads": pluginOwned,
     "translator-runs": pluginOwned,

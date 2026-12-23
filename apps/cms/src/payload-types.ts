@@ -68,28 +68,29 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
     media: Media;
     page: Page;
+    testimonials: Testimonial;
     categories: Category;
     authors: Author;
     posts: Post;
-    testimonials: Testimonial;
     header: Header;
     footer: Footer;
     globalBlock: GlobalBlock;
-    'document-embeddings': DocumentEmbedding;
-    redirects: Redirect;
-    'seo-keyphrases': SeoKeyphrase;
     presets: Preset;
+    'page-templates': PageTemplate;
+    'workflow-instances': WorkflowInstance;
+    redirects: Redirect;
+    users: User;
+    'audit-events': AuditEvent;
+    'payload-mcp-api-keys': PayloadMcpApiKey;
+    'document-embeddings': DocumentEmbedding;
+    'ab-experiments': AbExperiment;
+    'seo-keyphrases': SeoKeyphrase;
     comments: Comment;
     'comment-reads': CommentRead;
     'translator-runs': TranslatorRun;
-    'ab-experiments': AbExperiment;
-    'workflow-instances': WorkflowInstance;
     'workflow-events': WorkflowEvent;
-    'audit-events': AuditEvent;
-    'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-folders': FolderInterface;
@@ -103,28 +104,29 @@ export interface Config {
     };
   };
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     page: PageSelect<false> | PageSelect<true>;
+    testimonials: TestimonialsSelect<false> | TestimonialsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
-    testimonials: TestimonialsSelect<false> | TestimonialsSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     globalBlock: GlobalBlockSelect<false> | GlobalBlockSelect<true>;
-    'document-embeddings': DocumentEmbeddingsSelect<false> | DocumentEmbeddingsSelect<true>;
-    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
-    'seo-keyphrases': SeoKeyphrasesSelect<false> | SeoKeyphrasesSelect<true>;
     presets: PresetsSelect<false> | PresetsSelect<true>;
+    'page-templates': PageTemplatesSelect<false> | PageTemplatesSelect<true>;
+    'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
+    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
+    'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
+    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
+    'document-embeddings': DocumentEmbeddingsSelect<false> | DocumentEmbeddingsSelect<true>;
+    'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
+    'seo-keyphrases': SeoKeyphrasesSelect<false> | SeoKeyphrasesSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
     'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
-    'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
-    'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
-    'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
-    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
@@ -198,35 +200,6 @@ export interface PayloadMcpApiKeyAuthOperations {
     email: string;
     password: string;
   };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  name: string;
-  role: 'admin' | 'author' | 'editor' | 'user';
-  ssoSubject?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -365,8 +338,6 @@ export interface Page {
   id: number;
   _abPassPercentage?: number | null;
   title: string;
-  header?: (number | null) | Header;
-  footer?: (number | null) | Footer;
   hero: HeroBlock[];
   blocks: (
     | ContentBlock
@@ -394,6 +365,8 @@ export interface Page {
   generateSlug?: boolean | null;
   slug: string;
   parent?: (number | null) | Page;
+  header?: (number | null) | Header;
+  footer?: (number | null) | Footer;
   breadcrumbs?:
     | {
         doc?: (number | null) | Page;
@@ -423,85 +396,15 @@ export interface Page {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "header".
+ * via the `definition` "HeroBlock".
  */
-export interface Header {
-  id: number;
-  /**
-   * Internal name, shown only in the admin.
-   */
-  name?: string | null;
-  logo: number | Media;
-  navItems?:
-    | {
-        label: string;
-        type: 'link' | 'dropdown';
-        link?: {
-          type?: ('reference' | 'custom' | 'customPage') | null;
-          reference?:
-            | ({
-                relationTo: 'page';
-                value: number | Page;
-              } | null)
-            | ({
-                relationTo: 'posts';
-                value: number | Post;
-              } | null);
-          url?: string | null;
-          customPage?: ('blog' | 'search') | null;
-          newTab?: boolean | null;
-        };
-        dropdown?: {
-          featured?: {
-            enabled?: boolean | null;
-            eyebrow?: string | null;
-            title?: string | null;
-            description?: string | null;
-            link?: {
-              label?: string | null;
-              type?: ('reference' | 'custom' | 'customPage') | null;
-              reference?:
-                | ({
-                    relationTo: 'page';
-                    value: number | Page;
-                  } | null)
-                | ({
-                    relationTo: 'posts';
-                    value: number | Post;
-                  } | null);
-              url?: string | null;
-              customPage?: ('blog' | 'search') | null;
-              newTab?: boolean | null;
-            };
-          };
-          links?:
-            | {
-                title: string;
-                description?: string | null;
-                link?: {
-                  type?: ('reference' | 'custom' | 'customPage') | null;
-                  reference?:
-                    | ({
-                        relationTo: 'page';
-                        value: number | Page;
-                      } | null)
-                    | ({
-                        relationTo: 'posts';
-                        value: number | Post;
-                      } | null);
-                  url?: string | null;
-                  customPage?: ('blog' | 'search') | null;
-                  newTab?: boolean | null;
-                };
-                translatorKitSource?: string | null;
-                id?: string | null;
-              }[]
-            | null;
-        };
-        translatorKitSource?: string | null;
-        id?: string | null;
-      }[]
-    | null;
+export interface HeroBlock {
+  heading?: SectionHeadingFields;
+  variant: 'showcase' | 'centered';
+  image?: {
+    image?: (number | null) | Media;
+    aspectRatio?: ('16/9' | '3/2' | '4/3' | '1/1' | '3/4' | 'auto') | null;
+  };
   actions?:
     | {
         link: {
@@ -525,9 +428,37 @@ export interface Header {
         id?: string | null;
       }[]
     | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
+  section?: {
+    theme?: ('light' | 'dark' | 'light-gray' | 'dark-gray') | null;
+    maxWidth?: ('none' | 'base') | null;
+    paddingY?: ('none' | 'base' | 'large') | null;
+    paddingX?: ('none' | 'base') | null;
+    background?: {
+      /**
+       * Pick an image or video from the "Background" folder.
+       */
+      media?: (number | null) | Media;
+      overlay?: ('black' | 'white') | null;
+      opacity?: number | null;
+    };
+  };
+  _hidden?: boolean | null;
+  translatorKitSource?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'hero';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SectionHeadingFields".
+ */
+export interface SectionHeadingFields {
+  eyebrow?: string | null;
+  /**
+   * Wrap a word in *asterisks* to accent it in the brand colour.
+   */
+  title?: string | null;
+  description?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -653,18 +584,6 @@ export interface ContentBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "SectionHeadingFields".
- */
-export interface SectionHeadingFields {
-  eyebrow?: string | null;
-  /**
-   * Wrap a word in *asterisks* to accent it in the brand colour.
-   */
-  title?: string | null;
-  description?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1166,6 +1085,156 @@ export interface Author {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "GlobalSectionSlotBlock".
+ */
+export interface GlobalSectionSlotBlock {
+  /**
+   * Changes to a reusable section show up on every page that uses it.
+   */
+  reference: number | GlobalBlock;
+  _hidden?: boolean | null;
+  translatorKitSource?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'globalSectionSlot';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "globalBlock".
+ */
+export interface GlobalBlock {
+  id: number;
+  /**
+   * Internal name, shown only in the admin.
+   */
+  title: string;
+  block: (
+    | ContentBlock
+    | FaqBlock
+    | TestimonialsListBlock
+    | CardsGridBlock
+    | CarouselBlock
+    | LogosBlock
+    | ChartBlock
+    | CtaBandBlock
+    | NewsletterBlock
+    | StatsBlock
+    | RawHtmlBlock
+  )[];
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header".
+ */
+export interface Header {
+  id: number;
+  /**
+   * Internal name, shown only in the admin.
+   */
+  name?: string | null;
+  logo: number | Media;
+  navItems?:
+    | {
+        label: string;
+        type: 'link' | 'dropdown';
+        link?: {
+          type?: ('reference' | 'custom' | 'customPage') | null;
+          reference?:
+            | ({
+                relationTo: 'page';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          url?: string | null;
+          customPage?: ('blog' | 'search') | null;
+          newTab?: boolean | null;
+        };
+        dropdown?: {
+          featured?: {
+            enabled?: boolean | null;
+            eyebrow?: string | null;
+            title?: string | null;
+            description?: string | null;
+            link?: {
+              label?: string | null;
+              type?: ('reference' | 'custom' | 'customPage') | null;
+              reference?:
+                | ({
+                    relationTo: 'page';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              url?: string | null;
+              customPage?: ('blog' | 'search') | null;
+              newTab?: boolean | null;
+            };
+          };
+          links?:
+            | {
+                title: string;
+                description?: string | null;
+                link?: {
+                  type?: ('reference' | 'custom' | 'customPage') | null;
+                  reference?:
+                    | ({
+                        relationTo: 'page';
+                        value: number | Page;
+                      } | null)
+                    | ({
+                        relationTo: 'posts';
+                        value: number | Post;
+                      } | null);
+                  url?: string | null;
+                  customPage?: ('blog' | 'search') | null;
+                  newTab?: boolean | null;
+                };
+                translatorKitSource?: string | null;
+                id?: string | null;
+              }[]
+            | null;
+        };
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  actions?:
+    | {
+        link: {
+          label: string;
+          appearance?: ('default' | 'outline' | 'accent' | 'ghost' | 'link') | null;
+          type?: ('reference' | 'custom' | 'customPage') | null;
+          reference?:
+            | ({
+                relationTo: 'page';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          url?: string | null;
+          customPage?: ('blog' | 'search') | null;
+          newTab?: boolean | null;
+        };
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "footer".
  */
 export interface Footer {
@@ -1243,170 +1312,6 @@ export interface Footer {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "HeroBlock".
- */
-export interface HeroBlock {
-  heading?: SectionHeadingFields;
-  variant: 'showcase' | 'centered';
-  image?: {
-    image?: (number | null) | Media;
-    aspectRatio?: ('16/9' | '3/2' | '4/3' | '1/1' | '3/4' | 'auto') | null;
-  };
-  actions?:
-    | {
-        link: {
-          label: string;
-          appearance?: ('default' | 'outline' | 'accent' | 'ghost' | 'link') | null;
-          type?: ('reference' | 'custom' | 'customPage') | null;
-          reference?:
-            | ({
-                relationTo: 'page';
-                value: number | Page;
-              } | null)
-            | ({
-                relationTo: 'posts';
-                value: number | Post;
-              } | null);
-          url?: string | null;
-          customPage?: ('blog' | 'search') | null;
-          newTab?: boolean | null;
-        };
-        translatorKitSource?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  section?: {
-    theme?: ('light' | 'dark' | 'light-gray' | 'dark-gray') | null;
-    maxWidth?: ('none' | 'base') | null;
-    paddingY?: ('none' | 'base' | 'large') | null;
-    paddingX?: ('none' | 'base') | null;
-    background?: {
-      /**
-       * Pick an image or video from the "Background" folder.
-       */
-      media?: (number | null) | Media;
-      overlay?: ('black' | 'white') | null;
-      opacity?: number | null;
-    };
-  };
-  _hidden?: boolean | null;
-  translatorKitSource?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'hero';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "GlobalSectionSlotBlock".
- */
-export interface GlobalSectionSlotBlock {
-  /**
-   * Changes to a reusable section show up on every page that uses it.
-   */
-  reference: number | GlobalBlock;
-  _hidden?: boolean | null;
-  translatorKitSource?: string | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'globalSectionSlot';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "globalBlock".
- */
-export interface GlobalBlock {
-  id: number;
-  /**
-   * Internal name, shown only in the admin.
-   */
-  title: string;
-  block: (
-    | ContentBlock
-    | FaqBlock
-    | TestimonialsListBlock
-    | CardsGridBlock
-    | CarouselBlock
-    | LogosBlock
-    | ChartBlock
-    | CtaBandBlock
-    | NewsletterBlock
-    | StatsBlock
-    | RawHtmlBlock
-  )[];
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "document-embeddings".
- */
-export interface DocumentEmbedding {
-  id: number;
-  documentId: string;
-  collection: 'page' | 'post';
-  locale: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "redirects".
- */
-export interface Redirect {
-  id: number;
-  /**
-   * The old address, e.g. /old-page. Letters, numbers and / - _ . ~ only, no spaces.
-   */
-  from: string;
-  to?: {
-    type?: ('reference' | 'custom') | null;
-    reference?:
-      | ({
-          relationTo: 'page';
-          value: number | Page;
-        } | null)
-      | ({
-          relationTo: 'posts';
-          value: number | Post;
-        } | null);
-    url?: string | null;
-  };
-  /**
-   * 307 = temporary (the old address comes back later), 308 = permanent (best for SEO when a page has moved for good).
-   */
-  type: '307' | '308';
-  /**
-   * Turn off to pause this redirect without deleting it.
-   */
-  isActive: boolean;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "seo-keyphrases".
- */
-export interface SeoKeyphrase {
-  id: number;
-  docCollection: string;
-  docId: string;
-  locale: string;
-  keyphrases:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  intents?: string[] | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * One preset = one block type. Add one block to store its field values.
@@ -1944,106 +1849,22 @@ export interface Preset {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comments".
+ * via the `definition` "page-templates".
  */
-export interface Comment {
+export interface PageTemplate {
   id: number;
-  documentId?: number | null;
-  collectionSlug?: string | null;
-  /**
-   * Slug of the Payload global being commented on. Null = collection document comment.
-   */
-  globalSlug?: string | null;
-  /**
-   * Dot-notation path of the field being commented on. Null = document-level.
-   */
-  fieldPath?: string | null;
-  /**
-   * Locale for field-level comments. Null = document-level (shown in all locales).
-   */
-  locale?: string | null;
-  text: string;
-  mentions?:
+  name: string;
+  preview?: (number | null) | Media;
+  collection: 'page';
+  content:
     | {
-        user?: (number | null) | User;
-        /**
-         * Original user id captured at mention time.
-         */
-        userIdSnapshot?: number | null;
-        /**
-         * Display name captured at mention time; used after the user is deleted.
-         */
-        displayNameSnapshot?: string | null;
-        id?: string | null;
-      }[]
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
     | null;
-  author?: (number | null) | User;
-  isResolved?: boolean | null;
-  resolvedBy?: (number | null) | User;
-  resolvedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comment-reads".
- */
-export interface CommentRead {
-  id: number;
-  comment: number | Comment;
-  user: number | User;
-  readAt: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "translator-runs".
- */
-export interface TranslatorRun {
-  id: number;
-  handle: string;
-  collectionSlug: string;
-  collectionId: string;
-  sourceLng: string;
-  targetLng: string;
-  filters?: string | null;
-  lists?: string | null;
-  publishOnTranslation: boolean;
-  requesterId?: string | null;
-  requesterCollection?: string | null;
-  queuedAt: string;
-  startedAt?: string | null;
-  settledAt?: string | null;
-  outcome?: string | null;
-  error?: string | null;
-  attempts?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ab-experiments".
- */
-export interface AbExperiment {
-  id: number;
-  /**
-   * Internal URL path used as the experiment id; matches GA4 fr_ab_experiment.
-   */
-  manifestKey: string;
-  /**
-   * ID of the original (non-variant) document.
-   */
-  parentDocId: string;
-  parentCollection: string;
-  /**
-   * Locale this experiment row is scoped to; null when localization is disabled.
-   */
-  locale?: string | null;
-  /**
-   * Set to now() when the first variant for this parent+locale is published.
-   */
-  startedAt: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -2126,36 +1947,66 @@ export interface WorkflowInstance {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "workflow-events".
+ * via the `definition` "redirects".
  */
-export interface WorkflowEvent {
+export interface Redirect {
   id: number;
-  run: number | WorkflowInstance;
-  seq: number;
-  type: string;
-  at: string;
-  workflow: string;
-  subjectCollection: string;
-  subjectId: string;
-  stage?: string | null;
-  actorId?: string | null;
-  via?: string | null;
-  cause?: string | null;
-  activity?: string | null;
-  action?: string | null;
-  transition?: string | null;
-  toStage?: string | null;
-  effect?: string | null;
-  status?: string | null;
-  detail?:
+  /**
+   * The old address, e.g. /old-page. Letters, numbers and / - _ . ~ only, no spaces.
+   */
+  from: string;
+  to?: {
+    type?: ('reference' | 'custom') | null;
+    reference?:
+      | ({
+          relationTo: 'page';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'posts';
+          value: number | Post;
+        } | null);
+    url?: string | null;
+  };
+  /**
+   * 307 = temporary (the old address comes back later), 308 = permanent (best for SEO when a page has moved for good).
+   */
+  type: '307' | '308';
+  /**
+   * Turn off to pause this redirect without deleting it.
+   */
+  isActive: boolean;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name: string;
+  role: 'admin' | 'author' | 'editor' | 'user';
+  ssoSubject?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
     | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
     | null;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * Read-only journal of who changed what and when.
@@ -2411,6 +2262,10 @@ export interface PayloadMcpApiKey {
      */
     workflowsFireAction?: boolean | null;
     /**
+     * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
+     */
+    seoGenerate?: boolean | null;
+    /**
      * Runs the SEO analysis the editor panel shows on the saved or draft document: score, keyphrase, on-page, readability and inclusive checks with recommendations. Read the seo skill first.
      */
     seoGetAnalysis?: boolean | null;
@@ -2455,46 +2310,6 @@ export interface PayloadMcpApiKey {
      */
     commentsPluginMentionableUsers?: boolean | null;
     /**
-     * Queues the translation of one document from its source locale into target locales. It costs provider money. Read the translator skill first.
-     */
-    translatorTranslateDocument?: boolean | null;
-    /**
-     * Queues the translation of several documents of one collection into target locales. It costs provider money in proportion to documents times locales: confirm the scope with the user first. Read the translator skill first.
-     */
-    translatorTranslateInBulk?: boolean | null;
-    /**
-     * Queues translations and publishes each target locale when its translation is done, so site visitors see it. Confirm with the user first. Read the translator skill first.
-     */
-    translatorTranslateAndPublish?: boolean | null;
-    /**
-     * Returns the latest translation job of a document for each target locale.
-     */
-    translatorGetDocumentStatus?: boolean | null;
-    /**
-     * Returns the translation jobs in flight and the recent failures across a collection.
-     */
-    translatorGetCollectionStatus?: boolean | null;
-    /**
-     * Returns the target locales of a document whose translation is older than its source.
-     */
-    translatorGetStaleness?: boolean | null;
-    /**
-     * Marks the stale translation of one target locale as acknowledged. Use it only when the user says the old translation is fine.
-     */
-    translatorDismissStaleness?: boolean | null;
-    /**
-     * Runs a queued translation job now instead of waiting for the queue. It costs provider money.
-     */
-    translatorRunJob?: boolean | null;
-    /**
-     * Cancels queued translation jobs by id. The user's own jobs, or any job for a holder of manage-jobs. A running job is not stopped.
-     */
-    translatorCancelJobs?: boolean | null;
-    /**
-     * Cancels every queued translation job of a collection that the user may cancel. Confirm with the user first.
-     */
-    translatorCancelCollectionJobs?: boolean | null;
-    /**
      * Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.
      */
     abCreateVariant?: boolean | null;
@@ -2506,6 +2321,42 @@ export interface PayloadMcpApiKey {
      * Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.
      */
     abSplitTraffic?: boolean | null;
+    /**
+     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
+     */
+    analyticsGetKpis?: boolean | null;
+    /**
+     * Lead actions (calls, emails, form submits) for a date range, by type and page.
+     */
+    analyticsGetLeadActions?: boolean | null;
+    /**
+     * The most common visitor paths through the site for a date range.
+     */
+    analyticsGetJourneys?: boolean | null;
+    /**
+     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
+     */
+    analyticsListSessions?: boolean | null;
+    /**
+     * Top pages, events, traffic sources, devices, countries or cities for a date range.
+     */
+    analyticsGetTop?: boolean | null;
+    /**
+     * One visitor session as a timeline of its pages and events.
+     */
+    analyticsGetSession?: boolean | null;
+    /**
+     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
+     */
+    analyticsGetAbKpis?: boolean | null;
+    /**
+     * Lists A/B experiments with their results for a date range.
+     */
+    analyticsListAbExperiments?: boolean | null;
+    /**
+     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
+     */
+    analyticsGetAbExperiment?: boolean | null;
     /**
      * Returns the admin link of a document and the link of its live preview, for a user signed in to the admin. Read the visual-editing skill first.
      */
@@ -2534,6 +2385,178 @@ export interface PayloadMcpApiKey {
   apiKeyIndex?: string | null;
   hasAPIKey?: boolean | null;
   collection: 'payload-mcp-api-keys';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "document-embeddings".
+ */
+export interface DocumentEmbedding {
+  id: number;
+  documentId: string;
+  collection: 'page' | 'post';
+  locale: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ab-experiments".
+ */
+export interface AbExperiment {
+  id: number;
+  /**
+   * Internal URL path used as the experiment id; matches GA4 fr_ab_experiment.
+   */
+  manifestKey: string;
+  /**
+   * ID of the original (non-variant) document.
+   */
+  parentDocId: string;
+  parentCollection: string;
+  /**
+   * Locale this experiment row is scoped to; null when localization is disabled.
+   */
+  locale?: string | null;
+  /**
+   * Set to now() when the first variant for this parent+locale is published.
+   */
+  startedAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-keyphrases".
+ */
+export interface SeoKeyphrase {
+  id: number;
+  docCollection: string;
+  docId: string;
+  locale: string;
+  keyphrases:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  intents?: string[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments".
+ */
+export interface Comment {
+  id: number;
+  documentId?: number | null;
+  collectionSlug?: string | null;
+  /**
+   * Slug of the Payload global being commented on. Null = collection document comment.
+   */
+  globalSlug?: string | null;
+  /**
+   * Dot-notation path of the field being commented on. Null = document-level.
+   */
+  fieldPath?: string | null;
+  /**
+   * Locale for field-level comments. Null = document-level (shown in all locales).
+   */
+  locale?: string | null;
+  text: string;
+  mentions?:
+    | {
+        user?: (number | null) | User;
+        /**
+         * Original user id captured at mention time.
+         */
+        userIdSnapshot?: number | null;
+        /**
+         * Display name captured at mention time; used after the user is deleted.
+         */
+        displayNameSnapshot?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  author?: (number | null) | User;
+  isResolved?: boolean | null;
+  resolvedBy?: (number | null) | User;
+  resolvedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-reads".
+ */
+export interface CommentRead {
+  id: number;
+  comment: number | Comment;
+  user: number | User;
+  readAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs".
+ */
+export interface TranslatorRun {
+  id: number;
+  handle: string;
+  collectionSlug: string;
+  collectionId: string;
+  sourceLng: string;
+  targetLng: string;
+  filters?: string | null;
+  lists?: string | null;
+  publishOnTranslation: boolean;
+  requesterId?: string | null;
+  requesterCollection?: string | null;
+  queuedAt: string;
+  startedAt?: string | null;
+  settledAt?: string | null;
+  outcome?: string | null;
+  error?: string | null;
+  attempts?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events".
+ */
+export interface WorkflowEvent {
+  id: number;
+  run: number | WorkflowInstance;
+  seq: number;
+  type: string;
+  at: string;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage?: string | null;
+  actorId?: string | null;
+  via?: string | null;
+  cause?: string | null;
+  activity?: string | null;
+  action?: string | null;
+  transition?: string | null;
+  toStage?: string | null;
+  effect?: string | null;
+  status?: string | null;
+  detail?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2652,16 +2675,16 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null)
-    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
     | ({
         relationTo: 'page';
         value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'testimonials';
+        value: number | Testimonial;
       } | null)
     | ({
         relationTo: 'categories';
@@ -2676,10 +2699,6 @@ export interface PayloadLockedDocument {
         value: number | Post;
       } | null)
     | ({
-        relationTo: 'testimonials';
-        value: number | Testimonial;
-      } | null)
-    | ({
         relationTo: 'header';
         value: number | Header;
       } | null)
@@ -2692,20 +2711,40 @@ export interface PayloadLockedDocument {
         value: number | GlobalBlock;
       } | null)
     | ({
-        relationTo: 'document-embeddings';
-        value: number | DocumentEmbedding;
+        relationTo: 'presets';
+        value: number | Preset;
+      } | null)
+    | ({
+        relationTo: 'page-templates';
+        value: number | PageTemplate;
+      } | null)
+    | ({
+        relationTo: 'workflow-instances';
+        value: number | WorkflowInstance;
       } | null)
     | ({
         relationTo: 'redirects';
         value: number | Redirect;
       } | null)
     | ({
-        relationTo: 'seo-keyphrases';
-        value: number | SeoKeyphrase;
+        relationTo: 'users';
+        value: number | User;
       } | null)
     | ({
-        relationTo: 'presets';
-        value: number | Preset;
+        relationTo: 'payload-mcp-api-keys';
+        value: number | PayloadMcpApiKey;
+      } | null)
+    | ({
+        relationTo: 'document-embeddings';
+        value: number | DocumentEmbedding;
+      } | null)
+    | ({
+        relationTo: 'ab-experiments';
+        value: number | AbExperiment;
+      } | null)
+    | ({
+        relationTo: 'seo-keyphrases';
+        value: number | SeoKeyphrase;
       } | null)
     | ({
         relationTo: 'comments';
@@ -2720,20 +2759,8 @@ export interface PayloadLockedDocument {
         value: number | TranslatorRun;
       } | null)
     | ({
-        relationTo: 'ab-experiments';
-        value: number | AbExperiment;
-      } | null)
-    | ({
-        relationTo: 'workflow-instances';
-        value: number | WorkflowInstance;
-      } | null)
-    | ({
         relationTo: 'workflow-events';
         value: number | WorkflowEvent;
-      } | null)
-    | ({
-        relationTo: 'payload-mcp-api-keys';
-        value: number | PayloadMcpApiKey;
       } | null)
     | ({
         relationTo: 'payload-folders';
@@ -2790,32 +2817,6 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users_select".
- */
-export interface UsersSelect<T extends boolean = true> {
-  name?: T;
-  role?: T;
-  ssoSubject?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  email?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
-    | T
-    | {
-        id?: T;
-        createdAt?: T;
-        expiresAt?: T;
-      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2921,8 +2922,6 @@ export interface MediaSelect<T extends boolean = true> {
 export interface PageSelect<T extends boolean = true> {
   _abPassPercentage?: T;
   title?: T;
-  header?: T;
-  footer?: T;
   hero?:
     | T
     | {
@@ -2955,6 +2954,8 @@ export interface PageSelect<T extends boolean = true> {
   generateSlug?: T;
   slug?: T;
   parent?: T;
+  header?: T;
+  footer?: T;
   breadcrumbs?:
     | T
     | {
@@ -3476,6 +3477,20 @@ export interface GlobalSectionSlotBlockSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "testimonials_select".
+ */
+export interface TestimonialsSelect<T extends boolean = true> {
+  content?: T;
+  author?: T;
+  position?: T;
+  company?: T;
+  rating?: T;
+  avatar?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "categories_select".
  */
 export interface CategoriesSelect<T extends boolean = true> {
@@ -3537,20 +3552,6 @@ export interface PostsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "testimonials_select".
- */
-export interface TestimonialsSelect<T extends boolean = true> {
-  content?: T;
-  author?: T;
-  position?: T;
-  company?: T;
-  rating?: T;
-  avatar?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3725,48 +3726,6 @@ export interface GlobalBlockSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "document-embeddings_select".
- */
-export interface DocumentEmbeddingsSelect<T extends boolean = true> {
-  documentId?: T;
-  collection?: T;
-  locale?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "redirects_select".
- */
-export interface RedirectsSelect<T extends boolean = true> {
-  from?: T;
-  to?:
-    | T
-    | {
-        type?: T;
-        reference?: T;
-        url?: T;
-      };
-  type?: T;
-  isActive?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "seo-keyphrases_select".
- */
-export interface SeoKeyphrasesSelect<T extends boolean = true> {
-  docCollection?: T;
-  docId?: T;
-  locale?: T;
-  keyphrases?: T;
-  intents?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4228,75 +4187,13 @@ export interface PresetsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comments_select".
+ * via the `definition` "page-templates_select".
  */
-export interface CommentsSelect<T extends boolean = true> {
-  documentId?: T;
-  collectionSlug?: T;
-  globalSlug?: T;
-  fieldPath?: T;
-  locale?: T;
-  text?: T;
-  mentions?:
-    | T
-    | {
-        user?: T;
-        userIdSnapshot?: T;
-        displayNameSnapshot?: T;
-        id?: T;
-      };
-  author?: T;
-  isResolved?: T;
-  resolvedBy?: T;
-  resolvedAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comment-reads_select".
- */
-export interface CommentReadsSelect<T extends boolean = true> {
-  comment?: T;
-  user?: T;
-  readAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "translator-runs_select".
- */
-export interface TranslatorRunsSelect<T extends boolean = true> {
-  handle?: T;
-  collectionSlug?: T;
-  collectionId?: T;
-  sourceLng?: T;
-  targetLng?: T;
-  filters?: T;
-  lists?: T;
-  publishOnTranslation?: T;
-  requesterId?: T;
-  requesterCollection?: T;
-  queuedAt?: T;
-  startedAt?: T;
-  settledAt?: T;
-  outcome?: T;
-  error?: T;
-  attempts?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ab-experiments_select".
- */
-export interface AbExperimentsSelect<T extends boolean = true> {
-  manifestKey?: T;
-  parentDocId?: T;
-  parentCollection?: T;
-  locale?: T;
-  startedAt?: T;
+export interface PageTemplatesSelect<T extends boolean = true> {
+  name?: T;
+  preview?: T;
+  collection?: T;
+  content?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -4330,27 +4227,47 @@ export interface WorkflowInstancesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "workflow-events_select".
+ * via the `definition` "redirects_select".
  */
-export interface WorkflowEventsSelect<T extends boolean = true> {
-  run?: T;
-  seq?: T;
+export interface RedirectsSelect<T extends boolean = true> {
+  from?: T;
+  to?:
+    | T
+    | {
+        type?: T;
+        reference?: T;
+        url?: T;
+      };
   type?: T;
-  at?: T;
-  workflow?: T;
-  subjectCollection?: T;
-  subjectId?: T;
-  stage?: T;
-  actorId?: T;
-  via?: T;
-  cause?: T;
-  activity?: T;
-  action?: T;
-  transition?: T;
-  toStage?: T;
-  effect?: T;
-  status?: T;
-  detail?: T;
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users_select".
+ */
+export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
+  ssoSubject?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4490,6 +4407,7 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         workflowsGetState?: T;
         workflowsStart?: T;
         workflowsFireAction?: T;
+        seoGenerate?: T;
         seoGetAnalysis?: T;
         seoGetKeyphrases?: T;
         seoSetKeyphrases?: T;
@@ -4501,19 +4419,18 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         commentsPluginResolveComment?: T;
         commentsPluginDeleteComment?: T;
         commentsPluginMentionableUsers?: T;
-        translatorTranslateDocument?: T;
-        translatorTranslateInBulk?: T;
-        translatorTranslateAndPublish?: T;
-        translatorGetDocumentStatus?: T;
-        translatorGetCollectionStatus?: T;
-        translatorGetStaleness?: T;
-        translatorDismissStaleness?: T;
-        translatorRunJob?: T;
-        translatorCancelJobs?: T;
-        translatorCancelCollectionJobs?: T;
         abCreateVariant?: T;
         abGetTest?: T;
         abSplitTraffic?: T;
+        analyticsGetKpis?: T;
+        analyticsGetLeadActions?: T;
+        analyticsGetJourneys?: T;
+        analyticsListSessions?: T;
+        analyticsGetTop?: T;
+        analyticsGetSession?: T;
+        analyticsGetAbKpis?: T;
+        analyticsListAbExperiments?: T;
+        analyticsGetAbExperiment?: T;
         visualEditingGetPreviewUrl?: T;
         visualEditingEditField?: T;
         visualEditingGetRows?: T;
@@ -4526,6 +4443,128 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
   apiKey?: T;
   apiKeyIndex?: T;
   hasAPIKey?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "document-embeddings_select".
+ */
+export interface DocumentEmbeddingsSelect<T extends boolean = true> {
+  documentId?: T;
+  collection?: T;
+  locale?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ab-experiments_select".
+ */
+export interface AbExperimentsSelect<T extends boolean = true> {
+  manifestKey?: T;
+  parentDocId?: T;
+  parentCollection?: T;
+  locale?: T;
+  startedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-keyphrases_select".
+ */
+export interface SeoKeyphrasesSelect<T extends boolean = true> {
+  docCollection?: T;
+  docId?: T;
+  locale?: T;
+  keyphrases?: T;
+  intents?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments_select".
+ */
+export interface CommentsSelect<T extends boolean = true> {
+  documentId?: T;
+  collectionSlug?: T;
+  globalSlug?: T;
+  fieldPath?: T;
+  locale?: T;
+  text?: T;
+  mentions?:
+    | T
+    | {
+        user?: T;
+        userIdSnapshot?: T;
+        displayNameSnapshot?: T;
+        id?: T;
+      };
+  author?: T;
+  isResolved?: T;
+  resolvedBy?: T;
+  resolvedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-reads_select".
+ */
+export interface CommentReadsSelect<T extends boolean = true> {
+  comment?: T;
+  user?: T;
+  readAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs_select".
+ */
+export interface TranslatorRunsSelect<T extends boolean = true> {
+  handle?: T;
+  collectionSlug?: T;
+  collectionId?: T;
+  sourceLng?: T;
+  targetLng?: T;
+  filters?: T;
+  lists?: T;
+  publishOnTranslation?: T;
+  requesterId?: T;
+  requesterCollection?: T;
+  queuedAt?: T;
+  startedAt?: T;
+  settledAt?: T;
+  outcome?: T;
+  error?: T;
+  attempts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events_select".
+ */
+export interface WorkflowEventsSelect<T extends boolean = true> {
+  run?: T;
+  seq?: T;
+  type?: T;
+  at?: T;
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  actorId?: T;
+  via?: T;
+  cause?: T;
+  activity?: T;
+  action?: T;
+  transition?: T;
+  toStage?: T;
+  effect?: T;
+  status?: T;
+  detail?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
