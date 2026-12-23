@@ -5,7 +5,7 @@ import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, WriteOptions } from "../documentIo.js";
 import { hasNoDrafts, noDraftsRefusal } from "../draftsOnly.js";
 import { manyDocumentsRefusal } from "../manyDocuments.js";
-import { dropsRowIds, fitNulls } from "../../mcpNulls.js";
+import { dropsRowIds, fitNulls, rowIdsRefusal } from "../../mcpNulls.js";
 import { CHAT_SURFACE } from "../../toolSurface.js";
 import {
   MCP_RESERVED_UPDATE_PARAMS,
@@ -132,6 +132,8 @@ async function writeCollectionDoc(
     const losesValues =
       io.access?.needsRowIds(target) && dropsRowIds(io.mcpTools[updateTool], patch);
 
+    // The write gate sends such a write here, so the tool would only send it back.
+    if (losesValues && !io.local) return { error: rowIdsRefusal(updateTool) };
     if ((!noDraft && !fit.refused && !losesValues) || !io.local)
       return writeThroughMcp(io, target, updateTool, { ...opts, id, patch: fit.input });
   }

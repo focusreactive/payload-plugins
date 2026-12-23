@@ -154,3 +154,7 @@ export function dropsRowIds(tool: McpTool | undefined, input: Record<string, unk
 
   return !!declared && losesId(declared, input, false);
 }
+
+/** The refusal of a write that `dropsRowIds` finds, when no Local API can save it. */
+export const rowIdsRefusal = (toolName: string): string =>
+  `Nothing was written: ${toolName} takes no \`id\` in a row, so the write would lose the values in the rows that the person in this chat may not change. Tell them that a developer has to update @payloadcms/plugin-mcp to 3.95 or newer.`;
