@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-presets [2.2.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@2.1.1...@focus-reactive/payload-plugin-presets@2.2.0) (2026-12-23)
+
+
+### Features
+
+* **presets:** page templates — save a page and start new pages from it ([#417](https://github.com/focusreactive/payload-plugins/issues/417)) ([003c7f4](https://github.com/focusreactive/payload-plugins/commit/003c7f4ae9df231bc846aae0e3c61dc3cd19f18b))
+
 ## @focus-reactive/payload-plugin-presets [2.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@2.1.0...@focus-reactive/payload-plugin-presets@2.1.1) (2026-12-23)
 
 
