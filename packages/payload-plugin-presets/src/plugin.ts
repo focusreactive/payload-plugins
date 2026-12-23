@@ -654,7 +654,12 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
           translations: mergedTranslations,
         },
         collections: [
-          ...wirePageTemplates(transformedCollections, pageTemplatesClient, packageName),
+          ...wirePageTemplates(
+            transformedCollections,
+            pageTemplatesClient,
+            packageName,
+            incomingConfig.localization ? incomingConfig.localization.defaultLocale : undefined
+          ),
           presetsCollection,
           ...pageTemplatesCollections,
         ],

@@ -31,7 +31,7 @@ const enter = (
       : position.localizedAt,
 });
 
-const containersOf = (field: Field): Container[] => {
+export const containersOf = (field: Field): Container[] => {
   switch (field.type) {
     case "row":
     case "collapsible":

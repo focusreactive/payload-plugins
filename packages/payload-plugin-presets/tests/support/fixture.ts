@@ -19,7 +19,7 @@ import {
 
 import { presetsPlugin } from "../../src/plugin";
 
-export type Role = "admin" | "editor" | "viewer";
+export type Role = "admin" | "editor" | "author" | "viewer";
 
 const rolesOf = (req: PayloadRequest): readonly string[] =>
   req.user?.collection === "users" ? ((req.user as { roles?: string[] }).roles ?? []) : [];
@@ -29,6 +29,8 @@ const hasRole = (...roles: Role[]) =>
 
 const isAdmin = hasRole("admin");
 const isEditor = hasRole("admin", "editor");
+const isAuthor = hasRole("admin", "editor", "author");
+const readsTemplates = hasRole("admin", "editor", "viewer");
 const isStaff = gate(({ req }) => req.user?.collection === "users");
 
 export const policy = defineAccessPolicy({
@@ -42,10 +44,21 @@ export const policy = defineAccessPolicy({
       admin: isStaff,
     },
     customers: { create: nobody, read: nobody, update: nobody, delete: nobody, admin: nobody },
-    pages: { create: isEditor, read: isStaff, update: isEditor, delete: isAdmin },
+    pages: {
+      create: isAuthor,
+      read: isStaff,
+      update: isAuthor,
+      delete: isAdmin,
+      readVersions: isStaff,
+    },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
-    "page-templates": { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
+    "page-templates": {
+      create: isEditor,
+      read: readsTemplates,
+      update: isEditor,
+      delete: isEditor,
+    },
     "payload-kv": "payload-default",
     "payload-locked-documents": "payload-default",
     "payload-preferences": "payload-default",
@@ -75,7 +88,7 @@ const config = (dir: string, url: string) =>
             name: "roles",
             type: "select",
             hasMany: true,
-            options: ["admin", "editor", "viewer"],
+            options: ["admin", "editor", "author", "viewer"],
           },
         ],
       },
@@ -83,6 +96,7 @@ const config = (dir: string, url: string) =>
       { slug: "media", upload: { staticDir: join(dir, "media") }, fields: [] },
       {
         slug: "pages",
+        versions: { drafts: { autosave: true } },
         fields: [
           { name: "title", type: "text" },
           {
@@ -114,6 +128,11 @@ const config = (dir: string, url: string) =>
                             name: "items",
                             type: "array",
                             fields: [{ name: "label", type: "text" }],
+                          },
+                          {
+                            name: "children",
+                            type: "blocks",
+                            blocks: [{ slug: "card", fields: [{ name: "text", type: "text" }] }],
                           },
                         ],
                       },

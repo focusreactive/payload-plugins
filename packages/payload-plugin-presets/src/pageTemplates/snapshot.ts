@@ -18,7 +18,7 @@ const withoutIds = (row: Row): Row => cleanPresetData(row, ROW_ID_KEYS) as Row;
 const rowsOf = (value: unknown): Row[] | undefined =>
   Array.isArray(value) ? value.filter(isRecord).map(withoutIds) : undefined;
 
-const valueAt = (value: unknown, segments: readonly string[]): unknown =>
+export const valueAt = (value: unknown, segments: readonly string[]): unknown =>
   segments.reduce<unknown>((current, segment) => ownValueOf(current, segment), value);
 
 const rowsPerLocale = (

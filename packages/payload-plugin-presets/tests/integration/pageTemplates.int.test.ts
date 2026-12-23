@@ -22,8 +22,10 @@ beforeAll(async () => {
   booted = await boot();
   await createUser(booted.payload, "users", "editor@example.com", ["editor"]);
   await createUser(booted.payload, "users", "viewer@example.com", ["viewer"]);
+  await createUser(booted.payload, "users", "author@example.com", ["author"]);
   callers.editor = await login(booted, "users", "editor@example.com");
   callers.viewer = await login(booted, "users", "viewer@example.com");
+  callers.author = await login(booted, "users", "author@example.com");
 });
 
 afterAll(async () => {
@@ -91,5 +93,125 @@ describe("the page templates collection", () => {
       errors: { data?: { errors?: { path: string }[] } }[];
     };
     expect(errors[0]?.data?.errors?.map(({ path }) => path)).toContain("collection");
+  });
+});
+
+interface PageRow {
+  id: string;
+  blockType: string;
+  heading?: string;
+  items?: { id: string; label: string }[];
+  children?: { id: string; blockType: string }[];
+}
+
+interface Page {
+  id: number;
+  hero?: PageRow[];
+  layout?: PageRow[];
+}
+
+const templateWith = async (content: unknown) => {
+  const response = await save("editor", { ...TEMPLATE, content });
+  const { doc } = (await response.json()) as { doc: { id: number } };
+  return doc.id;
+};
+
+const storeRaw = (id: number, data: Record<string, unknown>) =>
+  booted.payload.db.updateOne({ collection: "page-templates", id, data, req: {} });
+
+const createPage = (query: string, who = "editor") =>
+  booted.request(`/pages?draft=true&${query}`, send({}, callers[who], "POST"));
+
+const createdPage = async (query: string, who = "editor") => {
+  const response = await createPage(query, who);
+  expect(response.status).toBe(201);
+  const { doc } = (await response.json()) as { doc: Page };
+  return doc;
+};
+
+const idsOf = (rows: PageRow[] = []) =>
+  rows.flatMap((row) => [row.id, ...(row.items ?? []).map(({ id }) => id)]);
+
+describe("creating a document from a page template", () => {
+  it("fills the captured fields with the rows of the asked locale", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const page = await createdPage(`pageTemplate=${id}&locale=es`);
+    expect(page.hero).toMatchObject([{ blockType: "heroBanner", heading: "Hola" }]);
+    expect(page.layout).toMatchObject([{ blockType: "cards", items: [{ label: "One" }] }]);
+  });
+
+  it("falls back to the rows of the default locale", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const page = await createdPage(`pageTemplate=${id}`);
+    expect(page.hero).toMatchObject([{ blockType: "heroBanner", heading: "Hi" }]);
+  });
+
+  it("gives every created row a fresh id", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    await storeRaw(id, {
+      content: {
+        ...TEMPLATE.content,
+        layout: [
+          {
+            id: "template-row",
+            blockType: "cards",
+            items: [{ id: "template-item", label: "One" }],
+          },
+        ],
+      },
+    });
+    const first = await createdPage(`pageTemplate=${id}`);
+    const second = await createdPage(`pageTemplate=${id}`);
+    const firstIds = idsOf(first.layout);
+    expect(firstIds).toHaveLength(2);
+    expect(firstIds).not.toContain("template-row");
+    expect(firstIds).not.toContain("template-item");
+    expect(idsOf(second.layout).some((rowId) => firstIds.includes(rowId))).toBe(false);
+  });
+
+  it("drops the blocks the collection no longer allows, at any depth", async () => {
+    const id = await templateWith({
+      layout: [
+        {
+          blockType: "cards",
+          items: [{ label: "One" }],
+          children: [{ blockType: "card", text: "Kept" }, { blockType: "gone" }],
+        },
+        { blockType: "gone", heading: "x" },
+      ],
+    });
+    const page = await createdPage(`pageTemplate=${id}`);
+    expect(page.layout).toHaveLength(1);
+    expect(page.layout?.[0]?.children).toMatchObject([{ blockType: "card", text: "Kept" }]);
+  });
+
+  it.each(["999999", "not-an-id"])("ignores a template that cannot be found: %s", async (id) => {
+    const page = await createdPage(`pageTemplate=${id}`);
+    expect(page.layout ?? []).toEqual([]);
+  });
+
+  it("ignores a template of another collection", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    await storeRaw(id, { collection: "media" });
+    const page = await createdPage(`pageTemplate=${id}`);
+    expect(page.layout ?? []).toEqual([]);
+  });
+
+  it("ignores a template the user may not read", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const page = await createdPage(`pageTemplate=${id}`, "author");
+    expect(page.layout ?? []).toEqual([]);
+  });
+
+  it("leaves an update alone", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const page = await createdPage("");
+    const response = await booted.request(
+      `/pages/${page.id}?draft=true&pageTemplate=${id}`,
+      send({ title: "Renamed" }, callers.editor)
+    );
+    expect(response.status).toBe(200);
+    const { doc } = (await response.json()) as { doc: Page };
+    expect(doc.layout ?? []).toEqual([]);
   });
 });

@@ -57,7 +57,7 @@ export const BLOCK_TEMPLATES_CUSTOM_KEY = "blockTemplates";
 
 export const PRESET_TEMPLATES_LIMIT = 100;
 
-const TENANT_FIELD = "tenant";
+export const TENANT_FIELD = "tenant";
 
 const BLOCK_TYPE_KEY = "blockType";
 
@@ -73,7 +73,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const textOf = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
-const idOf = (value: unknown): DocumentId | undefined => {
+export const idOf = (value: unknown): DocumentId | undefined => {
   if (typeof value === "string" && value !== "") return value;
   if (typeof value === "number") return value;
   return isRecord(value) ? idOf(value.id) : undefined;
