@@ -1,14 +1,10 @@
 import { cleanPresetData } from "../components/utils";
+import { BLOCK_TYPE_KEY, isRecord } from "../documentValues";
 import type { CapturedField, LocalizedRows, PageTemplateContent, Row } from "./types";
 
 type CapturedValue = Row[] | LocalizedRows | undefined;
 
 const ROW_ID_KEYS = new Set(["id"]);
-
-const BLOCK_TYPE_KEY = "blockType";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const ownValueOf = (value: unknown, key: string | undefined): unknown =>
   key !== undefined && isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined;

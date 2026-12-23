@@ -24,16 +24,18 @@ const keepCapturedContent =
     captured: Record<string, CapturedField[]>,
     localeCodes: readonly string[] | undefined
   ): CollectionBeforeChangeHook =>
-  ({ data, originalDoc }) => {
-    const collection: unknown = data.collection ?? originalDoc?.collection;
+  ({ data, operation, originalDoc }) => {
+    const collection: unknown =
+      operation === "update" ? (originalDoc?.collection ?? data.collection) : data.collection;
     if (typeof collection !== "string") return data;
     const fields = Object.hasOwn(captured, collection) ? captured[collection] : undefined;
     if (fields === undefined) {
       throw new APIError(`Page templates are not enabled for "${collection}"`, 400);
     }
+    const kept = { ...data, collection };
     return data.content === undefined
-      ? data
-      : { ...data, content: sanitizeContent(data.content, fields, localeCodes) };
+      ? kept
+      : { ...kept, content: sanitizeContent(data.content, fields, localeCodes) };
   };
 
 export const createPageTemplatesCollection = ({

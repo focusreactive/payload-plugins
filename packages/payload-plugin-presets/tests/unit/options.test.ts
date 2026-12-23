@@ -4,6 +4,7 @@ import { multiTenantPlugin } from "@payloadcms/plugin-multi-tenant";
 import { buildConfig, type CollectionConfig, type Config, type UIField } from "payload";
 import { describe, expect, it } from "vitest";
 
+import type { PageTemplatesOptions } from "../../src";
 import { presetsPlugin } from "../../src/plugin";
 import { policy } from "../support/fixture";
 
@@ -30,10 +31,9 @@ const withPages: Partial<Config> = {
   ],
 };
 
-const withPageTemplates = {
-  access: policy.plugins["presets-plugin"],
-  pageTemplates: { collections: ["pages"] },
-};
+const pageTemplates: PageTemplatesOptions = { collections: ["pages"] };
+
+const withPageTemplates = { access: policy.plugins["presets-plugin"], pageTemplates };
 
 const pageTemplatesFieldsNamed = async (name: string, extra: Partial<Config>) => {
   const config = await configWith(withPageTemplates, extra);

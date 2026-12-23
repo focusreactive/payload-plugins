@@ -42,7 +42,12 @@ interface BlockShape {
 
 type FieldsOfRow = (row: Row) => Field[] | undefined;
 
-type Prune = (fields: readonly Field[], row: Row) => Row;
+interface Pruned<T> {
+  value: T;
+  dropped: number;
+}
+
+type Prune = (fields: readonly Field[], row: Row) => Pruned<Row>;
 
 const DIGITS_ONLY = /^\d+$/u;
 
@@ -71,39 +76,62 @@ const blocksAllowedBy = (field: BlocksField, referenced: readonly BlockShape[]):
       })
     : field.blocks;
 
-const replaced = (data: Row, name: string, prune: (value: unknown) => unknown): Row =>
-  Object.hasOwn(data, name) ? { ...data, [name]: prune(data[name]) } : data;
+const replaced = (
+  current: Pruned<Row>,
+  name: string,
+  prune: (value: unknown) => Pruned<unknown>
+): Pruned<Row> => {
+  if (!Object.hasOwn(current.value, name)) return current;
+  const next = prune(current.value[name]);
+  return {
+    value: { ...current.value, [name]: next.value },
+    dropped: current.dropped + next.dropped,
+  };
+};
 
-const prunedRows = (value: unknown, fieldsOfRow: FieldsOfRow, prune: Prune): unknown =>
-  Array.isArray(value)
-    ? value.flatMap((row: unknown) => {
-        const rowFields = isRecord(row) ? fieldsOfRow(row) : undefined;
-        return isRecord(row) && rowFields ? [prune(rowFields, row)] : [];
-      })
-    : value;
+const prunedRows = (value: unknown, fieldsOfRow: FieldsOfRow, prune: Prune): Pruned<unknown> => {
+  if (!Array.isArray(value)) return { value, dropped: 0 };
+  const kept = value.flatMap((row: unknown) => {
+    const rowFields = isRecord(row) ? fieldsOfRow(row) : undefined;
+    return isRecord(row) && rowFields ? [prune(rowFields, row)] : [];
+  });
+  return {
+    value: kept.map((row) => row.value),
+    dropped: value.length - kept.length + kept.reduce((sum, row) => sum + row.dropped, 0),
+  };
+};
 
-const pruned = (fields: readonly Field[], data: Row, referenced: readonly BlockShape[]): Row => {
+const pruned = (
+  fields: readonly Field[],
+  data: Row,
+  referenced: readonly BlockShape[]
+): Pruned<Row> => {
   const prune: Prune = (rowFields, row) => pruned(rowFields, row, referenced);
-  return fields.reduce<Row>((current, field) => {
-    if (field.type === "blocks") {
-      const allowed = blocksAllowedBy(field, referenced);
-      const fieldsOfBlock: FieldsOfRow = (row) =>
-        allowed.find(({ slug }) => slug === row[BLOCK_TYPE_KEY])?.fields;
-      return replaced(current, field.name, (value) => prunedRows(value, fieldsOfBlock, prune));
-    }
-    if (field.type === "array") {
-      return replaced(current, field.name, (value) => prunedRows(value, () => field.fields, prune));
-    }
-    return containersOf(field).reduce<Row>(
-      (inner, { name, fields: containerFields }) =>
-        name
-          ? replaced(inner, name, (value) =>
-              isRecord(value) ? prune(containerFields, value) : value
-            )
-          : prune(containerFields, inner),
-      current
-    );
-  }, data);
+  return fields.reduce<Pruned<Row>>(
+    (current, field) => {
+      if (field.type === "blocks") {
+        const allowed = blocksAllowedBy(field, referenced);
+        const fieldsOfBlock: FieldsOfRow = (row) =>
+          allowed.find(({ slug }) => slug === row[BLOCK_TYPE_KEY])?.fields;
+        return replaced(current, field.name, (value) => prunedRows(value, fieldsOfBlock, prune));
+      }
+      if (field.type === "array") {
+        return replaced(current, field.name, (value) =>
+          prunedRows(value, () => field.fields, prune)
+        );
+      }
+      return containersOf(field).reduce<Pruned<Row>>((inner, { name, fields: containerFields }) => {
+        if (name) {
+          return replaced(inner, name, (value) =>
+            isRecord(value) ? prune(containerFields, value) : { value, dropped: 0 }
+          );
+        }
+        const unnamed = prune(containerFields, inner.value);
+        return { value: unnamed.value, dropped: inner.dropped + unnamed.dropped };
+      }, current);
+    },
+    { value: data, dropped: 0 }
+  );
 };
 
 export const belongsToAnotherTenant = (tenant: DocumentId | undefined, data: Row): boolean => {
@@ -158,12 +186,18 @@ const rowsOfTemplate = (query: TemplateRowsQuery, template: Row): TemplateRows =
   const kept = pruned(query.collection.fields, fromTemplate, query.payload.config.blocks ?? []);
   const keptRows = Object.fromEntries(
     Object.keys(rows).map((path) => {
-      const value = valueAt(kept, path.split("."));
+      const value = valueAt(kept.value, path.split("."));
       return [path, Array.isArray(value) ? (value as Row[]) : []];
     })
   );
   const name = typeof template.name === "string" ? template.name : "";
-  return { found: true, name, rows: keptRows, skipped, tenant: idOf(template[TENANT_FIELD]) };
+  return {
+    found: true,
+    name,
+    rows: keptRows,
+    skipped: skipped + kept.dropped,
+    tenant: idOf(template[TENANT_FIELD]),
+  };
 };
 
 export const templateRowsFor = async (query: TemplateRowsQuery): Promise<TemplateRows> => {

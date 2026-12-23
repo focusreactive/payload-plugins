@@ -47,7 +47,7 @@ const rowsOf = async (template: unknown, asked = "5") => {
 };
 
 describe("templateRowsFor", () => {
-  it("returns the rows without ids, with unknown nested blocks left out and the skipped count", async () => {
+  it("returns the rows without ids, with unknown blocks left out at any depth and counted", async () => {
     const { outcome, findByID } = await rowsOf({
       name: "Landing",
       collection: "pages",
@@ -70,7 +70,7 @@ describe("templateRowsFor", () => {
       found: true,
       name: "Landing",
       rows: { layout: [{ blockType: "hero", items: [{ blockType: "card", title: "Kept" }] }] },
-      skipped: 1,
+      skipped: 2,
     });
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ id: 5, locale: "es", overrideAccess: false })
