@@ -210,7 +210,7 @@ The document is filled in one of two ways:
   It stores no data, adds no column and no type, and is left out of list columns and bulk edit.
 
 The same hook fills any create through the REST API that carries `?pageTemplate=<id>`, such as `POST /api/pages?draft=true&pageTemplate=<id>`.
-Only the first create of a request takes the template; creates that hooks make during it are left alone.
+Only the first create in a collection with page templates in a request takes the template; creates that hooks make during it, and duplicates, are left alone.
 A create in every locale at once (`locale=all`) is left alone.
 The hook reports a template it does not apply, and rows it leaves out, only in the server log; the create form reports them in toasts.
 
@@ -220,7 +220,8 @@ Either way:
 - Every row gets a new id.
 - Rows of a block the field no longer takes are left out, at any depth, and counted in the toast or the server warning.
 - The field access, default values and field hooks of the collection apply to the template rows: a field the user may not create is left out of the document.
-- A template of another collection, or of another tenant, is not applied.
+- A template of another collection, or of another tenant, is not applied, and the rows of the document stay as they were.
+  The tenant of the document is the one the create sends, else the default value of its `tenant` field.
 - The template is read with the user's own rights; a template the user may not read is not applied.
 
 A template can leave required fields inside its blocks empty.
