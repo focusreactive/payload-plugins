@@ -79,6 +79,19 @@ describe.skipIf(!ADMIN_URL)("the setup of the MCP plugin", { timeout: 60_000 }, 
     else expect(answers[0]).not.toContain("3.95");
   });
 
+  it("ends an edit that empties a select with mcpOnly", async () => {
+    const on = await start({ plugin: { mcpOnly: true } });
+    const { id } = await on.add("reports", { title: "R", mood: "calm" });
+    const target = { collection: "reports", id };
+    const who = await on.person("editor");
+    const { results } = await on.edit(who, target, { mood: null });
+
+    expect(JSON.stringify(results)).toContain("takes no empty value");
+    expect((await on.stored("reports", id)).mood).toBe("calm");
+    await on.edit(who, target, { mood: "loud" });
+    expect((await on.stored("reports", id)).mood).toBe("loud");
+  });
+
   it("answers with the fix when mcpOnly has no safe way", async () => {
     const on = await start({ setup: "old", plugin: { mcpOnly: true } });
     const { status, out } = await on.chat(await on.person("admin"), []);

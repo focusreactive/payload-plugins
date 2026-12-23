@@ -158,3 +158,7 @@ export function dropsRowIds(tool: McpTool | undefined, input: Record<string, unk
 /** The refusal of a write that `dropsRowIds` finds, when no Local API can save it. */
 export const rowIdsRefusal = (toolName: string): string =>
   `Nothing was written: ${toolName} takes no \`id\` in a row, so the write would lose the values in the rows that the person in this chat may not change. Tell them that a developer has to update @payloadcms/plugin-mcp to 3.95 or newer.`;
+
+/** The refusal of a write that empties a field for which the tool takes no `null`. */
+export const emptyFieldRefusal = (toolName: string): string =>
+  `Nothing was written: ${toolName} takes no empty value for a field of this write, and with \`mcpOnly\` there is no other way to save it. Tell the person to empty the field in the admin panel, and send the other changes without it.`;
