@@ -35,14 +35,15 @@ const rowsPerLocale = (
 
 const snapshotOfField = (
   document: Record<string, unknown>,
-  { path, localizedAt }: CapturedField
+  { path, localizedAt }: CapturedField,
+  localeCodes: readonly string[] | undefined
 ): CapturedValue => {
   const segments = path.split(".");
   if (localizedAt === null) return rowsOf(valueAt(document, segments));
+  if (!localeCodes) return undefined;
   const localized = valueAt(document, segments.slice(0, localizedAt + 1));
-  if (!isRecord(localized)) return undefined;
   const rest = segments.slice(localizedAt + 1);
-  return rowsPerLocale(localized, Object.keys(localized), (value) => rowsOf(valueAt(value, rest)));
+  return rowsPerLocale(localized, localeCodes, (value) => rowsOf(valueAt(value, rest)));
 };
 
 const contentOf = (
@@ -58,8 +59,10 @@ const contentOf = (
 
 export const snapshotOf = (
   document: Record<string, unknown>,
-  captured: readonly CapturedField[]
-): PageTemplateContent => contentOf(captured, (field) => snapshotOfField(document, field));
+  captured: readonly CapturedField[],
+  localeCodes: readonly string[] | undefined
+): PageTemplateContent =>
+  contentOf(captured, (field) => snapshotOfField(document, field, localeCodes));
 
 export const sanitizeContent = (
   raw: unknown,

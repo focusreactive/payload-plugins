@@ -9,7 +9,7 @@ import {
   snapshotOf,
   valuesForLocale,
 } from "../../src/pageTemplates/snapshot";
-import type { CapturedField } from "../../src/pageTemplates/types";
+import type { CapturedField, Row } from "../../src/pageTemplates/types";
 
 const heroBlock = { slug: "hero", fields: [] };
 const quoteBlock = { slug: "quote", fields: [] };
@@ -224,19 +224,19 @@ describe("snapshotOf", () => {
       },
     };
 
-    expect(snapshotOf(document, [PLAIN_HERO, LOCALIZED_LAYOUT, LAYOUT_IN_LOCALIZED_GROUP])).toEqual(
-      {
-        hero: [{ blockType: "hero", title: "Hi" }],
-        layout: {
-          en: [{ blockType: "quote", quote: "Great" }],
-          es: [{ blockType: "quote", quote: "Genial" }],
-        },
-        "group.layout": {
-          en: [{ blockType: "hero", title: "One" }],
-          es: [{ blockType: "hero", title: "Uno" }],
-        },
-      }
-    );
+    expect(
+      snapshotOf(document, [PLAIN_HERO, LOCALIZED_LAYOUT, LAYOUT_IN_LOCALIZED_GROUP], LOCALE_CODES)
+    ).toEqual({
+      hero: [{ blockType: "hero", title: "Hi" }],
+      layout: {
+        en: [{ blockType: "quote", quote: "Great" }],
+        es: [{ blockType: "quote", quote: "Genial" }],
+      },
+      "group.layout": {
+        en: [{ blockType: "hero", title: "One" }],
+        es: [{ blockType: "hero", title: "Uno" }],
+      },
+    });
   });
 
   it("strips ids of arrays and blocks nested inside a row", () => {
@@ -251,7 +251,7 @@ describe("snapshotOf", () => {
       ],
     };
 
-    expect(snapshotOf(document, [PLAIN_HERO])).toEqual({
+    expect(snapshotOf(document, [PLAIN_HERO], LOCALE_CODES)).toEqual({
       hero: [
         {
           blockType: "hero",
@@ -267,7 +267,7 @@ describe("snapshotOf", () => {
       content: { layout: [{ id: "r1", blockType: "hero" }, "stray", null] },
     };
 
-    expect(snapshotOf(document, [LAYOUT_IN_GROUP])).toEqual({
+    expect(snapshotOf(document, [LAYOUT_IN_GROUP], LOCALE_CODES)).toEqual({
       "content.layout": [{ blockType: "hero" }],
     });
   });
@@ -279,12 +279,11 @@ describe("snapshotOf", () => {
     };
 
     expect(
-      snapshotOf(document, [
-        PLAIN_HERO,
-        LOCALIZED_LAYOUT,
-        LAYOUT_IN_LOCALIZED_GROUP,
-        LAYOUT_IN_GROUP,
-      ])
+      snapshotOf(
+        document,
+        [PLAIN_HERO, LOCALIZED_LAYOUT, LAYOUT_IN_LOCALIZED_GROUP, LAYOUT_IN_GROUP],
+        LOCALE_CODES
+      )
     ).toEqual({
       layout: { en: [{ blockType: "quote" }] },
     });
@@ -293,7 +292,34 @@ describe("snapshotOf", () => {
   it("leaves out a localized field read for a single locale", () => {
     const document = { layout: [{ id: "l1", blockType: "quote" }] };
 
-    expect(snapshotOf(document, [LOCALIZED_LAYOUT])).toEqual({});
+    expect(snapshotOf(document, [LOCALIZED_LAYOUT], LOCALE_CODES)).toEqual({});
+  });
+
+  it("leaves out a localized named group read for a single locale", () => {
+    const document = { group: { layout: [{ id: "g1", blockType: "hero" }] } };
+
+    expect(snapshotOf(document, [LAYOUT_IN_LOCALIZED_GROUP], LOCALE_CODES)).toEqual({});
+  });
+
+  it("keeps only the locales the project has", () => {
+    const document = {
+      layout: { en: [{ blockType: "quote" }], fr: [{ blockType: "quote" }] },
+    };
+
+    expect(snapshotOf(document, [LOCALIZED_LAYOUT], LOCALE_CODES)).toEqual({
+      layout: { en: [{ blockType: "quote" }] },
+    });
+  });
+
+  it("leaves out localized fields when the project has no localization", () => {
+    const document = {
+      hero: [{ blockType: "hero" }],
+      layout: { en: [{ blockType: "quote" }] },
+    };
+
+    expect(snapshotOf(document, [PLAIN_HERO, LOCALIZED_LAYOUT], undefined)).toEqual({
+      hero: [{ blockType: "hero" }],
+    });
   });
 
   it("reads a localized blocks field inside a named group back per locale", () => {
@@ -306,7 +332,7 @@ describe("snapshotOf", () => {
       },
     };
 
-    const content = snapshotOf(document, [LOCALIZED_LAYOUT_IN_GROUP]);
+    const content = snapshotOf(document, [LOCALIZED_LAYOUT_IN_GROUP], LOCALE_CODES);
 
     expect(content).toEqual({
       "content.layout": {
@@ -438,12 +464,13 @@ describe("valuesForLocale", () => {
         { id: "h1", blockType: "hero", links: [{ id: "a1", label: "Docs" }] },
         { blockType: "removed" },
         { title: "No type" },
+        "stray" as unknown as Row,
       ],
     };
 
     expect(valuesForLocale(stale, [PLAIN_HERO], "en", "en")).toEqual({
       rows: { hero: [{ blockType: "hero", links: [{ label: "Docs" }] }] },
-      skipped: 2,
+      skipped: 3,
     });
   });
 
