@@ -19,6 +19,8 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - Finds blocks fields in collections and globals itself, with no change to block or collection configs.
 - Strips the internal keys `id`, `blockType`, `blockName` and `experiment` when it saves a preset.
 - Takes per-block overrides of the preset label and fields with `presetTypes`.
+- Saves the blocks of a whole document as a page template, and starts a new document from one, with `pageTemplates`.
+  See [Page templates](#page-templates).
 - Ships English and Spanish translations of its admin UI.
 
 ## Requirements
@@ -119,6 +121,154 @@ presetsPlugin({
 });
 ```
 
+## Page templates
+
+A page template stores every blocks field of a saved document, so an editor can start a new document from it.
+Turn it on for the collections that should have it:
+
+```typescript
+presetsPlugin({
+  access: accessPolicy.plugins["presets-plugin"],
+  pageTemplates: {
+    collections: ["pages"], // required: the collections to save templates of and create from
+
+    // Optional: defaults shown
+    slug: "page-templates",
+    labels: {
+      singular: { en: "Page template", es: "Plantilla de página" },
+      plural: { en: "Page templates", es: "Plantillas de página" },
+    },
+
+    // Optional: collection overrides; access comes from the policy
+    overrides: {
+      fields: (defaultFields) => defaultFields,
+      hooks: {},
+      admin: {},
+    },
+  },
+});
+```
+
+| Option        | Type                   | Default            | Description                                              |
+| ------------- | ---------------------- | ------------------ | -------------------------------------------------------- |
+| `collections` | `CollectionSlug[]`     | required           | Collections that get the template actions                |
+| `slug`        | `string`               | `'page-templates'` | Collection slug for page templates                       |
+| `labels`      | `{ singular, plural }` | shown above        | Collection labels                                        |
+| `overrides`   | `object`               | none               | Collection overrides (fields, hooks, admin); no `access` |
+
+A collection named in `collections` that does not exist stops the boot, and so does `overrides.access`.
+With `enabled: false` page templates are off too.
+
+### The collection
+
+The plugin adds a `page-templates` collection (or `slug`) with these fields:
+
+- `name`: the template's name, localized when the config has localization.
+- `preview`: an optional image from the media collection (`mediaCollection`).
+- `collection`: the collection the template belongs to, read-only.
+- `content`: the stored rows, a hidden JSON field.
+
+`content` maps the data path of each blocks field to its rows: `{ "layout": [ ...rows ] }`.
+A localized field, or one in a localized group or tab, keeps its rows per locale: `{ "layout": { "en": [ ...rows ], "es": [ ...rows ] } }`.
+On every save of a template, a hook keeps only the blocks fields of its collection and the locales of the config, and drops row ids.
+A template of a collection outside `collections` is refused with a 400.
+
+### Which fields a template takes
+
+- Every blocks field reachable through unnamed tabs, rows, collapsibles and groups, and through named groups and named tabs.
+  The path of such a field is its data path, such as `layout` or `content.sections`.
+- Not a blocks field inside an array or a block on its own.
+  One inside a block travels inside the rows of the outer blocks field.
+- No other field.
+  Title, slug and other required fields stay the editor's job.
+
+### Save a document as a template
+
+"Save as page template" is in the menu of the document's edit view, once the document is saved.
+It is shown to a user with `create` on `page-templates`.
+The editor names a new template, or, with `update`, picks a template of the same collection to overwrite.
+
+The template is taken from the last saved version of the document, a draft included, in every locale.
+Unsaved changes in the form are not included.
+In a project with tenants, a new template keeps the tenant of the document.
+
+### Create a document from a template
+
+"New from template" is in the menu of the collection's list view.
+It is shown to a user with `create` on the collection and `read` on `page-templates`.
+It lists the templates of that collection and opens `/collections/<slug>/create?pageTemplate=<id>`.
+
+The document is filled in one of two ways:
+
+- In a collection with drafts and autosave, Payload creates the draft on the server when the create view opens.
+  A `beforeValidate` hook the plugin adds to the collection fills that draft from the template.
+- In any other collection, a hidden `ui` field named `pageTemplateOnCreate` fills the create form.
+  The plugin appends it to each collection in `collections`.
+  It stores no data, adds no column and no type, and is left out of list columns and bulk edit.
+
+The same hook fills any create through the REST API that carries `?pageTemplate=<id>`, such as `POST /api/pages?draft=true&pageTemplate=<id>`.
+A create in every locale at once (`locale=all`) is left alone.
+
+Either way:
+
+- The rows of the editor's locale are used, else those of the default locale.
+- Every row gets a new id.
+- Rows of a block the field no longer takes are left out, at any depth.
+  The create form shows a toast with the number of skipped rows of the blocks fields themselves; the server hook logs it as a warning.
+- A template of another collection, or of another tenant, is not applied.
+- The template is read with the user's own rights; a template the user may not read is not applied.
+
+A template can leave required fields inside its blocks empty.
+Such a template fills a draft, but a create without drafts fails validation until the editor fills them.
+
+### Access
+
+Who may see, save and overwrite templates is the access of the `page-templates` collection in your policy:
+
+```typescript
+// src/access.policy.ts
+collections: {
+  presets: { read: isStaff, create: isEditor, update: isEditor, delete: isEditor },
+  "page-templates": { read: isStaff, create: isEditor, update: isEditor, delete: isEditor },
+},
+```
+
+- `read`: who sees the templates in "New from template" and in the collection.
+- `create`: who sees "Save as page template" and saves new templates.
+- `update`: who overwrites a template.
+- `delete`: who deletes templates from the collection.
+
+The boot fails while the policy has no entry for the collection.
+
+### Multi-tenant
+
+The plugin adds no tenant field to `page-templates`.
+With `@payloadcms/plugin-multi-tenant`, register the collection there, and put `presetsPlugin(...)` before `multiTenantPlugin(...)` in `plugins`:
+
+```typescript
+plugins: [
+  presetsPlugin({ access: accessPolicy.plugins["presets-plugin"], pageTemplates: { collections: ["pages"] } }),
+  multiTenantPlugin({
+    collections: { pages: {}, "page-templates": {} },
+  }),
+],
+```
+
+Registered after multi-tenant, the collection does not exist yet when multi-tenant runs, so it silently gets no tenant field and no tenant isolation.
+"New from template" relies on the list filter of multi-tenant to show only the templates of the current tenant.
+
+### After turning it on
+
+Regenerate the import map, and with a SQL adapter create and run a migration for the new collection:
+
+```bash
+npx payload generate:importmap
+npx payload migrate:create page_templates
+npx payload migrate
+```
+
+The import map gets `@focus-reactive/payload-plugin-presets/client#NewFromPageTemplate`, `@focus-reactive/payload-plugin-presets/client#SaveAsPageTemplate` and `@focus-reactive/payload-plugin-presets/rsc#ApplyPageTemplateOnCreate`.
+
 ## Visual editing
 
 With [`@focus-reactive/payload-plugin-visual-editing`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-visual-editing) installed and its `inlineEditing` on, the picker that adds a block on the preview page gets a **Presets** tab with the presets of the blocks the field takes. Nothing has to be configured, and the order of the two plugins does not matter.
@@ -149,6 +299,7 @@ Main plugin function. `access` is required; the other options are optional.
 | `packageName`     | `string`       | `'@focus-reactive/payload-plugin-presets'` | Override for component resolution (set to local path for dev without npm) |
 | `mediaCollection` | `string`       | `'media'`                                  | Media collection for preview images                                       |
 | `overrides`       | `object`       | none                                       | Collection overrides (fields, hooks, admin)                       |
+| `pageTemplates`   | `object`       | none                                       | Turns on page templates; see [Page templates](#page-templates)    |
 
 ### `PresetType`
 
@@ -185,8 +336,9 @@ Mirror every gated field this way, including one inside a named group or array i
 | Slug | Kind | Written by | Read by |
 | --- | --- | --- | --- |
 | `presets` (or `slug`) | collection | your policy's `create`, `update` and `delete` | your policy's `read` |
+| `page-templates` (or `pageTemplates.slug`) | collection, only with `pageTemplates` | your policy's `create`, `update` and `delete` | your policy's `read` |
 
-With `enabled: false` the collection is left out, and so is its policy entry.
+With `enabled: false` both collections are left out, and so are their policy entries.
 
 ## AI agents over MCP
 
@@ -207,6 +359,7 @@ mcpPlugin({
 ```
 
 - The `presets-plugin` skill teaches agents to find presets by block type, put one on a page, and save a page's block as a preset.
+  With `pageTemplates` on, it also teaches them to start a page from a page template and to save a page as one; enable `page-templates` in `mcpPlugin` for that.
   The MCP server instructions tell agents to read it with `getSkill`.
   It is registered when the policy entry has `mcp`, even an empty one.
 - The plugin adds no tool, so a key needs only the switch of `getSkill` and of the collection tools you enabled.
@@ -285,6 +438,18 @@ See [Configuration](#configuration) for per-block overrides.
 The access of the `presets` collection in your access policy decides it.
 The admin hides the buttons a user has no right to use.
 See [Access](#access).
+
+### Can editors start a new page from an existing one?
+
+Yes, with `pageTemplates`.
+"Save as page template" stores the blocks of a saved page, and "New from template" in the list view starts a new page with them.
+See [Page templates](#page-templates).
+
+### Why does my collection have a `pageTemplateOnCreate` field?
+
+It is the hidden `ui` field that fills the create form from a page template.
+It stores no data and adds no database column.
+See [Create a document from a template](#create-a-document-from-a-template).
 
 ### Does the plugin need a database migration?
 
