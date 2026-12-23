@@ -39,8 +39,6 @@ type FieldsOfRow = (row: Row) => Field[] | undefined;
 
 type Prune = (fields: readonly Field[], row: Row) => Row;
 
-export const EVERY_LOCALE = "all";
-
 const DIGITS_ONLY = /^\d+$/u;
 
 const integerIdOf = (asked: string): number | undefined => {

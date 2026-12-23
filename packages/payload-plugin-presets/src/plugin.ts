@@ -20,6 +20,7 @@ import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG } from "./constants";
 import { PRESETS_SKILL } from "./mcp/skill";
 import { capturedFieldsOf } from "./pageTemplates/capturedFields";
 import { createPageTemplatesCollection } from "./pageTemplates/collection";
+import { localeCodesOf } from "./pageTemplates/localeCodes";
 import type { PageTemplatesClientConfig, PageTemplatesOptions } from "./pageTemplates/types";
 import { wirePageTemplates } from "./pageTemplates/wire";
 
@@ -333,11 +334,6 @@ function buildEffectivePresetTypes(
     fields: ownCopyOfFields(overrideMap.get(block.slug)?.fields ?? block.fields),
   }));
 }
-
-const localeCodesOf = (localization: Config["localization"]): string[] | undefined =>
-  localization
-    ? localization.locales.map((locale) => (typeof locale === "string" ? locale : locale.code))
-    : undefined;
 
 const pageTemplatesOf = ({
   guard,

@@ -1,9 +1,9 @@
 import type { CollectionBeforeValidateHook, Operation, PayloadRequest } from "payload";
 
-import { PAGE_TEMPLATE_QUERY_KEY } from "../constants";
+import { EVERY_LOCALE, PAGE_TEMPLATE_QUERY_KEY } from "../constants";
 import { isRecord } from "../documentValues";
 import { setAtPath } from "./snapshot";
-import { EVERY_LOCALE, templateRowsFor } from "./templateRows";
+import { templateRowsFor } from "./templateRows";
 import type { PageTemplateOnCreateProps, Row } from "./types";
 
 export const askedTemplateOf = (req: Pick<PayloadRequest, "query">): string | undefined => {
