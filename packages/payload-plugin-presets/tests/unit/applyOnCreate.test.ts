@@ -7,7 +7,7 @@ import type {
 
 import { describe, expect, it, vi } from "vitest";
 
-import { pageTemplateOnCreateHooks } from "../../src/pageTemplates/applyOnCreate";
+import { applyPageTemplateOnCreate } from "../../src/pageTemplates/applyOnCreate";
 import { wirePageTemplates } from "../../src/pageTemplates/wire";
 
 const LAYOUT = [{ name: "layout", type: "blocks", blocks: [{ slug: "hero", fields: [] }] }];
@@ -16,6 +16,8 @@ const PAGES = { slug: "pages", fields: LAYOUT } as unknown as CollectionConfig;
 
 const CAPTURED = [{ path: "layout", localizedAt: null, blockSlugs: ["hero"] }];
 
+const OWN_ROWS = [{ blockType: "hero", heading: "Own" }];
+
 const templateOf = (tenant?: unknown) => ({
   id: 5,
   collection: "pages",
@@ -23,8 +25,14 @@ const templateOf = (tenant?: unknown) => ({
   ...(tenant !== undefined && { tenant }),
 });
 
-type OperationArgs = Parameters<CollectionBeforeOperationHook>[0];
-type ValidateArgs = Parameters<CollectionBeforeValidateHook>[0];
+const pagesWithTenant = (defaultValue: unknown) =>
+  ({
+    ...PAGES,
+    fields: [
+      { name: "tenant", type: "relationship", relationTo: "tenants", defaultValue },
+      ...LAYOUT,
+    ],
+  }) as unknown as CollectionConfig;
 
 const requestOf = (template: unknown) => {
   const warn = vi.fn();
@@ -45,83 +53,91 @@ const requestOf = (template: unknown) => {
   return { req, warn, findByID };
 };
 
-const hooks = pageTemplateOnCreateHooks({
+const hook = applyPageTemplateOnCreate({
   templatesSlug: "page-templates",
   captured: CAPTURED,
   defaultLocale: undefined,
 });
 
-const beforeOperation = async (req: PayloadRequest, data: Record<string, unknown>) => {
-  const args: unknown = await hooks.beforeOperation({
-    args: { collection: { config: PAGES }, data, req },
-    collection: PAGES,
+const create = async (
+  req: PayloadRequest,
+  data: Record<string, unknown>,
+  collection: CollectionConfig = PAGES,
+  extra: Record<string, unknown> = {}
+) => {
+  const args: unknown = await hook({
+    args: { collection: { config: collection }, data, req, ...extra },
+    collection,
     context: req.context,
     operation: "create",
     req,
-  } as unknown as OperationArgs);
+  } as unknown as Parameters<CollectionBeforeOperationHook>[0]);
   return (args as { data: Record<string, unknown> }).data;
 };
 
-const beforeValidate = (req: PayloadRequest, data: Record<string, unknown>): unknown =>
-  hooks.beforeValidate({
-    collection: PAGES,
-    context: req.context,
-    data,
-    operation: "create",
-    req,
-  } as unknown as ValidateArgs);
-
-const run = async (template: unknown, filledByFields: Record<string, unknown>) => {
-  const { req, warn } = requestOf(template);
-  const operated = await beforeOperation(req, {});
-  const result = await beforeValidate(req, { ...operated, ...filledByFields });
-  return { result, warn };
-};
-
 describe("applying a page template in a project with tenants", () => {
-  it("takes the template rows out of a document of another tenant", async () => {
-    const { result, warn } = await run(templateOf({ id: 2 }), { tenant: 3 });
-    expect(result).toEqual({ tenant: 3, layout: [] });
+  it("leaves a document of another tenant as it was", async () => {
+    const { req, warn } = requestOf(templateOf({ id: 2 }));
+    const data = { tenant: 3, layout: OWN_ROWS };
+    expect(await create(req, data)).toBe(data);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("another tenant"));
   });
 
-  it("takes the template rows out of a document without a tenant when the template has one", async () => {
-    const { result, warn } = await run(templateOf({ id: 2 }), {});
-    expect(result).toEqual({ layout: [] });
+  it("leaves a document without a tenant alone when the template has one", async () => {
+    const { req, warn } = requestOf(templateOf({ id: 2 }));
+    const data = {};
+    expect(await create(req, data)).toBe(data);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("another tenant"));
   });
 
   it("applies a template of the document's tenant", async () => {
-    const { result } = await run(templateOf({ id: 2 }), { tenant: 2 });
-    expect(result).toEqual({ tenant: 2, layout: [{ blockType: "hero" }] });
-  });
-
-  it("applies a template when neither side holds a tenant", async () => {
-    const { result } = await run(templateOf(), {});
-    expect(result).toEqual({ layout: [{ blockType: "hero" }] });
-  });
-});
-
-describe("applying a page template before the fields run", () => {
-  it("hands the template rows to the field hooks of the create", async () => {
-    const { req } = requestOf(templateOf());
-    expect(await beforeOperation(req, { title: "Hi" })).toMatchObject({
-      title: "Hi",
+    const { req } = requestOf(templateOf({ id: 2 }));
+    expect(await create(req, { tenant: 2 })).toEqual({
+      tenant: 2,
       layout: [{ blockType: "hero" }],
     });
   });
 
+  it("applies a template when neither side holds a tenant", async () => {
+    const { req } = requestOf(templateOf());
+    expect(await create(req, {})).toEqual({ layout: [{ blockType: "hero" }] });
+  });
+
+  it("takes the tenant the document gets by default", async () => {
+    const { req } = requestOf(templateOf({ id: 2 }));
+    const defaultValue = vi.fn(({ req: of }: { req: PayloadRequest }) => (of === req ? 2 : 3));
+    expect(await create(req, {}, pagesWithTenant(defaultValue))).toEqual({
+      layout: [{ blockType: "hero" }],
+    });
+    expect(defaultValue).toHaveBeenCalledWith(expect.objectContaining({ user: req.user }));
+  });
+
+  it("leaves a document whose default tenant is another one alone", async () => {
+    const { req } = requestOf(templateOf({ id: 2 }));
+    const data = { layout: OWN_ROWS };
+    expect(
+      await create(
+        req,
+        data,
+        pagesWithTenant(() => ({ id: 3 }))
+      )
+    ).toBe(data);
+  });
+});
+
+describe("applying a page template before the fields run", () => {
   it("applies the template to the first create of the request only", async () => {
     const { req, findByID } = requestOf(templateOf());
-    await beforeOperation(req, {});
-    expect(await beforeOperation(req, { title: "Nested" })).toEqual({ title: "Nested" });
+    await create(req, {});
+    expect(await create(req, { title: "Nested" })).toEqual({ title: "Nested" });
     expect(findByID).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a document it did not fill alone", async () => {
-    const { req } = requestOf(templateOf({ id: 2 }));
-    const data = { tenant: 3, layout: [{ blockType: "hero", heading: "Own" }] };
-    expect(await beforeValidate(req, data)).toBe(data);
+  it("leaves a duplicate alone", async () => {
+    const { req, findByID } = requestOf(templateOf());
+    const data = { layout: OWN_ROWS };
+    expect(await create(req, data, PAGES, { duplicateFromID: 4 })).toBe(data);
+    expect(findByID).not.toHaveBeenCalled();
   });
 });
 
@@ -136,7 +152,7 @@ describe("wiring the page templates into a collection", () => {
       undefined
     );
     expect(wired?.hooks?.beforeOperation).toEqual([ownOperation, expect.any(Function)]);
-    expect(wired?.hooks?.beforeValidate).toEqual([ownValidate, expect.any(Function)]);
+    expect(wired?.hooks?.beforeValidate).toEqual([ownValidate]);
   });
 
   it("adds a hidden create form field left out of list columns and bulk edits", () => {

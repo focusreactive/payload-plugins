@@ -1,32 +1,18 @@
-import type {
-  CollectionBeforeOperationHook,
-  CollectionBeforeValidateHook,
-  Operation,
-  PayloadRequest,
+import {
+  type CollectionBeforeOperationHook,
+  getDefaultValue,
+  type Operation,
+  type PayloadRequest,
+  type SanitizedCollectionConfig,
 } from "payload";
 
 import { EVERY_LOCALE, PAGE_TEMPLATE_QUERY_KEY } from "../constants";
-import { type DocumentId, isRecord } from "../documentValues";
+import { type DocumentId, idOf, isRecord, TENANT_FIELD } from "../documentValues";
 import { setAtPath } from "./snapshot";
 import { ANOTHER_TENANT, belongsToAnotherTenant, templateRowsFor } from "./templateRows";
 import type { PageTemplateOnCreateProps, Row } from "./types";
 
 const TEMPLATE_TAKEN = "presetsPageTemplateTaken";
-
-const APPLIED_TEMPLATE = Symbol("presetsAppliedPageTemplate");
-
-interface AppliedTemplate {
-  asked: string;
-  tenant: DocumentId | undefined;
-  paths: string[];
-}
-
-type AppliedData = Row & { [APPLIED_TEMPLATE]?: AppliedTemplate };
-
-export interface PageTemplateOnCreateHooks {
-  beforeOperation: CollectionBeforeOperationHook;
-  beforeValidate: CollectionBeforeValidateHook;
-}
 
 export const askedTemplateOf = (req: Pick<PayloadRequest, "query">): string | undefined => {
   const asked: unknown = req.query?.[PAGE_TEMPLATE_QUERY_KEY];
@@ -55,13 +41,33 @@ const takenTemplateOf = (req: PayloadRequest): string | undefined => {
   return asked;
 };
 
-export const pageTemplateOnCreateHooks = ({
-  templatesSlug,
-  captured,
-  defaultLocale,
-}: PageTemplateOnCreateProps): PageTemplateOnCreateHooks => ({
-  beforeOperation: async ({ args, collection, operation, req }) => {
-    if (operation !== "create" || !isRecord(args.data)) return args;
+const tenantOfTheDocument = async (
+  collection: SanitizedCollectionConfig,
+  data: Row,
+  req: PayloadRequest
+): Promise<DocumentId | undefined> => {
+  const given = data[TENANT_FIELD];
+  const tenantField = collection.fields.find(
+    (field) => "name" in field && field.name === TENANT_FIELD
+  );
+  const defaultValue =
+    tenantField && "defaultValue" in tenantField ? tenantField.defaultValue : undefined;
+  if (given !== undefined || defaultValue === undefined) return idOf(given);
+  return idOf(
+    await getDefaultValue({ defaultValue, locale: req.locale ?? undefined, req, user: req.user })
+  );
+};
+
+export const applyPageTemplateOnCreate =
+  ({
+    templatesSlug,
+    captured,
+    defaultLocale,
+  }: PageTemplateOnCreateProps): CollectionBeforeOperationHook =>
+  async ({ args, collection, operation, req }) => {
+    if (operation !== "create" || !isRecord(args.data) || args.duplicateFromID !== undefined) {
+      return args;
+    }
     const asked = takenTemplateOf(req);
     if (asked === undefined) return args;
     const warn = warnerOf(req, asked, collection.slug);
@@ -83,6 +89,13 @@ export const pageTemplateOnCreateHooks = ({
       warn(outcome.reason);
       return args;
     }
+    if (
+      outcome.tenant !== undefined &&
+      belongsToAnotherTenant(outcome.tenant, await tenantOfTheDocument(collection, args.data, req))
+    ) {
+      warn(ANOTHER_TENANT);
+      return args;
+    }
     if (outcome.skipped > 0) {
       req.payload.logger.warn(
         `[presets] page template "${asked}" left out ${outcome.skipped} rows of blocks that ${collection.slug} does not allow`
@@ -92,19 +105,5 @@ export const pageTemplateOnCreateHooks = ({
       (target, [path, rows]) => setAtPath(target, path, rows),
       args.data
     );
-    const applied: AppliedTemplate = {
-      asked,
-      tenant: outcome.tenant,
-      paths: Object.keys(outcome.rows),
-    };
-    return { ...args, data: { ...data, [APPLIED_TEMPLATE]: applied } };
-  },
-  beforeValidate: ({ collection, data, req }) => {
-    if (!isRecord(data)) return data;
-    const { [APPLIED_TEMPLATE]: applied, ...rest } = data as AppliedData;
-    if (applied === undefined) return data;
-    if (!belongsToAnotherTenant(applied.tenant, rest)) return rest;
-    warnerOf(req, applied.asked, collection.slug)(ANOTHER_TENANT);
-    return applied.paths.reduce<Row>((target, path) => setAtPath(target, path, []), rest);
-  },
-});
+    return { ...args, data };
+  };

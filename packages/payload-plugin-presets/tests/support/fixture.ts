@@ -52,6 +52,8 @@ export const policy = defineAccessPolicy({
       readVersions: isStaff,
       fields: { "layout.hero.script": { create: isAdmin } },
     },
+    tenants: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
+    landings: { create: isAuthor, read: isStaff, update: isAuthor, delete: isAdmin },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
     "page-templates": {
@@ -73,6 +75,13 @@ export const policy = defineAccessPolicy({
 });
 
 export const FAILING_TITLE = "boom";
+
+export const TENANT_HEADER = "x-tenant";
+
+const tenantOfTheRequest = ({ req }: { req: PayloadRequest }) => {
+  const tenant = Number(req.headers.get(TENANT_HEADER));
+  return Number.isSafeInteger(tenant) && tenant > 0 ? tenant : undefined;
+};
 
 export const COPYING_TITLE = "copied on save";
 
@@ -102,6 +111,23 @@ const config = (dir: string, url: string) =>
         ],
       },
       { slug: "customers", auth: true, fields: [] },
+      { slug: "tenants", fields: [{ name: "name", type: "text" }] },
+      {
+        slug: "landings",
+        fields: [
+          {
+            name: "tenant",
+            type: "relationship",
+            relationTo: "tenants",
+            defaultValue: tenantOfTheRequest,
+          },
+          {
+            name: "layout",
+            type: "blocks",
+            blocks: [{ slug: "hero", fields: [{ name: "heading", type: "text" }] }],
+          },
+        ],
+      },
       { slug: "media", upload: { staticDir: join(dir, "media") }, fields: [] },
       {
         slug: "pages",
@@ -187,7 +213,15 @@ const config = (dir: string, url: string) =>
     plugins: [
       presetsPlugin({
         access: policy.plugins["presets-plugin"],
-        pageTemplates: { collections: ["pages"] },
+        pageTemplates: {
+          collections: ["pages", "landings"],
+          overrides: {
+            fields: (defaults) => [
+              ...defaults,
+              { name: "tenant", type: "relationship", relationTo: "tenants" },
+            ],
+          },
+        },
       }),
     ],
   });

@@ -134,10 +134,10 @@ const pruned = (
   );
 };
 
-export const belongsToAnotherTenant = (tenant: DocumentId | undefined, data: Row): boolean => {
-  const ofTheDocument = idOf(data[TENANT_FIELD]);
-  return tenant !== undefined && String(tenant) !== String(ofTheDocument);
-};
+export const belongsToAnotherTenant = (
+  tenant: DocumentId | undefined,
+  ofTheDocument: DocumentId | undefined
+): boolean => tenant !== undefined && String(tenant) !== String(ofTheDocument);
 
 const readTemplate = (
   { payload, user, templatesSlug, locale }: TemplateRowsQuery,
@@ -213,6 +213,6 @@ export const templateRowsFor = async (query: TemplateRowsQuery): Promise<Templat
 };
 
 export const applicableTo = (outcome: TemplateRows, data: Row): TemplateRows =>
-  outcome.found && belongsToAnotherTenant(outcome.tenant, data)
+  outcome.found && belongsToAnotherTenant(outcome.tenant, idOf(data[TENANT_FIELD]))
     ? unavailable(ANOTHER_TENANT)
     : outcome;

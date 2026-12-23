@@ -10,6 +10,7 @@ import {
   login,
   queriesOfTheLastPage,
   send,
+  TENANT_HEADER,
 } from "../support/fixture";
 
 let booted: Booted;
@@ -289,5 +290,65 @@ describe("creating a document from a page template", () => {
     const byTitle = Object.fromEntries(docs.map((doc) => [doc.title, doc as unknown as Page]));
     expect(byTitle[COPYING_TITLE]?.layout).toHaveLength(1);
     expect(byTitle[COPY_TITLE]?.layout ?? []).toEqual([]);
+  });
+
+  it("leaves a duplicate alone", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const original = await createdPage("");
+    const response = await booted.request(
+      `/pages/${original.id}/duplicate?draft=true&pageTemplate=${id}`,
+      send({}, callers.editor, "POST")
+    );
+    expect(response.status).toBeLessThan(300);
+    const { doc } = (await response.json()) as { doc: Page };
+    expect(doc.layout ?? []).toEqual([]);
+  });
+});
+
+describe("creating a document from a page template of a tenant", () => {
+  const CALLER_ROWS = [{ blockType: "hero", heading: "Own" }];
+  let templateOfTenant: number;
+  let tenants: number[];
+
+  beforeAll(async () => {
+    const one = await booted.payload.create({ collection: "tenants", data: { name: "one" } });
+    const two = await booted.payload.create({ collection: "tenants", data: { name: "two" } });
+    tenants = [one.id as number, two.id as number];
+    const response = await save("editor", {
+      name: "Landing of one",
+      collection: "landings",
+      content: { layout: [{ blockType: "hero", heading: "From the template" }] },
+      tenant: tenants[0],
+    });
+    const { doc } = (await response.json()) as { doc: { id: number } };
+    templateOfTenant = doc.id;
+  });
+
+  const createLanding = async (tenant: number, body: Record<string, unknown>) => {
+    const response = await booted.request(
+      `/landings?pageTemplate=${templateOfTenant}`,
+      send(body, { ...callers.editor, [TENANT_HEADER]: String(tenant) }, "POST")
+    );
+    expect(response.status).toBe(201);
+    const { doc } = (await response.json()) as { doc: Page };
+    return doc;
+  };
+
+  it("applies a template of the tenant the document gets by default", async () => {
+    const landing = await createLanding(tenants[0] as number, {});
+    expect(landing.layout).toMatchObject([{ heading: "From the template" }]);
+  });
+
+  it("leaves the rows of a document of another tenant as they were", async () => {
+    const landing = await createLanding(tenants[1] as number, { layout: CALLER_ROWS });
+    expect(landing.layout).toMatchObject(CALLER_ROWS);
+  });
+
+  it("goes by the tenant the create names over the default one", async () => {
+    const landing = await createLanding(tenants[0] as number, {
+      tenant: tenants[1],
+      layout: CALLER_ROWS,
+    });
+    expect(landing.layout).toMatchObject(CALLER_ROWS);
   });
 });
