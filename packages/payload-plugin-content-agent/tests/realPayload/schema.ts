@@ -106,6 +106,7 @@ export const collections: CollectionConfig[] = [
           },
         }
       ),
+      { name: "mood", type: "select", options: ["calm", "loud"] },
       {
         name: "rows",
         type: "array",

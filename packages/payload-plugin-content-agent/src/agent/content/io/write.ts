@@ -5,7 +5,7 @@ import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, WriteOptions } from "../documentIo.js";
 import { hasNoDrafts, noDraftsRefusal } from "../draftsOnly.js";
 import { manyDocumentsRefusal } from "../manyDocuments.js";
-import { dropsRowIds, fitNulls, rowIdsRefusal } from "../../mcpNulls.js";
+import { dropsRowIds, emptyFieldRefusal, fitNulls, rowIdsRefusal } from "../../mcpNulls.js";
 import { CHAT_SURFACE } from "../../toolSurface.js";
 import {
   MCP_RESERVED_UPDATE_PARAMS,
@@ -63,6 +63,23 @@ function writesNoDraft(io: IoContext, target: DocTarget, updateTool: string): bo
   return (
     !hasNoDrafts(io.schema, target) && Object.keys(declared).length > 0 && !("draft" in declared)
   );
+}
+
+/**
+ * What the tool cannot save and only the Local API can. The write gate sends such a write to this
+ * layer, so without the Local API the tool would only send it back.
+ */
+function unsavableRefusal(
+  io: IoContext,
+  target: DocTarget,
+  updateTool: string,
+  patch: Record<string, unknown>
+): string | null {
+  const tool = io.mcpTools[updateTool];
+
+  if (io.access?.needsRowIds(target) && dropsRowIds(tool, patch)) return rowIdsRefusal(updateTool);
+
+  return fitNulls(tool, patch).refused ? emptyFieldRefusal(updateTool) : null;
 }
 
 async function writeThroughMcp(
@@ -132,8 +149,9 @@ async function writeCollectionDoc(
     const losesValues =
       io.access?.needsRowIds(target) && dropsRowIds(io.mcpTools[updateTool], patch);
 
-    // The write gate sends such a write here, so the tool would only send it back.
-    if (losesValues && !io.local) return { error: rowIdsRefusal(updateTool) };
+    const unsavable = io.local ? null : unsavableRefusal(io, target, updateTool, fit.input);
+
+    if (unsavable) return { error: unsavable };
     if ((!noDraft && !fit.refused && !losesValues) || !io.local)
       return writeThroughMcp(io, target, updateTool, { ...opts, id, patch: fit.input });
   }
