@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-presets [2.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@2.1.0...@focus-reactive/payload-plugin-presets@2.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **comments,seo,analytics,presets:** load the published ESM in Node ([#412](https://github.com/focusreactive/payload-plugins/issues/412)) ([e9d5f6b](https://github.com/focusreactive/payload-plugins/commit/e9d5f6b0b5e5b162b75fd1af4b16902305097903))
+
 # @focus-reactive/payload-plugin-presets [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@2.0.3...@focus-reactive/payload-plugin-presets@2.1.0) (2026-12-16)
 
 
