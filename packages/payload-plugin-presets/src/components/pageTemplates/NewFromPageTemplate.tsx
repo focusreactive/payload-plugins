@@ -5,6 +5,7 @@ import {
   useAuth,
   useConfig,
   useListDrawer,
+  useListDrawerContext,
   useRouteTransition,
   useTranslation,
 } from "@payloadcms/ui";
@@ -58,7 +59,8 @@ function PageTemplatePicker({ collectionSlug, templatesSlug }: PickerProps) {
 export function NewFromPageTemplate({ collectionSlug }: Props) {
   const pageTemplates = usePageTemplatesConfig();
   const { permissions } = useAuth();
-  if (!pageTemplates) return null;
+  const { isInDrawer } = useListDrawerContext();
+  if (!pageTemplates || isInDrawer) return null;
   const canCreateDocument = Boolean(permissions?.collections?.[collectionSlug]?.create);
   const canReadTemplates = Boolean(permissions?.collections?.[pageTemplates.slug]?.read);
   if (!canCreateDocument || !canReadTemplates) return null;

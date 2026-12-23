@@ -7,7 +7,7 @@ import { NewFromPageTemplate } from "../../src/components/pageTemplates/NewFromP
 
 type Select = (selected: { collectionSlug: string; doc: { id: number | string } }) => void;
 
-const { auth, drawer, router } = vi.hoisted(() => ({
+const { auth, drawer, listDrawerContext, router } = vi.hoisted(() => ({
   auth: { permissions: { collections: {} as Record<string, { create?: true; read?: true }> } },
   drawer: {
     options: undefined as unknown,
@@ -15,6 +15,7 @@ const { auth, drawer, router } = vi.hoisted(() => ({
     closeDrawer: vi.fn(),
     openDrawer: vi.fn(),
   },
+  listDrawerContext: { isInDrawer: false },
   router: { push: vi.fn() },
 }));
 
@@ -39,6 +40,7 @@ vi.mock("@payloadcms/ui", () => ({
       { openDrawer: drawer.openDrawer, closeDrawer: drawer.closeDrawer },
     ];
   },
+  useListDrawerContext: () => listDrawerContext,
   useRouteTransition: () => ({ startRouteTransition: (navigate: () => void) => navigate() }),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -66,6 +68,7 @@ const ALLOWED = { pages: { create: true }, "page-templates": { read: true } } as
 beforeEach(() => {
   vi.clearAllMocks();
   drawer.select = undefined;
+  listDrawerContext.isInDrawer = false;
 });
 
 afterEach(() => {
@@ -81,6 +84,14 @@ describe("New from page template", () => {
 
   it("is hidden from a user who may not read page templates", () => {
     render({ pages: { create: true } });
+
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("is hidden inside a list drawer", () => {
+    listDrawerContext.isInDrawer = true;
+
+    render(ALLOWED);
 
     expect(container.innerHTML).toBe("");
   });

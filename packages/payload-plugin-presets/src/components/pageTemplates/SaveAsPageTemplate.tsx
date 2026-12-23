@@ -10,6 +10,7 @@ import {
   useAuth,
   useConfig,
   useDocumentInfo,
+  useLocale,
   useModal,
   useTranslation,
 } from "@payloadcms/ui";
@@ -24,12 +25,11 @@ import { snapshotOf } from "../../pageTemplates/snapshot";
 import type { CapturedField, Row } from "../../pageTemplates/types";
 import { usePageTemplatesConfig } from "./usePageTemplatesConfig";
 
-const MODAL_SLUG = "presets-save-page-template";
-
 interface SaverProps {
   templatesSlug: string;
   collectionSlug: string;
   id: DocumentId;
+  tenant: DocumentId | undefined;
   captured: CapturedField[];
   canOverwrite: boolean;
 }
@@ -66,10 +66,12 @@ function PageTemplateSaver({
   templatesSlug,
   collectionSlug,
   id,
+  tenant,
   captured,
   canOverwrite,
 }: SaverProps) {
   const { config } = useConfig();
+  const { code: locale } = useLocale();
   const { openModal, closeModal } = useModal();
   const { t } = useTranslation();
   const [name, setName] = useState("");
@@ -77,7 +79,9 @@ function PageTemplateSaver({
   const [templates, setTemplates] = useState<Template[]>([]);
   const [saving, setSaving] = useState(false);
 
+  const modalSlug = `presets-save-page-template-${collectionSlug}-${id}`;
   const localeCodes = localeCodesOf(config.localization);
+  const editorLocale = localeCodes ? locale : undefined;
   const apiURL = (path: `/${string}`) => formatAdminURL({ apiRoute: config.routes.api, path });
 
   const loadTemplates = async () => {
@@ -86,7 +90,11 @@ function PageTemplateSaver({
         depth: 0,
         pagination: false,
         select: { name: true },
-        where: { collection: { equals: collectionSlug } },
+        where: {
+          collection: { equals: collectionSlug },
+          ...(tenant !== undefined && { [TENANT_FIELD]: { equals: tenant } }),
+        },
+        ...(editorLocale && { locale: editorLocale }),
       },
     });
     setTemplates(response.ok ? templatesOf(await response.json()) : []);
@@ -96,7 +104,7 @@ function PageTemplateSaver({
     setName("");
     setOverwritten(undefined);
     setTemplates([]);
-    openModal(MODAL_SLUG);
+    openModal(modalSlug);
     if (canOverwrite) await loadTemplates().catch(() => setTemplates([]));
   };
 
@@ -116,13 +124,14 @@ function PageTemplateSaver({
         headers: JSON_HEADERS,
       });
     }
-    const tenant = idOf(document[TENANT_FIELD]);
-    return requests.post(apiURL(`/${templatesSlug}`), {
+    const ofTheDocument = idOf(document[TENANT_FIELD]);
+    const query = editorLocale ? `?locale=${encodeURIComponent(editorLocale)}` : "";
+    return requests.post(apiURL(`/${templatesSlug}${query}`), {
       body: JSON.stringify({
         name: name.trim(),
         collection: collectionSlug,
         content,
-        ...(tenant !== undefined && { [TENANT_FIELD]: tenant }),
+        ...(ofTheDocument !== undefined && { [TENANT_FIELD]: ofTheDocument }),
       }),
       headers: JSON_HEADERS,
     });
@@ -135,7 +144,7 @@ function PageTemplateSaver({
       toast.success(
         t("presetsPlugin:pageTemplates:saved" as never, { name: overwritten?.name ?? name.trim() })
       );
-      closeModal(MODAL_SLUG);
+      closeModal(modalSlug);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       toast.error(t("presetsPlugin:pageTemplates:saveFailed" as never, { message }));
@@ -156,7 +165,7 @@ function PageTemplateSaver({
       <PopupList.Button onClick={open}>
         {t("presetsPlugin:pageTemplates:saveMenuItem" as never)}
       </PopupList.Button>
-      <Modal className="confirmation-modal" closeOnBlur={false} slug={MODAL_SLUG}>
+      <Modal className="confirmation-modal" closeOnBlur={false} slug={modalSlug}>
         <div className="confirmation-modal__wrapper">
           <div className="confirmation-modal__content">
             <h1>{t("presetsPlugin:pageTemplates:saveHeading" as never)}</h1>
@@ -164,7 +173,7 @@ function PageTemplateSaver({
             <TextInput
               path="pageTemplateName"
               label={t("presetsPlugin:pageTemplates:nameLabel" as never)}
-              value={name}
+              value={overwritten?.name ?? name}
               onChange={(event: ChangeEvent<HTMLInputElement>) => setName(event.target.value)}
               readOnly={overwritten !== undefined}
             />
@@ -187,7 +196,7 @@ function PageTemplateSaver({
             <Button
               buttonStyle="secondary"
               disabled={saving}
-              onClick={() => closeModal(MODAL_SLUG)}
+              onClick={() => closeModal(modalSlug)}
               size="large"
               type="button"
             >
@@ -209,7 +218,7 @@ function PageTemplateSaver({
 
 export function SaveAsPageTemplate() {
   const pageTemplates = usePageTemplatesConfig();
-  const { id, collectionSlug } = useDocumentInfo();
+  const { id, collectionSlug, savedDocumentData } = useDocumentInfo();
   const { permissions } = useAuth();
   const captured = collectionSlug ? pageTemplates?.collections[collectionSlug] : undefined;
   if (!pageTemplates || !collectionSlug || !captured || id === undefined) return null;
@@ -220,6 +229,7 @@ export function SaveAsPageTemplate() {
       templatesSlug={pageTemplates.slug}
       collectionSlug={collectionSlug}
       id={id}
+      tenant={idOf(savedDocumentData?.[TENANT_FIELD])}
       captured={captured}
       canOverwrite={Boolean(rights.update)}
     />

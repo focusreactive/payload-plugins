@@ -10,7 +10,11 @@ type Rights = { create?: true; update?: true };
 const { auth, documentInfo, localization, modal, toast } = vi.hoisted(() => ({
   auth: { permissions: { collections: {} as Record<string, Rights> } },
   documentInfo: {
-    current: { id: 7, collectionSlug: "pages" } as { id?: number; collectionSlug: string },
+    current: { id: 7, collectionSlug: "pages" } as {
+      id?: number;
+      collectionSlug: string;
+      savedDocumentData?: Record<string, unknown>;
+    },
   },
   localization: { current: false as false | { locales: { code: string }[] } },
   modal: { openModal: vi.fn(), closeModal: vi.fn() },
@@ -44,9 +48,12 @@ vi.mock("@payloadcms/ui", () => ({
     onChange,
   }: {
     options: { label: string; value: string }[];
-    onChange: (option: { value: string }) => void;
+    onChange: (option: { value: string } | null) => void;
   }) => (
-    <select aria-label="overwritten" onChange={(event) => onChange({ value: event.target.value })}>
+    <select
+      aria-label="overwritten"
+      onChange={(event) => onChange(event.target.value ? { value: event.target.value } : null)}
+    >
       <option value="" />
       {options.map((option) => (
         <option key={option.value} value={option.value}>
@@ -68,6 +75,7 @@ vi.mock("@payloadcms/ui", () => ({
     config: { localization: localization.current, routes: { api: "/api" } },
   }),
   useDocumentInfo: () => documentInfo.current,
+  useLocale: () => ({ code: "es" }),
   useModal: () => modal,
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, string>) =>
@@ -90,9 +98,11 @@ const TEMPLATES = { docs: [{ id: 3, name: "Home" }] };
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
+const served = { document: DOCUMENT as Record<string, unknown> };
+
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-  if (url.startsWith("/api/page-templates?")) return json(TEMPLATES);
-  if (url.startsWith("/api/pages/7")) return json(DOCUMENT);
+  if (url.startsWith("/api/page-templates?") && init?.method === undefined) return json(TEMPLATES);
+  if (url.startsWith("/api/pages/7")) return json(served.document);
   if (init?.method === "PATCH") return json({ doc: { id: 3 } });
   return json({ doc: { id: 9 } }, 201);
 });
@@ -131,12 +141,20 @@ const change = async (element: HTMLInputElement | HTMLSelectElement | null, valu
   });
 };
 
+const listCall = () =>
+  fetchMock.mock.calls
+    .map(([url]) => decodeURIComponent(url))
+    .find((url) => url.startsWith("/api/page-templates?"));
+
+const nameInput = () => container.querySelector("input");
+
 const writeCall = () => fetchMock.mock.calls.find(([, init]) => init?.method !== undefined);
 
 beforeEach(() => {
   vi.clearAllMocks();
   documentInfo.current = { id: 7, collectionSlug: "pages" };
   localization.current = false;
+  served.document = DOCUMENT;
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -229,6 +247,115 @@ describe("Save as page template", () => {
     await click("presetsPlugin:pageTemplates:save");
 
     expect(toast.error).toHaveBeenCalledWith("presetsPlugin:pageTemplates:saveFailed(Forbidden)");
+    expect(modal.closeModal).not.toHaveBeenCalled();
+  });
+
+  it("opens its modal under a slug of its own document", async () => {
+    await render({ create: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+
+    expect(modal.openModal).toHaveBeenCalledWith("presets-save-page-template-pages-7");
+  });
+
+  it("shows the name of the template being overwritten", async () => {
+    await render({ create: true, update: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await change(container.querySelector("select"), "3");
+
+    expect(nameInput()?.value).toBe("Home");
+  });
+
+  it("returns to a new template when the choice is cleared", async () => {
+    await render({ create: true, update: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await change(container.querySelector("select"), "3");
+    await change(container.querySelector("select"), "");
+    await click("presetsPlugin:pageTemplates:save");
+
+    const [url, init] = writeCall() ?? [];
+    expect(nameInput()?.value).toBe("Landing");
+    expect(url).toBe("/api/page-templates");
+    expect(init?.method).toBe("post");
+  });
+
+  it("starts afresh when opened again", async () => {
+    await render({ create: true, update: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await change(container.querySelector("select"), "3");
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+
+    expect(nameInput()?.value).toBe("");
+    expect(button("presetsPlugin:pageTemplates:save")?.disabled).toBe(true);
+  });
+
+  it("cannot save a new template without a name", async () => {
+    await render({ create: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    expect(button("presetsPlugin:pageTemplates:save")?.disabled).toBe(true);
+    await change(nameInput(), "   ");
+
+    expect(button("presetsPlugin:pageTemplates:save")?.disabled).toBe(true);
+  });
+
+  it("keeps the template with the tenant of the document", async () => {
+    documentInfo.current = { id: 7, collectionSlug: "pages", savedDocumentData: { tenant: 5 } };
+    served.document = { ...DOCUMENT, tenant: 5 };
+    await render({ create: true, update: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await click("presetsPlugin:pageTemplates:save");
+
+    expect(listCall()).toContain("where[tenant][equals]=5");
+    const [, init] = writeCall() ?? [];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ tenant: 5 });
+  });
+
+  it("names the template in the editor's locale when localization is on", async () => {
+    localization.current = { locales: [{ code: "en" }, { code: "es" }] };
+    await render({ create: true, update: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await click("presetsPlugin:pageTemplates:save");
+
+    expect(listCall()).toContain("locale=es");
+    const [url] = writeCall() ?? [];
+    expect(url).toBe("/api/page-templates?locale=es");
+  });
+
+  it("reports the status when the error is not JSON", async () => {
+    fetchMock.mockImplementationOnce(async () => json(DOCUMENT));
+    fetchMock.mockImplementationOnce(
+      async () => new Response("<html/>", { status: 502, statusText: "Bad Gateway" })
+    );
+    await render({ create: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await click("presetsPlugin:pageTemplates:save");
+
+    expect(toast.error).toHaveBeenCalledWith("presetsPlugin:pageTemplates:saveFailed(Bad Gateway)");
+  });
+
+  it("writes nothing when the document cannot be read", async () => {
+    fetchMock.mockImplementationOnce(async () => json({ errors: [{ message: "Not Found" }] }, 404));
+    await render({ create: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+    await change(nameInput(), "Landing");
+    await click("presetsPlugin:pageTemplates:save");
+
+    expect(writeCall()).toBeUndefined();
+    expect(toast.error).toHaveBeenCalledWith("presetsPlugin:pageTemplates:saveFailed(Not Found)");
     expect(modal.closeModal).not.toHaveBeenCalled();
   });
 });
