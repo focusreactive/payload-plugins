@@ -24,3 +24,5 @@ export { usePresetsConfig } from "./components/usePresetsConfig";
 
 // Utilities
 export { getParentPath, getPresetTypeFromPath } from "./components/utils";
+
+export { NewFromPageTemplate } from "./components/pageTemplates/NewFromPageTemplate";
