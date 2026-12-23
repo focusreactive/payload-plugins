@@ -183,4 +183,11 @@ CREATE TABLE IF NOT EXISTS ca_pending_bulk (
 );
 `,
   },
+  {
+    name: "002-full-snapshot",
+    sql: `
+-- The state before the change with the values that the person cannot see. A discard puts them back.
+ALTER TABLE ca_changesets ADD COLUMN IF NOT EXISTS full_snapshot JSONB;
+`,
+  },
 ];

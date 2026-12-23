@@ -35,7 +35,7 @@ export function pluginOptions(
 
 /**
  * A Payload of a site with this schema and no access rules of its own: each logged in user may
- * do everything, the default of Payload.
+ * do everything, the default of Payload. Its MCP endpoint runs a chat call as the person.
  */
 export const openPayload = (schema: SchemaContext): any => ({
   secret: "test-secret",
@@ -47,7 +47,10 @@ export const openPayload = (schema: SchemaContext): any => ({
       supportedLanguages: { en: { dateFNSKey: "en-US", translations: {} } },
       translations: {},
     },
-    collections: schema.collections.map(({ slug }) => ({ slug, fields: [], access: {} })),
+    collections: [
+      ...schema.collections.map(({ slug }) => ({ slug, fields: [], access: {} })),
+      { slug: "payload-mcp-api-keys", fields: [], custom: { contentAgentPersonCalls: true } },
+    ],
     globals: schema.globals.map(({ slug }) => ({ slug, fields: [], access: {} })),
   },
 });
@@ -56,7 +59,7 @@ export const openPayload = (schema: SchemaContext): any => ({
 export const fakeMemory = (): any => ({
   db: { query: vi.fn() },
   telemetry: null,
-  changesets: { record: vi.fn(async () => undefined) },
+  changesets: { record: vi.fn(async () => undefined), listChanged: async () => [] },
   conversations: {
     touch: async () => {},
     findById: async () => ({ id: "c-1", title: "set" }),

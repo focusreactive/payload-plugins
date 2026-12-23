@@ -4,7 +4,8 @@ const createMCPClient = vi.fn();
 
 vi.mock("@ai-sdk/mcp", () => ({ createMCPClient: (...args: any[]) => createMCPClient(...args) }));
 
-const { getMcpToolsFrom, getMcpServerInstructions } = await import("../src/agent/mcpClient.js");
+const { getMcpTools, getMcpToolsFrom, getMcpServerInstructions } =
+  await import("../src/agent/mcpClient.js");
 
 let n = 0;
 const freshUrl = () => `https://mcp-${++n}.example.com/mcp`;
@@ -93,6 +94,36 @@ const client = (extra: Record<string, unknown> = {}) => ({
 describe("client registry: one client per URL and credential", () => {
   beforeEach(() => {
     createMCPClient.mockReset();
+  });
+
+  it("a person whose login the endpoint refuses does not stop the calls of the others", async () => {
+    const url = freshUrl();
+    const made: any[] = [];
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    createMCPClient.mockImplementation(async () => {
+      const refuses = made.length > 0;
+      const c = client({
+        tools: vi.fn(async () => {
+          if (refuses || made[0].tools.mock.calls.length > 1) throw new Error("HTTP 431");
+
+          return {};
+        }),
+      });
+
+      made.push(c);
+
+      return c;
+    });
+    await getMcpTools(url, "key", { "x-content-agent-person-cookie": "a" });
+    await expect(getMcpTools(url, "key", { "x-content-agent-person-cookie": "b" })).rejects.toThrow(
+      "431"
+    );
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(made).toHaveLength(2);
+    expect(made[0].close).not.toHaveBeenCalled();
   });
 
   it("two callers of one URL with different credentials do not close each other", async () => {

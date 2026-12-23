@@ -117,6 +117,7 @@
     "@commitlint/config-conventional": "^21.2.4",
     "@microsoft/api-extractor": "^7.60.1",
     "@modelcontextprotocol/sdk": "^1.30.0",
+    "@payloadcms/db-postgres": "^3.93.0",
     "@payloadcms/plugin-mcp": "^3.93.0",
     "@payloadcms/richtext-lexical": "^3.93.0",
     "@payloadcms/ui": "^3.93.0",

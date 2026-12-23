@@ -1,17 +1,26 @@
-import { createLocalReq } from "payload";
-import type { DocId, Payload, PayloadUser } from "../../borders.js";
+import type { Payload, PayloadUser } from "../../borders.js";
 import type { SchemaContext } from "../../types.js";
-import { accessEntities } from "./entities.js";
+import { accessEntities, blocksOf } from "./entities.js";
 import type { AccessEntity, AccessOperation, AccessTarget } from "./entities.js";
-import { runRule, verdictsOf } from "./rules.js";
-import type { Verdict } from "./rules.js";
+import { requestFor } from "./personRequest.js";
+import type { Requester } from "./personRequest.js";
+import { markClosedFields } from "./personSchema.js";
+import { closedFieldRules, rulingsOf } from "./rules.js";
+import type { Ruling } from "./rules.js";
 import { keyOf, limitsNote, refusalTexts, targetsOf } from "./texts.js";
-import { checkWrite } from "./writeCheck.js";
-import type { WriteCheck, WriteOperation } from "./writeCheck.js";
+import { writeAccess } from "./writeAccess.js";
+import type { WriteOf, WriteOperation } from "./writeRules.js";
+
+export interface FittedWrite {
+  /** The data to write. */
+  data: Record<string, unknown>;
+  /** The changes that are not in it, because the rules of the site do not allow them. */
+  leftOut: string[];
+}
 
 /**
- * What the person of a request may do in the CMS, by the access rules of the site. The rules of
- * the collections and globals run once per request; a write is checked against its document.
+ * What the person of a request may do in the CMS, by the access rules of the site. Payload checks
+ * the rules itself at each read and write: this is what the agent has to know before it.
  */
 export interface UserAccess {
   payload: Payload;
@@ -19,98 +28,99 @@ export interface UserAccess {
   entities: AccessEntity[];
   /** The schema without the collections and globals the person cannot read. */
   schema: SchemaContext;
+  /** The same schema for the tools that change a stored document. */
+  updateSchema: SchemaContext;
   /** The person cannot read a collection or global of the schema, or reads a part of it. */
   readsPart: boolean;
-  /** False when the role of the person excludes the operation for the whole target. */
+  /** False when the rules of the site close the operation for the whole target. */
   allows: (operation: AccessOperation, target: AccessTarget) => boolean;
-  /** The access rule limits the operation to some documents, or needs the document to decide. */
-  allowsSome: (operation: AccessOperation, target: AccessTarget) => boolean;
   /** The refusal of an operation, with the targets that are open to the person. */
   refusal: (operation: AccessOperation, target: AccessTarget) => string;
   /**
    * The refusal of one write, or null when the person may make it. Without `data` it is an early
-   * check of the document: the write itself is checked again with its data.
+   * check of the document. With `data` it gives the words for a write that Payload refused.
    */
   writeRefusal: (
     operation: WriteOperation,
     target: AccessTarget,
-    write: WriteCheck
+    write: WriteOf
   ) => Promise<string | null>;
-  /** The person reads every field of every document of the target (or of the document `id`). */
-  readsAll: (entity: AccessEntity, id?: DocId) => Promise<boolean>;
-  /** The person may update every document of the target with this data. */
-  updatesAll: (entity: AccessEntity, data: Record<string, unknown>) => Promise<boolean>;
+  /**
+   * The write as the person may make it, or its refusal. A value that they cannot see keeps its
+   * stored value. A change that the rules do not allow is refused when the model asked for it, and
+   * left out when a tool added it.
+   */
+  fitWrite: (
+    operation: WriteOperation,
+    target: AccessTarget,
+    write: WriteOf & { data: Record<string, unknown> }
+  ) => Promise<FittedWrite | { refused: string }>;
+  /** Payload has to find each row of a write by its id, or it loses a value in the row. */
+  needsRowIds: (target: AccessTarget) => boolean;
   /** What the model is told about the limits. Empty for a person without limits. */
   note: string;
+  /** Notes the document as it was saved, when the rules took a change out of the write. */
+  noteSaved: (target: AccessTarget, write: WriteOf, saved: Record<string, unknown>) => void;
 }
 
-export async function loadUserAccess({
-  payload,
-  user,
-  schema: siteSchema,
-}: {
-  payload: Payload;
-  user: PayloadUser;
-  schema: SchemaContext;
-}): Promise<UserAccess> {
+const CLOSED: Ruling = { verdict: "none", forNobody: false };
+
+export async function loadUserAccess(
+  person: Requester & { schema: SchemaContext }
+): Promise<UserAccess> {
+  const { payload, user, schema: siteSchema } = person;
   const entities = accessEntities(payload);
   const byKey = new Map(entities.map((entity) => [keyOf(entity.target), entity]));
-  const requestFor = (locale?: string) =>
-    createLocalReq({ user, ...(locale ? { locale } : {}) }, payload);
-  const req = entities.length ? await requestFor() : null;
-  const verdicts = new Map(
-    req
-      ? await Promise.all(
-          entities.map(
-            async (entity) => [keyOf(entity.target), await verdictsOf(entity, req)] as const
-          )
-        )
-      : []
+  const entityOf = (target: AccessTarget) => byKey.get(keyOf(target));
+  const context = { person, req: await requestFor(person) };
+  const rulings = new Map(
+    await Promise.all(
+      entities.map(
+        async (entity) => [keyOf(entity.target), await rulingsOf(entity, context)] as const
+      )
+    )
   );
 
   // A target the config does not have has no rules to check: it stays closed.
-  const verdict = (operation: AccessOperation, target: AccessTarget): Verdict =>
-    verdicts.get(keyOf(target))?.[operation] ?? "none";
+  const rulingOf = (operation: AccessOperation, target: AccessTarget): Ruling =>
+    rulings.get(keyOf(target))?.[operation] ?? CLOSED;
   const allows = (operation: AccessOperation, target: AccessTarget): boolean =>
-    verdict(operation, target) !== "none";
+    rulingOf(operation, target).verdict !== "none";
 
-  const schema: SchemaContext = {
+  const readable: SchemaContext = {
     ...siteSchema,
     collections: siteSchema.collections.filter(({ slug }) => allows("read", { collection: slug })),
     globals: siteSchema.globals.filter(({ slug }) => allows("read", { global: slug })),
   };
+  const marks = { blocksBySlug: blocksOf(payload), closes: closedFieldRules(context) };
+  const [schema, updateSchema] = await Promise.all(
+    [false, true].map((forUpdates) =>
+      markClosedFields(readable, entityOf, { ...marks, forUpdates })
+    )
+  );
   const siteTargets = targetsOf(siteSchema);
-  const refusals = refusalTexts(schema, allows);
+  const refusals = refusalTexts(schema, rulingOf);
 
   return {
     payload,
     user,
     entities,
     schema,
-    readsPart: siteTargets.some((target) => verdict("read", target) !== "all"),
+    updateSchema,
+    readsPart: siteTargets.some((target) => {
+      const { verdict, forNobody } = rulingOf("read", target);
+
+      return verdict !== "all" && !forNobody;
+    }),
     allows,
-    allowsSome: (operation, target) => verdict(operation, target) === "some",
     refusal: refusals.target,
-    writeRefusal: async (operation, target, write) => {
-      const entity = byKey.get(keyOf(target));
-
-      if (!entity || !allows(operation, target)) return refusals.target(operation, target);
-      const ownReq = await requestFor(write.locale);
-
-      return checkWrite({ payload, req: ownReq, entity, operation, write, refusals });
-    },
-    readsAll: async (entity, id) => {
-      if (entity.readRules || verdict("read", entity.target) !== "all" || !req) return false;
-      if (entity.joined.some((slug) => verdict("read", { collection: slug }) !== "all"))
-        return false;
-
-      return id === undefined || (await runRule(entity, "read", { req, id })) === true;
-    },
-    updatesAll: async (entity, data) =>
-      !entity.updateRules &&
-      verdict("update", entity.target) === "all" &&
-      !!req &&
-      (await runRule(entity, "update", { req, data })) === true,
-    note: limitsNote(schema, verdict, targetsOf(schema).length < siteTargets.length),
+    ...writeAccess({
+      person,
+      entityOf,
+      allows,
+      refusals,
+      defaultLocale: siteSchema.defaultLocale,
+    }),
+    note: limitsNote(schema, rulingOf, targetsOf(schema).length < siteTargets.length),
   };
 }

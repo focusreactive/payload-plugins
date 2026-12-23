@@ -120,22 +120,34 @@ The plugin loads the provider package (`@ai-sdk/anthropic` or `@ai-sdk/openai`) 
 
 ### Access control on the MCP path
 
-The agent reads and writes collections through the MCP endpoint of the same site, with the one `mcpApiKey`. The server runs each call with the rights of that key. The plugin checks the Payload access of the person who chats before each call, so a call runs only when the key and the person both allow it.
+The agent reads and writes collections through the MCP endpoint of the same site, with the one `mcpApiKey`. The flags of the key decide which tools the endpoint has. The user of each call is the person who chats, not the user of the key: Payload itself checks the access rules, runs the hooks and fills the default values for this person.
 
-- **The rules come from your Payload config.** The plugin runs the `access` functions of the collections, globals and fields with the user of the chat. There is nothing to configure in the plugin.
-- **No read access: the agent does not know the collection.** The collection or global is not in the schema that the model gets, and its tools are not there. The name can still appear as the target of a relationship field in a collection that the person reads.
-- **A read rule with a condition** (a `where`) limits the documents. The agent reads the list as the person first and then asks the MCP tool for these documents only. Pages and totals are the ones of the person.
-- **A field without read access** is taken out of each answer, also inside groups, rows, blocks and rich text blocks.
-- **An update** is checked with the id and the data of the write. A rule with a condition must match the stored document. The agent refuses a new value for a field that the person may not set, and names the field. A field that comes back with its stored value is no change.
-- **A create** is checked with the data of the new document.
-- **A refusal names what is open to the person.** A write tool that the role excludes is refused before the chat asks for a confirmation. A person with limits also gets a short list of them in the system prompt.
-- **Operations without an id.** The plugin asks each collection rule once per chat request without a document, as the admin does for its navigation. A rule that answers `false` there closes the operation for the whole collection, also when it would allow one document by its id.
+How a call gets its person:
 
-The access of the collections is read once per chat request. A person whose rules have no condition gets the answers of the MCP tools with no more queries. A list or a document of a person with conditions or with read rules on fields costs one more query.
+- The chat sends the headers of its own request (the cookie or the `authorization` of the login) with each call to the endpoint, under names that start with `x-content-agent-person-`. The endpoint logs the person in from them with the auth strategies of the site. It refuses a call of the chat without a valid login. So `mcpUrl` must be an endpoint of the same site.
+- The host of the chat request goes with them. A redirect of the endpoint to another origin is refused, so the login never leaves the site. A log that hides headers by name must also hide `x-content-agent-person-cookie` and `x-content-agent-person-authorization`.
+- `withContentAgent` adds this to the options of the MCP plugin. Give your own `overrideAuth` to `withContentAgent` inside the options. One that you set on its result replaces the person. On a site that does not use it, `contentAgentPlugin` adds it by itself, when the version of Payload shows the plugins to each other. This API of Payload is experimental. When it is not there, the server log says so, and the agent uses the Local API in place of the content tools of the endpoint. With `mcpOnly: true` there is no such way, and the chat answers with the status 503 and the fix.
+- The access rules that apply to the user of the key do not limit the chat. Only the flags of the key do.
+- Your own MCP tools also get the person as `req.user` when the chat calls them. On a site where the server log says that the endpoint does not run the calls as the person, they still get the user of the key: add `withContentAgent`, or close them with `mcpToolAccess`. For other clients of the endpoint nothing changes.
+
+What the plugin adds to the check of Payload:
+
+- **No read access: the agent does not know the collection.** The collection or global is not in the schema that the model gets, and its tools are not there. The name can still appear as the target of a relationship field in a collection that the person reads. A person who may write nothing gets no write tool.
+- **A refusal names what is open to the person.** A write that the rules exclude is refused before the chat asks for a confirmation. A person with limits also gets a short list of them in the system prompt. A target that is closed for everybody is not in this list.
+- **A field that the person cannot see.** The schema marks it, and a read says that it is hidden, not empty. A write keeps its stored value, also in groups, rows, blocks and rich text. Payload accepts a new value from a person who may update the field without seeing it. The agent refuses it when the field holds a value, because the person does not know what it would replace.
+- **A field that the person may not set.** Payload drops the value and saves the rest without a message. The agent refuses the write when the model sent the field. When a tool added it, for example a clone, the rest is saved and the answer names the field. The schema marks a field that this person may not set. A field that nobody may set, for example one that a hook fills, has no mark in it.
+- **Discard brings hidden values back.** For this the plugin keeps the array, blocks, group and rich text fields of the document with every value in `ca_changesets.full_snapshot`. Only the server reads it. A field that the person may not set stays as it is, and the rest goes back.
+- **An update by `where`** is refused in a collection with access rules for fields. Send one `id`.
+
+The plugin runs the read, create and update rule of each collection and global at the start of each chat request, also when the model calls no tool. It gives the rule the request of the person (user, headers, cookies, locale) and no document, as the admin does for its navigation. A rule that uses `req.locale` runs once for each locale. A rule that uses the `id` or the `data` is asked again at the write. If your rules query the database, keep the result in `req.context` or in a cache: a site with 20 collections and 5 globals runs about 70 rules.
+
+An update in a collection with rules for fields costs two more reads of the document.
+
+`@payloadcms/plugin-mcp` before 3.95 takes no `id` in the rows of an array, so each row that it writes is a new one. In a collection with update rules for fields the agent then writes rows through the Local API. With `mcpOnly: true` it refuses such a write and names the version.
 
 Other points:
 
-- **Other tools of the server run with the rights of the key.** The plugin does not know what they do. By default every chat user may call them. Set `mcpToolAccess` to decide who may call each tool. This includes the config tools of `@payloadcms/plugin-mcp`.
+- **Other tools of the server run as the person, but the plugin does not know what they check.** By default every chat user may call them. Set `mcpToolAccess` to decide who may call each tool. Only the answer `true` opens a tool. This includes the config tools of `@payloadcms/plugin-mcp`.
 - **The model calls the content tools through five document tools** that take the collection as a parameter (`listDocuments`, `readDocument`, `findDocuments`, `createDocument`, `updateDocument`), so its tool list does not grow with the schema. Every other tool of the server goes to the model under its own name.
 - **The agent never deletes documents.** A tool whose name starts with `delete` does not reach the agent. The server log names these tools at start.
 - **Only `find`, `create` and `update` tools for your collections and globals get the safety wrappers** (drafts, the destructive-update gate, change recording). Other tools run as the MCP server defines them.
@@ -149,7 +161,7 @@ Globals, and collections for which the key has no MCP tool, go through the Paylo
 
 A write also goes this way when the MCP update tool of the collection cannot take the document: a field with the name of a control parameter of the tool, or a `null` in a field for which the tool takes no `null` (an empty optional select in a row of a block). This path does not pass the flags of the MCP key.
 
-With `mcpOnly: true` the agent has no Local API path. Every read and write of content goes through an MCP tool of the key, so nobody gets more than the flags of the key. The plugin still reads through the Local API, as the person, to check their access. The cost:
+With `mcpOnly: true` the agent has no Local API path. Every read and write of content goes through an MCP tool of the key, so nobody gets more than the flags of the key. The plugin still reads through the Local API to check the access of the person. The cost:
 
 - A collection without an MCP tool for the operation is out of reach, and the tool error says so.
 - Every global is out of reach: the agent reads and writes globals through the Local API only.
@@ -191,7 +203,7 @@ The output of `web`, `importArticle` and every module tool wrapped in `markUntru
 
 ### Schema disclosure
 
-The schema description is the same for every user. It ignores field-level and collection-level read access, because those are functions of a request and a document. A user of the chat can learn the shape of a collection that they cannot read.
+The schema description holds the collections and globals that the person may read. A field that they cannot see is in it, with its name, its type and a mark. So a user of the chat can learn that such a field exists, and not its value. A field whose rule needs the document has no mark.
 
 ### Rate limit
 
@@ -474,7 +486,7 @@ The MCP plugin registers its own tools (`find*`, `create*`, `update*`, `delete*`
 - The option covers the collections and globals in the options of the MCP plugin. Other tools of the MCP plugin and your own tools in `mcp.tools` are not changed.
 - With `'all'`, a default `update*` tool can make an update that a content tool refuses, and a default `delete*` tool can delete. Use `'read'` or `'none'` when every write through MCP must be a checked draft.
 - With `'read'` and `'none'`, a collection or global without drafts takes no write through MCP.
-- The option limits the other clients of the endpoint only. The chat in the admin keeps every default tool in each mode: it reads and writes through them, with the key in `mcpApiKey`.
+- The option limits the other clients of the endpoint only. The chat in the admin keeps every default tool in each mode: it reads and writes through them, with the key in `mcpApiKey` and as the person who chats.
 
 ### The chat and these tools
 
@@ -666,7 +678,7 @@ If memory fails to start, the agent runs without memory and tries again after 60
 | `ca_background_reports` | Notes from background tasks, shown at the next turn. | Deleted by `pruneContentAgentData`. |
 | `ca_workers` | Locks and status of background tasks. | Deleted by `pruneContentAgentData`. |
 | `ca_agent_telemetry` | Steps, tool calls, timings and tokens. | Deleted by `pruneContentAgentData`. |
-| `ca_changesets` | Documents changed per conversation, with before and after snapshots, the state a discard brings back, and the report of the editor (open issues, declared criteria). | One row per document and locale per conversation. |
+| `ca_changesets` | Documents changed per conversation, with before and after snapshots, the state a discard brings back (once more with the values that the person cannot see, for the server only), and the report of the editor (open issues, declared criteria). | One row per document and locale per conversation. |
 | `ca_pending_bulk` | Bulk edits that continue at the next turn. | Ignored after 24 hours. |
 | `ca_chat_ratings` | Chat ratings (`chatRating`). | One row per conversation. |
 
@@ -688,7 +700,7 @@ The prompt contains the summaries of older messages, the messages that no summar
 
 ### Init scan
 
-The chat shows a button at first use. It calls `POST /content-agent/init`, which reads your content and stores shared entries: a content map per collection and global (the fields, and the document counts with the day of the scan), an identity entry and a behaviour entry. The scan reads collections with the rights of the MCP key, because the entries are the same for everyone. A new scan is possible 5 minutes after the last one.
+The chat shows a button at first use. It calls `POST /content-agent/init`, which reads your content and stores shared entries: a content map per collection and global (the fields, and the document counts with the day of the scan), an identity entry and a behaviour entry. The scan does not depend on the access of the person who starts it, because the entries are the same for everyone. A person who may read only a part of the site does not get them. A new scan is possible 5 minutes after the last one.
 
 ### Embeddings
 

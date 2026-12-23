@@ -5,6 +5,10 @@ import type { SchemaContext, SchemaField } from "../types.js";
 import type { MemoryService } from "../memory/index.js";
 import { DISCARDED_OP } from "../memory/storage/changesets.js";
 import type { StoredChange } from "../memory/storage/changesets.js";
+import { localOptions, storedId } from "../agent/access/personRequest.js";
+import { duringWriteCall, newWriteCall } from "../agent/access/writeCall.js";
+import { loadUserAccess } from "../agent/access/userAccess.js";
+import type { UserAccess } from "../agent/access/userAccess.js";
 import { planRestore } from "../agent/content/restorePlan.js";
 import { principalOf } from "./principal.js";
 import { readJsonBody } from "./requestBody.js";
@@ -60,8 +64,7 @@ function readCurrent(
   const options = {
     depth: 0,
     draft: true,
-    overrideAccess: false,
-    user: req.user,
+    ...localOptions({ user: req.user!, req }),
     ...(change.locale ? { locale: change.locale, fallbackLocale: false as const } : {}),
   };
 
@@ -69,36 +72,62 @@ function readCurrent(
     ? req.payload.findGlobal({ slug: target.global, ...options })
     : req.payload.findByID({
         collection: change.collection,
-        id: change.id,
+        id: storedId(req.payload, change.collection, change.id),
         disableErrors: true,
         ...options,
       });
 }
 
-function writeRestored(
-  req: PayloadRequest,
+/**
+ * Writes the old values as the person may write them. A block or a row that comes back also gets
+ * the values that the person never saw. Payload drops a field that they may not set, so this write
+ * goes past its access rules: `fitWrite` checked them.
+ */
+async function writeRestored(
+  { req, access }: DiscardRun,
   target: DiscardTarget,
   change: StoredChange,
   patch: DocFields
-): Promise<DocFields> {
+): Promise<string[]> {
+  const { id, locale, full, restore } = change;
+  const to = target.global ? { global: target.global } : { collection: change.collection };
+  const write = { ...(target.global ? {} : { id }), locale, data: patch };
+  const refused = await access.writeRefusal("update", to, write);
+
+  if (refused) throw new Error(refused);
+  // Nobody typed these values, so a closed field is left out and does not stop the rest.
+  const old = { ...restore, ...full };
+  const fitted = await duringWriteCall(newWriteCall({}), () =>
+    access.fitWrite("update", to, { ...write, old })
+  );
+
+  if ("refused" in fitted) throw new Error(fitted.refused);
+  const { data, leftOut } = fitted;
   const options = {
-    data: target.hasDrafts ? { ...patch, _status: "draft" } : patch,
+    data: target.hasDrafts ? { ...data, _status: "draft" } : data,
     draft: target.hasDrafts,
     depth: 0,
-    overrideAccess: false,
+    ...localOptions({ user: req.user!, req }),
+    overrideAccess: true,
     overrideLock: false,
-    user: req.user,
-    ...(change.locale ? { locale: change.locale } : {}),
+    ...(locale ? { locale } : {}),
   };
 
-  return target.global
+  await (target.global
     ? req.payload.updateGlobal({ slug: target.global, ...options })
-    : req.payload.update({ collection: change.collection, id: change.id, ...options });
+    : req.payload.update({
+        collection: change.collection,
+        id: storedId(req.payload, change.collection, id),
+        ...options,
+      }));
+
+  return leftOut;
 }
 
 interface DiscardRun {
   req: PayloadRequest;
   schema: SchemaContext;
+  access: UserAccess;
   memory: MemoryService;
   conversationId: string;
   force: boolean;
@@ -119,13 +148,21 @@ async function discardChange(run: DiscardRun, change: StoredChange): Promise<Dis
     const current = await readCurrent(req, target, change);
 
     if (!current) return { ...result, status: "failed", error: "The document was not found" };
+    // Without the fields that this person may not set: a hook of the site changes them itself.
+    const { fields } = targetOf(run.access.updateSchema, collection) ?? target;
     const plan = planRestore(
-      target.fields,
+      fields,
       { restore: change.restore, after: change.after, current },
       force
     );
+
+    const leftOut = plan.restored.length
+      ? await writeRestored(run, target, change, plan.patch)
+      : [];
+    const restored = plan.restored.filter((name) => !leftOut.includes(name));
+    // Read again as the person: the answer of the write holds the values that they cannot see.
     const written = plan.restored.length
-      ? await writeRestored(req, target, change, plan.patch)
+      ? ((await readCurrent(req, target, change)) ?? current)
       : current;
     const discarded = plan.changedSince.length === 0;
     // A field someone changed keeps the agent's value as its "after": the next discard then
@@ -137,7 +174,7 @@ async function discardChange(run: DiscardRun, change: StoredChange): Promise<Dis
     return {
       ...result,
       status: !discarded ? "changed-since" : plan.restored.length ? "restored" : "unchanged",
-      ...(plan.restored.length ? { restored: plan.restored } : {}),
+      ...(restored.length ? { restored } : {}),
       ...(discarded ? {} : { changedSince: plan.changedSince }),
     };
   } catch (err) {
@@ -194,9 +231,11 @@ export function createDiscardHandler(
       return Response.json({ error: "No stored changes for this conversation" }, { status: 404 });
     }
 
+    const schema = await getSchema(req);
     const run: DiscardRun = {
       req,
-      schema: await getSchema(req),
+      schema,
+      access: await loadUserAccess({ payload: req.payload, user: req.user, schema, req }),
       memory,
       conversationId: body.conversationId,
       force: body.force === true,

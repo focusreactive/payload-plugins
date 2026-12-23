@@ -182,7 +182,7 @@ function wrapContentTool<McpToolType extends McpTool>(
 // The tools are wrapped on every chat request: each report reaches the server log once.
 const reported = new Set<string>();
 
-function reportOnce(log: (message: string) => void, message: string): void {
+export function reportOnce(log: (message: string) => void, message: string): void {
   if (reported.has(message)) return;
   reported.add(message);
   log(message);
@@ -211,7 +211,7 @@ function reportWrapping({
   if (passthroughTools.length) {
     reportOnce(
       console.log,
-      `[Content Agent] ${passthroughTools.length} MCP tool(s) outside the recognized content CRUD convention passed through as-is (no write-gate/changeset-recording; draft:true by default when the tool declares \`draft\`; output size is still capped): ${passthroughTools.join(", ")}. A tool here that is no find, create or update tool of a collection or global runs with the rights of the MCP key for every chat user: set \`mcpToolAccess\` to decide who may call it.`
+      `[Content Agent] ${passthroughTools.length} MCP tool(s) outside the recognized content CRUD convention passed through as-is (no write-gate/changeset-recording; draft:true by default when the tool declares \`draft\`; output size is still capped): ${passthroughTools.join(", ")}. A tool here that is no find, create or update tool of a collection or global is open to every chat user: set \`mcpToolAccess\` to decide who may call it.`
     );
   }
 

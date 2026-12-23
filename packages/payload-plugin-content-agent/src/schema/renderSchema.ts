@@ -82,6 +82,9 @@ function appendFieldFlags(start: string, field: SchemaField): string {
   if (field.localized) line += " [localized]";
   if (field.hasMany) line += " [hasMany]";
   if (field.readOnly) line += " [readOnly - NEVER write this field]";
+  if (field.hidden) line += " [hidden from this person - not empty, NEVER write this field]";
+  if (field.closedFor)
+    line += ` [this person may not set it in ${field.closedFor === "create" ? "a new document" : "an existing document"}]`;
   if (field.conditional) line += " [conditional - may be hidden depending on other fields]";
 
   if (field.unsupported) {
@@ -109,7 +112,9 @@ function appendFieldDetails(start: string, field: SchemaField): string {
     line += ` [options: ${values.join(", ")}]`;
   }
 
-  if (field.defaultValue !== undefined) line += ` [default: ${JSON.stringify(field.defaultValue)}]`;
+  // The default of a hidden field is often its value.
+  if (field.defaultValue !== undefined && !field.hidden)
+    line += ` [default: ${JSON.stringify(field.defaultValue)}]`;
 
   if (field.minRows !== undefined || field.maxRows !== undefined) {
     line += ` [rows: ${field.minRows ?? 0}-${field.maxRows ?? "∞"}]`;

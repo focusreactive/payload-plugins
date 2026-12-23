@@ -218,7 +218,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       single("finishEdit", createFinishEditTool({} as never))
     ),
     "image tools": await toolHashes(
-      single("viewImage", createIoReadTools(io, withUploads, undefined, {}).viewImage)
+      single("viewImage", createIoReadTools(io, withUploads, { images: {} }).viewImage)
     ),
     "MCP layer tools": await toolHashes(
       Object.fromEntries(

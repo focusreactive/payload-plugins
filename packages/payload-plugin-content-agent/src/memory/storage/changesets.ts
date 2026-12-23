@@ -14,6 +14,8 @@ export interface ChangesetRef {
   after?: unknown;
   /** The written locale before the change, when `before` is not that state. */
   restore?: unknown;
+  /** The state before the change with the values that the person cannot see. */
+  full?: unknown;
   report?: unknown;
 }
 
@@ -26,6 +28,11 @@ export interface StoredChange {
   after: DocFields | null;
   /** The state a discard brings back: the written locale before the first change. */
   restore: DocFields | null;
+  /**
+   * The same state with the values that the person cannot see. Only a discard reads it, to put
+   * them back: no answer to a client and no model may hold it.
+   */
+  full: DocFields | null;
   report: unknown;
 }
 
@@ -51,11 +58,12 @@ const storedChangeOf = (row: Row): StoredChange => ({
   before: snapshotOf(row.before_snapshot),
   after: snapshotOf(row.after_snapshot),
   restore: snapshotOf(row.restore_snapshot) ?? snapshotOf(row.before_snapshot),
+  full: snapshotOf(row.full_snapshot),
   report: row.report,
 });
 
 const STORED_COLUMNS =
-  "collection, doc_id, op, locale, before_snapshot, after_snapshot, restore_snapshot, report";
+  "collection, doc_id, op, locale, before_snapshot, after_snapshot, restore_snapshot, full_snapshot, report";
 
 // The locale column is part of the primary key, so the default locale is '' and not NULL.
 const NO_LOCALE = "";
@@ -79,8 +87,8 @@ export class ChangesetStorage {
       if (seen.has(key)) continue;
       seen.add(key);
       await this.db.query(
-        `INSERT INTO ${t("ca_changesets")} (conversation_id, collection, doc_id, locale, op, before_snapshot, after_snapshot, report, restore_snapshot, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+        `INSERT INTO ${t("ca_changesets")} (conversation_id, collection, doc_id, locale, op, before_snapshot, after_snapshot, report, restore_snapshot, full_snapshot, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
          ON CONFLICT (conversation_id, collection, doc_id, locale)
          DO UPDATE SET op = EXCLUDED.op, updated_at = now(),
            -- keep the EARLIEST before-snapshot (true pre-session state); refresh after-snapshot
@@ -92,6 +100,11 @@ export class ChangesetStorage {
              WHEN ${t("ca_changesets")}.before_snapshot IS NULL
              THEN COALESCE(${t("ca_changesets")}.restore_snapshot, EXCLUDED.restore_snapshot)
              ELSE ${t("ca_changesets")}.restore_snapshot
+           END,
+           full_snapshot = CASE
+             WHEN ${t("ca_changesets")}.before_snapshot IS NULL
+             THEN COALESCE(${t("ca_changesets")}.full_snapshot, EXCLUDED.full_snapshot)
+             ELSE ${t("ca_changesets")}.full_snapshot
            END`,
         [
           conversationId,
@@ -103,6 +116,7 @@ export class ChangesetStorage {
           ref.after !== undefined ? JSON.stringify(ref.after) : null,
           ref.report !== undefined ? JSON.stringify(ref.report) : null,
           ref.restore != null ? JSON.stringify(ref.restore) : null,
+          ref.full != null ? JSON.stringify(ref.full) : null,
         ]
       );
     }

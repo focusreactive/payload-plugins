@@ -16,6 +16,7 @@ Run every eval on a host with the knowledge base built, as a real site has it: s
 | `--schema` | The lab schema. The scenarios are in `evals/scenarios/<schema>.mjs`. |
 | `--scenarios <file>` | Another scenario file. |
 | `--state-dir <dir>` | The folder with `host.json` and `seed.json`. Default: `lab/.state/<schema>`. With it the runner works on a host that is not the lab. |
+| `--as limited` | The chat runs as the user with a limited role, and `evals/scenarios/limited.mjs` runs too. The runner itself reads and restores as the admin. The host needs `node lab/start.mjs --limited --fresh`. |
 | `--k <n>` | Runs per scenario. Default: 3. A scenario passes only when every run passes. |
 | `--only id,id` | Run only these scenarios. |
 | `--label <name>` | Name of the report file in `evals/results/`. |

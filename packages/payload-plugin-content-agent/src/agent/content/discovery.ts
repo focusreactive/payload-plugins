@@ -84,6 +84,8 @@ export interface Resolution {
   value: unknown;
   /** The field or one of its parents is read-only. */
   readOnly?: boolean;
+  /** The person cannot see the value of the field or of one of its parents. */
+  hidden?: boolean;
   /** The field or one of its parents is localized: its value is stored once for each locale. */
   localized?: boolean;
 }
@@ -258,12 +260,13 @@ function stepIntoName(cursor: Resolution, name: string): Resolution | null {
     fields: found.type === "group" ? (found.fields ?? []) : [],
     value: isObjectLike(cursor.value) ? cursor.value[name] : undefined,
     readOnly: cursor.readOnly || !!found.readOnly,
+    hidden: cursor.hidden || !!found.hidden,
     localized: cursor.localized || !!found.localized,
   };
 }
 
 /** What a row or an embedded block takes over from the field that holds it. */
-const inherited = ({ readOnly, localized }: Resolution) => ({ readOnly, localized });
+const inherit = ({ readOnly, hidden, localized }: Resolution) => ({ readOnly, hidden, localized });
 
 function stepIntoRow(cursor: Resolution, rows: unknown[], id: string): Resolution | null {
   const item: unknown = rows.find((row: unknown) => rowId(row) === String(id));
@@ -275,13 +278,13 @@ function stepIntoRow(cursor: Resolution, rows: unknown[], id: string): Resolutio
     const blockType = isObjectLike(item) ? item.blockType : undefined;
     const def = field.blocks?.find((block) => block.slug === blockType);
 
-    return { field, fields: def?.fields ?? [], value: item, ...inherited(cursor) };
+    return { field, fields: def?.fields ?? [], value: item, ...inherit(cursor) };
   }
 
   if (field?.type === "array")
-    return { field, fields: field.fields ?? [], value: item, ...inherited(cursor) };
+    return { field, fields: field.fields ?? [], value: item, ...inherit(cursor) };
 
-  return { field, fields: cursor.fields, value: item, ...inherited(cursor) };
+  return { field, fields: cursor.fields, value: item, ...inherit(cursor) };
 }
 
 function stepIntoEmbeddedBlock(cursor: Resolution, id: string): Resolution | null {
@@ -297,7 +300,7 @@ function stepIntoEmbeddedBlock(cursor: Resolution, id: string): Resolution | nul
 
   if (!def) return null;
 
-  return { field, fields: def.fields ?? [], value: node.fields, ...inherited(cursor) };
+  return { field, fields: def.fields ?? [], value: node.fields, ...inherit(cursor) };
 }
 
 function stepInto(cursor: Resolution, seg: PathSegment): Resolution | null {

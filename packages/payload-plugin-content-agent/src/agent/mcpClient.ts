@@ -1,4 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
+import { SITE_SCAN, asPerson, fetchAsPerson } from "../personSession.js";
 import { CHAT_REQUEST_HEADER } from "../requestOrigin.js";
 import { withCallTimeouts } from "./mcpCallTimeout.js";
 import { quiet } from "../promises.js";
@@ -83,9 +84,9 @@ function makeRoomFor(registry: Map<string, RegistryEntry>, url: string): void {
 }
 
 /** The headers of the chat's own calls to the MCP endpoint of the site. */
-export const chatMcpHeaders = (mcpApiKey: string): Record<string, string> => ({
+export const chatMcpHeaders = (mcpApiKey: string, mark = "1"): Record<string, string> => ({
   Authorization: `Bearer ${mcpApiKey}`,
-  [CHAT_REQUEST_HEADER]: "1",
+  [CHAT_REQUEST_HEADER]: mark,
 });
 
 // A server registers its tools for the key of the request, and a key can have none.
@@ -110,14 +111,29 @@ function listTools(
   return withTimeout(toolsOf(clientPromise), timeoutMs, `[Content Agent] MCP server ${url}`);
 }
 
-export async function getMcpToolsFrom(
-  url: string,
-  headers: Record<string, string>,
-  authKey: string,
-  timeoutMs: number = MCP_CONNECT_TIMEOUT_MS
-): Promise<McpServerTools> {
-  const mcpUrl = url;
-  const key = registryKey(mcpUrl, authKey);
+interface Server {
+  url: string;
+  headers: Record<string, string>;
+  authKey: string;
+  timeoutMs: number;
+  fetchWith?: typeof fetch;
+}
+
+// Longer than one chat request may run.
+const RETIRE_MS = 15 * 60_000;
+
+/**
+ * Lets go of a client that is out of the registry. The client of the chat is shared by all people,
+ * and a tool call of another person can still run on it: it closes later.
+ */
+function retire(clientPromise: Promise<McpClient>, { fetchWith }: Server): void {
+  if (fetchWith) setTimeout(() => closeClient(clientPromise), RETIRE_MS).unref();
+  else closeClient(clientPromise);
+}
+
+async function connect(server: Server): Promise<McpServerTools> {
+  const { url, headers, authKey, timeoutMs, fetchWith } = server;
+  const key = registryKey(url, authKey);
 
   const registry = clientRegistry();
   const cached = registry.get(key);
@@ -127,43 +143,74 @@ export async function getMcpToolsFrom(
     registry.set(key, cached);
 
     try {
-      return await listTools(cached.clientPromise, mcpUrl, timeoutMs);
+      return await listTools(cached.clientPromise, url, timeoutMs);
     } catch (err) {
       if (registry.get(key)?.clientPromise === cached.clientPromise) registry.delete(key);
-      closeClient(cached.clientPromise);
+      retire(cached.clientPromise, server);
       if (err instanceof McpTimeoutError) throw err;
       console.warn(
-        `[Content Agent] The MCP connection to ${mcpUrl} failed and is opened again:`,
+        `[Content Agent] The MCP connection to ${url} failed and is opened again:`,
         err instanceof Error ? err.message : err
       );
     }
   }
 
-  makeRoomFor(registry, mcpUrl);
+  makeRoomFor(registry, url);
   // The promise is stored synchronously, before any await,
   // so concurrent first requests share one connection.
   const clientPromise = createMCPClient({
-    transport: {
-      type: "http",
-      url: mcpUrl,
-      headers,
-    },
+    transport: { type: "http", url, headers, ...(fetchWith ? { fetch: fetchWith } : {}) },
   });
 
-  registry.set(key, { url: mcpUrl, authKey, clientPromise });
+  registry.set(key, { url, authKey, clientPromise });
 
   try {
-    return await listTools(clientPromise, mcpUrl, timeoutMs);
+    return await listTools(clientPromise, url, timeoutMs);
   } catch (err) {
     if (registry.get(key)?.clientPromise === clientPromise) registry.delete(key);
-    closeClient(clientPromise);
+    retire(clientPromise, server);
     throw err;
   }
 }
 
-export async function getMcpTools(mcpUrl: string, mcpApiKey: string): Promise<McpServerTools> {
-  return getMcpToolsFrom(mcpUrl, chatMcpHeaders(mcpApiKey), mcpApiKey);
+export const getMcpToolsFrom = (
+  url: string,
+  headers: Record<string, string>,
+  authKey: string,
+  timeoutMs: number = MCP_CONNECT_TIMEOUT_MS
+): Promise<McpServerTools> => connect({ url, headers, authKey, timeoutMs });
+
+/** The tools of the site's MCP endpoint. Each call runs as the person of these headers. */
+export async function getMcpTools(
+  mcpUrl: string,
+  mcpApiKey: string,
+  personHeaders: Record<string, string>
+): Promise<McpServerTools> {
+  const tools = await asPerson(personHeaders, () =>
+    connect({
+      url: mcpUrl,
+      headers: chatMcpHeaders(mcpApiKey),
+      authKey: mcpApiKey,
+      timeoutMs: MCP_CONNECT_TIMEOUT_MS,
+      fetchWith: fetchAsPerson,
+    })
+  );
+
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, tool]) => [
+      name,
+      {
+        ...tool,
+        execute: (...args: Parameters<typeof tool.execute>) =>
+          asPerson(personHeaders, () => tool.execute(...args)),
+      },
+    ])
+  );
 }
+
+/** The same tools with the rights of the key itself, for the scan that is the same for everyone. */
+export const getSiteScanTools = (mcpUrl: string, mcpApiKey: string): Promise<McpServerTools> =>
+  getMcpToolsFrom(mcpUrl, chatMcpHeaders(mcpApiKey, SITE_SCAN), `${SITE_SCAN}:${mcpApiKey}`);
 
 // Reads the client memoized by `getMcpToolsFrom` for the same URL and key: call it after that.
 export async function getMcpServerInstructions(

@@ -36,7 +36,7 @@ export function mcpWriteError(result: unknown): string | null {
   if (
     /(^|\n)\s*(❌|Error\b|Error:)/u.test(prefix) ||
     /\bError (updating|creating|deleting)\b/iu.test(prefix) ||
-    /Invalid JSON|must be provided|validation/iu.test(prefix)
+    /Invalid JSON|must be provided|\bvalidation (error|failed)/iu.test(prefix)
   ) {
     return text.slice(0, 400);
   }

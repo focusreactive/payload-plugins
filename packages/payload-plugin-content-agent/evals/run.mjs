@@ -21,6 +21,7 @@ const maxInputTokens = Number(opt("--max-input-tokens", "20000000"));
 const pricesFile = opt("--prices", null);
 const prices = pricesFile ? JSON.parse(readFileSync(pricesFile, "utf-8")) : null;
 const agentKind = opt("--agent", "chat");
+const limited = opt("--as", null) === "limited";
 const outsideModel = opt("--outside-model", null);
 const outsideProvider = opt("--outside-provider", "openai");
 const envFile = opt("--env-file", null);
@@ -74,6 +75,16 @@ const outside = agentKind === "outside" ? await openOutsideAgent() : null;
 const api = createClient(host.base);
 
 await api.login(seed.user.email, seed.user.password);
+
+if (limited) {
+  if (!seed.limitedUser) {
+    console.error("The host has no limited user. Start the lab with --limited --fresh.");
+    process.exit(1);
+  }
+
+  await api.loginToChat(seed.limitedUser.email, seed.limitedUser.password);
+}
+
 const db = new pg.Client({ connectionString: host.databaseUrl });
 
 await db.connect();
@@ -101,7 +112,10 @@ if (!existsSync(scenarioFile)) {
   process.exit(1);
 }
 
-const allScenarios = (await import(pathToFileURL(scenarioFile))).default;
+const allScenarios = [
+  ...(await import(pathToFileURL(scenarioFile))).default,
+  ...(limited ? (await import("./scenarios/limited.mjs")).default : []),
+];
 const scenarios = only?.length ? allScenarios.filter((s) => only.includes(s.id)) : allScenarios;
 const snapshots = existsSync(snapshotFile) ? JSON.parse(readFileSync(snapshotFile, "utf-8")) : {};
 

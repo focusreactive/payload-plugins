@@ -27,7 +27,9 @@ function describeField(field: SchemaField): FieldInfo {
     ...(field.localized ? { localized: true } : {}),
     ...(field.conditional ? { conditional: true } : {}),
     ...(field.description ? { description: field.description } : {}),
-    ...(field.defaultValue !== undefined ? { defaultValue: field.defaultValue } : {}),
+    ...(field.defaultValue !== undefined && !field.hidden
+      ? { defaultValue: field.defaultValue }
+      : {}),
     ...(field.options
       ? {
           options: field.options.map((option) =>

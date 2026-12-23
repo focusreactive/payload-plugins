@@ -20,13 +20,14 @@ const draftQuery = (draft) => (draft ? "&draft=true" : "");
 
 export function createClient(base) {
   let token = null;
+  let chatToken = null;
 
-  async function req(method, path, body) {
+  async function req(method, path, body, as = token) {
     const res = await fetch(base + path, {
       method,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `JWT ${token}` } : {}),
+        ...(as ? { Authorization: `JWT ${as}` } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -51,6 +52,11 @@ export function createClient(base) {
     req,
     async login(email, password) {
       token = (await req("POST", "/api/users/login", { email, password })).token;
+      chatToken = token;
+    },
+    // The chat and its changes belong to this person. The other calls stay with the first login.
+    async loginToChat(email, password) {
+      chatToken = (await req("POST", "/api/users/login", { email, password }, null)).token;
     },
     getDoc: (collection, id, locale, { fallback = true, draft = true } = {}) =>
       req(
@@ -73,9 +79,14 @@ export function createClient(base) {
     deleteDoc: (collection, id) => req("DELETE", `/api/${collection}/${id}`),
     find: (collection, query = "") => req("GET", `/api/${collection}?depth=0&draft=true&${query}`),
     changes: (conversationId) =>
-      req("GET", `/api/content-agent/changes?conversationId=${conversationId}`),
+      req(
+        "GET",
+        `/api/content-agent/changes?conversationId=${conversationId}`,
+        undefined,
+        chatToken
+      ),
     discard: (conversationId, documents, force = false) =>
-      req("POST", "/api/content-agent/discard", { conversationId, documents, force }),
+      req("POST", "/api/content-agent/discard", { conversationId, documents, force }, chatToken),
 
     // The cut-off note and the false-write warning arrive after the finish event: read to the end marker.
     // `approve` is the person's answer to every confirmation card of the turn; `null` leaves it open.
@@ -177,7 +188,7 @@ export function createClient(base) {
       const request = async (sent) => {
         const res = await fetch(`${base}/api/content-agent/chat`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `JWT ${token}` },
+          headers: { "Content-Type": "application/json", Authorization: `JWT ${chatToken}` },
           body: JSON.stringify({
             messages: sent,
             conversationId,

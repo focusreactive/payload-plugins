@@ -1,3 +1,4 @@
+import type { PayloadRequest } from "payload";
 import type {
   DocFields,
   DocId,
@@ -100,7 +101,7 @@ export interface DocumentIO {
    * A refusal text when the person may not update the document, or another person has it open
    * in the admin. Else null. A write checks both again.
    */
-  lockRefusal: (target: DocTarget, id?: DocId) => Promise<string | null>;
+  lockRefusal: (target: DocTarget, id?: DocId, locale?: string) => Promise<string | null>;
 }
 
 export interface DocumentIODeps {
@@ -108,15 +109,27 @@ export interface DocumentIODeps {
   schema: SchemaContext;
   payload?: Payload;
   user?: PayloadUser;
+  /** The request of the person, for the access rules and hooks of the site. */
+  req?: PayloadRequest;
   approvals?: TurnApprovals;
   access?: UserAccess;
+  /** See `Requester`. */
+  siteRights?: boolean;
 }
 
 export function createDocumentIO(deps: DocumentIODeps): DocumentIO {
   const io: IoContext = {
     mcpTools: deps.mcpTools,
     schema: deps.schema,
-    local: deps.payload && deps.user ? { payload: deps.payload, user: deps.user } : null,
+    local:
+      deps.payload && deps.user
+        ? {
+            payload: deps.payload,
+            user: deps.user,
+            req: deps.req,
+            siteRights: deps.siteRights,
+          }
+        : null,
     approvals: deps.approvals,
     access: deps.access,
   };
@@ -128,7 +141,8 @@ export function createDocumentIO(deps: DocumentIODeps): DocumentIO {
     create: (target, opts) => create(io, target, opts),
     list: (collection, opts) => list(io, collection, opts),
     history: (target, opts) => history(io, target, opts ?? {}),
-    lockRefusal: async (target, id) =>
-      (await io.access?.writeRefusal("update", target, { id })) ?? lockRefusal(io, target, id),
+    lockRefusal: async (target, id, locale) =>
+      (await io.access?.writeRefusal("update", target, { id, locale })) ??
+      lockRefusal(io, target, id),
   };
 }

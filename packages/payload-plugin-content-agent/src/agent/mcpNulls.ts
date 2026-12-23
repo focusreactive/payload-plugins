@@ -108,15 +108,49 @@ export interface NullFit {
   refused: boolean;
 }
 
-export function fitNulls(tool: McpTool | undefined, input: Record<string, unknown>): NullFit {
+const declaredInput = (tool: McpTool | undefined): Schema | null => {
   const inputSchema: unknown = tool?.inputSchema;
   const declared = isRecord(inputSchema) ? (inputSchema.jsonSchema ?? inputSchema) : undefined;
 
-  if (!isRecord(declared) || !propertiesOf(declared)) return { input, refused: false };
+  return isRecord(declared) && propertiesOf(declared) ? declared : null;
+};
+
+export function fitNulls(tool: McpTool | undefined, input: Record<string, unknown>): NullFit {
+  const declared = declaredInput(tool);
+
+  if (!declared) return { input, refused: false };
   const fit = fitObject(declared, input, true);
 
   return {
     input: fit.value as Record<string, unknown>,
     refused: fit.refused || fit.dropped > 0,
   };
+}
+
+function losesId(schema: unknown, value: unknown, isRow: boolean): boolean {
+  if (Array.isArray(value)) {
+    const items = variantsOf(schema).find((variant) => variant.items !== undefined)?.items;
+
+    return value.some((item) => losesId(items, item, true));
+  }
+
+  if (!isRecord(value)) return false;
+  const properties = propertiesOf(objectVariant(schema, value) ?? {});
+
+  if (!properties) return false;
+
+  return (
+    (isRow && value.id !== undefined && !("id" in properties)) ||
+    Object.entries(value).some(([key, child]) => losesId(properties[key], child, false))
+  );
+}
+
+/**
+ * The tools of the Payload MCP plugin before 3.95 take no `id` in a row, so each row they write is
+ * a new one. Payload keeps a value that the person may not change only in a row that it knows.
+ */
+export function dropsRowIds(tool: McpTool | undefined, input: Record<string, unknown>): boolean {
+  const declared = declaredInput(tool);
+
+  return !!declared && losesId(declared, input, false);
 }

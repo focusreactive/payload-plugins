@@ -1,5 +1,7 @@
 import { isRecord } from "../../../borders.js";
 import type { Where } from "../../../borders.js";
+import { localOptions } from "../../access/personRequest.js";
+import type { Requester } from "../../access/personRequest.js";
 import { mcpWriteError, parseMcpFind } from "../../mcpParse.js";
 import type { DocTarget, ListOptions, ListResult } from "../documentIo.js";
 import {
@@ -11,7 +13,7 @@ import {
   transports,
   undeclaredError,
 } from "./context.js";
-import type { IoContext, LocalApi } from "./context.js";
+import type { IoContext } from "./context.js";
 
 const isWhereClause = (where: Where | undefined) =>
   where && typeof where === "object" && Object.keys(where).length > 0;
@@ -95,7 +97,7 @@ async function listThroughMcp(
 }
 
 async function listLocal(
-  local: LocalApi,
+  local: Requester,
   collection: string,
   opts: ListOptions
 ): Promise<ListResult> {
@@ -107,8 +109,7 @@ async function listLocal(
     limit,
     depth: 0,
     draft,
-    overrideAccess: false,
-    user: local.user,
+    ...localOptions(local),
     ...(hasWhere ? { where } : {}),
     ...(sort ? { sort } : {}),
     ...(locale ? { locale } : {}),
