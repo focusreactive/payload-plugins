@@ -3,7 +3,7 @@ import { getSchemaMap } from "@payloadcms/ui/utilities/getSchemaMap";
 import { buildConfig, type FormState } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { fieldSchemaPathsOf } from "../../src/components/pageTemplates/fieldSchemaPaths";
+import { fieldSchemaPathsOf } from "../../src/pageTemplates/fieldSchemaPaths";
 import { applyRowsToForm, type RowsForm } from "../../src/components/pageTemplates/formRows";
 import { askedTemplateOfCreateForm } from "../../src/pageTemplates/applyOnCreate";
 

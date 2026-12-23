@@ -42,13 +42,13 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
   const { t } = useTranslation();
   const started = useRef(false);
   const mounted = useRef(false);
-  const aborter = useRef(new AbortController());
+  const aborter = useRef<AbortController | null>(null);
 
   useEffect(() => {
     mounted.current = true;
     const abortUnlessMountedAgain = () => {
       setTimeout(() => {
-        if (!mounted.current) aborter.current.abort();
+        if (!mounted.current) aborter.current?.abort();
       }, 0);
     };
     const cleanup = () => {
@@ -63,7 +63,9 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
       return cleanup;
     }
     const { name, rows, schemaPaths, skipped } = props;
-    const { signal } = aborter.current;
+    const controller = new AbortController();
+    aborter.current = controller;
+    const { signal } = controller;
     const build: BuildRowState = async (schemaPath, row) => {
       const built = (await getFormState({
         collectionSlug,
@@ -78,7 +80,8 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
         signal,
         skipValidation: true,
       } as Parameters<typeof getFormState>[0])) as BuiltFormState;
-      if (!built.state || signal.aborted) throw new Error(`No form state for "${schemaPath}"`);
+      signal.throwIfAborted();
+      if (!built.state) throw new Error(`No form state for "${schemaPath}"`);
       return built.state;
     };
     const form = {
@@ -96,7 +99,7 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
         }
         forgetTheTemplate();
       } catch {
-        if (!mounted.current) return;
+        if (!mounted.current || signal.aborted) return;
         toast.error(t("presetsPlugin:pageTemplates:loadFailed" as never));
         forgetTheTemplate();
       }

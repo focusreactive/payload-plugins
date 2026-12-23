@@ -3,7 +3,7 @@ import type { CollectionSlug, UIFieldServerProps } from "payload";
 import { askedTemplateOfCreateForm } from "../../pageTemplates/applyOnCreate";
 import { templateRowsFor } from "../../pageTemplates/templateRows";
 import type { PageTemplateOnCreateProps } from "../../pageTemplates/types";
-import { fieldSchemaPathsOf } from "./fieldSchemaPaths";
+import { fieldSchemaPathsOf } from "../../pageTemplates/fieldSchemaPaths";
 import { PageTemplateRowsApplier } from "./PageTemplateRowsApplier";
 
 type Props = Pick<UIFieldServerProps, "collectionSlug" | "data" | "operation" | "req"> &
