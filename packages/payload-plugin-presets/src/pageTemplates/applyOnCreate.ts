@@ -12,17 +12,13 @@ export const askedTemplateOf = (req: Pick<PayloadRequest, "query">): string | un
 };
 
 export const askedTemplateOfCreateForm = ({
-  id,
   operation,
   req,
 }: {
-  id: unknown;
   operation: Operation;
   req: Pick<PayloadRequest, "locale" | "query">;
 }): string | undefined =>
-  id === undefined && operation === "create" && req.locale !== EVERY_LOCALE
-    ? askedTemplateOf(req)
-    : undefined;
+  operation === "create" && req.locale !== EVERY_LOCALE ? askedTemplateOf(req) : undefined;
 
 export const applyPageTemplateOnCreate =
   ({

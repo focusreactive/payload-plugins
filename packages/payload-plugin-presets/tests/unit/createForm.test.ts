@@ -1,6 +1,6 @@
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { getSchemaMap } from "@payloadcms/ui/utilities/getSchemaMap";
-import { buildConfig, createClientFields, type FormState } from "payload";
+import { buildConfig, type FormState } from "payload";
 import { describe, expect, it } from "vitest";
 
 import { fieldSchemaPathsOf } from "../../src/components/pageTemplates/fieldSchemaPaths";
@@ -53,19 +53,13 @@ const pagesConfig = () =>
 const PATHS = ["hero", "blocks", "extra.sections", "meta.layout", "footer"];
 
 describe("fieldSchemaPathsOf", () => {
-  it("finds the schema paths Payload gives the blocks fields of the client config", async () => {
+  it("finds the schema paths Payload gives the blocks fields of the sanitized config", async () => {
     const config = await pagesConfig();
     const i18n = { t: (key: string) => key } as never;
     const pages = config.collections.find(({ slug }) => slug === "pages");
-    const clientFields = createClientFields({
-      defaultIDType: "number",
-      fields: pages?.fields ?? [],
-      i18n,
-      importMap: {},
-    });
     const schemaMap = getSchemaMap({ collectionSlug: "pages", config, i18n });
 
-    const schemaPaths = fieldSchemaPathsOf("pages", clientFields, PATHS);
+    const schemaPaths = fieldSchemaPathsOf("pages", pages?.fields ?? [], PATHS);
 
     expect(schemaPaths).toEqual({
       hero: "pages._index-2-0.hero",
@@ -129,9 +123,9 @@ describe("applyRowsToForm", () => {
       "build pages._index-2-1.blocks.text",
       "build pages._index-2-1.blocks.cards",
       "count hero",
-      "count blocks",
       "remove hero 0",
       "add hero 0 hero pages._index-2-0.hero",
+      "count blocks",
       "remove blocks 1",
       "remove blocks 0",
       "add blocks 0 text pages._index-2-1.blocks",
@@ -154,7 +148,7 @@ describe("applyRowsToForm", () => {
         { blocks: "pages.blocks" }
       )
     ).rejects.toThrow("no state");
-    expect(calls.filter((call) => !call.startsWith("count"))).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("touches nothing in the form when a field has no schema path", async () => {
@@ -186,25 +180,20 @@ describe("applyRowsToForm", () => {
 describe("askedTemplateOfCreateForm", () => {
   const req = (query: Record<string, unknown>, locale?: string) => ({ query, locale });
 
-  it("reads the template of a new document", () => {
+  it("reads the template of a document being created", () => {
     expect(
-      askedTemplateOfCreateForm({
-        id: undefined,
-        operation: "create",
-        req: req({ pageTemplate: "5" }, "es"),
-      })
+      askedTemplateOfCreateForm({ operation: "create", req: req({ pageTemplate: "5" }, "es") })
     ).toBe("5");
   });
 
   it("asks for nothing on a saved document, without the parameter or for every locale", () => {
     const asked = [
-      { id: 3, operation: "update" as const, req: req({ pageTemplate: "5" }) },
-      { id: undefined, operation: "update" as const, req: req({ pageTemplate: "5" }) },
-      { id: undefined, operation: "create" as const, req: req({}) },
-      { id: undefined, operation: "create" as const, req: req({ pageTemplate: "" }) },
-      { id: undefined, operation: "create" as const, req: req({ pageTemplate: ["5"] }) },
-      { id: undefined, operation: "create" as const, req: req({ pageTemplate: "5" }, "all") },
+      { operation: "update" as const, req: req({ pageTemplate: "5" }) },
+      { operation: "create" as const, req: req({}) },
+      { operation: "create" as const, req: req({ pageTemplate: "" }) },
+      { operation: "create" as const, req: req({ pageTemplate: ["5"] }) },
+      { operation: "create" as const, req: req({ pageTemplate: "5" }, "all") },
     ].map(askedTemplateOfCreateForm);
-    expect(asked).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(asked).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });

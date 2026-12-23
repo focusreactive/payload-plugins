@@ -3,22 +3,22 @@ import type { CollectionSlug, UIFieldServerProps } from "payload";
 import { askedTemplateOfCreateForm } from "../../pageTemplates/applyOnCreate";
 import { templateRowsFor } from "../../pageTemplates/templateRows";
 import type { PageTemplateOnCreateProps } from "../../pageTemplates/types";
+import { fieldSchemaPathsOf } from "./fieldSchemaPaths";
 import { PageTemplateRowsApplier } from "./PageTemplateRowsApplier";
 
-type Props = Pick<UIFieldServerProps, "collectionSlug" | "data" | "id" | "operation" | "req"> &
+type Props = Pick<UIFieldServerProps, "collectionSlug" | "data" | "operation" | "req"> &
   PageTemplateOnCreateProps;
 
 export async function ApplyPageTemplateOnCreate({
   collectionSlug,
   data,
-  id,
   operation,
   req,
   templatesSlug,
   captured,
   defaultLocale,
 }: Props) {
-  const asked = askedTemplateOfCreateForm({ id, operation, req });
+  const asked = askedTemplateOfCreateForm({ operation, req });
   const collection = req.payload.collections[collectionSlug as CollectionSlug]?.config;
   if (asked === undefined || !collection) return null;
   const outcome = await templateRowsFor({
@@ -32,9 +32,17 @@ export async function ApplyPageTemplateOnCreate({
     defaultLocale,
     data: data ?? {},
   });
-  return outcome.found ? (
-    <PageTemplateRowsApplier name={outcome.name} rows={outcome.rows} skipped={outcome.skipped} />
-  ) : (
-    <PageTemplateRowsApplier problem={outcome.problem} />
+  if (!outcome.found) return <PageTemplateRowsApplier problem={outcome.problem} />;
+  return (
+    <PageTemplateRowsApplier
+      name={outcome.name}
+      rows={outcome.rows}
+      schemaPaths={fieldSchemaPathsOf(
+        collection.slug,
+        collection.fields,
+        Object.keys(outcome.rows)
+      )}
+      skipped={outcome.skipped}
+    />
   );
 }

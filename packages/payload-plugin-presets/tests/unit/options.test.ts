@@ -160,11 +160,11 @@ describe("the plugin's options", () => {
       name: "pageTemplateOnCreate",
       type: "ui",
       admin: {
+        disableBulkEdit: true,
         disableListColumn: true,
         components: {
           Field: {
-            path: "@focus-reactive/payload-plugin-presets/rsc",
-            exportName: "ApplyPageTemplateOnCreate",
+            path: "@focus-reactive/payload-plugin-presets/rsc#ApplyPageTemplateOnCreate",
             serverProps: {
               templatesSlug: "page-templates",
               captured: [{ path: "layout", localizedAt: null, blockSlugs: ["hero"] }],
@@ -195,8 +195,7 @@ describe("the plugin's options", () => {
       "@/plugins/presets/components/pageTemplates/NewFromPageTemplate#NewFromPageTemplate"
     );
     expect(onCreateFieldOf(pages)?.admin?.components?.Field).toMatchObject({
-      path: "@/plugins/presets/components/pageTemplates/ApplyPageTemplateOnCreate",
-      exportName: "ApplyPageTemplateOnCreate",
+      path: "@/plugins/presets/components/pageTemplates/ApplyPageTemplateOnCreate#ApplyPageTemplateOnCreate",
     });
   });
 

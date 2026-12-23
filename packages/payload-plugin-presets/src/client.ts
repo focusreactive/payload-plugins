@@ -22,8 +22,5 @@ export type { Preset, MediaData } from "./components/shared/index";
 // Hook for accessing plugin config
 export { usePresetsConfig } from "./components/usePresetsConfig";
 
-export { PageTemplateRowsApplier } from "./components/pageTemplates/PageTemplateRowsApplier";
-export type { PageTemplateRowsApplierProps } from "./components/pageTemplates/PageTemplateRowsApplier";
-
 // Utilities
 export { getParentPath, getPresetTypeFromPath } from "./components/utils";

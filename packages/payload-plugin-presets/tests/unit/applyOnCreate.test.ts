@@ -87,4 +87,27 @@ describe("wiring the page templates into a collection", () => {
     expect(hooks[0]).toBe(own);
     expect(hooks[1]).not.toBe(own);
   });
+
+  it("adds a hidden create form field left out of list columns and bulk edits", () => {
+    const [wired] = wirePageTemplates(
+      [PAGES],
+      { slug: "page-templates", collections: { pages: CAPTURED } },
+      undefined,
+      undefined
+    );
+    const added = wired?.fields.at(-1);
+    expect(added).toMatchObject({
+      type: "ui",
+      admin: {
+        disableBulkEdit: true,
+        disableListColumn: true,
+        components: {
+          Field: {
+            path: "@focus-reactive/payload-plugin-presets/rsc#ApplyPageTemplateOnCreate",
+            serverProps: { templatesSlug: "page-templates", captured: CAPTURED },
+          },
+        },
+      },
+    });
+  });
 });

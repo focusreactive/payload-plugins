@@ -37,13 +37,13 @@ const pageTemplateOnCreateField = (
   pathOf: ComponentPathOf,
   serverProps: PageTemplateOnCreateProps
 ): Field => {
-  const [path, exportName] = pathOf("ApplyPageTemplateOnCreate", "rsc").split("#");
   return {
     name: PAGE_TEMPLATE_FIELD,
     type: "ui",
     admin: {
+      disableBulkEdit: true,
       disableListColumn: true,
-      components: { Field: { path, exportName, serverProps } },
+      components: { Field: { path: pathOf("ApplyPageTemplateOnCreate", "rsc"), serverProps } },
     },
   };
 };

@@ -26,7 +26,6 @@ interface BuiltField {
   path: string;
   schemaPath: string;
   rows: BuiltRow[];
-  existingRows: number;
 }
 
 const BLOCK_NAME_KEY = "blockName";
@@ -51,7 +50,6 @@ const schemaPathOf = (schemaPaths: Record<string, string>, path: string): string
 };
 
 const builtFields = (
-  form: RowsForm,
   build: BuildRowState,
   rows: Record<string, Row[]>,
   schemaPaths: Record<string, string>
@@ -63,13 +61,12 @@ const builtFields = (
         path,
         schemaPath,
         rows: await Promise.all(fieldRows.map((row) => builtRow(build, schemaPath, row))),
-        existingRows: form.rowCount(path),
       };
     })
   );
 
-const replaceRows = (form: RowsForm, { path, schemaPath, rows, existingRows }: BuiltField) => {
-  for (let rowIndex = existingRows - 1; rowIndex >= 0; rowIndex -= 1) {
+const replaceRows = (form: RowsForm, { path, schemaPath, rows }: BuiltField) => {
+  for (let rowIndex = form.rowCount(path) - 1; rowIndex >= 0; rowIndex -= 1) {
     form.removeFieldRow({ path, rowIndex });
   }
   for (const [rowIndex, { blockType, subFieldState }] of rows.entries()) {
@@ -83,6 +80,6 @@ export const applyRowsToForm = async (
   rows: Record<string, Row[]>,
   schemaPaths: Record<string, string>
 ): Promise<void> => {
-  const fields = await builtFields(form, build, rows, schemaPaths);
+  const fields = await builtFields(build, rows, schemaPaths);
   for (const field of fields) replaceRows(form, field);
 };
