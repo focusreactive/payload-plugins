@@ -17,13 +17,13 @@ export interface CapturedField {
   blockSlugs: string[];
 }
 
-export type LocalizedRows = Record<string, unknown[]>;
+export type Row = Record<string, unknown>;
 
-export type PageTemplateContent = Record<string, unknown[] | LocalizedRows>;
+export type LocalizedRows = Record<string, Row[]>;
+
+export type PageTemplateContent = Record<string, Row[] | LocalizedRows>;
 
 export interface PageTemplatesClientConfig {
   slug: string;
   collections: Record<string, CapturedField[]>;
 }
-
-export const DEFAULT_PAGE_TEMPLATES_SLUG = "page-templates";

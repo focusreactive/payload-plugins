@@ -185,18 +185,28 @@ describe("capturedFieldsOf", () => {
   });
 });
 
-const HERO: CapturedField = { path: "hero", localizedAt: null, blockSlugs: ["hero"] };
-const LAYOUT: CapturedField = { path: "layout", localizedAt: 0, blockSlugs: ["hero", "quote"] };
-const GROUP_LAYOUT: CapturedField = {
+const PLAIN_HERO: CapturedField = { path: "hero", localizedAt: null, blockSlugs: ["hero"] };
+const LOCALIZED_LAYOUT: CapturedField = {
+  path: "layout",
+  localizedAt: 0,
+  blockSlugs: ["hero", "quote"],
+};
+const LAYOUT_IN_LOCALIZED_GROUP: CapturedField = {
   path: "group.layout",
   localizedAt: 0,
   blockSlugs: ["hero"],
 };
-const PAGE_LAYOUT: CapturedField = {
+const LAYOUT_IN_GROUP: CapturedField = {
   path: "content.layout",
   localizedAt: null,
   blockSlugs: ["hero"],
 };
+const LOCALIZED_LAYOUT_IN_GROUP: CapturedField = {
+  path: "content.layout",
+  localizedAt: 1,
+  blockSlugs: ["hero"],
+};
+const LOCALE_CODES = ["en", "es"];
 
 describe("snapshotOf", () => {
   it("captures plain and localized rows without their ids", () => {
@@ -214,17 +224,19 @@ describe("snapshotOf", () => {
       },
     };
 
-    expect(snapshotOf(document, [HERO, LAYOUT, GROUP_LAYOUT])).toEqual({
-      hero: [{ blockType: "hero", title: "Hi" }],
-      layout: {
-        en: [{ blockType: "quote", quote: "Great" }],
-        es: [{ blockType: "quote", quote: "Genial" }],
-      },
-      "group.layout": {
-        en: [{ blockType: "hero", title: "One" }],
-        es: [{ blockType: "hero", title: "Uno" }],
-      },
-    });
+    expect(snapshotOf(document, [PLAIN_HERO, LOCALIZED_LAYOUT, LAYOUT_IN_LOCALIZED_GROUP])).toEqual(
+      {
+        hero: [{ blockType: "hero", title: "Hi" }],
+        layout: {
+          en: [{ blockType: "quote", quote: "Great" }],
+          es: [{ blockType: "quote", quote: "Genial" }],
+        },
+        "group.layout": {
+          en: [{ blockType: "hero", title: "One" }],
+          es: [{ blockType: "hero", title: "Uno" }],
+        },
+      }
+    );
   });
 
   it("strips ids of arrays and blocks nested inside a row", () => {
@@ -239,7 +251,7 @@ describe("snapshotOf", () => {
       ],
     };
 
-    expect(snapshotOf(document, [HERO])).toEqual({
+    expect(snapshotOf(document, [PLAIN_HERO])).toEqual({
       hero: [
         {
           blockType: "hero",
@@ -255,7 +267,7 @@ describe("snapshotOf", () => {
       content: { layout: [{ id: "r1", blockType: "hero" }, "stray", null] },
     };
 
-    expect(snapshotOf(document, [PAGE_LAYOUT])).toEqual({
+    expect(snapshotOf(document, [LAYOUT_IN_GROUP])).toEqual({
       "content.layout": [{ blockType: "hero" }],
     });
   });
@@ -266,8 +278,45 @@ describe("snapshotOf", () => {
       group: { en: { layout: "broken" } },
     };
 
-    expect(snapshotOf(document, [HERO, LAYOUT, GROUP_LAYOUT, PAGE_LAYOUT])).toEqual({
+    expect(
+      snapshotOf(document, [
+        PLAIN_HERO,
+        LOCALIZED_LAYOUT,
+        LAYOUT_IN_LOCALIZED_GROUP,
+        LAYOUT_IN_GROUP,
+      ])
+    ).toEqual({
       layout: { en: [{ blockType: "quote" }] },
+    });
+  });
+
+  it("leaves out a localized field read for a single locale", () => {
+    const document = { layout: [{ id: "l1", blockType: "quote" }] };
+
+    expect(snapshotOf(document, [LOCALIZED_LAYOUT])).toEqual({});
+  });
+
+  it("reads a localized blocks field inside a named group back per locale", () => {
+    const document = {
+      content: {
+        layout: {
+          en: [{ id: "e1", blockType: "hero", title: "One" }],
+          es: [{ id: "s1", blockType: "hero", title: "Uno" }],
+        },
+      },
+    };
+
+    const content = snapshotOf(document, [LOCALIZED_LAYOUT_IN_GROUP]);
+
+    expect(content).toEqual({
+      "content.layout": {
+        en: [{ blockType: "hero", title: "One" }],
+        es: [{ blockType: "hero", title: "Uno" }],
+      },
+    });
+    expect(valuesForLocale(content, [LOCALIZED_LAYOUT_IN_GROUP], "es", "en")).toEqual({
+      rows: { "content.layout": [{ blockType: "hero", title: "Uno" }] },
+      skipped: 0,
     });
   });
 });
@@ -276,15 +325,37 @@ describe("sanitizeContent", () => {
   it("keeps only captured paths with arrays of plain object rows", () => {
     const raw = {
       hero: [{ id: "h1", blockType: "hero", links: [{ id: "a1", label: "Docs" }] }, 4, "x"],
-      layout: { en: [{ blockType: "quote" }], es: "broken", fr: { nested: [] } },
+      layout: { en: [{ blockType: "quote" }], es: "broken" },
       "group.layout": "broken",
       "content.layout": [{ blockType: "hero" }],
       injected: [{ blockType: "hero" }],
     };
 
-    expect(sanitizeContent(raw, [HERO, LAYOUT, GROUP_LAYOUT])).toEqual({
+    expect(
+      sanitizeContent(raw, [PLAIN_HERO, LOCALIZED_LAYOUT, LAYOUT_IN_LOCALIZED_GROUP], LOCALE_CODES)
+    ).toEqual({
       hero: [{ blockType: "hero", links: [{ label: "Docs" }] }],
       layout: { en: [{ blockType: "quote" }] },
+    });
+  });
+
+  it("keeps only the locales the project has", () => {
+    const raw = JSON.parse(
+      '{"layout":{"en":[{"blockType":"quote"}],"fr":[{"blockType":"quote"}],"__proto__":[{"blockType":"quote"}],"constructor":[{"blockType":"quote"}]}}'
+    );
+
+    const content = sanitizeContent(raw, [LOCALIZED_LAYOUT], LOCALE_CODES);
+
+    expect(content).toEqual({ layout: { en: [{ blockType: "quote" }] } });
+    expect(Object.keys(content.layout ?? {})).toEqual(["en"]);
+    expect(Object.getPrototypeOf(content.layout)).toBe(Object.prototype);
+  });
+
+  it("drops localized fields when the project has no localization", () => {
+    const raw = { hero: [{ blockType: "hero" }], layout: { en: [{ blockType: "quote" }] } };
+
+    expect(sanitizeContent(raw, [PLAIN_HERO, LOCALIZED_LAYOUT], undefined)).toEqual({
+      hero: [{ blockType: "hero" }],
     });
   });
 
@@ -294,13 +365,13 @@ describe("sanitizeContent", () => {
       layout: [{ blockType: "quote" }],
     };
 
-    expect(sanitizeContent(raw, [HERO, LAYOUT])).toEqual({});
+    expect(sanitizeContent(raw, [PLAIN_HERO, LOCALIZED_LAYOUT], LOCALE_CODES)).toEqual({});
   });
 
   it("returns empty content for anything but an object", () => {
-    expect(sanitizeContent(null, [HERO])).toEqual({});
-    expect(sanitizeContent([{ blockType: "hero" }], [HERO])).toEqual({});
-    expect(sanitizeContent("hero", [HERO])).toEqual({});
+    expect(sanitizeContent(null, [PLAIN_HERO], LOCALE_CODES)).toEqual({});
+    expect(sanitizeContent([{ blockType: "hero" }], [PLAIN_HERO], LOCALE_CODES)).toEqual({});
+    expect(sanitizeContent("hero", [PLAIN_HERO], LOCALE_CODES)).toEqual({});
   });
 });
 
@@ -315,7 +386,7 @@ describe("valuesForLocale", () => {
   };
 
   it("reads the rows of the requested locale", () => {
-    expect(valuesForLocale(content, [HERO, LAYOUT], "es", "en")).toEqual({
+    expect(valuesForLocale(content, [PLAIN_HERO, LOCALIZED_LAYOUT], "es", "en")).toEqual({
       rows: {
         hero: [{ blockType: "hero", title: "Hi" }],
         layout: [{ blockType: "quote", quote: "Genial" }],
@@ -325,14 +396,37 @@ describe("valuesForLocale", () => {
   });
 
   it("falls back to the default locale", () => {
-    expect(valuesForLocale(content, [LAYOUT], "fr", "en")).toEqual({
+    expect(valuesForLocale(content, [LOCALIZED_LAYOUT], "fr", "en")).toEqual({
       rows: { layout: [{ blockType: "quote", quote: "Great" }] },
       skipped: 0,
     });
   });
 
+  it("reads the default locale when no locale is requested", () => {
+    expect(valuesForLocale(content, [LOCALIZED_LAYOUT], undefined, "en")).toEqual({
+      rows: { layout: [{ blockType: "quote", quote: "Great" }] },
+      skipped: 0,
+    });
+  });
+
+  it("keeps an empty locale instead of falling back", () => {
+    const emptySpanish = { layout: { en: [{ blockType: "quote" }], es: [] } };
+
+    expect(valuesForLocale(emptySpanish, [LOCALIZED_LAYOUT], "es", "en")).toEqual({
+      rows: { layout: [] },
+      skipped: 0,
+    });
+  });
+
+  it("never reads inherited locale keys", () => {
+    expect(valuesForLocale(content, [LOCALIZED_LAYOUT], "constructor", "__proto__")).toEqual({
+      rows: {},
+      skipped: 0,
+    });
+  });
+
   it("leaves out a field with neither the locale nor the default locale", () => {
-    expect(valuesForLocale(content, [GROUP_LAYOUT], "fr", "en")).toEqual({
+    expect(valuesForLocale(content, [LAYOUT_IN_LOCALIZED_GROUP], "fr", "en")).toEqual({
       rows: {},
       skipped: 0,
     });
@@ -344,13 +438,21 @@ describe("valuesForLocale", () => {
         { id: "h1", blockType: "hero", links: [{ id: "a1", label: "Docs" }] },
         { blockType: "removed" },
         { title: "No type" },
-        "stray",
       ],
     };
 
-    expect(valuesForLocale(stale, [HERO], "en", "en")).toEqual({
+    expect(valuesForLocale(stale, [PLAIN_HERO], "en", "en")).toEqual({
       rows: { hero: [{ blockType: "hero", links: [{ label: "Docs" }] }] },
-      skipped: 3,
+      skipped: 2,
+    });
+  });
+
+  it("drops rows whose block type is only inherited", () => {
+    const inherited = { hero: [Object.create({ blockType: "hero" })] };
+
+    expect(valuesForLocale(inherited, [PLAIN_HERO], undefined, undefined)).toEqual({
+      rows: { hero: [] },
+      skipped: 1,
     });
   });
 
@@ -360,7 +462,7 @@ describe("valuesForLocale", () => {
       "content.layout": [{ blockType: "hero" }],
     };
 
-    expect(valuesForLocale(plain, [HERO, PAGE_LAYOUT], undefined, undefined)).toEqual({
+    expect(valuesForLocale(plain, [PLAIN_HERO, LAYOUT_IN_GROUP], undefined, undefined)).toEqual({
       rows: { hero: [{ blockType: "hero" }], "content.layout": [{ blockType: "hero" }] },
       skipped: 0,
     });
@@ -368,6 +470,10 @@ describe("valuesForLocale", () => {
 });
 
 describe("setAtPath", () => {
+  it("sets a top-level value", () => {
+    expect(setAtPath({ title: "Home" }, "layout", [1])).toEqual({ title: "Home", layout: [1] });
+  });
+
   it("creates the objects along the path", () => {
     expect(setAtPath({ title: "Home" }, "content.layout", [1])).toEqual({
       title: "Home",

@@ -20,6 +20,8 @@ function isLexicalState(obj: Record<string, unknown>) {
 }
 
 const ROW_ID_KEY = "id";
+
+const PROTOTYPE_KEY = "__proto__";
 const ROW_ID_BYTES = 12;
 
 const newRowId = () =>
@@ -59,14 +61,11 @@ export function cleanPresetData(obj: unknown, excludeKeys: Set<string>): unknown
     return obj;
   }
 
-  const cleaned: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (!excludeKeys.has(key)) {
-      cleaned[key] = cleanPresetData(value, excludeKeys);
-    }
-  }
-
-  return cleaned;
+  return Object.fromEntries(
+    Object.entries(record)
+      .filter(([key]) => key !== PROTOTYPE_KEY && !excludeKeys.has(key))
+      .map(([key, value]) => [key, cleanPresetData(value, excludeKeys)])
+  );
 }
 
 export function buildSubFieldStateFromPreset(
