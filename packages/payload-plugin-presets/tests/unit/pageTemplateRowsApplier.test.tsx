@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, StrictMode } from "react";
+import { act, StrictMode, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,7 @@ import {
   type PageTemplateRowsApplierProps,
 } from "../../src/components/pageTemplates/PageTemplateRowsApplier";
 
-const { form, server, toast } = vi.hoisted(() => ({
+const { form, server, toast, toaster } = vi.hoisted(() => ({
   form: {
     addFieldRow: vi.fn(),
     removeFieldRow: vi.fn(),
@@ -16,6 +16,7 @@ const { form, server, toast } = vi.hoisted(() => ({
   },
   server: { getFormState: vi.fn() },
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+  toaster: { subscribed: false, shown: [] as string[] },
 }));
 
 const translation = { t: (key: string) => key };
@@ -34,6 +35,7 @@ vi.mock("@payloadcms/ui", () => ({
 const STATE = { title: { initialValue: "Hi", value: "Hi", valid: true } };
 
 const APPLIED: PageTemplateRowsApplierProps = {
+  templateId: "5",
   name: "Landing",
   rows: { layout: [{ blockType: "hero" }, { blockType: "text" }] },
   schemaPaths: { layout: "pages.layout" },
@@ -47,20 +49,39 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+function ToasterStandIn() {
+  useEffect(() => {
+    toaster.subscribed = true;
+    return () => {
+      toaster.subscribed = false;
+    };
+  }, []);
+  return null;
+}
+
 const render = async (props: PageTemplateRowsApplierProps) => {
   root = createRoot(document.createElement("div"));
   await act(async () => {
     root.render(
       <StrictMode>
         <PageTemplateRowsApplier {...props} />
+        <ToasterStandIn />
       </StrictMode>
     );
   });
   await settle();
 };
 
+const shownWhenSubscribed = (message: string) => {
+  if (toaster.subscribed) toaster.shown.push(message);
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  toaster.shown = [];
+  toast.error.mockImplementation(shownWhenSubscribed);
+  toast.success.mockImplementation(shownWhenSubscribed);
+  toast.warning.mockImplementation(shownWhenSubscribed);
   window.history.replaceState(null, "", "/admin/collections/pages/create?pageTemplate=5&tab=x");
 });
 
@@ -89,7 +110,7 @@ describe("PageTemplateRowsApplier", () => {
   });
 
   it("reports a template of another collection without touching the form", async () => {
-    await render({ problem: "wrongCollection" });
+    await render({ templateId: "5", problem: "wrongCollection" });
 
     expect(toast.error).toHaveBeenCalledWith("presetsPlugin:pageTemplates:wrongCollection");
     expect(server.getFormState).not.toHaveBeenCalled();
@@ -132,5 +153,36 @@ describe("PageTemplateRowsApplier", () => {
     expect(form.addFieldRow).not.toHaveBeenCalled();
     expect(window.location.search).toBe("?pageTemplate=5&tab=x");
     root = createRoot(document.createElement("div"));
+  });
+
+  it("shows its toasts once the toaster of the page is listening", async () => {
+    await render({ templateId: "5", problem: "loadFailed" });
+
+    expect(toaster.shown).toEqual(["presetsPlugin:pageTemplates:loadFailed"]);
+  });
+
+  it("does nothing once the page no longer asks for the template", async () => {
+    window.history.replaceState(null, "", "/admin/collections/pages/create?tab=x");
+    server.getFormState.mockResolvedValue({ state: STATE });
+
+    await render(APPLIED);
+    act(() => root.unmount());
+    await render({ templateId: "5", problem: "loadFailed" });
+
+    expect(server.getFormState).not.toHaveBeenCalled();
+    expect(form.addFieldRow).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while the page asks for another template", async () => {
+    window.history.replaceState(null, "", "/admin/collections/pages/create?pageTemplate=6");
+    server.getFormState.mockResolvedValue({ state: STATE });
+
+    await render(APPLIED);
+
+    expect(server.getFormState).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?pageTemplate=6");
   });
 });

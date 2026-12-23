@@ -34,9 +34,12 @@ export async function ApplyPageTemplateOnCreate({
     }),
     data ?? {}
   );
-  if (!outcome.found) return <PageTemplateRowsApplier problem={outcome.problem} />;
+  if (!outcome.found) {
+    return <PageTemplateRowsApplier templateId={asked} problem={outcome.problem} />;
+  }
   return (
     <PageTemplateRowsApplier
+      templateId={asked}
       name={outcome.name}
       rows={outcome.rows}
       schemaPaths={fieldSchemaPathsOf(

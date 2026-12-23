@@ -2,7 +2,7 @@
 
 import {
   Button,
-  Modal,
+  FullscreenModal,
   PopupList,
   SelectInput,
   TextInput,
@@ -171,7 +171,7 @@ function PageTemplateSaver({
       <PopupList.Button onClick={open}>
         {t("presetsPlugin:pageTemplates:saveMenuItem" as never)}
       </PopupList.Button>
-      <Modal className="confirmation-modal" closeOnBlur={false} slug={modalSlug}>
+      <FullscreenModal className="confirmation-modal" closeOnBlur={false} slug={modalSlug}>
         <div className="confirmation-modal__wrapper">
           <div className="confirmation-modal__content">
             <h1>{t("presetsPlugin:pageTemplates:saveHeading" as never)}</h1>
@@ -217,7 +217,7 @@ function PageTemplateSaver({
             </Button>
           </div>
         </div>
-      </Modal>
+      </FullscreenModal>
     </>
   );
 }

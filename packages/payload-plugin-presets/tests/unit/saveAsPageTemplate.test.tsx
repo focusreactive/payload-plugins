@@ -36,7 +36,10 @@ vi.mock("@payloadcms/ui", () => ({
       {children}
     </button>
   ),
-  Modal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  FullscreenModal: ({ children }: { children: ReactNode }) => (
+    <div data-modal="above-drawers">{children}</div>
+  ),
+  Modal: ({ children }: { children: ReactNode }) => <div data-modal="plain">{children}</div>,
   PopupList: {
     Button: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
       <button type="button" onClick={onClick}>
@@ -252,6 +255,13 @@ describe("Save as page template", () => {
 
     expect(toast.error).toHaveBeenCalledWith("presetsPlugin:pageTemplates:saveFailed(Forbidden)");
     expect(modal.closeModal).not.toHaveBeenCalled();
+  });
+
+  it("opens its modal above the drawers the document is in", async () => {
+    await render({ create: true });
+
+    expect(container.querySelector('[data-modal="above-drawers"]')).not.toBeNull();
+    expect(container.querySelector('[data-modal="plain"]')).toBeNull();
   });
 
   it("opens its modal under a slug of its own document", async () => {

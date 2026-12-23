@@ -15,7 +15,7 @@ import type { TemplateProblem } from "../../pageTemplates/templateRows";
 import type { Row } from "../../pageTemplates/types";
 import { applyRowsToForm, type BuildRowState } from "./formRows";
 
-export type PageTemplateRowsApplierProps =
+export type PageTemplateRowsApplierProps = { templateId: string } & (
   | {
       name: string;
       rows: Record<string, Row[]>;
@@ -23,11 +23,15 @@ export type PageTemplateRowsApplierProps =
       skipped: number;
       problem?: undefined;
     }
-  | { problem: TemplateProblem };
+  | { problem: TemplateProblem }
+);
 
 type BuiltFormState = { state?: FormState | null };
 
 const NO_PREFERENCES = { fields: {} };
+
+const isStillAsked = (templateId: string) =>
+  new URLSearchParams(window.location.search).get(PAGE_TEMPLATE_QUERY_KEY) === templateId;
 
 const forgetTheTemplate = () => {
   const url = new URL(window.location.href);
@@ -55,10 +59,17 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
       mounted.current = false;
       abortUnlessMountedAgain();
     };
+    const toastOnceMounted = (show: () => void) => {
+      setTimeout(() => {
+        if (mounted.current) show();
+      }, 0);
+    };
     if (started.current) return cleanup;
     started.current = true;
+    if (!isStillAsked(props.templateId)) return cleanup;
     if (props.problem !== undefined) {
-      toast.error(t(`presetsPlugin:pageTemplates:${props.problem}` as never));
+      const { problem } = props;
+      toastOnceMounted(() => toast.error(t(`presetsPlugin:pageTemplates:${problem}` as never)));
       forgetTheTemplate();
       return cleanup;
     }
@@ -93,14 +104,16 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
       try {
         await applyRowsToForm(form, build, rows, schemaPaths);
         if (!mounted.current) return;
-        toast.success(t("presetsPlugin:pageTemplates:applied" as never, { name }));
-        if (skipped > 0) {
-          toast.warning(t("presetsPlugin:pageTemplates:skipped" as never, { count: skipped }));
-        }
+        toastOnceMounted(() => {
+          toast.success(t("presetsPlugin:pageTemplates:applied" as never, { name }));
+          if (skipped > 0) {
+            toast.warning(t("presetsPlugin:pageTemplates:skipped" as never, { count: skipped }));
+          }
+        });
         forgetTheTemplate();
       } catch {
         if (!mounted.current || signal.aborted) return;
-        toast.error(t("presetsPlugin:pageTemplates:loadFailed" as never));
+        toastOnceMounted(() => toast.error(t("presetsPlugin:pageTemplates:loadFailed" as never)));
         forgetTheTemplate();
       }
     };
