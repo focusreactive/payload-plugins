@@ -1,7 +1,7 @@
 import type { CollectionSlug, UIFieldServerProps } from "payload";
 
 import { askedTemplateOfCreateForm } from "../../pageTemplates/applyOnCreate";
-import { templateRowsFor } from "../../pageTemplates/templateRows";
+import { applicableTo, templateRowsFor } from "../../pageTemplates/templateRows";
 import type { PageTemplateOnCreateProps } from "../../pageTemplates/types";
 import { fieldSchemaPathsOf } from "../../pageTemplates/fieldSchemaPaths";
 import { PageTemplateRowsApplier } from "./PageTemplateRowsApplier";
@@ -21,17 +21,19 @@ export async function ApplyPageTemplateOnCreate({
   const asked = askedTemplateOfCreateForm({ operation, req });
   const collection = req.payload.collections[collectionSlug as CollectionSlug]?.config;
   if (asked === undefined || !collection) return null;
-  const outcome = await templateRowsFor({
-    payload: req.payload,
-    user: req.user,
-    templatesSlug,
-    asked,
-    collection,
-    captured,
-    locale: req.locale ?? defaultLocale,
-    defaultLocale,
-    data: data ?? {},
-  });
+  const outcome = applicableTo(
+    await templateRowsFor({
+      payload: req.payload,
+      user: req.user,
+      templatesSlug,
+      asked,
+      collection,
+      captured,
+      locale: req.locale ?? defaultLocale,
+      defaultLocale,
+    }),
+    data ?? {}
+  );
   if (!outcome.found) return <PageTemplateRowsApplier problem={outcome.problem} />;
   return (
     <PageTemplateRowsApplier

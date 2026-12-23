@@ -2,7 +2,7 @@ import type { CollectionConfig, Field } from "payload";
 
 import { getPluginComponentPath } from "../componentPath";
 import { PAGE_TEMPLATE_FIELD } from "../constants";
-import { applyPageTemplateOnCreate } from "./applyOnCreate";
+import { pageTemplateOnCreateHooks } from "./applyOnCreate";
 import type { PageTemplateOnCreateProps, PageTemplatesClientConfig } from "./types";
 
 type ComponentPathOf = (componentName: string, entry?: "client" | "rsc") => string;
@@ -59,15 +59,14 @@ const withPageTemplateOnCreate = (
     captured: client.collections[collection.slug] ?? [],
     ...(defaultLocale !== undefined && { defaultLocale }),
   };
+  const { beforeOperation, beforeValidate } = pageTemplateOnCreateHooks(onCreate);
   return {
     ...collection,
     fields: appended(collection.fields, pageTemplateOnCreateField(pathOf, onCreate)),
     hooks: {
       ...collection.hooks,
-      beforeValidate: appended(
-        collection.hooks?.beforeValidate,
-        applyPageTemplateOnCreate(onCreate)
-      ),
+      beforeOperation: appended(collection.hooks?.beforeOperation, beforeOperation),
+      beforeValidate: appended(collection.hooks?.beforeValidate, beforeValidate),
     },
   };
 };

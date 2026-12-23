@@ -21,13 +21,18 @@ export interface TemplateRowsQuery {
   captured: readonly CapturedField[];
   locale: string | undefined;
   defaultLocale: string | undefined;
-  data: Row;
 }
 
 export type TemplateProblem = "loadFailed" | "wrongCollection";
 
 export type TemplateRows =
-  | { found: true; name: string; rows: Record<string, Row[]>; skipped: number }
+  | {
+      found: true;
+      name: string;
+      rows: Record<string, Row[]>;
+      skipped: number;
+      tenant: DocumentId | undefined;
+    }
   | { found: false; problem: TemplateProblem; reason: string };
 
 interface BlockShape {
@@ -101,10 +106,9 @@ const pruned = (fields: readonly Field[], data: Row, referenced: readonly BlockS
   }, data);
 };
 
-const tenantsDiffer = (template: Row, data: Row): boolean => {
-  const ofTheTemplate = idOf(template[TENANT_FIELD]);
+export const belongsToAnotherTenant = (tenant: DocumentId | undefined, data: Row): boolean => {
   const ofTheDocument = idOf(data[TENANT_FIELD]);
-  return ofTheTemplate !== undefined && String(ofTheTemplate) !== String(ofTheDocument);
+  return tenant !== undefined && String(tenant) !== String(ofTheDocument);
 };
 
 const readTemplate = (
@@ -121,17 +125,15 @@ const readTemplate = (
     user: user ?? undefined,
   });
 
+export const ANOTHER_TENANT = "it belongs to another tenant";
+
 const unavailable = (reason: string): TemplateRows => ({
   found: false,
   problem: "loadFailed",
   reason,
 });
 
-const whyNotApplicable = (
-  template: Row,
-  collectionSlug: string,
-  data: Row
-): TemplateRows | undefined => {
+const whyNotApplicable = (template: Row, collectionSlug: string): TemplateRows | undefined => {
   if (template.collection !== collectionSlug) {
     return {
       found: false,
@@ -139,9 +141,7 @@ const whyNotApplicable = (
       reason: `it belongs to "${String(template.collection)}"`,
     };
   }
-  if (!isRecord(template.content)) return unavailable("it has no content");
-  if (tenantsDiffer(template, data)) return unavailable("it belongs to another tenant");
-  return undefined;
+  return isRecord(template.content) ? undefined : unavailable("it has no content");
 };
 
 const rowsOfTemplate = (query: TemplateRowsQuery, template: Row): TemplateRows => {
@@ -163,7 +163,7 @@ const rowsOfTemplate = (query: TemplateRowsQuery, template: Row): TemplateRows =
     })
   );
   const name = typeof template.name === "string" ? template.name : "";
-  return { found: true, name, rows: keptRows, skipped };
+  return { found: true, name, rows: keptRows, skipped, tenant: idOf(template[TENANT_FIELD]) };
 };
 
 export const templateRowsFor = async (query: TemplateRowsQuery): Promise<TemplateRows> => {
@@ -172,11 +172,13 @@ export const templateRowsFor = async (query: TemplateRowsQuery): Promise<Templat
   try {
     const template: unknown = await readTemplate(query, id);
     if (!isRecord(template)) return unavailable("it is missing or the user may not read it");
-    return (
-      whyNotApplicable(template, query.collection.slug, query.data) ??
-      rowsOfTemplate(query, template)
-    );
+    return whyNotApplicable(template, query.collection.slug) ?? rowsOfTemplate(query, template);
   } catch (error) {
     return unavailable(error instanceof Error ? error.message : String(error));
   }
 };
+
+export const applicableTo = (outcome: TemplateRows, data: Row): TemplateRows =>
+  outcome.found && belongsToAnotherTenant(outcome.tenant, data)
+    ? unavailable(ANOTHER_TENANT)
+    : outcome;

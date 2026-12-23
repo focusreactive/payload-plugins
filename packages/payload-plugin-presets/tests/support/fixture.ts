@@ -50,6 +50,7 @@ export const policy = defineAccessPolicy({
       update: isAuthor,
       delete: isAdmin,
       readVersions: isStaff,
+      fields: { "layout.hero.script": { create: isAdmin } },
     },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
@@ -72,6 +73,10 @@ export const policy = defineAccessPolicy({
 });
 
 export const FAILING_TITLE = "boom";
+
+export const COPYING_TITLE = "copied on save";
+
+export const COPY_TITLE = "the copy";
 
 export const queriesOfTheLastPage: { beforeValidate?: unknown; afterChange?: unknown } = {};
 
@@ -109,9 +114,17 @@ const config = (dir: string, url: string) =>
             },
           ],
           afterChange: [
-            ({ doc, req }) => {
+            async ({ doc, req }) => {
               queriesOfTheLastPage.afterChange = { ...req.query };
               if (doc.title === FAILING_TITLE) throw new Error(`${FAILING_TITLE} was refused`);
+              if (doc.title === COPYING_TITLE) {
+                await req.payload.create({
+                  collection: "pages",
+                  data: { title: COPY_TITLE },
+                  draft: true,
+                  req,
+                });
+              }
               return doc;
             },
           ],
@@ -139,7 +152,14 @@ const config = (dir: string, url: string) =>
                     name: "layout",
                     type: "blocks",
                     blocks: [
-                      { slug: "hero", fields: [{ name: "heading", type: "text" }] },
+                      {
+                        slug: "hero",
+                        fields: [
+                          { name: "heading", type: "text" },
+                          { name: "script", type: "text" },
+                          { name: "variant", type: "text", defaultValue: () => "plain" },
+                        ],
+                      },
                       {
                         slug: "cards",
                         fields: [

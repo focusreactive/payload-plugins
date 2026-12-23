@@ -42,7 +42,6 @@ const rowsOf = async (template: unknown, asked = "5") => {
     captured: CAPTURED,
     locale: "es",
     defaultLocale: "en",
-    data: {},
   });
   return { outcome, findByID };
 };

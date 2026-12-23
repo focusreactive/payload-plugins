@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type Booted,
   boot,
+  COPY_TITLE,
+  COPYING_TITLE,
   createUser,
   FAILING_TITLE,
   login,
@@ -31,9 +33,11 @@ beforeAll(async () => {
   await createUser(booted.payload, "users", "editor@example.com", ["editor"]);
   await createUser(booted.payload, "users", "viewer@example.com", ["viewer"]);
   await createUser(booted.payload, "users", "author@example.com", ["author"]);
+  await createUser(booted.payload, "users", "admin@example.com", ["admin"]);
   callers.editor = await login(booted, "users", "editor@example.com");
   callers.viewer = await login(booted, "users", "viewer@example.com");
   callers.author = await login(booted, "users", "author@example.com");
+  callers.admin = await login(booted, "users", "admin@example.com");
 });
 
 afterAll(async () => {
@@ -108,12 +112,15 @@ interface PageRow {
   id: string;
   blockType: string;
   heading?: string;
+  script?: string | null;
+  variant?: string | null;
   items?: { id: string; label: string }[];
   children?: { id: string; blockType: string }[];
 }
 
 interface Page {
   id: number;
+  title?: string;
   hero?: PageRow[];
   layout?: PageRow[];
 }
@@ -251,5 +258,36 @@ describe("creating a document from a page template", () => {
       where: { title: { equals: FAILING_TITLE } },
     });
     expect(totalDocs).toBe(0);
+  });
+
+  it("lets the field access of the collection decide on the template rows", async () => {
+    const id = await templateWith({
+      layout: [{ blockType: "hero", heading: "Hi", script: "<script>alert(1)</script>" }],
+    });
+    const byEditor = await createdPage(`pageTemplate=${id}`, "editor");
+    const byAdmin = await createdPage(`pageTemplate=${id}`, "admin");
+    expect(byEditor.layout?.[0]).toMatchObject({ heading: "Hi" });
+    expect(byEditor.layout?.[0]?.script ?? undefined).toBeUndefined();
+    expect(byAdmin.layout?.[0]).toMatchObject({ script: "<script>alert(1)</script>" });
+  });
+
+  it("gives the template rows the default values of their fields", async () => {
+    const id = await templateWith({ layout: [{ blockType: "hero", heading: "Hi" }] });
+    const page = await createdPage(`pageTemplate=${id}`);
+    expect(page.layout?.[0]).toMatchObject({ heading: "Hi", variant: "plain" });
+  });
+
+  it("applies the template to the asked document only", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const response = await createPage(`pageTemplate=${id}`, "editor", { title: COPYING_TITLE });
+    expect(response.status).toBe(201);
+    const { docs } = await booted.payload.find({
+      collection: "pages",
+      draft: true,
+      where: { title: { in: [COPYING_TITLE, COPY_TITLE] } },
+    });
+    const byTitle = Object.fromEntries(docs.map((doc) => [doc.title, doc as unknown as Page]));
+    expect(byTitle[COPYING_TITLE]?.layout).toHaveLength(1);
+    expect(byTitle[COPY_TITLE]?.layout ?? []).toEqual([]);
   });
 });
