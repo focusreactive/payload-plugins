@@ -1,6 +1,6 @@
 import type { TurnBudget } from "../turnBudget.js";
 import type { UIMessage } from "ai";
-import type { BasePayload, TypedUser } from "payload";
+import type { BasePayload, PayloadRequest, TypedUser } from "payload";
 import type { SchemaContext, ResolvedPluginOptions } from "../../types.js";
 import type { MemoryService } from "../../memory/index.js";
 import type { AssembledContext } from "../../memory/contextAssembler.js";
@@ -49,4 +49,6 @@ export interface TurnScope {
   approvals: TurnApprovals;
   budget: TurnBudget;
   request?: ChatRequestFacts;
+  /** The chat request. Without it the calls to the MCP endpoint have no person. */
+  req?: PayloadRequest;
 }

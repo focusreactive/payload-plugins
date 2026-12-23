@@ -82,7 +82,7 @@ export async function runAgent({
 
   if (owner.refusal) return owner.refusal;
   const memoryOk = owner.memoryOk;
-  const access = await loadUserAccess({ payload, user, schema: siteSchema });
+  const access = await loadUserAccess({ payload, user, schema: siteSchema, req });
   const { schema } = access;
 
   if (memory && conversationId && memoryOk) {
@@ -105,7 +105,10 @@ export async function runAgent({
     mayCallTool: siteToolRule(options.mcpToolAccess, req),
     options,
     pageContext,
-    pageTitle: await pageTitleOf({ payload, user, schema, mcpOnly: options.mcpOnly }, pageContext),
+    pageTitle: await pageTitleOf(
+      { payload, user, schema, req, mcpOnly: options.mcpOnly },
+      pageContext
+    ),
     conversationId,
     timeZone,
     signal,
@@ -118,6 +121,7 @@ export async function runAgent({
     approvals: requestApprovals(messages),
     budget: createTurnBudget(options.turnTokenBudget),
     request: { sessionHeaders },
+    req,
   };
 
   return answerTurn(turn);

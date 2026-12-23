@@ -27,7 +27,14 @@ if (existing.totalDocs > 0) {
 } else {
   const email = process.env.LAB_USER_EMAIL || "lab@example.com";
   const password = process.env.LAB_USER_PASSWORD || "lab-password";
-  const user = await payload.create({ collection: "users", data: { email, password } });
+  const user = await payload.create({
+    collection: "users",
+    data: { email, password, ...(process.env.LAB_LIMITED ? { role: "admin" } : {}) },
+  });
+  const limitedUser = process.env.LAB_LIMITED ? { email: "editor@example.com", password } : null;
+
+  if (limitedUser)
+    await payload.create({ collection: "users", data: { ...limitedUser, role: "editor" } });
 
   // One permission group per collection and global, named by its camelCased slug.
   const all = { find: true, create: true, update: true, delete: true };
@@ -56,6 +63,7 @@ if (existing.totalDocs > 0) {
       {
         schema: schema.name,
         user: { email, password },
+        ...(limitedUser ? { limitedUser } : {}),
         documents,
         faults,
         ...(schema.localization ? { localization: schema.localization } : {}),

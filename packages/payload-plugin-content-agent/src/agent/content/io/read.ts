@@ -1,11 +1,13 @@
 import { isDocId } from "../../../borders.js";
 import type { PayloadDoc } from "../../../borders.js";
+import { localOptions, storedId } from "../../access/personRequest.js";
 import { mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, ReadOptions } from "../documentIo.js";
 import {
   callMcp,
   collectionOf,
   declaredParams,
+  idForTool,
   mcpTool,
   noAccess,
   targetLabel,
@@ -28,8 +30,7 @@ async function readGlobal(
     slug,
     depth: 0,
     draft,
-    overrideAccess: false,
-    user: io.local.user,
+    ...localOptions(io.local),
     ...(locale ? { locale } : {}),
     ...fallbackOpt,
   });
@@ -78,7 +79,7 @@ async function readThroughMcp(
     io,
     findTool,
     {
-      id: String(id),
+      id: idForTool(io, findTool, target.collection ?? "", id ?? ""),
       draft,
       depth: 0,
       ...(locale ? { locale } : {}),
@@ -127,11 +128,10 @@ async function readCollectionDoc(
   if (!io.local) return noAccess(io, target, "read");
   const doc: PayloadDoc | null = await io.local.payload.findByID({
     collection,
-    id,
+    id: storedId(io.local.payload, collection, id),
     depth: 0,
     draft,
-    overrideAccess: false,
-    user: io.local.user,
+    ...localOptions(io.local),
     disableErrors: true,
     ...(locale ? { locale } : {}),
     ...fallbackOpt,

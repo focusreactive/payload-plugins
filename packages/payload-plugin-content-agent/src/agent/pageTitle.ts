@@ -1,4 +1,5 @@
-import type { BasePayload, TypedUser } from "payload";
+import { localOptions } from "./access/personRequest.js";
+import type { Requester } from "./access/personRequest.js";
 import { titleFieldOf } from "../schema/titleField.js";
 import type { SchemaContext } from "../types.js";
 import type { PageContext } from "./index.js";
@@ -10,12 +11,7 @@ const MAX_TITLE_CHARS = 120;
  * the document in its reply without a read of its own.
  */
 export async function pageTitleOf(
-  {
-    payload,
-    user,
-    schema,
-    mcpOnly,
-  }: { payload: BasePayload; user: TypedUser; schema: SchemaContext; mcpOnly?: boolean },
+  { payload, user, schema, mcpOnly, req }: Requester & { schema: SchemaContext; mcpOnly?: boolean },
   pageContext: PageContext | undefined
 ): Promise<string | undefined> {
   // With mcpOnly the agent reads nothing through the Local API.
@@ -32,8 +28,7 @@ export async function pageTitleOf(
       id: documentId,
       depth: 0,
       draft: true,
-      overrideAccess: false,
-      user,
+      ...localOptions({ user, req }),
       select: { [titleField]: true },
     });
     const title = doc[titleField];

@@ -1,9 +1,11 @@
 import { isDocId } from "../../../borders.js";
 import type { DocId, PayloadDoc } from "../../../borders.js";
+import { localOptions, storedId } from "../../access/personRequest.js";
 import type { DocTarget } from "../documentIo.js";
 import { collectionOf, globalOf, targetLabel } from "./context.js";
 import type { IoContext } from "./context.js";
-import { unknownTargetError } from "../../toolErrors.js";
+import { read } from "./read.js";
+import { documentNotFoundError, unknownTargetError } from "../../toolErrors.js";
 
 const HISTORY_LIMIT = 200;
 
@@ -38,12 +40,17 @@ export async function history(
     };
   if (!target.global && !isDocId(id))
     return { error: `An id is required to read the history of ${targetLabel(target)}.` };
+  // Payload has a rule of its own for versions, and many sites do not set it. The versions of a
+  // document that the person cannot read stay closed.
+  const { doc, error } = await read(io, target, { id, locale });
+
+  if (error) return { error };
+  if (!doc) return { error: documentNotFoundError(`Document ${id} in ${targetLabel(target)}`) };
   const shared = {
     sort: "createdAt",
     limit: HISTORY_LIMIT,
     depth: 0,
-    overrideAccess: false,
-    user: io.local.user,
+    ...localOptions(io.local),
     ...(locale ? { locale } : {}),
   };
 
@@ -52,7 +59,7 @@ export async function history(
       ? await io.local.payload.findGlobalVersions({ slug: target.global, ...shared })
       : await io.local.payload.findVersions({
           collection: target.collection ?? "",
-          where: { parent: { equals: id } },
+          where: { parent: { equals: storedId(io.local.payload, target.collection, id) } },
           ...shared,
         });
 

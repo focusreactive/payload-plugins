@@ -10,7 +10,7 @@ export const siteToolRule =
     if (!req) return false;
 
     try {
-      return !!(await mcpToolAccess({ req, toolName }));
+      return (await mcpToolAccess({ req, toolName })) === true;
     } catch (err) {
       console.error(
         `[Content Agent] mcpToolAccess() threw for "${toolName}" - the tool is not offered:`,

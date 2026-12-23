@@ -1,14 +1,15 @@
 import { isRecord } from "../../../borders.js";
 import type { DocId, Where } from "../../../borders.js";
+import type { Requester } from "../../access/personRequest.js";
 import type { DocTarget } from "../documentIo.js";
 import { unknownTargetError } from "../../toolErrors.js";
 import { collectionOf, globalOf, targetLabel } from "./context.js";
-import type { IoContext, LocalApi } from "./context.js";
+import type { IoContext } from "./context.js";
 
 const LOCKS_COLLECTION = "payload-locked-documents";
 const DEFAULT_LOCK_SECONDS = 300;
 
-function lockSetting({ payload }: LocalApi, target: DocTarget): unknown {
+function lockSetting({ payload }: Requester, target: DocTarget): unknown {
   return target.global
     ? payload.config?.globals?.find((global) => global.slug === target.global)?.lockDocuments
     : payload.collections?.[target.collection ?? ""]?.config.lockDocuments;
@@ -25,7 +26,7 @@ function lockQuery(target: DocTarget, id?: DocId): Where {
       };
 }
 
-function heldByAnotherUser(lock: Record<string, unknown>, { user }: LocalApi): boolean {
+function heldByAnotherUser(lock: Record<string, unknown>, { user }: Requester): boolean {
   const holder = isRecord(lock.user) ? lock.user : {};
   const holderId = isRecord(holder.value) ? holder.value.id : holder.value;
 
@@ -41,9 +42,8 @@ function heldByAnotherUser(lock: Record<string, unknown>, { user }: LocalApi): b
 const lockedMessage = (target: DocTarget, id: DocId | undefined, minutesLeft: number) =>
   `${target.global ? `Global "${target.global}"` : `Document ${id} in ${targetLabel(target)}`} is open in the admin panel of another person, so the agent did not write to it. Nothing was written. Do not retry in this turn and do not write the change to another document. Tell the person the two ways out: ask the colleague to save and close the document, or wait until the lock ends (about ${minutesLeft} min with no edits from them), then ask again.`;
 
-/** The same rule as Payload's own lock check, made by the plugin: a write through the MCP
- *  server runs as the API key's user, so Payload cannot tell the chat user's own lock from
- *  another person's. */
+/** The same rule as Payload's own lock check, made by the plugin: the update tool of the Payload
+ *  MCP plugin skips the lock check of Payload by default. */
 export async function lockRefusal(
   io: IoContext,
   target: DocTarget,

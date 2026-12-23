@@ -4,7 +4,7 @@ import { isRecord } from "../borders.js";
 import type { SchemaContext, ResolvedPluginOptions } from "../types.js";
 import type { MemoryService } from "../memory/index.js";
 import { runAgent } from "../agent/index.js";
-import { McpUnreachableError } from "../agent/mcpUrl.js";
+import { McpSetupError } from "../agent/mcpSetupError.js";
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_MESSAGE } from "../agent/attachments.js";
 import { principalOf } from "./principal.js";
 import { readJsonBody } from "./requestBody.js";
@@ -195,7 +195,7 @@ export function createChatHandler(
     } catch (error) {
       console.error("[Content Agent] Chat endpoint error:", error);
 
-      if (error instanceof McpUnreachableError)
+      if (error instanceof McpSetupError)
         return Response.json({ error: error.message }, { status: 503 });
 
       return Response.json({ error: "Internal server error" }, { status: 500 });

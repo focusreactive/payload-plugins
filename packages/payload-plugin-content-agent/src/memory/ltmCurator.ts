@@ -1,3 +1,4 @@
+import { SHARED_USER_ID } from "./storage/ltm.js";
 import { generateText, Output } from "ai";
 import type { LanguageModel } from "ai";
 import { z } from "zod";
@@ -114,7 +115,7 @@ export async function runLtmCuration(
   conversationId: string,
   userId: string,
   memory: MemoryService,
-  model: LanguageModel
+  { model, hidesShared = false }: { model: LanguageModel; hidesShared?: boolean }
 ): Promise<void> {
   const worker = await memory.backgroundReports.startWorkerIfNotRunning(
     "ltm-consolidate",
@@ -132,7 +133,10 @@ export async function runLtmCuration(
       return;
     }
 
-    const existingEntries = await memory.ltm.listAllWithShared(userId);
+    const allEntries = await memory.ltm.listAllWithShared(userId);
+    const existingEntries = allEntries.filter(
+      (entry) => !hidesShared || entry.userId !== SHARED_USER_ID
+    );
     const existingIndex = existingEntries
       .map((entry) => `- ${entry.path} (slug: ${entry.slug}): ${entry.title}`)
       .join("\n");

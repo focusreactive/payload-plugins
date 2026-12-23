@@ -6,7 +6,7 @@ import type {
   SanitizedGlobalConfig,
 } from "payload";
 import { isRecord } from "../../borders.js";
-import { embeddedBlocksOf } from "../../schema/introspectFields.js";
+import { richTextFields } from "./richTextFields.js";
 
 export type AccessOperation = "read" | "create" | "update";
 
@@ -16,7 +16,7 @@ export interface AccessTarget {
 }
 
 /** A field access rule of Payload, called with the arguments Payload gives it. */
-type FieldRule = (args: Record<string, unknown>) => unknown;
+export type FieldRule = (args: Record<string, unknown>) => unknown;
 
 type NamedField = Field & { name: string };
 
@@ -29,8 +29,6 @@ export interface AccessEntity {
   readRules: boolean;
   createRules: boolean;
   updateRules: boolean;
-  /** The collections whose documents a join field lists. */
-  joined: string[];
 }
 
 export type BlocksBySlug = Map<string, Block>;
@@ -77,14 +75,13 @@ interface FieldFacts {
   read: boolean;
   create: boolean;
   update: boolean;
-  joined: Set<string>;
 }
 
 function noteFields(
   fields: Field[],
   bySlug: BlocksBySlug,
   facts: FieldFacts,
-  seen: Set<Block>
+  seen: Set<object>
 ): void {
   for (const field of fields) {
     const layout = layoutFields(field);
@@ -96,17 +93,12 @@ function noteFields(
 
     for (const operation of ["read", "create", "update"] as const)
       if (fieldRule(field, operation)) facts[operation] = true;
-    if (field.type === "join") for (const slug of [field.collection].flat()) facts.joined.add(slug);
     if (field.type === "group" || field.type === "array")
       noteFields(field.fields, bySlug, facts, seen);
-    const blocks =
-      field.type === "blocks"
-        ? blockTypesOf(field, bySlug)
-        : field.type === "richText"
-          ? embeddedBlocksOf(field, bySlug)
-          : [];
+    if (field.type === "richText") noteFields(richTextFields(field), bySlug, facts, seen);
+    if (field.type !== "blocks") continue;
 
-    for (const block of blocks) {
+    for (const block of blockTypesOf(field, bySlug)) {
       if (seen.has(block)) continue;
       seen.add(block);
       noteFields(block.fields, bySlug, facts, seen);
@@ -119,7 +111,7 @@ function entityOf(
   config: AccessEntity["config"],
   bySlug: BlocksBySlug
 ): AccessEntity {
-  const facts: FieldFacts = { read: false, create: false, update: false, joined: new Set() };
+  const facts: FieldFacts = { read: false, create: false, update: false };
 
   noteFields(config.fields, bySlug, facts, new Set());
 
@@ -130,7 +122,6 @@ function entityOf(
     readRules: facts.read,
     createRules: facts.create,
     updateRules: facts.update,
-    joined: [...facts.joined],
   };
 }
 

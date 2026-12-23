@@ -23,10 +23,14 @@ import {
   buildToolAvailabilityNote,
 } from "../toolCoverage.js";
 import type { TurnScope } from "./scope.js";
+import { reportOnce } from "../tools/mcp/wrapTools.js";
 import { createFoundUrls, noteToolResults } from "../tools/foundUrls.js";
 import type { FoundUrls } from "../tools/foundUrls.js";
 import { countFailedWrites } from "./failedWrites.js";
+import { McpSetupError } from "../mcpSetupError.js";
 import { McpUnreachableError } from "../mcpUrl.js";
+import { personHeadersOf } from "../../personSession.js";
+import { runsPersonCalls } from "../../mcpLayer/personCalls.js";
 
 type McpTools = Awaited<ReturnType<typeof getMcpTools>>;
 type ModuleTurn = Awaited<ReturnType<typeof runModuleTurns>>;
@@ -44,9 +48,9 @@ export function createTurnRecorder(turn: TurnScope) {
   });
 }
 
-async function siteMcpTools(url: string, apiKey: string): Promise<McpTools> {
+async function siteMcpTools({ options, req }: TurnScope, url: string): Promise<McpTools> {
   try {
-    return await getMcpTools(url, apiKey);
+    return await getMcpTools(url, options.mcpApiKey, personHeadersOf(req?.headers));
   } catch (error) {
     throw new McpUnreachableError(url, error);
   }
@@ -74,7 +78,7 @@ export function connectTurn(
   };
 
   return Promise.all([
-    siteMcpTools(mcpAbsoluteUrl, options.mcpApiKey),
+    siteMcpTools(turn, mcpAbsoluteUrl),
     runModuleTurns(options.modules, {
       payload,
       user,
@@ -89,9 +93,25 @@ export function connectTurn(
   ]);
 }
 
+const NOT_WRAPPED =
+  "The MCP endpoint of this site does not run the calls of the chat as the person who chats, so the agent does not use its content tools, and the other tools of the endpoint get the user of the MCP key.";
+
 /** The MCP tools as the person of the turn may use them. */
-export const toolsOfPerson = (turn: TurnScope, mcpTools: McpTools): Promise<McpTools> =>
-  guardMcpTools(mcpTools, turn.access, turn.mayCallTool);
+export function toolsOfPerson(turn: TurnScope, mcpTools: McpTools): Promise<McpTools> {
+  const runsAsPerson = runsPersonCalls(turn.payload.config);
+
+  if (!runsAsPerson) {
+    const fix = "Pass the options of the MCP plugin through `withContentAgent`.";
+
+    if (turn.options.mcpOnly) throw new McpSetupError(`${NOT_WRAPPED} ${fix}`);
+    reportOnce(
+      console.warn,
+      `${NOT_WRAPPED} It reads and writes through the Local API as this person. ${fix}`
+    );
+  }
+
+  return guardMcpTools(mcpTools, turn.access, { mayCall: turn.mayCallTool, runsAsPerson });
+}
 
 export function describeToolCoverage(
   turn: TurnScope,
@@ -149,7 +169,6 @@ export function buildInstructionMessages(
     moduleNote: moduleTurn.note,
     alwaysInstructionsNote: buildInstructionsNote(agentInstructions, "always"),
     modulePrompt: moduleTurn.prompt,
-    limitedByRole: turn.access.note !== "",
   });
   const instructions: SystemModelMessage[] = [cachedInstructions(systemPromptParts.stable)];
 
@@ -213,6 +232,7 @@ export function assembleTools(
     telemetry: turn.telemetry,
     payload: turn.payload,
     user: turn.user,
+    req: turn.req,
     request: turn.request,
     moduleTools: moduleTurn.tools,
     agentInstructions,

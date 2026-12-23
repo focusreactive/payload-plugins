@@ -6,6 +6,7 @@ import { MemoryService } from "../src/memory/index.js";
 import { withContentAgent } from "../src/mcpLayer/index.js";
 import { conversationIdOf } from "../src/mcpLayer/history.js";
 import { createDiscardHandler } from "../src/api/reviewDiscard.js";
+import { openPayload } from "./harness.js";
 import { introspectSchema } from "../src/schema/introspector.js";
 
 const ADMIN_URL = process.env.CA_TEST_DATABASE_URL;
@@ -59,8 +60,8 @@ describe.skipIf(!ADMIN_URL)("Discard of an MCP layer write on Postgres", () => {
     };
     const payload = {
       config: {
+        ...openPayload({ collections: [], globals: [] }).config,
         ...config,
-        admin: { user: "users" },
         custom: {
           contentAgent: {
             getMemory: async () => memory,

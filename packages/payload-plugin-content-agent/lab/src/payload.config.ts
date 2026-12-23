@@ -19,7 +19,9 @@ const Users: CollectionConfig = {
   slug: "users",
   auth: true,
   admin: { useAsTitle: "email" },
-  fields: [],
+  fields: process.env.LAB_LIMITED
+    ? [{ name: "role", type: "select", options: ["admin", "editor"], defaultValue: "editor" }]
+    : [],
 };
 
 const modelMode = process.env.LAB_MODEL || "openai";

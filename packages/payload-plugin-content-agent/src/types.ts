@@ -114,16 +114,19 @@ export interface ContentAgentPluginOptions {
   /**
    * API key for the Payload MCP plugin (`@payloadcms/plugin-mcp`),
    * created in the admin under "MCP API Keys".
-   * Its scope is the most that the agent can do for anyone. For the content of the site a person
-   * gets what both the key and their own Payload access allow. Every other tool of the key is
-   * open to each chat user: see `mcpToolAccess`. The agent refuses `delete*` tools.
+   * The endpoint runs each call of the chat as the person who chats, inside the flags of the key.
+   * With `mcpOnly: true` these flags are the most that the agent can do for anyone. Without it, an
+   * operation that the key does not allow goes through the Local API, as the same person.
+   * Every other tool of the key is open to each chat user: see `mcpToolAccess`. The agent refuses
+   * `delete*` tools.
    */
   mcpApiKey: string;
 
   /**
    * Who may call the tools of the MCP endpoint that are no `find`, `create` or `update` tool of a
-   * collection or global. They run with the rights of the key, and the plugin does not know what
-   * they do. Runs per tool and chat request; a tool without `true` is not offered to the model.
+   * collection or global. They get the person who chats as `req.user`, and the plugin does not
+   * know what they do. Runs per tool and chat request; a tool without `true` is not offered to
+   * the model.
    * Default: every chat user may call each of them.
    * @example mcpToolAccess: ({ req, toolName }) =>
    *   toolName !== 'purgeCache' || req.user?.role === 'admin'
@@ -367,6 +370,10 @@ export interface SchemaField {
   localized?: boolean;
   /** The agent never writes the field: `admin.readOnly`, `admin.hidden` or `virtual`. */
   readOnly?: boolean;
+  /** The access rules of the site hide the value from the person who chats. */
+  hidden?: boolean;
+  /** The access rules of the site close the field to this person for one kind of write. */
+  closedFor?: "create" | "update";
   /** The database refuses a value another document already has. */
   unique?: boolean;
   /** Feature keys the Lexical editor of a `richText` field has enabled. */

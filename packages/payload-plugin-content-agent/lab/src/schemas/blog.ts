@@ -464,6 +464,7 @@ export const blog: LabSchema = {
 
     return {
       documents: {
+        author: { collection: "authors", id: author.id },
         guide: { collection: "posts", id: guide.id },
         glued: { collection: "posts", id: glued.id },
         longread: { collection: "posts", id: longread.id },

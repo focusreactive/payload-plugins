@@ -4,10 +4,12 @@ import { guardMcpTools } from "../src/agent/access/guardTools.js";
 import { siteToolRule } from "../src/agent/access/siteToolRule.js";
 import { createTurnApprovals, decideApproval } from "../src/agent/approvals.js";
 import * as mcpClient from "../src/agent/mcpClient.js";
-import { mcpText, parseMcpFind } from "../src/agent/mcpParse.js";
+import { mcpText } from "../src/agent/mcpParse.js";
 import * as systemPrompt from "../src/agent/systemPrompt.js";
 import { runAgent } from "../src/agent/index.js";
 import * as toolsIndex from "../src/agent/tools/index.js";
+import * as memoryTools from "../src/agent/tools/memoryTools.js";
+import { runLtmCuration } from "../src/memory/ltmCurator.js";
 import { runReflection } from "../src/memory/reflect.js";
 import type { McpToolAccess, SchemaCollection, SchemaContext } from "../src/types.js";
 import { fakeMemory, openPayload, pluginOptions } from "./harness.js";
@@ -143,7 +145,7 @@ function site(stored = seed()) {
   const base = openPayload(schema);
   const payload = {
     ...base,
-    config: { ...base.config, collections },
+    config: { ...base.config, collections: [...collections, ...base.config.collections.slice(-1)] },
     find: vi.fn(async ({ limit = 10, page = 1, ...args }: any) => {
       const docs = readable(args);
 
@@ -230,7 +232,10 @@ async function chatOf(user: any, mcpToolAccess?: McpToolAccess, mcpOnly = true) 
   const { payload, stored } = site();
   const raw = keyTools(stored);
   const access = await loadUserAccess({ payload: payload as any, user, schema });
-  const guarded = await guardMcpTools(raw, access, siteToolRule(mcpToolAccess, { user } as any));
+  const guarded = await guardMcpTools(raw, access, {
+    mayCall: siteToolRule(mcpToolAccess, { user } as any),
+    runsAsPerson: true,
+  });
   const approvals = createTurnApprovals();
   const tools: Record<string, any> = toolsIndex.createTools(
     guarded,
@@ -242,13 +247,6 @@ async function chatOf(user: any, mcpToolAccess?: McpToolAccess, mcpOnly = true) 
   return { access, approvals, guarded, payload, raw, stored, tools };
 }
 
-const update = (
-  chat: Awaited<ReturnType<typeof chatOf>>,
-  collection: string,
-  id: number,
-  data: Doc
-) => chat.tools.updateDocument.execute({ collection, id, data }, call);
-
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -256,20 +254,6 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("a collection the person may not update", () => {
-  it("is updated for an admin and refused for an editor, with the same key", async () => {
-    const asAdmin = await chatOf(admin);
-    const asEditor = await chatOf(editor);
-
-    await update(asAdmin, "locked-notes", 1, { title: "Changed" });
-    const refused = await update(asEditor, "locked-notes", 1, { title: "Changed" });
-
-    expect(asAdmin.stored["locked-notes"][0].title).toBe("Changed");
-    expect(asEditor.stored["locked-notes"][0].title).toBe("Locked");
-    expect(asEditor.raw.updateLockedNotes.execute).not.toHaveBeenCalled();
-    expect(refused.error).toContain('may not update collection "locked-notes"');
-    expect(refused.error).toContain("They may update: open-notes, team-notes, priced-notes");
-  });
-
   it("is refused by every write tool, and no card asks the person about it", async () => {
     const { approvals, raw, stored, tools } = await chatOf(editor);
     const target = { collection: "locked-notes", id: 1 };
@@ -325,7 +309,10 @@ describe("a collection the person may not read", () => {
     const { payload, stored } = site();
     const narrow = { ...schema, collections: schema.collections.slice(0, 1) };
     const access = await loadUserAccess({ payload: payload as any, user: editor, schema: narrow });
-    const guarded = await guardMcpTools(keyTools(stored), access, async () => true);
+    const guarded = await guardMcpTools(keyTools(stored), access, {
+      mayCall: async () => true,
+      runsAsPerson: true,
+    });
 
     expect(guarded.findSecretNotes).toBeUndefined();
     expect(guarded.updateLockedNotes).toBeUndefined();
@@ -370,13 +357,22 @@ describe("the model of a chat turn", () => {
     return `${stable}\n${volatile}`;
   }
 
+  it("searches the shared memory for an admin only", async () => {
+    const made = vi.spyOn(memoryTools, "createMemoryTools");
+
+    await promptFor(admin);
+    expect(made.mock.lastCall![0].hidesShared).toBe(false);
+    await promptFor(editor);
+    expect(made.mock.lastCall![0].hidesShared).toBe(true);
+  });
+
   it("gets the closed collection for an admin only, also through the shared memory", async () => {
     expect(await promptFor(admin)).toContain("secret-notes");
     const editorPrompt = await promptFor(editor);
 
     expect(editorPrompt).not.toContain("secret-notes");
     expect(editorPrompt).toContain("- May not update: locked-notes");
-    expect(editorPrompt).toContain("by the CMS role of the person in this chat");
+    expect(editorPrompt).toContain("the same for every person in this chat");
   });
 
   it("gets no word about limits for a person without limits", async () => {
@@ -388,106 +384,63 @@ describe("the model of a chat turn", () => {
   });
 });
 
-describe("a rule for some documents", () => {
-  it("lists and counts the documents that the person may read", async () => {
-    const { guarded } = await chatOf(editor);
-    const found = parseMcpFind(await guarded.findTeamNotes.execute({}, call));
-
-    expect(found.docs.map((doc) => doc.id)).toEqual([1, 2]);
-    expect(found.totalDocs).toBe(2);
-    expect(mcpText(await guarded.findTeamNotes.execute({ id: 3 }, call))).toMatch(/not found/u);
-  });
-
-  it("keeps the page of the person when the key sees other documents before it", async () => {
-    const { guarded } = await chatOf(editor);
-    const found = parseMcpFind(await guarded.findTeamNotes.execute({ limit: 1, page: 2 }, call));
-
-    expect(found.docs.map((doc) => doc.id)).toEqual([2]);
-    expect(found).toMatchObject({ page: 2, totalPages: 2 });
-  });
-
-  it("filters the answer of a tool that takes no `where`", async () => {
-    const { access, raw } = await chatOf(editor);
-
-    raw.findTeamNotes.inputSchema = params("limit");
-    const guarded = await guardMcpTools(raw, access, async () => true);
-    const found = parseMcpFind(await guarded.findTeamNotes.execute({}, call));
-
-    expect(found.docs.map((doc) => doc.id)).toEqual([1, 2]);
-  });
-
-  it("updates only a document that matches", async () => {
-    const chat = await chatOf(editor);
-
-    await update(chat, "team-notes", 1, { title: "Mine" });
-    const refused = await update(chat, "team-notes", 2, { title: "Mine" });
-
-    expect(chat.stored["team-notes"].map(({ title }) => title)).toEqual([
-      "Mine",
-      "North other",
-      "South",
-    ]);
-    expect(refused.error).toContain('document "2"');
-  });
-
+describe("a collection with a rule for a field", () => {
   it("takes no update by `where`", async () => {
     const { guarded, raw } = await chatOf(editor);
-    const answer = await guarded.updateTeamNotes.execute({ where: "{}", title: "x" }, call);
+    const answer = await guarded.updatePricedNotes.execute({ where: "{}", title: "x" }, call);
 
     expect(mcpText(answer)).toContain("Send its `id`");
-    expect(raw.updateTeamNotes.execute).not.toHaveBeenCalled();
+    expect(raw.updatePricedNotes.execute).not.toHaveBeenCalled();
   });
 });
 
-describe("a rule for a field", () => {
-  it("hides the value, also in a row, in the list and in the answer to a write", async () => {
-    const { guarded } = await chatOf(editor);
-    const answers = [
-      await guarded.findPricedNotes.execute({ id: 1 }, call),
-      await guarded.findPricedNotes.execute({}, call),
-      await guarded.updatePricedNotes.execute({ id: 1, title: "New" }, call),
-    ];
+describe("a person who may write nothing", () => {
+  const readOnly = collections.map((entry) => ({
+    ...entry,
+    access: { ...entry.access, create: isAdmin, update: isAdmin },
+  }));
 
-    for (const answer of answers) {
-      expect(mcpText(answer)).toContain('"label":"One"');
-      expect(mcpText(answer)).not.toMatch(/margin|cost/u);
-    }
-  });
+  it("gets no write tool", async () => {
+    const { payload } = site();
+    const closed = { ...payload, config: { ...payload.config, collections: readOnly } };
 
-  it("refuses a change of the field by name and takes the other fields", async () => {
-    const chat = await chatOf(editor);
-    const refused = await update(chat, "priced-notes", 1, { title: "New", rating: "B" });
+    const namesFor = async (user: any) => {
+      const access = await loadUserAccess({ payload: closed as any, user, schema });
+      const tools = toolsIndex.createTools({}, access.schema, pluginOptions(), {
+        payload: closed as any,
+        user,
+        access,
+      });
 
-    expect(mcpText(refused)).toContain('may not set "rating"');
-    expect(chat.stored["priced-notes"][0]).toMatchObject({ title: "Priced", rating: "A" });
-    await update(chat, "priced-notes", 1, { title: "New", rating: "A" });
-    expect(chat.stored["priced-notes"][0].title).toBe("New");
-  });
+      return Object.keys(tools).filter((name) =>
+        /update|edit|create|clone|copy|replace/iu.test(name)
+      );
+    };
 
-  it("keeps the hidden value of a row that the person writes without it", async () => {
-    const { guarded, stored } = await chatOf(editor);
-    const rows = [{ id: "r1", label: "Two", code: "X" }];
-    const input = { id: 1, rows };
-
-    await guarded.updatePricedNotes.execute(input, call);
-    expect(stored["priced-notes"][0].rows).toEqual([
-      { id: "r1", label: "Two", cost: "10", code: "X" },
-    ]);
-    expect(input.rows).toEqual([{ id: "r1", label: "Two", code: "X" }]);
-    const refused = await guarded.updatePricedNotes.execute(
-      { id: 1, rows: [{ id: "r1", label: "Two", code: "Y" }] },
-      call
+    expect(await namesFor(editor)).toEqual([]);
+    expect(await namesFor(admin)).toEqual(
+      expect.arrayContaining(["updateDocument", "editContent", "createDocument", "copyBlock"])
     );
-
-    expect(mcpText(refused)).toContain('"rows.code"');
   });
+});
 
-  it("refuses the field in a new document", async () => {
-    const { guarded, raw } = await chatOf(editor);
-    const refused = await guarded.createPricedNotes.execute({ title: "a", rating: "A" }, call);
+describe("a target that is closed for everybody", () => {
+  it("is no limit of the person, and the refusal names the site", async () => {
+    const { payload } = site();
+    const config = {
+      ...payload.config,
+      collections: [{ ...collections[0], access: { update: () => false } }],
+    };
+    const access = await loadUserAccess({
+      payload: { ...payload, config } as any,
+      user: admin,
+      schema: { ...schema, collections: schema.collections.slice(0, 1) },
+    });
+    const target = { collection: "open-notes" };
 
-    expect(mcpText(refused)).toContain('"rating"');
-    expect(raw.createPricedNotes.execute).not.toHaveBeenCalled();
+    expect(access.note).toBe("");
+    expect(access.allows("update", target)).toBe(false);
+    expect(access.refusal("update", target)).toContain("the site lets nobody update");
   });
 });
 
@@ -529,11 +482,11 @@ describe("rules that fail", () => {
   });
 });
 
+const rule: McpToolAccess = ({ req, toolName }) =>
+  toolName !== "purgeCache" || (req.user as any)?.role === "admin";
+
 describe("the other tools of the MCP endpoint", () => {
   it("are open by default and follow mcpToolAccess when the site sets it", async () => {
-    const rule: McpToolAccess = ({ req, toolName }) =>
-      toolName !== "purgeCache" || (req.user as any)?.role === "admin";
-
     expect((await chatOf(editor)).tools.purgeCache).toBeDefined();
     expect((await chatOf(admin, rule)).tools.purgeCache).toBeDefined();
     expect((await chatOf(editor, rule)).tools.purgeCache).toBeUndefined();
@@ -550,20 +503,51 @@ describe("the other tools of the MCP endpoint", () => {
   });
 });
 
-describe("a person without limits", () => {
-  it("gets the answers of the MCP tools as they are, with no read before them", async () => {
-    const { guarded, payload, raw } = await chatOf(admin);
-    const input = { limit: 5 };
-
-    expect(await guarded.findLockedNotes.execute(input, call)).toEqual(
-      await raw.findLockedNotes.execute(input, call)
-    );
-    expect(raw.findLockedNotes.execute).toHaveBeenCalledWith(input, call);
-    expect(payload.find).not.toHaveBeenCalled();
-  });
-});
-
 describe("shared memory", () => {
+  it("is not shown to the curator of such a person", async () => {
+    const asked: string[] = [];
+    const model: any = {
+      specificationVersion: "v3",
+      provider: "test",
+      modelId: "test",
+      supportedUrls: {},
+      doGenerate: async ({ prompt }: { prompt: unknown }) => {
+        asked.push(JSON.stringify(prompt));
+        throw new Error("no answer");
+      },
+    };
+    const entry = { slug: "s", title: "T" };
+    const memory: any = {
+      backgroundReports: {
+        startWorkerIfNotRunning: async () => ({ id: 1 }),
+        completeWorker: async () => undefined,
+        failWorker: async () => undefined,
+      },
+      temporal: {
+        getMessages: async () =>
+          Array.from({ length: 12 }, (_, i) => ({
+            tokenEstimate: 300,
+            type: i % 2 ? "assistant" : "user",
+            content: "Remember that we always write short titles. ".repeat(10),
+          })),
+      },
+      ltm: {
+        listAllWithShared: async () => [
+          { ...entry, userId: "2", path: "/behavior/own" },
+          { ...entry, userId: "__shared__", path: "/content-map/secret-notes" },
+        ],
+      },
+    };
+
+    for (const hidesShared of [false, true])
+      await runLtmCuration("c", "2", memory, { model, hidesShared }).catch(() => undefined);
+    const last = asked.at(-1)!;
+
+    expect(asked[0]).toContain("secret-notes");
+    expect(last).toContain("/behavior/own");
+    expect(last).not.toContain("secret-notes");
+  });
+
   it("is not searched for a person who reads a part of the site", async () => {
     const searchWithShared = vi.fn(async () => [
       { path: "/content-map", title: "Map", userId: "__shared__", body: "secret-notes" },

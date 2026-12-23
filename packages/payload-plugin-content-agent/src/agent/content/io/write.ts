@@ -1,16 +1,18 @@
 import { isDocId } from "../../../borders.js";
-import type { DocId, PayloadDoc } from "../../../borders.js";
+import type { DocId } from "../../../borders.js";
+import { localOptions, storedId } from "../../access/personRequest.js";
 import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, WriteOptions } from "../documentIo.js";
 import { hasNoDrafts, noDraftsRefusal } from "../draftsOnly.js";
 import { manyDocumentsRefusal } from "../manyDocuments.js";
-import { fitNulls } from "../../mcpNulls.js";
+import { dropsRowIds, fitNulls } from "../../mcpNulls.js";
 import { CHAT_SURFACE } from "../../toolSurface.js";
 import {
   MCP_RESERVED_UPDATE_PARAMS,
   callMcp,
   callOptions,
   declaredParams,
+  idForTool,
   mcpTool,
   noAccess,
   targetLabel,
@@ -19,7 +21,7 @@ import {
 } from "./context.js";
 import type { IoContext } from "./context.js";
 import { lockRefusal } from "./editLock.js";
-import { localRefusal } from "./localAccess.js";
+import { writeLocal } from "./localAccess.js";
 
 // A target without drafts has no draft to save: the write is the live document.
 const draftSave = (io: IoContext, target: DocTarget, patch: Record<string, unknown>) =>
@@ -36,25 +38,22 @@ async function writeGlobal(
   const { patch, locale } = opts;
 
   if (!io.local) return noAccess(io, target, "write");
-  const refused = await localRefusal(io, "update", target, {
-    data: draftSave(io, target, patch).data,
-    locale,
-  });
+  const { local } = io;
+  const { data: fields, draft } = draftSave(io, target, patch);
 
-  if (refused) return { error: refused };
-  const doc: PayloadDoc = await io.local.payload.updateGlobal({
-    slug,
-    ...draftSave(io, target, patch),
-    depth: 0,
-    overrideAccess: false,
-    // The Local API skips document locks by default; `false` protects a document that a
-    // person has open in the admin.
-    overrideLock: false,
-    user: io.local.user,
-    ...(locale ? { locale } : {}),
-  });
-
-  return { doc };
+  return writeLocal(io, { operation: "update", target }, { data: fields, locale }, (data) =>
+    local.payload.updateGlobal({
+      slug,
+      data,
+      draft,
+      depth: 0,
+      ...localOptions(local),
+      // The Local API skips document locks by default; `false` protects a document that a
+      // person has open in the admin.
+      overrideLock: false,
+      ...(locale ? { locale } : {}),
+    })
+  );
 }
 
 /** A site tool that declares its parameters without `draft` saves the live document. */
@@ -80,7 +79,7 @@ async function writeThroughMcp(
   const res = await executeMcpWrite(
     (input, options) => callMcp(io, updateTool, input, options.toolCallId),
     {
-      id: String(id),
+      id: idForTool(io, updateTool, target.collection ?? "", id),
       ...data,
       ...(draft ? { draft } : {}),
       ...(locale ? { locale } : {}),
@@ -130,30 +129,29 @@ async function writeCollectionDoc(
     // it refuses.
     const fit = fitNulls(io.mcpTools[updateTool], patch);
 
-    if (!noDraft && (!fit.refused || !io.local))
+    const losesValues =
+      io.access?.needsRowIds(target) && dropsRowIds(io.mcpTools[updateTool], patch);
+
+    if ((!noDraft && !fit.refused && !losesValues) || !io.local)
       return writeThroughMcp(io, target, updateTool, { ...opts, id, patch: fit.input });
   }
 
   if (!io.local) return noAccess(io, target, "write");
-  const refused = await localRefusal(io, "update", target, {
-    id,
-    data: draftSave(io, target, patch).data,
-    locale,
-  });
+  const { local } = io;
+  const { data: fields, draft } = draftSave(io, target, patch);
 
-  if (refused) return { error: refused };
-  const doc: PayloadDoc = await io.local.payload.update({
-    collection,
-    id,
-    ...draftSave(io, target, patch),
-    depth: 0,
-    overrideAccess: false,
-    overrideLock: false,
-    user: io.local.user,
-    ...(locale ? { locale } : {}),
-  });
-
-  return { doc };
+  return writeLocal(io, { operation: "update", target }, { id, data: fields, locale }, (data) =>
+    local.payload.update({
+      collection,
+      id: storedId(local.payload, collection, id),
+      data,
+      draft,
+      depth: 0,
+      ...localOptions(local),
+      overrideLock: false,
+      ...(locale ? { locale } : {}),
+    })
+  );
 }
 
 export async function write(

@@ -1,3 +1,5 @@
+import { McpSetupError } from "./mcpSetupError.js";
+
 interface HostConfig {
   serverURL?: string;
   routes?: { api?: string };
@@ -27,7 +29,7 @@ export function siteAddress(mcpUrl: string | undefined, config: HostConfig): str
   return config.serverURL || new URL(resolveMcpUrl(mcpUrl, config)).origin;
 }
 
-export class McpUnreachableError extends Error {
+export class McpUnreachableError extends McpSetupError {
   readonly url: string;
 
   constructor(url: string, cause: unknown) {

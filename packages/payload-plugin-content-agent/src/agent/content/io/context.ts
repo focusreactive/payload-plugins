@@ -1,6 +1,8 @@
 import { isRecord } from "../../../borders.js";
-import type { McpCallOptions, McpTools, Payload, PayloadUser } from "../../../borders.js";
+import type { DocId, McpCallOptions, McpTools } from "../../../borders.js";
 import type { SchemaContext } from "../../../types.js";
+import { storedId } from "../../access/personRequest.js";
+import type { Requester } from "../../access/personRequest.js";
 import type { UserAccess } from "../../access/userAccess.js";
 import type { TurnApprovals } from "../../approvals.js";
 import { findMcpToolName } from "../../mcpNames.js";
@@ -26,15 +28,10 @@ export const MCP_RESERVED_UPDATE_PARAMS = new Set([
   "_status",
 ]);
 
-export interface LocalApi {
-  payload: Payload;
-  user: PayloadUser;
-}
-
 export interface IoContext {
   mcpTools: McpTools;
   schema: SchemaContext;
-  local: LocalApi | null;
+  local: Requester | null;
   /** The approvals of the request: they hold the targets without drafts the person opened. */
   approvals?: TurnApprovals;
   /** What the person of the chat may do. The tools of the MCP endpoint have none. */
@@ -54,6 +51,26 @@ export function declaredParams({ mcpTools }: IoContext, toolName: string): Recor
   const properties = isRecord(declared) ? declared.properties : undefined;
 
   return isRecord(properties) ? properties : {};
+}
+
+const takesNumber = (declared: unknown): boolean => {
+  if (!isRecord(declared)) return false;
+  const { type, anyOf } = declared;
+
+  return (
+    type === "number" ||
+    type === "integer" ||
+    (Array.isArray(type) && type.includes("number")) ||
+    (Array.isArray(anyOf) && anyOf.some(takesNumber))
+  );
+};
+
+/** The id for a call of a site tool: a number where the database has one and the tool takes it. */
+export function idForTool(io: IoContext, toolName: string, slug: string, id: DocId): DocId {
+  const payload = io.access?.payload ?? io.local?.payload;
+  const stored = payload ? storedId(payload, slug, id) : id;
+
+  return takesNumber(declaredParams(io, toolName).id) ? stored : String(id);
 }
 
 /**
@@ -96,7 +113,7 @@ export function callMcp(
   return execute(input, callOptions(callId));
 }
 
-/** The transports without the operations that the role of the person excludes. */
+/** The transports without the operations that the access rules close to the person. */
 export function transports(io: IoContext, target: DocTarget): IoTransports {
   const found = siteTransports(io, target);
   const { access } = io;
@@ -133,8 +150,8 @@ function siteTransports(io: IoContext, target: DocTarget): IoTransports {
 
 const OPERATIONS = { read: "read", write: "update", create: "create" } as const;
 
-/** The refusal of the role of the person, when the target is one they can read. */
-function roleRefusal(
+/** The refusal of the access rules, when the target is one that the person can read. */
+function accessRefusal(
   io: IoContext,
   target: DocTarget,
   verb: keyof typeof OPERATIONS
@@ -157,5 +174,5 @@ const siteRefusal = (io: IoContext, target: DocTarget, verb: keyof typeof OPERAT
       : unknownTargetError(io.schema, target);
 
 export const noAccess = (io: IoContext, target: DocTarget, verb: keyof typeof OPERATIONS) => ({
-  error: roleRefusal(io, target, verb) ?? siteRefusal(io, target, verb),
+  error: accessRefusal(io, target, verb) ?? siteRefusal(io, target, verb),
 });

@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { isDocId } from "../../borders.js";
+import { isDocId, isRecord } from "../../borders.js";
 import type { DocId, Where } from "../../borders.js";
 import type { SchemaContext } from "../../types.js";
 import { docLabel } from "../../schema/docLabel.js";
@@ -27,11 +27,16 @@ export interface CheckLinksInput {
   locale?: string;
 }
 
+const READS_PART =
+  "This person may read only a part of the site, so a target in the state not-found may be a document that they cannot see. Do not call such a link broken: say that no document this person can read has that address.";
+
 export interface CheckLinksContext {
   io: DocumentIO;
   schema: SchemaContext;
   siteUrl?: string;
   probe?: LinkProbe;
+  /** The person reads a part of the site: a target can exist and be closed to them. */
+  readsPart?: boolean;
 }
 
 export interface LinkPlace {
@@ -186,7 +191,9 @@ export async function checkLinks(context: CheckLinksContext, input: CheckLinksIn
   if ("error" in scan) return scan;
   const resolved = await resolveLinkTargets({ ...context, locale: input.locale }, scan.links);
 
-  return report(input, scan, resolved);
+  const answer = report(input, scan, resolved);
+
+  return context.readsPart && isRecord(answer) ? { ...answer, limit: READS_PART } : answer;
 }
 
 export const checkLinksInput = z.object({

@@ -45,6 +45,7 @@ const env = {
   PORT: port,
 };
 
+if (has("--limited")) env.LAB_LIMITED = "1";
 delete env.NODE_ENV;
 if (env.LAB_MODULES) env.LAB_MODULES = path.resolve(env.LAB_MODULES);
 const keyVar = opt("--api-key-var", null);

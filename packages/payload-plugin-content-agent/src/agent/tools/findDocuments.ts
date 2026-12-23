@@ -16,6 +16,7 @@ export function searchableFields(collection: SchemaCollection): string[] {
       .filter(
         (field) =>
           field.name &&
+          !field.hidden &&
           (field.type === "text" || field.type === "textarea" || field.type === "email")
       )
       .map((field) => field.name!)

@@ -74,7 +74,7 @@ function readOnlyRisk({ key, def }: FieldChange, risks: RiskFinding[]): boolean 
     risks.push({
       field: key,
       kind: "forbidden",
-      reason: `"${key}" is read-only and must never be modified.`,
+      reason: `"${key}" is read-only in this chat and must not be modified.`,
     });
 
     return true;

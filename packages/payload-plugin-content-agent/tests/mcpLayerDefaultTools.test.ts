@@ -7,6 +7,7 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { withContentAgent } from "../src/mcpLayer/index.js";
 import { LAYER_TOOLS } from "../src/mcpLayer/tools.js";
 import { chatMcpHeaders } from "../src/agent/mcpClient.js";
+import { personHeadersOf } from "../src/personSession.js";
 import { chatKeyCheck } from "../src/plugin/shared.js";
 
 const collections = [
@@ -65,8 +66,22 @@ const shared = {
   isChatKey: chatKeyCheck("key"),
 };
 
+const person = { id: 9, collection: "users" };
+const chatHeaders = {
+  ...chatMcpHeaders("key"),
+  ...personHeadersOf(new Headers({ cookie: "session=person" })),
+};
+
 function request() {
   const payload = {
+    authStrategies: [
+      {
+        name: "session",
+        authenticate: async ({ headers }: any) => ({
+          user: headers.get("cookie") === "session=person" ? person : null,
+        }),
+      },
+    ],
     config: { ...config, custom: { contentAgent: shared } },
     db: { defaultIDType: "number" },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -144,7 +159,7 @@ async function chatSettings(layerOptions?: Record<string, unknown>) {
   const req = {
     ...request(),
     payloadAPI: "MCP",
-    headers: new Headers(chatMcpHeaders("key")),
+    headers: new Headers(chatHeaders),
   };
   const returned = await wrap(layerOptions).overrideAuth(req, async () => real);
 
@@ -162,11 +177,25 @@ describe("the MCP layer: a request of the chat of the content agent", () => {
 
   it("keeps the default tools and another custom tool of the site", async () => {
     const real = { ...keySettings(), "payload-mcp-tool": { ...toolFlags, siteTool: true } };
-    const req = { ...request(), payloadAPI: "MCP", headers: new Headers(chatMcpHeaders("key")) };
+    const req = { ...request(), payloadAPI: "MCP", headers: new Headers(chatHeaders) };
     const returned = await wrap().overrideAuth(req, async () => real);
 
     expect(returned.posts).toEqual(everything);
     expect(returned["payload-mcp-tool"]).toEqual({ ...off, siteTool: true });
+  });
+
+  it("makes the person of the chat the user, and refuses a call without one", async () => {
+    const { returned } = await chatSettings();
+    const req = {
+      ...request(),
+      payloadAPI: "MCP",
+      headers: new Headers(chatMcpHeaders("key")),
+    };
+
+    expect(returned.user).toEqual(person);
+    await expect(wrap().overrideAuth(req, async () => keySettings())).rejects.toThrow(
+      "Unauthorized"
+    );
   });
 
   it("does not change the settings object of the site", async () => {
@@ -308,7 +337,7 @@ describe("the MCP layer: the default tools option, on the handler of the MCP plu
   });
 
   it("the chat of the content agent gets the default tools and no content tool", async () => {
-    const names = await toolsOf(undefined, chatMcpHeaders("key"));
+    const names = await toolsOf(undefined, chatHeaders);
 
     expect(names).toEqual(expect.arrayContaining(["findPosts", "createPosts", "updatePosts"]));
     expect(names.filter((name) => layerNames.includes(name))).toEqual([]);
@@ -317,7 +346,7 @@ describe("the MCP layer: the default tools option, on the handler of the MCP plu
   it.each(["read", "none"] as const)(
     'with "%s" the chat still gets the default tools and no content tool',
     async (mode) => {
-      const names = await toolsOf({ defaultTools: mode }, chatMcpHeaders("key"));
+      const names = await toolsOf({ defaultTools: mode }, chatHeaders);
 
       expect(names).toEqual(expect.arrayContaining(["findPosts", "createPosts", "updatePosts"]));
       expect(names.filter((name) => layerNames.includes(name))).toEqual([]);

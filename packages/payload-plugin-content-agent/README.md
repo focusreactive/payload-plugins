@@ -119,9 +119,10 @@ After the agent saves a change, the chat shows **Review N changes**. Click it to
 
 Read this section before you give the agent to editors.
 
-- **A person gets what both the MCP API key and their own Payload access allow.** The agent checks the access rules of your collections, globals and fields for the person who chats, before each read, create and update. An editor who cannot update `pages` in the admin cannot update `pages` through the agent.
+- **The agent acts as the person who chats.** Payload runs each read and write of the chat with their user, so the access rules, hooks and default values of your site work as in the admin. An editor who cannot update `pages` in the admin cannot update `pages` through the agent.
+- **The MCP API key is a second limit only with `mcpOnly: true`.** Then a person gets what both the key and their own access allow. Without this option the agent uses the Local API for an operation that the key does not allow, also as the person who chats.
 - **The agent does not see what the person cannot read.** A collection or global with no read access is not in the schema that the model gets, and its tools are not there. When the agent refuses an action, it says what the person can access.
-- **Other tools of the MCP server run with the rights of the key.** The plugin does not know what they do, and by default every person who can open the chat can use them. This includes the collection and config tools of `@payloadcms/plugin-mcp`. Set `mcpToolAccess` to decide who may call each tool.
+- **Other tools of the MCP server get the person too.** `req.user` in the handler is the person who chats, when the options of the MCP plugin go through `withContentAgent`. A tool that does not check it is open to every person who can open the chat. This includes the collection and config tools of `@payloadcms/plugin-mcp`. Set `mcpToolAccess` to decide who may call each tool.
 - **The agent never deletes documents.** The agent does not get a `delete*` tool of the key. A person deletes a document in the admin.
 - **The plugin adds safety checks only to `find`, `create` and `update` tools.** These tools always use drafts, and the plugin refuses an update that removes content the agent did not review. Other tools run without these checks.
 
@@ -201,7 +202,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 
 | Option | Default | Description |
 |---|---|---|
-| `mcpApiKey` | required | MCP API key. The most that the agent can do for anyone. See [Who may do what through the agent](#who-may-do-what-through-the-agent). |
+| `mcpApiKey` | required | MCP API key. With `mcpOnly: true` it is the most that the agent can do for anyone. See [Who may do what through the agent](#who-may-do-what-through-the-agent). |
 | `provider` | - | `'anthropic'` or `'openai'`. Selects default models. You must set `provider` or `model`. |
 | `model` | per provider | Main model. A model id (needs `provider`) or an AI SDK `LanguageModel`. |
 | `backgroundModel`, `subagentModel` | per provider | Models for memory tasks and sub-agents. |

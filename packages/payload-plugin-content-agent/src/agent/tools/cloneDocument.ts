@@ -12,6 +12,7 @@ import { documentNotFoundError } from "../toolErrors.js";
 import { containsBlocksArray } from "./blockWriteGuard.js";
 import { assessUpdateRisk } from "./review.js";
 import { CLONE_CREATE_WRITE_ID } from "./writeIds.js";
+import { notCopiedNote } from "./documents/hiddenFields.js";
 import { capMcpToolOutput, stringifyCapped } from "./outputCap.js";
 import { unknownFieldsError } from "../toolErrors.js";
 
@@ -252,6 +253,7 @@ async function cloneDocument(
     clonedFrom: sourceId,
     ...(locale ? { locale } : {}),
     structure: outline,
+    ...notCopiedNote(target.fields),
     next:
       `The clone is a verbatim copy - same sections, same referenced documents and media. Now call ` +
       `editContent({ collection: "${collection}", id: "${doc.id}", instruction }) to rewrite its copy for the new topic. ` +

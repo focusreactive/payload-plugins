@@ -126,6 +126,7 @@ export async function loadTurnMemory(
 
     // The shared entries describe the whole site.
     if (access.readsPart) {
+      assembled.hidesShared = true;
       if (assembled.ltmIdentity?.userId === SHARED_USER_ID) assembled.ltmIdentity = null;
       if (assembled.ltmBehavior?.userId === SHARED_USER_ID) assembled.ltmBehavior = null;
     }

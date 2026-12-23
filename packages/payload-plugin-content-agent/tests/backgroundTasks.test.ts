@@ -3,6 +3,7 @@ import { beforeEach, describe, it, expect, vi } from "vitest";
 let finishDistillation!: () => void;
 let finishCuration!: () => void;
 let curations = 0;
+let curatorScope: { hidesShared?: boolean } = {};
 let curationWaits = true;
 
 vi.mock("../src/memory/distillation.js", () => ({
@@ -13,7 +14,8 @@ vi.mock("../src/memory/distillation.js", () => ({
   runConversationSummary: async () => {},
 }));
 vi.mock("../src/memory/ltmCurator.js", () => ({
-  runLtmCuration: () => {
+  runLtmCuration: (_conversation: string, _user: string, _memory: unknown, scope: object) => {
+    curatorScope = scope;
     curations += 1;
     if (!curationWaits) return Promise.resolve();
 
@@ -50,6 +52,17 @@ describe("MemoryService.runBackgroundTasks", () => {
     finishCuration();
     await run;
     expect(settled).toBe(true);
+  });
+
+  it("tells the curator when the person reads a part of the site", async () => {
+    curationWaits = false;
+    const memory = new MemoryService({} as any);
+
+    memory.ltmCurator = true;
+    const ctx: any = { backgroundReports: [], needsCompaction: false, hidesShared: true };
+
+    await memory.runBackgroundTasks("c1", "u1", {} as any, ctx);
+    expect(curatorScope.hidesShared).toBe(true);
   });
 
   it("does not run the curator unless the host turns it on", async () => {

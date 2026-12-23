@@ -31,6 +31,8 @@ export interface AssembledContext {
   ltmIdentity: LtmEntry | null;
   ltmBehavior: LtmEntry | null;
   backgroundReports: BackgroundReport[];
+  /** The person reads a part of the site, and the shared entries describe all of it. */
+  hidesShared?: boolean;
 }
 
 interface FinalView {

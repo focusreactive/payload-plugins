@@ -23,7 +23,7 @@ const isKey = (type: string): boolean => type === "text" || type === "email";
 
 export function keyFields(collection: SchemaCollection): string[] {
   return collection.fields
-    .filter((field) => field.unique && !field.hasMany && isKey(field.type))
+    .filter((field) => field.unique && !field.hidden && !field.hasMany && isKey(field.type))
     .map((field) => field.name);
 }
 

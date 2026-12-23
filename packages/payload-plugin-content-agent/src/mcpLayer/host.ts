@@ -1,4 +1,4 @@
-import type { PayloadRequest } from "payload";
+import type { CollectionConfig, PayloadRequest } from "payload";
 import { isRecord } from "../borders.js";
 
 export type McpAccessSettings = Record<string, unknown>;
@@ -30,6 +30,7 @@ export interface McpHostOptions {
     req: PayloadRequest,
     getDefaultMcpAccessSettings: (overrideApiKey?: string | null) => Promise<never>
   ) => unknown;
+  overrideApiKeyCollection?: (collection: CollectionConfig) => CollectionConfig;
 }
 
 // The same conversion as in plugin-mcp: a key document holds the flags of a slug under this name.

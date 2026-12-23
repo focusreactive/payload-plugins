@@ -14,6 +14,16 @@ describe("mcpWriteError: detect a silently-rejected plugin-mcp write", () => {
       )
     ).toBeNull();
   });
+  it("takes no slug for an error", () => {
+    expect(
+      mcpWriteError(
+        wrap(
+          'Document created successfully in collection "validation-notes"!\n```json\n{"id":4}\n```'
+        )
+      )
+    ).toBeNull();
+    expect(mcpWriteError(wrap("Input validation error: Required"))).toContain("validation error");
+  });
   it("flags an error response (rejected write that did NOT throw)", () => {
     expect(
       mcpWriteError(wrap('Error updating resource in collection "pages": invalid block'))

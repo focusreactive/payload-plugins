@@ -132,7 +132,7 @@ function setUpSession(run: EditorRunOptions): EditorSetup {
 async function openForEditing(setup: EditorSetup): Promise<EditorRunResult | null> {
   const { docId, workspace, fields, wsTools, toolOptions } = setup;
   const { deps, target, id, modelDocument, locale, writeLocale } = setup.run;
-  const locked = await deps.io.lockRefusal(target, id);
+  const locked = await deps.io.lockRefusal(target, id, writeLocale ?? locale);
 
   if (locked) return { id: docId, status: "error", error: locked };
   const opened = await wsTools.openDocument.execute!(

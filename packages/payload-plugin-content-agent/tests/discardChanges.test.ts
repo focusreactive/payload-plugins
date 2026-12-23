@@ -5,6 +5,7 @@ import { createEditRecorder } from "../src/agent/tools/index.js";
 import { createDocumentIO } from "../src/agent/content/documentIo.js";
 import { createDiscardHandler } from "../src/api/reviewDiscard.js";
 import type { StoredChange } from "../src/memory/storage/changesets.js";
+import { openPayload } from "./harness.js";
 import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const fields = [
@@ -216,7 +217,7 @@ function setUp(changes: StoredChange[], current: Record<string, unknown> = after
     changesets: { listForDocument: vi.fn(async () => changes), settle },
   };
   const payload = {
-    config: { admin: { user: "users" } },
+    ...openPayload(schema),
     findByID: vi.fn(async () => current),
     findGlobal: vi.fn(async () => current),
     update: vi.fn(async ({ data }) => ({ ...current, ...data })),
@@ -227,7 +228,7 @@ function setUp(changes: StoredChange[], current: Record<string, unknown> = after
     async () => memory as never
   );
 
-  const call = async (body: unknown, user: unknown = { id: "u1" }) => {
+  const call = async (body: unknown, user: unknown = { id: "u1", collection: "users" }) => {
     const response = await handler({ user, payload, json: async () => body } as never);
 
     return { status: response.status, body: await response.json() };
@@ -243,6 +244,7 @@ const stored = (change: Partial<StoredChange>): StoredChange => ({
   before,
   after,
   restore: before,
+  full: null,
   report: null,
   ...change,
 });
@@ -263,9 +265,8 @@ describe("the discard endpoint", () => {
         id: "7",
         data: { summary: "old", rows: before.rows, _status: "draft" },
         draft: true,
-        overrideAccess: false,
         overrideLock: false,
-        user: { id: "u1" },
+        user: { id: "u1", collection: "users" },
       })
     );
     expect(settle).toHaveBeenCalledWith(

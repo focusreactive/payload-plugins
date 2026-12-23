@@ -107,7 +107,7 @@ describe("editContent: one session, checks inside it", () => {
     );
 
     expect(JSON.stringify(r)).toMatch(/open in the admin panel of another person/u);
-    expect(io.lockRefusal).toHaveBeenCalledWith({ collection: "pages" }, "d1");
+    expect(io.lockRefusal).toHaveBeenCalledWith({ collection: "pages" }, "d1", undefined);
     expect(runs).toBe(0);
     expect(store.reads).toBe(0);
     expect(store.writes).toBe(0);

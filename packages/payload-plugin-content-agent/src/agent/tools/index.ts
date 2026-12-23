@@ -1,4 +1,4 @@
-import type { SharpDependency } from "payload";
+import type { PayloadRequest, SharpDependency } from "payload";
 import { siteAddress } from "../mcpUrl.js";
 import type { ToolSet } from "ai";
 import type { McpTool, Payload, PayloadUser } from "../../borders.js";
@@ -11,7 +11,8 @@ import type {
 import type { MemoryService } from "../../memory/index.js";
 import type { TelemetryStorage } from "../../memory/storage/telemetry.js";
 import type { UserAccess } from "../access/userAccess.js";
-import { refuseClosedWrites } from "../access/toolCalls.js";
+import { documentKey, writtenDocument } from "../access/writeCall.js";
+import { guardWriteTools } from "../access/toolCalls.js";
 import { createSchemaInfoTool } from "./schemaInfo.js";
 import { createMemoryTools } from "./memoryTools.js";
 import { createGlossaryProposalTool, glossaryTargetOf } from "./glossaryProposal.js";
@@ -53,16 +54,28 @@ import { askBeforeWrites } from "../content/manyDocuments.js";
 import type { TurnBudget } from "../turnBudget.js";
 import { caught } from "../../promises.js";
 
+interface ReadToolsSite {
+  siteUrl?: string;
+  /** The agent looks at images: the login headers of the person open the files. */
+  images?: { sessionHeaders?: Record<string, string>; sharp?: SharpDependency };
+  readsPart?: boolean;
+}
+
 export function createIoReadTools(
   io: DocumentIO,
   schema: SchemaContext,
-  siteUrl?: string,
-  images?: { sessionHeaders?: Record<string, string>; sharp?: SharpDependency }
+  { siteUrl, images, readsPart }: ReadToolsSite = {}
 ) {
   return {
     readDocument: createReadDocumentTool(io, schema),
     listDocuments: createListDocumentsTool(io, schema),
-    checkLinks: createCheckLinksTool({ io, schema, siteUrl, probe: createLinkProbe(siteUrl) }),
+    checkLinks: createCheckLinksTool({
+      io,
+      schema,
+      siteUrl,
+      probe: createLinkProbe(siteUrl),
+      readsPart,
+    }),
     ...(images && hasUploads(schema)
       ? {
           viewImage: createViewImageTool({
@@ -102,6 +115,8 @@ export interface CreateToolsContext {
   telemetry?: TelemetryStorage | null;
   payload?: Payload;
   user?: PayloadUser;
+  /** The chat request: the access rules and hooks of the site read it. */
+  req?: PayloadRequest;
   moduleTools?: ModuleTools[];
   recordEdits?: (refs: EditRecordRef[]) => void;
   agentInstructions?: AgentInstruction[];
@@ -144,12 +159,13 @@ export function createEditRecorder({
 
     if (memory && conversationId) {
       // A write without a locale lands in the default one: both are one row of the review.
-      const changesetRefs = refs.map(
-        ({ summary: _summary, toolName: _toolName, locale, ...changesetRef }) => ({
-          ...changesetRef,
-          locale: schema.defaultLocale ? (locale ?? schema.defaultLocale) : undefined,
-        })
-      );
+      const changesetRefs = refs.map(({ summary: _summary, toolName: _toolName, ...ref }) => {
+        const locale = schema.defaultLocale ? (ref.locale ?? schema.defaultLocale) : undefined;
+        const key = documentKey({ collection: ref.collection }, ref.id, locale);
+        const { full, saved } = writtenDocument(key);
+
+        return { ...ref, ...(saved ? { after: saved } : {}), full, locale };
+      });
       const pending = previous;
 
       const recordInTurn = async () => {
@@ -205,17 +221,16 @@ function turnReadTools(
   io: DocumentIO,
   schema: SchemaContext,
   { imageInput, mcpUrl }: ResolvedPluginOptions,
-  { payload, request }: CreateToolsContext
+  { payload, request, access }: CreateToolsContext
 ) {
-  return createIoReadTools(
-    io,
-    schema,
+  return createIoReadTools(io, schema, {
     // Not the origin of the request: it comes from a header that the sender chooses.
-    payload?.config ? siteAddress(mcpUrl, payload.config) : undefined,
-    imageInput
+    siteUrl: payload?.config ? siteAddress(mcpUrl, payload.config) : undefined,
+    images: imageInput
       ? { sessionHeaders: request?.sessionHeaders, sharp: payload?.config?.sharp }
-      : undefined
-  );
+      : undefined,
+    readsPart: access?.readsPart,
+  });
 }
 
 function turnMemoryTools(
@@ -239,7 +254,6 @@ export function createTools<McpToolType extends McpTool>(
     conversationId,
     telemetry,
     payload,
-    user,
     moduleTools,
     agentInstructions,
     personMessage,
@@ -248,16 +262,17 @@ export function createTools<McpToolType extends McpTool>(
     access,
   } = context;
   const recordEdits = editRecorderFor(schema, options, context);
+  const updateSchema = access?.updateSchema ?? schema;
 
   const documents: { io?: DocumentIO } = {};
-  const writeGate = { schema, documentIo: () => documents.io!, recordEdits, approvals };
+  const writeGate = { schema, documentIo: () => documents.io!, recordEdits, approvals, access };
   const wrapped = wrapMcpTools(mcpTools, writeGate);
   // DocumentIO gets the uncapped tools: its snapshots, diffs and saves need whole documents.
   const io: DocumentIO = createDocumentIO({
     mcpTools: wrapped.safeMcpTools,
     schema,
     // Without them the document layer has no Local API to fall back on.
-    ...(options.mcpOnly ? {} : { payload, user }),
+    ...(options.mcpOnly ? {} : { payload, user: context.user, req: context.req }),
     approvals,
     access,
   });
@@ -284,7 +299,7 @@ export function createTools<McpToolType extends McpTool>(
     searchContent: createSearchContentTool(io, schema),
     ...createContentEditorTools({
       io,
-      schema,
+      schema: updateSchema,
       model: options.subagentModel,
       concurrency: options.bulkConcurrency,
       telemetry,
@@ -300,7 +315,7 @@ export function createTools<McpToolType extends McpTool>(
       approvals,
       budget: context.budget,
     }),
-    ...createFindReplaceTool(io, schema, {
+    ...createFindReplaceTool(io, updateSchema, {
       concurrency: options.findReplaceConcurrency,
       recordEdits,
       approvals,
@@ -318,5 +333,5 @@ export function createTools<McpToolType extends McpTool>(
   if (!schema.locales?.length) delete tools.translateContent;
   mergeModuleTools(tools, moduleTools, marksUntrusted);
 
-  return omitLocaleParam(access ? refuseClosedWrites(tools, access) : tools, schema);
+  return omitLocaleParam(access ? guardWriteTools(tools, access) : tools, schema);
 }
