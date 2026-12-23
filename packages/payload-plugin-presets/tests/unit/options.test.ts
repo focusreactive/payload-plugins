@@ -129,4 +129,78 @@ describe("the plugin's options", () => {
     expect(unlocalized).not.toHaveProperty("localized", true);
     expect(localized).toHaveProperty("localized", true);
   });
+
+  it("hang the page template components on the chosen collections and pass their fields to the admin", async () => {
+    const config = await configWith(withPageTemplates, withPages);
+    const pages = config.collections.find(({ slug }) => slug === "pages");
+    const media = config.collections.find(({ slug }) => slug === "media");
+
+    expect(pages?.admin?.components?.edit?.editMenuItems).toContain(
+      "@focus-reactive/payload-plugin-presets/client#SaveAsPageTemplate"
+    );
+    expect(pages?.admin?.components?.listMenuItems).toContain(
+      "@focus-reactive/payload-plugin-presets/client#NewFromPageTemplate"
+    );
+    expect(pages?.admin?.components?.edit?.beforeDocumentControls).toContain(
+      "@focus-reactive/payload-plugin-presets/client#ApplyPageTemplateOnCreate"
+    );
+    expect(media?.admin?.components?.listMenuItems).toBeUndefined();
+    expect(config.admin?.custom?.presetsPlugin?.pageTemplates).toEqual({
+      slug: "page-templates",
+      collections: { pages: [{ path: "layout", localizedAt: null, blockSlugs: ["hero"] }] },
+    });
+  });
+
+  it("resolve the page template components from a local package path", async () => {
+    const config = await configWith(
+      { ...withPageTemplates, packageName: "@/plugins/presets" },
+      withPages
+    );
+    const pages = config.collections.find(({ slug }) => slug === "pages");
+
+    expect(pages?.admin?.components?.edit?.editMenuItems).toContain(
+      "@/plugins/presets/components/pageTemplates/SaveAsPageTemplate#SaveAsPageTemplate"
+    );
+    expect(pages?.admin?.components?.listMenuItems).toContain(
+      "@/plugins/presets/components/pageTemplates/NewFromPageTemplate#NewFromPageTemplate"
+    );
+    expect(pages?.admin?.components?.edit?.beforeDocumentControls).toContain(
+      "@/plugins/presets/components/pageTemplates/ApplyPageTemplateOnCreate#ApplyPageTemplateOnCreate"
+    );
+  });
+
+  it("keep the chosen collection's own menu items and controls", async () => {
+    const pages: CollectionConfig = {
+      slug: "pages",
+      admin: {
+        components: {
+          listMenuItems: ["./OwnListItem#OwnListItem"],
+          edit: {
+            editMenuItems: ["./OwnEditItem#OwnEditItem"],
+            beforeDocumentControls: ["./OwnControl#OwnControl"],
+          },
+        },
+      },
+      fields: [{ name: "layout", type: "blocks", blocks: [{ slug: "hero", fields: [] }] }],
+    };
+    const config = await configWith(withPageTemplates, {
+      collections: [{ slug: "media", upload: true, fields: [] }, pages],
+    });
+    const wired = config.collections.find(({ slug }) => slug === "pages");
+
+    expect(wired?.admin?.components?.listMenuItems).toEqual([
+      "./OwnListItem#OwnListItem",
+      "@focus-reactive/payload-plugin-presets/client#NewFromPageTemplate",
+    ]);
+    expect(wired?.admin?.components?.edit?.editMenuItems).toEqual([
+      "./OwnEditItem#OwnEditItem",
+      "@focus-reactive/payload-plugin-presets/client#SaveAsPageTemplate",
+    ]);
+    expect(wired?.admin?.components?.edit?.beforeDocumentControls).toEqual([
+      "./OwnControl#OwnControl",
+      "@focus-reactive/payload-plugin-presets/client#ApplyPageTemplateOnCreate",
+    ]);
+    expect(pages.admin?.components?.listMenuItems).toEqual(["./OwnListItem#OwnListItem"]);
+    expect(pages.admin?.components?.edit?.editMenuItems).toEqual(["./OwnEditItem#OwnEditItem"]);
+  });
 });

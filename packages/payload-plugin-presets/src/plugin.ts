@@ -19,7 +19,12 @@ import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG, PACKAGE_NAME } from "./consta
 import { PRESETS_SKILL } from "./mcp/skill";
 import { capturedFieldsOf } from "./pageTemplates/capturedFields";
 import { createPageTemplatesCollection } from "./pageTemplates/collection";
-import type { PageTemplatesOptions } from "./pageTemplates/types";
+import type {
+  CapturedField,
+  PageTemplatesClientConfig,
+  PageTemplatesOptions,
+} from "./pageTemplates/types";
+import { withPageTemplateComponents } from "./pageTemplates/wire";
 
 const DEFAULT_SLUG = "presets";
 
@@ -62,6 +67,7 @@ export interface PresetsPluginClientConfig {
   excludeKeys: string[];
   /** Media collection slug for preview images (default: 'media') */
   mediaCollection: string;
+  pageTemplates?: PageTemplatesClientConfig;
 }
 
 export interface PresetType {
@@ -379,8 +385,8 @@ const pageTemplatesCollectionsOf = ({
   collections: CollectionConfig[];
   localization: Config["localization"];
   mediaCollection: string;
-}): CollectionConfig[] => {
-  if (!pageTemplates) return [];
+}): { collections: CollectionConfig[]; captured: Record<string, CapturedField[]> } => {
+  if (!pageTemplates) return { collections: [], captured: {} };
   if (pageTemplates.overrides && "access" in pageTemplates.overrides) {
     throw new TypeError(
       "[presets] pageTemplates.overrides.access is not accepted: access comes from the access policy"
@@ -396,15 +402,18 @@ const pageTemplatesCollectionsOf = ({
   const captured = Object.fromEntries(
     targets.map(({ slug, fields }) => [slug, capturedFieldsOf(fields, Boolean(localization))])
   );
-  return [
-    createPageTemplatesCollection({
-      guard,
-      options: pageTemplates,
-      captured,
-      localeCodes: localeCodesOf(localization),
-      mediaCollection,
-    }),
-  ];
+  return {
+    collections: [
+      createPageTemplatesCollection({
+        guard,
+        options: pageTemplates,
+        captured,
+        localeCodes: localeCodesOf(localization),
+        mediaCollection,
+      }),
+    ],
+    captured,
+  };
 };
 
 const pluginTranslations = {
@@ -569,7 +578,7 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
 
       const presetsCollection = createPresetsCollection(guard, config, effectivePresetTypes);
 
-      const pageTemplatesCollections = pageTemplatesCollectionsOf({
+      const { collections: pageTemplatesCollections, captured } = pageTemplatesCollectionsOf({
         guard,
         pageTemplates: config.pageTemplates,
         collections: transformedCollections,
@@ -577,11 +586,29 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
         mediaCollection,
       });
 
+      const pageTemplateComponentPath = (componentName: string) =>
+        getPluginComponentPath(
+          packageName,
+          `components/pageTemplates/${componentName}`,
+          componentName
+        );
+      const wiredCollections = transformedCollections.map((collection) =>
+        Object.hasOwn(captured, collection.slug)
+          ? withPageTemplateComponents(collection, pageTemplateComponentPath)
+          : collection
+      );
+
       const clientConfig: PresetsPluginClientConfig = {
         slug: slug as CollectionSlug,
         presetTypes: effectivePresetTypes.map((pt) => pt.slug),
         excludeKeys: ["id", "blockType", "blockName", "experiment"],
         mediaCollection,
+        ...(config.pageTemplates && {
+          pageTemplates: {
+            slug: config.pageTemplates.slug ?? DEFAULT_PAGE_TEMPLATES_SLUG,
+            collections: captured,
+          },
+        }),
       };
 
       // Merge translations with English fallback for unsupported languages
@@ -638,7 +665,7 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
           ...incomingConfig.i18n,
           translations: mergedTranslations,
         },
-        collections: [...transformedCollections, presetsCollection, ...pageTemplatesCollections],
+        collections: [...wiredCollections, presetsCollection, ...pageTemplatesCollections],
         globals: transformedGlobals,
       };
     },
