@@ -1,3 +1,11 @@
+## @focus-reactive/payload-plugin-comments [3.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@3.0.2...@focus-reactive/payload-plugin-comments@3.0.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **comments,seo,analytics,presets:** load the published ESM in Node ([#412](https://github.com/focusreactive/payload-plugins/issues/412)) ([e9d5f6b](https://github.com/focusreactive/payload-plugins/commit/e9d5f6b0b5e5b162b75fd1af4b16902305097903))
+* **deps:** clear the new domutils and parse5 advisories in the dependency audit ([#415](https://github.com/focusreactive/payload-plugins/issues/415)) ([8b479d1](https://github.com/focusreactive/payload-plugins/commit/8b479d1e7efa43c07251ffd62ed84115b8b8034e))
+
 ## @focus-reactive/payload-plugin-comments [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@3.0.1...@focus-reactive/payload-plugin-comments@3.0.2) (2026-12-16)
 
 
