@@ -62,7 +62,8 @@ const templateIdOf = (
   asked: string
 ): DocumentId | undefined => {
   const idType =
-    payload.collections[templatesSlug as CollectionSlug]?.customIDType ?? payload.db.defaultIDType;
+    payload.collections[templatesSlug as CollectionSlug]?.customIDType ??
+    payload.config.db.defaultIDType;
   const id = idType === "number" ? integerIdOf(asked) : asked;
   return id !== undefined && isValidID(id, idType) ? id : undefined;
 };

@@ -29,8 +29,7 @@ const rowsOf = async (template: unknown, asked = "5") => {
   const findByID = vi.fn(async () => template);
   const payload = {
     collections: { "page-templates": {} },
-    config: { blocks: [] },
-    db: { defaultIDType: "number" },
+    config: { blocks: [], db: { defaultIDType: "number" } },
     findByID,
   } as unknown as Payload;
   const outcome = await templateRowsFor({

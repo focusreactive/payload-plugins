@@ -39,8 +39,7 @@ const requestOf = (template: unknown) => {
   const findByID = vi.fn(async () => template);
   const payload = {
     collections: { "page-templates": {} },
-    config: { blocks: [] },
-    db: { defaultIDType: "number" },
+    config: { blocks: [], db: { defaultIDType: "number" } },
     findByID,
     logger: { warn },
   };
