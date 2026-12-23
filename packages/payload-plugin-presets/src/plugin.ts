@@ -7,6 +7,7 @@ import type {
   Block,
   CollectionConfig,
   CollectionSlug,
+  Config,
   Field,
   Plugin,
   StaticLabel,
@@ -14,8 +15,11 @@ import type {
 } from "payload";
 
 import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates";
-import { PACKAGE_NAME } from "./constants";
+import { ADMIN_GROUP, DEFAULT_PAGE_TEMPLATES_SLUG, PACKAGE_NAME } from "./constants";
 import { PRESETS_SKILL } from "./mcp/skill";
+import { capturedFieldsOf } from "./pageTemplates/capturedFields";
+import { createPageTemplatesCollection } from "./pageTemplates/collection";
+import type { PageTemplatesOptions } from "./pageTemplates/types";
 
 const DEFAULT_SLUG = "presets";
 
@@ -99,6 +103,7 @@ export interface PresetsPluginConfig {
     /** Admin config overrides */
     admin?: Partial<CollectionConfig["admin"]>;
   };
+  pageTemplates?: PageTemplatesOptions;
 }
 
 const createPresetsCollection = (
@@ -188,7 +193,7 @@ const createPresetsCollection = (
     admin: {
       useAsTitle: "name",
       defaultColumns: ["name", "preview", "updatedAt"],
-      group: "Collections",
+      group: ADMIN_GROUP,
       description: {
         en: "One preset = one block type. Add one block to store its field values.",
         es: "Un preset = un tipo de bloque. Añade un bloque para guardar sus valores.",
@@ -357,6 +362,52 @@ function buildEffectivePresetTypes(
   }));
 }
 
+const localeCodesOf = (localization: Config["localization"]): string[] | undefined =>
+  localization
+    ? localization.locales.map((locale) => (typeof locale === "string" ? locale : locale.code))
+    : undefined;
+
+const pageTemplatesCollectionsOf = ({
+  guard,
+  pageTemplates,
+  collections,
+  localization,
+  mediaCollection,
+}: {
+  guard: Guard<never>;
+  pageTemplates: PageTemplatesOptions | undefined;
+  collections: CollectionConfig[];
+  localization: Config["localization"];
+  mediaCollection: string;
+}): CollectionConfig[] => {
+  if (!pageTemplates) return [];
+  if (pageTemplates.overrides && "access" in pageTemplates.overrides) {
+    throw new TypeError(
+      "[presets] pageTemplates.overrides.access is not accepted: access comes from the access policy"
+    );
+  }
+  const targets = pageTemplates.collections.map((target) => {
+    const collection = collections.find(({ slug: candidate }) => candidate === target);
+    if (!collection) {
+      throw new TypeError(`[presets] pageTemplates.collections: no collection "${target}"`);
+    }
+    return collection;
+  });
+  const captured = Object.fromEntries(
+    targets.map(({ slug, fields }) => [slug, capturedFieldsOf(fields, Boolean(localization))])
+  );
+  return [
+    createPageTemplatesCollection({
+      guard,
+      options: pageTemplates,
+      captured,
+      targets,
+      localeCodes: localeCodesOf(localization),
+      mediaCollection,
+    }),
+  ];
+};
+
 const pluginTranslations = {
   en: {
     presetsPlugin: {
@@ -458,7 +509,11 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
   createGuardedPlugin<PresetsPluginConfig, never>({
     name: "presets-plugin",
     capabilities: [],
-    owns: ({ enabled = true, slug = DEFAULT_SLUG }) => ({ collections: enabled ? [slug] : [] }),
+    owns: ({ enabled = true, slug = DEFAULT_SLUG, pageTemplates }) => ({
+      collections: enabled
+        ? [slug, ...(pageTemplates ? [pageTemplates.slug ?? DEFAULT_PAGE_TEMPLATES_SLUG] : [])]
+        : [],
+    }),
     setup: ({ config: incomingConfig, options: config, guard }) => {
       const {
         enabled = true,
@@ -514,6 +569,14 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
       const effectivePresetTypes = buildEffectivePresetTypes(blockMap, presetTypes);
 
       const presetsCollection = createPresetsCollection(guard, config, effectivePresetTypes);
+
+      const pageTemplatesCollections = pageTemplatesCollectionsOf({
+        guard,
+        pageTemplates: config.pageTemplates,
+        collections: transformedCollections,
+        localization: incomingConfig.localization,
+        mediaCollection,
+      });
 
       const clientConfig: PresetsPluginClientConfig = {
         slug: slug as CollectionSlug,
@@ -576,7 +639,7 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
           ...incomingConfig.i18n,
           translations: mergedTranslations,
         },
-        collections: [...transformedCollections, presetsCollection],
+        collections: [...transformedCollections, presetsCollection, ...pageTemplatesCollections],
         globals: transformedGlobals,
       };
     },

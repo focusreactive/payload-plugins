@@ -45,6 +45,7 @@ export const policy = defineAccessPolicy({
     pages: { create: isEditor, read: isStaff, update: isEditor, delete: isAdmin },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
+    "page-templates": { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
     "payload-kv": "payload-default",
     "payload-locked-documents": "payload-default",
     "payload-preferences": "payload-default",
@@ -64,6 +65,7 @@ const config = (dir: string, url: string) =>
     typescript: { autoGenerate: false },
     db: sqliteAdapter({ client: { url } }),
     admin: { user: "users" },
+    localization: { locales: ["en", "es"], defaultLocale: "en" },
     collections: [
       {
         slug: "users",
@@ -84,14 +86,52 @@ const config = (dir: string, url: string) =>
         fields: [
           { name: "title", type: "text" },
           {
-            name: "layout",
-            type: "blocks",
-            blocks: [{ slug: "hero", fields: [{ name: "heading", type: "text" }] }],
+            type: "tabs",
+            tabs: [
+              {
+                label: "Hero",
+                fields: [
+                  {
+                    name: "hero",
+                    type: "blocks",
+                    localized: true,
+                    blocks: [{ slug: "heroBanner", fields: [{ name: "heading", type: "text" }] }],
+                  },
+                ],
+              },
+              {
+                label: "Content",
+                fields: [
+                  {
+                    name: "layout",
+                    type: "blocks",
+                    blocks: [
+                      { slug: "hero", fields: [{ name: "heading", type: "text" }] },
+                      {
+                        slug: "cards",
+                        fields: [
+                          {
+                            name: "items",
+                            type: "array",
+                            fields: [{ name: "label", type: "text" }],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
           },
         ],
       },
     ],
-    plugins: [presetsPlugin({ access: policy.plugins["presets-plugin"] })],
+    plugins: [
+      presetsPlugin({
+        access: policy.plugins["presets-plugin"],
+        pageTemplates: { collections: ["pages"] },
+      }),
+    ],
   });
 
 export interface Booted {
