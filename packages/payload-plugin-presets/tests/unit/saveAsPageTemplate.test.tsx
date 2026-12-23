@@ -7,7 +7,7 @@ import { SaveAsPageTemplate } from "../../src/components/pageTemplates/SaveAsPag
 
 type Rights = { create?: true; update?: true };
 
-const { auth, documentInfo, localization, modal, toast } = vi.hoisted(() => ({
+const { auth, documentInfo, localization, modal, templateFields, toast } = vi.hoisted(() => ({
   auth: { permissions: { collections: {} as Record<string, Rights> } },
   documentInfo: {
     current: { id: 7, collectionSlug: "pages" } as {
@@ -17,6 +17,7 @@ const { auth, documentInfo, localization, modal, toast } = vi.hoisted(() => ({
     },
   },
   localization: { current: false as false | { locales: { code: string }[] } },
+  templateFields: { current: [] as { name: string }[] },
   modal: { openModal: vi.fn(), closeModal: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -73,6 +74,8 @@ vi.mock("@payloadcms/ui", () => ({
   useAuth: () => auth,
   useConfig: () => ({
     config: { localization: localization.current, routes: { api: "/api" } },
+    getEntityConfig: ({ collectionSlug }: { collectionSlug: string }) =>
+      collectionSlug === "page-templates" ? { fields: templateFields.current } : undefined,
   }),
   useDocumentInfo: () => documentInfo.current,
   useLocale: () => ({ code: "es" }),
@@ -154,6 +157,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   documentInfo.current = { id: 7, collectionSlug: "pages" };
   localization.current = false;
+  templateFields.current = [{ name: "name" }];
   served.document = DOCUMENT;
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -306,6 +310,7 @@ describe("Save as page template", () => {
   });
 
   it("keeps the template with the tenant of the document", async () => {
+    templateFields.current = [{ name: "name" }, { name: "tenant" }];
     documentInfo.current = { id: 7, collectionSlug: "pages", savedDocumentData: { tenant: 5 } };
     served.document = { ...DOCUMENT, tenant: 5 };
     await render({ create: true, update: true });
@@ -317,6 +322,18 @@ describe("Save as page template", () => {
     expect(listCall()).toContain("where[tenant][equals]=5");
     const [, init] = writeCall() ?? [];
     expect(JSON.parse(String(init?.body))).toMatchObject({ tenant: 5 });
+  });
+
+  it("lists every template to overwrite when templates have no tenant", async () => {
+    documentInfo.current = { id: 7, collectionSlug: "pages", savedDocumentData: { tenant: 5 } };
+    served.document = { ...DOCUMENT, tenant: 5 };
+    await render({ create: true, update: true });
+
+    await click("presetsPlugin:pageTemplates:saveMenuItem");
+
+    expect(listCall()).toBeDefined();
+    expect(listCall()).not.toContain("where[tenant]");
+    expect(container.querySelector("select")).not.toBeNull();
   });
 
   it("names the template in the editor's locale when localization is on", async () => {

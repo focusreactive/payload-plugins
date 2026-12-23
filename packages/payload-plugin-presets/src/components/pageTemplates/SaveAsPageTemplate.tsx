@@ -70,7 +70,7 @@ function PageTemplateSaver({
   captured,
   canOverwrite,
 }: SaverProps) {
-  const { config } = useConfig();
+  const { config, getEntityConfig } = useConfig();
   const { code: locale } = useLocale();
   const { openModal, closeModal } = useModal();
   const { t } = useTranslation();
@@ -83,6 +83,12 @@ function PageTemplateSaver({
   const localeCodes = localeCodesOf(config.localization);
   const editorLocale = localeCodes ? locale : undefined;
   const apiURL = (path: `/${string}`) => formatAdminURL({ apiRoute: config.routes.api, path });
+  const templatesHaveTenant = Boolean(
+    getEntityConfig({ collectionSlug: templatesSlug })?.fields.some(
+      (field) => "name" in field && field.name === TENANT_FIELD
+    )
+  );
+  const templatesTenant = templatesHaveTenant ? tenant : undefined;
 
   const loadTemplates = async () => {
     const response = await requests.get(apiURL(`/${templatesSlug}`), {
@@ -92,7 +98,7 @@ function PageTemplateSaver({
         select: { name: true },
         where: {
           collection: { equals: collectionSlug },
-          ...(tenant !== undefined && { [TENANT_FIELD]: { equals: tenant } }),
+          ...(templatesTenant !== undefined && { [TENANT_FIELD]: { equals: templatesTenant } }),
         },
         ...(editorLocale && { locale: editorLocale }),
       },
