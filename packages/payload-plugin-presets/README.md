@@ -156,8 +156,8 @@ presetsPlugin({
 | `labels`      | `{ singular, plural }` | shown above        | Collection labels                                        |
 | `overrides`   | `object`               | none               | Collection overrides (fields, hooks, admin); no `access` |
 
-A collection named in `collections` that does not exist stops the boot, and so does `overrides.access`.
-With `enabled: false` page templates are off too.
+Every collection named in `collections` must exist when `presetsPlugin` runs, or the boot stops.
+`overrides.access` stops the boot too.
 
 ### The collection
 
@@ -187,10 +187,12 @@ A template of a collection outside `collections` is refused with a 400.
 "Save as page template" is in the menu of the document's edit view, once the document is saved.
 It is shown to a user with `create` on `page-templates`.
 The editor names a new template, or, with `update`, picks a template of the same collection to overwrite.
+The name is saved in the editor's current locale.
+Overwriting replaces only the content of the template; its name, preview and tenant stay.
 
 The template is taken from the last saved version of the document, a draft included, in every locale.
 Unsaved changes in the form are not included.
-In a project with tenants, a new template keeps the tenant of the document.
+With page templates registered in multi-tenant, a new template keeps the tenant of the document.
 
 ### Create a document from a template
 
@@ -200,9 +202,9 @@ It lists the templates of that collection and opens `/collections/<slug>/create?
 
 The document is filled in one of two ways:
 
-- In a collection with drafts and autosave, Payload creates the draft on the server when the create view opens.
+- In a collection with drafts and autosave, and without `versions.drafts.validate`, Payload creates the draft on the server when the create view opens.
   A `beforeValidate` hook the plugin adds to the collection fills that draft from the template.
-- In any other collection, a hidden `ui` field named `pageTemplateOnCreate` fills the create form.
+- In any other collection, including one with `versions.drafts.validate`, a hidden `ui` field named `pageTemplateOnCreate` fills the create form.
   The plugin appends it to each collection in `collections`.
   It stores no data, adds no column and no type, and is left out of list columns and bulk edit.
 
@@ -214,7 +216,7 @@ Either way:
 - The rows of the editor's locale are used, else those of the default locale.
 - Every row gets a new id.
 - Rows of a block the field no longer takes are left out, at any depth.
-  The create form shows a toast with the number of skipped rows of the blocks fields themselves; the server hook logs it as a warning.
+  The toast of the create form and the warning of the server hook count only the top-level rows; nested rows are dropped without a count.
 - A template of another collection, or of another tenant, is not applied.
 - The template is read with the user's own rights; a template the user may not read is not applied.
 
@@ -254,7 +256,8 @@ plugins: [
 ],
 ```
 
-Registered after multi-tenant, the collection does not exist yet when multi-tenant runs, so it silently gets no tenant field and no tenant isolation.
+With `presetsPlugin` after `multiTenantPlugin`, the collection does not exist yet when multi-tenant runs: multi-tenant only logs a "missing collections" warning, and page templates get no tenant field and no tenant isolation.
+With `page-templates` not registered in multi-tenant, the templates are shared by every tenant, and the list of templates to overwrite shows them all.
 "New from template" relies on the list filter of multi-tenant to show only the templates of the current tenant.
 
 ### After turning it on
@@ -358,13 +361,26 @@ mcpPlugin({
 });
 ```
 
+For page templates, also enable `page-templates` with `find` and `create`, and `create` on the page collection:
+
+```ts
+mcpPlugin({
+  collections: {
+    presets: { enabled: { find: true, create: true } },
+    "page-templates": { enabled: { find: true, create: true } },
+    pages: { enabled: { find: true, create: true, update: true } },
+  },
+});
+```
+
 - The `presets-plugin` skill teaches agents to find presets by block type, put one on a page, and save a page's block as a preset.
-  With `pageTemplates` on, it also teaches them to start a page from a page template and to save a page as one; enable `page-templates` in `mcpPlugin` for that.
+  It also teaches them to start a page from a page template and to save a page as one.
+  Its text is the same with or without `pageTemplates`; those steps work only when page templates are on and their tools are enabled.
   The MCP server instructions tell agents to read it with `getSkill`.
   It is registered when the policy entry has `mcp`, even an empty one.
 - The plugin adds no tool, so a key needs only the switch of `getSkill` and of the collection tools you enabled.
   Payload's per-key switches default to on for new keys.
-- Agents act as the API key's user, with that user's rights on `presets` and on the page collection.
+- Agents act as the API key's user, with that user's rights on `presets`, on `page-templates` and on the page collection.
 
 ## Translations
 
@@ -373,6 +389,7 @@ The English and Spanish strings of the admin UI are under the `presetsPlugin` ke
 - `presetsPlugin.presetActions.*`: save preset modal
 - `presetsPlugin.applyPreset.*`: apply preset messages
 - `presetsPlugin.blocksDrawer.*`: blocks drawer labels
+- `presetsPlugin.pageTemplates.*`: page template menus, modal and messages
 
 ## Migrating from 0.x
 

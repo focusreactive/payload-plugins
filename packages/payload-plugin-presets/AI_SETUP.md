@@ -84,11 +84,11 @@ Page templates store every blocks field of a saved document, so editors can star
 Ask me which collections should have them, then:
 
 1. Pass `pageTemplates: { collections: [<the slugs I name>] }` to `presetsPlugin`.
-2. Ask me who may see, save and overwrite page templates, and add the entry to the policy file:
+2. Ask me who may see, save, overwrite and delete page templates, and add the entry to the policy file:
    collections: { 'page-templates': { read: <gate>, create: <gate>, update: <gate>, delete: <gate> } }
 3. If the project uses `@payloadcms/plugin-multi-tenant`, add `'page-templates'` to its `collections`,
    and make sure `presetsPlugin(...)` comes before `multiTenantPlugin(...)` in `plugins`.
-4. Run `pnpm payload generate:importmap` again, and with a SQL adapter create and run a migration.
+4. Run `pnpm payload generate:importmap` and `pnpm payload generate:types` again, and with a SQL adapter create and run a migration.
 
 ## Step 5: verify, and show me the output
 
