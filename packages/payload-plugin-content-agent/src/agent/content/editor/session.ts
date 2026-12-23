@@ -30,6 +30,7 @@ import { createRichTextTools } from "../richtextTools.js";
 import { ASK_PERSON_TOOL, createAskPersonTool } from "./askPerson.js";
 import { clipSummary, createFinishEditTool, restoreLinkFaults, runChecks } from "./checks.js";
 import { personMessageNote } from "./personMessage.js";
+import { todayLine } from "../../currentDate.js";
 import {
   REVIEW_UNAVAILABLE_REASON,
   needsReviewer,
@@ -169,7 +170,7 @@ function editorPrompt(setup: EditorSetup): string {
       : "";
   const body = bodyHint(fields, workspace.ref.current);
 
-  return `Document: ${docLabel}.${localeNote}${body ? `\n${body.note}` : ""}\nTask: ${instruction}${personMessageNote(deps.personMessage)}`;
+  return `Document: ${docLabel}.${localeNote}${body ? `\n${body.note}` : ""}\n${todayLine(deps.timeZone)}\nTask: ${instruction}${personMessageNote(deps.personMessage)}`;
 }
 
 async function runEditorAgent(setup: EditorSetup): Promise<EditorRunResult | null> {

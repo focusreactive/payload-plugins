@@ -206,7 +206,7 @@ The chat endpoint allows 20 requests per minute per user, counted in the memory 
 5. The plugin connects to the MCP endpoint and runs the `turn` of each module in parallel.
 6. It loads the editable instructions and builds the system prompt in two parts:
    - a **stable** part (persona, rules, schema, rich text format, custom instructions, `always` instructions), sent with Anthropic prompt caching;
-   - a **volatile** part (memory, tool availability, the notes of the modules, the page that the editor has open).
+   - a **volatile** part (the current date in the time zone of the person, memory, tool availability, the notes of the modules, the page that the editor has open).
 7. It builds the tool set and starts a `ToolLoopAgent` with a limit of 30 steps and 16000 output tokens. The response is an AI SDK UI message stream.
 8. If the final answer claims a write but no write happened, the plugin adds a warning to the answer. If the model stops before it finishes (a finish reason other than `stop` or `tool-calls`, for example `length` or `other`), the plugin adds a note that nothing more was done, to the live answer and to the saved answer.
 9. At the end, the plugin writes telemetry, saves the answer, sets the conversation title from the first message and starts background memory tasks.

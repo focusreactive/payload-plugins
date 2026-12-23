@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { asSchema } from "ai";
 import { z } from "zod";
+import { currentDateNote } from "../src/agent/currentDate.js";
 import { buildSystemPrompt } from "../src/agent/systemPrompt.js";
 import { buildToolAvailabilityNote, analyzeToolCoverage } from "../src/agent/toolCoverage.js";
 import { buildInstructionsNote, buildSubAgentInstructionsNote } from "../src/agent/instructions.js";
@@ -184,6 +185,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       "localized, auto, every optional part": prompt(localized, "auto", true, true),
     },
     prompts: {
+      "current date note": sha(currentDateNote("UTC", new Date("2026-01-05T12:00:00Z"))),
       contentEditor: sha(CONTENT_EDITOR_INSTRUCTIONS),
       reviewer: sha(REVIEWER_INSTRUCTIONS),
       curator: sha(CURATOR_SYSTEM_PROMPT),

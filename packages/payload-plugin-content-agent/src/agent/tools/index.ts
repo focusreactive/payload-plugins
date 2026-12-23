@@ -107,6 +107,7 @@ export interface CreateToolsContext {
   agentInstructions?: AgentInstruction[];
   writeTracker?: { count: number; reports?: number };
   personMessage?: string;
+  timeZone?: string;
   foundUrls?: FoundUrls;
   approvals?: TurnApprovals;
   budget?: TurnBudget;
@@ -295,6 +296,7 @@ export function createTools<McpToolType extends McpTool>(
       pendingStore: memory?.pendingBulk,
       probeLink: createLinkProbe(payload?.config?.serverURL),
       personMessage,
+      timeZone: context.timeZone,
       approvals,
       budget: context.budget,
     }),

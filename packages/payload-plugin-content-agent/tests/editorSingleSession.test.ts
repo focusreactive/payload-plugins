@@ -154,6 +154,7 @@ describe("editContent: one session, checks inside it", () => {
       schema,
       model: {} as any,
       concurrency: 1,
+      timeZone: "Asia/Tokyo",
       telemetry: null,
     });
     const result: any = await tools.editContent.execute!(
@@ -161,6 +162,9 @@ describe("editContent: one session, checks inside it", () => {
       opts
     );
 
+    expect(vi.mocked(generateText).mock.calls[0][0].messages?.[0].content).toMatch(
+      /^Today is \w+, \d{4}-\d\d-\d\d \(time zone Asia\/Tokyo\)\./u
+    );
     expect(store.writes).toBe(1);
     expect(store.doc.title).toBe("New");
     expect(JSON.stringify(result)).toMatch(/review: the wrong field changed/u);
