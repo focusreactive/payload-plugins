@@ -44,10 +44,12 @@ const APPLIED: PageTemplateRowsApplierProps = {
 
 let root: Root;
 
-const settle = () =>
+const settle = (milliseconds = 0) =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, milliseconds));
   });
+
+const PAYLOAD_MOUNT_TOAST_DELAY = 100;
 
 function ToasterStandIn() {
   useEffect(() => {
@@ -111,6 +113,7 @@ describe("PageTemplateRowsApplier", () => {
 
   it("reports a template of another collection without touching the form", async () => {
     await render({ templateId: "5", problem: "wrongCollection" });
+    await settle(PAYLOAD_MOUNT_TOAST_DELAY);
 
     expect(toast.error).toHaveBeenCalledWith("presetsPlugin:pageTemplates:wrongCollection");
     expect(server.getFormState).not.toHaveBeenCalled();
@@ -157,6 +160,8 @@ describe("PageTemplateRowsApplier", () => {
 
   it("shows its toasts once the toaster of the page is listening", async () => {
     await render({ templateId: "5", problem: "loadFailed" });
+    expect(toast.error).not.toHaveBeenCalled();
+    await settle(PAYLOAD_MOUNT_TOAST_DELAY);
 
     expect(toaster.shown).toEqual(["presetsPlugin:pageTemplates:loadFailed"]);
   });
@@ -168,6 +173,7 @@ describe("PageTemplateRowsApplier", () => {
     await render(APPLIED);
     act(() => root.unmount());
     await render({ templateId: "5", problem: "loadFailed" });
+    await settle(PAYLOAD_MOUNT_TOAST_DELAY);
 
     expect(server.getFormState).not.toHaveBeenCalled();
     expect(form.addFieldRow).not.toHaveBeenCalled();

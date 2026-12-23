@@ -30,6 +30,8 @@ type BuiltFormState = { state?: FormState | null };
 
 const NO_PREFERENCES = { fields: {} };
 
+const MOUNT_TOAST_DELAY = 100;
+
 const isStillAsked = (templateId: string) =>
   new URLSearchParams(window.location.search).get(PAGE_TEMPLATE_QUERY_KEY) === templateId;
 
@@ -59,17 +61,20 @@ export function PageTemplateRowsApplier(props: PageTemplateRowsApplierProps) {
       mounted.current = false;
       abortUnlessMountedAgain();
     };
-    const toastOnceMounted = (show: () => void) => {
+    const toastOnceMounted = (show: () => void, delay = 0) => {
       setTimeout(() => {
         if (mounted.current) show();
-      }, 0);
+      }, delay);
     };
     if (started.current) return cleanup;
     started.current = true;
     if (!isStillAsked(props.templateId)) return cleanup;
     if (props.problem !== undefined) {
       const { problem } = props;
-      toastOnceMounted(() => toast.error(t(`presetsPlugin:pageTemplates:${problem}` as never)));
+      toastOnceMounted(
+        () => toast.error(t(`presetsPlugin:pageTemplates:${problem}` as never)),
+        MOUNT_TOAST_DELAY
+      );
       forgetTheTemplate();
       return cleanup;
     }
