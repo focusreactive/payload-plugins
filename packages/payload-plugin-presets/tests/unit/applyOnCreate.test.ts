@@ -55,6 +55,13 @@ describe("applying a page template in a project with tenants", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("another tenant"));
   });
 
+  it("leaves a document without a tenant alone when the template has one", async () => {
+    const data = {};
+    const { result, warn } = await run(templateOf({ id: 2 }), data);
+    expect(result).toBe(data);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("another tenant"));
+  });
+
   it("applies a template of the document's tenant", async () => {
     const { result } = await run(templateOf({ id: 2 }), { tenant: 2 });
     expect(result).toEqual({ tenant: 2, layout: [{ blockType: "hero" }] });

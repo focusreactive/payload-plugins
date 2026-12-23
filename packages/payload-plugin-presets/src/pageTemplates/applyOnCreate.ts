@@ -1,4 +1,3 @@
-import { caller } from "@focus-reactive/payload-plugin-guard";
 import {
   type BlocksField,
   type CollectionBeforeValidateHook,
@@ -8,7 +7,8 @@ import {
   type PayloadRequest,
 } from "payload";
 
-import { idOf, TENANT_FIELD } from "../blockTemplates";
+import { PAGE_TEMPLATE_QUERY_KEY } from "../constants";
+import { BLOCK_TYPE_KEY, type DocumentId, idOf, isRecord, TENANT_FIELD } from "../documentValues";
 import { containersOf } from "./capturedFields";
 import { setAtPath, valueAt, valuesForLocale } from "./snapshot";
 import type { CapturedField, PageTemplateContent, Row } from "./types";
@@ -24,22 +24,21 @@ interface BlockShape {
   fields: Field[];
 }
 
-type TemplateId = number | string;
+type FieldsOfRow = (row: Row) => Field[] | undefined;
 
-const TEMPLATE_QUERY_KEY = "pageTemplate";
+type Prune = (fields: readonly Field[], row: Row) => Row;
 
-const BLOCK_TYPE_KEY = "blockType";
+const EVERY_LOCALE = "all";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+const DIGITS_ONLY = /^\d+$/u;
 
 const askedTemplateOf = (req: PayloadRequest): string | undefined => {
-  const asked: unknown = req.query?.[TEMPLATE_QUERY_KEY];
+  const asked: unknown = req.query?.[PAGE_TEMPLATE_QUERY_KEY];
   return typeof asked === "string" && asked !== "" ? asked : undefined;
 };
 
 const integerIdOf = (asked: string): number | undefined => {
-  const id = Number(asked);
+  const id = DIGITS_ONLY.test(asked) ? Number(asked) : Number.NaN;
   return Number.isSafeInteger(id) ? id : undefined;
 };
 
@@ -47,7 +46,7 @@ const templateIdOf = (
   req: PayloadRequest,
   templatesSlug: string,
   asked: string
-): TemplateId | undefined => {
+): DocumentId | undefined => {
   const idType =
     req.payload.collections[templatesSlug as CollectionSlug]?.customIDType ??
     req.payload.db.defaultIDType;
@@ -67,31 +66,33 @@ const blocksAllowedBy = (field: BlocksField, referenced: readonly BlockShape[]):
 const replaced = (data: Row, name: string, prune: (value: unknown) => unknown): Row =>
   Object.hasOwn(data, name) ? { ...data, [name]: prune(data[name]) } : data;
 
+const prunedRows = (value: unknown, fieldsOfRow: FieldsOfRow, prune: Prune): unknown =>
+  Array.isArray(value)
+    ? value.flatMap((row: unknown) => {
+        const rowFields = isRecord(row) ? fieldsOfRow(row) : undefined;
+        return isRecord(row) && rowFields ? [prune(rowFields, row)] : [];
+      })
+    : value;
+
 const pruned = (fields: readonly Field[], data: Row, referenced: readonly BlockShape[]): Row => {
-  const prunedRows = (value: unknown, fieldsOfRow: (row: Row) => Field[] | undefined): unknown =>
-    Array.isArray(value)
-      ? value.flatMap((row: unknown) => {
-          const rowFields = isRecord(row) ? fieldsOfRow(row) : undefined;
-          return isRecord(row) && rowFields ? [pruned(rowFields, row, referenced)] : [];
-        })
-      : value;
+  const prune: Prune = (rowFields, row) => pruned(rowFields, row, referenced);
   return fields.reduce<Row>((current, field) => {
     if (field.type === "blocks") {
       const allowed = blocksAllowedBy(field, referenced);
-      return replaced(current, field.name, (value) =>
-        prunedRows(value, (row) => allowed.find(({ slug }) => slug === row[BLOCK_TYPE_KEY])?.fields)
-      );
+      const fieldsOfBlock: FieldsOfRow = (row) =>
+        allowed.find(({ slug }) => slug === row[BLOCK_TYPE_KEY])?.fields;
+      return replaced(current, field.name, (value) => prunedRows(value, fieldsOfBlock, prune));
     }
     if (field.type === "array") {
-      return replaced(current, field.name, (value) => prunedRows(value, () => field.fields));
+      return replaced(current, field.name, (value) => prunedRows(value, () => field.fields, prune));
     }
     return containersOf(field).reduce<Row>(
       (inner, { name, fields: containerFields }) =>
         name
           ? replaced(inner, name, (value) =>
-              isRecord(value) ? pruned(containerFields, value, referenced) : value
+              isRecord(value) ? prune(containerFields, value) : value
             )
-          : pruned(containerFields, inner, referenced),
+          : prune(containerFields, inner),
       current
     );
   }, data);
@@ -100,12 +101,18 @@ const pruned = (fields: readonly Field[], data: Row, referenced: readonly BlockS
 const tenantsDiffer = (template: Row, data: Row): boolean => {
   const ofTheTemplate = idOf(template[TENANT_FIELD]);
   const ofTheDocument = idOf(data[TENANT_FIELD]);
-  return (
-    ofTheTemplate !== undefined &&
-    ofTheDocument !== undefined &&
-    String(ofTheTemplate) !== String(ofTheDocument)
-  );
+  return ofTheTemplate !== undefined && String(ofTheTemplate) !== String(ofTheDocument);
 };
+
+const readTemplate = (req: PayloadRequest, templatesSlug: string, id: DocumentId) =>
+  req.payload.findByID({
+    collection: templatesSlug as CollectionSlug,
+    depth: 0,
+    disableErrors: true,
+    id,
+    overrideAccess: false,
+    user: req.user ?? undefined,
+  });
 
 const whyNotApplicable = (template: Row, collectionSlug: string, data: Row): string | undefined => {
   if (template.collection !== collectionSlug)
@@ -126,23 +133,25 @@ export const applyPageTemplateOnCreate =
       );
       return data;
     };
+    if (req.locale === EVERY_LOCALE) return ignore("it is applied to one locale at a time");
     const id = templateIdOf(req, templatesSlug, asked);
     if (id === undefined) return ignore("the id is malformed");
     try {
-      const template: unknown = await caller(req).findByIDOrNull({
-        collection: templatesSlug as CollectionSlug,
-        depth: 0,
-        id,
-      });
+      const template: unknown = await readTemplate(req, templatesSlug, id);
       if (!isRecord(template)) return ignore("it is missing or the user may not read it");
       const reason = whyNotApplicable(template, collection.slug, data);
       if (reason !== undefined) return ignore(reason);
-      const { rows } = valuesForLocale(
+      const { rows, skipped } = valuesForLocale(
         template.content as PageTemplateContent,
         captured,
         req.locale ?? defaultLocale,
         defaultLocale
       );
+      if (skipped > 0) {
+        req.payload.logger.warn(
+          `[presets] page template "${asked}" left out ${skipped} rows of blocks that ${collection.slug} does not allow`
+        );
+      }
       const fromTemplate = Object.entries(rows).reduce<Row>(
         (target, [path, value]) => setAtPath(target, path, value),
         {}

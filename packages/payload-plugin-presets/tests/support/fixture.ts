@@ -71,12 +71,16 @@ export const policy = defineAccessPolicy({
   },
 });
 
+export const FAILING_TITLE = "boom";
+
+export const queriesOfTheLastPage: { beforeValidate?: unknown; afterChange?: unknown } = {};
+
 const config = (dir: string, url: string) =>
   buildConfig({
     secret: "presets-integration-secret",
     telemetry: false,
     typescript: { autoGenerate: false },
-    db: sqliteAdapter({ client: { url } }),
+    db: sqliteAdapter({ client: { url }, transactionOptions: {} }),
     admin: { user: "users" },
     localization: { locales: ["en", "es"], defaultLocale: "en" },
     collections: [
@@ -97,6 +101,21 @@ const config = (dir: string, url: string) =>
       {
         slug: "pages",
         versions: { drafts: { autosave: true } },
+        hooks: {
+          beforeValidate: [
+            ({ data, req }) => {
+              queriesOfTheLastPage.beforeValidate = { ...req.query };
+              return data;
+            },
+          ],
+          afterChange: [
+            ({ doc, req }) => {
+              queriesOfTheLastPage.afterChange = { ...req.query };
+              if (doc.title === FAILING_TITLE) throw new Error(`${FAILING_TITLE} was refused`);
+              return doc;
+            },
+          ],
+        },
         fields: [
           { name: "title", type: "text" },
           {

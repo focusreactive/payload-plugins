@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { type Booted, boot, createUser, login, send } from "../support/fixture";
+import {
+  type Booted,
+  boot,
+  createUser,
+  FAILING_TITLE,
+  login,
+  queriesOfTheLastPage,
+  send,
+} from "../support/fixture";
 
 let booted: Booted;
 const callers: Record<string, Record<string, string>> = {};
@@ -119,8 +127,8 @@ const templateWith = async (content: unknown) => {
 const storeRaw = (id: number, data: Record<string, unknown>) =>
   booted.payload.db.updateOne({ collection: "page-templates", id, data, req: {} });
 
-const createPage = (query: string, who = "editor") =>
-  booted.request(`/pages?draft=true&${query}`, send({}, callers[who], "POST"));
+const createPage = (query: string, who = "editor", body: Record<string, unknown> = {}) =>
+  booted.request(`/pages?draft=true&${query}`, send(body, callers[who], "POST"));
 
 const createdPage = async (query: string, who = "editor") => {
   const response = await createPage(query, who);
@@ -185,7 +193,7 @@ describe("creating a document from a page template", () => {
     expect(page.layout?.[0]?.children).toMatchObject([{ blockType: "card", text: "Kept" }]);
   });
 
-  it.each(["999999", "not-an-id", "1.5", "1e400"])(
+  it.each(["999999", "not-an-id", "1.5", "1e400", "0x10", " 5 ", "-3"])(
     "ignores a template that cannot be found: %s",
     async (id) => {
       const page = await createdPage(`pageTemplate=${id}`);
@@ -216,5 +224,32 @@ describe("creating a document from a page template", () => {
     expect(response.status).toBe(200);
     const { doc } = (await response.json()) as { doc: Page };
     expect(doc.layout ?? []).toEqual([]);
+  });
+
+  it("keeps the query of the create as it was", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    await createdPage(`pageTemplate=${id}`);
+    expect(queriesOfTheLastPage.afterChange).toEqual(queriesOfTheLastPage.beforeValidate);
+  });
+
+  it("leaves a template alone when asked for every locale at once", async () => {
+    const id = await templateWith(TEMPLATE.content);
+    const page = await createdPage(`pageTemplate=${id}&locale=all`);
+    expect(page.layout ?? []).toEqual([]);
+  });
+
+  it.each([
+    ["missing", "editor", async () => "999999"],
+    ["unreadable", "author", async () => String(await templateWith(TEMPLATE.content))],
+  ])("keeps the create in one transaction when the template is %s", async (_, who, idOf) => {
+    const response = await createPage(`pageTemplate=${await idOf()}`, who, {
+      title: FAILING_TITLE,
+    });
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    const { totalDocs } = await booted.payload.count({
+      collection: "pages",
+      where: { title: { equals: FAILING_TITLE } },
+    });
+    expect(totalDocs).toBe(0);
   });
 });
