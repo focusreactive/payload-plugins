@@ -30,6 +30,8 @@ export const DEFAULT_RANGES = [7, 30, 90] as const;
 
 export const DEFAULT_RANGE = 30;
 
+export const QUEUE_SORT = "createdAt";
+
 export const MAX_ROWS = 10_000;
 
 export const TOKEN_VARS = {

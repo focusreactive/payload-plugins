@@ -1,3 +1,4 @@
+import { QUEUE_SORT } from "../../constants";
 import type { QueueSpec, RowsModel, WidgetState } from "../../types";
 import { type KindContext, ready, settle, specLabel } from "../context";
 import { collectionName, translate } from "../shared";
@@ -37,7 +38,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
         draft: spec.draft,
       });
       const { docs, totalDocs } = await list.rows({
-        sort: "createdAt",
+        sort: QUEUE_SORT,
         limit: spec.limit ?? DEFAULT_LIMIT,
         depth: depthFor({
           paths: rowPaths(spec.row),
@@ -50,7 +51,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       const now = Date.now();
       return ready({
         total: totalDocs,
-        href: list.href,
+        href: view.list.href,
         rows: docs.map((doc) => {
           const row = rowItem(ctx.req, queue.collection, doc, {
             row: { ...spec.row, aside: spec.row?.aside ?? "age" },

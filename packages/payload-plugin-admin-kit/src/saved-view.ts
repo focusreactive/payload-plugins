@@ -7,6 +7,7 @@ import {
 } from "payload";
 
 import { kitSystem } from "./capabilities";
+import { QUEUE_SORT } from "./constants";
 import { findAsViewer, PRESETS, presetWhere } from "./data";
 import { kitOptions } from "./options";
 import type { AdminKitOptions, QueueOptions } from "./types";
@@ -46,6 +47,10 @@ const isSet = (value: string | number | null | undefined): value is string | num
 export const savedViewsOf = (source: SavedViewSource): SavedViews => {
   const found = new Map<string, Promise<SavedView | undefined>>();
   const known = new Set<string>();
+  const isQueue = ({ collection, title }: { collection: string; title: string }) =>
+    Object.values(source.options.queues ?? {}).some(
+      (queue) => queue.collection === collection && queue.preset === title
+    );
 
   const find: SavedViews["find"] = (ref) => {
     const key = JSON.stringify([ref.collection, ref.title]);
@@ -65,7 +70,10 @@ export const savedViewsOf = (source: SavedViewSource): SavedViews => {
         title: ref.title,
         collection: ref.collection,
         ...(where ? { where } : {}),
-        list: source.open({ collection: ref.collection, savedView: { id: preset.id, where } }),
+        list: source.open({
+          collection: ref.collection,
+          savedView: { id: preset.id, where, ...(isQueue(ref) ? { sort: QUEUE_SORT } : {}) },
+        }),
       };
     })();
     found.set(key, pending);

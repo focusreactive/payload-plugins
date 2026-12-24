@@ -1,5 +1,6 @@
 import type { BeforeListTableServerProps, PayloadRequest } from "payload";
 
+import { QUEUE_SORT } from "../constants";
 import { viewerReq } from "../payload-compat";
 import { savedViews } from "../saved-view";
 import { kitText } from "../translations";
@@ -10,15 +11,22 @@ type Chip = { key: string; label: string; count: number; href: string; active: b
 
 const ALL = "all";
 
+const withSort = (href: string, sort: string) =>
+  href.replace(/([?&]sort=)[^&]*/u, `$1${encodeURIComponent(sort)}`);
+
 export const loadChips = async (
   req: PayloadRequest,
   {
     collection,
     presets,
     active,
-  }: { collection: string; presets: string[]; active?: string | number | null }
+    sort,
+  }: { collection: string; presets: string[]; active?: string | number | null; sort?: string }
 ): Promise<Chip[]> => {
   const views = savedViews(req);
+  // A stored QUEUE_SORT is the order a queue link left behind, not one the person picked.
+  const linkTo = (href: string) => (sort && sort !== QUEUE_SORT ? withSort(href, sort) : href);
+
   const found = await Promise.all(presets.map((title) => views.find({ collection, title })));
   const current = await views.current({ collection, stored: active });
 
@@ -29,7 +37,7 @@ export const loadChips = async (
             key: String(view.id),
             label: view.title,
             count: await view.list.count(),
-            href: view.list.href,
+            href: linkTo(view.list.href),
             active: current !== undefined && String(current) === String(view.id),
           }
         : undefined
@@ -39,7 +47,7 @@ export const loadChips = async (
     key: ALL,
     label: kitText(req.i18n.t, "listAll"),
     count: await viewerList(req, { collection }).count(),
-    href: views.clearHref(collection),
+    href: linkTo(views.clearHref(collection)),
     active: current === undefined,
   };
   return [...shared.filter((chip): chip is Chip => chip !== undefined), all];
@@ -66,6 +74,7 @@ export const PresetChips = async ({
       collection: collectionSlug,
       presets,
       active: listPreferences?.preset,
+      sort: listPreferences?.sort,
     });
   } catch (error) {
     payload.logger.error({

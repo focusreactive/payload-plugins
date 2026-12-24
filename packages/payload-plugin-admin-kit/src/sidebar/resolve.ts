@@ -18,6 +18,7 @@ import type {
   SidebarEntry,
   SidebarSection,
 } from "../types";
+import { hasQueue } from "../options";
 import { allowedFor } from "../roles";
 
 export type Viewer = {
@@ -89,20 +90,10 @@ export const visibleSidebar = (viewer: Viewer): SidebarSection[] => {
     .filter((section) => section.groups.length > 0);
 };
 
-const queuedCollections = (options: AdminKitOptions): Set<string> =>
-  new Set(
-    (options.sidebar?.sections ?? [])
-      .flatMap((section) => section.groups.flatMap((group) => group.entries))
-      .flatMap((entry) =>
-        "queue" in entry ? [options.queues?.[entry.queue]?.collection ?? ""] : []
-      )
-  );
-
 const entryResolver = (args: ResolveArgs) => {
   const { options, config, i18n, reads, renderIcon } = args;
   const adminRoute = config.routes.admin;
   const url = (path: `/${string}`) => formatAdminURL({ adminRoute, path });
-  const queued = queuedCollections(options);
   const ids = new Map<string, number>();
   const text = (label: StaticLabel | LabelFunction) => getTranslation(label, i18n);
   const uniqueId = (id: string) => {
@@ -125,8 +116,8 @@ const entryResolver = (args: ResolveArgs) => {
         href:
           read.href ??
           url(`/collections/${entry.collection}`) +
-            // The list view keeps the last ?preset= in preferences; only an empty value clears it.
-            (queued.has(entry.collection) ? "?preset=" : ""),
+            // The list view keeps the last ?preset= and ?sort= in preferences; only empty values clear them.
+            (hasQueue(options, entry.collection) ? "?preset=&sort=" : ""),
         label: label(collection?.labels.plural ?? entry.collection),
         active: "path",
       };

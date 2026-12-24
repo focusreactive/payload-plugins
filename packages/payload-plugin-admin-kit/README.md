@@ -226,7 +226,9 @@ A queue takes an optional `icon` (a Payload component path), used by its sidebar
 
 Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so. A queue on a collection without `enableQueryPresets`, or on a collection the config does not have, throws at startup.
 
-Payload keeps the last `?preset=` of a list in the viewer's preferences. When a collection has a queue entry, or its entry shows a count, its plain entry links `?preset=` (empty), which clears that, so "Pages" always opens every page and the count matches the list.
+A queue opens its list oldest first from everywhere: the sidebar, the `queue` widget, a chip and any `{ preset }` link to its saved view. Sorting inside the list works as usual after that.
+
+Payload keeps the last `?preset=` and `?sort=` of a list in the viewer's preferences. When a collection has a queue, its other links send both empty, so "Pages" always opens every page in the collection's own order, and a sort the viewer picked there lasts until they follow a link again (the chips keep it). On a collection without a queue, an entry that shows a count links `?preset=`, so the count matches the list, and no link touches the sort.
 
 A queue entry is marked current when the open list has its preset: from the URL's `preset`, or, when the URL has none, from the preset the list stored for the viewer.
 
@@ -350,7 +352,7 @@ A link opens the rows its number counts, with one condition on a `{ preset }` li
 
 - A dated widget's links (`"list"`, a breakdown group, a ranked row, a record list's "View all", a time series) filter the list to the dashboard's range as well as the widget's `where`.
 - A `{ preset }` link opens the saved view narrowed by the widget's `where` and, on a dated widget, the range. It holds every counted row only when the widget's `where` selects within the saved view, so give the widget the saved view's `where` or a narrower one. A widget with no `where`, or a wider one, counts rows its link does not open.
-- Every link to a list sends `preset`. Without a saved view it is empty (`?preset=`), which clears a preset Payload stored for that list. With one it is the preset's id; when the link also filters, it repeats the preset's own `where`, because a `where` in the URL replaces the preset's. A `{ preset }` whose preset is missing links the widget's own list instead.
+- Every link to a list sends `preset`, and `sort` when the collection has a [queue](#queues). Without a saved view it is empty (`?preset=`), which clears a preset Payload stored for that list. With one it is the preset's id; when the link also filters, it repeats the preset's own `where`, because a `where` in the URL replaces the preset's. A `{ preset }` whose preset is missing links the widget's own list instead.
 - Payload reads the list URL with qs, which keeps 10 levels and 20 items per list. A filter beyond either is left out, and the link opens the list with only its `preset`.
 
 `draft` defaults to whether the collection has drafts, and then the latest draft of each document counts, as in Payload's list. `draft: false` counts published documents only, but Payload's list always shows the latest drafts, so its link opens more rows than it counts.

@@ -354,7 +354,7 @@ describe("resolveSidebar", () => {
     expect(entries(resolve(options, { roles: ["admin"], opensViews: false }))).toEqual([]);
   });
 
-  it("links a plain entry beside a queue entry of the same collection with an empty preset", () => {
+  it("clears the queue's preset and order on the plain entry of a collection with a queue", () => {
     const sidebar = resolve(
       {
         queues,
@@ -375,7 +375,7 @@ describe("resolveSidebar", () => {
 
     expect(entries(sidebar).map((entry) => entry.href)).toEqual([
       "/admin/collections/pages?preset=7",
-      "/admin/collections/pages?preset=",
+      "/admin/collections/pages?preset=&sort=",
       "/admin/collections/posts",
     ]);
   });

@@ -10,6 +10,7 @@ import {
 import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
 import { MAX_ROWS } from "./constants";
+import { hasQueue, kitOptions } from "./options";
 import { keyOf, segments, selectOf, valuesAt } from "./paths";
 
 export type ListWindow = { field: string; from: Date; to: Date };
@@ -19,7 +20,7 @@ export type ViewerListArgs = {
   where?: Where;
   window?: ListWindow;
   draft?: boolean;
-  savedView?: { id: string | number; where?: Where };
+  savedView?: { id: string | number; where?: Where; sort?: string };
 };
 
 export type RowRead = {
@@ -184,16 +185,23 @@ const listHref = (req: PayloadRequest, args: ViewerListArgs): string => {
     adminRoute: req.payload.config.routes.admin,
     path: `/collections/${args.collection}`,
   });
-  const preset = `preset=${args.savedView ? encodeURIComponent(String(args.savedView.id)) : ""}`;
+  const { id = "", sort = "" } = args.savedView ?? {};
+  const preset = `preset=${encodeURIComponent(String(id))}`;
+  // Payload stores the last ?sort= per list, so a queue's order stays until a link sends another.
+  const order =
+    sort || hasQueue(kitOptions(req.payload.config), args.collection)
+      ? [`sort=${encodeURIComponent(sort)}`]
+      : [];
+
   const narrowed = args.where !== undefined || args.window !== undefined;
   const counted = narrowed
     ? allOf(args.savedView?.where, args.where, args.window && between(args.window))
     : undefined;
   const where = counted && builderShape(counted);
   if (!(where && fitsQuery(where))) {
-    return `${list}?${preset}`;
+    return `${list}?${[preset, ...order].join("&")}`;
   }
-  return `${list}?${[preset, ...queryPairs(where, "where")].join("&")}`;
+  return `${list}?${[preset, ...queryPairs(where, "where"), ...order].join("&")}`;
 };
 
 const distinctIn = (docs: Record<string, unknown>[], field: string) => {

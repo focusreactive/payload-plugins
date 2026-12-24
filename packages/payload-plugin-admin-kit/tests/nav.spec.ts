@@ -189,7 +189,7 @@ describe("AdminKitNav", () => {
                 { id: "nav-pages", href: 'memory:pages?{"collection":"pages"}', count: 12 },
                 {
                   id: "nav-queue-review",
-                  href: 'memory:pages?{"collection":"pages","savedView":{"id":7,"where":{"_status":{"equals":"draft"}}}}',
+                  href: 'memory:pages?{"collection":"pages","savedView":{"id":7,"where":{"_status":{"equals":"draft"}},"sort":"createdAt"}}',
                   count: 3,
                   active: { preset: "7" },
                 },

@@ -63,7 +63,10 @@ describe("work queue", () => {
       state: "ready",
       model: {
         total: 2,
-        href: ctx.lists.open({ collection: "pages", savedView }).href,
+        href: ctx.lists.open({
+          collection: "pages",
+          savedView: { ...savedView, sort: "createdAt" },
+        }).href,
         rows: [
           {
             id: "a",
