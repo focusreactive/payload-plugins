@@ -74,6 +74,8 @@ const widgets = {
     collection: "users",
     groupBy: "roles",
     form: "bars",
+    top: 2,
+    rest: true,
     roles: ["admin"],
   }),
   busiest: rankedList({
