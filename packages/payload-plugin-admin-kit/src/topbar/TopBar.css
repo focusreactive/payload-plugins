@@ -236,11 +236,11 @@
     width: 36px;
     height: 31px;
     border-radius: 6px;
-    background: var(--ak-thumb, var(--theme-elevation-50));
   }
 
   .admin-kit-search__thumb {
     object-fit: contain;
+    background: var(--ak-thumb, var(--theme-elevation-50));
   }
 
   .admin-kit-search__glyph {
@@ -249,7 +249,8 @@
     justify-content: center;
     width: 30px;
     height: 30px;
-    color: var(--theme-elevation-500);
+    color: var(--ak-accent, var(--theme-elevation-800));
+    background: var(--theme-elevation-50);
   }
 
   .admin-kit-search__title {
@@ -469,7 +470,6 @@
     text-transform: uppercase;
   }
 
-  .admin-kit-settings__row {
   .admin-kit-settings__group-label {
     margin: 0;
     padding: 8px 0 4px;
@@ -484,6 +484,7 @@
     border-top: 1px solid var(--theme-border-color);
   }
 
+  .admin-kit-settings__row {
     display: flex;
     align-items: center;
     gap: 16px;
