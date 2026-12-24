@@ -18,7 +18,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - **Variants panel in the admin.** The sidebar of an original page lists its variants with percentage inputs, and editors add, delete and stop tests there.
 - **Traffic split through drafts.** Percentage edits are staged on the original page.
   **Save draft** writes them to the variants' drafts, and **Publish** applies them to live traffic.
-- **Edge routing from a manifest.** On every save or delete, hooks rebuild a JSON manifest keyed by URL path and write it to a storage adapter, a Payload global or Vercel Edge Config.
+- **Edge routing from a manifest.** On every save or delete, hooks rebuild a JSON manifest keyed by URL path and write it to a storage adapter, a Payload global or Vercel Global Config.
   `createResolveAbRewrite` reads it in Next.js middleware and rewrites the request.
 - **Sticky assignment.** A per-path cookie keeps a returning visitor in the same bucket for 90 days.
 - **GA4 attribution.** `<ExperimentTracker>` sets the experiment, variant and visitor id on every later GA4 event, which the [`@focus-reactive/payload-plugin-analytics`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-analytics) A/B tab reads.
@@ -33,7 +33,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - Node 22.22 or later.
 - [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
   Your project's access policy file decides who may create variants and who may change the traffic split.
-- `@vercel/edge-config` for the Vercel Edge adapter.
+- `@vercel/global-config` for the Vercel Global Config adapter.
 
 ## Quick start
 
@@ -41,10 +41,10 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 pnpm add @focus-reactive/payload-plugin-ab @focus-reactive/payload-plugin-guard
 ```
 
-For the Vercel Edge adapter, also install:
+For the Vercel Global Config adapter, also install:
 
 ```bash
-pnpm add @vercel/edge-config
+pnpm add @vercel/global-config
 ```
 
 ### Step 1: grant the plugin's capabilities in your access policy
@@ -393,25 +393,35 @@ The global is never shown in the admin.
 It is a copy of the running experiments that only the plugin writes and the middleware reads.
 To inspect it, read `GET /api/globals/_abManifest`, or set `debug: true` to see the experiments collection it is built from.
 
-### vercelEdgeAdapter
+### vercelGlobalAdapter
 
-Stores the manifest in Vercel Edge Config, which the middleware reads at the edge.
+Stores the manifest in Vercel Global Config, which the middleware reads at the edge.
 
 ```ts
-import { vercelEdgeAdapter } from "@focus-reactive/payload-plugin-ab/adapters/vercel-edge";
+import { vercelGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/vercel-global";
 
-const storage = vercelEdgeAdapter({
-  configID: process.env.EDGE_CONFIG_ID!,
-  configURL: process.env.EDGE_CONFIG!,
+const storage = vercelGlobalAdapter({
+  configID: process.env.GLOBAL_CONFIG_ID!,
+  configURL: process.env.GLOBAL_CONFIG!,
   vercelRestAPIAccessToken: process.env.VERCEL_REST_API_ACCESS_TOKEN!,
   teamID: process.env.VERCEL_TEAM_ID, // optional
   manifestKey: "ab-testing", // default
 });
 ```
 
-**Required environment variables:** `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`.
-Create an Edge Config store in the Vercel dashboard and install `@vercel/edge-config`.
-A failed Edge Config update fails the save that caused it.
+**Required environment variables:** `GLOBAL_CONFIG`, `GLOBAL_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`.
+Create a Global Config store in the Vercel dashboard (Storage tab) and install `@vercel/global-config`.
+The adapter reads the store at `configURL`, and a failed Global Config update fails the save that caused it.
+
+#### Migrating from vercelEdgeAdapter
+
+Vercel renamed Edge Config to Global Config, and 5.0 replaces `vercelEdgeAdapter` with `vercelGlobalAdapter`.
+
+1. Install `@vercel/global-config` instead of `@vercel/edge-config`.
+2. Import `vercelGlobalAdapter` from `@focus-reactive/payload-plugin-ab/adapters/vercel-global` in place of `vercelEdgeAdapter` from `.../adapters/vercel-edge`.
+   The options are the same.
+
+Existing stores and `EDGE_CONFIG` connection strings keep working, so you can keep passing `process.env.EDGE_CONFIG_ID` and `process.env.EDGE_CONFIG` if your project already has them.
 
 ## Middleware
 
@@ -679,7 +689,7 @@ With database migrations, create a migration after you upgrade: each tool adds a
 | --- | --- |
 | `@focus-reactive/payload-plugin-ab` | `abTestingPlugin`, `AbTestingPluginConfig`, `CollectionABConfig`, `StorageAdapter`, `AbCookieConfig`, `resolveAbCookieNames`, `ResolvedAbCookieNames`, `AB_EXPERIMENTS_SLUG`, `AB_DIMENSION_PARAMS` |
 | `@focus-reactive/payload-plugin-ab/adapters/payload-global` | `payloadGlobalAdapter` |
-| `@focus-reactive/payload-plugin-ab/adapters/vercel-edge` | `vercelEdgeAdapter` |
+| `@focus-reactive/payload-plugin-ab/adapters/vercel-global` | `vercelGlobalAdapter`, `VercelGlobalAdapterConfig` |
 | `@focus-reactive/payload-plugin-ab/middleware` | `createResolveAbRewrite`, `resolveAbCookieNames`, `AbCookieConfig`, `ResolveAbRewriteConfig` |
 | `@focus-reactive/payload-plugin-ab/analytics` | `ExperimentTracker`, `ExperimentTrackerProps`, `AbCookieConfig`, `resolveAbCookieNames`, `ResolvedAbCookieNames` |
 | `@focus-reactive/payload-plugin-ab/analytics/client` | `ExperimentTracker`, `ExperimentTrackerProps`, `AbCookieConfig`, `resolveAbCookieNames`, `ResolvedAbCookieNames` |
@@ -713,7 +723,7 @@ See [Analytics integration](#analytics-integration).
 
 No.
 `payloadGlobalAdapter` keeps the manifest in a Payload global that the middleware reads over the REST API, and the `StorageAdapter` interface lets you use any backend.
-`vercelEdgeAdapter` is the option for Vercel Edge Config.
+`vercelGlobalAdapter` is the option for Vercel Global Config.
 
 ### Does it work with localized and multi-tenant sites?
 

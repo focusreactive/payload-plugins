@@ -46,17 +46,17 @@ export default buildConfig({
 
 ---
 
-## Full Example — vercelEdgeAdapter
+## Full Example — vercelGlobalAdapter
 
 ```ts
 // payload.config.ts
 import { buildConfig } from "payload";
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
-import { vercelEdgeAdapter } from "@focus-reactive/payload-plugin-ab/adapters/vercel-edge";
+import { vercelGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/vercel-global";
 
-const abAdapter = vercelEdgeAdapter({
-  configID: process.env.EDGE_CONFIG_ID!,
-  configURL: process.env.EDGE_CONFIG!,
+const abAdapter = vercelGlobalAdapter({
+  configID: process.env.GLOBAL_CONFIG_ID!,
+  configURL: process.env.GLOBAL_CONFIG!,
   vercelRestAPIAccessToken: process.env.VERCEL_REST_API_ACCESS_TOKEN!,
   teamID: process.env.VERCEL_TEAM_ID,
   manifestKey: "ab-testing",

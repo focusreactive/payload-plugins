@@ -3,7 +3,6 @@ import type { Config } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { payloadGlobalAdapter } from "../src/adapters/payloadGlobal";
-import { vercelEdgeAdapter } from "../src/adapters/vercelEdge";
 import { abTestingPlugin } from "../src/plugin";
 
 const yes = gate(() => true);
@@ -94,13 +93,5 @@ describe("abTestingPlugin options", () => {
     ]);
     expect(config.globals?.map((global) => global.slug)).toEqual(["_abManifest"]);
     expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual(["/ab/capabilities"]);
-  });
-});
-
-describe("vercelEdgeAdapter validation", () => {
-  it("warns when env-derived fields are empty", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    vercelEdgeAdapter({ configID: "", configURL: "", vercelRestAPIAccessToken: "" });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("vercelEdgeAdapter"));
   });
 });

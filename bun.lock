@@ -65,7 +65,6 @@
         "@radix-ui/react-slot": "1.5.1",
         "@radix-ui/react-switch": "1.4.2",
         "@tanstack/react-query": "5.108.6",
-        "@vercel/edge-config": "1.5.1",
         "ai": "7.1.3",
         "babel-plugin-react-compiler": "1.0.0",
         "class-variance-authority": "0.7.1",
@@ -281,7 +280,7 @@
         "vitest": "^5.1.2",
       },
       "optionalDependencies": {
-        "@vercel/edge-config": "1.5.1",
+        "@vercel/global-config": "1.5.1",
       },
       "peerDependencies": {
         "@payloadcms/ui": "^3.90.0",
@@ -296,7 +295,7 @@
     },
     "packages/payload-plugin-analytics": {
       "name": "@focus-reactive/payload-plugin-analytics",
-      "version": "3.0.4",
+      "version": "3.0.5",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "1.0.0",
         "@google-analytics/data": "^5.2.2",
@@ -306,7 +305,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
-        "@focus-reactive/payload-plugin-ab": "4.0.3",
+        "@focus-reactive/payload-plugin-ab": "4.0.4",
         "@payloadcms/db-sqlite": "3.90.1",
         "@payloadcms/next": "3.90.1",
         "@payloadcms/ui": "3.90.1",
@@ -380,7 +379,7 @@
     },
     "packages/payload-plugin-comments": {
       "name": "@focus-reactive/payload-plugin-comments",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "1.0.0",
         "@radix-ui/react-dropdown-menu": "^2.2.2",
@@ -538,7 +537,7 @@
     },
     "packages/payload-plugin-presets": {
       "name": "@focus-reactive/payload-plugin-presets",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "1.0.0",
         "@radix-ui/react-popover": "1.3.2",
@@ -591,7 +590,7 @@
     },
     "packages/payload-plugin-seo": {
       "name": "@focus-reactive/payload-plugin-seo",
-      "version": "5.0.2",
+      "version": "5.0.3",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "1.0.0",
         "@yoast/search-metadata-previews": "^3.0.0",
@@ -704,7 +703,7 @@
     },
     "packages/payload-plugin-visual-editing": {
       "name": "@focus-reactive/payload-plugin-visual-editing",
-      "version": "3.1.2",
+      "version": "3.1.3",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "1.0.0",
         "@vercel/stega": "^1.1.0",
@@ -2020,7 +2019,7 @@
 
     "@vercel/blob": ["@vercel/blob@2.3.1", "", { "dependencies": { "async-retry": "^1.3.3", "is-buffer": "^2.0.5", "is-node-process": "^1.2.0", "throttleit": "^2.1.0", "undici": "^6.23.0" } }, "sha512-6f9oWC+DbWxIgBLOdqjjn2/REpFrPDB7y5B5HA1ptYkzZaBgL6E34kWrptJvJ7teApJdbAs3I1a5A7z1y8SDHw=="],
 
-    "@vercel/edge-config": ["@vercel/edge-config@1.5.1", "", { "dependencies": { "@vercel/global-config-fs": "0.1.0" }, "peerDependencies": { "@opentelemetry/api": "^1.7.0", "next": ">=1" }, "optionalPeers": ["@opentelemetry/api", "next"] }, "sha512-eawv5LKqEk+KL9lw+lzExpPELE8B1DdvWhpswtSr5nkUujH4nOLq89fY565uWp5z70XzTnfx6E08KIVmgOwSjg=="],
+    "@vercel/global-config": ["@vercel/global-config@1.5.1", "", { "dependencies": { "@vercel/global-config-fs": "0.1.0" }, "peerDependencies": { "@opentelemetry/api": "^1.7.0", "next": ">=1" }, "optionalPeers": ["@opentelemetry/api", "next"] }, "sha512-PUJaoyMGuSLdKnBgYIqeH1i6U3G+5noLvvJLqI8IPP5+P0b2Q5EcBBraFRh6ctNY/yTpb40klyLYyE3X0OPmKQ=="],
 
     "@vercel/global-config-fs": ["@vercel/global-config-fs@0.1.0", "", {}, "sha512-xxMUwf96H/qKTA4Az+uh3xlVWkwnN3z400P5gex0uUsU8pe99njopYVyKVoUTfu8gN9xbHqaigWaIBr1+lufMg=="],
 

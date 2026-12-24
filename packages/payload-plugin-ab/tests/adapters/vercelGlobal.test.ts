@@ -1,0 +1,143 @@
+import { createClient } from "@vercel/global-config";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { vercelGlobalAdapter } from "../../src/adapters/vercelGlobal";
+
+vi.mock("@vercel/global-config", () => ({ createClient: vi.fn() }));
+
+const config = {
+  configID: "ecfg_store",
+  configURL: "https://global-config.vercel.com/ecfg_store?token=read-token",
+  vercelRestAPIAccessToken: "rest-token",
+};
+
+const storedManifest = (manifest: unknown) => {
+  const get = vi.fn().mockResolvedValue(manifest);
+  vi.mocked(createClient).mockReturnValue({ get } as unknown as ReturnType<typeof createClient>);
+  return get;
+};
+
+const respond = (status: number) =>
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status }));
+
+const sentBody = (fetchSpy: ReturnType<typeof respond>, call = 0) =>
+  JSON.parse(fetchSpy.mock.calls[call]?.[1]?.body as string);
+
+beforeEach(() => {
+  vi.mocked(createClient).mockReset();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("vercelGlobalAdapter.write", () => {
+  it("upserts the manifest through the Global Config REST API", async () => {
+    storedManifest(undefined);
+    const fetchSpy = respond(200);
+
+    await vercelGlobalAdapter(config).write("/about", [{ bucket: "about--a" }]);
+
+    const [url, init] = fetchSpy.mock.calls[0] ?? [];
+    expect(url).toBe("https://api.vercel.com/v1/global-config/ecfg_store/items");
+    expect(init?.method).toBe("PATCH");
+    expect(init?.headers).toEqual({
+      "Content-Type": "application/json",
+      Authorization: "Bearer rest-token",
+    });
+    expect(sentBody(fetchSpy)).toEqual({
+      items: [
+        { operation: "upsert", key: "ab-testing", value: { "/about": [{ bucket: "about--a" }] } },
+      ],
+    });
+  });
+
+  it("scopes the request to the team when teamID is set", async () => {
+    storedManifest(undefined);
+    const fetchSpy = respond(200);
+
+    await vercelGlobalAdapter({ ...config, teamID: "team_1" }).write("/about", []);
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "https://api.vercel.com/v1/global-config/ecfg_store/items?teamId=team_1"
+    );
+  });
+
+  it("rejects when the update fails", async () => {
+    storedManifest(undefined);
+    respond(403);
+
+    await expect(vercelGlobalAdapter(config).write("/about", [])).rejects.toThrow(
+      "Global Config update failed with status 403"
+    );
+  });
+});
+
+describe("vercelGlobalAdapter.read", () => {
+  it("reads through a client for the configured URL", async () => {
+    const get = storedManifest({ "/about": [{ bucket: "about--a" }] });
+    const { read } = vercelGlobalAdapter({ ...config, manifestKey: "experiments" });
+
+    expect(await read("/about")).toEqual([{ bucket: "about--a" }]);
+    expect(await read("/about")).toEqual([{ bucket: "about--a" }]);
+    expect(createClient).toHaveBeenCalledTimes(1);
+    expect(createClient).toHaveBeenCalledWith(config.configURL);
+    expect(get).toHaveBeenCalledWith("experiments");
+  });
+
+  it("returns null for a path that is not stored", async () => {
+    storedManifest({ "/about": [{ bucket: "about--a" }] });
+    expect(await vercelGlobalAdapter(config).read("/pricing")).toBeNull();
+  });
+
+  it("returns null when no manifest is stored", async () => {
+    storedManifest(undefined);
+    expect(await vercelGlobalAdapter(config).read("/about")).toBeNull();
+  });
+
+  it("ignores an entry that is not a list", async () => {
+    storedManifest({ "/about": { bucket: "about--a" } });
+    expect(await vercelGlobalAdapter(config).read("/about")).toBeNull();
+  });
+
+  it("returns null when the client throws", async () => {
+    vi.mocked(createClient).mockImplementation(() => {
+      throw new Error("Invalid connection string");
+    });
+    expect(await vercelGlobalAdapter(config).read("/about")).toBeNull();
+  });
+});
+
+describe("vercelGlobalAdapter.clear", () => {
+  it("removes the path and keeps the rest of the manifest", async () => {
+    storedManifest({ "/about": [{ bucket: "about--a" }], "/pricing": [{ bucket: "pricing--a" }] });
+    const fetchSpy = respond(200);
+
+    await vercelGlobalAdapter(config).clear("/about");
+
+    expect(sentBody(fetchSpy).items[0].value).toEqual({ "/pricing": [{ bucket: "pricing--a" }] });
+  });
+});
+
+describe("vercelGlobalAdapter config", () => {
+  it("warns about every missing field", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vercelGlobalAdapter({ configID: "", configURL: "", vercelRestAPIAccessToken: "" });
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "vercelGlobalAdapter: missing configID, configURL, vercelRestAPIAccessToken"
+      )
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("GLOBAL_CONFIG"));
+  });
+
+  it("stays quiet when the config is complete", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vercelGlobalAdapter(config);
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

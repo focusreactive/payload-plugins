@@ -1,8 +1,8 @@
-import type { VercelEdgeAdapterConfig } from "../config";
+import type { VercelGlobalAdapterConfig } from "../config";
 import { buildHeaders } from "../utils/buildHeaders";
 
-export async function updateEdgeConfig(
-  config: VercelEdgeAdapterConfig,
+export async function updateGlobalConfig(
+  config: VercelGlobalAdapterConfig,
   manifestKey: string,
   value: unknown
 ) {
@@ -10,7 +10,7 @@ export async function updateEdgeConfig(
 
   // security-allow server-fetch: the host is fixed to api.vercel.com; this module also loads in edge middleware, where safeFetch cannot run
   const res = await fetch(
-    `https://api.vercel.com/v1/edge-config/${encodeURIComponent(config.configID)}/items${teamQuery}`,
+    `https://api.vercel.com/v1/global-config/${encodeURIComponent(config.configID)}/items${teamQuery}`,
     {
       method: "PATCH",
       headers: buildHeaders(config),
@@ -18,6 +18,6 @@ export async function updateEdgeConfig(
     }
   );
   if (!res.ok) {
-    throw new Error(`Edge Config update failed with status ${res.status}`);
+    throw new Error(`Global Config update failed with status ${res.status}`);
   }
 }
