@@ -1,42 +1,10 @@
 import { getTranslation } from "@payloadcms/translations";
 import type { FlattenedField, PayloadRequest } from "payload";
 
+import { fieldAt, segments, valueAt } from "../paths";
 import type { Image, RowAside, RowItem, RowSpec, StatusTone } from "../types";
 import type { KindContext } from "./context";
-import { collectionConfig, documentHref, documentTitle, translate } from "./shared";
-
-const segments = (path: string) => path.split(".");
-
-export const valueAt = (doc: unknown, path: string): unknown => {
-  let value = doc;
-  for (const part of segments(path)) {
-    if (Array.isArray(value)) {
-      value = value[0];
-    }
-    if (value === null || typeof value !== "object") {
-      return undefined;
-    }
-    value = (value as Record<string, unknown>)[part];
-  }
-  return value;
-};
-
-export const fieldAt = (
-  req: PayloadRequest,
-  collection: string,
-  path: string
-): FlattenedField | undefined => {
-  let fields = collectionConfig(req, collection)?.flattenedFields ?? [];
-  let field: FlattenedField | undefined;
-  for (const part of segments(path)) {
-    field = fields.find((candidate) => candidate.name === part);
-    if (!field) {
-      return undefined;
-    }
-    fields = "flattenedFields" in field ? field.flattenedFields : [];
-  }
-  return field;
-};
+import { documentHref, documentTitle, translate } from "./shared";
 
 export const relationOf = (req: PayloadRequest, collection: string, path: string) => {
   const field = fieldAt(req, collection, path);

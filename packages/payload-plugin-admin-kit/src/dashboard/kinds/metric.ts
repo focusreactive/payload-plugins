@@ -31,14 +31,14 @@ export const loadMetric = (
       sum: spec.sum,
     });
     const href = await linkHref(ctx, list, spec.link, narrowing);
-    return ready({
+    return {
       value: result.total,
       ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),
       ...(result.buckets && spec.spark
         ? { spark: result.buckets.map((bucket) => bucket.value) }
         : {}),
       ...(href ? { href } : {}),
-    });
+    };
   });
 
 export const loadMetrics = (

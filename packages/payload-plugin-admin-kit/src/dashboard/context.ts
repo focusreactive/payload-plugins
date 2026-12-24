@@ -5,7 +5,7 @@ import { allowedFor, viewerRoles } from "../roles";
 import type { AdminKitOptions, Loader, Range, WidgetLink, WidgetSpec, WidgetState } from "../types";
 import type { SavedViews } from "../saved-view";
 import type { Narrowing, ViewerList, ViewerListArgs } from "../viewer-list";
-import { canRead, collectionName, labelText, translate } from "./shared";
+import { canRead, labelText, translate } from "./shared";
 
 export type KindLists = { open(args: ViewerListArgs): ViewerList; savedViews: SavedViews };
 
@@ -29,10 +29,7 @@ export const settle = async <M>(
     return await run();
   } catch (error) {
     if (isForbidden(error)) {
-      return {
-        state: "no-access",
-        label: collection ? collectionName(ctx.req, collection) : label,
-      };
+      return { state: "no-access", label };
     }
     if (error instanceof AggregateLimitError) {
       return {
@@ -54,16 +51,15 @@ export type QuerySpec<S> = Extract<S, { load?: undefined }>;
 export const settleQuery = <M, Q extends { collection: string }>(
   ctx: KindContext,
   spec: Pick<WidgetSpec, "label"> & ((Q & { load?: undefined }) | { load: Loader<M> }),
-  query: (spec: Q) => Promise<WidgetState<M>>,
+  query: (spec: Q) => Promise<M | undefined>,
   isEmpty: (model: M) => boolean = () => false
 ): Promise<WidgetState<M>> => {
   const label = labelText(ctx.req, spec.label, ctx.key);
-  return spec.load
-    ? settle(ctx, { label }, async () => {
-        const model = await spec.load({ req: ctx.req, range: ctx.range });
-        return model === undefined || isEmpty(model) ? { state: "empty" } : ready(model);
-      })
-    : settle(ctx, { collection: spec.collection, label }, () => query(spec));
+  const collection = spec.load ? undefined : spec.collection;
+  return settle(ctx, { collection, label }, async () => {
+    const model = await (spec.load ? spec.load({ req: ctx.req, range: ctx.range }) : query(spec));
+    return model === undefined || isEmpty(model) ? { state: "empty" } : ready(model);
+  });
 };
 
 export const narrowingOf = (

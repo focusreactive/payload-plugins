@@ -1,10 +1,16 @@
 import { getTranslation } from "@payloadcms/translations";
-import type { FlattenedField, Payload, PayloadRequest, Where } from "payload";
+import {
+  type FlattenedField,
+  Forbidden,
+  type Payload,
+  type PayloadRequest,
+  type Where,
+} from "payload";
 
 import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants";
 import { AggregateLimitError } from "./limit";
 import { kitOptions } from "./options";
-import { keyOf, segments, selectOf, valuesAt } from "./paths";
+import { fieldAt, fieldsAlong, keyOf, segments, selectOf, valuesAt } from "./paths";
 import { kitText } from "./translations";
 import { findAsViewer, type ViewerList, viewerList, viewerLocale } from "./viewer-list";
 import type {
@@ -140,18 +146,6 @@ const entriesOf = (
   return [...merged].map(([key, value]) => ({ key, value }));
 };
 
-const fieldAt = (fields: FlattenedField[], path: string[]): FlattenedField | undefined => {
-  const [head, ...rest] = path;
-  const field = fields.find((candidate) => candidate.name === head);
-  if (!field || rest.length === 0) {
-    return field;
-  }
-  return "flattenedFields" in field ? fieldAt(field.flattenedFields, rest) : undefined;
-};
-
-const groupField = (req: PayloadRequest, collection: string, groupBy: string) =>
-  fieldAt(req.payload.collections[collection]?.config.flattenedFields ?? [], segments(groupBy));
-
 const optionsOf = (field: FlattenedField | undefined) =>
   field && (field.type === "select" || field.type === "radio")
     ? field.options.map((option) =>
@@ -165,7 +159,7 @@ const groupLabels = async (
   groupBy: string,
   keys: string[]
 ): Promise<Map<string, string>> => {
-  const field = groupField(req, collection, groupBy);
+  const field = fieldAt(req, collection, groupBy);
   const options = optionsOf(field);
   if (options) {
     return new Map(
@@ -264,7 +258,7 @@ const knownValues = async (
   list: ViewerList,
   args: AggregateArgs & { groupBy: string }
 ): Promise<string[] | undefined> => {
-  const options = optionsOf(groupField(req, args.collection, args.groupBy));
+  const options = optionsOf(fieldAt(req, args.collection, args.groupBy));
   if (options) {
     return options.map((option) => option.value);
   }
@@ -407,11 +401,24 @@ const tallyRows = (docs: unknown[], { args, window, comparing, bucket }: Query) 
   return { current, slots, tallies, totals };
 };
 
+// Payload drops an unreadable field from the rows without an error, so its sum would read as 0.
+const assertSummable = async (req: PayloadRequest, { collection, sum }: AggregateArgs) => {
+  const fields = sum ? fieldsAlong(req, collection, sum) : [];
+  const readable = await Promise.all(
+    fields.map((field) => ("access" in field && field.access?.read?.({ req })) ?? true)
+  );
+  if (!readable.every(Boolean)) {
+    throw new Forbidden(req.t);
+  }
+};
+
 export const aggregateList = async (
   req: PayloadRequest,
   list: ViewerList,
   args: AggregateArgs
 ): Promise<AggregateResult> => {
+  await assertSummable(req, args);
+
   const { date, range, groupBy, maxRows = MAX_ROWS } = args;
   const window = range && date ? { ...range, field: date } : undefined;
   const query: Query = {

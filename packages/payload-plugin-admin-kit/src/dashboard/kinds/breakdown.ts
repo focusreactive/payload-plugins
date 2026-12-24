@@ -1,7 +1,7 @@
 import { aggregateList } from "../../data";
 import type { AggregateGroup, BreakdownModel, BreakdownSpec, WidgetState } from "../../types";
 import type { ViewerList } from "../../viewer-list";
-import { type KindContext, narrowingOf, type QuerySpec, ready, settleQuery } from "../context";
+import { type KindContext, narrowingOf, type QuerySpec, settleQuery } from "../context";
 
 export const groupHref = (list: ViewerList, field: string, key: string) =>
   list.narrow({ where: { [field]: { equals: key } } }).href;
@@ -32,15 +32,12 @@ export const loadBreakdown = (
         sum: spec.sum,
         countBy: spec.countBy,
       });
-      if (result.total === 0) {
-        return { state: "empty" };
-      }
 
       const named = ordered(result.groups ?? [], spec.order);
       const shown = spec.top === undefined ? named : named.slice(0, spec.top);
       const rest = named.slice(shown.length).reduce((sum, group) => sum + group.value, 0);
       const other = (result.other?.value ?? 0) + (spec.rest ? rest : 0);
-      return ready({
+      return {
         total: result.total,
         groups: shown.map((group) => ({
           key: group.key,
@@ -49,7 +46,7 @@ export const loadBreakdown = (
           href: groupHref(list, groupBy, group.key),
         })),
         ...(other > 0 ? { other } : {}),
-      });
+      };
     },
     (model) => model.total === 0
   );

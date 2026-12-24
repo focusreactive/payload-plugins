@@ -82,6 +82,16 @@ describe("time series", () => {
     expect(await loadSeries(context([]), requests)).toEqual({ state: "empty" });
   });
 
+  it("is empty when only the previous period has rows", async () => {
+    const earlier = context([{ id: 1, createdAt: daysBefore(30) }]);
+    expect(await loadSeries(earlier, requests)).toEqual({ state: "empty" });
+    const loaded = timeSeries({
+      label: "Loaded",
+      load: async () => ({ bucket: "day", points: [], total: 0, previousTotal: 4 }),
+    });
+    expect(await loadSeries(context([]), loaded)).toEqual({ state: "empty" });
+  });
+
   it("uses the project's load", async () => {
     const model = { bucket: "day" as const, points: [], total: 4 };
     const result = await loadSeries(

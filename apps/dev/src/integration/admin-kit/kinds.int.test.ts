@@ -77,6 +77,25 @@ const pages: CollectionConfig = {
   ],
 };
 
+const orders: CollectionConfig = {
+  slug: "orders",
+  fields: [
+    { name: "country", type: "text" },
+    {
+      name: "price",
+      type: "group",
+      fields: [
+        { name: "amount", type: "number" },
+        {
+          name: "margin",
+          type: "number",
+          access: { read: ({ req }) => (req.user as Role)?.role === "admin" },
+        },
+      ],
+    },
+  ],
+};
+
 const tickets: CollectionConfig = {
   slug: "tickets",
   admin: { useAsTitle: "topic" },
@@ -96,7 +115,7 @@ beforeAll(async () => {
   const isUser = gate(({ req }) => req.user?.collection === "users");
   const auditAccess = { export: isUser };
   kit = await bootAdminKit({
-    collections: [pages, tickets],
+    collections: [pages, tickets, orders],
     plugins: [auditLogPlugin({ access: auditAccess })],
     adminKit: options,
     policy: {
@@ -290,6 +309,36 @@ describe("every kind's numbers match the list its link opens", () => {
     });
   }
 
+  it("for a widget with draft: false, its preset link and queue included", async () => {
+    const add = (_status: "draft" | "published") =>
+      kit.payload.create({
+        collection: "pages",
+        data: { title: `P ${_status}`, status: "review", owner: editor.id, _status } as never,
+        draft: _status === "draft",
+      });
+    const never = await add("draft");
+    const ctx = await contextFor(editor);
+    const inReview = {
+      label: "Live in review",
+      collection: "pages",
+      where: { status: { equals: "review" } },
+      draft: false,
+    };
+
+    for (const link of ["list", { preset: "Pages in review" }] as const) {
+      const model = ready(await loadMetric(ctx, metric({ ...inReview, link })));
+      expect(model.value).toBe(2);
+      expect(await listViewCount(ctx.req, model.href ?? ""), model.href).toBe(2);
+    }
+    const waiting = ready(
+      await loadQueue(ctx, queue({ label: "Review", queue: "review", draft: false }))
+    );
+    expect(waiting.total).toBe(2);
+    expect(await listViewCount(ctx.req, waiting.href ?? ""), waiting.href).toBe(2);
+
+    await kit.payload.delete({ collection: "pages", id: never.id });
+  });
+
   it("reads the heatmap and the photo card as the viewer", async () => {
     const ctx = await contextFor(editor);
     const cells = ready(
@@ -303,6 +352,40 @@ describe("every kind's numbers match the list its link opens", () => {
       )
     );
     expect(photo.title).toBe("E idea");
+  });
+});
+
+describe("a sum over a field the viewer cannot read", () => {
+  const spec = { label: "Margin", collection: "orders", date: "createdAt", sum: "price.margin" };
+  const kinds = {
+    metric: (ctx: KindContext) => loadMetric(ctx, metric(spec)),
+    timeSeries: (ctx: KindContext) => loadSeries(ctx, timeSeries(spec)),
+    breakdown: (ctx: KindContext) => loadBreakdown(ctx, breakdown({ ...spec, groupBy: "country" })),
+    rankedList: (ctx: KindContext) => loadRanked(ctx, rankedList({ ...spec, groupBy: "country" })),
+  };
+
+  beforeAll(async () => {
+    for (const margin of [20, 30]) {
+      await kit.payload.create({
+        collection: "orders",
+        data: { country: "ES", price: { amount: 100, margin } } as never,
+      });
+    }
+  });
+
+  it("shows no access instead of 0, and names the widget", async () => {
+    const ctx = await contextFor(editor);
+    for (const [kind, load] of Object.entries(kinds)) {
+      expect(await load(ctx), kind).toEqual({ state: "no-access", label: "Margin" });
+    }
+    const amount = metric({ ...spec, label: "Revenue", sum: "price.amount" });
+    expect(ready(await loadMetric(ctx, amount)).value).toBe(200);
+  });
+
+  it("adds the field up for a viewer who can read it", async () => {
+    const ctx = await contextFor(admin);
+    expect(ready(await loadMetric(ctx, metric(spec))).value).toBe(50);
+    expect(ready(await kinds.breakdown(ctx)).groups).toMatchObject([{ key: "ES", value: 50 }]);
   });
 });
 

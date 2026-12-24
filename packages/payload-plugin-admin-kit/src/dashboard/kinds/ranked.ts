@@ -1,13 +1,6 @@
 import { aggregateList, findAsViewer } from "../../data";
 import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types";
-import {
-  type KindContext,
-  linkHref,
-  narrowingOf,
-  type QuerySpec,
-  ready,
-  settleQuery,
-} from "../context";
+import { type KindContext, linkHref, narrowingOf, type QuerySpec, settleQuery } from "../context";
 import { documentHref } from "../shared";
 import { depthFor, imageAt, relationOf } from "../values";
 import { groupHref } from "./breakdown";
@@ -61,7 +54,7 @@ export const loadRanked = (
         .filter((group) => group.value > 0)
         .slice(0, spec.top ?? DEFAULT_TOP);
       if (top.length === 0) {
-        return { state: "empty" };
+        return undefined;
       }
 
       const related = relationOf(ctx.req, collection, groupBy);
@@ -75,7 +68,7 @@ export const loadRanked = (
             )
           : new Map<string, Image>();
       const href = await linkHref(ctx, list, spec.link, narrowing);
-      return ready({
+      return {
         total: result.total,
         ...(href ? { href } : {}),
         rows: top.map((group) => {
@@ -91,7 +84,7 @@ export const loadRanked = (
               : groupHref(list, groupBy, group.key),
           };
         }),
-      });
+      };
     },
     (model) => model.rows.length === 0
   );

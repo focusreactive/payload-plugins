@@ -1,4 +1,4 @@
-import type { SelectType } from "payload";
+import type { FlattenedField, PayloadRequest, SelectType } from "payload";
 
 export const segments = (path: string) => path.split(".");
 
@@ -15,6 +15,44 @@ export const valuesAt = (value: unknown, path: string[]): unknown[] => {
   }
   return typeof value === "object" ? valuesAt((value as Record<string, unknown>)[head], rest) : [];
 };
+
+export const valueAt = (doc: unknown, path: string): unknown => {
+  let value = doc;
+  for (const part of segments(path)) {
+    if (Array.isArray(value)) {
+      value = value[0];
+    }
+    if (value === null || typeof value !== "object") {
+      return undefined;
+    }
+    value = (value as Record<string, unknown>)[part];
+  }
+  return value;
+};
+
+export const fieldsAlong = (
+  req: PayloadRequest,
+  collection: string,
+  path: string
+): FlattenedField[] => {
+  let fields = req.payload.collections[collection]?.config.flattenedFields ?? [];
+  const found: FlattenedField[] = [];
+  for (const part of segments(path)) {
+    const field = fields.find((candidate) => candidate.name === part);
+    if (!field) {
+      break;
+    }
+    found.push(field);
+    fields = "flattenedFields" in field ? field.flattenedFields : [];
+  }
+  return found;
+};
+
+export const fieldAt = (
+  req: PayloadRequest,
+  collection: string,
+  path: string
+): FlattenedField | undefined => fieldsAlong(req, collection, path)[segments(path).length - 1];
 
 export const keyOf = (value: unknown): string => {
   if (value && typeof value === "object") {

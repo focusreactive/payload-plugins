@@ -241,7 +241,10 @@ describe("record list", () => {
   it("is empty without rows and shows no access when the read is refused", async () => {
     expect(await loadRecords(context(), pages)).toEqual({ state: "empty" });
     const refused = context({}, { page: forbidden });
-    expect(await loadRecords(refused, pages)).toEqual({ state: "no-access", label: "Pages" });
+    expect(await loadRecords(refused, pages)).toEqual({
+      state: "no-access",
+      label: "Pages at a glance",
+    });
   });
 });
 

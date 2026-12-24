@@ -1,8 +1,8 @@
 import { MAX_ROWS } from "../../constants";
 import { AggregateLimitError, selectOf } from "../../data";
+import { valueAt } from "../../paths";
 import type { HeatmapModel, HeatmapSpec, WidgetState } from "../../types";
-import { type KindContext, narrowingOf, type QuerySpec, ready, settleQuery } from "../context";
-import { valueAt } from "../values";
+import { type KindContext, narrowingOf, type QuerySpec, settleQuery } from "../context";
 
 const DEFAULT_BINS = 6;
 const WEEK = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2026, 10, 30 + index)));
@@ -40,14 +40,11 @@ export const loadHeatmap = (
         }
       }
       const max = Math.max(0, ...cells.flat());
-      if (max === 0) {
-        return { state: "empty" };
-      }
       const weekday = new Intl.DateTimeFormat(ctx.req.i18n.language, {
         weekday: "short",
         timeZone: "UTC",
       });
-      return ready({
+      return {
         rows: WEEK.map((day) => weekday.format(day)),
         columns: Array.from(
           { length: bins },
@@ -55,7 +52,7 @@ export const loadHeatmap = (
         ),
         cells,
         max,
-      });
+      };
     },
     (model) => model.max === 0
   );

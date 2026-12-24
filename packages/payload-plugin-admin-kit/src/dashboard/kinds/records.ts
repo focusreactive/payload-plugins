@@ -1,12 +1,5 @@
 import type { RecordListSpec, RowsModel, WidgetState } from "../../types";
-import {
-  type KindContext,
-  linkHref,
-  narrowingOf,
-  type QuerySpec,
-  ready,
-  settleQuery,
-} from "../context";
+import { type KindContext, linkHref, narrowingOf, type QuerySpec, settleQuery } from "../context";
 import { depthFor, publishedIds, rowItem, rowPaths } from "../values";
 
 const DEFAULT_LIMIT = 5;
@@ -30,17 +23,14 @@ export const loadRecords = (
           images: spec.row?.image ? [spec.row.image] : [],
         }),
       });
-      if (docs.length === 0) {
-        return { state: "empty" };
-      }
       const published = await publishedIds(ctx, { collection, docs, row: spec.row });
-      return ready({
+      return {
         total: totalDocs,
         href: (await linkHref(ctx, list, spec.link, narrowing)) ?? list.href,
         rows: docs.map((doc) =>
           rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date, published })
         ),
-      });
+      };
     },
     (model) => model.rows.length === 0
   );
