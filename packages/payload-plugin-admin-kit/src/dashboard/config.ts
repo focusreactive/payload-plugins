@@ -35,7 +35,6 @@ const kitWidget = (key: string, spec: WidgetSpec): Widget => ({
   label: spec.label,
   ...(spec.minWidth ? { minWidth: spec.minWidth } : {}),
   ...(spec.kind === "custom" && spec.maxWidth ? { maxWidth: spec.maxWidth } : {}),
-  ...(spec.kind === "custom" && spec.fields ? { fields: spec.fields } : {}),
 });
 
 const registerWidgets = (current: Widget[], dashboard: DashboardOptions): Widget[] => {

@@ -1,8 +1,9 @@
 import { getTranslation } from "@payloadcms/translations";
 import type { FlattenedField, PayloadRequest } from "payload";
 
+import { thumbnailAt } from "../image";
 import { fieldAt, segments, valueAt } from "../paths";
-import type { Image, RowAside, RowItem, RowSpec, StatusTone } from "../types";
+import type { RowAside, RowItem, RowSpec, RowStatus, StatusTone } from "../types";
 import type { KindContext } from "./context";
 import { documentHref, documentTitle, translate } from "./shared";
 
@@ -45,26 +46,15 @@ export const displayValue = (
     : undefined;
 };
 
-export const imageAt = (doc: unknown, path: string, alt: string): Image | undefined => {
-  const upload = valueAt(doc, path) as
-    | { url?: unknown; alt?: unknown; sizes?: { thumbnail?: { url?: unknown } } }
-    | undefined;
-  if (!upload || typeof upload !== "object") {
-    return undefined;
-  }
-  const src = upload.sizes?.thumbnail?.url ?? upload.url;
-  if (typeof src !== "string" || src === "") {
-    return undefined;
-  }
-  return { src, alt: typeof upload.alt === "string" && upload.alt !== "" ? upload.alt : alt };
-};
-
 export const depthFor = ({ paths = [], images = [] }: { paths?: string[]; images?: string[] }) =>
   Math.max(
     0,
     ...paths.map((path) => segments(path).length - 1),
     ...images.map((path) => segments(path).length)
   );
+
+const statusOf = (status: NonNullable<RowSpec["status"]>) =>
+  typeof status === "string" ? { field: status, tones: {} } : status;
 
 export const rowPaths = (row: Partial<RowSpec> | undefined): string[] => {
   if (!row) {
@@ -75,7 +65,7 @@ export const rowPaths = (row: Partial<RowSpec> | undefined): string[] => {
   return [
     ...(row.title ? [row.title] : []),
     ...meta,
-    ...(row.status ? [row.status] : []),
+    ...(row.status ? [statusOf(row.status).field] : []),
     ...aside,
   ];
 };
@@ -103,12 +93,25 @@ export const publishedIds = async (
   return new Set(live.docs.map(({ id }) => id));
 };
 
-const TONES: Record<string, StatusTone> = {
-  draft: "accent",
-  new: "accent",
-  published: "positive",
-  quoted: "positive",
-  inProgress: "warning",
+const TONES: Record<string, StatusTone> = { draft: "accent", published: "positive" };
+
+const rowStatus = (
+  doc: Record<string, unknown>,
+  status: RowSpec["status"],
+  display: (path: string) => string | undefined
+): RowStatus | undefined => {
+  if (!status) {
+    return undefined;
+  }
+  const { field, tones } = statusOf(status);
+  const [value] = [valueAt(doc, field)].flat();
+  return typeof value === "string"
+    ? {
+        value,
+        label: display(field) ?? value,
+        tone: tones[value] ?? TONES[value] ?? "neutral",
+      }
+    : undefined;
 };
 
 const asideOf = (
@@ -151,23 +154,15 @@ export const rowItem = (
     .map(display)
     .filter((text): text is string => text !== undefined)
     .join(" · ");
-  const [statusValue] = row?.status ? [valueAt(doc, row.status)].flat() : [];
+  const status = rowStatus(doc, row?.status, display);
   const aside = asideOf(doc, { aside: row?.aside, date, display });
-  const image = row?.image ? imageAt(doc, row.image, title ?? "") : undefined;
+  const image = row?.image ? thumbnailAt(doc, row.image, title ?? "") : undefined;
   return {
     id: String(doc.id),
     title: title ?? documentTitle(req, collection, doc),
     href: documentHref(req, collection, doc.id as string | number),
     ...(meta ? { meta } : {}),
-    ...(typeof statusValue === "string" && row?.status
-      ? {
-          status: {
-            value: statusValue,
-            label: display(row.status) ?? statusValue,
-            tone: TONES[statusValue] ?? "neutral",
-          },
-        }
-      : {}),
+    ...(status ? { status } : {}),
     ...(aside ? { aside } : {}),
     ...(image ? { image } : {}),
   };

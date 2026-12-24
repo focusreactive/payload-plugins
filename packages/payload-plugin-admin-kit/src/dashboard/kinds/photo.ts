@@ -1,7 +1,8 @@
+import { imageAt } from "../../image";
 import type { PhotoCardSpec, PhotoModel, WidgetState } from "../../types";
 import { type KindContext, type QuerySpec, settleQuery } from "../context";
 import { documentTitle, labelText } from "../shared";
-import { depthFor, displayValue, imageAt } from "../values";
+import { depthFor, displayValue } from "../values";
 
 export const loadPhoto = (
   ctx: KindContext,

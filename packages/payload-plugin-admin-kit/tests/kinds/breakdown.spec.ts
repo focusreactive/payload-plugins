@@ -149,7 +149,7 @@ describe("ranked list", () => {
     {
       id: "t54",
       name: "Tessel 54",
-      stageImage: { image: { url: "/t.png", sizes: { thumbnail: { url: "/t-thumb.png" } } } },
+      stageImage: { image: { url: "/t.png", thumbnailURL: "/t-thumb.png" } },
     },
   ];
   const demand = rankedList({

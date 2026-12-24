@@ -2,7 +2,7 @@ import type { FlattenedField } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories";
-import type { RowItem } from "../../src/types";
+import type { RowItem, RowSpec } from "../../src/types";
 import { daysBefore, type Doc, forbidden, memoryContext, memoryHref } from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
@@ -80,6 +80,54 @@ describe("record list", () => {
       ["both@kit.test", { value: "editor", label: "Editor, Author", tone: "neutral" }],
       ["none@kit.test", undefined],
     ]);
+  });
+
+  it("colours a status with the project's tones, and only draft and published by itself", async () => {
+    const quotes = ["new", "won", "draft", "published"];
+    const ctx = memoryContext({
+      collections: { quotes: {} },
+      rows: { quotes: quotes.map((stage, id) => ({ id, stage })) },
+    });
+    const tonesOf = async (status: RowSpec["status"]) => {
+      const list = recordList({
+        label: "Quotes",
+        collection: "quotes",
+        sort: "id",
+        row: { title: "stage", status },
+      });
+      const { model } = (await loadRecords(ctx, list)) as { model: { rows: RowItem[] } };
+      return model.rows.map((row) => row.status?.tone);
+    };
+
+    expect(await tonesOf("stage")).toEqual(["neutral", "neutral", "accent", "positive"]);
+    expect(
+      await tonesOf({
+        field: "stage",
+        tones: { new: "warning", won: "positive", draft: "negative" },
+      })
+    ).toEqual(["warning", "positive", "negative", "positive"]);
+  });
+
+  it("shows an upload's own admin thumbnail first", async () => {
+    const sizes = { thumbnail: { url: "/small.png" } };
+    const ctx = memoryContext({
+      collections: { machines: {} },
+      rows: {
+        machines: [
+          { id: 1, photo: { url: "/1.png", thumbnailURL: "/admin.png", sizes } },
+          { id: 2, photo: { url: "/2.png", thumbnailURL: null, sizes } },
+          { id: 3, photo: { url: "/3.png" } },
+        ],
+      },
+    });
+    const list = recordList({
+      label: "Machines",
+      collection: "machines",
+      sort: "id",
+      row: { title: "id", image: "photo" },
+    });
+    const { model } = (await loadRecords(ctx, list)) as { model: { rows: RowItem[] } };
+    expect(model.rows.map((row) => row.image?.src)).toEqual(["/admin.png", "/small.png", "/3.png"]);
   });
 
   it("maps rows to titles, meta, status labels and dates, newest drafts included", async () => {

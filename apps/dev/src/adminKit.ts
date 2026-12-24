@@ -100,7 +100,12 @@ const widgets = {
     collection: "users",
     sort: "-createdAt",
     limit: 4,
-    row: { title: "title", meta: "email", status: "roles", glyph: "person" },
+    row: {
+      title: "title",
+      meta: "email",
+      status: { field: "roles", tones: { admin: "accent", editor: "positive" } },
+      glyph: "person",
+    },
     roles: ["admin"],
   }),
   review: queue({

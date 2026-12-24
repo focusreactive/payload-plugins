@@ -1,8 +1,9 @@
 import { aggregateList, findAsViewer } from "../../data";
+import { thumbnailAt } from "../../image";
 import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types";
 import { type KindContext, linkHref, narrowingOf, type QuerySpec, settleQuery } from "../context";
 import { documentHref } from "../shared";
-import { depthFor, imageAt, relationOf } from "../values";
+import { depthFor, relationOf } from "../values";
 import { groupHref } from "./breakdown";
 
 const DEFAULT_TOP = 5;
@@ -22,7 +23,7 @@ const imagesOf = async (
   });
   const images = new Map<string, Image>();
   for (const doc of docs as Record<string, unknown>[]) {
-    const image = imageAt(doc, path, "");
+    const image = thumbnailAt(doc, path, "");
     if (image) {
       images.set(String(doc.id), image);
     }
@@ -45,7 +46,6 @@ export const loadRanked = (
         collection,
         date: spec.date,
         range: spec.date ? ctx.range : undefined,
-        compare: Boolean(spec.date) && spec.compare === "previous-period",
         groupBy,
         sum: spec.sum,
         countBy: spec.countBy,
@@ -77,7 +77,6 @@ export const loadRanked = (
             key: group.key,
             label: group.label,
             value: group.value,
-            ...(group.previous === undefined ? {} : { previous: group.previous }),
             ...(image ? { image: { src: image.src, alt: image.alt || group.label } } : {}),
             href: related
               ? documentHref(ctx.req, related, group.key)

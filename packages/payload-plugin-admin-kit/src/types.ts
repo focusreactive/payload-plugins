@@ -1,5 +1,4 @@
 import type {
-  Field,
   PayloadComponent,
   PayloadRequest,
   StaticLabel,
@@ -271,7 +270,6 @@ export type RankedRow = {
   key: string;
   label: string;
   value: number;
-  previous?: number;
   image?: Image;
   href?: string;
 };
@@ -330,7 +328,7 @@ export type RowSpec = {
   title: string;
   glyph?: RowGlyph;
   meta?: string | string[];
-  status?: string;
+  status?: string | { field: string; tones: Record<string, StatusTone> };
   aside?: { field: string } | "age" | "date";
   image?: string;
 };
@@ -377,7 +375,6 @@ export type BreakdownSpec = DataBase & {
   form?: "segmented" | "bars";
   sum?: string;
   countBy?: CountBy;
-  link?: WidgetLink;
 } & Queried<{ collection: string; groupBy: string }, BreakdownModel>;
 
 export type RankedListSpec = DataBase & {
@@ -387,7 +384,6 @@ export type RankedListSpec = DataBase & {
   top?: number;
   sum?: string;
   countBy?: CountBy;
-  compare?: "previous-period";
   link?: WidgetLink;
 } & Queried<{ collection: string; groupBy: string }, RankedModel>;
 
@@ -424,8 +420,6 @@ export type PhotoCardSpec = DataBase & {
 
 export type HeatmapSpec = DataBase & {
   kind: "heatmap";
-  rows?: "weekday";
-  columns?: "hour";
   bins?: number;
 } & Queried<{ collection: string; date: string }, HeatmapModel>;
 
@@ -454,7 +448,6 @@ export type StaleSpec = WidgetBase & {
 export type CustomSpec = WidgetBase & {
   kind: "custom";
   Component: PayloadComponent;
-  fields?: Field[];
   maxWidth?: WidgetWidth;
 };
 
