@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activeEntries, isCurrentPage, needsReload, openPreset } from "../src/sidebar/active";
-import { applySidebar } from "../src/sidebar/config";
+import { applySidebar, sidebarWarnings } from "../src/sidebar/config";
 import { type EntryRead, resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve";
 import type { AdminKitOptions, ResolvedSidebar, SidebarEntry } from "../src/types";
 
@@ -668,6 +668,37 @@ describe("applySidebar", () => {
         },
       })
     ).toThrow(/two sidebar groups are labelled "Site"/u);
+  });
+});
+
+describe("sidebarWarnings", () => {
+  it("names each entry that points at nothing", () => {
+    const project = {
+      collections: [{ slug: "pages" }],
+      globals: [{ slug: "header" }],
+    } as unknown as SanitizedConfig;
+    const placed: SidebarEntry[] = [
+      { collection: "pages" },
+      { global: "header" },
+      { queue: "review" },
+      { view: "team" },
+      { collection: "header" },
+      { global: "pages" },
+      { queue: "reveiw" },
+      { view: "taem" },
+    ];
+    const warnings = sidebarWarnings(project, {
+      queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
+      views: { team: { path: "/team", Component: "./Team#Team", label: "Team", roles: [] } },
+      sidebar: { sections: [{ groups: [{ label: "All", entries: placed }] }] },
+    });
+    expect(warnings).toEqual([
+      expect.stringContaining('the collection "header"'),
+      expect.stringContaining('the global "pages"'),
+      expect.stringContaining('the queue "reveiw"'),
+      expect.stringContaining('the view "taem"'),
+    ]);
+    expect(sidebarWarnings(project, {})).toEqual([]);
   });
 });
 

@@ -6,6 +6,7 @@ import { dashboardWarnings } from "./dashboard/config";
 import { checkSidebarPlacement, unplacedMessage } from "./drift";
 import { savedViewWarnings } from "./saved-view";
 import { settingsWarnings } from "./settings/entries";
+import { sidebarWarnings } from "./sidebar/config";
 import { createWarnings, searchWarnings } from "./topbar/config";
 import type { AdminKitOptions } from "./types";
 
@@ -42,6 +43,7 @@ export const devWarnings = async (
     ...navWarning(replaced.nav),
     ...graphicWarnings(replaced.graphics ?? []),
     ...(unplaced.length > 0 ? [unplacedMessage(unplaced)] : []),
+    ...sidebarWarnings(payload.config, options),
     ...viewWarnings(options),
     ...(options.branding?.tokens ? tokenWarnings(parseTokens(options.branding.tokens)) : []),
     ...dashboardWarnings(payload.config, options),

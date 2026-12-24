@@ -328,6 +328,7 @@ describe("dashboardWarnings", () => {
         { slug: "page", timestamps: true },
         { slug: "plain", timestamps: false },
       ],
+      globals: [],
       admin: { dashboard: { widgets: [{ slug: "collections" }, { slug: WORKFLOWS }] } },
     }) as unknown as SanitizedConfig;
 
@@ -364,6 +365,49 @@ describe("dashboardWarnings", () => {
     expect(warnings).toEqual([
       expect.stringContaining('"band" lists "create"'),
       expect.stringContaining('"band" lists "nope"'),
+    ]);
+  });
+
+  it("names a widget's unknown collection, global and queue", () => {
+    const config = { ...sanitized(), globals: [{ slug: "header" }] } as unknown as SanitizedConfig;
+    const { contentHealth, metric, queue, quickActions, recent, scheduled, stale } = factories;
+    const warnings = dashboardWarnings(config, {
+      queues: { review: { collection: "page", preset: "In review", label: "In review" } },
+      dashboard: {
+        widgets: {
+          fine: metric({ label: "Fine", collection: "page" }),
+          loaded: metric({ label: "Loaded", load: async () => ({ value: 1 }) }),
+          review: queue({ label: "Review", queue: "review" }),
+          count: metric({ label: "Count", collection: "pgae" }),
+          health: contentHealth({
+            label: "Health",
+            checks: [
+              { label: "Fine", collection: "page", where: {} },
+              { label: "Typo", collection: "pagse", where: {} },
+            ],
+          }),
+          create: quickActions({ label: "Create", collections: ["page", { collection: "quote" }] }),
+          recent: recent({ label: "Recent", collections: ["page", "post"] }),
+          stale: stale({ label: "Stale", collections: ["psot"], days: 30 }),
+          upcoming: scheduled({
+            label: "Soon",
+            collections: ["paeg"],
+            globals: ["header", "foot"],
+          }),
+          todo: queue({ label: "To do", queue: "reveiw" }),
+        },
+        layouts: { default: [] },
+      },
+    });
+    expect(warnings).toEqual([
+      expect.stringContaining('"count" names the collection "pgae"'),
+      expect.stringContaining('"health" names the collection "pagse"'),
+      expect.stringContaining('"create" names the collection "quote"'),
+      expect.stringContaining('"recent" names the collection "post"'),
+      expect.stringContaining('"stale" names the collection "psot"'),
+      expect.stringContaining('"upcoming" names the collection "paeg"'),
+      expect.stringContaining('"upcoming" names the global "foot"'),
+      expect.stringContaining('"todo" names the queue "reveiw"'),
     ]);
   });
 

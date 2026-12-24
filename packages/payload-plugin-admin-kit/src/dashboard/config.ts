@@ -10,10 +10,12 @@ import {
 
 import { DEFAULT_RANGES, RSC, widgetSlug } from "../constants";
 import { startRange } from "../data";
+import { unknownNames } from "../names";
 import { viewerRoles } from "../roles";
 import { withDependencies } from "../sidebar/dependencies";
 import type {
   AdminKitOptions,
+  CreateEntry,
   DashboardLayouts,
   DashboardOptions,
   LayoutItem,
@@ -164,6 +166,36 @@ const bandWarnings = (dashboard: DashboardOptions): string[] =>
       : []
   );
 
+const createSlugs = (entries: CreateEntry[] = []) =>
+  entries.map((entry) => (typeof entry === "string" ? entry : entry.collection));
+
+const namesIn = (
+  spec: WidgetSpec,
+  options: AdminKitOptions
+): Parameters<typeof unknownNames>[2] => {
+  switch (spec.kind) {
+    case "queue":
+      return { queue: [spec.queue] };
+    case "recent":
+    case "stale":
+      return { collection: spec.collections };
+    case "scheduled":
+      return { collection: spec.collections, global: spec.globals };
+    case "quickActions":
+      return { collection: createSlugs(spec.collections) };
+    default:
+      return { collection: specCollections(spec, options) };
+  }
+};
+
+const nameWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] =>
+  Object.entries(options.dashboard?.widgets ?? {}).flatMap(([key, spec]) =>
+    unknownNames(config, options, namesIn(spec, options)).map(
+      (name) =>
+        `admin-kit: dashboard widget "${key}" names ${name}, which does not exist. Fix it in dashboard.widgets.${key}.`
+    )
+  );
+
 const timestampWarnings = (config: SanitizedConfig, dashboard: DashboardOptions): string[] =>
   Object.entries(dashboard.widgets).flatMap(([key, spec]) =>
     spec.kind === "stale" || spec.kind === "recent"
@@ -203,6 +235,7 @@ export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOpti
   return [
     ...layoutWarnings(config, dashboard),
     ...bandWarnings(dashboard),
+    ...nameWarnings(config, options),
     ...timestampWarnings(config, dashboard),
     ...rangeWarnings(dashboard),
   ];

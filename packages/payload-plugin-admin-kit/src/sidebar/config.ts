@@ -1,7 +1,8 @@
-import type { Config, StaticLabel } from "payload";
+import type { Config, SanitizedConfig, StaticLabel } from "payload";
 
 import type { AdminKitOptions } from "../types";
 import { RSC } from "../constants";
+import { unknownNames } from "../names";
 import { withDependencies } from "./dependencies";
 
 const labelKeys = (label: StaticLabel): string[] =>
@@ -55,3 +56,22 @@ export const applySidebar = (config: Config, options: AdminKitOptions): Config =
     icons
   );
 };
+
+export const sidebarWarnings = (
+  config: Pick<SanitizedConfig, "collections" | "globals">,
+  options: AdminKitOptions
+): string[] =>
+  (options.sidebar?.sections ?? [])
+    .flatMap((section) => section.groups.flatMap((group) => group.entries))
+    .flatMap((entry) =>
+      unknownNames(config, options, {
+        ...("collection" in entry ? { collection: [entry.collection] } : {}),
+        ...("global" in entry ? { global: [entry.global] } : {}),
+        ...("queue" in entry ? { queue: [entry.queue] } : {}),
+        ...("view" in entry ? { view: [entry.view] } : {}),
+      })
+    )
+    .map(
+      (name) =>
+        `admin-kit: a sidebar entry names ${name}, which does not exist, so the sidebar leaves it out. Fix it in sidebar.sections.`
+    );
