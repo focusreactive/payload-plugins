@@ -11,14 +11,21 @@ import {
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  createLocalReq,
+  getAccessResults,
   getPayload,
   handleEndpoints,
   type Payload,
   type PayloadRequest,
+  type WidgetServerProps,
 } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { adminKitPlugin, metric } from "../src/index";
+import { adminKitPlugin, custom, metric } from "../src/index";
+
+vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
+
+const { KitWidget } = await import("../src/dashboard/KitWidget");
 
 const PASSWORD = "refusals-password-1";
 const SEARCH = "/admin-kit/search?q=meridian";
@@ -31,6 +38,9 @@ const isEditor = gate(({ req }) =>
   rolesOf(req).some((role) => role === "admin" || role === "editor")
 );
 const isUser = gate(({ req }) => req.user?.collection === "users");
+const isPanelUser = gate(
+  ({ req }) => req.user?.collection === "users" && !(req.user as { suspended?: boolean }).suspended
+);
 
 const policy = defineAccessPolicy({
   collections: {
@@ -40,7 +50,7 @@ const policy = defineAccessPolicy({
       update: isAdmin,
       delete: isAdmin,
       unlock: isAdmin,
-      admin: isUser,
+      admin: isPanelUser,
     },
     customers: { create: nobody, read: nobody, update: nobody, delete: nobody, admin: nobody },
     notes: { create: isAdmin, read: isEditor, update: isAdmin, delete: isAdmin },
@@ -61,6 +71,8 @@ const access = { search: isEditor, customizeDashboard: isEditor, openViews: isAd
 const dir = mkdtempSync(join(tmpdir(), "admin-kit-refusals-"));
 const headers: Record<string, Record<string, string>> = { anonymous: {} };
 
+const loadTotal = vi.fn(async () => ({ value: 41 }));
+
 let payload: Payload;
 
 const send = async (path: string, init: RequestInit = {}) => {
@@ -79,6 +91,18 @@ const write = (who: string, body: string, contentType = "application/json") =>
     headers: { ...headers[who], "content-type": contentType },
     body,
   });
+
+const widget = async (who: string, key: string) => {
+  const { user } = await payload.auth({ headers: new Headers(headers[who]) });
+  const req = await createLocalReq({ user: user ?? undefined }, payload);
+  const element = (await KitWidget({
+    req,
+    permissions: await getAccessResults({ req }),
+    widgetSlug: `admin-kit-${key}`,
+    widgetData: {},
+  } as unknown as WidgetServerProps)) as { props: Record<string, unknown> };
+  return element.props;
+};
 
 const storedLayouts = async () =>
   (await payload.count({ collection: "payload-preferences" as never })).totalDocs;
@@ -113,6 +137,7 @@ beforeAll(async () => {
             auth: { useAPIKey: true },
             fields: [
               { name: "roles", type: "select", hasMany: true, options: ["admin", "editor"] },
+              { name: "suspended", type: "checkbox" },
             ],
           },
           { slug: "customers", auth: true, fields: [] },
@@ -132,6 +157,8 @@ beforeAll(async () => {
               widgets: {
                 notes: metric({ label: "Notes", collection: "notes" }),
                 margins: metric({ label: "Margins", collection: "margins" }),
+                total: metric({ label: "Total", load: loadTotal }),
+                chart: custom({ label: "Chart", Component: "./Chart#Chart" }),
               },
               layouts: { default: [{ widget: "notes", width: "small" }] },
             },
@@ -142,6 +169,7 @@ beforeAll(async () => {
   });
   await signIn("customer", "customers");
   await signIn("noRole", "users");
+  await signIn("suspended", "users", { roles: ["admin"], suspended: true });
   await signIn("editor", "users", { roles: ["editor"] });
   await signIn("admin", "users", { roles: ["admin"] });
 
@@ -175,6 +203,7 @@ const REFUSED = [
   ["an anonymous visitor", "anonymous", 401],
   ["a user of another collection", "customer", 403],
   ["a panel user with no role", "noRole", 403],
+  ["an admin whom access.admin refuses", "suspended", 403],
   ["an admin's API key", "apiKey", 403],
 ] as const;
 
@@ -194,6 +223,30 @@ describe.each(REFUSED)("%s", (_label, who, status) => {
   });
 });
 
+describe.each([
+  ["an anonymous visitor", "anonymous"],
+  ["a user of another collection", "customer"],
+  ["an admin whom access.admin refuses", "suspended"],
+])("%s", (_label, who) => {
+  it.each(["notes", "total", "chart", "gone"])(
+    "is refused the widget %s before anything of it runs",
+    async (key) => {
+      loadTotal.mockClear();
+
+      expect(await widget(who, key)).toEqual({ state: "no-access", noAccess: key, title: key });
+      expect(loadTotal).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe("a panel user with no role", () => {
+  it("gets a widget that names no roles", async () => {
+    const { data } = await widget("noRole", "total");
+
+    await expect(data).resolves.toMatchObject({ state: "ready" });
+  });
+});
+
 describe("an editor who holds the capabilities", () => {
   it("finds only documents of the collections the policy lets them read", async () => {
     const editor = await read("editor", SEARCH);
@@ -208,7 +261,11 @@ describe("an editor who holds the capabilities", () => {
   it("is told of no widget, and may show none, that reads a refused collection", async () => {
     const { body } = await read("editor", SETTINGS);
 
-    expect((body.widgets as { key: string }[]).map(({ key }) => key)).toEqual(["notes"]);
+    expect((body.widgets as { key: string }[]).map(({ key }) => key)).toEqual([
+      "notes",
+      "total",
+      "chart",
+    ]);
     expect((await write("editor", '{ "intent": "show", "widget": "margins" }')).status).toBe(400);
   });
 

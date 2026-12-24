@@ -320,7 +320,7 @@ Override a kit string in your own translations, for example `i18n.translations.e
 
 The dashboard is Payload's modular dashboard. Every entry in `dashboard.widgets` is registered as a Payload widget with the slug `admin-kit-<key>`, and `layouts` give each role its default: the first of the viewer's roles with a key, else `default`. A layout item is `{ widget: "<key>", width }`, or `{ payloadWidget: "<slug>", width, data? }` for another plugin's widget (`workflows-plugin`) or Payload's own `collections`. Widths are Payload's: `x-small` 25 %, `small` 33 %, `medium` 50 %, `large` 66 %, `x-large` 75 %, `full`.
 
-The default layout leaves out widgets whose collection the viewer cannot read and widgets whose `roles` exclude the viewer. A widget that reaches a layout anyway shows a "You can't open …" frame.
+The default layout leaves out widgets whose collection the viewer cannot read and widgets whose `roles` exclude the viewer. A widget that reaches a layout anyway shows a "You can't open …" frame. So does every widget, `custom` ones included, for a user who may not open the admin: Payload's own widget action asks only for a session.
 
 Each user shows and hides widgets in the [settings dialog](#settings). Payload's own "Dashboard ▾" edit menu (edit mode, add widget, reset) is hidden, so its unfiltered widget list is out of reach.
 

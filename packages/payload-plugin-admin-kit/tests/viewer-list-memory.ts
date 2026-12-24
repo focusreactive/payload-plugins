@@ -230,6 +230,7 @@ export const configReq = ({
   const payload = {
     config: {
       routes: { admin: "/admin" },
+      admin: { user: "users" },
       collections: configs,
       globals: globals.map((slug) => ({ slug, label: `Global ${slug}` })),
       custom: { ...custom, adminKit: options },

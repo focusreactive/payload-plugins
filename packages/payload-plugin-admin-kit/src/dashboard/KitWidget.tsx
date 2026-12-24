@@ -1,6 +1,7 @@
+import { principalOf } from "@focus-reactive/payload-plugin-guard";
 import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerComponent";
 import type { PayloadRequest, SanitizedPermissions, WidgetServerProps } from "payload";
-import { isValidElement, type ReactElement } from "react";
+import { isValidElement } from "react";
 
 import { SLUG_PREFIX } from "../constants";
 import { readRange } from "../data";
@@ -269,12 +270,9 @@ const renderWidget = ({ req, permissions, options, key, spec, serverProps }: Ren
   });
 };
 
-const widgetView = (props: WidgetServerProps) => {
-  const { req, permissions, widgetSlug } = props;
+const widgetView = (props: WidgetServerProps, key: string) => {
+  const { req, permissions } = props;
   const options = kitOptions(req.payload.config);
-  const key = widgetSlug.startsWith(SLUG_PREFIX)
-    ? widgetSlug.slice(SLUG_PREFIX.length)
-    : widgetSlug;
   const widgets = options.dashboard?.widgets ?? {};
   const spec = Object.hasOwn(widgets, key) ? widgets[key] : undefined;
   if (!spec) {
@@ -289,20 +287,28 @@ const widgetView = (props: WidgetServerProps) => {
   return renderWidget({ req, permissions, options, key, spec, serverProps: props });
 };
 
-const settled = async (view: ReactElement<{ data: Promise<unknown> }>) => {
+const settled = async (data: unknown) => {
   try {
-    await view.props.data;
+    await data;
   } catch {
     // WidgetBody shows the error frame for a failed read.
   }
-  return view;
 };
 
-export const KitWidget = (props: WidgetServerProps) => {
-  const view = widgetView(props);
+export const KitWidget = async (props: WidgetServerProps) => {
+  const { req, widgetSlug } = props;
+  const key = widgetSlug.startsWith(SLUG_PREFIX)
+    ? widgetSlug.slice(SLUG_PREFIX.length)
+    : widgetSlug;
+  // Payload's render-widget action asks only for a session, so the panel check is the kit's.
+  if ((await principalOf(req)).kind !== "panel") {
+    return <WidgetFrame noAccess={key} state="no-access" title={key} />;
+  }
+
+  const view = widgetView(props, key);
   // Next 16 dev only: widget reads that finish after the shell has flushed break React's debug channel.
-  const streamed = isValidElement<{ data?: unknown }>(view) && view.props.data instanceof Promise;
-  return process.env.NODE_ENV === "development" && streamed
-    ? settled(view as ReactElement<{ data: Promise<unknown> }>)
-    : view;
+  if (process.env.NODE_ENV === "development" && isValidElement<{ data?: unknown }>(view)) {
+    await settled(view.props.data);
+  }
+  return view;
 };
