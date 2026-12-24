@@ -7,7 +7,7 @@ import {
   settleQuery,
   windowOf,
 } from "../context";
-import { depthFor, rowItem, rowPaths } from "../values";
+import { depthFor, publishedIds, rowItem, rowPaths } from "../values";
 
 const DEFAULT_LIMIT = 5;
 
@@ -37,6 +37,7 @@ export const loadRecords = (
       if (docs.length === 0) {
         return { state: "empty" };
       }
+      const published = await publishedIds(ctx, { collection, docs, row: spec.row });
       return ready({
         total: totalDocs,
         href:
@@ -45,7 +46,7 @@ export const loadRecords = (
             window: windowOf(ctx, spec.date),
           })) ?? list.href,
         rows: docs.map((doc) =>
-          rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date })
+          rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date, published })
         ),
       });
     },

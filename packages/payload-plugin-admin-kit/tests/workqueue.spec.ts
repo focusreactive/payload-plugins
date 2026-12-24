@@ -111,6 +111,28 @@ describe("work queue", () => {
     expect(ctx.asked[0]?.read).toMatchObject({ limit: 3 });
   });
 
+  it("tells a published page with changes from a page never published", async () => {
+    const ctx = withRows([
+      { id: "a", title: "Live", createdAt: daysBefore(2), _status: "draft" },
+      { id: "b", title: "New", createdAt: daysBefore(1), _status: "draft" },
+    ]);
+    const { open } = ctx.lists;
+    ctx.lists.open = (args) =>
+      args.draft === false
+        ? withRows([{ id: "a", _status: "published" }]).lists.open(args)
+        : open(args);
+
+    const result = await loadQueue(ctx, { ...review, row: { title: "title", status: "_status" } });
+    expect(result).toMatchObject({
+      model: {
+        rows: [
+          { status: { label: "adminKit:rowUnpublishedChanges" } },
+          { status: { label: "draft" } },
+        ],
+      },
+    });
+  });
+
   it("is empty when the queue has no rows", async () => {
     expect(await loadQueue(withRows([]), review)).toEqual({
       state: "empty",

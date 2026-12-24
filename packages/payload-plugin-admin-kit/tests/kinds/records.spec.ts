@@ -2,6 +2,7 @@ import type { FlattenedField } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories";
+import type { RowItem } from "../../src/types";
 import { daysBefore, type Doc, forbidden, memoryContext, memoryHref } from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
@@ -120,9 +121,71 @@ describe("record list", () => {
         ],
       },
     });
-    expect(ctx.asked).toEqual([
-      { op: "rows", args: { collection: "page" }, read: { sort: "title", limit: 5, depth: 0 } },
-    ]);
+    expect(ctx.asked[0]).toEqual({
+      op: "rows",
+      args: { collection: "page" },
+      read: { sort: "title", limit: 5, depth: 0 },
+    });
+  });
+
+  describe("the status of a page with drafts", () => {
+    const live = { id: 1, title: "Live, edited", _status: "draft" };
+    const never = { id: 2, title: "Never published", _status: "draft" };
+    const published = { id: 3, title: "Published", _status: "published" };
+
+    const withPublished = (latest: Doc[], publishedIds: unknown[]) => {
+      const ctx = context({ page: latest });
+      const { open } = ctx.lists;
+      ctx.lists.open = (args) =>
+        args.draft === false
+          ? context({
+              page: latest.map((doc) => ({
+                ...doc,
+                _status: publishedIds.includes(doc.id) ? "published" : "draft",
+              })),
+            }).lists.open(args)
+          : open(args);
+      return { ctx, opened: vi.spyOn(ctx.lists, "open") };
+    };
+    const rowsOf = async (ctx: ReturnType<typeof context>, spec = pages) =>
+      ((await loadRecords(ctx, spec)) as { model: { rows: RowItem[] } }).model.rows;
+
+    it("reads Unpublished changes over a published version, and Draft without one", async () => {
+      const { ctx, opened } = withPublished([live, never, published], [1, 3]);
+      const rows = await rowsOf(ctx);
+
+      expect(rows.map(({ title, status }) => [title, status?.label, status?.value])).toEqual([
+        ["Live, edited", "adminKit:rowUnpublishedChanges", "draft"],
+        ["Never published", "Draft", "draft"],
+        ["Published", "Published", "published"],
+      ]);
+      expect(opened).toHaveBeenCalledTimes(2);
+      expect(opened).toHaveBeenLastCalledWith({
+        collection: "page",
+        where: { id: { in: [1, 2] }, _status: { equals: "published" } },
+        draft: false,
+      });
+    });
+
+    it("says so where the status is a row's meta or aside", async () => {
+      const { ctx } = withPublished([live], [1]);
+      const row = { title: "title", meta: ["_status"], aside: { field: "_status" } };
+      const [first] = await rowsOf(ctx, { ...pages, row });
+      expect(first).toMatchObject({
+        meta: "adminKit:rowUnpublishedChanges",
+        aside: { kind: "text", text: "adminKit:rowUnpublishedChanges" },
+      });
+    });
+
+    it("asks nothing more when no row is a draft, or the status is not shown", async () => {
+      const none = withPublished([published], [3]);
+      await rowsOf(none.ctx);
+      expect(none.opened).toHaveBeenCalledTimes(1);
+
+      const hidden = withPublished([live], [1]);
+      await rowsOf(hidden.ctx, { ...pages, row: { title: "title" } });
+      expect(hidden.opened).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("limits to the window on its date field, joins meta paths and reads relations one level deep", async () => {

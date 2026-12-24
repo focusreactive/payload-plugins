@@ -12,6 +12,7 @@ export const en = {
   seriesWeekly: "Weekly counts",
 
   rowWaiting: "{{age}} waiting",
+  rowUnpublishedChanges: "Unpublished changes",
 
   queueWaiting: "{{count}} waiting · oldest first",
 

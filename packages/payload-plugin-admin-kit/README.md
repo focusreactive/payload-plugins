@@ -346,7 +346,7 @@ Widgets are built with factories from the package root. Every kind takes `label`
 | `stale` | `collections, days` | documents not updated in `days`, oldest first |
 | `custom` | `Component, fields?, maxWidth?` | your own server component (below) |
 
-`row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`), and a field with several values shows them all. `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
+`row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`), and a field with several values shows them all. A `_status` path reads "Unpublished changes" on a draft whose document has a published version the viewer can read, and "Draft" on one without. `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
 
 A link opens the rows its number counts, with one condition on a `{ preset }` link:
 
@@ -477,7 +477,7 @@ There is no database migration. Saved dashboard layouts keep working.
 
 ## Known limits
 
-- Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A preset is looked up once per request, however many entries, chips and widgets name it. A chip list reads one count per chip, plus one preset read when the user's stored preset is not one of the chips. On a collection list page without `preset` in the URL, the sidebar also reads the viewer's stored preset for that list.
+- Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A dashboard list that shows `_status` adds one read for its draft rows. A preset is looked up once per request, however many entries, chips and widgets name it. A chip list reads one count per chip, plus one preset read when the user's stored preset is not one of the chips. On a collection list page without `preset` in the URL, the sidebar also reads the viewer's stored preset for that list.
 - On a collection without drafts, totals, chip counts and sidebar counts use Payload's `count` operation, so a collection hook that scopes reads only when `operation` is `"read"` does not apply to them, as it doesn't to Payload's own `/count` endpoint. Scope what a role sees with `access.read` or `admin.baseFilter`.
 - Recent activity without the audit-log plugin cannot say who made a change.
 - A saved dashboard layout gets new role defaults only by the user's choice in the settings dialog, never automatically.

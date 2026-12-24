@@ -353,6 +353,54 @@ describe("the draft rule", () => {
     );
     await kit.payload.delete({ collection: "pages", id: page.id });
   });
+
+  it("tells a live page with unpublished changes from a draft that was never or is no longer live", async () => {
+    const { payload } = kit;
+    const add = (title: string, _status: "draft" | "published") =>
+      payload.create({
+        collection: "pages",
+        data: { title, _status, status: "idea", owner: editor.id } as never,
+        draft: _status === "draft",
+      });
+    const edited = await add("S edited", "published");
+    await payload.update({
+      collection: "pages",
+      id: edited.id,
+      data: { title: "S edited again" } as never,
+      draft: true,
+    });
+    const withdrawn = await add("S withdrawn", "published");
+    await payload.update({
+      collection: "pages",
+      id: withdrawn.id,
+      data: { _status: "draft" } as never,
+    });
+    const created = [
+      edited,
+      withdrawn,
+      await add("S live", "published"),
+      await add("S new", "draft"),
+    ];
+
+    const spec = recordList({
+      label: "Pages",
+      collection: "pages",
+      where: { title: { like: "S " } },
+      sort: "title",
+      row: { title: "title", status: "_status" },
+    });
+    const { rows } = ready(await loadRecords(await contextFor(editor), spec));
+    expect(rows.map(({ title, status }) => [title, status?.label])).toEqual([
+      ["S edited again", "Unpublished changes"],
+      ["S live", "Published"],
+      ["S new", "Draft"],
+      ["S withdrawn", "Draft"],
+    ]);
+
+    for (const { id } of created) {
+      await payload.delete({ collection: "pages", id });
+    }
+  });
 });
 
 describe("recent activity through the audit log", () => {

@@ -2,7 +2,7 @@ import { QUEUE_SORT } from "../../constants";
 import type { QueueSpec, RowsModel, WidgetState } from "../../types";
 import { type KindContext, ready, settle, specLabel } from "../context";
 import { collectionName, translate } from "../shared";
-import { depthFor, rowItem, rowPaths } from "../values";
+import { depthFor, publishedIds, rowItem, rowPaths } from "../values";
 
 const DEFAULT_LIMIT = 5;
 const HOUR = 3_600_000;
@@ -48,6 +48,11 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       if (docs.length === 0) {
         return { state: "empty" };
       }
+      const published = await publishedIds(ctx, {
+        collection: queue.collection,
+        docs,
+        row: spec.row,
+      });
       const now = Date.now();
       return ready({
         total: totalDocs,
@@ -55,6 +60,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
         rows: docs.map((doc) => {
           const row = rowItem(ctx.req, queue.collection, doc, {
             row: { ...spec.row, aside: spec.row?.aside ?? "age" },
+            published,
           });
           const created = Date.parse(String(doc.createdAt));
           return spec.lateAfterHours === undefined || Number.isNaN(created)

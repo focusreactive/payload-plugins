@@ -2,7 +2,8 @@ import { getTranslation } from "@payloadcms/translations";
 import type { FlattenedField, PayloadRequest } from "payload";
 
 import type { Image, RowAside, RowItem, RowSpec, StatusTone } from "../types";
-import { collectionConfig, documentHref, documentTitle } from "./shared";
+import type { KindContext } from "./context";
+import { collectionConfig, documentHref, documentTitle, translate } from "./shared";
 
 const segments = (path: string) => path.split(".");
 
@@ -111,6 +112,34 @@ export const rowPaths = (row: Partial<RowSpec> | undefined): string[] => {
   ];
 };
 
+const STATUS = "_status";
+
+export const publishedIds = async (
+  { lists }: Pick<KindContext, "lists">,
+  {
+    collection,
+    docs,
+    row,
+  }: { collection: string; docs: Record<string, unknown>[]; row?: Partial<RowSpec> }
+): Promise<Set<unknown>> => {
+  const drafts = rowPaths(row).includes(STATUS)
+    ? docs.filter((doc) => doc[STATUS] === "draft").map(({ id }) => id)
+    : [];
+  if (drafts.length === 0) {
+    return new Set();
+  }
+
+  // With draft: false the row is the live version; a document never published stays a draft there.
+  const live = await lists
+    .open({
+      collection,
+      where: { id: { in: drafts }, [STATUS]: { equals: "published" } },
+      draft: false,
+    })
+    .rows({ select: { [STATUS]: true }, limit: drafts.length, depth: 0 });
+  return new Set(live.docs.map(({ id }) => id));
+};
+
 const TONES: Record<string, StatusTone> = {
   draft: "accent",
   new: "accent",
@@ -120,17 +149,23 @@ const TONES: Record<string, StatusTone> = {
 };
 
 const asideOf = (
-  req: PayloadRequest,
-  collection: string,
   doc: Record<string, unknown>,
-  { aside, date }: { aside: RowSpec["aside"]; date: string | undefined }
+  {
+    aside,
+    date,
+    display,
+  }: {
+    aside: RowSpec["aside"];
+    date: string | undefined;
+    display: (path: string) => string | undefined;
+  }
 ): RowAside | undefined => {
   if (aside === "age" || aside === "date") {
     const value = valueAt(doc, aside === "age" ? "createdAt" : (date ?? "updatedAt"));
     return typeof value === "string" ? { kind: aside, date: value } : undefined;
   }
   if (aside) {
-    const text = displayValue(req, collection, doc, aside.field);
+    const text = display(aside.field);
     return text ? { kind: "text", text } : undefined;
   }
   return undefined;
@@ -140,16 +175,21 @@ export const rowItem = (
   req: PayloadRequest,
   collection: string,
   doc: Record<string, unknown>,
-  { row, date }: { row?: Partial<RowSpec>; date?: string } = {}
+  { row, date, published }: { row?: Partial<RowSpec>; date?: string; published?: Set<unknown> } = {}
 ): RowItem => {
-  const title = row?.title ? displayValue(req, collection, doc, row.title) : undefined;
+  const display = (path: string) =>
+    path === STATUS && doc[STATUS] === "draft" && published?.has(doc.id)
+      ? translate(req)("rowUnpublishedChanges")
+      : displayValue(req, collection, doc, path);
+
+  const title = row?.title ? display(row.title) : undefined;
   const metaPaths = typeof row?.meta === "string" ? [row.meta] : (row?.meta ?? []);
   const meta = metaPaths
-    .map((path) => displayValue(req, collection, doc, path))
+    .map(display)
     .filter((text): text is string => text !== undefined)
     .join(" · ");
   const [statusValue] = row?.status ? [valueAt(doc, row.status)].flat() : [];
-  const aside = asideOf(req, collection, doc, { aside: row?.aside, date });
+  const aside = asideOf(doc, { aside: row?.aside, date, display });
   const image = row?.image ? imageAt(doc, row.image, title ?? "") : undefined;
   return {
     id: String(doc.id),
@@ -160,7 +200,7 @@ export const rowItem = (
       ? {
           status: {
             value: statusValue,
-            label: displayValue(req, collection, doc, row.status) ?? statusValue,
+            label: display(row.status) ?? statusValue,
             tone: TONES[statusValue] ?? "neutral",
           },
         }
