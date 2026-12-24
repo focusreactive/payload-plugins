@@ -49,6 +49,11 @@ const dashboard = {
       { widget: "quotes", width: "small" as const },
       { widget: "pages", width: "medium" as const },
     ],
+    admin: [
+      { widget: "quotes", width: "small" as const },
+      { widget: "pages", width: "medium" as const },
+      { payloadWidget: "collections", width: "full" as const, data: { scope: "mine" } },
+    ],
   },
 };
 
@@ -139,6 +144,16 @@ beforeEach(async () => {
 });
 
 describe("GET dashboard settings", () => {
+  it("asks for one stored layout, not every row", async () => {
+    const find = vi.spyOn(payload, "find");
+    await get(editor);
+    const limits = find.mock.calls
+      .filter(([args]) => args.collection === "payload-preferences")
+      .map(([args]) => args.limit);
+    find.mockRestore();
+    expect(limits).toEqual([1]);
+  });
+
   it("refuses a request without an admin user", async () => {
     const response = await endpoint("get").handler({ payload, user: null } as never);
     expect(response.status).toBe(401);
@@ -165,6 +180,7 @@ describe("GET dashboard settings", () => {
       "trend",
       "secret",
       "staff",
+      "collections",
     ]);
   });
 
@@ -243,6 +259,19 @@ describe("POST dashboard settings", () => {
       "admin-kit-pages-1",
     ]);
     expect(body.layout[0]).toMatchObject({ width: "small" });
+  });
+
+  it("gives a Payload widget back the data its role layout has", async () => {
+    const [workflows] = (await get(admin)).body.layout.slice(-1);
+    expect(workflows).toMatchObject({ id: "collections-2", data: { scope: "mine" } });
+
+    await send(admin, { intent: "hide", widget: "collections" });
+    const { body } = await send(admin, { intent: "show", widget: "collections" });
+    expect(body.layout.at(-1)).toEqual({
+      ...workflows,
+      id: expect.stringMatching(/^collections-/u),
+    });
+    expect(await itemsFromPreferences(payload, admin)).toEqual(body.layout);
   });
 
   it("appends a widget outside the role default", async () => {
@@ -408,6 +437,7 @@ describe("POST dashboard settings", () => {
     expect(ids((await get(admin)).body)).toEqual([
       "admin-kit-quotes-0",
       "admin-kit-pages-1",
+      "collections-2",
       expect.stringMatching(/^admin-kit-secret-\d+$/u),
     ]);
     expect(ids((await get(editor)).body)).toEqual(["admin-kit-quotes-0"]);

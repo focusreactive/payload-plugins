@@ -40,7 +40,7 @@ export const defaultWidth = (spec: WidgetSpec): WidgetWidth =>
 export const toggleWidget = (
   layout: LayoutPref[],
   widget: Pick<SettingsWidget, "slug" | "defaultWidth" | "minWidth" | "maxWidth">,
-  { on, roleSlugs, now }: { on: boolean; roleSlugs: string[]; now: number }
+  { on, roleLayout, now }: { on: boolean; roleLayout: LayoutPref[]; now: number }
 ): LayoutPref[] => {
   const shown = layout.some((item) => slugOfId(item.id) === widget.slug);
   if (!on) {
@@ -50,13 +50,16 @@ export const toggleWidget = (
     return layout;
   }
 
+  const roleSlugs = roleLayout.map(({ id }) => slugOfId(id));
+  const position = roleSlugs.indexOf(widget.slug);
+  const data = roleLayout[position]?.data;
   const added: LayoutPref = {
     id: `${widget.slug}-${now}`,
     width: widget.defaultWidth,
     minWidth: widget.minWidth ?? "x-small",
     maxWidth: widget.maxWidth ?? "full",
+    ...(data ? { data } : {}),
   };
-  const position = roleSlugs.indexOf(widget.slug);
   if (position === -1) {
     return [...layout, added];
   }

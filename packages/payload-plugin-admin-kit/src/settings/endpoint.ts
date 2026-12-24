@@ -53,10 +53,11 @@ const layoutWhere = (user: TypedUser): Where => ({
 // Payload's dashboard reads the newest row (Drizzle's -createdAt; on a tie, the first inserted).
 const LAYOUT_ORDER = ["-createdAt", "id"];
 
-const layoutRows = async (req: PayloadRequest, user: TypedUser) => {
+const layoutRows = async (req: PayloadRequest, user: TypedUser, limit = 0) => {
   const { docs } = await caller(req).find({
     collection: PREFERENCES,
     depth: 0,
+    limit,
     pagination: false,
     sort: LAYOUT_ORDER,
     where: layoutWhere(user),
@@ -68,7 +69,7 @@ const readLayout = async (
   req: PayloadRequest,
   user: TypedUser
 ): Promise<LayoutValue | undefined> => {
-  const [newest] = await layoutRows(req, user);
+  const [newest] = await layoutRows(req, user, 1);
   const value = newest?.value;
   return value && typeof value === "object" ? (value as LayoutValue) : undefined;
 };
@@ -206,7 +207,11 @@ export const parseIntent = (body: unknown): LayoutIntent => {
   throw new GuardError(400, "Expected a show, hide or reset intent");
 };
 
-const nextLayout = (state: SettingsState, intent: LayoutIntent): LayoutValue => {
+const nextLayout = (
+  state: SettingsState,
+  roleLayout: LayoutPref[],
+  intent: LayoutIntent
+): LayoutValue => {
   if (intent.intent === "reset") {
     return { layouts: null, adminKit: { defaults: state.roleDefaults } };
   }
@@ -214,11 +219,10 @@ const nextLayout = (state: SettingsState, intent: LayoutIntent): LayoutValue => 
   if (!widget) {
     throw new GuardError(400, "Unknown widget");
   }
-  const slugs = new Map(state.widgets.map((entry) => [entry.key, entry.slug]));
   return {
     layouts: toggleWidget(state.layout, widget, {
       on: intent.intent === "show",
-      roleSlugs: state.roleDefaults.map((key) => slugs.get(key) ?? key),
+      roleLayout,
       now: Date.now(),
     }),
     adminKit: {
@@ -249,7 +253,8 @@ export const readSettings =
 export const writeSettings =
   (options: DashboardKitOptions) => async (args: PanelHandlerArgs<LayoutIntent>) => {
     const viewer = await viewerOf(args, options);
-    const value = nextLayout(await dashboardState(viewer), args.input);
+    const { roleLayout } = catalogState(viewer);
+    const value = nextLayout(await dashboardState(viewer), roleLayout, args.input);
     await writeLayout(viewer.req, viewer.user, value);
     return dashboardState(viewer);
   };

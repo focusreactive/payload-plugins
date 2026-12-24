@@ -18,7 +18,12 @@ const item = (slug: string, suffix: number | string, width: LayoutPref["width"] 
   maxWidth: "full" as const,
 });
 
-const roleSlugs = ["admin-kit-band", "admin-kit-quotes", "workflows", "admin-kit-recent"];
+const roleLayout: LayoutPref[] = [
+  item("admin-kit-band", 0, "full"),
+  item("admin-kit-quotes", 1, "medium"),
+  { ...item("workflows", 2, "full"), data: { scope: "mine" } },
+  item("admin-kit-recent", 3),
+];
 
 describe("slugOfId", () => {
   it("recovers the widget slug the way Payload does, dashes in the slug included", () => {
@@ -41,7 +46,7 @@ describe("toggleWidget", () => {
       { slug: "admin-kit-recent", defaultWidth: "small" },
       {
         on: false,
-        roleSlugs,
+        roleLayout,
         now: 5,
       }
     );
@@ -54,7 +59,7 @@ describe("toggleWidget", () => {
       { slug: "workflows", defaultWidth: "full" },
       {
         on: false,
-        roleSlugs,
+        roleLayout,
         now: 5,
       }
     );
@@ -65,7 +70,7 @@ describe("toggleWidget", () => {
     const next = toggleWidget(
       layout,
       { slug: "admin-kit-quotes", defaultWidth: "medium" },
-      { on: true, roleSlugs, now: 7 }
+      { on: true, roleLayout, now: 7 }
     );
     expect(next.map((entry) => entry.id)).toEqual([
       "admin-kit-band-0",
@@ -81,11 +86,18 @@ describe("toggleWidget", () => {
     });
   });
 
+  it("on brings back the data the role's layout gives a widget", () => {
+    const workflows = { slug: "workflows", defaultWidth: "full" as const };
+    const hidden = toggleWidget(layout, workflows, { on: false, roleLayout, now: 7 });
+    const shown = toggleWidget(hidden, workflows, { on: true, roleLayout, now: 8 });
+    expect(shown[1]).toEqual({ ...item("workflows", 8, "full"), data: { scope: "mine" } });
+  });
+
   it("on with a role default whose predecessors are all gone lands first", () => {
     const next = toggleWidget(
       [item("admin-kit-recent", 2)],
       { slug: "admin-kit-band", defaultWidth: "full" },
-      { on: true, roleSlugs, now: 7 }
+      { on: true, roleLayout, now: 7 }
     );
     expect(next.map((entry) => entry.id)).toEqual(["admin-kit-band-7", "admin-kit-recent-2"]);
   });
@@ -94,7 +106,7 @@ describe("toggleWidget", () => {
     const next = toggleWidget(
       layout,
       { slug: "admin-kit-heat", defaultWidth: "large", minWidth: "medium", maxWidth: "large" },
-      { on: true, roleSlugs, now: 8 }
+      { on: true, roleLayout, now: 8 }
     );
     expect(next.at(-1)).toEqual({
       id: "admin-kit-heat-8",
@@ -111,7 +123,7 @@ describe("toggleWidget", () => {
       { slug: "admin-kit-recent", defaultWidth: "small" },
       {
         on: true,
-        roleSlugs,
+        roleLayout,
         now: 8,
       }
     );
@@ -122,7 +134,7 @@ describe("toggleWidget", () => {
     const next = toggleWidget(
       layout,
       { slug: "admin-kit-quote-trend", defaultWidth: "large" },
-      { on: true, roleSlugs, now: 1_733_140_000_000 }
+      { on: true, roleLayout, now: 1_733_140_000_000 }
     );
     expect(next.map((entry) => slugOfId(entry.id))).toEqual([
       "admin-kit-band",
