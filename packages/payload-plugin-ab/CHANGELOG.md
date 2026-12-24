@@ -1,3 +1,15 @@
+# @focus-reactive/payload-plugin-ab [5.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.4...@focus-reactive/payload-plugin-ab@5.0.0) (2026-12-24)
+
+
+* feat(ab)!: replace the Vercel Edge Config adapter with Global Config ([#418](https://github.com/focusreactive/payload-plugins/issues/418)) ([f1989de](https://github.com/focusreactive/payload-plugins/commit/f1989de6efba8f66c73df2b80bc2e549b5f492d0))
+
+
+### BREAKING CHANGES
+
+* the vercel-edge adapter is removed; import vercelGlobalAdapter from @focus-reactive/payload-plugin-ab/adapters/vercel-global and install @vercel/global-config instead of @vercel/edge-config.
+
+* fix(ab): keep the Global Config manifest when a read fails
+
 ## @focus-reactive/payload-plugin-ab [4.0.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.3...@focus-reactive/payload-plugin-ab@4.0.4) (2026-12-16)
 
 ## @focus-reactive/payload-plugin-ab [4.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@4.0.2...@focus-reactive/payload-plugin-ab@4.0.3) (2026-12-11)
