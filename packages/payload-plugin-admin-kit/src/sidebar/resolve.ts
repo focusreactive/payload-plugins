@@ -26,7 +26,7 @@ export type Viewer = {
   permissions: SanitizedPermissions;
   visibleEntities: VisibleEntities;
   roles: string[];
-  opensViews: boolean;
+  openViews: ReadonlySet<string>;
 };
 
 export type EntryRead = { count?: number; href?: string; preset?: string };
@@ -39,7 +39,7 @@ export type ResolveArgs = Viewer & {
 };
 
 export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
-  const { options, permissions, visibleEntities, roles, opensViews } = viewer;
+  const { options, permissions, visibleEntities, roles, openViews } = viewer;
   const readableCollection = (slug: string) =>
     visibleEntities.collections.includes(slug) && Boolean(permissions.collections?.[slug]?.read);
   if (!allowedFor(entry.roles, roles)) {
@@ -58,8 +58,7 @@ export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
     const queue = options.queues?.[entry.queue];
     return Boolean(queue) && readableCollection(queue?.collection ?? "");
   }
-  const view = options.views?.[entry.view];
-  return opensViews && Boolean(view) && allowedFor(view?.roles ?? [], roles);
+  return openViews.has(entry.view);
 };
 
 // The list view keeps the last ?preset= and ?sort= in preferences; only empty values clear them.

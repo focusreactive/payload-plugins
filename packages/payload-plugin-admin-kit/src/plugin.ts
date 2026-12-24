@@ -6,7 +6,7 @@ import {
 import type { Config, Plugin } from "payload";
 
 import { applyBranding, replacedGraphics } from "./branding/config";
-import { type AdminKitCapability, CAPABILITIES, SYSTEM_KEY } from "./capabilities";
+import { type AdminKitCapability, capabilitiesOf, SYSTEM_KEY } from "./capabilities";
 import { DASHBOARD_SETTINGS_ROUTE, PLUGIN, SEARCH_ROUTE } from "./constants";
 import { applyDashboard } from "./dashboard/config";
 import { PRESETS } from "./data";
@@ -67,38 +67,39 @@ const registerEndpoints = (guard: Guard<AdminKitCapability>, options: AdminKitOp
   }
 };
 
-const guardedKit = createGuardedPlugin<AdminKitOptions, AdminKitCapability>({
-  name: PLUGIN,
-  capabilities: CAPABILITIES,
-  reads: () => ["payload-jobs", PRESETS],
-  setup: ({ config: incoming, options: { access: _access, ...options }, guard }) => {
-    const replaced = {
-      nav: replacedNav(incoming, options),
-      graphics: replacedGraphics(incoming, options),
-    };
-    const config = withTranslations(
-      STEPS.reduce((current, apply) => apply(current, options), incoming)
-    );
-    registerEndpoints(guard, options);
+const guardedKit = (views: AdminKitOptions["views"]) =>
+  createGuardedPlugin<AdminKitOptions, AdminKitCapability>({
+    name: PLUGIN,
+    capabilities: capabilitiesOf({ views }),
+    reads: () => ["payload-jobs", PRESETS],
+    setup: ({ config: incoming, options: { access: _access, ...options }, guard }) => {
+      const replaced = {
+        nav: replacedNav(incoming, options),
+        graphics: replacedGraphics(incoming, options),
+      };
+      const config = withTranslations(
+        STEPS.reduce((current, apply) => apply(current, options), incoming)
+      );
+      registerEndpoints(guard, options);
 
-    return {
-      ...config,
-      custom: { ...config.custom, adminKit: options, [SYSTEM_KEY]: guard.system },
-      onInit: async (payload) => {
-        await config.onInit?.(payload);
-        if (process.env.NODE_ENV === "production") {
-          return;
-        }
-        for (const warning of await devWarnings(payload, options, replaced)) {
-          payload.logger.warn(warning);
-        }
-      },
-    };
-  },
-});
+      return {
+        ...config,
+        custom: { ...config.custom, adminKit: options, [SYSTEM_KEY]: guard.system },
+        onInit: async (payload) => {
+          await config.onInit?.(payload);
+          if (process.env.NODE_ENV === "production") {
+            return;
+          }
+          for (const warning of await devWarnings(payload, options, replaced)) {
+            payload.logger.warn(warning);
+          }
+        },
+      };
+    },
+  });
 
 export const adminKitPlugin = (
   options: GuardedPluginOptions<AdminKitOptions, AdminKitCapability>
 ): Plugin =>
   // Runs after workflows (0), mcp (10) and audit-log, wherever it sits in `plugins`.
-  Object.assign(guardedKit(options), { order: 100 });
+  Object.assign(guardedKit(options.views)(options), { order: 100 });

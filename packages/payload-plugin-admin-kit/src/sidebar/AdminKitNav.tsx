@@ -11,7 +11,7 @@ import {
   viewerReq,
 } from "../payload-compat";
 import { SettingsMenuButton } from "../payload-compat.client";
-import { holds } from "../capabilities";
+import { openViewsOf } from "../capabilities";
 import { kitOptions } from "../options";
 import { savedViews } from "../saved-view";
 import { viewerRoles } from "../roles";
@@ -97,7 +97,7 @@ export const AdminKitNav = async (props: NavProps) => {
     permissions,
     visibleEntities,
     roles: viewerRoles(options, viewerRequest.user),
-    opensViews: await holds(viewerRequest, "openViews"),
+    openViews: await openViewsOf(viewerRequest, options),
   };
   const { importMap } = payload;
   const renderIcon = (icon: PayloadComponent | undefined) =>

@@ -76,7 +76,7 @@ const resolve = (
     permissions: readAll,
     visibleEntities: { collections: ["pages", "posts", "playground"], globals: ["header"] },
     roles: ["editor"],
-    opensViews: true,
+    openViews: new Set(["team"]),
     i18n,
     reads: new Map(
       configured(options).flatMap((entry, index) => {
@@ -331,10 +331,10 @@ describe("resolveSidebar", () => {
     expect(entries(sidebar).map((entry) => entry.count)).toEqual([12, undefined]);
   });
 
-  it("links a view to its path and hides it from a role outside the view's roles", () => {
+  it("links a view to its path and hides it from a viewer without its capability", () => {
     const options: AdminKitOptions = {
       views: {
-        team: { path: "/team-overview", Component: "./Team#Team", label: "Team", roles: ["admin"] },
+        team: { path: "/team-overview", Component: "./Team#Team", label: "Team" },
       },
       sidebar: {
         sections: [
@@ -347,11 +347,10 @@ describe("resolveSidebar", () => {
       },
     };
 
-    expect(entries(resolve(options, { roles: ["editor"] }))).toEqual([]);
     expect(entries(resolve(options, { roles: ["admin"] }))).toEqual([
       expect.objectContaining({ id: "nav-view-team", href: "/admin/team-overview", label: "Team" }),
     ]);
-    expect(entries(resolve(options, { roles: ["admin"], opensViews: false }))).toEqual([]);
+    expect(entries(resolve(options, { openViews: new Set(["reports"]) }))).toEqual([]);
   });
 
   it("clears the queue's preset and order on the plain entry of a collection with a queue", () => {
@@ -689,7 +688,7 @@ describe("sidebarWarnings", () => {
     ];
     const warnings = sidebarWarnings(project, {
       queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
-      views: { team: { path: "/team", Component: "./Team#Team", label: "Team", roles: [] } },
+      views: { team: { path: "/team", Component: "./Team#Team", label: "Team" } },
       sidebar: { sections: [{ groups: [{ label: "All", entries: placed }] }] },
     });
     expect(warnings).toEqual([

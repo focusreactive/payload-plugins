@@ -45,7 +45,6 @@ export type ViewOptions = {
   path: `/${string}`;
   Component: PayloadComponent;
   label: Label;
-  roles: Roles;
   icon?: PayloadComponent;
 };
 

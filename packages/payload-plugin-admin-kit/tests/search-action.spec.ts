@@ -13,7 +13,10 @@ const lists = () => memory.lists as ReturnType<typeof memoryLists>;
 vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
 vi.mock("@payloadcms/ui", () => ({}));
-vi.mock("../src/capabilities", () => ({ holds: async () => true }));
+vi.mock("../src/capabilities", () => ({
+  holds: async () => true,
+  openViewsOf: async () => new Set(),
+}));
 vi.mock("../src/topbar/SearchDialog", () => ({ SearchDialog: () => null }));
 vi.mock("../src/viewer-list", async (original) => ({
   ...(await original<typeof import("../src/viewer-list")>()),

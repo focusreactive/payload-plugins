@@ -178,7 +178,6 @@ const options: AdminKitOptions = {
       path: "/team-overview",
       Component: "/components/admin/TeamOverviewView#TeamOverviewView",
       label: "Team overview",
-      roles: ["admin"],
       icon: icon("TeamIcon"),
     },
   },
@@ -332,5 +331,7 @@ const options: AdminKitOptions = {
   },
 };
 
-// ADMIN_KIT_STOCK=1 installs the kit with no options, to compare against stock Payload.
-export const adminKitOptions: AdminKitOptions = process.env.ADMIN_KIT_STOCK ? {} : options;
+// ADMIN_KIT_STOCK=1 compares against stock Payload; the views stay, because the policy has a gate for each.
+export const adminKitOptions: AdminKitOptions = process.env.ADMIN_KIT_STOCK
+  ? { views: options.views }
+  : options;

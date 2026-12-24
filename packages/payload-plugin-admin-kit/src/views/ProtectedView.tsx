@@ -4,8 +4,7 @@ import { notFound, redirect } from "next/navigation.js";
 import type { AdminViewServerProps } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { holds } from "../capabilities";
-import { viewerRoles } from "../roles";
+import { opensView } from "../capabilities";
 import { kitOptions } from "../options";
 import { loginRedirect, viewAccess } from "./access";
 
@@ -14,8 +13,7 @@ export const ProtectedView = async (props: AdminViewServerProps & { viewKey: str
   const { initPageResult, params, payload, searchParams, viewActions } = props;
   const { locale, permissions, req, visibleEntities } = initPageResult;
   const { config } = payload;
-  const options = kitOptions(config);
-  const view = options.views?.[viewKey];
+  const view = kitOptions(config).views?.[viewKey];
   if (!view) {
     notFound();
   }
@@ -23,9 +21,7 @@ export const ProtectedView = async (props: AdminViewServerProps & { viewKey: str
   const decision = viewAccess({
     user: req.user ?? null,
     canAccessAdmin: Boolean(permissions.canAccessAdmin),
-    opensViews: await holds(req, "openViews"),
-    viewerRoles: viewerRoles(options, req.user),
-    allowed: view.roles,
+    opensView: await opensView(req, viewKey),
   });
   if (decision === "login") {
     redirect(loginRedirect(config, view.path));

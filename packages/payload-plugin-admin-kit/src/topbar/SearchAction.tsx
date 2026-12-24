@@ -2,7 +2,7 @@ import { getTranslation } from "@payloadcms/translations";
 import type { PayloadRequest } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { holds } from "../capabilities";
+import { holds, openViewsOf } from "../capabilities";
 import { SEARCH_PATH } from "../constants";
 import { kitOptions } from "../options";
 import { type ActionProps, viewerReq } from "../payload-compat";
@@ -80,7 +80,7 @@ export const SearchAction = async (props: ActionProps) => {
         permissions,
         visibleEntities,
         roles,
-        opensViews: await holds(req, "openViews"),
+        openViews: await openViewsOf(req, options),
       })}
     />
   );

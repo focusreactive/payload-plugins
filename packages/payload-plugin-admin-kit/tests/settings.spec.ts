@@ -306,7 +306,7 @@ describe("labels written as functions", () => {
         permissions: permissionsFor(["redirects"]),
         visibleEntities: { collections: ["redirects"], globals: [] },
         roles: [],
-        opensViews: false,
+        openViews: new Set<string>(),
       },
       renderIcon: () => null,
     });

@@ -76,7 +76,7 @@ describe("sidebar placement", () => {
   it("names a configured view that no sidebar entry uses", () => {
     const config = configWith({
       ...sidebar(),
-      views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
+      views: { reports: { path: "/reports", Component: "./R#R", label: "Reports" } },
     });
 
     expect(checkSidebarPlacement(config)).toEqual({ unplaced: ["view:reports"] });
@@ -89,7 +89,7 @@ describe("sidebar placement", () => {
     const config = configWith(
       {
         ...sidebar(),
-        views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
+        views: { reports: { path: "/reports", Component: "./R#R", label: "Reports" } },
       },
       [{ slug: "events" }]
     );
@@ -104,7 +104,7 @@ describe("sidebar placement", () => {
       ...sidebar({
         sections: [{ groups: [{ label: "Team", entries: [{ view: "reports" }] }] }],
       }),
-      views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
+      views: { reports: { path: "/reports", Component: "./R#R", label: "Reports" } },
     });
 
     expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });

@@ -25,12 +25,12 @@ I want to tailor the admin of my Payload CMS v3 project using
 The plugin replaces the admin sidebar, adds search, a Create menu, a settings dialog and a theme toggle to
 the top bar, brands both themes, and builds a dashboard per role from widgets. It adds no collection.
 Every number, row and search result is read with the viewer's own access.
-It declares three capabilities that the project grants in its access policy:
+It declares these capabilities, which the project grants in its access policy:
 - `search`: the ⌘K search (GET /api/admin-kit/search).
 - `customizeDashboard`: show, hide and reset one's own widgets (GET and POST /api/admin-kit/dashboard-settings).
   It gates the kit's settings only. Payload lets every signed-in user write their own preferences, and the
   dashboard layout is one of them, so do not present this gate as a way to lock a dashboard.
-- `openViews`: open the custom views listed in the `views` option.
+- `openView:<key>`: open the custom view with that key in the `views` option. One capability per view, none without views.
 The `roles` lists in the options only narrow what a capability grants. They never add to it.
 
 ## Step 1: install
@@ -46,8 +46,9 @@ React 19 is required.
 
 Look at the auth collection named in `admin.user`: which field holds the role (`role` or `roles`), and which
 values it has. Ask me:
-"Which roles may search? Which may change their own dashboard? Which may open the custom views?"
-Tell me how many users have no role, because those users will get none of the three, and wait for my answers.
+"Which roles may search? Which may change their own dashboard? Which may open each custom view?"
+If a collection has `enableQueryPresets: true`, also ask: "Which roles may share a saved view with others?"
+Tell me how many users have no role, because those users will get none of them, and wait for my answers.
 
 ## Step 3: the access policy file
 
@@ -61,12 +62,15 @@ plugins: {
   'admin-kit': {
     search: <the gate from my first answer>,
     customizeDashboard: <the gate from my second answer>,
-    openViews: <the gate from my third answer, or nobody without custom views>,
+    'openView:<key>': <the gate from my third answer>, // one line per custom view, none without views
   },
 },
 
 Only if a collection has `enableQueryPresets: true` (sidebar queues and list chips need it), also add:
 collections: { 'payload-query-presets': 'payload-default' }
+and limit who may share a saved view, because queues and list chips find theirs by title. Follow step 3 of
+"Queues" in the plugin's README: a `filterConstraints` function exported from `src/access.policy.ts` and set in
+`queryPresets` of the Payload config, with the roles from my answer.
 
 ## Step 4: register the plugin and wrap the config
 
@@ -121,5 +125,5 @@ Send a session cookie together with an `Origin: http://localhost:3000` header, a
 
 Then sign in once per role and once as a user without a role. Check that the sidebar, the search results,
 the Create menu, the dashboard and the settings dialog show only what that role may open, and that a custom
-view answers "not found" to a role you did not grant `openViews`.
+view answers "not found" to a role you did not grant that view's `openView:<key>`.
 ```

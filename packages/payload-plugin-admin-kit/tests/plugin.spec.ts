@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminKitPlugin, metric, quickActions } from "../src/index";
 import type { AdminKitOptions } from "../src/types";
 import { brewlineTokens } from "./brewline-tokens";
-import { ACCESS } from "./gates";
+import { ACCESS, accessFor } from "./gates";
 
 const RSC = "@focus-reactive/payload-plugin-admin-kit/rsc";
 
@@ -28,7 +28,7 @@ const withPresets = (): Config => ({
 });
 
 const apply = async (options: AdminKitOptions = {}, config = hostConfig()): Promise<Config> =>
-  adminKitPlugin({ ...options, access: ACCESS })(config);
+  adminKitPlugin({ ...options, access: accessFor(options.views) })(config);
 
 const lowSidebarInk = () => {
   const tokens = brewlineTokens();
@@ -255,7 +255,6 @@ describe("adminKitPlugin", () => {
           path: "/team",
           Component: "./Team#Team",
           label: "Team",
-          roles: ["admin"],
           icon: "./icons#Team",
         },
       },
@@ -289,6 +288,23 @@ describe("adminKitPlugin", () => {
     expect(messages.some((message) => message.includes('global "missing"'))).toBe(true);
   });
 
+  it("warns that any admin user can share a view until the project says who may", async () => {
+    const options: AdminKitOptions = {
+      queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
+    };
+    const warningsWith = async (queryPresets?: Partial<NonNullable<Config["queryPresets"]>>) => {
+      const config = await apply(options, { ...withPresets(), queryPresets } as Config);
+      const { payload, warn } = fakePayload(config, 1);
+      await config.onInit?.(payload);
+      return warn.mock.calls.map(String).filter((message) => message.includes("can share"));
+    };
+
+    expect(await warningsWith()).toHaveLength(1);
+    expect(await warningsWith({ access: {}, constraints: {} })).toHaveLength(1);
+    expect(await warningsWith({ filterConstraints: ({ options: all }) => all })).toEqual([]);
+    expect(await warningsWith({ access: { create: () => false } })).toEqual([]);
+  });
+
   it("throws at startup for a queue or chip list whose collection has no query presets", async () => {
     const review = { collection: "pages", preset: "In review", label: "In review" };
     await expect(apply({ queues: { review } })).rejects.toThrow(
@@ -308,7 +324,7 @@ describe("adminKitPlugin", () => {
 
   it("warns that views need a sidebar to get a nav link, and names each unplaced view in a sidebar", async () => {
     const views: NonNullable<AdminKitOptions["views"]> = {
-      reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: ["admin"] },
+      reports: { path: "/reports", Component: "./R#R", label: "Reports" },
     };
 
     const without = await apply({ views });

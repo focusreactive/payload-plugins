@@ -51,7 +51,7 @@ The kit refuses to start without `access`: one gate for each thing it lets a use
 | --- | --- | --- |
 | `search` | open ⌘K search | every role that works in the admin |
 | `customizeDashboard` | show, hide and reset their own widgets in the settings modal | every role that has a dashboard |
-| `openViews` | open the client's own views and see their sidebar entries | the roles named in `views` |
+| `openView:<key>`, one per entry of `views` | open that view and see its sidebar entries | the roles whose job the view serves |
 
 ```ts
 // src/access.policy.ts
@@ -62,7 +62,7 @@ plugins: {
   "admin-kit": {
     search: holds("admin", "sales", "editor"),
     customizeDashboard: holds("admin", "sales", "editor"),
-    openViews: holds("admin"),
+    "openView:team": holds("admin"), // one per key of `views`, none without views
   },
 },
 ```
@@ -77,11 +77,11 @@ export default withAccessPolicy(
 );
 ```
 
-- Take the role of each gate from the findings' Roles table, and confirm the three lists with the session owner, because a gate decides who gets in and the prototype only shows what they see.
+- Take the role of each gate from the findings' Roles table, and confirm every list with the session owner, because a gate decides who gets in and the prototype only shows what they see.
 - **A user without a role gets nothing.** Never write a fallback that reads a missing role as an admin, in a gate or in the kit's `roles(user)`: a new account or one whose role was cleared would then get the whole admin. If the project has such a fallback, name it in the hand-over with the number of users it covers, and ask before removing it, because those users lose access the same day.
 - Never write a gate that admits any signed-in user (`Boolean(req.user)`, `() => true`), and never loosen a gate or add `overrideAccess` to make a boot error or a 403 go away.
 - A project without a policy file needs one entry for every collection and global. Move each existing `access` function into the file unchanged, and ask the session owner for every rule the code does not state. Show them the finished file before going on, because it is a change to who can read and write content, not to the look of the admin.
-- With `enableQueryPresets` on any collection, add `"payload-query-presets": "payload-default"` to `collections`.
+- With `enableQueryPresets` on any collection, add `"payload-query-presets": "payload-default"` to `collections`, and limit who may share a view (see "Queues and chips need query presets").
 - The `roles` lists in the options narrow what a gate grants and never add to it. An entry or widget that should show and does not is often a missing capability: `GET /api/admin-kit/capabilities`, called as that user, says which they hold.
 - Done when the app boots, each role holds the capabilities you listed, a user without a role holds none of them, and an anonymous `GET /api/admin-kit/search?q=test` answers 401.
 
@@ -170,10 +170,10 @@ What each part does, and the rules for it:
   - `icon` on a group or an entry is a Payload component path; the kit registers it in the import map.
   - Group labels must be unique across the whole tree, because Payload keys each group's open or closed state by its label; the kit throws at startup on a duplicate.
   - An entry the viewer cannot read never shows, whatever `roles` says.
-  - A `{ view }` entry shows to the view's own `roles`; an entry's `roles` can only narrow that.
+  - A `{ view }` entry shows to a viewer who holds the view's `openView:<key>`; an entry's `roles` can only narrow that.
 - **Drift check.** With `sidebar` set, every collection and global must be placed in `sections` or listed in `hidden`, and every view in `views` needs a `{ view }` entry; an unplaced one is hidden from the sidebar and named in a warning at dev startup. Entities with `admin.hidden: true` are skipped. Add a test that calls `assertSidebarPlacement(await config)` (exported from the package) so CI fails on a new unplaced collection.
 - **`queues`** (each with an optional `icon`, used by its entries) name a shared query preset by its title on a collection; the entry links to the list with that preset applied and its `count` matches the list. Every link to that saved view opens it oldest first, and the kit's other links to the collection clear that order. A queue whose preset is not found is hidden, and the dev startup log names it; so does a title that more than one shared preset carries (the oldest wins). A queue on a collection without `enableQueryPresets`, or on an unknown collection, throws at startup.
-- **`views`** (each with an optional `icon`, used by its entries) register a root admin route at `path` (under the admin route), shown only to a signed-in user who holds the `openViews` capability and one of `roles`; others get the login, Payload's unauthorized screen, or a not-found. The kit throws at startup on a path Payload uses itself and on two views with one path.
+- **`views`** (each with an optional `icon`, used by its entries) register a root admin route at `path` (under the admin route), shown only to a signed-in user who holds the view's `openView:<key>` capability; others get the login, Payload's unauthorized screen, or a not-found. The kit throws at startup on a path Payload uses itself and on two views with one path.
 - **`search.sources`** feed ⌘K: per source the `collection`, the text `fields` matched, and the fields shown as `title`, `subtitle` and `image`; `limit` is 1 to 10. Every search reads what the collection's list shows the viewer, in the admin's locale, so a source the viewer cannot read drops out; `roles` narrows further. Search also offers Go to (the viewer's sidebar entries) and Create (the `create` list), which need no options of their own.
 - **`create.collections`** list what "+ Create" and the `quickActions` widget offer, in order; each opens Payload's own create drawer. A collection the viewer may not create never shows.
 - **`lists.<collection>.chips.presets`** put saved views as chips with counts above that list, by shared preset title (below).
@@ -255,7 +255,8 @@ A queue's preset and a list chip's preset are rows in `payload-query-presets`, s
 1. Set `enableQueryPresets: true` on the collection.
 2. If the project's database adapter runs with `push: false`, create and run a migration (`payload migrate:create`, then `payload migrate`, through the project's scripts), because the presets table does not exist until then.
 3. Create each preset in a migration or the seed, never by hand in one database, because the sidebar is code and every database needs the row. Create it with `payload.create({ collection: "payload-query-presets", user: <an admin>, overrideAccess: false, data: { title, relatedCollection, where, access: { read: { constraint: "everyone" } } } })`. The title must equal the queue's `preset` or the chip's entry, and read `everyone` makes it shared, because the kit only looks up shared presets and a private preset is invisible to every other user.
-4. Done when the queue's entry and each chip show for each role they are placed for, each count equals the row count of the list it opens, and the first row of a queue's list is the record that has waited longest.
+4. Limit who may share a view: export a `filterConstraints` function from `src/access.policy.ts` and set it in `queryPresets` of the Payload config, as step 3 of "Queues" in the kit's README shows. Without it any admin user can share a view with a queue's title and replace the queue's filter. Take the roles from the session owner; everyone else keeps private views.
+5. Done when a role that may not share gets an error on saving a shared view, the queue's entry and each chip show for each role they are placed for, each count equals the row count of the list it opens, and the first row of a queue's list is the record that has waited longest.
 
 Renaming a preset in the admin hides its queue entry and chip until the options use the new title.
 

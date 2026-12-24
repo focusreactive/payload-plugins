@@ -42,6 +42,13 @@ const isPanelUser = gate(
   ({ req }) => req.user?.collection === "users" && !(req.user as { suspended?: boolean }).suspended
 );
 
+const access = {
+  search: isEditor,
+  customizeDashboard: isEditor,
+  "openView:drafts": isEditor,
+  "openView:margins": isAdmin,
+};
+
 const policy = defineAccessPolicy({
   collections: {
     users: {
@@ -63,11 +70,10 @@ const policy = defineAccessPolicy({
   globals: {},
   jobs: { run: nobody, queue: nobody, cancel: nobody },
   plugins: {
-    "admin-kit": { search: isEditor, customizeDashboard: isEditor, openViews: isAdmin },
+    "admin-kit": access,
   },
 } as Parameters<typeof defineAccessPolicy>[0]);
 
-const access = { search: isEditor, customizeDashboard: isEditor, openViews: isAdmin };
 const dir = mkdtempSync(join(tmpdir(), "admin-kit-refusals-"));
 const headers: Record<string, Record<string, string>> = { anonymous: {} };
 
@@ -147,6 +153,10 @@ beforeAll(async () => {
         plugins: [
           adminKitPlugin({
             access,
+            views: {
+              drafts: { path: "/drafts", Component: "./Drafts#Drafts", label: "Drafts" },
+              margins: { path: "/margins", Component: "./Margins#Margins", label: "Margins" },
+            },
             search: {
               sources: [
                 { collection: "notes", fields: ["title"], title: "title" },
@@ -308,12 +318,27 @@ describe("an editor who holds the capabilities", () => {
     expect((await read("editor", "/admin-kit/capabilities")).body).toEqual({
       search: true,
       customizeDashboard: true,
-      openViews: false,
+      "openView:drafts": true,
+      "openView:margins": false,
     });
     expect((await read("noRole", "/admin-kit/capabilities")).body).toEqual({
       search: false,
       customizeDashboard: false,
-      openViews: false,
+      "openView:drafts": false,
+      "openView:margins": false,
     });
+  });
+});
+
+describe("a custom view with no gate in the policy", () => {
+  it("stops the boot", async () => {
+    const plugin = adminKitPlugin({
+      access: { search: isEditor, customizeDashboard: isEditor },
+      views: { drafts: { path: "/drafts", Component: "./Drafts#Drafts", label: "Drafts" } },
+    });
+
+    await expect(async () => plugin({ collections: [] } as never)).rejects.toThrow(
+      /openView:drafts/u
+    );
   });
 });

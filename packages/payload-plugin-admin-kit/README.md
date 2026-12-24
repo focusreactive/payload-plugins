@@ -28,7 +28,7 @@ export const accessPolicy = defineAccessPolicy({
     "payload-query-presets": "payload-default", // with `enableQueryPresets` on any collection
   },
   plugins: {
-    "admin-kit": { search: isStaff, customizeDashboard: isStaff, openViews: isAdmin },
+    "admin-kit": { search: isStaff, customizeDashboard: isStaff, "openView:team": isAdmin },
   },
 }) satisfies AccessPolicy<Config>;
 ```
@@ -63,15 +63,15 @@ The plugin carries `order: 100`, so Payload applies it after the workflows, MCP 
 | --- | --- | --- |
 | `search` | open ⌘K search and call `GET /api/admin-kit/search` | read access to each searched collection, and the source's `roles` |
 | `customizeDashboard` | show, hide and reset their own widgets in the settings dialog, and call `/api/admin-kit/dashboard-settings`. It gates the kit's settings only: Payload lets every signed-in user write their own preferences, the stored layout included | read access to the widget's collection, and the widget's `roles` |
-| `openViews` | open the custom views of `views` and see their sidebar entries | the view's `roles` |
+| `openView:<key>`, one per entry of `views` | open that custom view and see its sidebar entries | nothing: the component reads its data as the viewer |
 
-- A gate says who may use the feature at all. The `roles` lists in the options narrow it per source, widget, view or entry. Both must hold.
+- A gate says who may use the feature at all. The `roles` lists in the options narrow it per source, widget or entry. Both must hold.
 - A user without a capability does not see its control: no search button, no Dashboard section in the settings dialog, no view entries.
 - A user without a role holds no role, so a gate that names a role refuses them and every item with a `roles` list is hidden from them.
 - The kit owns no collection, so the policy needs no other entry for it. The dashboard layout is stored in Payload's own `payload-preferences`, one row per user, and queues and chips read `payload-query-presets`.
 - Widget keys and labels are not secret. Payload sends them to every signed-in user, along with every collection and field name. Only what a widget reads is protected.
 - The endpoints take a signed-in admin panel session. An anonymous request gets 401. A user of another auth collection, an API key, and a user without the capability get 403.
-- `GET /api/admin-kit/capabilities` answers which of the three the caller holds.
+- `GET /api/admin-kit/capabilities` answers which of them the caller holds.
 
 ## Options
 
@@ -98,7 +98,6 @@ export const adminKitOptions: AdminKitOptions = {
       path: "/team-overview",
       Component: "/components/admin/TeamOverview#TeamOverview",
       label: "Team overview",
-      roles: ["admin"],
     },
   },
   sidebar: {
@@ -190,7 +189,7 @@ export const adminKitOptions: AdminKitOptions = {
 - From 1024 px the sidebar stays open and clickable, and Payload's hamburger is hidden. With `branding.tokens`, `fonts` or `radius`, it is 220 px wide (200 px up to 1280 px). Otherwise it keeps Payload's 275 px. Below 1024 px Payload's own toggle returns.
 - Section titles are set in the display font, sentence case; group labels stay in the mono font.
 - An entity listed in `settings.entries` is left out of the sidebar and counts as placed. See [Settings](#settings).
-- An entry the viewer cannot read never shows, whatever `roles` says. A `{ view }` entry shows to the view's own `roles`.
+- An entry the viewer cannot read never shows, whatever `roles` says. A `{ view }` entry shows to a viewer who holds the view's `openView:<key>` capability.
 - Group labels must be unique across the tree, because Payload keeps a group's open state by its label. The kit throws at startup on a duplicate.
 - Entity entries keep Payload's element ids (`nav-<slug>`, `nav-global-<slug>`); a queue is `nav-queue-<key>`, a view `nav-view-<key>`.
 - With `sidebar` set, a collection or global that is neither placed nor in `hidden` is not in the nav. See [Drift check](#drift-check). In development the kit also warns about an entry that names a collection, global, queue or view that does not exist.
@@ -223,6 +222,24 @@ A queue names a shared [query preset](https://payloadcms.com/docs/query-presets/
    });
    ```
 
+3. Say who may share a view. The kit finds a queue's view by title, and Payload lets any admin user share one, so a user could share a view with the queue's title and replace its filter. Payload also accepts a `createdAt` from the client, so an older view does not protect the title. Nobody sees more than their own access allows, but the queue shows the wrong rows. The guard keeps Payload's own access for query presets, so the rule goes in `queryPresets`:
+
+   ```ts
+   // access.policy.ts
+   export const savedViewSharing: NonNullable<PayloadConfig["queryPresets"]>["filterConstraints"] = ({
+     options,
+     req,
+   }) =>
+     req.user?.collection === "users" && req.user.role === "admin"
+       ? options
+       : options.filter((option) => typeof option !== "string" && option.value === "onlyMe");
+
+   // payload.config.ts
+   queryPresets: { access: {}, constraints: {}, filterConstraints: savedViewSharing },
+   ```
+
+   Everyone else can still save private views, which the kit never uses. Without a rule the development startup log warns. List chips find their views the same way.
+
 A queue takes an optional `icon` (a Payload component path), used by its sidebar entries unless the entry sets its own.
 
 Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so. A queue on a collection without `enableQueryPresets`, or on a collection the config does not have, throws at startup.
@@ -237,7 +254,7 @@ A queue entry is marked current when the open list has its preset: from the URL'
 
 Each view becomes an admin route at `path`, inside Payload's frame, with a nav entry for `{ view: key }`.
 
-- A visitor who is not signed in is sent to the login and back. A user Payload denies the admin gets Payload's unauthorized screen. A user without the `openViews` capability, or without one of the view's `roles`, gets a not-found.
+- A visitor who is not signed in is sent to the login and back. A user Payload denies the admin gets Payload's unauthorized screen. A user without the view's `openView:<key>` capability gets a not-found.
 - `Component` is a server component. It receives the server props Payload gives an admin view (`initPageResult`, `params`, `searchParams`, …). `icon` is an optional Payload component path, used by the view's sidebar entries unless the entry sets its own.
 - A view reaches the nav only through a `{ view: key }` entry in `sidebar.sections`. With `sidebar` set, a view no entry uses fails the [drift check](#drift-check) and is named in the startup warning; without `sidebar` the startup log warns that the view has no nav link.
 - A path may not be `/`, be or start with `/collections` or `/globals`, or equal one of Payload's admin routes. The kit throws at startup on such a path, on two views with one path, and on a path or generated key (`admin-kit-<key>`) that another entry of `admin.components.views` already holds.

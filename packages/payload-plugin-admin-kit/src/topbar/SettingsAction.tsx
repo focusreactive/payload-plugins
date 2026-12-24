@@ -33,7 +33,7 @@ export const SettingsAction = async ({
   const entries = settingsEntries({
     config: payload.config,
     i18n,
-    viewer: { options, permissions, visibleEntities, roles, opensViews: false },
+    viewer: { options, permissions, visibleEntities, roles, openViews: new Set() },
     renderIcon,
   });
   const req = await viewerReq({ req: pageReq, payload, user, locale: locale?.code });

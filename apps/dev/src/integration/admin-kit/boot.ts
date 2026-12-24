@@ -32,7 +32,7 @@ export type AdminKitBoot = {
 type Policy = Parameters<typeof keptAccessPolicy>[1];
 
 const isUser = gate(({ req }) => req.user?.collection === "users");
-const access = { search: isUser, customizeDashboard: isUser, openViews: isUser };
+const access = { search: isUser, customizeDashboard: isUser };
 
 export const withBody = (req: PayloadRequest, text: string): PayloadRequest =>
   Object.assign(req, {

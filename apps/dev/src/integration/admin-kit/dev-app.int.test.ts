@@ -62,7 +62,7 @@ const panelOf = async ({ user, headers }: Viewer) => {
     options: adminKitOptions,
     permissions,
     roles,
-    opensViews: held.openViews === true,
+    openViews: new Set(held["openView:team"] === true ? ["team"] : []),
     visibleEntities: {
       collections: payload.config.collections.map(({ slug }) => slug),
       globals: payload.config.globals.map(({ slug }) => slug),
@@ -116,7 +116,7 @@ describe("apps/dev admin kit with its access policy", () => {
 
     const panel = await panelOf(viewer);
     expect(panel).toMatchObject({
-      held: { search: true, customizeDashboard: true, openViews: false },
+      held: { search: true, customizeDashboard: true, "openView:team": false },
       sections: ["Content"],
       settings: [],
       create: ["pages", "articles", "media"],
@@ -136,7 +136,7 @@ describe("apps/dev admin kit with its access policy", () => {
     }
     const panel = await panelOf(viewer);
     expect(panel).toMatchObject({
-      held: { openViews: false },
+      held: { "openView:team": false },
       sections: ["Content"],
       settings: ["settings-global-header", "settings-global-footer"],
     });
@@ -148,13 +148,45 @@ describe("apps/dev admin kit with its access policy", () => {
 
     expect((await widgetsOf(viewer)).catalog).toEqual(expect.arrayContaining(ADMIN_ONLY));
     expect(await panelOf(viewer)).toMatchObject({
-      held: { search: true, customizeDashboard: true, openViews: true },
+      held: { search: true, customizeDashboard: true, "openView:team": true },
       sections: ["Content", "Administration"],
       settings: ["settings-users", "settings-global-header", "settings-global-footer"],
       create: ["pages", "articles", "media", "users"],
     });
     const found = await request("/admin-kit/search?q=admin-kit-admin", viewer);
     expect(JSON.stringify(found.body)).toContain("admin-kit-admin@dev.local");
+  });
+});
+
+describe("a saved view that takes a queue's title", () => {
+  const save = ({ headers }: Viewer, constraint: string, users?: (number | string)[]) =>
+    request("/payload-query-presets", {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Pages in review",
+        relatedCollection: "pages",
+        where: { id: { equals: 0 } },
+        createdAt: "2000-01-01T00:00:00.000Z",
+        access: { read: { constraint, ...(users ? { users } : {}) } },
+      }),
+    });
+
+  it("cannot be shared by an author, with everyone or with one user", async () => {
+    const author = await viewerWith("sharing-author", ["author"]);
+    const admin = await viewerWith("sharing-target", ["admin"]);
+
+    expect((await save(author, "everyone")).status).toBe(400);
+    expect((await save(author, "specificUsers", [admin.user.id])).status).toBe(400);
+    expect((await save(author, "onlyMe")).status).toBe(201);
+  });
+
+  it("can be shared by an editor", async () => {
+    const editor = await viewerWith("sharing-editor", ["editor"]);
+
+    const { status, body } = await save(editor, "everyone");
+    expect(status).toBe(201);
+    expect(body.doc).toMatchObject({ createdAt: "2000-01-01T00:00:00.000Z" });
   });
 });
 

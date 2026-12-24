@@ -21,7 +21,10 @@ vi.mock("../src/payload-compat", async (importOriginal) => ({
 vi.mock("../src/sidebar/ShellNav", () => ({
   ShellNav: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("../src/capabilities", () => ({ holds: async () => true }));
+vi.mock("../src/capabilities", () => ({
+  holds: async () => true,
+  openViewsOf: async () => new Set(),
+}));
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
   createLocalReq: vi.fn(

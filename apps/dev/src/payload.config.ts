@@ -24,7 +24,12 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import { accessPolicy, documentTranslationAccess, translatorAccess } from "./access.policy";
+import {
+  accessPolicy,
+  documentTranslationAccess,
+  savedViewSharing,
+  translatorAccess,
+} from "./access.policy";
 import { adminKitOptions } from "./adminKit";
 import { Articles } from "./collections/Articles";
 import { BlocksLab } from "./collections/BlocksLab";
@@ -74,6 +79,7 @@ export default withAccessPolicy(
     },
     editor: lexicalEditor(),
     globals: [Header, Footer],
+    queryPresets: { access: {}, constraints: {}, filterConstraints: savedViewSharing },
     localization: {
       defaultLocale: "en",
       fallback: true,

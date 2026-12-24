@@ -196,6 +196,17 @@ const lookUp = async (
   }
 };
 
+const sharingWarning = ({ config }: Payload): string[] => {
+  const sharing = config.queryPresets as
+    | { access?: { create?: unknown }; filterConstraints?: unknown }
+    | undefined;
+  return sharing?.access?.create || sharing?.filterConstraints
+    ? []
+    : [
+        "admin-kit: any admin user can share a saved view, and queues and list chips find theirs by title, so a shared view with the same title can replace one. Say who may share in queryPresets.filterConstraints.",
+      ];
+};
+
 export const savedViewWarnings = async (
   payload: Payload,
   options: AdminKitOptions
@@ -216,6 +227,10 @@ export const savedViewWarnings = async (
       )
     )
   );
-  const found = await Promise.all([...queues, ...chips]);
-  return found.filter((warning) => warning !== undefined);
+  const used = [...queues, ...chips];
+  if (used.length === 0) {
+    return [];
+  }
+  const found = await Promise.all(used);
+  return [...sharingWarning(payload), ...found.filter((warning) => warning !== undefined)];
 };
