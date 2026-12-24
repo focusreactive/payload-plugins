@@ -1,35 +1,33 @@
 import type { ExternalStorage } from "../../types/config";
 import type { Manifest } from "../../types/manifest";
-import { readManifest } from "./api/readManifest";
-import { updateEdgeConfig } from "./api/updateEdgeConfig";
-import type { VercelEdgeAdapterConfig } from "./config";
+import { createManifestReader } from "./api/createManifestReader";
+import { updateGlobalConfig } from "./api/updateGlobalConfig";
+import type { VercelGlobalAdapterConfig } from "./config";
 import { PLUGIN_NAME } from "../../constants";
 import { serialQueue } from "../../utils/serialQueue";
 
-/**
- * Vercel Edge Config adapter.
- * Requires "pnpm add \@vercel/edge-config" and the following env vars:
- *   EDGE_CONFIG, EDGE_CONFIG_ID, VERCEL_REST_API_ACCESS_TOKEN
- */
-export function vercelEdgeAdapter<TVariantData extends object>(
-  config: VercelEdgeAdapterConfig
+export type { VercelGlobalAdapterConfig } from "./config";
+
+export function vercelGlobalAdapter<TVariantData extends object>(
+  config: VercelGlobalAdapterConfig
 ): ExternalStorage<TVariantData> {
   const missing = (["configID", "configURL", "vercelRestAPIAccessToken"] as const).filter(
     (key) => !config[key]
   );
   if (missing.length > 0) {
     console.warn(
-      `[${PLUGIN_NAME}] vercelEdgeAdapter: missing ${missing.join(", ")} (likely EDGE_CONFIG_ID / EDGE_CONFIG / VERCEL_REST_API_ACCESS_TOKEN not set). Edge Config reads/writes will fail.`
+      `[${PLUGIN_NAME}] vercelGlobalAdapter: missing ${missing.join(", ")} (likely GLOBAL_CONFIG_ID / GLOBAL_CONFIG / VERCEL_REST_API_ACCESS_TOKEN not set). Global Config reads/writes will fail.`
     );
   }
 
   const manifestKey = config.manifestKey ?? "ab-testing";
+  const readManifest = createManifestReader<TVariantData>(config.configURL, manifestKey);
   let localCache: Manifest<TVariantData> | null = null;
   const serialized = serialQueue();
 
   async function getManifest() {
     if (localCache === null) {
-      localCache = await readManifest<TVariantData>(manifestKey);
+      localCache = await readManifest({ consistentRead: true });
     }
 
     return localCache;
@@ -38,7 +36,7 @@ export function vercelEdgeAdapter<TVariantData extends object>(
   const change = (edit: (manifest: Manifest<TVariantData>) => Manifest<TVariantData>) =>
     serialized(async () => {
       const updated = edit(await getManifest());
-      await updateEdgeConfig(config, manifestKey, updated);
+      await updateGlobalConfig(config, manifestKey, updated);
       localCache = updated;
     });
 
@@ -47,7 +45,7 @@ export function vercelEdgeAdapter<TVariantData extends object>(
 
     async read(path) {
       try {
-        const manifest = await readManifest<TVariantData>(manifestKey);
+        const manifest = await readManifest();
         const variants: unknown = Object.hasOwn(manifest, path) ? manifest[path] : null;
 
         return Array.isArray(variants) ? (variants as TVariantData[]) : null;

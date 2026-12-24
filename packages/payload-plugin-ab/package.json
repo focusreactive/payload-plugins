@@ -17,8 +17,8 @@
     "conversion-optimization",
     "nextjs",
     "next.js",
-    "vercel-edge",
-    "edge-config",
+    "vercel-global",
+    "global-config",
     "middleware",
     "typescript"
   ],
@@ -41,8 +41,8 @@
       "adapters/payload-global": [
         "./dist/adapters/payloadGlobal/index.d.ts"
       ],
-      "adapters/vercel-edge": [
-        "./dist/adapters/vercelEdge/index.d.ts"
+      "adapters/vercel-global": [
+        "./dist/adapters/vercelGlobal/index.d.ts"
       ],
       "analytics": [
         "./dist/analytics/index.d.ts"
@@ -67,9 +67,9 @@
       "import": "./dist/adapters/payloadGlobal/index.js",
       "types": "./dist/adapters/payloadGlobal/index.d.ts"
     },
-    "./adapters/vercel-edge": {
-      "import": "./dist/adapters/vercelEdge/index.js",
-      "types": "./dist/adapters/vercelEdge/index.d.ts"
+    "./adapters/vercel-global": {
+      "import": "./dist/adapters/vercelGlobal/index.js",
+      "types": "./dist/adapters/vercelGlobal/index.d.ts"
     },
     "./analytics": {
       "import": "./dist/analytics/index.js",
@@ -118,7 +118,7 @@
     }
   },
   "optionalDependencies": {
-    "@vercel/edge-config": "1.5.1"
+    "@vercel/global-config": "1.5.1"
   },
   "publishConfig": {
     "access": "public"
