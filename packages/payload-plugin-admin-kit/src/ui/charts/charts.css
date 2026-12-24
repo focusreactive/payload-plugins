@@ -274,6 +274,10 @@ a.admin-kit-segments__row:hover {
   border-top: 0;
 }
 
+.admin-kit-ranked:has(a) div.admin-kit-ranked__row {
+  padding-right: 25px;
+}
+
 a.admin-kit-ranked__row:hover .admin-kit-ranked__name {
   color: var(--admin-kit-chart-accent);
 }
