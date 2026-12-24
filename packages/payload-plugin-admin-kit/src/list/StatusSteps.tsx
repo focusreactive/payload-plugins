@@ -6,6 +6,7 @@ import type { ClientField, SelectFieldClientProps } from "payload";
 
 import { kitText } from "../translations";
 import type { StatusStepsProps } from "../types";
+import { useTimeZone } from "../ui/useTimeZone";
 import type { ListKey } from "./translations";
 import "./list.css";
 
@@ -31,10 +32,15 @@ const findField = (fields: ClientField[], name: string): ClientField | undefined
   return undefined;
 };
 
-const formatDate = (value: unknown, language: string): string => {
+const NBSP = "\u00A0";
+
+const formatDate = (value: unknown, language: string, timeZone: string | null): string => {
   const date = typeof value === "string" || typeof value === "number" ? new Date(value) : undefined;
   if (!date || Number.isNaN(date.getTime())) {
     return "—";
+  }
+  if (timeZone === null) {
+    return NBSP;
   }
   return new Intl.DateTimeFormat(language, {
     day: "numeric",
@@ -42,8 +48,7 @@ const formatDate = (value: unknown, language: string): string => {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "UTC",
-    timeZoneName: "short",
+    timeZone,
   }).format(date);
 };
 
@@ -54,6 +59,7 @@ export const StatusSteps = ({ field, path, readOnly, dates = [], tones = {} }: P
   const { collectionSlug, savedDocumentData } = useDocumentInfo();
   const { getEntityConfig } = useConfig();
   const { value, setValue, showError } = useField<string>({ path });
+  const timeZone = useTimeZone();
 
   const fields = (collectionSlug ? getEntityConfig({ collectionSlug })?.fields : undefined) ?? [];
   const disabled = Boolean(readOnly || field.admin?.readOnly);
@@ -104,7 +110,7 @@ export const StatusSteps = ({ field, path, readOnly, dates = [], tones = {} }: P
                 <dt>{label}</dt>
                 <dd className={isDate ? undefined : "admin-kit-steps__mono"}>
                   {isDate
-                    ? formatDate(raw, i18n.language)
+                    ? formatDate(raw, i18n.language, timeZone)
                     : raw === undefined || raw === null
                       ? "—"
                       : String(raw)}

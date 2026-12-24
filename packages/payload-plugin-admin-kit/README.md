@@ -297,7 +297,7 @@ What theme variables cannot reach in Payload's list and edit views, the kit adds
 | --- | --- | --- |
 | `@focus-reactive/payload-plugin-admin-kit/rsc#StatusCell` | `Cell` of a select field | `tones?: Record<value, "neutral" \| "accent" \| "positive" \| "warning" \| "negative">`: a coloured dot and the option label |
 | `@focus-reactive/payload-plugin-admin-kit/rsc#StackedCell` | `Cell` of any field | `secondary`: comma-separated field paths (`"fullName,country"`) shown as a second line; `mono?: true` sets the first line in the mono font |
-| `@focus-reactive/payload-plugin-admin-kit/rsc#StatusSteps` | `Field` of a select field | `tones?` as above; `dates?`: field names (`createdAt`, `updatedAt`, …) listed under the steps. It renders Payload's own select underneath, so keyboard use and form state are Payload's |
+| `@focus-reactive/payload-plugin-admin-kit/rsc#StatusSteps` | `Field` of a select field | `tones?` as above; `dates?`: field names (`createdAt`, `updatedAt`, …) listed under the steps, in the viewer's own time zone. It renders Payload's own select underneath, so keyboard use and form state are Payload's |
 
 ```ts
 {
@@ -485,7 +485,7 @@ There is no database migration. Saved dashboard layouts keep working.
 - Payload's dashboard edit menu is hidden by its class name (`.dashboard-breadcrumb-select`); a Payload upgrade that renames it brings the menu back.
 - Drawers do not animate beyond Payload's own slide.
 - Widths are Payload's fixed percentages, so a wide screen gets a centred content column, not more columns.
-- `src/branding/views.css` (list and document titles, the table card, the document bar's band), `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) and `src/dashboard/dashboard.css` (`.dashboard`, `.modular-dashboard > .widget` and `.step-nav:has(.dashboard-breadcrumb-select)`) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
+- `src/branding/views.css` (list and document titles, the table card, the document bar's band, the place of the locale picker in the top bar), `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) and `src/dashboard/dashboard.css` (`.dashboard`, `.modular-dashboard > .widget` and `.step-nav:has(.dashboard-breadcrumb-select)`) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
 - The kit copies two pieces of Payload's nav that 3.x does not export (`getNavPrefs`, the settings menu button); a Payload upgrade can need them updated.
 
 ## License
