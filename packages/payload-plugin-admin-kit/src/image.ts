@@ -5,8 +5,10 @@ type Upload = {
   url?: unknown;
   alt?: unknown;
   thumbnailURL?: unknown;
-  sizes?: { thumbnail?: { url?: unknown } };
+  sizes?: Record<string, { url?: unknown; width?: unknown } | undefined>;
 };
+
+const COVER_WIDTH = 800;
 
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
 
@@ -23,8 +25,15 @@ const imageFrom = (
   return src ? { src, alt: isText(upload.alt) ? upload.alt : alt } : undefined;
 };
 
-export const imageAt = (doc: unknown, path: string, alt: string) =>
-  imageFrom(doc, { path, alt }, ({ sizes, url }) => [sizes?.thumbnail?.url, url]);
+const coversFrom = (sizes: Upload["sizes"]) =>
+  Object.values(sizes ?? {})
+    .map((size) => ({ url: size?.url, width: Number(size?.width ?? 0) }))
+    .filter(({ width }) => width >= COVER_WIDTH)
+    .sort((a, b) => a.width - b.width)
+    .map(({ url }) => url);
+
+export const coverAt = (doc: unknown, path: string, alt: string) =>
+  imageFrom(doc, { path, alt }, ({ sizes, url }) => [...coversFrom(sizes), url]);
 
 export const thumbnailAt = (doc: unknown, path: string, alt: string) =>
   imageFrom(doc, { path, alt }, ({ thumbnailURL, sizes, url }) => [
