@@ -8,6 +8,7 @@ const refresh = vi.fn();
 const openDrawer = vi.fn();
 const closeDrawer = vi.fn();
 const toastSuccess = vi.fn();
+const viewer = vi.hoisted(() => ({ locale: undefined as string | undefined }));
 const drawer = vi.hoisted(() => ({
   onSave: undefined as undefined | ((args: { doc: { id: number }; operation: string }) => void),
 }));
@@ -17,6 +18,7 @@ vi.mock("@payloadcms/ui", () => ({
   PlusIcon: () => null,
   toast: { success: (...args: unknown[]) => toastSuccess(...args) },
   useConfig: () => ({ config: { routes: { admin: "/admin" } } }),
+  useLocale: () => ({ code: viewer.locale }),
   useDocumentDrawer: () => [
     (props: { onSave: typeof drawer.onSave }) => {
       drawer.onSave = props.onSave;
@@ -128,6 +130,94 @@ describe("top bar client", () => {
     expect(push).toHaveBeenCalled();
     expect(screen.queryByRole("combobox")).toBeNull();
     vi.useRealTimers();
+  });
+
+  describe("SearchDialog while the next results load", () => {
+    const answer = (name: string) =>
+      Response.json({
+        groups: [
+          { group: "pages", label: "Pages", items: [{ id: name, title: name, href: `/${name}` }] },
+        ],
+      });
+    const dialog = () =>
+      createElement(SearchDialog, {
+        endpoint: "/api/admin-kit/search",
+        goTo: [{ href: "/admin/collections/quotes", label: "Quotes" }],
+        create: [],
+      });
+    const type = async (value: string, wait = 250) => {
+      act(() => {
+        fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(wait);
+      });
+    };
+    const option = (name: string) =>
+      screen.getAllByRole("option").find(({ textContent }) => textContent === name) as HTMLElement;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      globalThis.fetch = vi.fn(async (url: string) =>
+        answer(new URL(url, "http://localhost").searchParams.get("q") ?? "")
+      ) as never;
+    });
+
+    afterEach(() => {
+      viewer.locale = undefined;
+      vi.useRealTimers();
+    });
+
+    it("keeps the last query's results in sight, but opens none of them", async () => {
+      render(dialog());
+      act(() => {
+        fireEvent.click(screen.getByRole("button"));
+      });
+      await type("quo");
+      expect(option("quo").getAttribute("aria-disabled")).toBe("false");
+
+      await type("quote", 0);
+      const input = screen.getByRole("combobox");
+      expect(option("quo").getAttribute("aria-disabled")).toBe("true");
+      act(() => {
+        fireEvent.click(option("quo"));
+      });
+      expect(push).not.toHaveBeenCalled();
+
+      act(() => {
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+      });
+      expect(option("Quotes").getAttribute("aria-selected")).toBe("true");
+
+      await type("quote x", 0);
+      act(() => {
+        fireEvent.keyDown(input, { key: "Enter" });
+      });
+      expect(push).not.toHaveBeenCalled();
+
+      await type("quote xy");
+      act(() => {
+        fireEvent.keyDown(input, { key: "Enter" });
+      });
+      expect(push).toHaveBeenCalledExactlyOnceWith("/quote xy");
+    });
+
+    it("asks for the admin's locale, and drops to outdated when it changes", async () => {
+      viewer.locale = "de";
+      const { rerender } = render(dialog());
+      act(() => {
+        fireEvent.click(screen.getByRole("button"));
+      });
+      await type("karte");
+      expect(globalThis.fetch).toHaveBeenLastCalledWith(
+        "/api/admin-kit/search?q=karte&locale=de",
+        expect.anything()
+      );
+
+      viewer.locale = "en";
+      rerender(dialog());
+      expect(option("karte").getAttribute("aria-disabled")).toBe("true");
+    });
   });
 
   it("SearchDialog closes on Escape from the input and returns focus to the trigger", () => {

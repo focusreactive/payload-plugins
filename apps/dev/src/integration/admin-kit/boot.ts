@@ -7,6 +7,7 @@ import { gate, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import {
   buildConfig,
   type CollectionConfig,
+  type Config,
   createLocalReq,
   getPayload,
   type Payload,
@@ -45,11 +46,13 @@ export const bootAdminKit = async ({
   plugins = [],
   adminKit = {},
   policy = { plugins: {} },
+  localization,
 }: {
   collections?: CollectionConfig[];
   plugins?: Plugin[];
   adminKit?: AdminKitOptions;
   policy?: Policy;
+  localization?: Config["localization"];
 } = {}): Promise<AdminKitBoot> => {
   const dir = mkdtempSync(join(tmpdir(), "admin-kit-int-"));
   const { db, drop } = createTestDatabase(join(dir, "test.db"));
@@ -57,6 +60,7 @@ export const bootAdminKit = async ({
     secret: "admin-kit-integration-secret",
     db,
     admin: { user: "users" },
+    ...(localization ? { localization } : {}),
     collections: [
       {
         slug: "users",

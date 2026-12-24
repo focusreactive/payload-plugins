@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { SEARCH_QUERY } from "../src/constants";
 import { parseSearchQuery } from "../src/search/endpoint";
-import { searchWarnings } from "../src/topbar/config";
+import { applyTopBar, searchWarnings } from "../src/topbar/config";
 
 const collections = {
   quoteRequests: {
@@ -30,6 +30,22 @@ describe("parseSearchQuery", () => {
     expect(parseSearchQuery({ q: ["a", "b"] })).toBe("");
     expect(parseSearchQuery({ q: { like: "a" } })).toBe("");
     expect(parseSearchQuery(undefined)).toBe("");
+  });
+});
+
+describe("a search source's limit", () => {
+  const withLimit = (limit?: number) => () =>
+    applyTopBar({} as never, {
+      search: { sources: [{ collection: "products", fields: ["name"], limit }] },
+    });
+
+  it("stops the start for anything but a whole number from 1", () => {
+    for (const limit of [0, -1, 1.5, Number.NaN]) {
+      expect(withLimit(limit), String(limit)).toThrow(/"products" asks for limit/u);
+    }
+    for (const limit of [undefined, 1, 25]) {
+      expect(withLimit(limit), String(limit)).not.toThrow();
+    }
   });
 });
 

@@ -1,51 +1,17 @@
 import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import { getTranslation } from "@payloadcms/translations";
-import { Forbidden, type PayloadRequest, type SelectIncludeType } from "payload";
-import { formatAdminURL } from "payload/shared";
+import { Forbidden, type PayloadRequest } from "payload";
 
 import { SEARCH_LIMIT, SEARCH_QUERY } from "../constants";
-import { findAsViewer } from "../data";
+import { thumbnailAt } from "../image";
+import { selectOf, valueAt } from "../paths";
 import { allowedFor, viewerRoles } from "../roles";
-import type { AdminKitOptions, Image, SearchGroup, SearchResponse, SearchSource } from "../types";
+import type { AdminKitOptions, SearchGroup, SearchResponse, SearchSource } from "../types";
+import { viewerList } from "../viewer-list";
 
-type Doc = Record<string, unknown>;
-
-const valueAt = (doc: unknown, path: string): unknown =>
-  path.split(".").reduce<unknown>((value, key) => {
-    const current = Array.isArray(value) ? value[0] : value;
-    return current && typeof current === "object" ? (current as Doc)[key] : undefined;
-  }, doc);
-
-const selectFor = (paths: string[]): SelectIncludeType => {
-  const select: SelectIncludeType = {};
-  for (const path of paths) {
-    const keys = path.split(".");
-    let level = select;
-    keys.forEach((key, index) => {
-      if (index === keys.length - 1) {
-        level[key] = true;
-        return;
-      }
-      const next = level[key];
-      const child = next && typeof next === "object" ? next : {};
-      level[key] = child;
-      level = child;
-    });
-  }
-  return select;
-};
-
-const text = (value: unknown): string | undefined =>
-  typeof value === "string" || typeof value === "number" ? String(value) : undefined;
-
-const imageOf = (value: unknown, alt: string): Image | undefined => {
-  const upload = (Array.isArray(value) ? value[0] : value) as Doc | undefined;
-  if (!(upload && typeof upload === "object")) {
-    return undefined;
-  }
-  const thumbnail = valueAt(upload, "sizes.thumbnail.url");
-  const src = text(thumbnail) ?? text(upload.url);
-  return src ? { src, alt: text(upload.alt) ?? alt } : undefined;
+const textAt = (doc: unknown, path: string): string | undefined => {
+  const value = valueAt(doc, path);
+  return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
 };
 
 const searchSource = async (
@@ -53,45 +19,50 @@ const searchSource = async (
   source: SearchSource,
   q: string
 ): Promise<SearchGroup | undefined> => {
-  const config = req.payload.collections[source.collection]?.config;
+  const { collection, fields, subtitle, image } = source;
+  const config = req.payload.collections[collection]?.config;
   if (!config) {
     return undefined;
   }
   const titlePath = source.title ?? config.admin?.useAsTitle ?? "id";
-  const paths = [titlePath, source.subtitle, source.image].filter(
-    (path): path is string => Boolean(path) && path !== "id"
-  );
-  const { docs } = await findAsViewer(req, {
-    collection: source.collection,
-    where: { or: source.fields.map((field) => ({ [field]: { like: q } })) },
+  const list = viewerList(req, {
+    collection,
+    where: { or: fields.map((field) => ({ [field]: { like: q } })) },
+  });
+  const { docs } = await list.rows({
     limit: Math.min(source.limit ?? SEARCH_LIMIT, SEARCH_LIMIT),
-    depth: source.image ? 1 : 0,
-    select: selectFor(paths),
+    depth: image ? 1 : 0,
+    select: selectOf([titlePath, subtitle, image]),
   });
   if (docs.length === 0) {
     return undefined;
   }
-  const adminRoute = req.payload.config.routes.admin;
+
   return {
-    group: source.collection,
+    group: collection,
     label: getTranslation(source.label ?? config.labels.plural, req.i18n),
-    items: docs.map((doc: Doc) => {
+    items: docs.map((doc) => {
       const id = String(doc.id);
-      const title = text(valueAt(doc, titlePath)) ?? id;
-      const subtitle = source.subtitle ? text(valueAt(doc, source.subtitle)) : undefined;
-      const image = source.image ? imageOf(valueAt(doc, source.image), title) : undefined;
+      const title = textAt(doc, titlePath) ?? id;
+      const below = subtitle ? textAt(doc, subtitle) : undefined;
+      const thumbnail = image ? thumbnailAt(doc, image, title) : undefined;
       return {
         id,
         title,
-        ...(subtitle ? { subtitle } : {}),
-        ...(image ? { image } : {}),
-        href: formatAdminURL({
-          adminRoute,
-          path: `/collections/${source.collection}/${encodeURIComponent(id)}`,
-        }),
+        ...(below ? { subtitle: below } : {}),
+        ...(thumbnail ? { image: thumbnail } : {}),
+        href: list.documentHref(id),
       };
     }),
   };
+};
+
+// Payload passes on a locale it does not know when fallback is off, and "all" gives objects for titles.
+const singleLocale = ({ locale, payload }: PayloadRequest): PayloadRequest["locale"] => {
+  const { localization } = payload.config;
+  return localization && !localization.localeCodes.includes(String(locale))
+    ? localization.defaultLocale
+    : locale;
 };
 
 export const parseSearchQuery = (query: unknown): string => {
@@ -105,6 +76,8 @@ export const searchHandler =
     if (q.length < SEARCH_QUERY.min) {
       return { groups: [] };
     }
+    req.locale = singleLocale(req);
+
     const roles = viewerRoles(options, req.user);
     const sources = (options.search?.sources ?? []).filter((source) =>
       allowedFor(source.roles, roles)

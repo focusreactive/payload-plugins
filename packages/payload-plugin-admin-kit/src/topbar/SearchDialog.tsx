@@ -1,11 +1,11 @@
 "use client";
 
-import { SearchIcon } from "@payloadcms/ui";
+import { SearchIcon, useLocale } from "@payloadcms/ui";
 import { useRouter } from "next/navigation.js";
 import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 
 import { SEARCH_QUERY } from "../constants";
-import type { Image, SearchGroup } from "../types";
+import type { Image } from "../types";
 import { useKitText } from "../ui/KitText";
 import "./TopBar.css";
 import { useModalDialog } from "./useModalDialog";
@@ -14,7 +14,7 @@ import { useRemoteResults } from "./useRemoteResults";
 export type GoToItem = { href: string; label: string };
 
 type Option = { key: string; title: string; subtitle?: string; image?: Image; href: string };
-type Section = { key: string; label: string; options: Option[] };
+type Section = { key: string; label: string; options: Option[]; outdated?: boolean };
 
 const highlight = (text: string, query: string): ReactNode => {
   const needle = query.trim().toLowerCase();
@@ -57,8 +57,8 @@ const useSections = (
   goTo: GoToItem[],
   create: GoToItem[],
   query: string,
-  groups: SearchGroup[]
-) => {
+  { groups, status }: ReturnType<typeof useRemoteResults>
+): Section[] => {
   const text = useKitText();
   const local = (key: string, items: GoToItem[]) => ({
     key,
@@ -78,6 +78,7 @@ const useSections = (
       key: group.group,
       label: group.label,
       options: group.items.map((item) => ({ ...item, key: `${group.group}:${item.id}` })),
+      outdated: status === "loading",
     })),
   ].filter((section) => section.options.length > 0);
 };
@@ -113,12 +114,13 @@ const ResultSections = ({
         const position = index;
         return (
           <div
-            aria-selected={position === active}
+            aria-disabled={section.outdated}
+            aria-selected={position === active && !section.outdated}
             className="admin-kit-search__option"
             id={`${listId}-option-${position}`}
             key={option.key}
-            onClick={() => onGo(option)}
-            onMouseMove={() => onHover(position)}
+            onClick={section.outdated ? undefined : () => onGo(option)}
+            onMouseMove={section.outdated ? undefined : () => onHover(position)}
             role="option"
           >
             <ResultVisual image={option.image} />
@@ -170,9 +172,11 @@ const SearchPanel = ({ endpoint, goTo, create, onGo }: PanelProps) => {
   const listId = useId();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const { groups, status } = useRemoteResults(endpoint, query);
-  const sections = useSections(goTo, create, query, groups);
-  const options = sections.flatMap((section) => section.options);
+  const { code: locale } = useLocale();
+  const results = useRemoteResults({ endpoint, query, locale });
+  const { groups, status } = results;
+  const sections = useSections(goTo, create, query, results);
+  const options = sections.flatMap((section) => (section.outdated ? [] : section.options));
   const searched = query.trim().length >= SEARCH_QUERY.min;
 
   useEffect(() => {

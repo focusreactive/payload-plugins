@@ -55,7 +55,7 @@ beforeAll(async () => {
       { slug: "customers", auth: true, fields: [] },
       {
         slug: "media",
-        upload: { staticDir: uploads },
+        upload: { staticDir: uploads, adminThumbnail: ({ doc }) => `/admin-thumb/${doc.filename}` },
         access: { read: () => true },
         fields: [{ name: "alt", type: "text" }],
       },
@@ -214,7 +214,7 @@ describe("search endpoint on real SQLite", () => {
       expect.objectContaining({
         title: "Meridian 2",
         subtitle: "Espresso machines",
-        image: { src: expect.stringContaining("m2.png"), alt: "Meridian 2 front" },
+        image: { src: "/admin-thumb/m2.png", alt: "Meridian 2 front" },
       }),
     ]);
   });

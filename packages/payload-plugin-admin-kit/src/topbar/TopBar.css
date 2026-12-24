@@ -225,6 +225,11 @@
     cursor: pointer;
   }
 
+  .admin-kit-search__option[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
+
   .admin-kit-search__option[aria-selected="true"] {
     background: var(--theme-elevation-50);
     box-shadow: inset 2px 0 var(--ak-accent, var(--theme-text));

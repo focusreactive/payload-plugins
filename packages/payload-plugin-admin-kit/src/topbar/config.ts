@@ -12,7 +12,20 @@ const CREATE_ACTION = `${RSC}#CreateAction`;
 const actionPath = (action: unknown): unknown =>
   typeof action === "object" && action !== null && "path" in action ? action.path : action;
 
+const assertSearchLimits = (options: AdminKitOptions) => {
+  for (const { collection, limit } of options.search?.sources ?? []) {
+    // Payload reads limit: 0 as no limit at all.
+    if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1)) {
+      throw new Error(
+        `admin-kit: search source "${collection}" asks for limit ${limit}. Use a whole number from 1 to ${SEARCH_LIMIT}.`
+      );
+    }
+  }
+};
+
 export const applyTopBar = (config: Config, options: AdminKitOptions): Config => {
+  assertSearchLimits(options);
+
   const wanted = [
     ...(options.search ? [SEARCH_ACTION] : []),
     ...(options.sidebar || options.search || options.create ? [THEME_ACTION] : []),
