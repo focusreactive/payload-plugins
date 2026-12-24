@@ -25,6 +25,7 @@ The run has four steps, and each of the first three ends in a stop where the ses
 
 Load [`references/sources.md`](references/sources.md). List every source it names, mark each as found (with where) or not found (with what you tried), and add any further source the repo points at.
 Also report whether the app runs locally with seed data and can hold one test user per role, because step 4 depends on it.
+Also report the Payload version and whether the project has an access policy file (`src/access.policy.ts`), because the kit needs Payload 3.90 or later and that file, and both are work the session owner should know about before the prototype.
 Also report the data volume: how many records each editor-facing collection holds, and how many arrived in the last 90 days, because a thin database needs demo data for the prototype and the agent check, and a collection with more than 10 000 records in 90 days needs the project's own query for any summed widget (references/widgets.md, Pick the kind).
 
 **Stop.** Ask: "These are the sources I will read. Add or remove any?"
@@ -51,12 +52,12 @@ Done when the session owner has approved a direction and each role's widgets, an
 
 ## Step 4: Implementation and the agent check
 
-Before any edit, confirm that the app runs locally with seed data and one signed-in test user per role. If it cannot, stop after step 3 and say why: name the missing piece (no database, no seed, a role with no test user, a boot error with its first line), because building blind ships an admin nobody has checked.
+Before any edit, confirm that the app runs locally on Payload 3.90 or later with seed data, one signed-in test user per role, and one user without a role. If it cannot, stop after step 3 and say why: name the missing piece (no database, no seed, a role with no test user, a boot error with its first line), because building blind ships an admin nobody has checked.
 
 Then:
 
 1. Take the "before" click counts for every job and role with [`references/agent-check.md`](references/agent-check.md), on the admin as it is now.
-2. Build the approved direction with [`references/implementation.md`](references/implementation.md), including the local demo seed when the prototype used demo data. Done when the dev server boots with no import-map error, every role signs in, and the project's type check or `next build` passes.
+2. Build the approved direction with [`references/implementation.md`](references/implementation.md), including the local demo seed when the prototype used demo data. Done when the dev server boots with no import-map error, every role signs in, a user without a role gets nothing meant for a role, and the project's type check or `next build` passes.
 3. Run the whole agent check in [`references/agent-check.md`](references/agent-check.md) (1280, 1440 and 1920 wide, both themes, search, Create, the date range, the settings modal (show, hide, reset) and each widget kind's states in the kit's tests), fix what it finds, and run it again. Done when the check's report has no open defect, or each open one is listed in the hand-over with why it stays.
 4. Hand over to the session owner: the click table before and after per role, the screenshots, the fresh-eyes review, what was not built and why, and for a live client the "What's new in your admin" note.
 

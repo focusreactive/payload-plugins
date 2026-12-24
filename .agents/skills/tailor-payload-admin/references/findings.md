@@ -11,7 +11,8 @@ Write the findings into `docs/admin-experience.md` under Findings, in four parts
 | Role | Payload role value | Who holds it (by role, never by name) | Collections and globals they use |
 |---|---|---|---|
 
-Take the role values from the code (the users collection's role field, the access functions), not from what people call themselves, because the kit's `roles(user)` reads the stored value.
+Take the role values from the code (the users collection's role field, the access functions), not from what people call themselves, because the kit's `roles(user)` and the access policy's gates read the stored value.
+Count the users without a role and note what the code gives them today, because in the built admin a user without a role gets nothing meant for a role.
 
 ### Jobs
 

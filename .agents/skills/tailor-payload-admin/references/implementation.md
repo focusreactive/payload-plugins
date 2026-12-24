@@ -6,6 +6,7 @@
 
 - Order of work
 - Installing the kit
+- The access policy
 - The options
 - Queues and chips need query presets
 - Fonts
@@ -17,19 +18,22 @@
 
 ## Order of work
 
-1. Kit options first: everything the approved direction needs that `adminKitPlugin` options can express, with the catalog in `docs/admin-widgets.md` as `dashboard.widgets`.
-2. Query presets for every queue and every list chip (below).
-3. Fonts and list parts (below).
-4. Client widgets and views, only for what the options cannot express.
-5. `payload generate:importmap`, then `payload generate:types`, through the project's own scripts.
-6. The local demo seed, when the prototype used `docs/admin-demo-data.json`.
-7. Start the dev server and sign in as each role, then run the project's type check or `next build`. Done when the server log has no import-map error, every role reaches `/admin`, and the type check or build passes, because some mistakes (a layout `width` below a widget's `minWidth`) run in dev and fail only in the type check or build.
+1. The kit installed and granted in the project's access policy (below), so the app boots with it before anything is built on it.
+2. Kit options: everything the approved direction needs that `adminKitPlugin` options can express, with the catalog in `docs/admin-widgets.md` as `dashboard.widgets`.
+3. Query presets for every queue and every list chip (below).
+4. Fonts and list parts (below).
+5. Client widgets and views, only for what the options cannot express.
+6. `payload generate:importmap`, then `payload generate:types`, through the project's own scripts.
+7. The local demo seed, when the prototype used `docs/admin-demo-data.json`.
+8. Start the dev server and sign in as each role and as a user without a role, then run the project's type check or `next build`. Done when the server log has no import-map error, every role reaches `/admin`, and the type check or build passes, because some mistakes (a layout `width` below a widget's `minWidth`) run in dev and fail only in the type check or build.
 
 ## Installing the kit
 
-Add `@focus-reactive/payload-plugin-admin-kit` with the project's package manager. If the package manager cannot resolve it (the kit is not published yet), stop and ask the session owner where the kit comes from (a packed tarball, a workspace path), because a guessed source installs a different kit from the one the session owner tested.
+The kit needs Payload 3.90 or later. Check `payload` and every `@payloadcms/*` version first. On an older version, stop and ask the session owner whether to upgrade now, because the upgrade touches the whole project and not just its admin.
 
-Add the plugin to `plugins` in `payload.config.ts`. Its place in the array does not matter: it carries `order: 100`, so Payload applies it after the workflows and audit-log plugins.
+Add `@focus-reactive/payload-plugin-admin-kit` with the project's package manager. If the package manager cannot resolve it (the kit is not published yet), stop and ask the session owner where the kit comes from (a packed tarball, a workspace path), because a guessed source installs a different kit from the one the session owner tested. Add `@focus-reactive/payload-plugin-guard` beside it, because the project writes its access policy with it.
+
+Add the plugin to `plugins` in `payload.config.ts`. Its place in the array does not matter: it carries `order: 100`, so Payload applies it after the workflows and audit-log plugins. Adding it twice stops the boot.
 
 **Pilot from a packed tarball** (the kit is unpublished; the session owner names the paths):
 
@@ -38,12 +42,54 @@ Add the plugin to `plugins` in `payload.config.ts`. Its place in the array does 
 3. Check that `node_modules/@focus-reactive/payload-plugin-admin-kit/dist` in the app holds the new code (grep for a name you just changed), because a repack under the same file name can leave the old build installed.
 4. Run `generate:importmap`, `generate:types`, the migrations and the local demo seed, then restart the dev server on the port the session owner uses, never on a port another app holds.
 
-## The options
+## The access policy
 
-One object, passed as `adminKitPlugin(options)`. The type is `AdminKitOptions`, exported from the package; read it from `node_modules/@focus-reactive/payload-plugin-admin-kit/dist/types.d.ts` before writing, and use only the names it has.
+The kit refuses to start without `access`: one gate for each thing it lets a user do. The gates live in `src/access.policy.ts`, the one file that holds every access rule of the project, and the config is wrapped in `withAccessPolicy`. Read the guard's README (`node_modules/@focus-reactive/payload-plugin-guard/README.md`) before writing it.
+
+| Capability | Lets a user | Usual holders |
+| --- | --- | --- |
+| `search` | open ⌘K search | every role that works in the admin |
+| `customizeDashboard` | show, hide and reset their own widgets in the settings modal | every role that has a dashboard |
+| `openViews` | open the client's own views and see their sidebar entries | the roles named in `views` |
 
 ```ts
-import { adminKitPlugin, type AdminKitOptions } from "@focus-reactive/payload-plugin-admin-kit";
+// src/access.policy.ts
+const holds = (...allowed: string[]) =>
+  gate(({ req }) => req.user?.collection === "users" && allowed.includes(req.user.role ?? ""));
+
+plugins: {
+  "admin-kit": {
+    search: holds("admin", "sales", "editor"),
+    customizeDashboard: holds("admin", "sales", "editor"),
+    openViews: holds("admin"),
+  },
+},
+```
+
+```ts
+// payload.config.ts
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [adminKitPlugin({ access: accessPolicy.plugins["admin-kit"], ...adminKitOptions })],
+  })
+);
+```
+
+- Take the role of each gate from the findings' Roles table, and confirm the three lists with the session owner, because a gate decides who gets in and the prototype only shows what they see.
+- **A user without a role gets nothing.** Never write a fallback that reads a missing role as an admin, in a gate or in the kit's `roles(user)`: a new account or one whose role was cleared would then get the whole admin. If the project has such a fallback, name it in the hand-over with the number of users it covers, and ask before removing it, because those users lose access the same day.
+- Never write a gate that admits any signed-in user (`Boolean(req.user)`, `() => true`), and never loosen a gate or add `overrideAccess` to make a boot error or a 403 go away.
+- A project without a policy file needs one entry for every collection and global. Move each existing `access` function into the file unchanged, and ask the session owner for every rule the code does not state. Show them the finished file before going on, because it is a change to who can read and write content, not to the look of the admin.
+- With `enableQueryPresets` on any collection, add `"payload-query-presets": "payload-default"` to `collections`.
+- The `roles` lists in the options narrow what a gate grants and never add to it. An entry or widget that should show and does not is often a missing capability: `GET /api/admin-kit/capabilities`, called as that user, says which they hold.
+- Done when the app boots, each role holds the capabilities you listed, a user without a role holds none of them, and an anonymous `GET /api/admin-kit/search?q=test` answers 401.
+
+## The options
+
+One object, passed as `adminKitPlugin({ access, ...options })`. The type is `AdminKitOptions`, exported from the package; read it from `node_modules/@focus-reactive/payload-plugin-admin-kit/dist/types.d.ts` before writing, and use only the names it has.
+
+```ts
+import type { AdminKitOptions } from "@focus-reactive/payload-plugin-admin-kit";
 
 export const adminKitOptions: AdminKitOptions = {
   roles: (user) => (user?.role ? [user.role] : []),
@@ -118,7 +164,7 @@ export const adminKitOptions: AdminKitOptions = {
 
 What each part does, and the rules for it:
 
-- **`roles(user)`** maps a signed-in user to role strings. Without it the kit reads `user.roles` (an array) or `user.role` (a string). Every `roles` list in the options shows an item to a user holding any listed role; no `roles` means everyone.
+- **`roles(user)`** maps a signed-in user to role strings. Without it the kit reads `user.roles` (an array) or `user.role` (a string). A user without a role maps to `[]`, never to an admin. Every `roles` list in the options shows an item to a user holding any listed role; no `roles` means everyone.
 - **`sidebar.sections`** replace Payload's groups, and the sidebar stays open on desktop (1024 pixels and wider). Sections render in order under their `title`; groups in order inside them; entries in order inside groups.
   - Entry kinds: `{ collection }` (optionally `count: true`; a filtered count is a queue), `{ global }` (a singleton opens as its document), `{ queue }` (a named queue, below), `{ view }` (a named view).
   - Groups collapse by default; the group holding the current page is always open, and each editor's open or closed state is kept per user. Set `collapsible: false` on a group that must never close.
@@ -128,7 +174,7 @@ What each part does, and the rules for it:
   - A `{ view }` entry shows to the view's own `roles`; an entry's `roles` can only narrow that.
 - **Drift check.** With `sidebar` set, every collection and global must be placed in `sections` or listed in `hidden`, and every view in `views` needs a `{ view }` entry; an unplaced one is hidden from the sidebar and named in a warning at dev startup. Entities with `admin.hidden: true` are skipped. Add a test that calls `assertSidebarPlacement(await config)` (exported from the package) so CI fails on a new unplaced collection.
 - **`queues`** (each with an optional `icon`, used by its entries) name a shared query preset by its title on a collection; the entry links to the list with that preset applied and its `count` matches the list. A queue whose preset is not found is hidden, and the dev startup log names it; so does a title that more than one shared preset carries (the oldest wins). A queue on a collection without `enableQueryPresets`, or on an unknown collection, throws at startup.
-- **`views`** (each with an optional `icon`, used by its entries) register a root admin route at `path` (under the admin route), shown only to a signed-in user holding one of `roles`; others get the login, Payload's unauthorized screen, or a not-found. A path may not be `/`, be or start with `/collections` or `/globals`, or equal one of Payload's own admin routes; the kit throws at startup on such a path and on two views with one path.
+- **`views`** (each with an optional `icon`, used by its entries) register a root admin route at `path` (under the admin route), shown only to a signed-in user who holds the `openViews` capability and one of `roles`; others get the login, Payload's unauthorized screen, or a not-found. A path may not be `/`, be or start with `/collections` or `/globals`, or equal one of Payload's own admin routes; the kit throws at startup on such a path and on two views with one path.
 - **`search.sources`** feed ⌘K: per source the `collection`, the text `fields` matched, and the fields shown as `title`, `subtitle` and `image`; `limit` is at most 10. Every search reads with the viewer's access, so a source the viewer cannot read drops out; `roles` narrows further. Search also offers Go to (the viewer's sidebar entries) and Create (the `create` list), which need no options of their own.
 - **`create.collections`** list what "+ Create" and the `quickActions` widget offer, in order; each opens Payload's own create drawer. A collection the viewer may not create never shows.
 - **`lists.<collection>.chips.presets`** put saved views as chips with counts above that list, by shared preset title (below).
@@ -147,7 +193,7 @@ What each part does, and the rules for it:
   - A user's show and hide choices are saved as their own layout and kept. A widget later added to their role's layout appears in their settings modal as "New for your role", with a dot on the gear on the dashboard, until they switch it on or off; it is never inserted for them. A layout saved before the kit's settings existed flags every missing role default once this way. "Reset to default" in the modal returns a user to their role's layout. Clear the test users' saved layouts before the agent check.
 - **`dashboard.header`** sets the eyebrow, title and description above the dashboard per role, with `default`. **`ranges`** (default 7, 30, 90 days) and **`defaultRange`** (30) shape the date range, which sits in the URL as `?range=`.
 - **Settings modal.** A gear in the top bar opens it for anyone who has at least one of its two sections.
-  - Dashboard: whenever `dashboard` is set, each user switches the widgets their role may see on or off for themselves, and resets to their role's layout. Payload's own "Dashboard ▾" edit menu is hidden, so this modal is the only way to change a dashboard.
+  - Dashboard: whenever `dashboard` is set, each user with the `customizeDashboard` capability switches the widgets their role may see on or off for themselves, and resets to their role's layout. Payload's own "Dashboard ▾" edit menu is hidden, so this modal is the only way to change a dashboard.
   - Administration: **`settings.entries`** list the collections and globals that configure the site rather than hold its content: accounts, API keys, redirects, site-wide settings. Each takes an optional `label` and `description` (defaults: the entity's label and its `admin.description` when that is a string), `icon` and `roles`, and shows only to a viewer who may read it. An entity in `settings.entries` leaves the sidebar and counts as placed for the drift check; the kit warns at dev startup when it is listed in both. Keep in the sidebar what editors compose content with (headers, footers, block templates), even when it is a global.
   - Without `sidebar`, Payload's own nav still lists settings entries; set `admin.group: false` on them there.
 - **Next 16 in dev:** `/admin` can fail at random with "This page couldn't load" (`chunk.reason.enqueueModel is not a function`), with or without the kit. Set `experimental.reactDebugChannel: false` in the project's `next.config`; it only affects dev, and production builds never show it.
@@ -160,7 +206,7 @@ A queue's preset and a list chip's preset are rows in `payload-query-presets`, s
 
 1. Set `enableQueryPresets: true` on the collection.
 2. If the project's database adapter runs with `push: false`, create and run a migration (`payload migrate:create`, then `payload migrate`, through the project's scripts), because the presets table does not exist until then.
-3. Create each preset in a migration or the seed, never by hand in one database, because the sidebar is code and every database needs the row. Create it with `payload.create({ collection: "payload-query-presets", user: <an admin>, data: { title, relatedCollection, where, access: { read: { constraint: "everyone" } } } })`. The title must equal the queue's `preset` or the chip's entry, and read `everyone` makes it shared, because the kit only looks up shared presets and a private preset is invisible to every other user.
+3. Create each preset in a migration or the seed, never by hand in one database, because the sidebar is code and every database needs the row. Create it with `payload.create({ collection: "payload-query-presets", user: <an admin>, overrideAccess: false, data: { title, relatedCollection, where, access: { read: { constraint: "everyone" } } } })`. The title must equal the queue's `preset` or the chip's entry, and read `everyone` makes it shared, because the kit only looks up shared presets and a private preset is invisible to every other user.
 4. Done when the queue's entry and each chip show for each role they are placed for, and each count equals the row count of the list it opens.
 
 Renaming a preset in the admin hides its queue entry and chip until the options use the new title.
@@ -186,7 +232,7 @@ A widget or view unique to this client lives in the client repo (for example `sr
 - **First choice: a kit kind with `load`.** Give the catalog entry `load: async ({ req, range }) => model`, returning the kind's model type from the package (`MetricModel`, `SeriesModel`, `BreakdownModel`, `RankedModel`, `RowsModel` and so on), or `undefined` for the empty state. Read inside it with `viewerList` (below). The kit keeps the frame, the four states, the chart and the settings switch; the query is yours.
 - **Then: `{ kind: "custom", Component }`**, a server component placed like any catalog entry. Read the date range with `readRange(req)`, and data with `viewerList(req, { collection, where?, window?, draft? })` (`count()`, `rows()`, and an `href` that opens the same rows) or `aggregate` from the package root; `findAsViewer` applies the viewer's access only, with no base filter or draft rule, so keep it for reads by id. Frame the component with `WidgetFrame` and draw with the chart primitives from `@focus-reactive/payload-plugin-admin-kit/ui`. Read their props from `dist/*.d.ts`. On a collection without drafts, counts go through Payload's `count`, which skips hooks keyed on the `read` operation: if the project scopes a role's rows in such a hook, move that scope into `access.read` or `admin.baseFilter`.
 - Read data only through the package's readers, because they force the viewer's access; a plain `payload.find` reads as an admin and shows editors rows they may not open.
-- A widget is a server component. Payload passes it `req`, `widgetData`, `widgetSlug`, `cookies`, `locale`, `permissions`: read the viewer from `req.user`, because Payload 3.84 passes no top-level `user`.
+- A widget is a server component. Payload passes it `req`, `widgetData`, `widgetSlug`, `cookies`, `locale`, `permissions` and `user`, the signed-in viewer.
 - Treat `widgetData` as untrusted, because it is whatever the browser sent: check each value against what the config allows before using it.
 - A view's `Component` is a server component, rendered inside Payload's own frame with the server props Payload gives a view; a client component there gets none of them.
 - Strings an editor reads go through the project's translations when the admin has more than one language.

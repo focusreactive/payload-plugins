@@ -16,7 +16,7 @@
 Use agent-browser. Run `agent-browser skills get core` before the first command and drive it the way that guide says, because its commands change between versions.
 If `agent-browser` is not on the path, run it as `npx agent-browser`. If no browser can be opened at all, report the agent check as not done, with the error, and never hand over as if it passed.
 
-Sign in once per role into its own named session, so each role's cookies stay apart. Use the local test users (one per role); create a missing one in the local database only.
+Sign in once per role into its own named session, so each role's cookies stay apart. Use the local test users (one per role, and one without a role); create a missing one in the local database only.
 
 ## Clicks per job
 
@@ -40,6 +40,7 @@ For every role, walk every job of that role from the dashboard, the sidebar or "
 - open "+ Create", check it lists only what the role may create, and create one record in the drawer;
 - collapse a sidebar group, reload, and check it stays collapsed and opens when you visit a page inside it;
 - open the gear, turn one widget on and one off, reload and check both choices held, then "Reset to default"; check Administration shows only what the role may read;
+- as the user without a role, check that nothing meant for a role shows: no Administration entry, no widget or sidebar entry with a `roles` list, "nothing found" on the address of each client view, and no search or widget switches unless the policy grants them;
 - move between pages and check the content animates in while the sidebar and top bar stay still, and that nothing moves with `prefers-reduced-motion: reduce` emulated.
 
 Take screenshots of the dashboard, the sidebar with every group open, the search dialog, the create drawer, the settings modal, the restyled list and edit views and the login screen:
@@ -58,6 +59,7 @@ Record every one of these, as each role:
 - a link that leads to a 404, Payload's unauthorized screen, or an empty page;
 - an import-map error ("PayloadComponent not found" or a blank where a component belongs): run `generate:importmap` again and restart;
 - an entry, count or widget a role sees but must not, or one it needs and cannot see (compare with the findings' Roles table);
+- anything a user without a role can see or open that the findings give to a role;
 - a count that differs from the row count of the list its link opens;
 - a word from the banned list in [`admin-rules.md`](admin-rules.md) anywhere in the sidebar or on the dashboard;
 - broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, cards in a row of different heights, text below 4.5:1 contrast;
