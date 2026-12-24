@@ -28,6 +28,8 @@ Every number, row and search result is read with the viewer's own access.
 It declares three capabilities that the project grants in its access policy:
 - `search`: the ⌘K search (GET /api/admin-kit/search).
 - `customizeDashboard`: show, hide and reset one's own widgets (GET and POST /api/admin-kit/dashboard-settings).
+  It gates the kit's settings only. Payload lets every signed-in user write their own preferences, and the
+  dashboard layout is one of them, so do not present this gate as a way to lock a dashboard.
 - `openViews`: open the custom views listed in the `views` option.
 The `roles` lists in the options only narrow what a capability grants. They never add to it.
 
