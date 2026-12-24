@@ -87,15 +87,25 @@ const WidgetSwitch = ({
   widget,
   on,
   fresh,
+  shownIn,
   onToggle,
 }: {
   widget: SettingsWidget;
   on: boolean;
   fresh: boolean;
+  shownIn: string[];
   onToggle: () => void;
 }) => {
   const text = useKitText();
   const id = useId();
+  const notes = [
+    { key: "description", note: widget.description },
+    {
+      key: "shown-in",
+      note:
+        shownIn.length > 0 ? text("settingsShownIn", { widgets: shownIn.join(", ") }) : undefined,
+    },
+  ].filter(({ note }) => note);
   return (
     <li className="admin-kit-settings__row" data-new={fresh || undefined}>
       <span className="admin-kit-settings__text">
@@ -105,15 +115,15 @@ const WidgetSwitch = ({
             <span className="admin-kit-settings__badge">{text("settingsNewBadge")}</span>
           ) : null}
         </span>
-        {widget.description ? (
-          <span className="admin-kit-settings__description" id={`${id}-description`}>
-            {widget.description}
+        {notes.map(({ key, note }) => (
+          <span className="admin-kit-settings__description" id={`${id}-${key}`} key={key}>
+            {note}
           </span>
-        ) : null}
+        ))}
       </span>
       <button
         aria-checked={on}
-        aria-describedby={widget.description ? `${id}-description` : undefined}
+        aria-describedby={notes.map(({ key }) => `${id}-${key}`).join(" ") || undefined}
         aria-labelledby={`${id}-label`}
         className="admin-kit-switch"
         onClick={onToggle}
@@ -233,6 +243,20 @@ const freshKeys = (state: SettingsState, pending: Pending) => {
   return state.newDefaults.filter((key) => labels.has(key) && !(key in pending));
 };
 
+const WidgetGroup = ({ label, children }: { label: string; children: ReactNode }) => {
+  const headingId = useId();
+  return (
+    <>
+      <h4 className="admin-kit-settings__group-label" id={headingId}>
+        {label}
+      </h4>
+      <ul aria-labelledby={headingId} className="admin-kit-settings__rows">
+        {children}
+      </ul>
+    </>
+  );
+};
+
 const WidgetRows = ({
   state,
   pending,
@@ -249,6 +273,18 @@ const WidgetRows = ({
   const labels = new Map(state.widgets.map((widget) => [widget.key, widget.label]));
   const fresh = freshKeys(state, pending);
   const isOn = (widget: SettingsWidget) => pending[widget.key]?.on ?? shown.has(widget.slug);
+  const [onAtOpen] = useState(() => new Set(state.widgets.filter(isOn).map(({ key }) => key)));
+  const groups = [
+    {
+      label: text("settingsOnDashboard"),
+      widgets: state.widgets.filter(({ key }) => onAtOpen.has(key)),
+    },
+    {
+      label: text("settingsAvailable"),
+      widgets: state.widgets.filter(({ key }) => !onAtOpen.has(key)),
+    },
+  ].filter(({ widgets }) => widgets.length > 0);
+  const bands = state.widgets.filter((widget) => widget.items && isOn(widget));
 
   return (
     <>
@@ -257,17 +293,22 @@ const WidgetRows = ({
           {text("settingsNew", { widgets: fresh.map((key) => labels.get(key)).join(", ") })}
         </p>
       ) : null}
-      <ul className="admin-kit-settings__rows">
-        {state.widgets.map((widget) => (
-          <WidgetSwitch
-            fresh={fresh.includes(widget.key)}
-            key={widget.key}
-            on={isOn(widget)}
-            onToggle={() => onToggle(widget, !isOn(widget))}
-            widget={widget}
-          />
-        ))}
-      </ul>
+      {groups.map(({ label, widgets }) => (
+        <WidgetGroup key={label} label={label}>
+          {widgets.map((widget) => (
+            <WidgetSwitch
+              fresh={fresh.includes(widget.key)}
+              key={widget.key}
+              on={isOn(widget)}
+              onToggle={() => onToggle(widget, !isOn(widget))}
+              shownIn={bands
+                .filter(({ items }) => items?.includes(widget.key))
+                .map((band) => band.label)}
+              widget={widget}
+            />
+          ))}
+        </WidgetGroup>
+      ))}
       <button
         className="admin-kit-settings__reset"
         disabled={!state.saved}
@@ -311,7 +352,7 @@ const DashboardSection = ({
         </button>
       </p>
     );
-  } else if (state) {
+  } else if (state && open) {
     body = <WidgetRows onReset={reset} onToggle={toggle} pending={pending} state={state} />;
   } else {
     body = (

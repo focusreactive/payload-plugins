@@ -1,5 +1,4 @@
 import { caller, GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
-import { getTranslation } from "@payloadcms/translations";
 import {
   getAccessResults,
   NotFound,
@@ -13,6 +12,7 @@ import { PREFERENCE_KEYS } from "payload/shared";
 import { widgetSlug } from "../constants";
 import { visibleLayout } from "../dashboard/config";
 import { refusal } from "../dashboard/context";
+import { labelText } from "../dashboard/shared";
 import {
   defaultWidth,
   type LayoutValue,
@@ -86,10 +86,6 @@ const catalogState = ({ req, user, permissions, options }: Viewer) => {
     const widget = registered.find((entry) => entry.slug === slug);
     return { minWidth: widget?.minWidth ?? "x-small", maxWidth: widget?.maxWidth ?? "full" };
   };
-  const text = (label: unknown, fallback: string) =>
-    typeof label === "string" || (typeof label === "object" && label !== null)
-      ? getTranslation(label as Record<string, string>, req.i18n)
-      : fallback;
 
   const roleItems = visibleLayout(dashboard, { options, roles, permissions });
   const roleWidth = new Map(roleItems.map((item) => [itemSlug(item), item.width]));
@@ -101,8 +97,11 @@ const catalogState = ({ req, user, permissions, options }: Viewer) => {
       return {
         key,
         slug,
-        label: text(spec.label, key),
-        ...(spec.description === undefined ? {} : { description: text(spec.description, "") }),
+        label: labelText(req, spec.label, key),
+        ...(spec.description === undefined
+          ? {}
+          : { description: labelText(req, spec.description, "") }),
+        ...(spec.kind === "metrics" ? { items: spec.items } : {}),
         defaultWidth: roleWidth.get(slug) ?? defaultWidth(spec),
         ...sizes(slug),
       };
@@ -118,7 +117,7 @@ const catalogState = ({ req, user, permissions, options }: Viewer) => {
       return {
         key: slug,
         slug,
-        label: text(widget?.label, slug),
+        label: labelText(req, widget?.label, slug),
         defaultWidth: item.width,
         ...sizes(slug),
       };

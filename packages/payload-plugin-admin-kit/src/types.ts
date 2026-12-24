@@ -518,6 +518,7 @@ export type DashboardSettings = {
     slug: string;
     label: string;
     description?: string;
+    items?: string[];
     defaultWidth: WidgetWidth;
     minWidth?: WidgetWidth;
     maxWidth?: WidgetWidth;

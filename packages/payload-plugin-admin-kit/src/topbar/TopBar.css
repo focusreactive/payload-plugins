@@ -470,6 +470,20 @@
   }
 
   .admin-kit-settings__row {
+  .admin-kit-settings__group-label {
+    margin: 0;
+    padding: 8px 0 4px;
+    color: var(--theme-text);
+    font-size: 13px;
+    font-weight: 640;
+    line-height: 1.4;
+  }
+
+  .admin-kit-settings__rows + .admin-kit-settings__group-label {
+    padding-top: 16px;
+    border-top: 1px solid var(--theme-border-color);
+  }
+
     display: flex;
     align-items: center;
     gap: 16px;

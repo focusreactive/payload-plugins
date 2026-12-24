@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { SanitizedPermissions } from "payload";
 import { createElement, isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,8 +46,14 @@ HTMLDialogElement.prototype.close = function close() {
   this.dispatchEvent(new Event("close"));
 };
 
+vi.mock("@focus-reactive/payload-plugin-guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@focus-reactive/payload-plugin-guard")>()),
+  caller: () => ({ find: async () => ({ docs: [] }) }),
+}));
+
 const factories = await import("../src/dashboard/factories");
-const { settingsWarnings } = await import("../src/settings/entries");
+const { dashboardState } = await import("../src/settings/endpoint");
+const { settingsEntries, settingsWarnings } = await import("../src/settings/entries");
 const { SettingsAction } = await import("../src/topbar/SettingsAction");
 const { SettingsLauncher } = await import("../src/topbar/SettingsLauncher");
 
@@ -115,6 +121,32 @@ const i18n = { language: "en", fallbackLanguage: "en", t: (key: string) => key }
 const payloadWith = (adminKit?: AdminKitOptions) => ({ config: config(adminKit), importMap: {} });
 
 const user = { id: 7, collection: "users", role: "editor" };
+
+const settingsState = ({
+  kit = options,
+  workflowsLabel = "Workflows",
+  i18n: language = i18n,
+}: {
+  kit?: AdminKitOptions;
+  workflowsLabel?: string | ((args: { t: (key: string) => string }) => string);
+  i18n?: never;
+}) => {
+  const base = config(kit);
+  const widgets = base.admin.dashboard.widgets.map((widget) =>
+    widget.slug === WORKFLOWS ? { ...widget, label: workflowsLabel } : widget
+  );
+  const req = {
+    user,
+    i18n: language,
+    payload: { config: { ...base, admin: { ...base.admin, dashboard: { widgets } } } },
+  };
+  return dashboardState({
+    req,
+    user,
+    permissions: permissionsFor(["quoteRequests", "page"]),
+    options: kit,
+  } as never);
+};
 
 beforeEach(() => {
   ui.pathname = "/admin";
@@ -213,6 +245,82 @@ describe("SettingsAction", () => {
   });
 });
 
+describe("labels written as functions", () => {
+  const german = {
+    language: "de",
+    fallbackLanguage: "en",
+    t: (key: string) => `de:${key}`,
+  } as never;
+
+  it("names Payload widgets and kit widgets in the viewer's language", async () => {
+    const { widgets } = await settingsState({
+      i18n: german,
+      kit: {
+        dashboard: {
+          ...dashboard,
+          widgets: {
+            ...dashboard.widgets,
+            quotes: factories.metric({
+              label: ({ t }: { t: (key: string) => string }) => t("kit:quotes"),
+              description: ({ t }: { t: (key: string) => string }) => t("kit:quotesHint"),
+              collection: "quoteRequests",
+            } as never),
+          },
+        },
+      },
+      workflowsLabel: ({ t }) => t("workflows:title"),
+    });
+    const named = new Map(
+      widgets.map(({ key, label, description }) => [key, [label, description]])
+    );
+    expect(named.get(WORKFLOWS)).toEqual(["de:workflows:title", undefined]);
+    expect(named.get("quotes")).toEqual(["de:kit:quotes", "de:kit:quotesHint"]);
+  });
+
+  it("describes a collection in the viewer's language", () => {
+    const [entry] = settingsEntries({
+      config: {
+        ...config(),
+        collections: [
+          {
+            slug: "redirects",
+            labels: { plural: ({ t }: { t: (key: string) => string }) => t("redirects:plural") },
+            admin: { description: ({ t }: { t: (key: string) => string }) => t("redirects:hint") },
+          },
+        ],
+      } as never,
+      i18n: german,
+      viewer: {
+        options: { settings: { entries: [{ collection: "redirects" }] } },
+        permissions: permissionsFor(["redirects"]),
+        visibleEntities: { collections: ["redirects"], globals: [] },
+        roles: [],
+        opensViews: false,
+      },
+      renderIcon: () => null,
+    });
+    expect(entry).toMatchObject({ label: "de:redirects:plural", description: "de:redirects:hint" });
+  });
+});
+
+describe("the dashboard's widget list", () => {
+  it("names the metrics each band shows", async () => {
+    const { widgets } = await settingsState({
+      kit: {
+        dashboard: {
+          ...dashboard,
+          widgets: {
+            ...dashboard.widgets,
+            glance: factories.metrics({ label: "At a glance", items: ["quotes", "pages"] }),
+          },
+        },
+      },
+    });
+    expect(widgets.find(({ key }) => key === "glance")?.items).toEqual(["quotes", "pages"]);
+    expect(widgets.find(({ key }) => key === "quotes")).not.toHaveProperty("items");
+  });
+});
+
 describe("settingsWarnings", () => {
   it("names unknown entities and entries also placed in the sidebar", () => {
     const warnings = settingsWarnings(config() as never, {
@@ -301,6 +409,8 @@ const serve = (initial: Settings, replies: Reply[] = [], loads: Promise<unknown>
 const checked = (name: string | RegExp) =>
   screen.getByRole("switch", { name }).getAttribute("aria-checked");
 
+const textOf = (id: string | null) => document.querySelector(`[id="${id}"]`)?.textContent;
+
 describe("SettingsLauncher", () => {
   const launch = (props: Record<string, unknown> = {}) => {
     render(
@@ -338,6 +448,39 @@ describe("SettingsLauncher", () => {
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     });
 
+  const band = {
+    key: "glance",
+    slug: "admin-kit-glance",
+    label: "At a glance",
+    defaultWidth: "full",
+    items: ["quotes", "pages"],
+  };
+  const pages = {
+    key: "pages",
+    slug: "admin-kit-pages",
+    label: "Pages updated",
+    defaultWidth: "small",
+  };
+  const onDashboard = (...slugs: string[]) =>
+    slugs.map((slug, index) => ({
+      id: `${slug}-${index}`,
+      width: "small",
+      minWidth: "x-small",
+      maxWidth: "full",
+    }));
+  const withBand = (...slugs: string[]) =>
+    state({ widgets: [pages, ...state().widgets, band], layout: onDashboard(...slugs) });
+
+  const listed = (name: string) =>
+    within(screen.getByRole("list", { name }))
+      .getAllByRole("switch")
+      .map((item) => textOf(item.getAttribute("aria-labelledby")));
+  const describedBy = (name: string) =>
+    (screen.getByRole("switch", { name }).getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .filter(Boolean)
+      .map((id) => document.querySelector(`#${id}`)?.textContent);
+
   const click = (name: string | RegExp) =>
     act(async () => {
       fireEvent.click(screen.getByRole("switch", { name }));
@@ -355,6 +498,64 @@ describe("SettingsLauncher", () => {
     escape();
     expect(screen.getByRole("dialog", { hidden: true }).hasAttribute("open")).toBe(false);
     expect(document.activeElement).toBe(gear);
+  });
+
+  it("lists what is on the dashboard first, under headings", async () => {
+    serve(withBand("admin-kit-trend", "admin-kit-glance"));
+    await open();
+
+    const headings = screen.getAllByRole("heading", { level: 4 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "adminKit:settingsOnDashboard",
+      "adminKit:settingsAvailable",
+    ]);
+    expect(listed("adminKit:settingsOnDashboard")).toEqual(["Trend", "At a glance"]);
+    expect(listed("adminKit:settingsAvailable")).toEqual(["Pages updated", "Quote requests"]);
+  });
+
+  it("leaves out a part with no widgets", async () => {
+    serve(state({ layout: [] }));
+    await open();
+    expect(screen.getAllByRole("heading", { level: 4 }).map((item) => item.textContent)).toEqual([
+      "adminKit:settingsAvailable",
+    ]);
+  });
+
+  it("keeps the rows in place while the dialog is open, and sorts them on the next open", async () => {
+    serve(withBand("admin-kit-glance"));
+    const gear = await open();
+
+    await click("Trend");
+    await click("At a glance");
+    await waitFor(() => expect(ui.refresh).toHaveBeenCalledTimes(2));
+    expect(checked("Trend")).toBe("true");
+    expect(listed("adminKit:settingsOnDashboard")).toEqual(["At a glance"]);
+    expect(listed("adminKit:settingsAvailable")).toEqual([
+      "Pages updated",
+      "Quote requests",
+      "Trend",
+    ]);
+
+    escape();
+    act(() => {
+      fireEvent.click(gear);
+    });
+    await waitFor(() => expect(listed("adminKit:settingsOnDashboard")).toEqual(["Trend"]));
+  });
+
+  it("says which band on the dashboard already shows a metric, as soon as the band is switched", async () => {
+    serve(withBand("admin-kit-glance"));
+    await open();
+
+    expect(describedBy("Pages updated")).toEqual(["adminKit:settingsShownIn:At a glance"]);
+    expect(describedBy("Quote requests")).toEqual([
+      "New this period",
+      "adminKit:settingsShownIn:At a glance",
+    ]);
+    expect(checked("Pages updated")).toBe("false");
+
+    await click("At a glance");
+    expect(describedBy("Pages updated")).toEqual([]);
   });
 
   it("names every switch and its state", async () => {

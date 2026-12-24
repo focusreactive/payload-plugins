@@ -1,5 +1,11 @@
 import { getTranslation, type I18nClient } from "@payloadcms/translations";
-import type { PayloadComponent, SanitizedConfig } from "payload";
+import type {
+  EntityDescription,
+  LabelFunction,
+  PayloadComponent,
+  SanitizedConfig,
+  StaticLabel,
+} from "payload";
 import { formatAdminURL } from "payload/shared";
 import type { ReactNode } from "react";
 
@@ -40,11 +46,6 @@ const lookup = (config: Entities, entry: SettingsEntry) => {
   } as const;
 };
 
-const describe = (description: unknown, i18n: I18nClient): string | undefined =>
-  typeof description === "string" || (typeof description === "object" && description !== null)
-    ? (getTranslation(description as Record<string, string>, i18n) as string)
-    : undefined;
-
 export const settingsEntries = ({
   config,
   i18n,
@@ -57,24 +58,24 @@ export const settingsEntries = ({
   renderIcon: (icon: PayloadComponent | undefined) => ReactNode;
 }): ResolvedSettingsEntry[] => {
   const adminRoute = config.routes.admin;
-  const text = (label: Parameters<typeof getTranslation>[0]) =>
-    getTranslation(label, i18n) as string;
+  const text = (label: StaticLabel | LabelFunction | EntityDescription) =>
+    getTranslation(label as string, i18n);
 
   return (viewer.options.settings?.entries ?? [])
     .filter((entry) => canSee(entry, viewer))
     .flatMap((entry): ResolvedSettingsEntry[] => {
       const icon = renderIcon(entry.icon);
-      const own = entry.description === undefined ? undefined : text(entry.description);
       const { id, path, entity } = lookup(config, entry);
       if (!entity) {
         return [];
       }
+      const description = entry.description ?? entity.description;
       return [
         {
           id,
           href: formatAdminURL({ adminRoute, path }),
           label: text(entry.label ?? entity.label),
-          description: own ?? describe(entity.description, i18n),
+          description: description && text(description),
           icon,
         },
       ];
