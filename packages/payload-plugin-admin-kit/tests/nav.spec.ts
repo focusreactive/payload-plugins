@@ -1,8 +1,9 @@
 import type { PayloadRequest } from "payload";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { kitOptions } from "../src/options";
+import type { ResolvedSidebar } from "../src/types";
 import type { ViewerListArgs } from "../src/viewer-list";
 import { memoryLists } from "./viewer-list-memory";
 
@@ -12,7 +13,7 @@ vi.mock("@payloadcms/ui", () => ({}));
 vi.mock("../src/payload-compat", async (importOriginal) => ({
   viewerReq: (await importOriginal<typeof import("../src/payload-compat")>()).viewerReq,
   DefaultNav: () => null,
-  getNavPrefs: async () => ({ groups: { Site: { open: false } } }),
+  getNavPrefs: vi.fn(async () => ({ groups: { Site: { open: false } } })),
   listPreset: vi.fn(async () => undefined),
   Logout: () => null,
   NavHamburger: () => null,
@@ -83,7 +84,7 @@ const { DefaultNav } = await import("../src/payload-compat");
 const { ShellNav } = await import("../src/sidebar/ShellNav");
 const { SidebarClient } = await import("../src/sidebar/SidebarClient");
 const { viewerList } = await import("../src/viewer-list");
-const { listPreset } = await import("../src/payload-compat");
+const { getNavPrefs, listPreset } = await import("../src/payload-compat");
 const { createLocalReq } = await import("payload");
 const { AdminKitNav } = await import("../src/sidebar/AdminKitNav");
 
@@ -241,6 +242,112 @@ describe("AdminKitNav", () => {
     ]);
     const req = vi.mocked(viewerList).mock.calls.at(-1)?.[0] as PayloadRequest;
     expect(memoryOf(req).lookups).toEqual([{ collection: "pages", title: "Pages in review" }]);
+  });
+
+  describe("when a read fails or never answers", () => {
+    const counted = {
+      adminKit: {
+        queues: {
+          review: { collection: "pages", preset: "Pages in review", label: "Pages in review" },
+        },
+        sidebar: {
+          sections: [
+            {
+              groups: [
+                {
+                  label: "Site",
+                  entries: [
+                    { collection: "pages", count: true },
+                    { queue: "review", count: true },
+                    { global: "header" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const given = () => {
+      const base = props(counted, {
+        params: { segments: ["collections", "pages"] },
+        searchParams: {},
+      });
+      Object.assign(base.permissions as object, { globals: { header: { read: true } } });
+      Object.assign(base.visibleEntities as object, { globals: ["header"] });
+      return base;
+    };
+    const down = () => Promise.reject(new Error("database is down"));
+    const hangs = () => new Promise<never>(() => undefined);
+    const shown = async (nav: Props) => {
+      const rendered = AdminKitNav(nav);
+      await vi.advanceTimersByTimeAsync(60_000);
+      const client = findElement(await rendered, SidebarClient)?.props as unknown as {
+        navPreferences: unknown;
+        sidebar: Promise<ResolvedSidebar>;
+      };
+      await vi.advanceTimersByTimeAsync(60_000);
+      return { ...client, sidebar: await client.sidebar };
+    };
+    const entriesOf = ({ sidebar }: { sidebar: ResolvedSidebar }) =>
+      sidebar.sections[0]?.groups[0]?.entries.map(({ id, count }) => [id, count]);
+    const logged = (nav: Props) =>
+      vi
+        .mocked(nav.payload.logger.error)
+        .mock.calls.map(([entry]) => (entry as { msg: string }).msg);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      expect(vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ["fails", down],
+      ["never answers", hangs],
+    ])("keeps every entry, without its number, when a count %s", async (_, count) => {
+      const nav = given();
+      const { open } = memoryOf(nav.req as PayloadRequest);
+      memoryOf(nav.req as PayloadRequest).open = (args) => ({ ...open(args), count });
+      vi.mocked(viewerList).mockImplementationOnce((_req, args) => ({ ...open(args), count }));
+
+      expect(entriesOf(await shown(nav))).toEqual([
+        ["nav-pages", undefined],
+        ["nav-queue-review", 3],
+        ["nav-global-header", undefined],
+      ]);
+      expect(logged(nav)).toEqual(['admin-kit: sidebar read failed for collection "pages"']);
+    });
+
+    it("keeps a queue's entry when only its count never answers", async () => {
+      const nav = given();
+      const { savedViews } = memoryOf(nav.req as PayloadRequest);
+      const { queue } = savedViews;
+      savedViews.queue = async (key) => {
+        const view = await queue(key);
+        return view && { ...view, list: { ...view.list, count: hangs } };
+      };
+
+      expect(entriesOf(await shown(nav))?.[1]).toEqual(["nav-queue-review", undefined]);
+    });
+
+    it.each([
+      ["fails", down],
+      ["never answers", hangs],
+    ])("shows the sidebar when a preference read %s", async (_, read) => {
+      vi.mocked(getNavPrefs).mockImplementationOnce(read);
+      vi.mocked(listPreset).mockImplementationOnce(read);
+
+      const nav = given();
+      const { navPreferences, sidebar } = await shown(nav);
+      expect(navPreferences).toBeUndefined();
+      expect(sidebar.sections).toHaveLength(1);
+      expect(sidebar).toMatchObject({ current: { preset: "" } });
+      expect(logged(nav)).toHaveLength(2);
+    });
   });
 
   it("builds the viewer's request from the user when Payload passes none (not-found page)", async () => {

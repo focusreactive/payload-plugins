@@ -32,6 +32,8 @@ export const DEFAULT_RANGE = 30;
 
 export const QUEUE_SORT = "createdAt";
 
+export const READ_LIMIT_MS = { page: 10_000, widget: 30_000 } as const;
+
 export const MAX_ROWS = 10_000;
 
 export const TOKEN_VARS = {

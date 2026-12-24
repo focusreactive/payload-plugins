@@ -140,6 +140,12 @@ describe("KitWidget", () => {
     expect(element.props.tiles).toEqual([{ key: "quotes" }]);
   });
 
+  it("shows no access for a band without a metric the viewer may see, without reading", async () => {
+    const { element, asked } = await render("admin-kit-band", readable());
+    expect(element.props).toMatchObject({ state: "no-access", noAccess: "At a glance" });
+    expect(asked).toEqual([]);
+  });
+
   it("names a widget slug the catalog no longer has", async () => {
     const { element } = await render("admin-kit-gone");
     expect(element.type).toBe(WidgetFrame);

@@ -7,7 +7,6 @@ import {
   narrowingOf,
   type QuerySpec,
   ready,
-  settle,
   settleQuery,
   specLabel,
 } from "../context";
@@ -40,21 +39,16 @@ export const loadMetric = (
     };
   });
 
-export const loadMetrics = (
+export const loadMetrics = async (
   ctx: KindContext,
   spec: MetricsSpec
-): Promise<WidgetState<MetricsModel>> =>
-  settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
-    const members = bandMembers(spec, ctx);
-    if (members.length === 0) {
-      return { state: "no-access", label: specLabel(ctx.req, spec, ctx.key) };
-    }
-    const items = await Promise.all(
-      members.map(async ({ key, item }) => ({
-        key,
-        label: specLabel(ctx.req, item, key),
-        result: await loadMetric({ ...ctx, key }, item),
-      }))
-    );
-    return ready({ items });
-  });
+): Promise<WidgetState<MetricsModel>> => {
+  const items = await Promise.all(
+    bandMembers(spec, ctx).map(async ({ key, item }) => ({
+      key,
+      label: specLabel(ctx.req, item, key),
+      result: await loadMetric({ ...ctx, key }, item),
+    }))
+  );
+  return ready({ items });
+};

@@ -1,5 +1,5 @@
 import { getTranslation } from "@payloadcms/translations";
-import type { SanitizedPermissions, VisibleEntities } from "payload";
+import type { PayloadRequest } from "payload";
 import { formatAdminURL } from "payload/shared";
 
 import { holds } from "../capabilities";
@@ -7,24 +7,17 @@ import { SEARCH_PATH } from "../constants";
 import { kitOptions } from "../options";
 import { type ActionProps, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
-import { resolveSidebar } from "../sidebar/resolve";
-import type { AdminKitOptions } from "../types";
+import { readSidebar } from "../sidebar/read";
+import { resolveSidebar, type Viewer, visibleSidebar } from "../sidebar/resolve";
 import { createItems } from "./items";
 import { type GoToItem, SearchDialog } from "./SearchDialog";
 
-type Viewer = {
-  permissions: SanitizedPermissions;
-  visibleEntities: VisibleEntities;
-  roles: string[];
-  opensViews: boolean;
-};
-
-const goToItems = (
+const goToItems = async (
+  req: PayloadRequest,
   { i18n, payload }: Pick<ActionProps, "i18n" | "payload">,
-  options: AdminKitOptions,
   viewer: Viewer
-): GoToItem[] => {
-  const { permissions, visibleEntities } = viewer;
+): Promise<GoToItem[]> => {
+  const { options, permissions, visibleEntities } = viewer;
   const { config } = payload;
   const home = {
     href: formatAdminURL({ adminRoute: config.routes.admin, path: "" }),
@@ -32,11 +25,10 @@ const goToItems = (
   };
   if (options.sidebar) {
     const sidebar = resolveSidebar({
-      options,
-      config,
       ...viewer,
+      config,
       i18n,
-      reads: new Map(),
+      reads: await readSidebar(req, visibleSidebar(viewer), { counts: false }),
       renderIcon: () => null,
     });
     const entries = sidebar.sections.flatMap((section) =>
@@ -83,7 +75,8 @@ export const SearchAction = async (props: ActionProps) => {
         label: item.label,
       }))}
       endpoint={formatAdminURL({ apiRoute: payload.config.routes.api, path: SEARCH_PATH })}
-      goTo={goToItems(props, options, {
+      goTo={await goToItems(req, props, {
+        options,
         permissions,
         visibleEntities,
         roles,

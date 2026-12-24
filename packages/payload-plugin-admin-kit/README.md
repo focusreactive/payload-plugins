@@ -194,7 +194,7 @@ export const adminKitOptions: AdminKitOptions = {
 - Entity entries keep Payload's element ids (`nav-<slug>`, `nav-global-<slug>`); a queue is `nav-queue-<key>`, a view `nav-view-<key>`.
 - With `sidebar` set, a collection or global that is neither placed nor in `hidden` is not in the nav. See [Drift check](#drift-check). In development the kit also warns about an entry that names a collection, global, queue or view that does not exist.
 - Only `sidebar` makes the kit set `admin.components.Nav`. It then replaces a Nav the project already has, and the development startup log names the replaced component. Without `sidebar` the kit leaves `admin.components.Nav` as it found it: the project's own Nav, or Payload's.
-- The nav renders at once and its entries stream in when their counts and queue lookups finish.
+- The nav renders at once and its entries stream in when their counts and queue lookups finish. A count that fails, or takes longer than 10 seconds, leaves its entry without a number; a queue whose lookup does is left out of that page. The server log names it.
 - The sidebar's colours come from `branding.tokens`; without tokens it falls back to Payload's theme. `branding.logo` sits on the dark sidebar, so give it a variant that reads on `sidebar`.
 
 ### Queues
@@ -261,7 +261,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
 `search.sources` adds a ⌘K (Ctrl+K) button to the top bar. Each source is `{ collection, fields, title?, subtitle?, image?, label?, roles?, limit? }`.
 
 - The dialog queries `GET /api/admin-kit/search?q=&locale=`, with the locale selected in the admin; an unknown locale searches the default one. A query is trimmed and cut to 80 characters; under 2 returns no groups. It needs the [`search`](#access-and-capabilities) capability.
-- Each source searches what the collection's list shows the viewer: their access, the list's base filter and, on a collection with drafts, the latest draft. It matches `like` on its own `fields` only and returns at most `limit` results, 10 at most; a `limit` that is not a whole number from 1 throws at startup. A source whose collection the viewer cannot read is dropped from the results, as is a source whose `roles` exclude the viewer.
+- Each source searches what the collection's list shows the viewer: their access, the list's base filter and, on a collection with drafts, the latest draft. It matches `like` on its own `fields` only and returns at most `limit` results, 10 at most; a `limit` that is not a whole number from 1 throws at startup. A source whose collection the viewer cannot read is dropped from the results, as is a source whose `roles` exclude the viewer. So is one that fails or takes longer than 10 seconds, which the server log names.
 - Results show `title` (default: the collection's `useAsTitle`), `subtitle` and an `image` (an upload field) and open the document. The picture is the upload's own `thumbnailURL` (its collection's `adminThumbnail`), else its `thumbnail` size, else the file. While the next results load, the last ones stay visible but cannot be opened. Two more groups come from the browser: "Go to" (the viewer's sidebar entries) and "Create" (the viewer's create menu).
 - In development the kit warns about a source that names no collection or a field the collection does not have.
 
@@ -361,7 +361,7 @@ A link opens the rows its number counts, with one condition on a `{ preset }` li
 
 `draft` defaults to whether the collection has drafts, and then the latest draft of each document counts, as in Payload's list. `draft: false` reads published documents only, and its links filter the list to them. One difference is left: Payload's list always shows the latest draft, so a published document with unpublished changes is counted, but is not among the rows the link opens.
 
-Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. A `custom` widget that throws gets the same error frame, and one that has not answered yet the same skeleton, so neither takes the page down; Next logs what it threw. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
+Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. A `custom` widget that throws gets the same error frame, and one that has not answered yet the same skeleton, so neither takes the page down; Next logs what it threw. A kit widget whose read fails or takes longer than 30 seconds, a `load` included, shows the error state, and the server log names the widget; in a band only that metric does. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
 
 Aggregations run with the viewer's access. A plain total is a count and reads no rows. Buckets, groups and sums read rows, at most 10 000 per window; above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here". A sum over a field the viewer may not read shows the no-access state.
 

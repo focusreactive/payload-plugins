@@ -2,10 +2,11 @@ import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import { getTranslation } from "@payloadcms/translations";
 import { Forbidden, type PayloadRequest } from "payload";
 
-import { SEARCH_LIMIT, SEARCH_QUERY } from "../constants";
+import { READ_LIMIT_MS, SEARCH_LIMIT, SEARCH_QUERY } from "../constants";
 import { thumbnailAt } from "../image";
 import { selectOf, valueAt } from "../paths";
 import { allowedFor, viewerRoles } from "../roles";
+import { withTimeLimit } from "../time-limit";
 import type { AdminKitOptions, SearchGroup, SearchResponse, SearchSource } from "../types";
 import { viewerList } from "../viewer-list";
 
@@ -84,7 +85,7 @@ export const searchHandler =
     );
     const groups = await Promise.all(
       sources.map((source) =>
-        searchSource(req, source, q).catch((error: unknown) => {
+        withTimeLimit(searchSource(req, source, q), READ_LIMIT_MS.page).catch((error: unknown) => {
           if (!(error instanceof Forbidden)) {
             req.payload.logger.error({
               err: error,

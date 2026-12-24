@@ -1,5 +1,6 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 
+import { READ_LIMIT_MS } from "../constants";
 import { AggregateLimitError, isForbidden } from "../data";
 import { allowedFor } from "../roles";
 import type {
@@ -13,6 +14,7 @@ import type {
   WidgetState,
 } from "../types";
 import type { SavedViews } from "../saved-view";
+import { withTimeLimit } from "../time-limit";
 import type { Narrowing, ViewerList, ViewerListArgs } from "../viewer-list";
 import { canRead, labelText, translate } from "./shared";
 
@@ -39,7 +41,7 @@ export const settle = async <M>(
   run: () => Promise<WidgetState<M>>
 ): Promise<WidgetState<M>> => {
   try {
-    return await run();
+    return await withTimeLimit(run(), READ_LIMIT_MS.widget);
   } catch (error) {
     if (isForbidden(error)) {
       return { state: "no-access", label };

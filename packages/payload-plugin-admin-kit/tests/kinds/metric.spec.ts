@@ -2,14 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { metric, metrics } from "../../src/dashboard/factories";
 import type { AdminKitOptions } from "../../src/types";
-import {
-  daysBefore,
-  type Doc,
-  forbidden,
-  memoryContext,
-  memoryHref,
-  readable,
-} from "../viewer-list-memory";
+import { daysBefore, type Doc, forbidden, memoryContext, memoryHref } from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -238,11 +231,22 @@ describe("metrics band", () => {
     });
   });
 
-  it("shows no access when no listed metric is readable", async () => {
-    const ctx = { ...context(rows, options), permissions: readable() };
-    expect(await loadMetrics(ctx, metrics({ label: "Band", items: ["quotes"] }))).toEqual({
-      state: "no-access",
-      label: "Band",
+  it("cuts off a metric that never answers, and shows the others", async () => {
+    vi.useFakeTimers();
+    const hanging = metric({ label: "Hanging", load: () => new Promise<never>(() => undefined) });
+    const ctx = context(rows, {
+      dashboard: { widgets: { quotes, hanging }, layouts: { default: [] } },
     });
+    const band = loadMetrics(ctx, metrics({ label: "Band", items: ["quotes", "hanging"] }));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await band).toMatchObject({
+      model: { items: [{ result: { state: "ready" } }, { result: { state: "error" } }] },
+    });
+    expect(ctx.req.payload.logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ msg: 'admin-kit: the "hanging" widget failed' })
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });

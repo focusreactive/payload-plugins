@@ -13,62 +13,15 @@ import {
 import { SettingsMenuButton } from "../payload-compat.client";
 import { holds } from "../capabilities";
 import { kitOptions } from "../options";
-import { type SavedViews, savedViews } from "../saved-view";
-import type { Image, SidebarEntry, SidebarSection } from "../types";
-import { viewerList } from "../viewer-list";
-import { type EntryRead, type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve";
+import { savedViews } from "../saved-view";
 import { viewerRoles } from "../roles";
+import type { Image } from "../types";
+import { readOrLog, readSidebar } from "./read";
+import { type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve";
 import { ShellNav } from "./ShellNav";
 import { SidebarClient } from "./SidebarClient";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
-
-const readEntry = async (
-  req: PayloadRequest,
-  views: SavedViews,
-  entry: SidebarEntry
-): Promise<EntryRead> => {
-  if ("queue" in entry) {
-    const view = await views.queue(entry.queue);
-    if (!view) {
-      return {};
-    }
-    return {
-      href: view.list.href,
-      preset: String(view.id),
-      ...(entry.count ? { count: await view.list.count() } : {}),
-    };
-  }
-  if ("collection" in entry && entry.count) {
-    const list = viewerList(req, { collection: entry.collection });
-    return { count: await list.count(), href: list.href };
-  }
-  return {};
-};
-
-const entryName = (entry: SidebarEntry) => {
-  if ("queue" in entry) {
-    return `queue "${entry.queue}"`;
-  }
-  return "collection" in entry ? `collection "${entry.collection}"` : "an entry";
-};
-
-const readSidebar = async (req: PayloadRequest, sections: SidebarSection[]) => {
-  const views = savedViews(req);
-  const entries = sections.flatMap((section) => section.groups.flatMap((group) => group.entries));
-  const reads = await Promise.all(
-    entries.map((entry) =>
-      readEntry(req, views, entry).catch((error: unknown): EntryRead => {
-        req.payload.logger.error({
-          err: error,
-          msg: `admin-kit: sidebar read failed for ${entryName(entry)}`,
-        });
-        return {};
-      })
-    )
-  );
-  return new Map(entries.map((entry, index) => [entry, reads[index] ?? {}]));
-};
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -85,13 +38,11 @@ const openList = async (
     searchParams && Object.hasOwn(searchParams, "preset")
       ? (first(searchParams.preset) ?? "")
       : undefined;
-  const stored = urlPreset === undefined ? await listPreset(req, collection) : undefined;
-  const current = await savedViews(req)
-    .current({ collection, urlPreset, stored })
-    .catch((error: unknown) => {
-      req.payload.logger.error({ err: error, msg: "admin-kit: the open list's saved view failed" });
-      return undefined;
-    });
+  const currentPreset = async () => {
+    const stored = urlPreset === undefined ? await listPreset(req, collection) : undefined;
+    return savedViews(req).current({ collection, urlPreset, stored });
+  };
+  const current = await readOrLog(req, "the open list's saved view", currentPreset());
   return {
     path: formatAdminURL({
       adminRoute: req.payload.config.routes.admin,
@@ -107,7 +58,7 @@ const readNav = async (
   open: Pick<ServerProps, "params" | "searchParams">
 ) => {
   const [reads, current] = await Promise.all([
-    readSidebar(req, visibleSidebar(args)),
+    readSidebar(req, visibleSidebar(args), { counts: true }),
     openList(req, open),
   ]);
   return { ...resolveSidebar({ ...args, reads }), current };
@@ -157,7 +108,11 @@ export const AdminKitNav = async (props: NavProps) => {
     { ...viewer, config: payload.config, i18n, renderIcon },
     { params, searchParams }
   );
-  const navPreferences = await getNavPrefs(viewerRequest);
+  const navPreferences = await readOrLog(
+    viewerRequest,
+    "the open groups",
+    getNavPrefs(viewerRequest)
+  );
 
   const clientProps = { documentSubViewType, viewType };
   const serverProps = { i18n, locale, params, payload, permissions, searchParams, user };

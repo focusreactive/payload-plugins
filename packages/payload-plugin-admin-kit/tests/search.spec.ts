@@ -1,8 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SEARCH_QUERY } from "../src/constants";
-import { parseSearchQuery } from "../src/search/endpoint";
+import { parseSearchQuery, searchHandler } from "../src/search/endpoint";
 import { applyTopBar, searchWarnings } from "../src/topbar/config";
+import { configReq } from "./viewer-list-memory";
+
+vi.mock("../src/viewer-list", () => ({
+  viewerList: (_req: unknown, { collection }: { collection: string }) => ({
+    rows: () =>
+      collection === "notes"
+        ? new Promise<never>(() => undefined)
+        : Promise.resolve({ docs: [{ id: 1 }], totalDocs: 1 }),
+    documentHref: (id: string) => `/admin/collections/${collection}/${id}`,
+  }),
+}));
 
 const collections = {
   quoteRequests: {
@@ -30,6 +41,29 @@ describe("parseSearchQuery", () => {
     expect(parseSearchQuery({ q: ["a", "b"] })).toBe("");
     expect(parseSearchQuery({ q: { like: "a" } })).toBe("");
     expect(parseSearchQuery(undefined)).toBe("");
+  });
+});
+
+describe("searchHandler", () => {
+  it("answers with the other sources when one never does", async () => {
+    vi.useFakeTimers();
+    const req = configReq({ collections: { products: { label: "Product" }, notes: {} } });
+    const search = searchHandler({
+      search: {
+        sources: [
+          { collection: "notes", fields: ["title"] },
+          { collection: "products", fields: ["name"] },
+        ],
+      },
+    })({ input: "meridian", req } as never);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect((await search).groups.map(({ group }) => group)).toEqual(["products"]);
+    expect(req.payload.logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ msg: 'admin-kit: search failed for "notes"' })
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });
 
