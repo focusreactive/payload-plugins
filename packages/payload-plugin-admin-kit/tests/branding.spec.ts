@@ -107,6 +107,18 @@ describe("applyBranding", () => {
     expect(result.admin?.components?.graphics?.Logo).toBeDefined();
   });
 
+  it("turns Payload's link-preview image off with the icon, unless the project chose one", () => {
+    const icon = { src: "/brand/icon.svg", alt: "Client" };
+    const chosen = { admin: { meta: { defaultOGImageType: "static" } } } as unknown as Config;
+
+    expect(applyBranding({} as Config, { branding: { icon } }).admin?.meta).toEqual({
+      defaultOGImageType: "off",
+    });
+    expect(applyBranding(chosen, { branding: { icon } }).admin?.meta).toEqual({
+      defaultOGImageType: "static",
+    });
+  });
+
   it("adds the tokens provider once when the plugin runs twice", () => {
     const options = { branding: { tokens: brewlineTokens() } };
     const twice = applyBranding(applyBranding(host(), options), options);

@@ -71,9 +71,12 @@ export const applyBranding = (config: Config, options: AdminKitOptions): Config 
   const admin = config.admin ?? {};
   const components = admin.components ?? {};
 
+  // Payload's preview image renders graphics.Icon outside the admin, where BrandImage fails it with a 500.
+  const ownImage = admin.meta?.defaultOGImageType;
   const meta = {
     ...(branding.titleSuffix ? { titleSuffix: branding.titleSuffix } : {}),
     ...(branding.favicon ? { icons: [{ rel: "icon", url: branding.favicon }] } : {}),
+    ...(branding.icon && !ownImage ? { defaultOGImageType: "off" as const } : {}),
   };
   const graphics = {
     ...(branding.logo ? { Logo: brandImage(branding.logo, "logo") } : {}),
