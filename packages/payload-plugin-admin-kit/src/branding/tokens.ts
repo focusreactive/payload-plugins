@@ -224,10 +224,7 @@ const parseTheme = (input: unknown, theme: Theme): ThemeTokens => {
 
 export const parseTokens = (input: NonNullable<BrandingOptions["tokens"]>): Tokens => {
   const source = (input ?? {}) as Partial<Tokens>;
-  return {
-    light: parseTheme(source.light, "light"),
-    dark: parseTheme(source.dark, "dark"),
-  };
+  return { light: parseTheme(source.light, "light"), dark: parseTheme(source.dark, "dark") };
 };
 
 export const parseFonts = (input: FontOptions): FontOptions =>
