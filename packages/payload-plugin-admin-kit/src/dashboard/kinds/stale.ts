@@ -1,7 +1,7 @@
-import { DAY } from "../../constants.js";
-import type { RowsModel, StaleSpec, WidgetState } from "../../types.js";
-import { type KindContext, ready, settle, specLabel } from "../context.js";
-import { collectionName, documentHref, documentTitle, readableCollections } from "../shared.js";
+import { DAY } from "../../constants";
+import type { RowsModel, StaleSpec, WidgetState } from "../../types";
+import { type KindContext, ready, settle, specLabel } from "../context";
+import { collectionName, documentHref, documentTitle, readableCollections } from "../shared";
 
 const ROWS = 5;
 

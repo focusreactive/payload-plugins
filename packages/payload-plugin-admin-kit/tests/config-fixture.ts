@@ -6,7 +6,7 @@ import {
   type SanitizedConfig,
 } from "payload";
 
-import type { AdminKitOptions } from "../src/types.js";
+import type { AdminKitOptions } from "../src/types";
 
 // sanitizeConfig never touches the adapter; only getPayload's init does.
 const noDatabase = {} as DatabaseAdapterObj;

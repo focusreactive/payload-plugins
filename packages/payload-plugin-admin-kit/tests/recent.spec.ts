@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { recent } from "../src/dashboard/factories.js";
-import type { RecentSpec } from "../src/types.js";
-import { type Doc, memoryContext, readable } from "./viewer-list-memory.js";
+import { recent } from "../src/dashboard/factories";
+import type { RecentSpec } from "../src/types";
+import { type Doc, memoryContext, readable } from "./viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { recentItems } = await import("../src/dashboard/kinds/recent.js");
+const { recentItems } = await import("../src/dashboard/kinds/recent");
 
 const spec = (extra: Partial<RecentSpec> = {}) =>
   recent({ label: "Recent activity", collections: ["pages", "posts"], ...extra });

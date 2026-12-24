@@ -5,8 +5,8 @@ import {
   type SanitizedPermissions,
 } from "payload";
 
-import { canReadGlobal, findAsViewer } from "../data.js";
-import { adminHref, canRead, collectionConfig, documentHref, globalName } from "./shared.js";
+import { canReadGlobal, findAsViewer } from "../data";
+import { adminHref, canRead, collectionConfig, documentHref, globalName } from "./shared";
 
 export const BATCH = 50;
 const MAX_BATCHES = 5;

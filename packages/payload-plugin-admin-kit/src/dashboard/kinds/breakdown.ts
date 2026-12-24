@@ -1,7 +1,7 @@
-import { aggregateList } from "../../data.js";
-import type { AggregateGroup, BreakdownModel, BreakdownSpec, WidgetState } from "../../types.js";
-import type { ViewerList } from "../../viewer-list.js";
-import { type KindContext, type QuerySpec, ready, settleQuery, windowOf } from "../context.js";
+import { aggregateList } from "../../data";
+import type { AggregateGroup, BreakdownModel, BreakdownSpec, WidgetState } from "../../types";
+import type { ViewerList } from "../../viewer-list";
+import { type KindContext, type QuerySpec, ready, settleQuery, windowOf } from "../context";
 
 export const groupHref = (list: ViewerList, field: string, key: string) =>
   list.narrow({ where: { [field]: { equals: key } } }).href;

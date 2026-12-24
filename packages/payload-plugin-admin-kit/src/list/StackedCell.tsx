@@ -3,8 +3,8 @@ import { Link } from "@payloadcms/ui";
 import type { DefaultServerCellComponentProps, Field } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import type { StackedCellProps } from "../types.js";
-import { optionLabel } from "./StatusCell.js";
+import type { StackedCellProps } from "../types";
+import { optionLabel } from "./StatusCell";
 import "./list.css";
 
 const SEPARATOR = " · ";

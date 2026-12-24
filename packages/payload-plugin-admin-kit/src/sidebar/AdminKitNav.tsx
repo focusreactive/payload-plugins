@@ -9,16 +9,17 @@ import {
   Logout,
   NavHamburger,
   viewerReq,
-} from "../payload-compat.js";
-import { SettingsMenuButton } from "../payload-compat.client.js";
-import { kitOptions } from "../options.js";
-import { type SavedViews, savedViews } from "../saved-view.js";
-import type { Image, SidebarEntry, SidebarSection } from "../types.js";
-import { viewerList } from "../viewer-list.js";
-import { type EntryRead, type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve.js";
-import { viewerRoles } from "../roles.js";
-import { ShellNav } from "./ShellNav.js";
-import { SidebarClient } from "./SidebarClient.js";
+} from "../payload-compat";
+import { SettingsMenuButton } from "../payload-compat.client";
+import { holds } from "../capabilities";
+import { kitOptions } from "../options";
+import { type SavedViews, savedViews } from "../saved-view";
+import type { Image, SidebarEntry, SidebarSection } from "../types";
+import { viewerList } from "../viewer-list";
+import { type EntryRead, type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve";
+import { viewerRoles } from "../roles";
+import { ShellNav } from "./ShellNav";
+import { SidebarClient } from "./SidebarClient";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
 
@@ -135,7 +136,7 @@ export const AdminKitNav = async (props: NavProps) => {
   const options = kitOptions(payload?.config);
   // Payload's not-found page renders the nav without `req`.
   const viewerRequest =
-    req ?? (user && payload ? await viewerReq({ payload, user, locale: locale?.code }) : undefined);
+    user && payload ? await viewerReq({ req, payload, user, locale: locale?.code }) : req;
   if (!(options.sidebar && viewerRequest && permissions && visibleEntities)) {
     return <DefaultNav {...props} />;
   }
@@ -145,6 +146,7 @@ export const AdminKitNav = async (props: NavProps) => {
     permissions,
     visibleEntities,
     roles: viewerRoles(options, viewerRequest.user),
+    opensViews: await holds(viewerRequest, "openViews"),
   };
   const { importMap } = payload;
   const renderIcon = (icon: PayloadComponent | undefined) =>

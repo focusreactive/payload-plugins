@@ -1,20 +1,14 @@
 import type { FlattenedField } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories.js";
-import {
-  daysBefore,
-  type Doc,
-  forbidden,
-  memoryContext,
-  memoryHref,
-} from "../viewer-list-memory.js";
+import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories";
+import { daysBefore, type Doc, forbidden, memoryContext, memoryHref } from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { loadRecords } = await import("../../src/dashboard/kinds/records.js");
-const { loadPhoto } = await import("../../src/dashboard/kinds/photo.js");
-const { loadHealth } = await import("../../src/dashboard/kinds/health.js");
+const { loadRecords } = await import("../../src/dashboard/kinds/records");
+const { loadPhoto } = await import("../../src/dashboard/kinds/photo");
+const { loadHealth } = await import("../../src/dashboard/kinds/health");
 
 const statusField = {
   name: "_status",

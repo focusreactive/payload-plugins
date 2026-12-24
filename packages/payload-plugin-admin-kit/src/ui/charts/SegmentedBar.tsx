@@ -3,11 +3,11 @@ import "./charts.css";
 import { Link } from "@payloadcms/ui";
 import type { ReactNode } from "react";
 
-import { breakdownVar } from "../../constants.js";
-import type { BreakdownModel } from "../../types.js";
-import { KitText } from "../KitText.js";
-import { ChartEmpty } from "./ChartEmpty.js";
-import { formatNumber } from "./scale.js";
+import { breakdownVar } from "../../constants";
+import type { BreakdownModel } from "../../types";
+import { KitText } from "../KitText";
+import { ChartEmpty } from "./ChartEmpty";
+import { formatNumber } from "./scale";
 
 export type SegmentedBarProps = { title: string; model: BreakdownModel; locale?: string };
 

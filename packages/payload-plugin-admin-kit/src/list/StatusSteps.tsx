@@ -4,9 +4,9 @@ import { getTranslation } from "@payloadcms/translations";
 import { FieldError, useConfig, useDocumentInfo, useField, useTranslation } from "@payloadcms/ui";
 import type { ClientField, SelectFieldClientProps } from "payload";
 
-import { kitText } from "../translations.js";
-import type { StatusStepsProps } from "../types.js";
-import type { ListKey } from "./translations.js";
+import { kitText } from "../translations";
+import type { StatusStepsProps } from "../types";
+import type { ListKey } from "./translations";
 import "./list.css";
 
 const OWN_LABELS: Record<string, ListKey> = {

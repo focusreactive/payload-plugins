@@ -1,5 +1,5 @@
-import { DAY } from "../../constants.js";
-import type { Bucket } from "../../types.js";
+import { DAY } from "../../constants";
+import type { Bucket } from "../../types";
 
 export const niceScale = (max: number): { top: number; ticks: number[] } => {
   const step = Math.max(1, Math.ceil(max / 4));

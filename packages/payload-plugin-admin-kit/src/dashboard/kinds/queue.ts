@@ -1,7 +1,7 @@
-import type { QueueSpec, RowsModel, WidgetState } from "../../types.js";
-import { type KindContext, ready, settle, specLabel } from "../context.js";
-import { collectionName, translate } from "../shared.js";
-import { depthFor, rowItem, rowPaths } from "../values.js";
+import type { QueueSpec, RowsModel, WidgetState } from "../../types";
+import { type KindContext, ready, settle, specLabel } from "../context";
+import { collectionName, translate } from "../shared";
+import { depthFor, rowItem, rowPaths } from "../values";
 
 const DEFAULT_LIMIT = 5;
 const HOUR = 3_600_000;

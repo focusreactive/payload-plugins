@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation.js";
 import { useId, useState } from "react";
 
-import type { ResolvedSettingsEntry } from "../settings/entries.js";
-import { useKitText } from "../ui/KitText.js";
-import { SettingsDialog } from "./SettingsDialog.js";
+import type { ResolvedSettingsEntry } from "../settings/entries";
+import { useKitText } from "../ui/KitText";
+import { SettingsDialog } from "./SettingsDialog";
 import "./TopBar.css";
-import { useModalDialog } from "./useModalDialog.js";
+import { useModalDialog } from "./useModalDialog";
 
 export type SettingsLauncherProps = {
   entries: ResolvedSettingsEntry[];

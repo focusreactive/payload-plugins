@@ -4,19 +4,17 @@ import { SearchIcon } from "@payloadcms/ui";
 import { useRouter } from "next/navigation.js";
 import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 
-import { SEARCH_QUERY } from "../constants.js";
-import type { Image, SearchGroup, SearchResponse } from "../types.js";
-import { useKitText } from "../ui/KitText.js";
+import { SEARCH_QUERY } from "../constants";
+import type { Image, SearchGroup } from "../types";
+import { useKitText } from "../ui/KitText";
 import "./TopBar.css";
-import { useModalDialog } from "./useModalDialog.js";
+import { useModalDialog } from "./useModalDialog";
+import { useRemoteResults } from "./useRemoteResults";
 
 export type GoToItem = { href: string; label: string };
 
 type Option = { key: string; title: string; subtitle?: string; image?: Image; href: string };
 type Section = { key: string; label: string; options: Option[] };
-type Status = "idle" | "loading" | "error";
-
-const DEBOUNCE_MS = 200;
 
 const highlight = (text: string, query: string): ReactNode => {
   const needle = query.trim().toLowerCase();
@@ -38,48 +36,6 @@ const highlight = (text: string, query: string): ReactNode => {
 
 const matches = (text: string, query: string) =>
   text.toLowerCase().includes(query.trim().toLowerCase());
-
-const useRemoteResults = (endpoint: string, query: string) => {
-  const [groups, setGroups] = useState<SearchResponse["groups"]>([]);
-  const [status, setStatus] = useState<Status>("idle");
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < SEARCH_QUERY.min) {
-      setGroups([]);
-      setStatus("idle");
-      return;
-    }
-    setStatus("loading");
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(String(response.status));
-        }
-        // The kit's own search endpoint answers with this shape.
-        const body = (await response.json()) as SearchResponse;
-        setGroups(body.groups);
-        setStatus("idle");
-      } catch {
-        if (!controller.signal.aborted) {
-          setGroups([]);
-          setStatus("error");
-        }
-      }
-    }, DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [endpoint, query]);
-
-  return { groups, status };
-};
 
 const ResultVisual = ({ image }: { image?: Image }) =>
   image ? (

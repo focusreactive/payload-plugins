@@ -1,4 +1,4 @@
-import type { ThemeTokens } from "../src/types.js";
+import type { ThemeTokens } from "../src/types";
 
 const shared = {
   sidebarInk: "#e9e9df",

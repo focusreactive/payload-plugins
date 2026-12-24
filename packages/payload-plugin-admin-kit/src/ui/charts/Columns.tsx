@@ -1,12 +1,12 @@
 import "./charts.css";
 
-import { breakdownVar } from "../../constants.js";
-import type { Bucket, SeriesPoint } from "../../types.js";
-import { KitText } from "../KitText.js";
-import { ChartEmpty } from "./ChartEmpty.js";
-import { ChartInspector } from "./ChartInspector.js";
-import { ChartTable } from "./ChartTable.js";
-import { bucketLabel, formatNumber } from "./scale.js";
+import { breakdownVar } from "../../constants";
+import type { Bucket, SeriesPoint } from "../../types";
+import { KitText } from "../KitText";
+import { ChartEmpty } from "./ChartEmpty";
+import { ChartInspector } from "./ChartInspector";
+import { ChartTable } from "./ChartTable";
+import { bucketLabel, formatNumber } from "./scale";
 
 export type ColumnsProps = {
   title: string;

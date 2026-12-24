@@ -1,3 +1,4 @@
+import { panelUser } from "@focus-reactive/payload-plugin-guard";
 import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
 import type {
   Config,
@@ -11,7 +12,8 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AdminKitOptions, DashboardOptions } from "../src/types.js";
+import type { AdminKitOptions, DashboardOptions } from "../src/types";
+import { ACCESS } from "./gates";
 
 const access = vi.hoisted(() => ({
   readable: ["quoteRequests", "page"] as string[],
@@ -29,9 +31,9 @@ vi.mock("payload", async (original) => ({
 }));
 
 const { applyDashboard, dashboardWarnings, layoutFor, visibleLayout } =
-  await import("../src/dashboard/config.js");
-const factories = await import("../src/dashboard/factories.js");
-const { adminKitPlugin } = await import("../src/plugin.js");
+  await import("../src/dashboard/config");
+const factories = await import("../src/dashboard/factories");
+const { adminKitPlugin } = await import("../src/plugin");
 
 const WORKFLOWS = "workflows-plugin";
 const KIT_WIDGET = "@focus-reactive/payload-plugin-admin-kit/rsc#KitWidget";
@@ -94,6 +96,7 @@ const kit = (kitOptions: AdminKitOptions = options): Plugin =>
 
 const workflows = () =>
   workflowsPlugin({
+    access: { view: panelUser, start: panelUser, fire: panelUser, abort: panelUser },
     workflows: [
       {
         name: "review",
@@ -285,7 +288,9 @@ describe("with the workflows widget", () => {
 
 describe("widget gallery removed", () => {
   it("registers no gallery view, component or sidebar link", async () => {
-    const config = await adminKitPlugin({ ...options, sidebar: { sections: [] } })(baseConfig());
+    const config = await adminKitPlugin({ ...options, access: ACCESS, sidebar: { sections: [] } })(
+      baseConfig()
+    );
 
     expect(JSON.stringify(config.admin?.components ?? {})).not.toMatch(/gallery/iu);
     expect(Object.keys(config.admin?.components?.views ?? {})).toEqual([]);

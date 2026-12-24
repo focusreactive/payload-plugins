@@ -1,29 +1,30 @@
-import { getTranslation, type I18nClient } from "@payloadcms/translations";
-import type { Payload, SanitizedPermissions, TypedUser, VisibleEntities } from "payload";
+import { getTranslation } from "@payloadcms/translations";
+import type { SanitizedPermissions, VisibleEntities } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { SEARCH_PATH } from "../constants.js";
-import { kitOptions } from "../options.js";
-import { viewerRoles } from "../roles.js";
-import { resolveSidebar } from "../sidebar/resolve.js";
-import type { AdminKitOptions } from "../types.js";
-import { createItems } from "./items.js";
-import { type GoToItem, SearchDialog } from "./SearchDialog.js";
+import { holds } from "../capabilities";
+import { SEARCH_PATH } from "../constants";
+import { kitOptions } from "../options";
+import { type ActionProps, viewerReq } from "../payload-compat";
+import { viewerRoles } from "../roles";
+import { resolveSidebar } from "../sidebar/resolve";
+import type { AdminKitOptions } from "../types";
+import { createItems } from "./items";
+import { type GoToItem, SearchDialog } from "./SearchDialog";
 
-type ActionProps = {
-  i18n: I18nClient;
-  payload: Payload;
-  permissions?: SanitizedPermissions;
-  user?: TypedUser | null;
-  visibleEntities?: VisibleEntities;
+type Viewer = {
+  permissions: SanitizedPermissions;
+  visibleEntities: VisibleEntities;
+  roles: string[];
+  opensViews: boolean;
 };
 
 const goToItems = (
-  props: Required<Pick<ActionProps, "permissions" | "visibleEntities">> & ActionProps,
+  { i18n, payload }: Pick<ActionProps, "i18n" | "payload">,
   options: AdminKitOptions,
-  roles: string[]
+  viewer: Viewer
 ): GoToItem[] => {
-  const { i18n, payload, permissions, visibleEntities } = props;
+  const { permissions, visibleEntities } = viewer;
   const { config } = payload;
   const home = {
     href: formatAdminURL({ adminRoute: config.routes.admin, path: "" }),
@@ -33,9 +34,7 @@ const goToItems = (
     const sidebar = resolveSidebar({
       options,
       config,
-      permissions,
-      visibleEntities,
-      roles,
+      ...viewer,
       i18n,
       reads: new Map(),
       renderIcon: () => null,
@@ -57,9 +56,13 @@ const goToItems = (
   return [home, ...collections];
 };
 
-export const SearchAction = (props: ActionProps) => {
-  const { i18n, payload, permissions, user, visibleEntities } = props;
-  if (!(permissions && visibleEntities)) {
+export const SearchAction = async (props: ActionProps) => {
+  const { i18n, locale, payload, permissions, user, visibleEntities } = props;
+  if (!(permissions && visibleEntities && user)) {
+    return null;
+  }
+  const req = await viewerReq({ req: props.req, payload, user, locale: locale?.code });
+  if (!(await holds(req, "search"))) {
     return null;
   }
   const options = kitOptions(payload.config);
@@ -80,7 +83,12 @@ export const SearchAction = (props: ActionProps) => {
         label: item.label,
       }))}
       endpoint={formatAdminURL({ apiRoute: payload.config.routes.api, path: SEARCH_PATH })}
-      goTo={goToItems({ ...props, permissions, visibleEntities }, options, roles)}
+      goTo={goToItems(props, options, {
+        permissions,
+        visibleEntities,
+        roles,
+        opensViews: await holds(req, "openViews"),
+      })}
     />
   );
 };

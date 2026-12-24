@@ -7,9 +7,9 @@ import {
   slugOfId,
   storedLayout,
   toggleWidget,
-} from "../src/dashboard/layout.js";
-import * as factories from "../src/dashboard/factories.js";
-import type { LayoutPref } from "../src/types.js";
+} from "../src/dashboard/layout";
+import * as factories from "../src/dashboard/factories";
+import type { LayoutPref } from "../src/types";
 
 const item = (slug: string, suffix: number | string, width: LayoutPref["width"] = "small") => ({
   id: `${slug}-${suffix}`,

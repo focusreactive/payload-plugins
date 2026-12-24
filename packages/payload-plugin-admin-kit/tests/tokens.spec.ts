@@ -8,8 +8,8 @@ import {
   parseTokens,
   tokensCss,
   tokenWarnings,
-} from "../src/branding/tokens.js";
-import { brewlineTokens } from "./brewline-tokens.js";
+} from "../src/branding/tokens";
+import { brewlineTokens } from "./brewline-tokens";
 
 const block = (css: string, selector: string): string => {
   const start = css.indexOf(`${selector}{`);

@@ -1,8 +1,8 @@
 import { getTranslation } from "@payloadcms/translations";
 import type { FlattenedField, PayloadRequest } from "payload";
 
-import type { Image, RowAside, RowItem, RowSpec, StatusTone } from "../types.js";
-import { collectionConfig, documentHref, documentTitle } from "./shared.js";
+import type { Image, RowAside, RowItem, RowSpec, StatusTone } from "../types";
+import { collectionConfig, documentHref, documentTitle } from "./shared";
 
 const segments = (path: string) => path.split(".");
 

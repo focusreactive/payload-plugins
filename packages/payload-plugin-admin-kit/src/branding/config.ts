@@ -1,8 +1,8 @@
 import type { Config, CustomComponent } from "payload";
 
-import { RSC } from "../constants.js";
-import type { AdminKitOptions, BrandingOptions } from "../types.js";
-import { parseFonts, parseRadius, parseTokens, tokensCss } from "./tokens.js";
+import { RSC } from "../constants";
+import type { AdminKitOptions, BrandingOptions } from "../types";
+import { parseFonts, parseRadius, parseTokens, tokensCss } from "./tokens";
 
 type Provider = NonNullable<
   NonNullable<NonNullable<Config["admin"]>["components"]>["providers"]

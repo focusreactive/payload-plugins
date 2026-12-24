@@ -1,6 +1,6 @@
-import type { ContentHealthSpec, HealthModel, WidgetState } from "../../types.js";
-import { type KindContext, linkHref, ready, settle, specLabel } from "../context.js";
-import { canRead, labelText } from "../shared.js";
+import type { ContentHealthSpec, HealthModel, WidgetState } from "../../types";
+import { type KindContext, linkHref, ready, settle, specLabel } from "../context";
+import { canRead, labelText } from "../shared";
 
 export const loadHealth = (
   ctx: KindContext,

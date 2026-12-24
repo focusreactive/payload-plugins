@@ -8,8 +8,8 @@ import type {
 } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { kitText } from "../translations.js";
-import type { DashboardKey } from "./translations.js";
+import { kitText } from "../translations";
+import type { DashboardKey } from "./translations";
 
 export const translate =
   (req: PayloadRequest) =>

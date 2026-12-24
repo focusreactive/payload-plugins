@@ -1,8 +1,8 @@
-import { getTranslation, type I18nClient } from "@payloadcms/translations";
+import { caller, GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import { getTranslation } from "@payloadcms/translations";
 import {
-  type Endpoint,
   getAccessResults,
-  type Payload,
+  NotFound,
   type PayloadRequest,
   type SanitizedPermissions,
   type TypedUser,
@@ -10,9 +10,9 @@ import {
 } from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
 
-import { SETTINGS_PATH, widgetSlug } from "../constants.js";
-import { visibleLayout } from "../dashboard/config.js";
-import { refusal } from "../dashboard/context.js";
+import { widgetSlug } from "../constants";
+import { visibleLayout } from "../dashboard/config";
+import { refusal } from "../dashboard/context";
 import {
   defaultWidth,
   type LayoutValue,
@@ -22,16 +22,17 @@ import {
   type SettingsWidget,
   storedLayout,
   toggleWidget,
-} from "../dashboard/layout.js";
-import { viewerRoles } from "../roles.js";
-import type { AdminKitOptions, DashboardOptions, LayoutItem, LayoutPref } from "../types.js";
+} from "../dashboard/layout";
+import { viewerRoles } from "../roles";
+import type { AdminKitOptions, DashboardOptions, LayoutItem, LayoutPref } from "../types";
+
+type DashboardKitOptions = AdminKitOptions & { dashboard: DashboardOptions };
 
 type Viewer = {
-  payload: Payload;
+  req: PayloadRequest;
   user: TypedUser;
-  i18n: I18nClient;
   permissions: SanitizedPermissions;
-  options: AdminKitOptions;
+  options: DashboardKitOptions;
 };
 
 export type LayoutIntent =
@@ -52,16 +53,23 @@ const layoutWhere = (user: TypedUser): Where => ({
 // Payload's dashboard reads the newest row (Drizzle's -createdAt; on a tie, the first inserted).
 const LAYOUT_ORDER = ["-createdAt", "id"];
 
-const readLayout = async (payload: Payload, user: TypedUser): Promise<LayoutValue | undefined> => {
-  const { docs } = await payload.find({
+const layoutRows = async (req: PayloadRequest, user: TypedUser) => {
+  const { docs } = await caller(req).find({
     collection: PREFERENCES,
     depth: 0,
-    limit: 1,
     pagination: false,
     sort: LAYOUT_ORDER,
     where: layoutWhere(user),
   });
-  const value = docs[0]?.value;
+  return docs;
+};
+
+const readLayout = async (
+  req: PayloadRequest,
+  user: TypedUser
+): Promise<LayoutValue | undefined> => {
+  const [newest] = await layoutRows(req, user);
+  const value = newest?.value;
   return value && typeof value === "object" ? (value as LayoutValue) : undefined;
 };
 
@@ -70,19 +78,17 @@ const itemSlug = (item: LayoutItem) =>
 
 const itemKey = (item: LayoutItem) => ("payloadWidget" in item ? item.payloadWidget : item.widget);
 
-const catalogState = (
-  dashboard: DashboardOptions,
-  { payload, user, i18n, permissions, options }: Viewer
-) => {
+const catalogState = ({ req, user, permissions, options }: Viewer) => {
+  const { dashboard } = options;
   const roles = viewerRoles(options, user);
-  const registered = payload.config.admin.dashboard?.widgets ?? [];
+  const registered = req.payload.config.admin.dashboard?.widgets ?? [];
   const sizes = (slug: string) => {
     const widget = registered.find((entry) => entry.slug === slug);
     return { minWidth: widget?.minWidth ?? "x-small", maxWidth: widget?.maxWidth ?? "full" };
   };
   const text = (label: unknown, fallback: string) =>
     typeof label === "string" || (typeof label === "object" && label !== null)
-      ? getTranslation(label as Record<string, string>, i18n)
+      ? getTranslation(label as Record<string, string>, req.i18n)
       : fallback;
 
   const roleItems = visibleLayout(dashboard, { options, roles, permissions });
@@ -118,14 +124,12 @@ const catalogState = (
       };
     });
 
-  const roleLayout = roleItems.map(
-    (item, index): LayoutPref => ({
-      id: `${itemSlug(item)}-${index}`,
-      width: item.width,
-      ...sizes(itemSlug(item)),
-      ...("payloadWidget" in item && item.data ? { data: item.data } : {}),
-    })
-  );
+  const roleLayout = roleItems.map((item, index): LayoutPref => ({
+    id: `${itemSlug(item)}-${index}`,
+    width: item.width,
+    ...sizes(itemSlug(item)),
+    ...("payloadWidget" in item && item.data ? { data: item.data } : {}),
+  }));
   return {
     widgets: [...catalog, ...payloadWidgets],
     roleLayout,
@@ -133,13 +137,9 @@ const catalogState = (
   };
 };
 
-export const dashboardState = async (viewer: Viewer): Promise<SettingsState | undefined> => {
-  const { dashboard } = viewer.options;
-  if (!dashboard) {
-    return undefined;
-  }
-  const { widgets, roleLayout, roleDefaults } = catalogState(dashboard, viewer);
-  const saved = await readLayout(viewer.payload, viewer.user);
+export const dashboardState = async (viewer: Viewer): Promise<SettingsState> => {
+  const { widgets, roleLayout, roleDefaults } = catalogState(viewer);
+  const saved = await readLayout(viewer.req, viewer.user);
   const { layouts, defaults } = storedLayout(saved);
   const slugs = new Map(widgets.map((widget) => [widget.key, widget.slug]));
 
@@ -157,33 +157,29 @@ export const dashboardState = async (viewer: Viewer): Promise<SettingsState | un
   };
 };
 
-const layoutRows = async (req: PayloadRequest, user: TypedUser) => {
-  const { docs } = await req.payload.find({
-    collection: PREFERENCES,
-    depth: 0,
-    pagination: false,
-    sort: LAYOUT_ORDER,
-    where: layoutWhere(user),
-    overrideAccess: false,
-    req,
-  });
-  return docs;
+const deleteRow = async (req: PayloadRequest, id: string | number) => {
+  try {
+    await caller(req).delete({ collection: PREFERENCES, id });
+  } catch (error) {
+    // Another tab saving at the same time has already removed this duplicate.
+    if (!(error instanceof NotFound)) {
+      throw error;
+    }
+  }
 };
 
 const writeLayout = async (req: PayloadRequest, user: TypedUser, value: LayoutValue) => {
-  const { payload } = req;
+  const viewer = caller(req);
   let rows = await layoutRows(req, user);
   const created =
     rows.length === 0
-      ? await payload.create({
+      ? await viewer.create({
           collection: PREFERENCES,
           data: {
             key: PREFERENCE_KEYS.DASHBOARD_LAYOUT,
             user: { relationTo: user.collection, value: user.id },
             value,
           } as never,
-          overrideAccess: false,
-          req,
         })
       : undefined;
   if (created) {
@@ -193,52 +189,31 @@ const writeLayout = async (req: PayloadRequest, user: TypedUser, value: LayoutVa
   // Two first writes can both create; every writer keeps the first row in LAYOUT_ORDER, so they agree on one.
   const [survivor, ...extra] = rows;
   if (survivor && survivor.id !== created?.id) {
-    await payload.update({
-      collection: PREFERENCES,
-      id: survivor.id,
-      data: { value },
-      overrideAccess: false,
-      req,
-    });
+    await viewer.update({ collection: PREFERENCES, id: survivor.id, data: { value } });
   }
-  if (extra.length > 0) {
-    await payload.delete({
-      collection: PREFERENCES,
-      where: { and: [layoutWhere(user), { id: { in: extra.map((row) => row.id) } }] },
-      overrideAccess: false,
-      req,
-    });
+  for (const { id } of extra) {
+    await deleteRow(req, id);
   }
 };
 
-const readBody = async (req: PayloadRequest): Promise<unknown> => {
-  try {
-    return await req.json?.();
-  } catch {
-    return undefined;
-  }
-};
-
-const parseIntent = (body: unknown): LayoutIntent | undefined => {
-  if (typeof body !== "object" || body === null) {
-    return undefined;
-  }
-  const { intent, widget } = body as Record<string, unknown>;
+export const parseIntent = (body: unknown): LayoutIntent => {
+  const { intent, widget } = (body ?? {}) as Record<string, unknown>;
   if (intent === "reset") {
     return { intent };
   }
-  return (intent === "show" || intent === "hide") && typeof widget === "string"
-    ? { intent, widget }
-    : undefined;
+  if ((intent === "show" || intent === "hide") && typeof widget === "string") {
+    return { intent, widget };
+  }
+  throw new GuardError(400, "Expected a show, hide or reset intent");
 };
 
-const nextLayout = (state: SettingsState, intent: LayoutIntent): LayoutValue | undefined => {
+const nextLayout = (state: SettingsState, intent: LayoutIntent): LayoutValue => {
   if (intent.intent === "reset") {
     return { layouts: null, adminKit: { defaults: state.roleDefaults } };
   }
   const widget = state.widgets.find((entry) => entry.key === intent.widget);
   if (!widget) {
-    return undefined;
+    throw new GuardError(400, "Unknown widget");
   }
   const slugs = new Map(state.widgets.map((entry) => [entry.key, entry.slug]));
   return {
@@ -258,58 +233,24 @@ const nextLayout = (state: SettingsState, intent: LayoutIntent): LayoutValue | u
   };
 };
 
-const adminUser = (req: PayloadRequest) => {
-  const { user } = req;
-  return user && user.collection === req.payload.config.admin.user ? user : undefined;
-};
-
-const viewerOf = async (req: PayloadRequest, user: TypedUser, options: AdminKitOptions) => ({
-  payload: req.payload,
-  user,
-  i18n: req.i18n,
+const viewerOf = async (
+  { req, principal }: Pick<PanelHandlerArgs<unknown>, "req" | "principal">,
+  options: DashboardKitOptions
+): Promise<Viewer> => ({
+  req,
+  user: principal.user,
   permissions: await getAccessResults({ req }),
   options,
 });
 
-const unauthorized = () => Response.json({ error: "Unauthorized" }, { status: 401 });
-const noDashboard = () => Response.json({ error: "No dashboard" }, { status: 404 });
+export const readSettings =
+  (options: DashboardKitOptions) => async (args: PanelHandlerArgs<unknown>) =>
+    dashboardState(await viewerOf(args, options));
 
-export const settingsEndpoints = (options: AdminKitOptions): Endpoint[] => [
-  {
-    path: SETTINGS_PATH,
-    method: "get",
-    handler: async (req) => {
-      const user = adminUser(req);
-      if (!user) {
-        return unauthorized();
-      }
-      const state = await dashboardState(await viewerOf(req, user, options));
-      return state ? Response.json(state) : noDashboard();
-    },
-  },
-  {
-    path: SETTINGS_PATH,
-    method: "post",
-    handler: async (req) => {
-      const user = adminUser(req);
-      if (!user) {
-        return unauthorized();
-      }
-      const intent = parseIntent(await readBody(req));
-      if (!intent) {
-        return Response.json({ error: "Expected a show, hide or reset intent" }, { status: 400 });
-      }
-      const viewer = await viewerOf(req, user, options);
-      const state = await dashboardState(viewer);
-      if (!state) {
-        return noDashboard();
-      }
-      const value = nextLayout(state, intent);
-      if (!value) {
-        return Response.json({ error: "Unknown widget" }, { status: 400 });
-      }
-      await writeLayout(req, user, value);
-      return Response.json(await dashboardState(viewer));
-    },
-  },
-];
+export const writeSettings =
+  (options: DashboardKitOptions) => async (args: PanelHandlerArgs<LayoutIntent>) => {
+    const viewer = await viewerOf(args, options);
+    const value = nextLayout(await dashboardState(viewer), args.input);
+    await writeLayout(viewer.req, viewer.user, value);
+    return dashboardState(viewer);
+  };

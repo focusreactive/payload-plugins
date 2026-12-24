@@ -1,4 +1,4 @@
-import type { ResolvedEntry, ResolvedSidebar } from "../types.js";
+import type { ResolvedEntry, ResolvedSidebar } from "../types";
 
 export const listPath = (href: string): string => href.split("?")[0] ?? href;
 

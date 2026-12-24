@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { searchEndpoint } from "../src/search/endpoint.js";
-import { searchWarnings } from "../src/topbar/config.js";
+import { SEARCH_QUERY } from "../src/constants";
+import { parseSearchQuery } from "../src/search/endpoint";
+import { searchWarnings } from "../src/topbar/config";
 
 const collections = {
   quoteRequests: {
@@ -22,12 +23,13 @@ const collections = {
   },
 };
 
-describe("searchEndpoint", () => {
-  it("is a GET on the kit's search path", () => {
-    const endpoint = searchEndpoint({});
-
-    expect(endpoint.method).toBe("get");
-    expect(endpoint.path).toBe("/admin-kit/search");
+describe("parseSearchQuery", () => {
+  it("trims the query, cuts it at the limit and reads anything but one string as empty", () => {
+    expect(parseSearchQuery({ q: "  meridian " })).toBe("meridian");
+    expect(parseSearchQuery({ q: "x".repeat(150) })).toHaveLength(SEARCH_QUERY.max);
+    expect(parseSearchQuery({ q: ["a", "b"] })).toBe("");
+    expect(parseSearchQuery({ q: { like: "a" } })).toBe("");
+    expect(parseSearchQuery(undefined)).toBe("");
   });
 });
 

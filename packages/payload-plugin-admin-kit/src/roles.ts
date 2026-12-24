@@ -1,6 +1,6 @@
 import type { TypedUser } from "payload";
 
-import type { AdminKitOptions } from "./types.js";
+import type { AdminKitOptions } from "./types";
 
 export const viewerRoles = (
   options: AdminKitOptions,

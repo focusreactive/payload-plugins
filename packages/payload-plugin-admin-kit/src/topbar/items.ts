@@ -1,8 +1,8 @@
 import { getTranslation, type I18nClient } from "@payloadcms/translations";
 import type { SanitizedConfig, SanitizedPermissions } from "payload";
 
-import { allowedFor } from "../roles.js";
-import type { CreateEntry, CreateItem } from "../types.js";
+import { allowedFor } from "../roles";
+import type { CreateEntry, CreateItem } from "../types";
 
 export const createItems = ({
   config,

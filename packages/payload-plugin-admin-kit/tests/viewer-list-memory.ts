@@ -7,9 +7,9 @@ import type {
 } from "payload";
 import { vi } from "vitest";
 
-import { savedViewsOf } from "../src/saved-view.js";
-import type { AdminKitOptions, Range } from "../src/types.js";
-import type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "../src/viewer-list.js";
+import { savedViewsOf } from "../src/saved-view";
+import type { AdminKitOptions, Range } from "../src/types";
+import type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "../src/viewer-list";
 
 export type Doc = Record<string, unknown>;
 
@@ -212,6 +212,7 @@ export const configReq = ({
     versions: stub.drafts ? { drafts: true } : false,
     fields: stub.fields ?? [],
     flattenedFields: stub.fields ?? [],
+    access: { read: () => true },
     admin: { useAsTitle: stub.useAsTitle, hidden: stub.hidden, pagination: { defaultLimit: 10 } },
   }));
   const find = vi.fn(async (args: { collection: string; where?: Where }) => {

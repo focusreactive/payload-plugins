@@ -6,8 +6,8 @@ import { Button, Link } from "@payloadcms/ui";
 import { useRouter } from "next/navigation.js";
 import type { ReactNode } from "react";
 
-import type { FrameState } from "../../types.js";
-import { useKitText } from "../KitText.js";
+import type { FrameState } from "../../types";
+import { useKitText } from "../KitText";
 
 export type FrameLink = { href: string; label: ReactNode };
 

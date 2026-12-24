@@ -17,14 +17,15 @@ import type {
   ResolvedSidebar,
   SidebarEntry,
   SidebarSection,
-} from "../types.js";
-import { allowedFor } from "../roles.js";
+} from "../types";
+import { allowedFor } from "../roles";
 
 export type Viewer = {
   options: AdminKitOptions;
   permissions: SanitizedPermissions;
   visibleEntities: VisibleEntities;
   roles: string[];
+  opensViews: boolean;
 };
 
 export type EntryRead = { count?: number; href?: string; preset?: string };
@@ -37,7 +38,7 @@ export type ResolveArgs = Viewer & {
 };
 
 export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
-  const { options, permissions, visibleEntities, roles } = viewer;
+  const { options, permissions, visibleEntities, roles, opensViews } = viewer;
   const readableCollection = (slug: string) =>
     visibleEntities.collections.includes(slug) && Boolean(permissions.collections?.[slug]?.read);
   if (!allowedFor(entry.roles, roles)) {
@@ -57,7 +58,7 @@ export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
     return Boolean(queue) && readableCollection(queue?.collection ?? "");
   }
   const view = options.views?.[entry.view];
-  return Boolean(view) && allowedFor(view?.roles ?? [], roles);
+  return opensViews && Boolean(view) && allowedFor(view?.roles ?? [], roles);
 };
 
 const settingsMatcher = (options: AdminKitOptions): ((entry: SidebarEntry) => boolean) => {

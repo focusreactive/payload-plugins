@@ -1,4 +1,4 @@
-import type { WidgetKind, WidgetSpecOf } from "../types.js";
+import type { WidgetKind, WidgetSpecOf } from "../types";
 
 type Input<K extends WidgetKind> =
   WidgetSpecOf<K> extends infer Spec ? (Spec extends unknown ? Omit<Spec, "kind"> : never) : never;

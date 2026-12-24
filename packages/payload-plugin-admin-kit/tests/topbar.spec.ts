@@ -45,8 +45,8 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-const { SearchDialog } = await import("../src/topbar/SearchDialog.js");
-const { CreateLauncher } = await import("../src/topbar/CreateLauncher.js");
+const { SearchDialog } = await import("../src/topbar/SearchDialog");
+const { CreateLauncher } = await import("../src/topbar/CreateLauncher");
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { stale } from "../src/dashboard/factories.js";
-import { memoryContext, readable } from "./viewer-list-memory.js";
+import { stale } from "../src/dashboard/factories";
+import { memoryContext, readable } from "./viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { staleItems } = await import("../src/dashboard/kinds/stale.js");
+const { staleItems } = await import("../src/dashboard/kinds/stale");
 
 const now = new Date("2026-12-01T12:00:00Z");
 

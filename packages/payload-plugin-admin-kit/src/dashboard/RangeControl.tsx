@@ -3,8 +3,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation.js";
 import { useEffect, useState, useTransition } from "react";
 
-import { RANGE_PARAM } from "../constants.js";
-import { useKitText } from "../ui/KitText.js";
+import { RANGE_PARAM } from "../constants";
+import { useKitText } from "../ui/KitText";
 
 export type RangeControlProps = { ranges: number[]; current: number; span: string };
 

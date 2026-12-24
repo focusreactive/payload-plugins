@@ -1,12 +1,12 @@
 import { getTranslation } from "@payloadcms/translations";
-import type { FlattenedField, PaginatedDocs, Payload, PayloadRequest, Where } from "payload";
+import type { FlattenedField, Payload, PayloadRequest, Where } from "payload";
 
-import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants.js";
-import { AggregateLimitError } from "./limit.js";
-import { kitOptions } from "./options.js";
-import { keyOf, segments, selectOf, valuesAt } from "./paths.js";
-import { kitText } from "./translations.js";
-import { asViewer, type ViewerList, viewerList } from "./viewer-list.js";
+import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants";
+import { AggregateLimitError } from "./limit";
+import { kitOptions } from "./options";
+import { keyOf, segments, selectOf, valuesAt } from "./paths";
+import { kitText } from "./translations";
+import { findAsViewer, type ViewerList, viewerList, viewerLocale } from "./viewer-list";
 import type {
   AggregateArgs,
   AggregateBucket,
@@ -16,21 +16,13 @@ import type {
   Bucket,
   DashboardOptions,
   Range,
-} from "./types.js";
+} from "./types";
 
-export { AggregateLimitError, selectOf };
-
-type ViewerForced = "overrideAccess" | "user" | "req" | "locale" | "fallbackLocale";
-type FindArgs = Parameters<Payload["find"]>[0];
+export { AggregateLimitError, findAsViewer, selectOf };
 
 export const PRESETS = "payload-query-presets";
 
 const OTHER_GROUP = "__other";
-
-export const findAsViewer = (
-  req: PayloadRequest,
-  args: Omit<FindArgs, ViewerForced>
-): Promise<PaginatedDocs> => req.payload.find({ ...args, ...asViewer(req) } as FindArgs);
 
 export const presetWhere = ({
   collection,
@@ -49,11 +41,14 @@ export const presetWhere = ({
 export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<boolean> => {
   // With disableErrors a refused or unmatched read gives null; a never-saved readable global gives {}.
   const doc = await req.payload.findGlobal({
-    slug,
+    slug: slug as never,
     depth: 0,
     disableErrors: true,
-    ...asViewer(req),
-  } as Parameters<Payload["findGlobal"]>[0]);
+    ...viewerLocale(req),
+    req,
+    user: req.user,
+    overrideAccess: false,
+  });
   return doc !== null && doc !== undefined;
 };
 

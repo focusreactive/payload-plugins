@@ -1,9 +1,9 @@
 import type { PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { AggregateLimitError, aggregateList, bucketFor, readRange } from "../src/data.js";
-import type { AggregateArgs, Range } from "../src/types.js";
-import { configReq, type Doc, forbidden, memoryLists } from "./viewer-list-memory.js";
+import { AggregateLimitError, aggregateList, bucketFor, readRange } from "../src/data";
+import type { AggregateArgs, Range } from "../src/types";
+import { configReq, type Doc, forbidden, memoryLists } from "./viewer-list-memory";
 
 type Collections = NonNullable<Parameters<typeof configReq>[0]>["collections"];
 

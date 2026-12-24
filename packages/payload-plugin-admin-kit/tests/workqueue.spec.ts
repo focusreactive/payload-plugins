@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { queue } from "../src/dashboard/factories.js";
-import { daysBefore, type Doc, memoryContext } from "./viewer-list-memory.js";
+import { queue } from "../src/dashboard/factories";
+import { daysBefore, type Doc, memoryContext } from "./viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { loadQueue } = await import("../src/dashboard/kinds/queue.js");
+const { loadQueue } = await import("../src/dashboard/kinds/queue");
 
 const options = {
   queues: { review: { collection: "pages", preset: "Pages in review", label: "In review" } },

@@ -2,10 +2,10 @@ import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerCompo
 import type { PayloadRequest, SanitizedPermissions, WidgetServerProps } from "payload";
 import { isValidElement, type ReactElement } from "react";
 
-import { SLUG_PREFIX } from "../constants.js";
-import { readRange } from "../data.js";
-import { kitOptions } from "../options.js";
-import { viewerRoles } from "../roles.js";
+import { SLUG_PREFIX } from "../constants";
+import { readRange } from "../data";
+import { kitOptions } from "../options";
+import { viewerRoles } from "../roles";
 import type {
   AdminKitOptions,
   MetricModel,
@@ -16,25 +16,25 @@ import type {
   TimeSeriesSpec,
   WidgetSpec,
   WidgetState,
-} from "../types.js";
-import { WidgetFrame } from "../ui/frame/WidgetFrame.js";
-import { savedViews } from "../saved-view.js";
-import { viewerList } from "../viewer-list.js";
-import { type KindContext, ready, refusal, specLabel } from "./context.js";
-import { loadActions } from "./kinds/actions.js";
-import { loadBreakdown } from "./kinds/breakdown.js";
-import { loadHealth } from "./kinds/health.js";
-import { loadHeatmap } from "./kinds/heatmap.js";
-import { loadMetric, loadMetrics } from "./kinds/metric.js";
-import { loadPhoto } from "./kinds/photo.js";
-import { loadQueue } from "./kinds/queue.js";
-import { loadRanked } from "./kinds/ranked.js";
-import { loadRecent } from "./kinds/recent.js";
-import { loadRecords } from "./kinds/records.js";
-import { loadScheduled } from "./kinds/scheduled.js";
-import { seriesBucket, loadSeries } from "./kinds/series.js";
-import { loadStale } from "./kinds/stale.js";
-import { collectionName, labelText, translate } from "./shared.js";
+} from "../types";
+import { WidgetFrame } from "../ui/frame/WidgetFrame";
+import { savedViews } from "../saved-view";
+import { viewerList } from "../viewer-list";
+import { type KindContext, ready, refusal, specLabel } from "./context";
+import { loadActions } from "./kinds/actions";
+import { loadBreakdown } from "./kinds/breakdown";
+import { loadHealth } from "./kinds/health";
+import { loadHeatmap } from "./kinds/heatmap";
+import { loadMetric, loadMetrics } from "./kinds/metric";
+import { loadPhoto } from "./kinds/photo";
+import { loadQueue } from "./kinds/queue";
+import { loadRanked } from "./kinds/ranked";
+import { loadRecent } from "./kinds/recent";
+import { loadRecords } from "./kinds/records";
+import { loadScheduled } from "./kinds/scheduled";
+import { seriesBucket, loadSeries } from "./kinds/series";
+import { loadStale } from "./kinds/stale";
+import { collectionName, labelText, translate } from "./shared";
 import {
   ActionsView,
   BreakdownView,
@@ -46,7 +46,7 @@ import {
   RankedView,
   RowsView,
   SeriesView,
-} from "./views.js";
+} from "./views";
 
 type RenderArgs = {
   req: PayloadRequest;

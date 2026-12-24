@@ -3,10 +3,10 @@ import type { Config } from "payload";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
-import { applyBranding } from "../src/branding/config.js";
-import { LoginBrand } from "../src/branding/LoginBrand.js";
-import { parseTokens, tokensCss } from "../src/branding/tokens.js";
-import { brewlineTokens } from "./brewline-tokens.js";
+import { applyBranding } from "../src/branding/config";
+import { LoginBrand } from "../src/branding/LoginBrand";
+import { parseTokens, tokensCss } from "../src/branding/tokens";
+import { brewlineTokens } from "./brewline-tokens";
 
 const RSC = "@focus-reactive/payload-plugin-admin-kit/rsc";
 

@@ -1,7 +1,7 @@
 import type { CollectionConfig, Config, PayloadComponent } from "payload";
 
-import { RSC } from "../constants.js";
-import type { AdminKitOptions } from "../types.js";
+import { RSC } from "../constants";
+import type { AdminKitOptions } from "../types";
 
 const CHIPS = `${RSC}#PresetChips`;
 

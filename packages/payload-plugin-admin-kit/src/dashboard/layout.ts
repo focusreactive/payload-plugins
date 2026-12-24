@@ -1,6 +1,6 @@
 import type { WidgetWidth } from "payload";
 
-import type { DashboardSettings, LayoutPref, WidgetSpec } from "../types.js";
+import type { DashboardSettings, LayoutPref, WidgetSpec } from "../types";
 
 export type SettingsWidget = DashboardSettings["widgets"][number];
 

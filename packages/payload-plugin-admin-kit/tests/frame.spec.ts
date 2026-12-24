@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { prerenderToNodeStream } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
 
-import type { WidgetState } from "../src/types.js";
+import type { WidgetState } from "../src/types";
 
 const refresh = vi.fn();
 
@@ -28,8 +28,8 @@ vi.mock("@payloadcms/ui", () => ({
     h("button", { type: "button", onClick }, children),
 }));
 
-const { WidgetFrame } = await import("../src/ui/frame/WidgetFrame.js");
-const { WidgetBody } = await import("../src/ui/frame/WidgetBody.js");
+const { WidgetFrame } = await import("../src/ui/frame/WidgetFrame");
+const { WidgetBody } = await import("../src/ui/frame/WidgetBody");
 
 // Each case passes only the props its frame state needs.
 const frame = (props: Record<string, unknown>) =>

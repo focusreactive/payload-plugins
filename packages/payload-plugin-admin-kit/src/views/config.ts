@@ -1,8 +1,8 @@
 import { type Config, defaults } from "payload";
 
-import { RSC } from "../constants.js";
-import { withDependencies } from "../sidebar/dependencies.js";
-import type { AdminKitOptions } from "../types.js";
+import { RSC } from "../constants";
+import { withDependencies } from "../sidebar/dependencies";
+import type { AdminKitOptions } from "../types";
 
 const reservedReason = (path: string, routes: string[]): string | undefined => {
   if (path === "/") {

@@ -5,7 +5,7 @@ import "./dashboard.css";
 import { Link, useTranslation } from "@payloadcms/ui";
 import type { ReactNode } from "react";
 
-import { CreateLauncher } from "../topbar/CreateLauncher.js";
+import { CreateLauncher } from "../topbar/CreateLauncher";
 import type {
   ActionsModel,
   RowGlyph,
@@ -21,17 +21,18 @@ import type {
   RowsModel,
   SeriesModel,
   WidgetState,
-} from "../types.js";
-import { Columns } from "../ui/charts/Columns.js";
-import { Heatmap } from "../ui/charts/Heatmap.js";
-import { ChartLegend, LineChart } from "../ui/charts/LineChart.js";
-import { RankedBars } from "../ui/charts/RankedBars.js";
-import { dayLabel } from "../ui/charts/scale.js";
-import { SegmentedBar } from "../ui/charts/SegmentedBar.js";
-import { Sparkline } from "../ui/charts/Sparkline.js";
-import { WidgetBody } from "../ui/frame/WidgetBody.js";
-import type { FrameLink, WidgetFrameProps } from "../ui/frame/WidgetFrame.js";
-import { useKitText } from "../ui/KitText.js";
+} from "../types";
+import { Columns } from "../ui/charts/Columns";
+import { Heatmap } from "../ui/charts/Heatmap";
+import { ChartLegend, LineChart } from "../ui/charts/LineChart";
+import { RankedBars } from "../ui/charts/RankedBars";
+import { dayLabel } from "../ui/charts/scale";
+import { SegmentedBar } from "../ui/charts/SegmentedBar";
+import { Sparkline } from "../ui/charts/Sparkline";
+import { WidgetBody } from "../ui/frame/WidgetBody";
+import type { FrameLink, WidgetFrameProps } from "../ui/frame/WidgetFrame";
+import { useKitText } from "../ui/KitText";
+import { useCurrentMinute } from "../ui/useCurrentMinute";
 
 type Frame = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error" | "title"> & {
   title: string;
@@ -68,24 +69,32 @@ const GlyphIcon = ({ glyph }: { glyph: RowGlyph }) => (
   </svg>
 );
 
-const age = (iso: string) => {
-  const hours = Math.max(0, (Date.now() - Date.parse(iso)) / 3_600_000);
+const age = (iso: string, now: number) => {
+  const hours = Math.max(0, (now - Date.parse(iso)) / 3_600_000);
   if (hours >= 24) {
     return `${Math.floor(hours / 24)}d`;
   }
   return hours >= 1 ? `${Math.floor(hours)}h` : `${Math.floor(hours * 60)}m`;
 };
 
+const Waiting = ({ since }: { since: string }) => {
+  const now = useCurrentMinute();
+  const { text } = useDashText();
+  return now === null ? null : text("rowWaiting", { age: age(since, now) });
+};
+
 const Aside = ({ aside }: { aside: RowAside }) => {
-  const { text, locale } = useDashText();
+  const { locale } = useDashText();
   if (aside.kind === "text") {
     return <span className="admin-kit-row__end">{aside.text}</span>;
   }
   return (
-    <time className="admin-kit-row__end" dateTime={aside.date} suppressHydrationWarning>
-      {aside.kind === "age"
-        ? text("rowWaiting", { age: age(aside.date) })
-        : dayLabel(new Date(aside.date), locale)}
+    <time className="admin-kit-row__end" dateTime={aside.date}>
+      {aside.kind === "age" ? (
+        <Waiting since={aside.date} />
+      ) : (
+        dayLabel(new Date(aside.date), locale)
+      )}
     </time>
   );
 };

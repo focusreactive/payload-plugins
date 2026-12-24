@@ -1,6 +1,6 @@
-export { adminKitPlugin } from "./plugin.js";
-export { assertSidebarPlacement, checkSidebarPlacement } from "./drift.js";
-export { AggregateLimitError, aggregate, bucketFor, findAsViewer, readRange } from "./data.js";
+export { adminKitPlugin } from "./plugin";
+export { assertSidebarPlacement, checkSidebarPlacement } from "./drift";
+export { AggregateLimitError, aggregate, bucketFor, findAsViewer, readRange } from "./data";
 export {
   breakdown,
   contentHealth,
@@ -17,10 +17,10 @@ export {
   scheduled,
   stale,
   timeSeries,
-} from "./dashboard/factories.js";
-export { scheduledTargets } from "./dashboard/kinds/scheduled.js";
-export { viewerList } from "./viewer-list.js";
-export type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "./viewer-list.js";
+} from "./dashboard/factories";
+export { scheduledTargets } from "./dashboard/kinds/scheduled";
+export { viewerList } from "./viewer-list";
+export type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "./viewer-list";
 export type {
   ActionsModel,
   AdminKitOptions,
@@ -61,4 +61,4 @@ export type {
   WidgetSpec,
   WidgetSpecOf,
   WidgetState,
-} from "./types.js";
+} from "./types";

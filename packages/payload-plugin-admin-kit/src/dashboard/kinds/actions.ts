@@ -1,15 +1,15 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 
-import { createItems } from "../../topbar/items.js";
+import { createItems } from "../../topbar/items";
 import type {
   ActionsModel,
   CreateEntry,
   CreateItem,
   QuickActionsSpec,
   WidgetState,
-} from "../../types.js";
-import { contextRoles, type KindContext, ready, settle, specLabel } from "../context.js";
-import { canRead, visibleCollections } from "../shared.js";
+} from "../../types";
+import { contextRoles, type KindContext, ready, settle, specLabel } from "../context";
+import { canRead, visibleCollections } from "../shared";
 
 export const actionItems = ({
   req,

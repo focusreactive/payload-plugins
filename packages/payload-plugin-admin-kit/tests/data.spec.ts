@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { canReadGlobal, presetWhere, readRange, startRange } from "../src/data.js";
+import { canReadGlobal, presetWhere, readRange, startRange } from "../src/data";
 
 type Call = Record<string, unknown>;
 type CollectionStub = { versions?: { drafts?: boolean } };

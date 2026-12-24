@@ -1,11 +1,12 @@
+import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import { getTranslation } from "@payloadcms/translations";
-import { Forbidden, type Endpoint, type PayloadRequest, type SelectIncludeType } from "payload";
+import { Forbidden, type PayloadRequest, type SelectIncludeType } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { SEARCH_LIMIT, SEARCH_PATH, SEARCH_QUERY } from "../constants.js";
-import { findAsViewer } from "../data.js";
-import { allowedFor, viewerRoles } from "../roles.js";
-import type { AdminKitOptions, Image, SearchGroup, SearchSource } from "../types.js";
+import { SEARCH_LIMIT, SEARCH_QUERY } from "../constants";
+import { findAsViewer } from "../data";
+import { allowedFor, viewerRoles } from "../roles";
+import type { AdminKitOptions, Image, SearchGroup, SearchResponse, SearchSource } from "../types";
 
 type Doc = Record<string, unknown>;
 
@@ -93,19 +94,18 @@ const searchSource = async (
   };
 };
 
-export const searchEndpoint = (options: AdminKitOptions): Endpoint & { method: "get" } => ({
-  path: SEARCH_PATH,
-  method: "get",
-  handler: async (req) => {
-    const { user } = req;
-    if (!user || user.collection !== req.payload.config.admin.user) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const q = (req.searchParams?.get("q") ?? "").trim().slice(0, SEARCH_QUERY.max);
+export const parseSearchQuery = (query: unknown): string => {
+  const { q } = (query ?? {}) as { q?: unknown };
+  return typeof q === "string" ? q.trim().slice(0, SEARCH_QUERY.max) : "";
+};
+
+export const searchHandler =
+  (options: AdminKitOptions) =>
+  async ({ input: q, req }: PanelHandlerArgs<string>): Promise<SearchResponse> => {
     if (q.length < SEARCH_QUERY.min) {
-      return Response.json({ groups: [] });
+      return { groups: [] };
     }
-    const roles = viewerRoles(options, user);
+    const roles = viewerRoles(options, req.user);
     const sources = (options.search?.sources ?? []).filter((source) =>
       allowedFor(source.roles, roles)
     );
@@ -122,8 +122,5 @@ export const searchEndpoint = (options: AdminKitOptions): Endpoint & { method: "
         })
       )
     );
-    return Response.json({
-      groups: groups.filter((group): group is SearchGroup => group !== undefined),
-    });
-  },
-});
+    return { groups: groups.filter((group): group is SearchGroup => group !== undefined) };
+  };

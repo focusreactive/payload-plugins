@@ -8,15 +8,15 @@ import {
   quickActions,
   recordList,
   timeSeries,
-} from "../../src/dashboard/factories.js";
-import type { AdminKitOptions } from "../../src/types.js";
-import { configReq, memoryLists, readable } from "../viewer-list-memory.js";
+} from "../../src/dashboard/factories";
+import type { AdminKitOptions } from "../../src/types";
+import { configReq, memoryLists, readable } from "../viewer-list-memory";
 
 const rendered = vi.hoisted(() => ({ props: undefined as unknown }));
 const memory = vi.hoisted(() => ({ lists: undefined as unknown }));
 
-vi.mock("../../src/viewer-list.js", async (original) => ({
-  ...(await original<typeof import("../../src/viewer-list.js")>()),
+vi.mock("../../src/viewer-list", async (original) => ({
+  ...(await original<typeof import("../../src/viewer-list")>()),
   viewerList: (_req: unknown, args: Parameters<ReturnType<typeof memoryLists>["open"]>[0]) =>
     (memory.lists as ReturnType<typeof memoryLists>).open(args),
 }));
@@ -29,9 +29,9 @@ vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   },
 }));
 
-const { KitWidget } = await import("../../src/dashboard/KitWidget.js");
-const views = await import("../../src/dashboard/views.js");
-const { WidgetFrame } = await import("../../src/ui/frame/WidgetFrame.js");
+const { KitWidget } = await import("../../src/dashboard/KitWidget");
+const views = await import("../../src/dashboard/views");
+const { WidgetFrame } = await import("../../src/ui/frame/WidgetFrame");
 
 const options: AdminKitOptions = {
   dashboard: {

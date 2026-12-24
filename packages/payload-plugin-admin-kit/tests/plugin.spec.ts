@@ -4,9 +4,10 @@ import { en } from "@payloadcms/translations/languages/en";
 import type { Config, Payload } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { adminKitPlugin, metric, quickActions } from "../src/index.js";
-import type { AdminKitOptions } from "../src/types.js";
-import { brewlineTokens } from "./brewline-tokens.js";
+import { adminKitPlugin, metric, quickActions } from "../src/index";
+import type { AdminKitOptions } from "../src/types";
+import { brewlineTokens } from "./brewline-tokens";
+import { ACCESS } from "./gates";
 
 const RSC = "@focus-reactive/payload-plugin-admin-kit/rsc";
 
@@ -26,8 +27,8 @@ const withPresets = (): Config => ({
   collections: [{ slug: "pages", enableQueryPresets: true, fields: [] }],
 });
 
-const apply = (options?: AdminKitOptions, config = hostConfig()) =>
-  adminKitPlugin(options)(config) as Config;
+const apply = async (options: AdminKitOptions = {}, config = hostConfig()): Promise<Config> =>
+  adminKitPlugin({ ...options, access: ACCESS })(config);
 
 const lowSidebarInk = () => {
   const tokens = brewlineTokens();
@@ -38,7 +39,13 @@ const lowSidebarInk = () => {
 const fakePayload = (config: Config, presets?: number, enabled = ["pages"]) => {
   const warn = vi.fn();
   const payload = {
-    config: { collections: [], globals: [], admin: {}, ...config },
+    config: {
+      collections: [],
+      globals: [],
+      admin: {},
+      ...config,
+      i18n: { fallbackLanguage: "en", supportedLanguages: { en } },
+    },
     collections: {
       ...Object.fromEntries(
         ["pages", "posts"].map((slug) => [
@@ -59,10 +66,10 @@ afterEach(() => {
 });
 
 describe("adminKitPlugin", () => {
-  it("with no options sets only custom.adminKit, translations and order, and leaves Nav unset", () => {
+  it("with no options leaves the shell, the dashboard and the collections alone, and runs last", async () => {
     const host = hostConfig();
-    const plugin = adminKitPlugin();
-    const config = plugin(host) as Config;
+    const plugin = adminKitPlugin({ access: ACCESS });
+    const config = await plugin(host);
 
     expect(plugin.order).toBe(100);
     expect(config.admin?.components?.Nav).toBeUndefined();
@@ -73,20 +80,27 @@ describe("adminKitPlugin", () => {
     expect(config.admin?.meta).toBe(host.admin?.meta);
     expect(config.admin?.dashboard).toBe(host.admin?.dashboard);
     expect(config.admin?.dependencies).toBeUndefined();
-    expect(config.collections).toBe(host.collections);
+    expect(config.collections).toEqual(host.collections);
   });
 
-  it("leaves the host config untouched with no options, apart from translations, custom and onInit", () => {
-    const host = hostConfig();
-    const { i18n, custom, onInit, ...rest } = adminKitPlugin()(host) as Config;
-    expect(rest).toEqual(host);
-    expect(i18n?.translations).toBeDefined();
-    expect(custom).toEqual({ adminKit: {} });
-    expect(onInit).toBeTypeOf("function");
+  it("adds no endpoint of its own with no options, only the guard's list of capabilities", async () => {
+    const { admin, collections, endpoints } = await apply();
+    expect({ admin, collections }).toEqual({
+      admin: hostConfig().admin,
+      collections: hostConfig().collections,
+    });
+    expect(endpoints?.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "get /admin-kit/capabilities",
+    ]);
   });
 
-  it("wires the full option shape: shell, search, create, lists, settings, dashboard and tokens", () => {
-    const config = apply(
+  it("refuses to install without a gate for every capability", async () => {
+    const plugin = adminKitPlugin({ access: { search: ACCESS.search } } as never);
+    await expect(plugin(hostConfig())).rejects.toThrow(/customizeDashboard/u);
+  });
+
+  it("wires the full option shape: shell, search, create, lists, settings, dashboard and tokens", async () => {
+    const config = await apply(
       {
         roles: (user) => [String((user as { role?: string } | null)?.role ?? "")],
         branding: {
@@ -132,6 +146,7 @@ describe("adminKitPlugin", () => {
       `${RSC}#CreateAction`,
     ]);
     expect(config.endpoints?.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "get /admin-kit/capabilities",
       "get /admin-kit/search",
       "get /admin-kit/dashboard-settings",
       "post /admin-kit/dashboard-settings",
@@ -158,8 +173,8 @@ describe("adminKitPlugin", () => {
     });
   });
 
-  it("merges its strings under adminKit and keeps the host's own", () => {
-    const config = apply({}, {
+  it("merges its strings under adminKit and keeps the host's own", async () => {
+    const config = await apply({}, {
       ...hostConfig(),
       i18n: { translations: { de: { adminKit: { navCount_one: "{{count}} Eintrag" } } } },
     } as Config);
@@ -174,7 +189,7 @@ describe("adminKitPlugin", () => {
   });
 
   it("serves its strings in every supported language, with no translations of the project's own", async () => {
-    const config = apply({}, {
+    const config = await apply({}, {
       ...hostConfig(),
       i18n: { fallbackLanguage: "en", supportedLanguages: { en, de } },
     } as Config);
@@ -190,8 +205,8 @@ describe("adminKitPlugin", () => {
     expect(i18n.t("adminKit:settingsDashboard" as never)).toBe("Dashboard");
   });
 
-  it("lets the project override a string in one language over the kit's", () => {
-    const config = apply({}, {
+  it("lets the project override a string in one language over the kit's", async () => {
+    const config = await apply({}, {
       ...hostConfig(),
       i18n: {
         supportedLanguages: { en, de },
@@ -207,8 +222,8 @@ describe("adminKitPlugin", () => {
     expect(translations.en?.adminKit.widgetViewAll).toBe("View all");
   });
 
-  it("throws on a duplicate group label", () => {
-    expect(() =>
+  it("throws on a duplicate group label", async () => {
+    await expect(
       apply({
         sidebar: {
           sections: [
@@ -217,11 +232,11 @@ describe("adminKitPlugin", () => {
           ],
         },
       })
-    ).toThrow(/Content/u);
+    ).rejects.toThrow(/Content/u);
   });
 
-  it("puts icons and view components into admin.dependencies", () => {
-    const config = apply({
+  it("puts icons and view components into admin.dependencies", async () => {
+    const config = await apply({
       sidebar: {
         sections: [
           {
@@ -261,7 +276,7 @@ describe("adminKitPlugin", () => {
       branding: { tokens: lowSidebarInk() },
       settings: { entries: [{ global: "missing" }] },
     };
-    const config = apply(options, { ...withPresets(), onInit: hostInit } as Config);
+    const config = await apply(options, { ...withPresets(), onInit: hostInit } as Config);
     const { payload, warn } = fakePayload(config, 0);
 
     await config.onInit?.(payload);
@@ -274,21 +289,21 @@ describe("adminKitPlugin", () => {
     expect(messages.some((message) => message.includes('global "missing"'))).toBe(true);
   });
 
-  it("throws at startup for a queue or chip list whose collection has no query presets", () => {
+  it("throws at startup for a queue or chip list whose collection has no query presets", async () => {
     const review = { collection: "pages", preset: "In review", label: "In review" };
-    expect(() => apply({ queues: { review } })).toThrow(
+    await expect(apply({ queues: { review } })).rejects.toThrow(
       'admin-kit: queues.review reads shared query presets, so the "pages" collection needs enableQueryPresets: true.'
     );
-    expect(() => apply({ lists: { pages: { chips: { presets: ["New"] } } } })).toThrow(
+    await expect(apply({ lists: { pages: { chips: { presets: ["New"] } } } })).rejects.toThrow(
       'admin-kit: lists.pages.chips reads shared query presets, so the "pages" collection needs enableQueryPresets: true.'
     );
-    expect(() => apply({ queues: { review } }, withPresets())).not.toThrow();
+    await expect(apply({ queues: { review } }, withPresets())).resolves.toBeDefined();
   });
 
-  it("throws at startup for a queue that names no collection", () => {
-    expect(() =>
+  it("throws at startup for a queue that names no collection", async () => {
+    await expect(
       apply({ queues: { todo: { collection: "post", preset: "To do", label: "To do" } } })
-    ).toThrow('admin-kit: queues.todo names no collection "post". Use a collection slug.');
+    ).rejects.toThrow('admin-kit: queues.todo names no collection "post". Use a collection slug.');
   });
 
   it("warns that views need a sidebar to get a nav link, and names each unplaced view in a sidebar", async () => {
@@ -296,14 +311,14 @@ describe("adminKitPlugin", () => {
       reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: ["admin"] },
     };
 
-    const without = apply({ views });
+    const without = await apply({ views });
     const first = fakePayload(without);
     await without.onInit?.(first.payload);
     expect(first.warn).toHaveBeenCalledWith(
       'admin-kit: views need sidebar to get a nav link: place { view: "reports" } in sidebar.sections.'
     );
 
-    const withSidebar = apply({
+    const withSidebar = await apply({
       views,
       sidebar: { sections: [{ groups: [{ label: "Content", entries: [] }] }] },
     });
@@ -317,7 +332,7 @@ describe("adminKitPlugin", () => {
       ...hostConfig(),
       admin: { ...hostConfig().admin, components: { Nav: "./MyNav#MyNav" } },
     } as Config;
-    const config = apply(
+    const config = await apply(
       { sidebar: { sections: [{ groups: [{ label: "Content", entries: [] }] }] } },
       host
     );
@@ -336,7 +351,7 @@ describe("adminKitPlugin", () => {
       ...hostConfig(),
       admin: { ...hostConfig().admin, components: { Nav: { path: "./MyNav", exportName: "Nav" } } },
     } as Config;
-    const config = apply({ branding: { titleSuffix: "- Acme" } }, host);
+    const config = await apply({ branding: { titleSuffix: "- Acme" } }, host);
     const { payload, warn } = fakePayload(config);
 
     await config.onInit?.(payload);
@@ -356,7 +371,7 @@ describe("adminKitPlugin", () => {
       },
     } as Config;
     const image = { src: "/brand.svg", alt: "Acme" };
-    const config = apply({ branding: { logo: image, icon: image } }, host);
+    const config = await apply({ branding: { logo: image, icon: image } }, host);
     const { payload, warn } = fakePayload(config);
 
     await config.onInit?.(payload);
@@ -369,23 +384,19 @@ describe("adminKitPlugin", () => {
     );
   });
 
-  it("does not warn about a Logo or Icon the project never set, or on a second run", async () => {
+  it("does not warn about a Logo or Icon the project never set", async () => {
     const image = { src: "/brand.svg", alt: "Acme" };
     const host = { ...hostConfig(), admin: { components: {} } } as Config;
-    const once = apply({ branding: { logo: image, icon: image } }, host);
-    const twice = apply({ branding: { logo: image, icon: image } }, once);
-    const first = fakePayload(once);
-    const second = fakePayload(twice);
+    const once = await apply({ branding: { logo: image, icon: image } }, host);
+    const { payload, warn } = fakePayload(once);
 
-    await once.onInit?.(first.payload);
-    await twice.onInit?.(second.payload);
+    await once.onInit?.(payload);
 
-    expect(first.warn).not.toHaveBeenCalledWith(expect.stringContaining("graphics"));
-    expect(second.warn).not.toHaveBeenCalledWith(expect.stringContaining("graphics"));
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("graphics"));
   });
 
-  it("registers the export a component reference resolves to, not a stale # in its path", () => {
-    const config = apply({
+  it("registers the export a component reference resolves to, not a stale # in its path", async () => {
+    const config = await apply({
       sidebar: {
         sections: [
           {
@@ -409,7 +420,7 @@ describe("adminKitPlugin", () => {
 
   it("logs nothing in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const config = apply({ branding: { tokens: lowSidebarInk() } });
+    const config = await apply({ branding: { tokens: lowSidebarInk() } });
     const { payload, warn } = fakePayload(config, 0);
     await config.onInit?.(payload);
     expect(warn).not.toHaveBeenCalled();

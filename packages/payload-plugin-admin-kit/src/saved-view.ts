@@ -1,9 +1,16 @@
-import type { Config, Payload, PayloadRequest, Where } from "payload";
+import {
+  type Config,
+  createLocalReq,
+  type Payload,
+  type PayloadRequest,
+  type Where,
+} from "payload";
 
-import { findAsViewer, PRESETS, presetWhere } from "./data.js";
-import { kitOptions } from "./options.js";
-import type { AdminKitOptions, QueueOptions } from "./types.js";
-import { type ViewerList, type ViewerListArgs, viewerList } from "./viewer-list.js";
+import { kitSystem } from "./capabilities";
+import { findAsViewer, PRESETS, presetWhere } from "./data";
+import { kitOptions } from "./options";
+import type { AdminKitOptions, QueueOptions } from "./types";
+import { type ViewerList, type ViewerListArgs, viewerList } from "./viewer-list";
 
 export type SavedView = {
   id: string | number;
@@ -154,15 +161,14 @@ export const assertSavedViews = (config: Config, options: AdminKitOptions): void
 type PresetUser = { kind: "queue" | "list chip"; name: string; option: string };
 
 const presetWarning = async (
-  payload: Payload,
+  req: PayloadRequest,
   { kind, name, option }: PresetUser,
   { collection, preset }: Pick<QueueOptions, "collection" | "preset">
 ): Promise<string | undefined> => {
-  const { totalDocs } = await payload.count({
-    collection: PRESETS,
-    overrideAccess: true,
-    where: presetWhere({ collection, preset }),
-  });
+  const { totalDocs } = await kitSystem(
+    req,
+    "count the shared presets with a configured title, for a startup warning when no user is signed in"
+  ).count({ collection: PRESETS, where: presetWhere({ collection, preset }) });
   if (totalDocs === 0) {
     return `admin-kit: ${kind} "${name}" names the preset "${preset}" on "${collection}", but no shared preset has that title, so the ${kind === "queue" ? "queue" : "chip"} is hidden. Create the preset in the list and share it with everyone, or fix the title in ${option}.`;
   }
@@ -173,12 +179,12 @@ const presetWarning = async (
 };
 
 const lookUp = async (
-  payload: Payload,
+  req: PayloadRequest,
   user: PresetUser,
   ref: Pick<QueueOptions, "collection" | "preset">
 ): Promise<string | undefined> => {
   try {
-    return await presetWarning(payload, user, ref);
+    return await presetWarning(req, user, ref);
   } catch (error) {
     return `admin-kit: could not look up the preset of ${user.kind} "${user.name}": ${error instanceof Error ? error.message : String(error)}`;
   }
@@ -191,13 +197,14 @@ export const savedViewWarnings = async (
   if (!payload.collections[PRESETS]) {
     return [];
   }
+  const req = await createLocalReq({}, payload);
   const queues = Object.entries(options.queues ?? {}).map(([key, queue]) =>
-    lookUp(payload, { kind: "queue", name: key, option: "queues" }, queue)
+    lookUp(req, { kind: "queue", name: key, option: "queues" }, queue)
   );
   const chips = Object.entries(options.lists ?? {}).flatMap(([collection, list]) =>
     (list.chips?.presets ?? []).map((preset) =>
       lookUp(
-        payload,
+        req,
         { kind: "list chip", name: preset, option: `lists.${collection}.chips.presets` },
         { collection, preset }
       )

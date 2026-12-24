@@ -2,7 +2,7 @@
 
 import { useTheme } from "@payloadcms/ui";
 
-import { useKitText } from "../ui/KitText.js";
+import { useKitText } from "../ui/KitText";
 import "./TopBar.css";
 
 const MoonIcon = () => (

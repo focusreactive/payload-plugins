@@ -4,7 +4,7 @@ import type { SanitizedPermissions } from "payload";
 import { createElement, isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AdminKitOptions, DashboardOptions } from "../src/types.js";
+import type { AdminKitOptions, DashboardOptions } from "../src/types";
 
 const permissionsFor = (readable: string[]) =>
   ({
@@ -18,9 +18,13 @@ const ui = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+const gate = vi.hoisted(() => ({ customize: true }));
+vi.mock("../src/capabilities", () => ({ holds: async () => gate.customize }));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: ({ Component }: { Component: string }) => `icon:${Component}`,
 }));
+vi.mock("@payloadcms/next/rsc", () => ({}));
+vi.mock("@payloadcms/next/client", () => ({}));
 vi.mock("next/navigation.js", () => ({
   useRouter: () => ({ push: ui.push, refresh: ui.refresh }),
   usePathname: () => ui.pathname,
@@ -42,10 +46,10 @@ HTMLDialogElement.prototype.close = function close() {
   this.dispatchEvent(new Event("close"));
 };
 
-const factories = await import("../src/dashboard/factories.js");
-const { settingsWarnings } = await import("../src/settings/entries.js");
-const { SettingsAction } = await import("../src/topbar/SettingsAction.js");
-const { SettingsLauncher } = await import("../src/topbar/SettingsLauncher.js");
+const factories = await import("../src/dashboard/factories");
+const { settingsWarnings } = await import("../src/settings/entries");
+const { SettingsAction } = await import("../src/topbar/SettingsAction");
+const { SettingsLauncher } = await import("../src/topbar/SettingsLauncher");
 
 const WORKFLOWS = "workflows-plugin";
 
@@ -126,6 +130,7 @@ describe("SettingsAction", () => {
       i18n,
       payload: payloadWith(),
       permissions: permissionsFor(["users", "redirects", "quoteRequests", "page"]),
+      req: { user },
       user,
       visibleEntities,
       viewType: "list",
@@ -191,6 +196,13 @@ describe("SettingsAction", () => {
     });
     const launched = await launcherProps({ payload });
     expect(launched?.entries).toEqual([expect.objectContaining({ icon: "icon:./Icons#Users" })]);
+  });
+
+  it("leaves the dashboard switches out without the customizeDashboard capability", async () => {
+    gate.customize = false;
+    expect(await launcherProps()).toMatchObject({ dashboard: false, entries: expect.any(Array) });
+    expect(await launcherProps({ payload: payloadWith({ dashboard }) })).toBeNull();
+    gate.customize = true;
   });
 
   it("renders nothing when the viewer has no entry and no widget", async () => {

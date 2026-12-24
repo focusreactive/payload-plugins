@@ -1,4 +1,4 @@
-import { BREAKDOWN_SLOTS, breakdownVar, CSS_VARS, TOKEN_VARS } from "../constants.js";
+import { BREAKDOWN_SLOTS, breakdownVar, CSS_VARS, TOKEN_VARS } from "../constants";
 import type {
   BrandingOptions,
   ColorToken,
@@ -6,7 +6,7 @@ import type {
   FontOptions,
   RadiusOptions,
   ThemeTokens,
-} from "../types.js";
+} from "../types";
 
 type Theme = "light" | "dark";
 type Tokens = Record<Theme, ThemeTokens>;

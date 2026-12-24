@@ -1,5 +1,5 @@
-import { aggregateList, findAsViewer } from "../../data.js";
-import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types.js";
+import { aggregateList, findAsViewer } from "../../data";
+import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types";
 import {
   type KindContext,
   linkHref,
@@ -7,10 +7,10 @@ import {
   ready,
   settleQuery,
   windowOf,
-} from "../context.js";
-import { documentHref } from "../shared.js";
-import { depthFor, imageAt, relationOf } from "../values.js";
-import { groupHref } from "./breakdown.js";
+} from "../context";
+import { documentHref } from "../shared";
+import { depthFor, imageAt, relationOf } from "../values";
+import { groupHref } from "./breakdown";
 
 const DEFAULT_TOP = 5;
 

@@ -2,7 +2,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { SeriesPoint } from "../src/types.js";
+import type { SeriesPoint } from "../src/types";
 
 vi.mock("@payloadcms/ui", () => ({
   useTranslation: () => ({
@@ -14,14 +14,14 @@ vi.mock("@payloadcms/ui", () => ({
     h("a", { href, className }, children as never),
 }));
 
-const { LineChart } = await import("../src/ui/charts/LineChart.js");
-const { Columns } = await import("../src/ui/charts/Columns.js");
-const { Sparkline } = await import("../src/ui/charts/Sparkline.js");
-const { SegmentedBar } = await import("../src/ui/charts/SegmentedBar.js");
-const { RankedBars } = await import("../src/ui/charts/RankedBars.js");
-const { Heatmap } = await import("../src/ui/charts/Heatmap.js");
-const { nextIndex } = await import("../src/ui/charts/ChartInspector.js");
-const { niceScale } = await import("../src/ui/charts/scale.js");
+const { LineChart } = await import("../src/ui/charts/LineChart");
+const { Columns } = await import("../src/ui/charts/Columns");
+const { Sparkline } = await import("../src/ui/charts/Sparkline");
+const { SegmentedBar } = await import("../src/ui/charts/SegmentedBar");
+const { RankedBars } = await import("../src/ui/charts/RankedBars");
+const { Heatmap } = await import("../src/ui/charts/Heatmap");
+const { nextIndex } = await import("../src/ui/charts/ChartInspector");
+const { niceScale } = await import("../src/ui/charts/scale");
 
 // One renderer for every chart, each with its own props type.
 const render = (component: unknown, props: Record<string, unknown>) =>

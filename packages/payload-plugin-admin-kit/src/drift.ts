@@ -1,6 +1,6 @@
 import type { SanitizedConfig } from "payload";
 
-import { kitOptions } from "./options.js";
+import { kitOptions } from "./options";
 
 const VIEW_PREFIX = "view:";
 

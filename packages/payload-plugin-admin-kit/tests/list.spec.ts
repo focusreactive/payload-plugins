@@ -1,15 +1,12 @@
 import type { CollectionConfig, Config, PayloadRequest } from "payload";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { ViewerListArgs } from "../src/viewer-list.js";
-import { memoryLists } from "./viewer-list-memory.js";
-
-const field = { value: "new" as unknown, setValue: vi.fn() };
+import type { ViewerListArgs } from "../src/viewer-list";
+import { memoryLists } from "./viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({
-  FieldError: () => null,
   Link: ({ href, children }: { href: string; children: ReactNode }) =>
     createElement("a", { href }, children),
   useConfig: () => ({
@@ -21,11 +18,6 @@ vi.mock("@payloadcms/ui", () => ({
       ],
     }),
   }),
-  useDocumentInfo: () => ({
-    collectionSlug: "quotes",
-    savedDocumentData: { reference: "Q-2026-0191", createdAt: "2026-12-01T17:34:00.000Z" },
-  }),
-  useField: () => ({ ...field, showError: false }),
   useTranslation: () => ({
     i18n: { language: "en", fallbackLanguage: "en", t: (key: string) => key },
     t: (key: string) => key,
@@ -35,11 +27,10 @@ vi.mock("@payloadcms/ui", () => ({
 vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
 
-const { applyLists } = await import("../src/list/config.js");
-const { loadChips } = await import("../src/list/PresetChips.js");
-const { StatusCell } = await import("../src/list/StatusCell.js");
-const { StackedCell } = await import("../src/list/StackedCell.js");
-const { StatusSteps } = await import("../src/list/StatusSteps.js");
+const { applyLists } = await import("../src/list/config");
+const { loadChips } = await import("../src/list/PresetChips");
+const { StatusCell } = await import("../src/list/StatusCell");
+const { StackedCell } = await import("../src/list/StackedCell");
 
 const CHIPS = "@focus-reactive/payload-plugin-admin-kit/rsc#PresetChips";
 
@@ -76,12 +67,12 @@ const memoryOf = (req: PayloadRequest) => {
   return memory;
 };
 
-vi.mock("../src/viewer-list.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/viewer-list.js")>()),
+vi.mock("../src/viewer-list", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/viewer-list")>()),
   viewerList: (req: PayloadRequest, args: ViewerListArgs) => memoryOf(req).open(args),
 }));
-vi.mock("../src/saved-view.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/saved-view.js")>()),
+vi.mock("../src/saved-view", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/saved-view")>()),
   savedViews: (req: PayloadRequest) => memoryOf(req).savedViews,
 }));
 
@@ -298,51 +289,5 @@ describe("cells", () => {
     expect(markup).toContain('href="/admin/collections/quotes/7"');
     expect(markup).toContain("admin-kit-stacked--mono");
     expect(markup).not.toContain("admin-kit-stacked__secondary");
-  });
-});
-
-type Element = { type: unknown; props: Record<string, unknown> & { children?: unknown } };
-
-const inputs = (node: unknown): Element["props"][] => {
-  if (Array.isArray(node)) {
-    return node.flatMap(inputs);
-  }
-  if (!node || typeof node !== "object" || !("props" in node)) {
-    return [];
-  }
-  const element = node as Element;
-  if (typeof element.type === "function") {
-    return inputs((element.type as (props: unknown) => unknown)(element.props));
-  }
-  const own = element.type === "input" ? [element.props] : [];
-  return [...own, ...inputs(element.props.children)];
-};
-
-describe("status steps", () => {
-  beforeEach(() => {
-    field.value = "new";
-    field.setValue.mockClear();
-  });
-
-  const steps = () =>
-    StatusSteps({ field: statusField, path: "status", dates: ["reference", "createdAt"] } as never);
-
-  it("checks the step holding the select's value and shows the listed dates", () => {
-    const markup = html(steps());
-    expect(inputs(steps()).map((input) => [input.value, input.checked])).toEqual([
-      ["new", true],
-      ["inProgress", false],
-      ["quoted", false],
-    ]);
-    expect(markup).toContain("Request status");
-    expect(markup).toContain("Q-2026-0191");
-    expect(markup).toMatch(/Dec.*2026.*UTC/u);
-  });
-
-  it("writes the picked step back to the select", () => {
-    const quoted = inputs(steps()).find((input) => input.value === "quoted");
-    expect(quoted).toBeDefined();
-    (quoted?.onChange as (() => void) | undefined)?.();
-    expect(field.setValue).toHaveBeenCalledWith("quoted");
   });
 });

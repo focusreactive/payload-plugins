@@ -1,13 +1,13 @@
 import type { Payload } from "payload";
 
-import type { ReplacedGraphic } from "./branding/config.js";
-import { parseTokens, tokenWarnings } from "./branding/tokens.js";
-import { dashboardWarnings } from "./dashboard/config.js";
-import { checkSidebarPlacement, unplacedMessage } from "./drift.js";
-import { savedViewWarnings } from "./saved-view.js";
-import { settingsWarnings } from "./settings/entries.js";
-import { createWarnings, searchWarnings } from "./topbar/config.js";
-import type { AdminKitOptions } from "./types.js";
+import type { ReplacedGraphic } from "./branding/config";
+import { parseTokens, tokenWarnings } from "./branding/tokens";
+import { dashboardWarnings } from "./dashboard/config";
+import { checkSidebarPlacement, unplacedMessage } from "./drift";
+import { savedViewWarnings } from "./saved-view";
+import { settingsWarnings } from "./settings/entries";
+import { createWarnings, searchWarnings } from "./topbar/config";
+import type { AdminKitOptions } from "./types";
 
 const viewWarnings = (options: AdminKitOptions): string[] =>
   options.sidebar

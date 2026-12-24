@@ -1,8 +1,8 @@
 import type { Config, StaticLabel } from "payload";
 
-import type { AdminKitOptions } from "../types.js";
-import { RSC } from "../constants.js";
-import { withDependencies } from "./dependencies.js";
+import type { AdminKitOptions } from "../types";
+import { RSC } from "../constants";
+import { withDependencies } from "./dependencies";
 
 const labelKeys = (label: StaticLabel): string[] =>
   typeof label === "string"

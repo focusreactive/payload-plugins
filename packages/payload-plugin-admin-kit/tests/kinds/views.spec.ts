@@ -2,7 +2,7 @@ import { createElement as h, type ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ActionsModel, RowsModel, SeriesModel, WidgetState } from "../../src/types.js";
+import type { ActionsModel, RowsModel, SeriesModel, WidgetState } from "../../src/types";
 
 vi.mock("next/navigation.js", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
@@ -29,7 +29,7 @@ vi.mock("@payloadcms/ui", () => ({
 }));
 
 const { ActionsView, MetricsView, PhotoView, RowsView, SeriesView } =
-  await import("../../src/dashboard/views.js");
+  await import("../../src/dashboard/views");
 
 const settled = async (node: ReactNode) => {
   const { prelude } = await prerenderToNodeStream(node);

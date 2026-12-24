@@ -8,7 +8,7 @@ const nav = { hydrated: true, navOpen: false, navRef: { current: null }, shouldA
 
 vi.mock("@payloadcms/ui", () => ({ useNav: () => nav }));
 
-const { ShellNav } = await import("../src/sidebar/ShellNav.js");
+const { ShellNav } = await import("../src/sidebar/ShellNav");
 
 const viewport = (wide: boolean) => {
   const listeners = new Set<() => void>();

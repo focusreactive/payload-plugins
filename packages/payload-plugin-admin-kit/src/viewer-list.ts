@@ -1,8 +1,16 @@
-import type { PaginatedDocs, Payload, PayloadRequest, SelectType, Where } from "payload";
+import { caller } from "@focus-reactive/payload-plugin-guard";
+import {
+  Forbidden,
+  type PaginatedDocs,
+  type Payload,
+  type PayloadRequest,
+  type SelectType,
+  type Where,
+} from "payload";
 import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
-import { MAX_ROWS } from "./constants.js";
-import { keyOf, segments, selectOf, valuesAt } from "./paths.js";
+import { MAX_ROWS } from "./constants";
+import { keyOf, segments, selectOf, valuesAt } from "./paths";
 
 export type ListWindow = { field: string; from: Date; to: Date };
 
@@ -36,15 +44,35 @@ export type ViewerList = {
   documentHref(id: string | number): string;
 };
 
+type ViewerForced =
+  | "disableErrors"
+  | "fallbackLocale"
+  | "locale"
+  | "overrideAccess"
+  | "req"
+  | "showHiddenFields"
+  | "user";
 type FindArgs = Parameters<Payload["find"]>[0];
 
-export const asViewer = (req: PayloadRequest) => ({
-  overrideAccess: false,
-  req,
-  user: req.user,
+export const viewerLocale = (req: PayloadRequest) => ({
   locale: req.locale ?? undefined,
   fallbackLocale: req.fallbackLocale,
 });
+
+// caller() answers a refused read with an empty page or 0; a widget has to say "no access" instead.
+const assertReadable = async (req: PayloadRequest, collection: string) => {
+  if (!(await req.payload.collections[collection]?.config.access.read({ req }))) {
+    throw new Forbidden(req.t);
+  }
+};
+
+export const findAsViewer = async (
+  req: PayloadRequest,
+  args: Omit<FindArgs, ViewerForced>
+): Promise<PaginatedDocs> => {
+  await assertReadable(req, args.collection);
+  return caller(req).find({ ...args, ...viewerLocale(req) });
+};
 
 // combineWhereConstraints spreads a where's `and` list and drops the keys beside it.
 const andOnly = (where: Where): Where => {
@@ -191,13 +219,12 @@ const build = (
   const documents = async () =>
     allOf(args.savedView?.where, args.where, args.window && between(args.window), await base());
   const find = async (read: Omit<FindArgs, "collection" | "where" | "draft">) =>
-    (await req.payload.find({
+    (await findAsViewer(req, {
       ...read,
       collection,
       where: await documents(),
       draft,
-      ...asViewer(req),
-    } as FindArgs)) as PaginatedDocs<Record<string, unknown>>;
+    })) as PaginatedDocs<Record<string, unknown>>;
 
   const capped: ViewerList["capped"] = async ({ select, maxRows = MAX_ROWS }) => {
     const { docs } = await find({ select, depth: 0, pagination: false, limit: maxRows + 1 });
@@ -206,13 +233,16 @@ const build = (
 
   const publishedDistinct = async (field: string, limit: number) => {
     const { values } = await req.payload.findDistinct({
-      collection,
-      field,
+      collection: collection as never,
+      field: field as never,
       where: await documents(),
       limit,
       depth: 0,
-      ...asViewer(req),
-    } as Parameters<Payload["findDistinct"]>[0]);
+      ...viewerLocale(req),
+      req,
+      user: req.user,
+      overrideAccess: false,
+    });
     return values.map((row) => (row as Record<string, unknown>)[field]);
   };
 
@@ -237,11 +267,12 @@ const build = (
       if (draft) {
         return (await find({ limit: 1, depth: 0 })).totalDocs;
       }
-      const { totalDocs } = await req.payload.count({
+      await assertReadable(req, collection);
+      const { totalDocs } = await caller(req).count({
         collection,
         where: await documents(),
-        ...asViewer(req),
-      } as Parameters<Payload["count"]>[0]);
+        ...viewerLocale(req),
+      });
       return totalDocs;
     },
     rows: async (read = {}) => {

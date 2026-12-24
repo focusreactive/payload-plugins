@@ -5,8 +5,8 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useRouter } from "next/navigation.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
-import type { CreateItem } from "../types.js";
-import { useKitText } from "../ui/KitText.js";
+import type { CreateItem } from "../types";
+import { useKitText } from "../ui/KitText";
 import "./TopBar.css";
 
 export type CreateLauncherProps = {

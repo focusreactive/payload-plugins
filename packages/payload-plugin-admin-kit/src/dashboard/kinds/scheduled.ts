@@ -1,3 +1,4 @@
+import { project } from "@focus-reactive/payload-plugin-guard";
 import {
   getAccessResults,
   type PayloadRequest,
@@ -5,8 +6,9 @@ import {
   type Where,
 } from "payload";
 
-import type { RowsModel, ScheduledSpec, WidgetState } from "../../types.js";
-import { type KindContext, ready, settle, specLabel } from "../context.js";
+import { kitSystem } from "../../capabilities";
+import type { RowsModel, ScheduledSpec, WidgetState } from "../../types";
+import { type KindContext, ready, settle, specLabel } from "../context";
 import {
   BATCH,
   canPublishTarget,
@@ -16,8 +18,8 @@ import {
   targetKey,
   targetLink,
   type Target,
-} from "../readable.js";
-import { documentTitle, translate } from "../shared.js";
+} from "../readable";
+import { documentTitle, translate } from "../shared";
 
 const SHOWN = 50;
 
@@ -73,23 +75,26 @@ export const scheduledTargets = async (
       ...(spec.queue ? [{ queue: { equals: spec.queue } }] : []),
     ],
   };
+  const jobs = kitSystem(
+    req,
+    "read the publish jobs no user may read; keep() drops every job whose document the viewer may not read or publish"
+  );
   const { rows, exhausted } = await collectBatches({
     want: SHOWN + 1,
     fetch: async (page) => {
-      const { docs } = await req.payload.find({
+      const { docs } = await jobs.find({
         collection: "payload-jobs",
         where,
         sort: ["waitUntil", "id"],
         limit: BATCH,
         page,
         pagination: false,
-        depth: 0,
-        overrideAccess: true,
+        select: { waitUntil: true, input: true },
       });
-      return docs as Job[];
+      return project(docs, (found) => found as unknown as Job[]);
     },
-    keep: async (jobs) => {
-      const scheduled = jobs.flatMap((job) => {
+    keep: async (found) => {
+      const scheduled = found.flatMap((job) => {
         const target = targetOf(job);
         return target && job.waitUntil && inScope(target, spec)
           ? [{ job, target, when: new Date(job.waitUntil) }]

@@ -1,11 +1,5 @@
-import { aggregateList, bucketFor } from "../../data.js";
-import type {
-  MetricModel,
-  MetricSpec,
-  MetricsModel,
-  MetricsSpec,
-  WidgetState,
-} from "../../types.js";
+import { aggregateList, bucketFor } from "../../data";
+import type { MetricModel, MetricSpec, MetricsModel, MetricsSpec, WidgetState } from "../../types";
 import {
   contextRoles,
   type KindContext,
@@ -17,7 +11,7 @@ import {
   settleQuery,
   specLabel,
   windowOf,
-} from "../context.js";
+} from "../context";
 
 export const loadMetric = (
   ctx: KindContext,

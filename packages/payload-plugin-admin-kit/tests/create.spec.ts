@@ -2,12 +2,12 @@ import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/topbar/CreateLauncher.js", () => ({ CreateLauncher: () => null }));
+vi.mock("../src/topbar/CreateLauncher", () => ({ CreateLauncher: () => null }));
 
-const { CreateLauncher } = await import("../src/topbar/CreateLauncher.js");
-const { CreateAction } = await import("../src/topbar/CreateAction.js");
-const { applyTopBar, createWarnings } = await import("../src/topbar/config.js");
-const { createItems } = await import("../src/topbar/items.js");
+const { CreateLauncher } = await import("../src/topbar/CreateLauncher");
+const { CreateAction } = await import("../src/topbar/CreateAction");
+const { applyTopBar, createWarnings } = await import("../src/topbar/config");
+const { createItems } = await import("../src/topbar/items");
 
 const config = {
   routes: { admin: "/admin", api: "/api" },
@@ -99,7 +99,7 @@ describe("applyTopBar", () => {
     expect(applyTopBar(base, {})).toBe(base);
   });
 
-  it("appends search, theme and create after the project's actions, and registers the endpoint", () => {
+  it("appends search, theme and create after the project's actions", () => {
     const applied = applyTopBar(base, {
       search: { sources: [{ collection: "page", fields: ["title"] }] },
       create: { collections: ["page"] },
@@ -111,9 +111,6 @@ describe("applyTopBar", () => {
       "@focus-reactive/payload-plugin-admin-kit/rsc#ThemeAction",
       "@focus-reactive/payload-plugin-admin-kit/rsc#CreateAction",
     ]);
-    expect(applied.endpoints?.map((endpoint) => [endpoint.method, endpoint.path])).toEqual([
-      ["get", "/admin-kit/search"],
-    ]);
   });
 
   it("adds only the theme toggle for a sidebar without search or create", () => {
@@ -123,10 +120,9 @@ describe("applyTopBar", () => {
       "./Existing#Action",
       "@focus-reactive/payload-plugin-admin-kit/rsc#ThemeAction",
     ]);
-    expect(applied.endpoints ?? []).toEqual([]);
   });
 
-  it("orders the actions Search, Theme, Settings, Create and registers each endpoint once", () => {
+  it("orders the actions Search, Theme, Settings, Create, each once", () => {
     const options = {
       search: { sources: [{ collection: "page", fields: ["title"] }] },
       create: { collections: ["page"] },
@@ -143,17 +139,12 @@ describe("applyTopBar", () => {
       "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
       "@focus-reactive/payload-plugin-admin-kit/rsc#CreateAction",
     ]);
-    expect(applied.endpoints?.map((endpoint) => [endpoint.method, endpoint.path])).toEqual([
-      ["get", "/admin-kit/search"],
-      ["get", "/admin-kit/dashboard-settings"],
-      ["post", "/admin-kit/dashboard-settings"],
-    ]);
     expect(applied.admin?.dependencies).toEqual({
       "admin-kit:./Icons#Users": { path: "./Icons#Users", type: "component" },
     });
   });
 
-  it("adds Settings with the dashboard alone, and with settings alone without the endpoint", () => {
+  it("adds Settings with the dashboard alone, and with settings alone", () => {
     const dashboardOnly = applyTopBar(base, {
       dashboard: { widgets: {}, layouts: { default: [] } },
     });
@@ -161,17 +152,12 @@ describe("applyTopBar", () => {
       "./Existing#Action",
       "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
     ]);
-    expect(dashboardOnly.endpoints?.map((endpoint) => [endpoint.method, endpoint.path])).toEqual([
-      ["get", "/admin-kit/dashboard-settings"],
-      ["post", "/admin-kit/dashboard-settings"],
-    ]);
 
     const settingsOnly = applyTopBar(base, { settings: { entries: [{ collection: "users" }] } });
     expect(settingsOnly.admin?.components?.actions).toEqual([
       "./Existing#Action",
       "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
     ]);
-    expect(settingsOnly.endpoints ?? []).toEqual([]);
   });
 
   it("does not add its actions twice when the plugin runs twice", () => {

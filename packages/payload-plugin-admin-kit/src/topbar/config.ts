@@ -1,10 +1,8 @@
 import type { Config, SanitizedConfig } from "payload";
 
-import { RSC, SEARCH_LIMIT } from "../constants.js";
-import { searchEndpoint } from "../search/endpoint.js";
-import { settingsEndpoints } from "../settings/endpoint.js";
-import { withDependencies } from "../sidebar/dependencies.js";
-import type { AdminKitOptions } from "../types.js";
+import { RSC, SEARCH_LIMIT } from "../constants";
+import { withDependencies } from "../sidebar/dependencies";
+import type { AdminKitOptions } from "../types";
 
 const SEARCH_ACTION = `${RSC}#SearchAction`;
 const THEME_ACTION = `${RSC}#ThemeAction`;
@@ -26,16 +24,6 @@ export const applyTopBar = (config: Config, options: AdminKitOptions): Config =>
   }
   const actions = config.admin?.components?.actions ?? [];
   const present = new Set(actions.map(actionPath));
-  const endpoints = config.endpoints ?? [];
-  const added = [
-    ...(options.search ? [searchEndpoint(options)] : []),
-    ...(options.dashboard ? settingsEndpoints(options) : []),
-  ].filter(
-    (endpoint) =>
-      !endpoints.some(
-        (existing) => existing.path === endpoint.path && existing.method === endpoint.method
-      )
-  );
   return withDependencies(
     {
       ...config,
@@ -46,7 +34,6 @@ export const applyTopBar = (config: Config, options: AdminKitOptions): Config =>
           actions: [...actions, ...wanted.filter((action) => !present.has(action))],
         },
       },
-      endpoints: added.length > 0 ? [...endpoints, ...added] : config.endpoints,
     },
     (options.settings?.entries ?? []).map((entry) => entry.icon)
   );

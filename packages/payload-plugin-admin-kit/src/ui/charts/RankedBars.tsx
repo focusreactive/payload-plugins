@@ -2,9 +2,9 @@ import "./charts.css";
 
 import { Link } from "@payloadcms/ui";
 
-import type { RankedModel, RankedRow } from "../../types.js";
-import { ChartEmpty } from "./ChartEmpty.js";
-import { formatNumber } from "./scale.js";
+import type { RankedModel, RankedRow } from "../../types";
+import { ChartEmpty } from "./ChartEmpty";
+import { formatNumber } from "./scale";
 
 export type RankedBarsProps = {
   title: string;

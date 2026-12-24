@@ -1,4 +1,4 @@
-import type { RecordListSpec, RowsModel, WidgetState } from "../../types.js";
+import type { RecordListSpec, RowsModel, WidgetState } from "../../types";
 import {
   type KindContext,
   linkHref,
@@ -6,8 +6,8 @@ import {
   ready,
   settleQuery,
   windowOf,
-} from "../context.js";
-import { depthFor, rowItem, rowPaths } from "../values.js";
+} from "../context";
+import { depthFor, rowItem, rowPaths } from "../values";
 
 const DEFAULT_LIMIT = 5;
 

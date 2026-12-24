@@ -1,9 +1,9 @@
 import type { Config, SanitizedConfig, TypedUser } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { loginRedirect, viewAccess } from "../src/views/access.js";
-import { applyViews } from "../src/views/config.js";
-import type { AdminKitOptions } from "../src/types.js";
+import { loginRedirect, viewAccess } from "../src/views/access";
+import { applyViews } from "../src/views/config";
+import type { AdminKitOptions } from "../src/types";
 
 vi.mock("next/navigation.js", () => ({
   notFound: () => {
@@ -13,6 +13,8 @@ vi.mock("next/navigation.js", () => ({
     throw new Error(`redirect:${url}`);
   },
 }));
+const gate = vi.hoisted(() => ({ opensViews: true }));
+vi.mock("../src/capabilities", () => ({ holds: async () => gate.opensViews }));
 vi.mock("@payloadcms/next/templates", () => ({ DefaultTemplate: () => null }));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: (args: unknown) => args,
@@ -126,28 +128,47 @@ describe("applyViews", () => {
 
 describe("viewAccess", () => {
   const allowed = ["admin"];
+  const opensViews = true;
 
   it("sends a visitor without a user to the login", () => {
-    expect(viewAccess({ user: null, canAccessAdmin: false, viewerRoles: [], allowed })).toBe(
-      "login"
-    );
+    expect(
+      viewAccess({ user: null, canAccessAdmin: false, opensViews, viewerRoles: [], allowed })
+    ).toBe("login");
   });
 
   it("refuses a signed-in user Payload keeps out of the admin, even with an allowed role", () => {
-    expect(viewAccess({ user, canAccessAdmin: false, viewerRoles: ["admin"], allowed })).toBe(
-      "unauthorized"
-    );
+    expect(
+      viewAccess({ user, canAccessAdmin: false, opensViews, viewerRoles: ["admin"], allowed })
+    ).toBe("unauthorized");
   });
 
   it("refuses a role outside the view's roles", () => {
-    expect(viewAccess({ user, canAccessAdmin: true, viewerRoles: ["author"], allowed })).toBe(
-      "refuse"
-    );
+    expect(
+      viewAccess({ user, canAccessAdmin: true, opensViews, viewerRoles: ["author"], allowed })
+    ).toBe("refuse");
+  });
+
+  it("refuses an allowed role without the openViews capability", () => {
+    expect(
+      viewAccess({
+        user,
+        canAccessAdmin: true,
+        opensViews: false,
+        viewerRoles: ["admin"],
+        allowed,
+      })
+    ).toBe("refuse");
   });
 
   it("renders for an allowed role", () => {
     expect(
-      viewAccess({ user, canAccessAdmin: true, viewerRoles: ["author", "admin"], allowed })
+      viewAccess({
+        user,
+        canAccessAdmin: true,
+        opensViews,
+        viewerRoles: ["author", "admin"],
+        allowed,
+      })
     ).toBe("render");
   });
 });
@@ -168,7 +189,7 @@ describe("loginRedirect", () => {
 describe("ProtectedView", () => {
   const options: AdminKitOptions = { views: { team } };
   const render = async (viewer: Record<string, unknown> | null, canAccessAdmin = true) => {
-    const { ProtectedView } = await import("../src/views/ProtectedView.js");
+    const { ProtectedView } = await import("../src/views/ProtectedView");
     const req = { user: viewer, i18n: { language: "en" } };
     return ProtectedView({
       viewKey: "team",
@@ -205,6 +226,12 @@ describe("ProtectedView", () => {
 
   it("answers not found to a role outside the view's roles", async () => {
     await expect(render({ id: 1, role: "author" })).rejects.toThrow("notFound");
+  });
+
+  it("answers not found to an allowed role without the openViews capability", async () => {
+    gate.opensViews = false;
+    await expect(render({ id: 1, role: "admin" })).rejects.toThrow("notFound");
+    gate.opensViews = true;
   });
 
   it("renders the view inside the default template with every server prop but viewKey", async () => {

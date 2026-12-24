@@ -1,14 +1,14 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { quickActions } from "../src/dashboard/factories.js";
-import type { AdminKitOptions, CreateEntry } from "../src/types.js";
-import { sanitizedConfig, sanitizedReq } from "./config-fixture.js";
-import { memoryLists, range } from "./viewer-list-memory.js";
+import { quickActions } from "../src/dashboard/factories";
+import type { AdminKitOptions, CreateEntry } from "../src/types";
+import { sanitizedConfig, sanitizedReq } from "./config-fixture";
+import { memoryLists, range } from "./viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { actionItems, loadActions } = await import("../src/dashboard/kinds/actions.js");
+const { actionItems, loadActions } = await import("../src/dashboard/kinds/actions");
 
 const permissions = (
   access: Record<string, { read?: boolean; create?: boolean }>

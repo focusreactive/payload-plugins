@@ -1,8 +1,8 @@
 import type { SanitizedConfig } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { assertSidebarPlacement, checkSidebarPlacement } from "../src/drift.js";
-import type { AdminKitOptions } from "../src/types.js";
+import { assertSidebarPlacement, checkSidebarPlacement } from "../src/drift";
+import type { AdminKitOptions } from "../src/types";
 
 const configWith = (
   adminKit: AdminKitOptions,

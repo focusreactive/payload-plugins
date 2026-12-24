@@ -1,13 +1,13 @@
 import type { TFunction } from "@payloadcms/translations";
 import type { Config } from "payload";
 
-import { NAMESPACE } from "./constants.js";
-import { en as dashboard } from "./dashboard/translations.js";
-import { en as list } from "./list/translations.js";
-import { en as settings } from "./settings/translations.js";
-import { en as sidebar } from "./sidebar/translations.js";
-import { en as topbar } from "./topbar/translations.js";
-import { en as ui } from "./ui/translations.js";
+import { NAMESPACE } from "./constants";
+import { en as dashboard } from "./dashboard/translations";
+import { en as list } from "./list/translations";
+import { en as settings } from "./settings/translations";
+import { en as sidebar } from "./sidebar/translations";
+import { en as topbar } from "./topbar/translations";
+import { en as ui } from "./ui/translations";
 
 export const en = { ...sidebar, ...dashboard, ...ui, ...topbar, ...settings, ...list };
 

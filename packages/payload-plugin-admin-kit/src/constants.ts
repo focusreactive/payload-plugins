@@ -1,4 +1,6 @@
-import type { ColorToken } from "./types.js";
+import type { ColorToken } from "./types";
+
+export const PLUGIN = "admin-kit";
 
 export const NAMESPACE = "adminKit";
 
@@ -8,13 +10,17 @@ export const SLUG_PREFIX = "admin-kit-";
 
 export const widgetSlug = (key: string): `${typeof SLUG_PREFIX}${string}` => `${SLUG_PREFIX}${key}`;
 
-export const SEARCH_PATH = "/admin-kit/search";
+export const SEARCH_ROUTE = "/search";
+
+export const SEARCH_PATH = `/${PLUGIN}${SEARCH_ROUTE}` as const;
 
 export const SEARCH_QUERY = { min: 2, max: 80 } as const;
 
 export const SEARCH_LIMIT = 10;
 
-export const SETTINGS_PATH = "/admin-kit/dashboard-settings";
+export const DASHBOARD_SETTINGS_ROUTE = "/dashboard-settings";
+
+export const SETTINGS_PATH = `/${PLUGIN}${DASHBOARD_SETTINGS_ROUTE}` as const;
 
 export const RANGE_PARAM = "range";
 

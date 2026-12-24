@@ -2,25 +2,27 @@ import type { PayloadRequest } from "payload";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { kitOptions } from "../src/options.js";
-import type { ViewerListArgs } from "../src/viewer-list.js";
-import { memoryLists } from "./viewer-list-memory.js";
+import { kitOptions } from "../src/options";
+import type { ViewerListArgs } from "../src/viewer-list";
+import { memoryLists } from "./viewer-list-memory";
 
 vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
 vi.mock("@payloadcms/ui", () => ({}));
-vi.mock("../src/payload-compat.js", async (importOriginal) => ({
-  viewerReq: (await importOriginal<typeof import("../src/payload-compat.js")>()).viewerReq,
+vi.mock("../src/payload-compat", async (importOriginal) => ({
+  viewerReq: (await importOriginal<typeof import("../src/payload-compat")>()).viewerReq,
   DefaultNav: () => null,
   getNavPrefs: async () => ({ groups: { Site: { open: false } } }),
   listPreset: vi.fn(async () => undefined),
   Logout: () => null,
   NavHamburger: () => null,
 }));
-vi.mock("../src/sidebar/ShellNav.js", () => ({
+vi.mock("../src/sidebar/ShellNav", () => ({
   ShellNav: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("payload", () => ({
+vi.mock("../src/capabilities", () => ({ holds: async () => true }));
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
   createLocalReq: vi.fn(
     async ({ user, req }: { user: unknown; req?: object }, payload: unknown) => ({
       ...req,
@@ -33,8 +35,8 @@ vi.mock("payload", () => ({
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "payload-tenant=tenant-2" }),
 }));
-vi.mock("../src/payload-compat.client.js", () => ({ SettingsMenuButton: () => null }));
-vi.mock("../src/sidebar/SidebarClient.js", () => ({ SidebarClient: () => null }));
+vi.mock("../src/payload-compat.client", () => ({ SettingsMenuButton: () => null }));
+vi.mock("../src/sidebar/SidebarClient", () => ({ SidebarClient: () => null }));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: ({ Component }: { Component?: unknown }) =>
     Component ? `rendered:${String(Component)}` : null,
@@ -68,22 +70,22 @@ const memoryOf = (req: PayloadRequest) => {
   return memory;
 };
 
-vi.mock("../src/viewer-list.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/viewer-list.js")>()),
+vi.mock("../src/viewer-list", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/viewer-list")>()),
   viewerList: vi.fn((req: PayloadRequest, args: ViewerListArgs) => memoryOf(req).open(args)),
 }));
-vi.mock("../src/saved-view.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/saved-view.js")>()),
+vi.mock("../src/saved-view", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/saved-view")>()),
   savedViews: (req: PayloadRequest) => memoryOf(req).savedViews,
 }));
 
-const { DefaultNav } = await import("../src/payload-compat.js");
-const { ShellNav } = await import("../src/sidebar/ShellNav.js");
-const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
-const { viewerList } = await import("../src/viewer-list.js");
-const { listPreset } = await import("../src/payload-compat.js");
+const { DefaultNav } = await import("../src/payload-compat");
+const { ShellNav } = await import("../src/sidebar/ShellNav");
+const { SidebarClient } = await import("../src/sidebar/SidebarClient");
+const { viewerList } = await import("../src/viewer-list");
+const { listPreset } = await import("../src/payload-compat");
 const { createLocalReq } = await import("payload");
-const { AdminKitNav } = await import("../src/sidebar/AdminKitNav.js");
+const { AdminKitNav } = await import("../src/sidebar/AdminKitNav");
 
 type Props = Parameters<typeof AdminKitNav>[0];
 

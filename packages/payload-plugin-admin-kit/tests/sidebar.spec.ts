@@ -5,10 +5,10 @@ import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activeEntries, isCurrentPage, needsReload, openPreset } from "../src/sidebar/active.js";
-import { applySidebar } from "../src/sidebar/config.js";
-import { type EntryRead, resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve.js";
-import type { AdminKitOptions, ResolvedSidebar, SidebarEntry } from "../src/types.js";
+import { activeEntries, isCurrentPage, needsReload, openPreset } from "../src/sidebar/active";
+import { applySidebar } from "../src/sidebar/config";
+import { type EntryRead, resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve";
+import type { AdminKitOptions, ResolvedSidebar, SidebarEntry } from "../src/types";
 
 const navigation = { pathname: "/admin", preset: "" };
 const setPreference = vi.fn(async () => undefined);
@@ -26,14 +26,14 @@ vi.mock("@payloadcms/ui", () => ({
   usePreferences: () => ({ setPreference }),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock("../src/payload-compat.client.js", () => ({
+vi.mock("../src/payload-compat.client", () => ({
   BrowseByFolderButton: () => null,
   Link: ({ children, prefetch: _prefetch, ...props }: Record<string, unknown>) =>
     createElement("a", props, children as never),
 }));
 
-const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
-const { ShellNav } = await import("../src/sidebar/ShellNav.js");
+const { SidebarClient } = await import("../src/sidebar/SidebarClient");
+const { ShellNav } = await import("../src/sidebar/ShellNav");
 
 const config = {
   routes: { admin: "/admin" },
@@ -76,6 +76,7 @@ const resolve = (
     permissions: readAll,
     visibleEntities: { collections: ["pages", "posts", "playground"], globals: ["header"] },
     roles: ["editor"],
+    opensViews: true,
     i18n,
     reads: new Map(
       configured(options).flatMap((entry, index) => {
@@ -350,6 +351,7 @@ describe("resolveSidebar", () => {
     expect(entries(resolve(options, { roles: ["admin"] }))).toEqual([
       expect.objectContaining({ id: "nav-view-team", href: "/admin/team-overview", label: "Team" }),
     ]);
+    expect(entries(resolve(options, { roles: ["admin"], opensViews: false }))).toEqual([]);
   });
 
   it("links a plain entry beside a queue entry of the same collection with an empty preset", () => {

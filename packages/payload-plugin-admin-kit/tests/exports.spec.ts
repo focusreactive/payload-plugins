@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import * as kit from "../src/index.js";
+import * as kit from "../src/index";
 
 describe("package root", () => {
   it("exports the viewer list, and no longer countAsViewer", () => {

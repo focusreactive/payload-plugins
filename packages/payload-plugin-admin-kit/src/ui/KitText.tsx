@@ -2,7 +2,7 @@
 
 import { useTranslation } from "@payloadcms/ui";
 
-import { type KitKey, kitText } from "../translations.js";
+import { type KitKey, kitText } from "../translations";
 
 export const useKitText = () => {
   const { t } = useTranslation();

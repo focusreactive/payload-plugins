@@ -1,18 +1,11 @@
 import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
-import { AggregateLimitError, isForbidden } from "../data.js";
-import { allowedFor, viewerRoles } from "../roles.js";
-import type {
-  AdminKitOptions,
-  Loader,
-  Range,
-  WidgetLink,
-  WidgetSpec,
-  WidgetState,
-} from "../types.js";
-import type { SavedViews } from "../saved-view.js";
-import type { ListWindow, ViewerList, ViewerListArgs } from "../viewer-list.js";
-import { canRead, collectionName, labelText, translate } from "./shared.js";
+import { AggregateLimitError, isForbidden } from "../data";
+import { allowedFor, viewerRoles } from "../roles";
+import type { AdminKitOptions, Loader, Range, WidgetLink, WidgetSpec, WidgetState } from "../types";
+import type { SavedViews } from "../saved-view";
+import type { ListWindow, ViewerList, ViewerListArgs } from "../viewer-list";
+import { canRead, collectionName, labelText, translate } from "./shared";
 
 export type KindLists = { open(args: ViewerListArgs): ViewerList; savedViews: SavedViews };
 

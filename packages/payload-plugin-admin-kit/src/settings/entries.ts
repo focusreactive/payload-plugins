@@ -3,8 +3,8 @@ import type { PayloadComponent, SanitizedConfig } from "payload";
 import { formatAdminURL } from "payload/shared";
 import type { ReactNode } from "react";
 
-import { canSee, type Viewer } from "../sidebar/resolve.js";
-import type { AdminKitOptions, SettingsEntry } from "../types.js";
+import { canSee, type Viewer } from "../sidebar/resolve";
+import type { AdminKitOptions, SettingsEntry } from "../types";
 
 export type ResolvedSettingsEntry = {
   id: string;

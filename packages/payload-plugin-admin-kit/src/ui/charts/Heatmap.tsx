@@ -1,8 +1,8 @@
 import "./charts.css";
 
-import type { HeatmapModel } from "../../types.js";
-import { ChartEmpty } from "./ChartEmpty.js";
-import { formatNumber } from "./scale.js";
+import type { HeatmapModel } from "../../types";
+import { ChartEmpty } from "./ChartEmpty";
+import { formatNumber } from "./scale";
 
 export type HeatmapProps = { title: string; model: HeatmapModel; locale?: string };
 

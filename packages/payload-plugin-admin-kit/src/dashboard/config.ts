@@ -8,18 +8,18 @@ import {
   type WidgetInstance,
 } from "payload";
 
-import { DEFAULT_RANGES, RSC, widgetSlug } from "../constants.js";
-import { startRange } from "../data.js";
-import { viewerRoles } from "../roles.js";
-import { withDependencies } from "../sidebar/dependencies.js";
+import { DEFAULT_RANGES, RSC, widgetSlug } from "../constants";
+import { startRange } from "../data";
+import { viewerRoles } from "../roles";
+import { withDependencies } from "../sidebar/dependencies";
 import type {
   AdminKitOptions,
   DashboardLayouts,
   DashboardOptions,
   LayoutItem,
   WidgetSpec,
-} from "../types.js";
-import { refusal, specCollections } from "./context.js";
+} from "../types";
+import { refusal, specCollections } from "./context";
 
 const KIT_WIDGET = `${RSC}#KitWidget`;
 const HEADER = `${RSC}#DashboardHeader`;
@@ -80,15 +80,14 @@ const shownTo = async (
     ? await getAccessResults({ req })
     : undefined;
 
-  return visibleLayout(dashboard, { options, roles, permissions }).map(
-    (item): WidgetInstance =>
-      "payloadWidget" in item
-        ? {
-            widgetSlug: item.payloadWidget,
-            width: item.width,
-            ...(item.data ? { data: item.data } : {}),
-          }
-        : { widgetSlug: widgetSlug(item.widget), width: item.width }
+  return visibleLayout(dashboard, { options, roles, permissions }).map((item): WidgetInstance =>
+    "payloadWidget" in item
+      ? {
+          widgetSlug: item.payloadWidget,
+          width: item.width,
+          ...(item.data ? { data: item.data } : {}),
+        }
+      : { widgetSlug: widgetSlug(item.widget), width: item.width }
   );
 };
 

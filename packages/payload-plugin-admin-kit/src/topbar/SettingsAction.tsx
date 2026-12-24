@@ -1,39 +1,27 @@
-import type { I18nClient } from "@payloadcms/translations";
 import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerComponent";
-import type {
-  PayloadComponent,
-  Payload,
-  SanitizedPermissions,
-  TypedUser,
-  VisibleEntities,
-} from "payload";
+import type { PayloadComponent } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { SETTINGS_PATH } from "../constants.js";
-import { refusal } from "../dashboard/context.js";
-import { kitOptions } from "../options.js";
-import { viewerRoles } from "../roles.js";
-import { dashboardState } from "../settings/endpoint.js";
-import { settingsEntries } from "../settings/entries.js";
-import { SettingsLauncher } from "./SettingsLauncher.js";
-
-type ActionProps = {
-  i18n: I18nClient;
-  payload: Payload;
-  permissions?: SanitizedPermissions;
-  user?: TypedUser | null;
-  visibleEntities?: VisibleEntities;
-  viewType?: string;
-};
+import { holds } from "../capabilities";
+import { SETTINGS_PATH } from "../constants";
+import { refusal } from "../dashboard/context";
+import { kitOptions } from "../options";
+import { type ActionProps, viewerReq } from "../payload-compat";
+import { viewerRoles } from "../roles";
+import { dashboardState } from "../settings/endpoint";
+import { settingsEntries } from "../settings/entries";
+import { SettingsLauncher } from "./SettingsLauncher";
 
 export const SettingsAction = async ({
   i18n,
+  locale,
   payload,
   permissions,
+  req: pageReq,
   user,
   visibleEntities,
   viewType,
-}: ActionProps) => {
+}: ActionProps & { viewType?: string }) => {
   if (!(permissions && visibleEntities && user)) {
     return null;
   }
@@ -45,24 +33,29 @@ export const SettingsAction = async ({
   const entries = settingsEntries({
     config: payload.config,
     i18n,
-    viewer: { options, permissions, visibleEntities, roles },
+    viewer: { options, permissions, visibleEntities, roles, opensViews: false },
     renderIcon,
   });
-  const dashboard = Object.values(options.dashboard?.widgets ?? {}).some(
-    (spec) => !refusal(spec, { options, roles, permissions })
-  );
-  if (entries.length === 0 && !dashboard) {
+  const req = await viewerReq({ req: pageReq, payload, user, locale: locale?.code });
+  const { dashboard } = options;
+  const customizable =
+    dashboard !== undefined &&
+    Object.values(dashboard.widgets).some(
+      (spec) => !refusal(spec, { options, roles, permissions })
+    ) &&
+    (await holds(req, "customizeDashboard"));
+  if (entries.length === 0 && !customizable) {
     return null;
   }
 
-  const fresh =
-    dashboard && viewType === "dashboard"
-      ? ((await dashboardState({ payload, user, i18n, permissions, options }))?.newDefaults ?? [])
-      : [];
+  const { newDefaults: fresh } =
+    customizable && viewType === "dashboard"
+      ? await dashboardState({ req, user, permissions, options: { ...options, dashboard } })
+      : { newDefaults: [] };
 
   return (
     <SettingsLauncher
-      dashboard={dashboard}
+      dashboard={customizable}
       endpoint={formatAdminURL({ apiRoute: payload.config.routes.api, path: SETTINGS_PATH })}
       entries={entries}
       hasNew={fresh.length > 0}

@@ -1,7 +1,7 @@
 import { getTranslation, type I18nClient } from "@payloadcms/translations";
 import type { DefaultServerCellComponentProps, Option } from "payload";
 
-import type { StatusCellProps, StatusTone } from "../types.js";
+import type { StatusCellProps, StatusTone } from "../types";
 import "./list.css";
 
 export const optionLabel = (options: Option[] | undefined, value: string, i18n: I18nClient) => {

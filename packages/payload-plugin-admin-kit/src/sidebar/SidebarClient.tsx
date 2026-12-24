@@ -14,11 +14,11 @@ import {
   useState,
 } from "react";
 
-import { BrowseByFolderButton, Link } from "../payload-compat.client.js";
-import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types.js";
-import { useKitText } from "../ui/KitText.js";
-import { activeEntries, isCurrentPage, needsReload, openPreset } from "./active.js";
-import { NAMESPACE } from "../constants.js";
+import { BrowseByFolderButton, Link } from "../payload-compat.client";
+import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types";
+import { useKitText } from "../ui/KitText";
+import { activeEntries, isCurrentPage, needsReload, openPreset } from "./active";
+import { NAMESPACE } from "../constants";
 import "./Sidebar.css";
 
 type NavPreferences = { groups?: Record<string, { open?: boolean }> } | null | undefined;

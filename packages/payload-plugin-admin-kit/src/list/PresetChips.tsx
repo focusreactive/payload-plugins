@@ -1,9 +1,9 @@
 import type { BeforeListTableServerProps, PayloadRequest } from "payload";
 
-import { viewerReq } from "../payload-compat.js";
-import { savedViews } from "../saved-view.js";
-import { kitText } from "../translations.js";
-import { viewerList } from "../viewer-list.js";
+import { viewerReq } from "../payload-compat";
+import { savedViews } from "../saved-view";
+import { kitText } from "../translations";
+import { viewerList } from "../viewer-list";
 import "./list.css";
 
 type Chip = { key: string; label: string; count: number; href: string; active: boolean };
@@ -23,17 +23,16 @@ export const loadChips = async (
   const current = await views.current({ collection, stored: active });
 
   const shared = await Promise.all(
-    found.map(
-      async (view): Promise<Chip | undefined> =>
-        view
-          ? {
-              key: String(view.id),
-              label: view.title,
-              count: await view.list.count(),
-              href: view.list.href,
-              active: current !== undefined && String(current) === String(view.id),
-            }
-          : undefined
+    found.map(async (view): Promise<Chip | undefined> =>
+      view
+        ? {
+            key: String(view.id),
+            label: view.title,
+            count: await view.list.count(),
+            href: view.list.href,
+            active: current !== undefined && String(current) === String(view.id),
+          }
+        : undefined
     )
   );
   const all: Chip = {

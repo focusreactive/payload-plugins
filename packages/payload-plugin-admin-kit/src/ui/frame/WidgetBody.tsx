@@ -2,8 +2,8 @@
 
 import { Component, type ReactNode, Suspense, use } from "react";
 
-import type { WidgetState } from "../../types.js";
-import { WidgetFrame, type WidgetFrameProps } from "./WidgetFrame.js";
+import type { WidgetState } from "../../types";
+import { WidgetFrame, type WidgetFrameProps } from "./WidgetFrame";
 
 type FrameProps = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error">;
 

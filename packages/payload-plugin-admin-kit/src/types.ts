@@ -9,7 +9,7 @@ import type {
 } from "payload";
 import type { ReactNode } from "react";
 
-import type { CSS_VARS, TOKEN_VARS } from "./constants.js";
+import type { CSS_VARS, TOKEN_VARS } from "./constants";
 
 type Label = StaticLabel;
 type Roles = string[];

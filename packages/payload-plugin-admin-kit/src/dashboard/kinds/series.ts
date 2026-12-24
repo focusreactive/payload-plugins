@@ -1,5 +1,5 @@
-import { aggregateList, bucketFor } from "../../data.js";
-import type { Bucket, Range, SeriesModel, TimeSeriesSpec, WidgetState } from "../../types.js";
+import { aggregateList, bucketFor } from "../../data";
+import type { Bucket, Range, SeriesModel, TimeSeriesSpec, WidgetState } from "../../types";
 import {
   type KindContext,
   linkHref,
@@ -7,7 +7,7 @@ import {
   ready,
   settleQuery,
   windowOf,
-} from "../context.js";
+} from "../context";
 
 export const seriesBucket = (spec: TimeSeriesSpec, range: Range): Bucket =>
   spec.bucket && spec.bucket !== "auto" ? spec.bucket : bucketFor(range.days);

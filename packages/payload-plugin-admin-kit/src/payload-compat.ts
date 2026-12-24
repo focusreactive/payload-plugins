@@ -1,5 +1,15 @@
+import { caller } from "@focus-reactive/payload-plugin-guard";
 import { headers } from "next/headers";
-import { createLocalReq, type Payload, type PayloadRequest, type TypedUser } from "payload";
+import type { I18nClient } from "@payloadcms/translations";
+import {
+  createLocalReq,
+  type Payload,
+  type PayloadRequest,
+  type SanitizedPermissions,
+  type ServerProps,
+  type TypedUser,
+  type VisibleEntities,
+} from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
 import { cache } from "react";
 
@@ -9,16 +19,28 @@ export { Logout } from "@payloadcms/ui";
 export { EntityType, groupNavItems } from "@payloadcms/ui/shared";
 export { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";
 
+export type ActionProps = Pick<ServerProps, "locale"> & {
+  i18n: I18nClient;
+  payload: Payload;
+  permissions?: SanitizedPermissions;
+  req?: PayloadRequest;
+  user?: TypedUser | null;
+  visibleEntities?: VisibleEntities;
+};
+
 export const viewerReq = async ({
+  req,
   payload,
   user,
   locale,
 }: {
+  req?: PayloadRequest;
   payload: Payload;
   user: TypedUser;
   locale?: string;
 }): Promise<PayloadRequest> =>
-  createLocalReq({ user, locale, req: { headers: new Headers(await headers()) } }, payload);
+  req ??
+  (await createLocalReq({ user, locale, req: { headers: new Headers(await headers()) } }, payload));
 
 type NavPreferences = { groups?: Record<string, { open?: boolean }>; open?: boolean };
 
@@ -27,12 +49,11 @@ export const getNavPrefs = cache(
     if (!req?.user?.collection) {
       return null;
     }
-    const result = await req.payload.find({
+    const result = await caller(req).find({
       collection: "payload-preferences",
       depth: 0,
       limit: 1,
       pagination: false,
-      req,
       where: {
         and: [
           { key: { equals: PREFERENCE_KEYS.NAV } },
@@ -52,12 +73,11 @@ export const listPreset = async (
   if (!req.user?.collection) {
     return undefined;
   }
-  const result = await req.payload.find({
+  const result = await caller(req).find({
     collection: "payload-preferences",
     depth: 0,
     limit: 1,
     pagination: false,
-    req,
     where: {
       and: [
         { key: { equals: `collection-${collection}` } },

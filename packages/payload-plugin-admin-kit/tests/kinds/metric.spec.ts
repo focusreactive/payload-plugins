@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { metric, metrics } from "../../src/dashboard/factories.js";
-import type { AdminKitOptions } from "../../src/types.js";
+import { metric, metrics } from "../../src/dashboard/factories";
+import type { AdminKitOptions } from "../../src/types";
 import {
   daysBefore,
   type Doc,
@@ -9,11 +9,11 @@ import {
   memoryContext,
   memoryHref,
   readable,
-} from "../viewer-list-memory.js";
+} from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { loadMetric, loadMetrics } = await import("../../src/dashboard/kinds/metric.js");
+const { loadMetric, loadMetrics } = await import("../../src/dashboard/kinds/metric");
 
 const rows = [
   { id: 1, createdAt: daysBefore(1) },

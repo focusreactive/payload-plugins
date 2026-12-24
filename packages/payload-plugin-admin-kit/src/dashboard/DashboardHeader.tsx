@@ -4,12 +4,12 @@ import { getTranslation, type I18nClient } from "@payloadcms/translations";
 import type { PayloadRequest, TypedUser } from "payload";
 import type { ReactNode } from "react";
 
-import { DAY, DEFAULT_RANGES } from "../constants.js";
-import { readRange } from "../data.js";
-import { kitOptions } from "../options.js";
-import { viewerRoles } from "../roles.js";
-import type { DashboardHeader as HeaderSpec, DashboardOptions, Range } from "../types.js";
-import { RangeControl } from "./RangeControl.js";
+import { DAY, DEFAULT_RANGES } from "../constants";
+import { readRange } from "../data";
+import { kitOptions } from "../options";
+import { viewerRoles } from "../roles";
+import type { DashboardHeader as HeaderSpec, DashboardOptions, Range } from "../types";
+import { RangeControl } from "./RangeControl";
 
 const rangeSpan = (range: Range, locale: string) =>
   new Intl.DateTimeFormat(locale, {

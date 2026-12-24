@@ -12,10 +12,10 @@ import {
   useState,
 } from "react";
 
-import { type SettingsState, type SettingsWidget, slugOfId } from "../dashboard/layout.js";
-import type { LayoutIntent } from "../settings/endpoint.js";
-import type { ResolvedSettingsEntry } from "../settings/entries.js";
-import { useKitText } from "../ui/KitText.js";
+import { type SettingsState, type SettingsWidget, slugOfId } from "../dashboard/layout";
+import type { LayoutIntent } from "../settings/endpoint";
+import type { ResolvedSettingsEntry } from "../settings/entries";
+import { useKitText } from "../ui/KitText";
 
 type Status = "loading" | "error" | "ready";
 
@@ -184,7 +184,7 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
 
   useEffect(() => {
     if (open) {
-      void load();
+      load();
     }
   }, [open, load]);
 
@@ -306,20 +306,13 @@ const DashboardSection = ({
     body = (
       <p className="admin-kit-settings__status" role="alert">
         {text("settingsLoadFailed")}{" "}
-        <button className="admin-kit-settings__retry" onClick={() => void load()} type="button">
+        <button className="admin-kit-settings__retry" onClick={load} type="button">
           {text("settingsRetry")}
         </button>
       </p>
     );
   } else if (state) {
-    body = (
-      <WidgetRows
-        onReset={() => void reset()}
-        onToggle={(widget, on) => void toggle(widget, on)}
-        pending={pending}
-        state={state}
-      />
-    );
+    body = <WidgetRows onReset={reset} onToggle={toggle} pending={pending} state={state} />;
   } else {
     body = (
       <ul aria-hidden="true" className="admin-kit-settings__rows">

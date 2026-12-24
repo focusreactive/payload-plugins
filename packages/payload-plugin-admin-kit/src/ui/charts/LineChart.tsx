@@ -2,12 +2,12 @@ import "./charts.css";
 
 import { useId } from "react";
 
-import type { Bucket, SeriesPoint } from "../../types.js";
-import { KitText } from "../KitText.js";
-import { ChartEmpty } from "./ChartEmpty.js";
-import { ChartInspector } from "./ChartInspector.js";
-import { ChartTable } from "./ChartTable.js";
-import { axisMarks, bucketLabel, formatNumber, niceScale, spread } from "./scale.js";
+import type { Bucket, SeriesPoint } from "../../types";
+import { KitText } from "../KitText";
+import { ChartEmpty } from "./ChartEmpty";
+import { ChartInspector } from "./ChartInspector";
+import { ChartTable } from "./ChartTable";
+import { axisMarks, bucketLabel, formatNumber, niceScale, spread } from "./scale";
 
 export type LineChartProps = {
   title: string;

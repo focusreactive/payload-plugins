@@ -1,13 +1,13 @@
 import type { FlattenedField } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { breakdown, rankedList } from "../../src/dashboard/factories.js";
-import { daysBefore, type Doc, memoryContext, memoryHref } from "../viewer-list-memory.js";
+import { breakdown, rankedList } from "../../src/dashboard/factories";
+import { daysBefore, type Doc, memoryContext, memoryHref } from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { loadBreakdown } = await import("../../src/dashboard/kinds/breakdown.js");
-const { loadRanked } = await import("../../src/dashboard/kinds/ranked.js");
+const { loadBreakdown } = await import("../../src/dashboard/kinds/breakdown");
+const { loadRanked } = await import("../../src/dashboard/kinds/ranked");
 
 const status = {
   name: "status",

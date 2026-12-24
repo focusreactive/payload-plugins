@@ -1,8 +1,8 @@
-import { MAX_ROWS } from "../../constants.js";
-import { AggregateLimitError, selectOf } from "../../data.js";
-import type { HeatmapModel, HeatmapSpec, WidgetState } from "../../types.js";
-import { type KindContext, type QuerySpec, ready, settleQuery, windowOf } from "../context.js";
-import { valueAt } from "../values.js";
+import { MAX_ROWS } from "../../constants";
+import { AggregateLimitError, selectOf } from "../../data";
+import type { HeatmapModel, HeatmapSpec, WidgetState } from "../../types";
+import { type KindContext, type QuerySpec, ready, settleQuery, windowOf } from "../context";
+import { valueAt } from "../values";
 
 const DEFAULT_BINS = 6;
 const WEEK = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2026, 10, 30 + index)));

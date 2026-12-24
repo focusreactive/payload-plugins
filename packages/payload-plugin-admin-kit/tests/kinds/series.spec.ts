@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { heatmap, timeSeries } from "../../src/dashboard/factories.js";
-import { daysBefore, memoryContext, memoryHref } from "../viewer-list-memory.js";
+import { heatmap, timeSeries } from "../../src/dashboard/factories";
+import { daysBefore, memoryContext, memoryHref } from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { loadSeries } = await import("../../src/dashboard/kinds/series.js");
-const { loadHeatmap } = await import("../../src/dashboard/kinds/heatmap.js");
+const { loadSeries } = await import("../../src/dashboard/kinds/series");
+const { loadHeatmap } = await import("../../src/dashboard/kinds/heatmap");
 
 const context = (docs: Record<string, unknown>[], days = 30) =>
   memoryContext({

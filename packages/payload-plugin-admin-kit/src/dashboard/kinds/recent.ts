@@ -1,8 +1,8 @@
 import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
-import { findAsViewer } from "../../data.js";
-import type { Range, RecentSpec, RowsModel, WidgetState } from "../../types.js";
-import { type KindContext, ready, settle, specLabel } from "../context.js";
+import { findAsViewer } from "../../data";
+import type { Range, RecentSpec, RowsModel, WidgetState } from "../../types";
+import { type KindContext, ready, settle, specLabel } from "../context";
 import {
   BATCH,
   collectBatches,
@@ -11,7 +11,7 @@ import {
   targetKey,
   targetLink,
   type Target,
-} from "../readable.js";
+} from "../readable";
 import {
   canRead,
   collectionConfig,
@@ -20,7 +20,7 @@ import {
   documentTitle,
   readableCollections,
   translate,
-} from "../shared.js";
+} from "../shared";
 
 const DEFAULT_LIMIT = 8;
 
