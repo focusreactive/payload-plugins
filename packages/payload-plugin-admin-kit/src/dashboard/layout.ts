@@ -19,6 +19,16 @@ const KIND_WIDTHS: Partial<Record<WidgetSpec["kind"], WidgetWidth>> = {
 
 export const slugOfId = (id: string): string => id.slice(0, id.lastIndexOf("-"));
 
+const placesOf = (layout: LayoutPref[]): string[] => {
+  const seen = new Map<string, number>();
+  return layout.map(({ id }) => {
+    const slug = slugOfId(id);
+    const occurrence = (seen.get(slug) ?? 0) + 1;
+    seen.set(slug, occurrence);
+    return `${slug}#${occurrence}`;
+  });
+};
+
 const clampWidth = (
   width: WidgetWidth,
   minWidth?: WidgetWidth,
@@ -63,10 +73,11 @@ export const toggleWidget = (
     return [...layout, added];
   }
 
+  const rolePlaces = placesOf(roleLayout);
   return inRole.reduce((restored, { item, position }, index) => {
-    const before = new Set(roleLayout.slice(0, position).map(({ id }) => slugOfId(id)));
-    const after = restored.reduce(
-      (last, { id }, at) => (before.has(slugOfId(id)) ? at + 1 : last),
+    const before = new Set(rolePlaces.slice(0, position));
+    const after = placesOf(restored).reduce(
+      (last, place, at) => (before.has(place) ? at + 1 : last),
       0
     );
     const added = { ...item, id: `${widget.slug}-${now + index}` };

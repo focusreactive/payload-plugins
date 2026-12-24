@@ -111,6 +111,15 @@ describe("toggleWidget", () => {
     expect(new Set(shown.map(({ id }) => id)).size).toBe(4);
   });
 
+  it.each(["a", "b"])("on puts %s back between the places of another repeated widget", (slug) => {
+    const mixed = [item("a", 0), item("b", 1), item("a", 2), item("b", 3)];
+    const widget = { slug, defaultWidth: "small" as const };
+    const hidden = toggleWidget(mixed, widget, { on: false, roleLayout: mixed, now: 7 });
+    const shown = toggleWidget(hidden, widget, { on: true, roleLayout: mixed, now: 8 });
+
+    expect(shown.map(({ id }) => slugOfId(id))).toEqual(["a", "b", "a", "b"]);
+  });
+
   it("on with a role default whose predecessors are all gone lands first", () => {
     const next = toggleWidget(
       [item("admin-kit-recent", 2)],
