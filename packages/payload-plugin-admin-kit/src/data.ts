@@ -1,14 +1,8 @@
-import { getTranslation } from "@payloadcms/translations";
-import {
-  type FlattenedField,
-  Forbidden,
-  type Payload,
-  type PayloadRequest,
-  type Where,
-} from "payload";
+import { Forbidden, type Payload, type PayloadRequest, type Where } from "payload";
 
 import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants";
 import { AggregateLimitError } from "./limit";
+import { optionLabel, optionsOf, optionValue } from "./option-label";
 import { kitOptions } from "./options";
 import { fieldAt, fieldsAlong, keyOf, segments, selectOf, valuesAt } from "./paths";
 import { kitText } from "./translations";
@@ -146,13 +140,6 @@ const entriesOf = (
   return [...merged].map(([key, value]) => ({ key, value }));
 };
 
-const optionsOf = (field: FlattenedField | undefined) =>
-  field && (field.type === "select" || field.type === "radio")
-    ? field.options.map((option) =>
-        typeof option === "string" ? { value: option, label: option } : option
-      )
-    : undefined;
-
 const groupLabels = async (
   req: PayloadRequest,
   collection: string,
@@ -162,12 +149,7 @@ const groupLabels = async (
   const field = fieldAt(req, collection, groupBy);
   const options = optionsOf(field);
   if (options) {
-    return new Map(
-      keys.map((key) => {
-        const option = options.find((candidate) => candidate.value === key);
-        return [key, option ? getTranslation(option.label as string, req.i18n) : key];
-      })
-    );
+    return new Map(keys.map((key) => [key, optionLabel(options, key, req.i18n)]));
   }
 
   const related =
@@ -260,7 +242,7 @@ const knownValues = async (
 ): Promise<string[] | undefined> => {
   const options = optionsOf(fieldAt(req, args.collection, args.groupBy));
   if (options) {
-    return options.map((option) => option.value);
+    return options.map(optionValue);
   }
   const keys = (await list.distinct(args.groupBy, DISTINCT_LIMIT + 2))
     .filter((value) => value !== null && value !== undefined)

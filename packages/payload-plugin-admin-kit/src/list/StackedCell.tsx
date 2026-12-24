@@ -3,20 +3,12 @@ import { Link } from "@payloadcms/ui";
 import type { DefaultServerCellComponentProps, Field } from "payload";
 import { formatAdminURL } from "payload/shared";
 
+import { optionLabel } from "../option-label";
+import { valueAt } from "../paths";
 import type { StackedCellProps } from "../types";
-import { optionLabel } from "./StatusCell";
 import "./list.css";
 
 const SEPARATOR = " · ";
-
-const valueAt = (row: Record<string, unknown>, path: string): unknown =>
-  path
-    .split(".")
-    .reduce<unknown>(
-      (value, key) =>
-        value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined,
-      row
-    );
 
 const text = (value: unknown): string =>
   typeof value === "string" || typeof value === "number" ? String(value).trim() : "";

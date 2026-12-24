@@ -1,8 +1,8 @@
-import { getTranslation } from "@payloadcms/translations";
-import type { FlattenedField, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
 import { findAsViewer } from "../data";
 import { thumbnailAt } from "../image";
+import { optionLabel, optionsOf } from "../option-label";
 import { fieldAt, segments, valueAt } from "../paths";
 import type { RowAside, RowItem, RowSpec, RowStatus, StatusTone } from "../types";
 import { documentHref, documentTitle, translate } from "./shared";
@@ -14,19 +14,6 @@ export const relationOf = (req: PayloadRequest, collection: string, path: string
     typeof field.relationTo === "string"
     ? field.relationTo
     : undefined;
-};
-
-const optionLabel = (req: PayloadRequest, field: FlattenedField | undefined, value: string) => {
-  if (!field || (field.type !== "select" && field.type !== "radio")) {
-    return undefined;
-  }
-  const option = field.options.find((candidate) =>
-    typeof candidate === "string" ? candidate === value : candidate.value === value
-  );
-  if (option === undefined) {
-    return undefined;
-  }
-  return typeof option === "string" ? option : getTranslation(option.label as string, req.i18n);
 };
 
 export const displayValue = (
@@ -42,7 +29,7 @@ export const displayValue = (
     .map(String)
     .filter((text) => text.trim() !== "");
   return texts.length > 0
-    ? texts.map((text) => optionLabel(req, field, text) ?? text).join(", ")
+    ? texts.map((text) => optionLabel(optionsOf(field), text, req.i18n)).join(", ")
     : undefined;
 };
 

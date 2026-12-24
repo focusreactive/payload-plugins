@@ -4,6 +4,7 @@ import { getTranslation } from "@payloadcms/translations";
 import { FieldError, useConfig, useDocumentInfo, useField, useTranslation } from "@payloadcms/ui";
 import type { ClientField, SelectFieldClientProps } from "payload";
 
+import { optionLabel, optionValue } from "../option-label";
 import { kitText } from "../translations";
 import type { StatusStepsProps } from "../types";
 import { useLocalFormat } from "../ui/useLocalFormat";
@@ -62,23 +63,17 @@ export const StatusSteps = ({ field, path, readOnly, dates = [], tones = {} }: P
         <legend className="admin-kit-steps__legend">{legend}</legend>
         <FieldError path={path} showError={showError} />
         {field.options.map((option) => {
-          const optionValue = typeof option === "string" ? option : option.value;
-          const label =
-            typeof option === "string" ? option : getTranslation(option.label as string, i18n);
+          const step = optionValue(option);
           return (
-            <label
-              className="admin-kit-steps__step"
-              data-tone={tones[optionValue]}
-              key={optionValue}
-            >
+            <label className="admin-kit-steps__step" data-tone={tones[step]} key={step}>
               <input
-                checked={value === optionValue}
+                checked={value === step}
                 name={path}
-                onChange={() => setValue(optionValue)}
+                onChange={() => setValue(step)}
                 type="radio"
-                value={optionValue}
+                value={step}
               />
-              {label}
+              {optionLabel(field.options, step, i18n)}
             </label>
           );
         })}

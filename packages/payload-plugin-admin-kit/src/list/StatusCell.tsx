@@ -1,18 +1,8 @@
-import { getTranslation, type I18nClient } from "@payloadcms/translations";
-import type { DefaultServerCellComponentProps, Option } from "payload";
+import type { DefaultServerCellComponentProps } from "payload";
 
+import { optionLabel, optionsOf } from "../option-label";
 import type { StatusCellProps, StatusTone } from "../types";
 import "./list.css";
-
-export const optionLabel = (options: Option[] | undefined, value: string, i18n: I18nClient) => {
-  const option = options?.find(
-    (entry) => (typeof entry === "string" ? entry : entry.value) === value
-  );
-  if (!option || typeof option === "string") {
-    return value;
-  }
-  return getTranslation(option.label as string, i18n);
-};
 
 const StatusDot = ({ label, tone }: { label: string; tone: StatusTone }) => (
   <span className="admin-kit-status" data-tone={tone}>
@@ -30,13 +20,12 @@ export const StatusCell = ({ cellData, field, i18n, tones = {} }: Props) => {
   if (values.length === 0) {
     return null;
   }
-  const options = "options" in field ? field.options : undefined;
   return (
     <>
       {values.map((value) => (
         <StatusDot
           key={value}
-          label={optionLabel(options, value, i18n)}
+          label={optionLabel(optionsOf(field), value, i18n)}
           tone={tones[value] ?? "neutral"}
         />
       ))}
