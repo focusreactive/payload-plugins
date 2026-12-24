@@ -1,6 +1,6 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 
-import { createItems } from "../../topbar/items";
+import { createItems } from "../../create/items";
 import type {
   ActionsModel,
   CreateEntry,

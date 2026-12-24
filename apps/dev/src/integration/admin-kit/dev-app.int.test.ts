@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { settingsEntries } from "../../../../../packages/payload-plugin-admin-kit/src/settings/entries";
 import { visibleSidebar } from "../../../../../packages/payload-plugin-admin-kit/src/sidebar/resolve";
-import { createItems } from "../../../../../packages/payload-plugin-admin-kit/src/topbar/items";
+import { createItems } from "../../../../../packages/payload-plugin-admin-kit/src/create/items";
 import { viewerRoles } from "../../../../../packages/payload-plugin-admin-kit/src/roles";
 import { adminKitOptions } from "../../adminKit";
 import type { ROLES } from "../../collections/Users";

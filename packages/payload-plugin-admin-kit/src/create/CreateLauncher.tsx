@@ -7,7 +7,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 
 import type { CreateItem } from "../types";
 import { useKitText } from "../ui/KitText";
-import "./TopBar.css";
+import "./Create.css";
 
 export type CreateLauncherProps = {
   collections: CreateItem[];

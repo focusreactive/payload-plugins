@@ -2,12 +2,12 @@ import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/topbar/CreateLauncher", () => ({ CreateLauncher: () => null }));
+vi.mock("../src/create/CreateLauncher", () => ({ CreateLauncher: () => null }));
 
-const { CreateLauncher } = await import("../src/topbar/CreateLauncher");
+const { CreateLauncher } = await import("../src/create/CreateLauncher");
 const { CreateAction } = await import("../src/topbar/CreateAction");
 const { applyTopBar, createWarnings } = await import("../src/topbar/config");
-const { createItems } = await import("../src/topbar/items");
+const { createItems } = await import("../src/create/items");
 
 const config = {
   routes: { admin: "/admin", api: "/api" },

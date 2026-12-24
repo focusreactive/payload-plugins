@@ -9,7 +9,7 @@ import { type ActionProps, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
 import { readSidebar } from "../sidebar/read";
 import { collectionHref, resolveSidebar, type Viewer, visibleSidebar } from "../sidebar/resolve";
-import { createItems } from "./items";
+import { createItems } from "../create/items";
 import { type GoToItem, SearchDialog } from "./SearchDialog";
 
 const goToItems = async (

@@ -6,4 +6,4 @@ export { Sparkline } from "./ui/charts/Sparkline";
 export { SegmentedBar } from "./ui/charts/SegmentedBar";
 export { RankedBars } from "./ui/charts/RankedBars";
 export { Heatmap } from "./ui/charts/Heatmap";
-export { CreateLauncher, type CreateLauncherProps } from "./topbar/CreateLauncher";
+export { CreateLauncher, type CreateLauncherProps } from "./create/CreateLauncher";

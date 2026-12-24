@@ -5,7 +5,7 @@ import "./dashboard.css";
 import { Link, useTranslation } from "@payloadcms/ui";
 import type { ReactNode } from "react";
 
-import { CreateLauncher } from "../topbar/CreateLauncher";
+import { CreateLauncher } from "../create/CreateLauncher";
 import type {
   ActionsModel,
   RowGlyph,
