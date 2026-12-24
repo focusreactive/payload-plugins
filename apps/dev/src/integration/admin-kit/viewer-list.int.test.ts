@@ -1,4 +1,4 @@
-import { viewerList } from "@focus-reactive/payload-plugin-admin-kit";
+import { aggregate, viewerList } from "@focus-reactive/payload-plugin-admin-kit";
 import type { CollectionConfig, PayloadRequest, TypedUser, Where } from "payload";
 import { combineWhereConstraints, transformWhereQuery, validateWhereQuery } from "payload/shared";
 import * as qs from "qs-esm";
@@ -200,6 +200,42 @@ describe("viewer list on real SQLite", () => {
     expect(await asked("v", false).count()).toBe(0);
     expect(await asked("w", false).count()).toBe(1);
     await kit.payload.delete({ collection: "notes", id: published.id });
+  });
+
+  it("leaves a document that was never published out of every draft: false read and its link", async () => {
+    const req = await kit.asUser(admin);
+    const add = (category: string, _status: "draft" | "published") =>
+      kit.payload.create({
+        collection: "notes",
+        data: { title: `Release ${category}`, category, owner: admin.id, _status } as never,
+        draft: _status === "draft",
+      });
+    const live = await add("live", "published");
+    const never = await add("never", "draft");
+    const where: Where = { title: { like: "Release" } };
+    const list = viewerList(req, { collection: "notes", where, draft: false });
+
+    expect(await list.count()).toBe(1);
+    const { docs, totalDocs } = await list.rows();
+    expect([ids(docs), totalDocs]).toEqual([[String(live.id)], 1]);
+    expect(await list.capped({})).toHaveLength(1);
+    expect(await list.distinct("category", 10)).toEqual(["live"]);
+    expect(
+      await aggregate(req, { collection: "notes", where, draft: false, groupBy: "category" })
+    ).toMatchObject({ total: 1, groups: [{ key: "live", value: 1 }] });
+    expect(await listViewRows(req, list.href), list.href).toEqual([String(live.id)]);
+
+    expect(await list.narrow({ draft: true }).count()).toBe(2);
+    for (const { id } of [live, never]) {
+      await kit.payload.delete({ collection: "notes", id });
+    }
+  });
+
+  it("asks a collection without drafts for no status", async () => {
+    const req = await kit.asUser(admin);
+    const list = viewerList(req, { collection: "tickets", draft: false });
+    expect(await list.count()).toBe(3);
+    expect(list.href).toBe("/admin/collections/tickets?preset=");
   });
 
   it("adds the base filter once, called with the list view's arguments", async () => {

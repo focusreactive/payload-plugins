@@ -1,7 +1,7 @@
 import { MAX_ROWS } from "../../constants";
 import { AggregateLimitError, selectOf } from "../../data";
 import type { HeatmapModel, HeatmapSpec, WidgetState } from "../../types";
-import { type KindContext, type QuerySpec, ready, settleQuery, windowOf } from "../context";
+import { type KindContext, narrowingOf, type QuerySpec, ready, settleQuery } from "../context";
 import { valueAt } from "../values";
 
 const DEFAULT_BINS = 6;
@@ -19,7 +19,7 @@ export const loadHeatmap = (
     async (spec: QuerySpec<HeatmapSpec>) => {
       const { collection, date } = spec;
       const docs = await ctx.lists
-        .open({ collection, where: spec.where, window: windowOf(ctx, date), draft: spec.draft })
+        .open({ collection, ...narrowingOf(ctx, spec) })
         .capped({ select: selectOf([date]), maxRows: MAX_ROWS });
       if (!docs) {
         throw new AggregateLimitError(collection, MAX_ROWS);

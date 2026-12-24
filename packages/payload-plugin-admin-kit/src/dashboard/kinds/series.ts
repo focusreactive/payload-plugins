@@ -3,10 +3,10 @@ import type { Bucket, Range, SeriesModel, TimeSeriesSpec, WidgetState } from "..
 import {
   type KindContext,
   linkHref,
+  narrowingOf,
   type QuerySpec,
   ready,
   settleQuery,
-  windowOf,
 } from "../context";
 
 export const seriesBucket = (spec: TimeSeriesSpec, range: Range): Bucket =>
@@ -23,21 +23,15 @@ export const loadSeries = (
       const { collection } = spec;
       const compare = spec.compare === "previous-period";
       const bucket = seriesBucket(spec, ctx.range);
-      const list = ctx.lists.open({
-        collection,
-        where: spec.where,
-        window: windowOf(ctx, spec.date),
-        draft: spec.draft,
-      });
+      const narrowing = narrowingOf(ctx, spec);
+      const list = ctx.lists.open({ collection, ...narrowing });
       const result = await aggregateList(ctx.req, list, {
         collection,
-        where: spec.where,
         date: spec.date,
         range: ctx.range,
         bucket,
         compare,
         sum: spec.sum,
-        draft: spec.draft,
       });
       if (result.total === 0 && !result.previousTotal) {
         return { state: "empty" };
@@ -51,11 +45,7 @@ export const loadSeries = (
           current: point.value,
           ...(compare ? { previous: point.previous ?? 0 } : {}),
         })),
-        href:
-          (await linkHref(ctx, list, spec.link, {
-            where: spec.where,
-            window: windowOf(ctx, spec.date),
-          })) ?? list.href,
+        href: (await linkHref(ctx, list, spec.link, narrowing)) ?? list.href,
       });
     },
     (model) => model.total === 0 && !model.previousTotal

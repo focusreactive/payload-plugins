@@ -2,10 +2,10 @@ import type { RecordListSpec, RowsModel, WidgetState } from "../../types";
 import {
   type KindContext,
   linkHref,
+  narrowingOf,
   type QuerySpec,
   ready,
   settleQuery,
-  windowOf,
 } from "../context";
 import { depthFor, publishedIds, rowItem, rowPaths } from "../values";
 
@@ -20,12 +20,8 @@ export const loadRecords = (
     widget,
     async (spec: QuerySpec<RecordListSpec>) => {
       const { collection } = spec;
-      const list = ctx.lists.open({
-        collection,
-        where: spec.where,
-        window: windowOf(ctx, spec.date),
-        draft: spec.draft,
-      });
+      const narrowing = narrowingOf(ctx, spec);
+      const list = ctx.lists.open({ collection, ...narrowing });
       const { docs, totalDocs } = await list.rows({
         sort: spec.sort,
         limit: spec.limit ?? DEFAULT_LIMIT,
@@ -40,11 +36,7 @@ export const loadRecords = (
       const published = await publishedIds(ctx, { collection, docs, row: spec.row });
       return ready({
         total: totalDocs,
-        href:
-          (await linkHref(ctx, list, spec.link, {
-            where: spec.where,
-            window: windowOf(ctx, spec.date),
-          })) ?? list.href,
+        href: (await linkHref(ctx, list, spec.link, narrowing)) ?? list.href,
         rows: docs.map((doc) =>
           rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date, published })
         ),

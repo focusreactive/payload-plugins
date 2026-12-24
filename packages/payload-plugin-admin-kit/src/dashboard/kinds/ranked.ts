@@ -3,10 +3,10 @@ import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../type
 import {
   type KindContext,
   linkHref,
+  narrowingOf,
   type QuerySpec,
   ready,
   settleQuery,
-  windowOf,
 } from "../context";
 import { documentHref } from "../shared";
 import { depthFor, imageAt, relationOf } from "../values";
@@ -46,22 +46,16 @@ export const loadRanked = (
     widget,
     async (spec: QuerySpec<RankedListSpec>) => {
       const { collection, groupBy } = spec;
-      const list = ctx.lists.open({
-        collection,
-        where: spec.where,
-        window: windowOf(ctx, spec.date),
-        draft: spec.draft,
-      });
+      const narrowing = narrowingOf(ctx, spec);
+      const list = ctx.lists.open({ collection, ...narrowing });
       const result = await aggregateList(ctx.req, list, {
         collection,
-        where: spec.where,
         date: spec.date,
         range: spec.date ? ctx.range : undefined,
         compare: Boolean(spec.date) && spec.compare === "previous-period",
         groupBy,
         sum: spec.sum,
         countBy: spec.countBy,
-        draft: spec.draft,
       });
       const top = (result.groups ?? [])
         .filter((group) => group.value > 0)
@@ -80,10 +74,7 @@ export const loadRanked = (
               spec.image
             )
           : new Map<string, Image>();
-      const href = await linkHref(ctx, list, spec.link, {
-        where: spec.where,
-        window: windowOf(ctx, spec.date),
-      });
+      const href = await linkHref(ctx, list, spec.link, narrowing);
       return ready({
         total: result.total,
         ...(href ? { href } : {}),

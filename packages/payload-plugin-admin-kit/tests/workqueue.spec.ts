@@ -58,15 +58,12 @@ describe("work queue", () => {
       { id: "b", title: "", createdAt: daysBefore(0), _status: "draft" },
       { id: "c", title: "Live", createdAt: daysBefore(1), _status: "published" },
     ]);
-    const savedView = { id: 7, where: { _status: { equals: "draft" } } };
+    const savedView = { id: 7, where: { _status: { equals: "draft" } }, sort: "createdAt" };
     expect(await loadQueue(ctx, review)).toEqual({
       state: "ready",
       model: {
         total: 2,
-        href: ctx.lists.open({
-          collection: "pages",
-          savedView: { ...savedView, sort: "createdAt" },
-        }).href,
+        href: ctx.lists.open({ collection: "pages", savedView }).href,
         rows: [
           {
             id: "a",

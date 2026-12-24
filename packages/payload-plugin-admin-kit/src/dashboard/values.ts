@@ -129,13 +129,8 @@ export const publishedIds = async (
     return new Set();
   }
 
-  // With draft: false the row is the live version; a document never published stays a draft there.
   const live = await lists
-    .open({
-      collection,
-      where: { id: { in: drafts }, [STATUS]: { equals: "published" } },
-      draft: false,
-    })
+    .open({ collection, where: { id: { in: drafts } }, draft: false })
     .rows({ select: { [STATUS]: true }, limit: drafts.length, depth: 0 });
   return new Set(live.docs.map(({ id }) => id));
 };

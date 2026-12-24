@@ -23,6 +23,8 @@ export type ViewerListArgs = {
   savedView?: { id: string | number; where?: Where; sort?: string };
 };
 
+export type Narrowing = Pick<ViewerListArgs, "where" | "window" | "draft">;
+
 export type RowRead = {
   sort?: string | string[];
   limit?: number;
@@ -34,6 +36,7 @@ export type RowRead = {
 export type ViewerList = {
   readonly collection: string;
   readonly href: string;
+  hrefSortedBy(sort: string): string;
   count(): Promise<number>;
   rows(read?: RowRead): Promise<{ docs: Record<string, unknown>[]; totalDocs: number }>;
   capped(read: {
@@ -41,7 +44,7 @@ export type ViewerList = {
     maxRows?: number;
   }): Promise<Record<string, unknown>[] | undefined>;
   distinct(field: string, limit: number): Promise<unknown[]>;
-  narrow(by: { where?: Where; window?: ListWindow }): ViewerList;
+  narrow(by: Narrowing): ViewerList;
   documentHref(id: string | number): string;
 };
 
@@ -180,12 +183,13 @@ const builderShape = (where: Where): Where | undefined => {
   return only && distinct.length === 1 ? { and: only } : { or: distinct.map((and) => ({ and })) };
 };
 
-const listHref = (req: PayloadRequest, args: ViewerListArgs): string => {
+const listHref = (req: PayloadRequest, args: ViewerListArgs, sortedBy?: string): string => {
   const list = formatAdminURL({
     adminRoute: req.payload.config.routes.admin,
     path: `/collections/${args.collection}`,
   });
-  const { id = "", sort = "" } = args.savedView ?? {};
+  const id = args.savedView?.id ?? "";
+  const sort = sortedBy ?? args.savedView?.sort ?? "";
   const preset = `preset=${encodeURIComponent(String(id))}`;
   // Payload stores the last ?sort= per list, so a queue's order stays until a link sends another.
   const order =
@@ -217,13 +221,19 @@ const distinctIn = (docs: Record<string, unknown>[], field: string) => {
   return [...values.values()];
 };
 
+const PUBLISHED: Where = { _status: { equals: "published" } };
+
 const build = (
   req: PayloadRequest,
-  args: ViewerListArgs,
+  asked: ViewerListArgs,
   base: () => Promise<Where | undefined>
 ): ViewerList => {
-  const { collection } = args;
-  const draft = args.draft ?? Boolean(req.payload.collections[collection]?.config.versions?.drafts);
+  const { collection } = asked;
+  const hasDrafts = Boolean(req.payload.collections[collection]?.config.versions?.drafts);
+  const draft = asked.draft ?? hasDrafts;
+  // draft: false alone still returns documents that were never published.
+  const args = hasDrafts && !draft ? { ...asked, where: allOf(asked.where, PUBLISHED) } : asked;
+
   const documents = async () =>
     allOf(args.savedView?.where, args.where, args.window && between(args.window), await base());
   const find = async (read: Omit<FindArgs, "collection" | "where" | "draft">) =>
@@ -271,6 +281,7 @@ const build = (
   return {
     collection,
     href: listHref(req, args),
+    hrefSortedBy: (sort) => listHref(req, args, sort),
     count: async () => {
       if (draft) {
         return (await find({ limit: 1, depth: 0 })).totalDocs;
@@ -293,7 +304,12 @@ const build = (
     narrow: (by) =>
       build(
         req,
-        { ...args, where: allOf(args.where, by.where), window: by.window ?? args.window },
+        {
+          ...asked,
+          where: allOf(asked.where, by.where),
+          window: by.window ?? asked.window,
+          draft: by.draft ?? asked.draft,
+        },
         base
       ),
     documentHref: (id) =>

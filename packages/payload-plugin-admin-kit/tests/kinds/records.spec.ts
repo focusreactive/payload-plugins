@@ -162,7 +162,7 @@ describe("record list", () => {
       expect(opened).toHaveBeenCalledTimes(2);
       expect(opened).toHaveBeenLastCalledWith({
         collection: "page",
-        where: { id: { in: [1, 2] }, _status: { equals: "published" } },
+        where: { id: { in: [1, 2] } },
         draft: false,
       });
     });

@@ -123,6 +123,7 @@ export const memoryLists = (
         (doc) =>
           matches(doc, args.savedView?.where) &&
           matches(doc, args.where) &&
+          (args.draft !== false || (doc._status ?? "published") === "published") &&
           (!args.window || matches(doc, between(args.window)))
       );
     };
@@ -130,6 +131,8 @@ export const memoryLists = (
     return {
       collection: args.collection,
       href: `memory:${args.collection}?${hrefArgs(args)}`,
+      hrefSortedBy: (sort) =>
+        `memory:${args.collection}?${hrefArgs({ ...args, savedView: { id: "", ...args.savedView, sort } })}`,
       count: async () => read("count").length,
       rows: async (rowRead = {}) => {
         const found = sorted(read("rows", rowRead), rowRead.sort);
@@ -150,7 +153,12 @@ export const memoryLists = (
         return [...values.values()].slice(0, limit);
       },
       narrow: (by) =>
-        open({ ...args, where: both(args.where, by.where), window: by.window ?? args.window }),
+        open({
+          ...args,
+          where: both(args.where, by.where),
+          window: by.window ?? args.window,
+          draft: by.draft ?? args.draft,
+        }),
       documentHref: (id) => `memory:${args.collection}/${String(id)}`,
     };
   };

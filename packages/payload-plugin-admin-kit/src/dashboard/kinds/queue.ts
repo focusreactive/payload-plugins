@@ -32,11 +32,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
           }),
         };
       }
-      const list = ctx.lists.open({
-        collection: queue.collection,
-        savedView: { id: view.id, where: view.where },
-        draft: spec.draft,
-      });
+      const list = view.list.narrow({ draft: spec.draft });
       const { docs, totalDocs } = await list.rows({
         sort: QUEUE_SORT,
         limit: spec.limit ?? DEFAULT_LIMIT,
@@ -56,7 +52,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       const now = Date.now();
       return ready({
         total: totalDocs,
-        href: view.list.href,
+        href: list.href,
         rows: docs.map((doc) => {
           const row = rowItem(ctx.req, queue.collection, doc, {
             row: { ...spec.row, aside: spec.row?.aside ?? "age" },

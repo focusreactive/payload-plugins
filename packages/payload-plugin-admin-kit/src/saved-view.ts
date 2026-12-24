@@ -24,7 +24,6 @@ export type SavedView = {
 export type SavedViews = {
   find(ref: { collection: string; title: string }): Promise<SavedView | undefined>;
   queue(key: string): Promise<SavedView | undefined>;
-  clearHref(collection: string): string;
   current(open: {
     collection: string;
     urlPreset?: string | null;
@@ -89,7 +88,6 @@ export const savedViewsOf = (source: SavedViewSource): SavedViews => {
         ? find({ collection: queue.collection, title: queue.preset })
         : Promise.resolve(undefined);
     },
-    clearHref: (collection) => source.open({ collection }).href,
     current: async ({ urlPreset, stored }) => {
       const candidate = urlPreset === undefined || urlPreset === null ? stored : urlPreset;
       if (!isSet(candidate)) {

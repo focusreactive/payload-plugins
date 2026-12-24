@@ -1,7 +1,7 @@
 import { aggregateList } from "../../data";
 import type { AggregateGroup, BreakdownModel, BreakdownSpec, WidgetState } from "../../types";
 import type { ViewerList } from "../../viewer-list";
-import { type KindContext, type QuerySpec, ready, settleQuery, windowOf } from "../context";
+import { type KindContext, narrowingOf, type QuerySpec, ready, settleQuery } from "../context";
 
 export const groupHref = (list: ViewerList, field: string, key: string) =>
   list.narrow({ where: { [field]: { equals: key } } }).href;
@@ -23,21 +23,14 @@ export const loadBreakdown = (
     widget,
     async (spec: QuerySpec<BreakdownSpec>) => {
       const { collection, groupBy } = spec;
-      const list = ctx.lists.open({
-        collection,
-        where: spec.where,
-        window: windowOf(ctx, spec.date),
-        draft: spec.draft,
-      });
+      const list = ctx.lists.open({ collection, ...narrowingOf(ctx, spec) });
       const result = await aggregateList(ctx.req, list, {
         collection,
-        where: spec.where,
         date: spec.date,
         range: spec.date ? ctx.range : undefined,
         groupBy,
         sum: spec.sum,
         countBy: spec.countBy,
-        draft: spec.draft,
       });
       if (result.total === 0) {
         return { state: "empty" };

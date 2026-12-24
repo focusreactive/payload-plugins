@@ -4,13 +4,13 @@ import {
   contextRoles,
   type KindContext,
   linkHref,
+  narrowingOf,
   type QuerySpec,
   ready,
   refusal,
   settle,
   settleQuery,
   specLabel,
-  windowOf,
 } from "../context";
 
 export const loadMetric = (
@@ -20,26 +20,17 @@ export const loadMetric = (
   settleQuery(ctx, widget, async (spec: QuerySpec<MetricSpec>) => {
     const { collection } = spec;
     const dated = spec.date !== undefined;
-    const list = ctx.lists.open({
-      collection,
-      where: spec.where,
-      window: windowOf(ctx, spec.date),
-      draft: spec.draft,
-    });
+    const narrowing = narrowingOf(ctx, spec);
+    const list = ctx.lists.open({ collection, ...narrowing });
     const result = await aggregateList(ctx.req, list, {
       collection,
-      where: spec.where,
       date: spec.date,
       range: dated ? ctx.range : undefined,
       compare: dated && spec.compare === "previous-period",
       bucket: dated && spec.spark ? bucketFor(ctx.range.days) : undefined,
       sum: spec.sum,
-      draft: spec.draft,
     });
-    const href = await linkHref(ctx, list, spec.link, {
-      where: spec.where,
-      window: windowOf(ctx, spec.date),
-    });
+    const href = await linkHref(ctx, list, spec.link, narrowing);
     return ready({
       value: result.total,
       ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),

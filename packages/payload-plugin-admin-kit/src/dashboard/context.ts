@@ -1,10 +1,10 @@
-import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
+import type { PayloadRequest, SanitizedPermissions } from "payload";
 
 import { AggregateLimitError, isForbidden } from "../data";
 import { allowedFor, viewerRoles } from "../roles";
 import type { AdminKitOptions, Loader, Range, WidgetLink, WidgetSpec, WidgetState } from "../types";
 import type { SavedViews } from "../saved-view";
-import type { ListWindow, ViewerList, ViewerListArgs } from "../viewer-list";
+import type { Narrowing, ViewerList, ViewerListArgs } from "../viewer-list";
 import { canRead, collectionName, labelText, translate } from "./shared";
 
 export type KindLists = { open(args: ViewerListArgs): ViewerList; savedViews: SavedViews };
@@ -66,14 +66,16 @@ export const settleQuery = <M, Q extends { collection: string }>(
     : settle(ctx, { collection: spec.collection, label }, () => query(spec));
 };
 
-export const windowOf = (ctx: KindContext, date: string | undefined): ListWindow | undefined =>
-  date ? { field: date, from: ctx.range.from, to: ctx.range.to } : undefined;
+export const narrowingOf = (
+  { range: { from, to } }: KindContext,
+  { where, date, draft }: Omit<Narrowing, "window"> & { date?: string }
+): Narrowing => ({ where, window: date ? { field: date, from, to } : undefined, draft });
 
 export const linkHref = async (
   ctx: KindContext,
   list: ViewerList,
   link: WidgetLink | undefined,
-  narrow: { where?: Where; window?: ListWindow } = {}
+  narrowing: Narrowing
 ): Promise<string | undefined> => {
   if (!link) {
     return undefined;
@@ -85,10 +87,7 @@ export const linkHref = async (
     return link.href;
   }
   const view = await ctx.lists.savedViews.find({ collection: list.collection, title: link.preset });
-  if (!view) {
-    return list.href;
-  }
-  return narrow.where || narrow.window ? view.list.narrow(narrow).href : view.list.href;
+  return view ? view.list.narrow(narrowing).href : list.href;
 };
 
 export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): string[] => {

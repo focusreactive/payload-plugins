@@ -4,15 +4,12 @@ import { QUEUE_SORT } from "../constants";
 import { viewerReq } from "../payload-compat";
 import { savedViews } from "../saved-view";
 import { kitText } from "../translations";
-import { viewerList } from "../viewer-list";
+import { type ViewerList, viewerList } from "../viewer-list";
 import "./list.css";
 
 type Chip = { key: string; label: string; count: number; href: string; active: boolean };
 
 const ALL = "all";
-
-const withSort = (href: string, sort: string) =>
-  href.replace(/([?&]sort=)[^&]*/u, `$1${encodeURIComponent(sort)}`);
 
 export const loadChips = async (
   req: PayloadRequest,
@@ -25,7 +22,8 @@ export const loadChips = async (
 ): Promise<Chip[]> => {
   const views = savedViews(req);
   // A stored QUEUE_SORT is the order a queue link left behind, not one the person picked.
-  const linkTo = (href: string) => (sort && sort !== QUEUE_SORT ? withSort(href, sort) : href);
+  const picked = sort === QUEUE_SORT ? undefined : sort;
+  const linkTo = (list: ViewerList) => (picked ? list.hrefSortedBy(picked) : list.href);
 
   const found = await Promise.all(presets.map((title) => views.find({ collection, title })));
   const current = await views.current({ collection, stored: active });
@@ -37,17 +35,18 @@ export const loadChips = async (
             key: String(view.id),
             label: view.title,
             count: await view.list.count(),
-            href: linkTo(view.list.href),
+            href: linkTo(view.list),
             active: current !== undefined && String(current) === String(view.id),
           }
         : undefined
     )
   );
+  const everything = viewerList(req, { collection });
   const all: Chip = {
     key: ALL,
     label: kitText(req.i18n.t, "listAll"),
-    count: await viewerList(req, { collection }).count(),
-    href: linkTo(views.clearHref(collection)),
+    count: await everything.count(),
+    href: linkTo(everything),
     active: current === undefined,
   };
   return [...shared.filter((chip): chip is Chip => chip !== undefined), all];

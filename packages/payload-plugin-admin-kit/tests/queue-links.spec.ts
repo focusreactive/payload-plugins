@@ -87,4 +87,12 @@ describe("the chips of a list with a queue", () => {
   it("keeps the sort a person chose in the list", async () => {
     expect(await sorts("-total")).toEqual(["-total", "-total", "-total"]);
   });
+
+  it("builds a sorted link that keeps what the list is narrowed to", async () => {
+    const view = await savedViews(kitReq()).queue("new");
+    const spanish = view?.list.narrow({ where: { country: { equals: "ES" } } });
+    const sorted = query(spanish?.hrefSortedBy("-total"));
+    expect(sorted.get("sort")).toBe("-total");
+    expect(sorted.get("where[and][1][country][equals]")).toBe("ES");
+  });
 });
