@@ -51,7 +51,7 @@ export default withAccessPolicy(
 
 Then run `payload generate:importmap`. With only `access` the kit changes nothing you can see and leaves `admin.components.Nav` alone.
 
-[`AI_SETUP.md`](./AI_SETUP.md) has a prompt that walks a coding agent through this setup.
+Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-admin-kit/AI_SETUP.md).
 
 The plugin carries `order: 100`, so Payload applies it after the workflows, MCP and audit-log plugins wherever it sits in `plugins`.
 
@@ -343,7 +343,7 @@ Widgets are built with factories from the package root. Every kind takes `label`
 | `queue` | `queue, row?, limit?, lateAfterHours?` | the rows of a [queue](#queues), oldest first, with "N waiting" |
 | `contentHealth` | `checks: { label, collection, where, link? }[]` | counts of documents that need attention |
 | `quickActions` | `collections?` (default `create.collections`) | create tiles that open Payload's drawer |
-| `photoCard` | `collection, image, sort?, title?, eyebrow?` | the newest document with its photo |
+| `photoCard` | `collection, image, sort?, title?, eyebrow?` | the newest document with its photo: the smallest upload size at least 800 px wide, else the original |
 | `heatmap` | `collection, date` | records by weekday and hour |
 | `recent` | `collections, limit?, range?` | the latest change per document; who changed it with [`payload-plugin-audit-log`](../payload-plugin-audit-log), else from `updatedAt` |
 | `scheduled` | `collections?, globals?, queue?` | upcoming scheduled publishes the viewer may update or publish, as Payload's Schedule drawer shows them, with the time in the viewer's own time zone. It checks at most 250 scheduled changes, and says so when that turned up none |
