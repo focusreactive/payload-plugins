@@ -72,6 +72,7 @@ export const TOKEN_VARS = {
 } as const satisfies Record<ColorToken, `--ak-${string}`>;
 
 export const CSS_VARS = {
+  featureLink: "--ak-feature-link",
   shadowCard: "--ak-shadow-card",
   shadowOverlay: "--ak-shadow-overlay",
   fontDisplay: "--ak-font-display",

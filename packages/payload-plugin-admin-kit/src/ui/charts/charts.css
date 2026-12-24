@@ -1,6 +1,6 @@
 .admin-kit-chart {
   --admin-kit-chart-muted: var(--admin-kit-muted, var(--theme-elevation-500));
-  --admin-kit-chart-accent: var(--ak-accent, var(--color-blue-500));
+  --admin-kit-chart-accent: var(--admin-kit-accent, var(--ak-accent, var(--color-blue-500)));
   position: relative;
   min-width: 0;
   margin: 0;

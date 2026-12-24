@@ -27,6 +27,7 @@ const COLOR_TOKENS = Object.keys(TOKEN_VARS) as ColorToken[];
 const ELEVATION_STEPS = Array.from({ length: 21 }, (_, index) => index * 50) as ElevationStep[];
 const STATUS_STEPS = ELEVATION_STEPS.slice(1, -1);
 const SIDEBAR_LINE_MIX = 0.14;
+const FEATURE_LINK_STEP = 0.05;
 
 const TEXT_MIN = 4.5;
 const GRAPHIC_MIN = 3;
@@ -223,7 +224,10 @@ const parseTheme = (input: unknown, theme: Theme): ThemeTokens => {
 
 export const parseTokens = (input: NonNullable<BrandingOptions["tokens"]>): Tokens => {
   const source = (input ?? {}) as Partial<Tokens>;
-  return { light: parseTheme(source.light, "light"), dark: parseTheme(source.dark, "dark") };
+  return {
+    light: parseTheme(source.light, "light"),
+    dark: parseTheme(source.dark, "dark"),
+  };
 };
 
 export const parseFonts = (input: FontOptions): FontOptions =>
@@ -263,6 +267,16 @@ const resolved = (theme: ThemeTokens): Record<ColorToken, string> => {
   };
 };
 
+const featureLink = ({ accent, canvas, feature, featureInk }: Record<ColorToken, string>) => {
+  const card = over(feature, canvas);
+  const [link, ink] = [over(accent, card), over(featureInk, card)];
+
+  const steps = Array.from({ length: 1 / FEATURE_LINK_STEP - 1 }, (_, index) =>
+    mix(link, ink, (index + 1) * FEATURE_LINK_STEP)
+  );
+  return [link, ...steps].find((color) => contrastRatio(color, card) >= TEXT_MIN) ?? ink;
+};
+
 const themeVariables = (theme: ThemeTokens, name: Theme): [string, string][] => {
   const colors = resolved(theme);
   const elevation = elevationRamp(theme);
@@ -278,6 +292,7 @@ const themeVariables = (theme: ThemeTokens, name: Theme): [string, string][] => 
       breakdownVar(index),
       theme.breakdown[index % theme.breakdown.length] as string,
     ]),
+    [CSS_VARS.featureLink, featureLink(colors)],
     [CSS_VARS.shadowCard, theme.shadowCard],
     [CSS_VARS.shadowOverlay, theme.shadowOverlay],
     ["--theme-bg", colors.canvas],

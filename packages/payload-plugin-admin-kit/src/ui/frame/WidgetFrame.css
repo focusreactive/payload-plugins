@@ -16,6 +16,7 @@
 
 .admin-kit-frame[data-tone="feature"] {
   --admin-kit-muted: var(--ak-feature-muted, var(--theme-elevation-300));
+  --admin-kit-accent: var(--ak-feature-link, var(--theme-elevation-0));
   padding: 17px 21px 14px;
   color: var(--ak-feature-ink, var(--theme-elevation-0));
   background: var(--ak-feature, var(--theme-elevation-900));
@@ -67,6 +68,11 @@
 .admin-kit-frame button:focus-visible {
   outline: var(--accessibility-outline);
   outline-offset: var(--accessibility-outline-offset);
+}
+
+.admin-kit-frame[data-tone="feature"] a:focus-visible,
+.admin-kit-frame[data-tone="feature"] button:focus-visible {
+  outline-color: var(--admin-kit-accent);
 }
 
 .admin-kit-frame__body {

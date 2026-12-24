@@ -20,6 +20,17 @@ const block = (css: string, selector: string): string => {
 const variable = (declarations: string, name: string): string | undefined =>
   new RegExp(`(?:^|;)${name}:([^;]+)`, "u").exec(declarations)?.[1];
 
+const channels = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+
+const compositeOver = (color: string, background: string): string => {
+  const alpha = color.length === 9 ? Number.parseInt(color.slice(7), 16) / 255 : 1;
+  const under = channels(background);
+  return `#${channels(color)
+    .map((value, index) => Math.round(value * alpha + (under[index] ?? 0) * (1 - alpha)))
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("")}`;
+};
+
 describe("contrastRatio", () => {
   it("matches known WCAG pairs", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
@@ -156,7 +167,10 @@ describe("elevationRamp", () => {
 describe("tokensCss", () => {
   const css = tokensCss({
     tokens: parseTokens(brewlineTokens()),
-    fonts: { display: '"Newsreader", serif', body: "Schibsted Grotesk, sans-serif" },
+    fonts: {
+      display: '"Newsreader", serif',
+      body: "Schibsted Grotesk, sans-serif",
+    },
     radius: { s: 8, m: 12, l: 18 },
   });
   const light = block(css, ":root");
@@ -251,6 +265,48 @@ describe("tokensCss", () => {
     expect(only).toBe(
       "@layer payload{:root{--style-radius-s:4px;--style-radius-m:6px;--style-radius-l:10px}}"
     );
+  });
+});
+
+describe("the link colour on the feature card", () => {
+  const COLOURS = ["#000000", "#ffffff", "#9a4a23", "#e8a175", "#7a5cff", "#ffd400", "#777777"];
+
+  const linkOf = (css: string, theme: "light" | "dark") =>
+    variable(
+      block(css, theme === "light" ? ":root" : 'html[data-theme="dark"]'),
+      "--ak-feature-link"
+    ) as string;
+
+  it("keeps an accent that reads on the card", () => {
+    expect(linkOf(tokensCss({ tokens: parseTokens(brewlineTokens()) }), "dark")).toBe("#e8a175");
+  });
+
+  it("moves an accent that does not read towards the card's ink, no further than it needs", () => {
+    const tokens = parseTokens(brewlineTokens());
+    const link = linkOf(tokensCss({ tokens }), "light");
+    expect(contrastRatio(tokens.light.accent, tokens.light.feature)).toBeLessThan(4.5);
+    expect(contrastRatio(link, tokens.light.feature)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(link, tokens.light.feature)).toBeLessThan(5.5);
+  });
+
+  it("reads at 4.5:1 whatever colours a client picks, or the startup check names the pair", () => {
+    for (const theme of ["light", "dark"] as const) {
+      for (const accent of [...COLOURS, "#9a4a2340"]) {
+        for (const feature of [...COLOURS, "#1b272480"]) {
+          for (const featureInk of COLOURS) {
+            const tokens = brewlineTokens();
+            Object.assign(tokens[theme], { accent, feature, featureInk });
+            const parsed = parseTokens(tokens);
+            const named = tokenWarnings(parsed).some((warning) =>
+              warning.includes(`${theme} theme: featureInk on feature`)
+            );
+            const card = compositeOver(feature, tokens[theme].canvas);
+            const ratio = contrastRatio(linkOf(tokensCss({ tokens: parsed }), theme), card);
+            expect(ratio >= 4.5 || named, `${theme} ${accent} ${feature} ${featureInk}`).toBe(true);
+          }
+        }
+      }
+    }
   });
 });
 
