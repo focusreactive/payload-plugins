@@ -46,6 +46,41 @@ describe("record list", () => {
     row: { title: "title", meta: "slug", status: "_status", aside: "date" },
   });
 
+  it("shows every value of a select with several, and nothing for an empty one", async () => {
+    const roles = {
+      name: "roles",
+      type: "select",
+      hasMany: true,
+      options: [
+        { label: "Editor", value: "editor" },
+        { label: "Author", value: "author" },
+      ],
+    };
+    const usersContext = memoryContext({
+      collections: { users: { useAsTitle: "email", fields: [roles as never] } },
+      rows: {
+        users: [
+          { id: 1, email: "both@kit.test", roles: ["editor", "author"] },
+          { id: 2, email: "none@kit.test", roles: [] },
+        ],
+      },
+    });
+    const people = recordList({
+      label: "People",
+      collection: "users",
+      sort: "email",
+      row: { title: "email", status: "roles" },
+    });
+
+    const result = await loadRecords(usersContext, people);
+
+    const rows = (result as { model: { rows: { title: string; status?: unknown }[] } }).model.rows;
+    expect(rows.map(({ title, status }) => [title, status])).toEqual([
+      ["both@kit.test", { value: "editor", label: "Editor, Author", tone: "neutral" }],
+      ["none@kit.test", undefined],
+    ]);
+  });
+
   it("maps rows to titles, meta, status labels and dates, newest drafts included", async () => {
     const more = Array.from({ length: 5 }, (_, index) => ({ id: 10 + index, title: `Z${index}` }));
     const ctx = context({

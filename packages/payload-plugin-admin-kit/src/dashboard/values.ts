@@ -65,15 +65,15 @@ export const displayValue = (
   doc: unknown,
   path: string
 ): string | undefined => {
-  const value = valueAt(doc, path);
-  if (typeof value !== "string" && typeof value !== "number") {
-    return undefined;
-  }
-  const text = String(value);
-  if (text.trim() === "") {
-    return undefined;
-  }
-  return optionLabel(req, fieldAt(req, collection, path), text) ?? text;
+  const field = fieldAt(req, collection, path);
+  const texts = [valueAt(doc, path)]
+    .flat()
+    .filter((value) => typeof value === "string" || typeof value === "number")
+    .map(String)
+    .filter((text) => text.trim() !== "");
+  return texts.length > 0
+    ? texts.map((text) => optionLabel(req, field, text) ?? text).join(", ")
+    : undefined;
 };
 
 export const imageAt = (doc: unknown, path: string, alt: string): Image | undefined => {
@@ -148,7 +148,7 @@ export const rowItem = (
     .map((path) => displayValue(req, collection, doc, path))
     .filter((text): text is string => text !== undefined)
     .join(" · ");
-  const statusValue = row?.status ? valueAt(doc, row.status) : undefined;
+  const [statusValue] = row?.status ? [valueAt(doc, row.status)].flat() : [];
   const aside = asideOf(req, collection, doc, { aside: row?.aside, date });
   const image = row?.image ? imageAt(doc, row.image, title ?? "") : undefined;
   return {
