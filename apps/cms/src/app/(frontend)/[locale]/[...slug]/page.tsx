@@ -11,7 +11,9 @@ import { generateNotFoundMeta } from "@/lib/utils/generateNotFoundMeta";
 import { parseSlugToPath } from "@/lib/utils/parseSlugToPath";
 import { BreadcrumbsJsonLd } from "@/components/seo/components";
 import type { Locale } from "@/lib/types";
+import { getAbOriginalPage } from "@/dal/getAbOriginalPage";
 import { getPageBySlug } from "@/dal/getPageBySlug";
+import { isEditingTheDraft } from "@/dal";
 import { PayloadRedirects } from "@/components/PayloadRedirects";
 import { redirect } from "@/lib/i18n/navigation";
 import type { Footer as FooterType, Header as HeaderType } from "@/payload-types";
@@ -35,10 +37,13 @@ export default async function Page({ params }: Args) {
 
   const page = await getPageBySlug(decodedSegments, locale);
   const { isEnabled: draft } = await draftMode();
+  const isEditorSignedIn = await isEditingTheDraft();
 
   if (!page) {
     return <PayloadRedirects url={url} locale={locale} />;
   }
+
+  const original = await getAbOriginalPage(page, locale);
 
   const pageRef =
     decodedSegments[0] === "home" || decodedSegments.length === 0
@@ -51,12 +56,19 @@ export default async function Page({ params }: Args) {
       <Header data={page.header as HeaderType} editable={draft} />
       <main>
         <div>
-          <BreadcrumbsJsonLd items={page.breadcrumbs} locale={locale} />
+          <BreadcrumbsJsonLd items={original?.breadcrumbs ?? page.breadcrumbs} locale={locale} />
 
           <PayloadRedirects disableNotFound url={url} locale={locale} />
 
           <RenderHero hero={page.hero} />
-          <RenderBlocks blocks={page.blocks} />
+          <RenderBlocks
+            blocks={page.blocks}
+            editedDocument={
+              draft && page.id !== undefined ? { collection: "page", id: page.id } : undefined
+            }
+            showsHiddenSections={isEditorSignedIn}
+            locale={locale}
+          />
         </div>
       </main>
       <Footer data={page.footer as FooterType} editable={draft} />

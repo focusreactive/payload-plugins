@@ -1,10 +1,8 @@
-import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import type { VisualEditingMode } from "./visualEditingMode.js";
+import { type BuildAdminEditUrl, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import { type VisualEditingMode, STORAGE_KEY } from "./visualEditingMode";
 
-import { defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import { findAdminWindow } from "./adminWindow.js";
-import { hearFrameSettings, isTurnedOffByItsFrame } from "./frameSettings.js";
-import { STORAGE_KEY } from "./visualEditingMode.js";
+import { findAdminWindow } from "./adminWindow";
+import { hearFrameSettings, isTurnedOffByItsFrame } from "./frameSettings";
 
 export type SessionOptions = {
   available?: boolean;
@@ -131,8 +129,11 @@ export function createPageStore(): PageStore {
     },
     attach(win) {
       attachedWindow = win;
+      const opener = win.opener as Window | null;
+      const isWindowOfTheAdmin =
+        win.self === win.top && Boolean(opener) && opener?.closed === false;
       change({
-        chosenMode: readStoredMode(win),
+        chosenMode: readStoredMode(win) ?? (isWindowOfTheAdmin ? "always" : null),
         isFramed: win.self !== win.top || findAdminWindow(win) !== null,
         isTurnedOffByFrame: isTurnedOffByItsFrame(win),
         pageOrigin: win.location.origin,

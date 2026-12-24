@@ -1,4 +1,4 @@
-import { approvingStages, definitionVersionOf } from "../define.js";
+import { approvingStages, definitionVersionOf } from "../define";
 import type {
   Caller,
   CallerActionDef,
@@ -10,8 +10,8 @@ import type {
   ViewAction,
   WorkflowDefinition,
   WorkflowEvent,
-} from "../types.js";
-import { labelText } from "../vocabulary.js";
+} from "../types";
+import { labelText } from "../vocabulary";
 import {
   activitiesOf,
   findStage,
@@ -20,7 +20,7 @@ import {
   isAuto,
   statusOf,
   verdictFor,
-} from "./engine.js";
+} from "./engine";
 
 /** Who the run waits on: held assignees, else the role pools of the active activities. */
 export const waitingOnOf = (
@@ -94,8 +94,7 @@ export interface ViewInput {
 export const view = (
   def: WorkflowDefinition,
   state: InstanceState,
-  caller: Caller,
-  env: Env,
+  { caller, env }: { caller: Caller; env: Env },
   { events, language }: ViewInput = { events: [] }
 ): InstanceView => {
   const text = (label: Label | undefined) => labelText(label, language);
@@ -140,7 +139,7 @@ export const view = (
               reasonCode?: ViewAction["reasonCode"];
             };
             try {
-              verdict = verdictFor(state, stage, activity, callable, caller, env);
+              verdict = verdictFor(state, { stage, activity, action: callable }, { caller, env });
             } catch (error) {
               // `fire` would fail with the same condition error; the button just stays disabled.
               verdict = { allowed: false, reason: (error as Error).message, reasonCode: "error" };

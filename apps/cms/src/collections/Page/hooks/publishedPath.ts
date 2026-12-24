@@ -1,3 +1,4 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionBeforeChangeHook, PayloadRequest } from "payload";
 
 import { getPathFromBreadcrumbs } from "@/lib/utils/path/getPathFromBreadcrumbs";
@@ -11,15 +12,15 @@ export async function readPublishedPath(
   req: PayloadRequest,
   id: number
 ): Promise<string | undefined> {
-  const published = await req.payload.findByID({
+  const published = await system(
+    req,
+    "read the published path of a changed page, to revalidate the path it leaves",
+    ["page"]
+  ).findByIDOrNull({
     collection: "page",
-    depth: 0,
-    disableErrors: true,
     draft: false,
     id,
     locale: req.locale ?? undefined,
-    overrideAccess: true,
-    req,
     select: { _status: true, breadcrumbs: true },
   });
 

@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { Button } from "@/components/button";
 import { ButtonSize, ButtonVariant } from "@/components/button/types";
@@ -22,8 +22,9 @@ export function HeaderActions({ actions }: HeaderActionsProps) {
             size={ButtonSize.Small}
             variant={action.variant}
             className="pr-5"
+            {...action.rowAttrs}
           >
-            <NextLink href={action.href} {...newTabProps}>
+            <NextLink href={action.href} {...newTabProps} {...action.labelAttrs}>
               {action.label}
               {action.variant !== ButtonVariant.Default && (
                 <ChevronRight aria-hidden size={16} strokeWidth={1.5} className="mt-0.5" />

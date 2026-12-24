@@ -7,8 +7,9 @@ import {
   loginHeaders,
   rest,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 type Rows = { id: string; label?: unknown; caption?: unknown }[];
 
@@ -143,7 +144,10 @@ export function describeLocalizedAutosavePublishes(localizationFallback: boolean
       await autosaveTick(path, "en", { note: "Changed note" });
       await publish(path, "en");
 
-      expect(await actionsAndChanges()).toEqual([[target.publishAction, ["note"]]]);
+      expect(await actionsAndChanges()).toEqual([
+        [target.updateAction, ["note", "_status"]],
+        [target.publishAction, ["note"]],
+      ]);
     });
 
     it("a localized field changed by an autosave in another locale is the change of a publish in English", async () => {
@@ -153,7 +157,10 @@ export function describeLocalizedAutosavePublishes(localizationFallback: boolean
       await autosaveTick(path, "de", { title: "Neuer Titel" });
       await publish(path, "en");
 
-      expect(await actionsAndChanges()).toEqual([[target.publishAction, ["title"]]]);
+      expect(await actionsAndChanges()).toEqual([
+        [target.updateAction, ["title", "_status"]],
+        [target.publishAction, ["title"]],
+      ]);
     });
 
     it("a localized row field changed by an autosave in another locale is the change of a publish in English", async () => {
@@ -165,8 +172,10 @@ export function describeLocalizedAutosavePublishes(localizationFallback: boolean
       });
       await publish(path, "en");
 
+      const rowField = `${target.rowsKey}.0.${target.rowFieldKey}`;
       expect(await actionsAndChanges()).toEqual([
-        [target.publishAction, [`${target.rowsKey}.0.${target.rowFieldKey}`]],
+        [target.updateAction, [rowField, "_status"]],
+        [target.publishAction, [rowField]],
       ]);
     });
 

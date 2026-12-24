@@ -1,17 +1,11 @@
 import type { CollectionConfig } from "payload";
 
-import { anyone, or, user, superAdmin } from "@/lib/access";
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 
 export const Testimonials: CollectionConfig<"testimonials"> = {
-  access: {
-    create: or(superAdmin, user),
-    delete: or(superAdmin, user),
-    read: anyone,
-    update: or(superAdmin, user),
-  },
   admin: {
     defaultColumns: ["author", "company", "rating", "updatedAt"],
-    group: "Content",
+    group: ADMIN_GROUPS.content,
     useAsTitle: "author",
   },
   fields: [

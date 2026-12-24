@@ -1,7 +1,7 @@
 import type { CollectionBeforeChangeHook, CollectionConfig } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { revalidateScopedTag } from "@/lib/utils/scopedCache";
-import { anyone, author, editor, or, superAdmin, user } from "@/lib/access";
 import {
   deleteFailedClientUpload,
   rememberClientUploadKey,
@@ -29,16 +29,9 @@ const setDefaultFocalPoint: CollectionBeforeChangeHook = ({ data }) => {
 };
 
 export const Media: CollectionConfig<"media"> = {
-  access: {
-    // Editors upload and caption images from posts; deleting shared media stays with other roles.
-    create: or(superAdmin, user, author, editor),
-    delete: or(superAdmin, user, author),
-    read: anyone,
-    update: or(superAdmin, user, author, editor),
-  },
   admin: {
     defaultColumns: ["filename", "alt", "mimeType", "filesize", "updatedAt"],
-    group: "Content",
+    group: ADMIN_GROUPS.content,
     pagination: {
       limits: [20, 50, 100],
     },
@@ -103,7 +96,7 @@ export const Media: CollectionConfig<"media"> = {
       ({ req }) => {
         if (req?.context?.disableRevalidate) return;
         try {
-          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG, "max");
+          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG);
         } catch {
           // outside a Next.js request/build context (e.g. seed scripts, tests)
         }
@@ -114,7 +107,7 @@ export const Media: CollectionConfig<"media"> = {
       ({ req }) => {
         if (req?.context?.disableRevalidate) return;
         try {
-          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG, "max");
+          revalidateScopedTag(DEFAULT_MEDIA_CACHE_TAG);
         } catch {
           // outside a Next.js request/build context (e.g. seed scripts, tests)
         }

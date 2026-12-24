@@ -2,8 +2,7 @@ import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translat
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CollectionConfig } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 import { buildTestCollections } from "./testCollections";
 
@@ -80,14 +79,13 @@ describe("a queued translation reads as whoever asked for it", () => {
   };
 
   const enqueueAs = (id: string, user: Record<string, unknown>) =>
-    callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       user: user as never,
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],
-        strategy: "overwrite",
+
         publish_on_translation: false,
       },
     });
@@ -107,7 +105,9 @@ describe("a queued translation reads as whoever asked for it", () => {
   it("refuses to queue for a caller the source is closed to", async () => {
     const id = await seed("Closed");
 
-    expect((await enqueueAs(id, refused)).status).toBe(403);
+    const res = await enqueueAs(id, refused);
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({ data: { queued: 0, refused: [id] } });
     await runQueued();
 
     expect(await germanTitle(id)).toBe(UNTOUCHED_DE);

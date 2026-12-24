@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OPEN_ICON_SIZE, classifyHeaderClick, openIconRect } from "../src/lib/headerClick.js";
+import { OPEN_ICON_SIZE, classifyHeaderClick, openIconRect } from "../src/lib/headerClick";
 
 const actionsWrap = { left: 900, right: 970, top: 100, bottom: 140 };
 const chevron = { left: 946, right: 970, top: 108, bottom: 132 };

@@ -11,7 +11,7 @@ const MIME_SIGNATURES: MimeSignature[] = [
   { bytes: [0x52, 0x49, 0x46, 0x46], ext: "webp", mime: "image/webp" },
 ];
 
-export function detectMimeType(buffer: Buffer): Omit<MimeSignature, "bytes"> {
+export function detectMimeType(buffer: Buffer): Omit<MimeSignature, "bytes"> | null {
   for (const signature of MIME_SIGNATURES) {
     if (signature.bytes.every((b, i) => buffer[i] === b)) {
       if (signature.mime === "image/webp") {
@@ -43,8 +43,5 @@ export function detectMimeType(buffer: Buffer): Omit<MimeSignature, "bytes"> {
     }
   }
 
-  return {
-    ext: "jpg",
-    mime: "image/jpeg",
-  };
+  return null;
 }

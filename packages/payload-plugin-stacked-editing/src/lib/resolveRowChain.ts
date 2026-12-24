@@ -7,11 +7,15 @@ import type {
 } from "payload";
 import { getFieldPaths, getFieldPermissions } from "payload/shared";
 
-import { findBlock } from "./blocks.js";
-import { blockRowPermissions, childPermissions, namedTabPermissions } from "./rowPermissions.js";
-import type { FieldsPermissions } from "./rowPermissions.js";
+import { findBlock } from "./blocks";
+import {
+  blockRowPermissions,
+  childPermissions,
+  namedTabPermissions,
+  type FieldsPermissions,
+} from "./rowPermissions";
 
-export type { FieldsPermissions } from "./rowPermissions.js";
+export type { FieldsPermissions } from "./rowPermissions";
 
 export type CollectionField = ArrayFieldClient | BlocksFieldClient;
 

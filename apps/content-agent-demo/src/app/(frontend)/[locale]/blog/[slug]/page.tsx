@@ -1,10 +1,9 @@
 import config from "@payload-config";
-import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 import { getPayload } from "payload";
 
-import type { Locale } from "@/lib/locales";
-import { LOCALES } from "@/lib/locales";
+import { type Locale, LOCALES } from "@/lib/locales";
+import { previewUser } from "@/lib/previewUser";
 
 import { LivePreviewListener } from "../../../_components/LivePreviewListener";
 import { RichText } from "../../../_components/RichText";
@@ -21,13 +20,14 @@ export default async function PostPage({
     notFound();
   }
 
-  const { isEnabled: draft } = await draftMode();
-
   const payload = await getPayload({ config });
+  const user = await previewUser(payload);
+  const draft = Boolean(user);
   const result = await payload.find({
     collection: "posts",
     draft,
-    overrideAccess: draft,
+    overrideAccess: false,
+    user,
     where: { slug: { equals: slug } },
     locale: locale as Locale,
     depth: 1,

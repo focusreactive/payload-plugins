@@ -1,12 +1,20 @@
-import type { MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-
-import { createOverlay } from "../../src/client/createOverlay";
+import { TARGET_REGISTERED_WITHIN_MS } from "../../src/client/overlay/editTargets";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import {
+  EDIT_RESUMED_WITHIN_MS,
   ADMIN_ANSWER_GRACE_MS,
   SAVES_ON_DISPOSE_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/inlineEditing";
@@ -31,6 +39,7 @@ import {
 import { markedText, markedTextNode } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
 import {
+  ADMIN_ORIGIN,
   postFromAdmin,
   restorePreviewWindow,
   stubAdminWindow,
@@ -48,7 +57,7 @@ const statusLabel = () =>
   document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)?.shadowRoot?.querySelector("span")
     ?.textContent;
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 const type = (element: HTMLElement, text: string) => {
@@ -100,7 +109,7 @@ describe("editing text on the page", () => {
   let heading: HTMLElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
   let open: MockInstance<typeof window.open>;
 
   const render = (text: string, tag = "p") => {
@@ -152,6 +161,44 @@ describe("editing text on the page", () => {
   describe("on a page of its own", () => {
     beforeEach(() => start());
 
+    describe.each(["hover", "always"] as const)(
+      "in %s mode, a click beside the line of text",
+      (mode) => {
+        const LINE = { bottom: 159, left: 116, right: 482, top: 142 };
+
+        beforeEach(() => {
+          overlay.dispose();
+          start({ mode });
+          Object.assign(document, {
+            caretPositionFromPoint: (x: number) => ({
+              offset: x > LINE.left + 4 && x < LINE.right ? textIn(heading).data.length : 0,
+              offsetNode: textIn(heading),
+            }),
+          });
+          Object.assign(Range.prototype, {
+            getClientRects: () => [new DOMRect(LINE.left, LINE.top, 366, 17)],
+          });
+        });
+
+        afterEach(() => {
+          Reflect.deleteProperty(document, "caretPositionFromPoint");
+          Reflect.deleteProperty(Range.prototype, "getClientRects");
+        });
+
+        it("puts the caret at the end of the text when it lands right of the line", () => {
+          click(heading, { clientX: 495, clientY: 151 });
+
+          expect(document.getSelection()?.anchorOffset).toBe(textIn(heading).data.length);
+        });
+
+        it("puts the caret at the start of the text when it lands left of the line", () => {
+          click(heading, { clientX: 90, clientY: 151 });
+
+          expect(document.getSelection()?.anchorOffset).toBe(0);
+        });
+      }
+    );
+
     it("lets the editor type into the text a click lands on", () => {
       const event = click(heading);
 
@@ -178,26 +225,68 @@ describe("editing text on the page", () => {
       expect(event.defaultPrevented).toBe(true);
     });
 
-    it("leaves a click beside the text of a button to the page, and edits on a click on the text", () => {
+    it("edits on a click beside the text of a button, and leaves a click on an icon of the button to the page", () => {
       const control = document.createElement("button");
       const label = document.createElement("span");
-      const icon = document.createElement("i");
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       label.textContent = stega("Question", "question");
       control.append(label, icon);
       main.append(control);
       overlay.dispose();
       start();
 
-      const beside = click(icon);
+      const onTheIcon = click(icon);
 
-      expect(beside.defaultPrevented).toBe(false);
+      expect(onTheIcon.defaultPrevented).toBe(false);
       expect(label.hasAttribute("contenteditable")).toBe(false);
       expect(open).not.toHaveBeenCalled();
 
-      const onTheText = click(label);
+      const besideTheText = click(control);
 
-      expect(onTheText.defaultPrevented).toBe(true);
+      expect(besideTheText.defaultPrevented).toBe(true);
       expect(label.getAttribute("contenteditable")).toBe("true");
+    });
+
+    it("leaves a click on another control inside a link to the page, and edits on a click on the empty part of the link", () => {
+      const card = document.createElement("a");
+      card.href = "#card";
+      const label = document.createElement("div");
+      const inner = document.createElement("button");
+      const empty = document.createElement("div");
+      label.textContent = stega("Lunacy Audio", "title");
+      card.append(label, inner, empty);
+      main.append(card);
+      overlay.dispose();
+      start();
+
+      click(inner);
+
+      expect(label.hasAttribute("contenteditable")).toBe(false);
+
+      const event = click(empty);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(label.getAttribute("contenteditable")).toBe("true");
+    });
+
+    it("keeps the pointer for the text of a link whose layer covers its row, and shows a caret in transparent text", () => {
+      const control = document.createElement("a");
+      control.href = "#panel";
+      const label = document.createElement("span");
+      label.style.color = "transparent";
+      label.textContent = stega("Headless CMS", "title");
+      control.append(label);
+      main.append(control);
+      overlay.dispose();
+      start();
+
+      click(label);
+
+      const style = document.querySelector("#ve-inline-editing-style")?.textContent ?? "";
+      expect(style).toContain(":has([data-ve-editing])::before");
+      expect(style).toContain("-webkit-user-drag:none");
+      expect(label.getAttribute("data-ve-editing")).toBe("caret");
+      expect(style).toContain('[data-ve-editing="caret"]{caret-color:');
     });
 
     describe("inside a menu of the site that moves the focus with the keyboard", () => {
@@ -838,11 +927,23 @@ describe("editing text on the page", () => {
         });
 
         it.each([
-          ["Delete", "before", "deleteContentForward", () => 1, startOfTheText],
-          ["Backspace", "after", "deleteContentBackward", () => endOfTheText() + 1, endOfTheText],
+          [
+            "Delete",
+            "before",
+            { caret: () => 1, edge: startOfTheText, inputType: "deleteContentForward" },
+          ],
+          [
+            "Backspace",
+            "after",
+            {
+              caret: () => endOfTheText() + 1,
+              edge: endOfTheText,
+              inputType: "deleteContentBackward",
+            },
+          ],
         ])(
           "lets %s with the caret in the whitespace the page puts %s the value delete from the edge of the value",
-          (key, _, inputType, caret, edge) => {
+          (key, _, { caret, edge, inputType }) => {
             putCaretAt(caret());
 
             const keyEvent = press(line, key);
@@ -1232,7 +1333,7 @@ describe("editing text on the page", () => {
 
     describe("line breaks", () => {
       const LINES = "One\r\nTwo\u2028Three\vFour";
-      let execCommand: ReturnType<typeof vi.fn>;
+      let execCommand: Mock;
       let summary: HTMLElement;
 
       beforeEach(() => {
@@ -1326,6 +1427,62 @@ describe("editing text on the page", () => {
           expect(inputBefore(summary, { inputType }).defaultPrevented).toBe(false);
         }
       );
+    });
+
+    describe("a gesture that starts in the text being edited", () => {
+      const GESTURES = ["pointerdown", "mousedown", "touchstart", "dragstart"];
+      let heard: string[];
+
+      const gesturesFrom = (element: Element) =>
+        GESTURES.map(
+          (name) =>
+            element.dispatchEvent(new Event(name, { bubbles: true, cancelable: true })) && name
+        );
+
+      beforeEach(() => {
+        heard = [];
+        for (const name of GESTURES) main.addEventListener(name, () => heard.push(name));
+      });
+
+      it("reaches the page above it before the edit and after it, and not while it lasts", async () => {
+        gesturesFrom(heading);
+        expect(heard).toEqual(GESTURES);
+
+        click(heading);
+        heard = [];
+        const results = gesturesFrom(heading);
+        expect(heard).toEqual([]);
+        expect(results).toEqual(GESTURES);
+
+        heading.dispatchEvent(new FocusEvent("blur"));
+        await flushMutations();
+        gesturesFrom(heading);
+        expect(heard).toEqual(GESTURES);
+      });
+
+      it("is not cancelled, and the editor of the page still hears it", () => {
+        click(heading);
+        const onTheText = vi.fn();
+        heading.addEventListener("pointerdown", onTheText);
+
+        heading.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true }));
+
+        expect(onTheText).toHaveBeenCalledTimes(1);
+        document.getSelection()?.collapse(textIn(heading), 2);
+        expect(document.getSelection()?.anchorOffset).toBe(2);
+      });
+
+      it("leaves a press outside the text to the page, and the press ends the edit", async () => {
+        click(heading);
+        heard = [];
+
+        main.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        heading.dispatchEvent(new FocusEvent("blur"));
+        await flushMutations();
+
+        expect(heard).toEqual(["pointerdown"]);
+        expect(heading.hasAttribute("contenteditable")).toBe(false);
+      });
     });
 
     it("ends the edit when the text loses the focus", async () => {
@@ -1445,6 +1602,27 @@ describe("editing text on the page", () => {
       expect(heading.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
     });
 
+    it("ends the edit when the page renders the text of another field into the edited element, as a list does that reuses its elements after its rows moved", async () => {
+      click(heading);
+      type(heading, "Hello world");
+
+      (heading.firstChild as Text).data = stega("Lead", "lead");
+      await flushMutations();
+
+      expect(heading.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      expect(heading.textContent).toBe("Lead");
+
+      await pause();
+      expect(sentToEndpoint()).toEqual([
+        expect.objectContaining({ key: "title", value: "Hello world" }),
+      ]);
+
+      click(heading);
+      type(heading, "Lead!");
+      await pause();
+      expect(sentToEndpoint().at(-1)).toMatchObject({ base: "Lead", key: "lead", value: "Lead!" });
+    });
+
     it("ends the edit of a text the page removed", async () => {
       click(heading);
       type(heading, "Hello world");
@@ -1458,6 +1636,136 @@ describe("editing text on the page", () => {
       await flushMutations();
       click(lead);
       expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("goes on with the edit in the element the page rendered in place of the edited one, as after a move of its row", async () => {
+      click(heading);
+
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.getAttribute("contenteditable")).not.toBeNull();
+
+      type(rendered, "Hello!");
+      press(rendered, "Enter");
+      await flushMutations();
+
+      expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello!" });
+    });
+
+    it("goes on with what the editor had typed, not with the older text the page rendered again", async () => {
+      click(heading);
+      type(heading, "Hello world");
+
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.textContent).toBe("Hello world");
+
+      press(rendered, "Enter");
+      await flushMutations();
+      await pause();
+
+      expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello world" });
+    });
+
+    it("does not go on with the edit once the editor began to edit another text", async () => {
+      const lead = render(stega("Lead", "lead"));
+      await flushMutations();
+      click(heading);
+
+      heading.remove();
+      await flushMutations();
+      click(lead);
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+    });
+
+    it("does not go on with the edit once the focus is in another control of the page", async () => {
+      const search = document.createElement("input");
+      main.append(search);
+      click(heading);
+
+      heading.remove();
+      await flushMutations();
+      search.focus();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      expect(document.activeElement).toBe(search);
+    });
+
+    it("begins the edit of a text clicked the moment the page rendered it, before the overlay knew its element", async () => {
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+
+      click(rendered);
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("waits no longer for a clicked text to be registered once the overlay is gone", async () => {
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+
+      click(rendered);
+      overlay.dispose();
+      await flushMutations();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("begins nothing later for a click on what shows no field", async () => {
+      const plain = render("No field here");
+
+      click(plain);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+    });
+
+    it("begins nothing later for a click on a link or a button beside a field, though a field is registered under the pointer by then", async () => {
+      const button = document.createElement("button");
+      button.textContent = "Menu";
+      main.append(button);
+      await flushMutations();
+
+      click(button);
+      const covering = render(stega("Lead", "lead"));
+      covering.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+    });
+
+    it("goes on once only, and not with an element that comes too late or shows another field", async () => {
+      click(heading);
+      heading.remove();
+      const lead = render(stega("Lead", "lead"));
+      await flushMutations();
+      expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+
+      const first = render(stega("Hello"), "h1");
+      await flushMutations();
+      expect(first.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+
+      first.remove();
+      await flushMutations();
+      vi.setSystemTime(Date.now() + EDIT_RESUMED_WITHIN_MS + 1);
+      const late = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(late.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
     });
 
     it("says when the save failed", async () => {
@@ -1863,7 +2171,7 @@ describe("editing text on the page", () => {
       stubAdminWindow({ postMessage: postToAdmin });
       headerLabel = render(stega("Docs", "label", HEADER), "a");
       categoryName = render(stega("News", "name", CATEGORY), "span");
-      start();
+      start({ otherDocuments: "inline" });
       await flushMutations();
       postFromAdmin({
         open: [PAGE],
@@ -1971,9 +2279,8 @@ describe("editing text on the page", () => {
       click(style);
 
       expect(style.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...HEADER, key: "nav.r2.style", path: "nav.1.style" }),
-      ]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(open).toHaveBeenCalledWith(`${ADMIN_ORIGIN}/admin/edit`, "_blank");
     });
 
     it("saves a text of another document without the white space its template puts around it", async () => {
@@ -1996,9 +2303,8 @@ describe("editing text on the page", () => {
       click(categoryName);
 
       expect(categoryName.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...CATEGORY, path: "name" }),
-      ]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(open).toHaveBeenCalledWith(`${ADMIN_ORIGIN}/admin/edit`, "_blank");
     });
 
     it("opens a document a drawer of the admin holds in the admin", async () => {
@@ -2017,13 +2323,14 @@ describe("editing text on the page", () => {
       ]);
     });
 
-    it("opens every other document in the admin when the site asks for it", () => {
-      ctx.otherDocuments = "admin";
+    it("opens every other document in the admin by default", () => {
+      ctx.otherDocuments = undefined;
 
       click(headerLabel);
 
       expect(headerLabel.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(0);
+      expect(open).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -2186,17 +2493,19 @@ describe("editing text on the page", () => {
     });
 
     it.each([
-      ["Delete", "before", "deleteContentForward", 3, 21],
+      ["Delete", "before", { caret: 3, edge: 21, inputType: "deleteContentForward" }],
       [
         "Backspace",
         "after",
-        "deleteContentBackward",
-        21 + "Headless CMS".length + 1,
-        21 + "Headless CMS".length,
+        {
+          caret: 21 + "Headless CMS".length + 1,
+          edge: 21 + "Headless CMS".length,
+          inputType: "deleteContentBackward",
+        },
       ],
     ])(
       "lets %s with the caret in the whitespace of the template %s the value delete from the edge of the value",
-      (key, _, inputType, caret, edge) => {
+      (key, _, { caret, edge, inputType }) => {
         caretAt(caret);
 
         const keyEvent = press(link, key);

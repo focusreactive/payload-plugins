@@ -12,6 +12,7 @@ import {
   TooltipLegendRow,
 } from "../../../ui/Tooltip";
 import { formatRelativeTime } from "../format";
+import { useCurrentMinute } from "../../../hooks/useCurrentMinute";
 import type { AbExperimentListRow } from "../../../../../types/ab";
 import { OutcomeBadge } from "./components/OutcomeBadge";
 import { daysRunning } from "./utils/daysRunning";
@@ -24,6 +25,8 @@ export function AbExperimentsTable({
   rows: AbExperimentListRow[];
   onOpen: (manifestKey: string) => void;
 }) {
+  const now = useCurrentMinute();
+
   return (
     <div className="overflow-hidden rounded-(--style-radius-m) border border-(--theme-border-color) bg-(--theme-elevation-0)">
       <table className="w-full border-collapse [&_.ab-updated]:font-mono [&_.ab-updated]:text-[11px] [&_.ab-updated]:text-(--theme-elevation-500) [&_.num]:text-right [&_.num]:tabular-nums [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_td]:border-b [&_td]:border-(--theme-elevation-100) [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-[13px] [&_td]:text-(--theme-elevation-900) [&_tbody_tr:hover]:bg-(--theme-elevation-50) [&_tbody_tr]:cursor-pointer [&_thead_th]:border-b [&_thead_th]:border-(--theme-border-color) [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_th]:px-3 [&_th]:py-[11px] [&_thead_th]:text-left [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:text-(--theme-elevation-500)">
@@ -121,7 +124,7 @@ export function AbExperimentsTable({
                 </div>
               </td>
               <td className="num">{row.variantCount}</td>
-              <td className="num">{daysRunning(row.startedAt)}</td>
+              <td className="num">{now === null ? "—" : daysRunning(row.startedAt, now)}</td>
               <td className="num">{formatNumber(row.visitors)}</td>
               <td className="num">{formatNumber(row.conversions)}</td>
               <td className="num">
@@ -142,7 +145,7 @@ export function AbExperimentsTable({
                   }}
                 />
               </td>
-              <td className="num ab-updated">{formatRelativeTime(row.lastUpdated)}</td>
+              <td className="num ab-updated">{formatRelativeTime(row.lastUpdated, now)}</td>
               <td className="num">
                 <ChevronRight size={14} style={{ color: "var(--theme-elevation-300)" }} />
               </td>

@@ -1,11 +1,12 @@
+import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 import type { Page } from "@/payload-types";
 
 import { overrideAuth } from "./overrideAuth";
-import { createMcpTools } from "./tools";
-import type { McpToolsRegistry } from "./tools";
+import { createMcpTools, type McpToolsRegistry } from "./tools";
 import { uploadImage } from "./tools/uploadImage";
 
 const registry: McpToolsRegistry = {
@@ -191,6 +192,7 @@ export const mcpPluginConfig = mcpPlugin({
     tools: [
       ...createMcpTools(registry),
       uploadImage,
+      ...workflowMcpTools(),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ] as any,
   },
@@ -198,11 +200,12 @@ export const mcpPluginConfig = mcpPlugin({
   // collection fields, so a leading UI field lands directly under it.
   overrideApiKeyCollection: (collection) => ({
     ...collection,
-    admin: { ...collection.admin, defaultColumns: ["label", "user", "updatedAt"] },
-    // `reveal` mounts Payload's `POST /api/payload-mcp-api-keys/:id/api-key/reveal`
-    // so the stored (encrypted) key can be shown again after save. The endpoint runs
-    // the collection's read + update access, which the MCP plugin restricts to the
-    // key's own user, so only the owner can reveal a key (admins included).
+    admin: {
+      ...collection.admin,
+      defaultColumns: ["label", "user", "updatedAt"],
+      group: ADMIN_GROUPS.teamAndAccess,
+    },
+    // Payload's reveal endpoint runs read and update access, which the policy limits to the key's own user.
     auth: {
       ...(typeof collection.auth === "object" ? collection.auth : {}),
       useAPIKey: { reveal: true },

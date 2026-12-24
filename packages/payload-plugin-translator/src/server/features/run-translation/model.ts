@@ -1,22 +1,8 @@
-import { z } from "zod";
-import type { CollectionSlug } from "payload";
+import type { PayloadRequest } from "payload";
 
-import { JobIdSchema } from "../../shared/index.js";
+import type { ManagedDocuments } from "../../shared/payload/ManagedDocuments.types";
 
-/**
- * Input validation schema.
- *
- * `id` comes from the URL route param (always a string at the HTTP edge),
- * but we reuse the canonical JobIdSchema so the contract stays consistent
- * with batch cancel.
- */
-export const RunInputSchema = z.object({
-  id: JobIdSchema,
-});
-
-/**
- * Handler configuration
- */
 export type RunConfig = {
-  availableCollections: Set<CollectionSlug>;
+  managed: ManagedDocuments;
+  mayManageJobs(req: PayloadRequest): Promise<boolean>;
 };

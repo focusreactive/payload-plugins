@@ -1,19 +1,20 @@
-import type { VeEditedField, VeMediaOption, VePickedMedia } from "../../shared/protocol.js";
-import type { BadgeAction } from "../overlay/editBadge.js";
-import type { FieldTracker } from "../overlay/fieldTracker.js";
-import type { ImageEdit, ShownImage } from "./editTransport.js";
-import type { MediaApiOf } from "./mediaLibrary.js";
-import type { PageFields } from "./pageFields.js";
-import type { BuildImageUrl } from "./shownImage.js";
+import {
+  type VeEditedField,
+  type VeMediaOption,
+  type VePickedMedia,
+  DATA_VE_LIVE_RICH_TEXT_ATTR,
+  DATA_VE_VALUE_ID_ATTR,
+} from "../../shared/protocol";
+import type { BadgeAction } from "../overlay/editBadge";
+import type { FieldTracker } from "../overlay/fieldTracker";
+import type { ImageEdit, ShownImage } from "./editTransport";
+import { type MediaApiOf, createMediaLibrary } from "./mediaLibrary";
+import { type PageFields, isPageField } from "./pageFields";
+import { type BuildImageUrl, absoluteUrlOf, showMedia } from "./shownImage";
 
-import { DATA_VE_LIVE_RICH_TEXT_ATTR, DATA_VE_VALUE_ID_ATTR } from "../../shared/protocol.js";
-
-import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
-import { opensInTheAdmin } from "../visualEditingField.js";
-import { createMediaLibrary } from "./mediaLibrary.js";
-import { createMediaPicker } from "./mediaPicker.js";
-import { isPageField } from "./pageFields.js";
-import { absoluteUrlOf, showMedia } from "./shownImage.js";
+import { readMarkerFromAttrs } from "../overlay/markerExtractor";
+import { opensInTheAdmin } from "../visualEditingField";
+import { createMediaPicker } from "./mediaPicker";
 
 export type ImageReplacementCtx = {
   payloadApi: string;

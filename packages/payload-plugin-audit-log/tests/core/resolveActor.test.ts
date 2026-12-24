@@ -65,13 +65,13 @@ describe("resolveActor", () => {
     expect(r.via).toBe("rest");
   });
 
-  it("detects admin users by referer", () => {
+  it("puts a signed-in user of the admin collection on the admin channel", () => {
     const r = resolveActor(
       {
         context: {},
         user: { id: 2, collection: "users", email: "e@example.com", _strategy: "local-jwt" },
         payloadAPI: "REST",
-        headers: headers("https://site.io/admin/collections/posts/1"),
+        headers: headers(),
       },
       undefined
     );
@@ -137,25 +137,38 @@ describe("resolveActor", () => {
     expect(fromScope.actor).toEqual({ type: "system", source: "inferred" });
   });
 
-  it("matches the admin route by URL path, honouring a custom admin route", () => {
-    const user = { id: 2, collection: "users", email: "e@example.com" };
-    const via = (referer: string, admin?: string) =>
+  it("takes the channel from how the caller signed in, never from the Referer header", () => {
+    const panelReferer = headers("https://site.io/admin/collections/posts/1");
+    const via = (user: Record<string, unknown> | null, adminUser?: string) =>
       resolveActor(
         {
           context: {},
           user,
           payloadAPI: "REST",
-          headers: headers(referer),
-          payload: admin ? { config: { routes: { admin } } } : undefined,
+          headers: panelReferer,
+          payload: adminUser ? { config: { admin: { user: adminUser } } } : undefined,
         },
         undefined
       ).via;
-    expect(via("https://site.io/administration/x")).toBe("rest");
-    expect(via("https://site.io/blog/admin")).toBe("rest");
-    expect(via("https://site.io/admin")).toBe("admin");
-    expect(via("https://site.io/cms/collections/posts", "/cms")).toBe("admin");
-    expect(via("https://site.io/admin/collections/posts", "/cms")).toBe("rest");
-    expect(via("not a url")).toBe("rest");
+    expect(via(null)).toBe("rest");
+    expect(via({ id: 2, collection: "customers", _strategy: "local-jwt" })).toBe("rest");
+    expect(via({ id: 2, collection: "users", _strategy: "api-key" })).toBe("rest");
+    expect(via({ id: 2, collection: "users", _strategy: "local-jwt" })).toBe("admin");
+    expect(via({ id: 2, collection: "staff", _strategy: "local-jwt" }, "staff")).toBe("admin");
+    expect(via({ id: 2, collection: "users", _strategy: "local-jwt" }, "staff")).toBe("rest");
+  });
+
+  it("puts a panel user who sends a token in the Authorization header on the REST channel", () => {
+    const r = resolveActor(
+      {
+        context: {},
+        user: { id: 2, collection: "users", _strategy: "local-jwt" },
+        payloadAPI: "REST",
+        headers: new Headers({ authorization: "JWT token" }),
+      },
+      undefined
+    );
+    expect(r.via).toBe("rest");
   });
 
   it("stores the explicit actor docId as a string", () => {

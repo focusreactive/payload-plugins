@@ -1,25 +1,25 @@
-import type { Endpoint, Payload, PayloadRequest, SelectType } from "payload";
+import type { Payload, PayloadRequest } from "payload";
 
-import { headersWithCors } from "payload";
-
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type { VeEditedField } from "../../shared/protocol.js";
-import type { StoredDocument } from "../storedDocument.js";
-
+import type { EditableSchema } from "../../shared/editableSchema/editableSchema";
 import {
+  type SaveRefusal,
   CHANGED_ELSEWHERE,
   NOT_EDITABLE,
   REQUEST_UNREADABLE,
   SAVE_FAILED,
-} from "../../shared/fieldEdit.js";
-import { topLevelNameOf } from "../../shared/fieldKey.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { jsonBodyOf } from "../endpointJson.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
-import { schemaCacheOf } from "../schemaCache.js";
-import { storedDocumentOf } from "../storedDocument.js";
-import { holdsRowAt } from "./editedField.js";
+} from "../../shared/fieldEdit";
+import type { VeEditedField } from "../../shared/protocol";
+import { type RegisterEndpoint, pathInPlugin } from "../guarded";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument";
+
+import { topLevelNameOf } from "../../shared/fieldKey";
+import { documentAddressOf } from "../../shared/veDocument";
+import { json } from "../endpointJson";
+import { isFromTheOriginOfTheServer } from "../requestOrigin";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
+import { schemaCacheOf } from "../schemaCache";
+import { timingsOf, type Timings } from "../serverTiming";
+import { holdsRowAt } from "./editedField";
 
 export type SignedInRequest = PayloadRequest & { user: NonNullable<PayloadRequest["user"]> };
 
@@ -28,19 +28,31 @@ export type DraftField = {
   document: StoredDocument;
   schema: EditableSchema;
   shown: unknown;
+  readShown(): Promise<unknown>;
   readStored(): Promise<unknown>;
   heldRowBefore(rowKey: string): Promise<boolean>;
   save(data: Record<string, unknown>): Promise<unknown>;
+  saveAsStored(data: Record<string, unknown>): Promise<unknown>;
 };
 
-type Refusal = { reason: SaveRefusal; status: number };
+export type Refusal = { reason: SaveRefusal; status: number };
+
+export type Operation<Answer extends object> = RegisterEndpoint & {
+  run(req: SignedInRequest, raw: unknown): Promise<Answer | Refusal>;
+};
 
 type DraftFieldEndpoint<Asked extends VeEditedField, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
-  answer(field: DraftField, asked: Asked, req: SignedInRequest): Promise<Answer | Refusal>;
+  answer(
+    field: DraftField,
+    asked: Asked,
+    req: SignedInRequest,
+    timings: Timings
+  ): Promise<Answer | Refusal>;
   refusedAnswer: object;
   inTurnPerDocument?: boolean;
+  maxBodyBytes?: number;
 };
 
 const ANSWERED = 200;
@@ -75,7 +87,7 @@ export const FIELD_CHANGED_SINCE_SHOWN = refusalOfStatus(CHANGED_SINCE_SHOWN);
 
 export const DOCUMENT_NOT_UPDATABLE = refusalOfStatus(FORBIDDEN);
 
-const NOT_SIGNED_IN = refusalOfStatus(SIGNED_OUT);
+const FROM_ANOTHER_ORIGIN = refusalOfStatus(FORBIDDEN);
 
 export const BODY_UNREADABLE: Refusal = { reason: REQUEST_UNREADABLE, status: UNREADABLE };
 
@@ -93,14 +105,11 @@ const refusalOfFailure = (error: unknown): Refusal => {
 const isRefusal = (answered: object): answered is Refusal => "reason" in answered;
 
 const namesLocaleOf = (payload: Payload, locale: string | undefined): boolean =>
-  isLocaleOf(payload, locale) && (locale !== undefined || !payload.config.localization);
+  projectLocaleOf(payload, locale) !== null &&
+  (locale !== undefined || !payload.config.localization);
 
 const inLocaleOfProject = <Asked extends VeEditedField>(payload: Payload, asked: Asked): Asked =>
   payload.config.localization ? asked : { ...asked, locale: undefined };
-
-const selectOf = (key: string): SelectType => ({
-  [topLevelNameOf(key)]: true,
-});
 
 const draftFieldOf = async (
   req: SignedInRequest,
@@ -119,18 +128,20 @@ const draftFieldOf = async (
   if (!schema) return FIELD_NOT_EDITABLE;
 
   const { key, locale } = asked;
-  const read = { depth: 0, locale, select: selectOf(key), user };
+  const read = { depth: 0, locale, user };
   const shown = await document.readAsTheEditor(read);
   const { autosave } = drafts;
   return {
     autosave,
     document,
     heldRowBefore: (rowKey) =>
-      document.anyLatestVersionHolds(locale, topLevelNameOf(rowKey), (version) =>
+      document.anyLatestVersionHolds(user, locale, topLevelNameOf(rowKey), (version) =>
         holdsRowAt(version, rowKey)
       ),
+    readShown: () => document.readAsTheEditor({ ...read, fallbackLocale: false }),
     readStored: () => document.readAsStored(read),
-    save: (data) => document.saveDraft({ autosave, data, locale, user }),
+    save: (data) => document.saveDraft({ autosave, data, key, locale, user }),
+    saveAsStored: (data) => document.saveDraftAsStored({ autosave, data, key, locale, user }),
     schema,
     shown,
   };
@@ -158,68 +169,90 @@ const afterEarlierAnswersOf = async <Answered>(
   }
 };
 
-const isSignedIn = (req: PayloadRequest): req is SignedInRequest => Boolean(req.user);
-
-const respond = (body: object, status: number, req: PayloadRequest): Response =>
-  Response.json(body, {
-    headers: headersWithCors({ headers: new Headers({ "Cache-Control": "no-store" }), req }),
-    status,
-  });
-
 type SignedInEndpoint<Asked, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
-  answer(req: SignedInRequest, asked: Asked): Promise<Answer | Refusal>;
+  answer(req: SignedInRequest, asked: Asked, timings: Timings): Promise<Answer | Refusal>;
   refusedAnswer: object;
+  maxBodyBytes?: number;
+  fromTheAdminAlone?: boolean;
 };
 
 export const signedInEndpoint = <Asked, Answer extends object>({
   answer,
+  fromTheAdminAlone = false,
+  maxBodyBytes,
   path,
   readAsked,
   refusedAnswer,
-}: SignedInEndpoint<Asked, Answer>): Endpoint => {
-  const refuse = ({ reason, status }: Refusal, req: PayloadRequest): Response =>
-    respond({ ...refusedAnswer, reason }, status, req);
+}: SignedInEndpoint<Asked, Answer>): Operation<Answer> => {
+  const refuse = ({ reason, status }: Refusal, timings: Timings): Response =>
+    json({ ...refusedAnswer, reason }, status, timings);
 
-  return {
-    handler: async (req) => {
-      if (!isSignedIn(req)) return refuse(NOT_SIGNED_IN, req);
-
-      const asked = readAsked(await jsonBodyOf(req));
-      if (!asked) return refuse(BODY_UNREADABLE, req);
-
-      try {
-        const answered = await answer(req, asked);
-        return isRefusal(answered) ? refuse(answered, req) : respond(answered, ANSWERED, req);
-      } catch (error) {
-        return refuse(refusalOfFailure(error), req);
+  const run = async (
+    req: SignedInRequest,
+    raw: unknown,
+    timings: Timings = timingsOf()
+  ): Promise<Answer | Refusal> => {
+    if (fromTheAdminAlone && !isFromTheOriginOfTheServer(req)) return FROM_ANOTHER_ORIGIN;
+    const asked = readAsked(raw);
+    if (!asked) return BODY_UNREADABLE;
+    try {
+      return await answer(req, asked, timings);
+    } catch (error) {
+      const refusal = refusalOfFailure(error);
+      if (refusal.status === FAILED) {
+        req.payload.logger.error({ err: error, msg: `[visual-editing] ${path} failed` });
       }
-    },
-    method: "post",
-    path,
+      return refusal;
+    }
   };
+
+  const register: RegisterEndpoint = (guard) =>
+    guard.endpoint({
+      capability: "editInline",
+      handler: async ({ input, req }) => {
+        const timings = timingsOf();
+        const answered = await run(req as SignedInRequest, input, timings);
+        return isRefusal(answered) ? refuse(answered, timings) : json(answered, ANSWERED, timings);
+      },
+      input: (raw: unknown) => raw,
+      kind: "panel",
+      maxBodyBytes,
+      method: "post",
+      path: pathInPlugin(path),
+    });
+
+  return Object.assign(register, { run });
 };
 
 export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends object>({
   answer,
   inTurnPerDocument = false,
+  maxBodyBytes,
   path,
   readAsked,
   refusedAnswer,
-}: DraftFieldEndpoint<Asked, Answer>): Endpoint => {
-  const answerAbout = async (req: SignedInRequest, asked: Asked): Promise<Answer | Refusal> => {
-    const field = await draftFieldOf(req, asked);
-    return isRefusal(field) ? field : answer(field, asked, req);
+}: DraftFieldEndpoint<Asked, Answer>): Operation<Answer> => {
+  const answerAbout = async (
+    req: SignedInRequest,
+    asked: Asked,
+    timings: Timings
+  ): Promise<Answer | Refusal> => {
+    const field = await timings.measure("read", () => draftFieldOf(req, asked));
+    return isRefusal(field)
+      ? field
+      : timings.measure("answer", () => answer(field, asked, req, timings));
   };
 
   return signedInEndpoint({
-    answer: (req, posted: Asked) => {
+    answer: (req, posted: Asked, timings) => {
       const asked = inLocaleOfProject(req.payload, posted);
       return inTurnPerDocument
-        ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked))
-        : answerAbout(req, asked);
+        ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked, timings))
+        : answerAbout(req, asked, timings);
     },
+    maxBodyBytes,
     path,
     readAsked,
     refusedAnswer,

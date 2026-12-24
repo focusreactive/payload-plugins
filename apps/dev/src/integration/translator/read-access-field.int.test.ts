@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CollectionConfig } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildTestCollections } from "./testCollections";
 import { callEndpoint } from "./callEndpoint";
 
@@ -69,7 +68,7 @@ describe("a host `read` rule decides what the plugin may translate", () => {
   });
 
   const translateTitle = (user: Record<string, unknown>) =>
-    callEndpoint(ctx.payload, "post", "/translate/field", {
+    callEndpoint(ctx.payload, "post", "/translator/field", {
       user: user as never,
       body: {
         collection_slug: "docs",

@@ -68,25 +68,29 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
     media: Media;
     page: Page;
+    testimonials: Testimonial;
     categories: Category;
     authors: Author;
     posts: Post;
-    testimonials: Testimonial;
     header: Header;
     footer: Footer;
     globalBlock: GlobalBlock;
-    'document-embeddings': DocumentEmbedding;
-    redirects: Redirect;
-    'seo-keyphrases': SeoKeyphrase;
     presets: Preset;
+    'page-templates': PageTemplate;
+    'workflow-instances': WorkflowInstance;
+    redirects: Redirect;
+    users: User;
+    'audit-events': AuditEvent;
+    'payload-mcp-api-keys': PayloadMcpApiKey;
+    'document-embeddings': DocumentEmbedding;
+    'ab-experiments': AbExperiment;
+    'seo-keyphrases': SeoKeyphrase;
     comments: Comment;
     'comment-reads': CommentRead;
-    'ab-experiments': AbExperiment;
-    'payload-mcp-api-keys': PayloadMcpApiKey;
-    'audit-events': AuditEvent;
+    'translator-runs': TranslatorRun;
+    'workflow-events': WorkflowEvent;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-folders': FolderInterface;
@@ -100,25 +104,29 @@ export interface Config {
     };
   };
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     page: PageSelect<false> | PageSelect<true>;
+    testimonials: TestimonialsSelect<false> | TestimonialsSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
-    testimonials: TestimonialsSelect<false> | TestimonialsSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     globalBlock: GlobalBlockSelect<false> | GlobalBlockSelect<true>;
-    'document-embeddings': DocumentEmbeddingsSelect<false> | DocumentEmbeddingsSelect<true>;
-    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
-    'seo-keyphrases': SeoKeyphrasesSelect<false> | SeoKeyphrasesSelect<true>;
     presets: PresetsSelect<false> | PresetsSelect<true>;
+    'page-templates': PageTemplatesSelect<false> | PageTemplatesSelect<true>;
+    'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
+    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
+    'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
+    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
+    'document-embeddings': DocumentEmbeddingsSelect<false> | DocumentEmbeddingsSelect<true>;
+    'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
+    'seo-keyphrases': SeoKeyphrasesSelect<false> | SeoKeyphrasesSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
-    'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
-    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
-    'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
+    'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
+    'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
@@ -140,11 +148,14 @@ export interface Config {
   };
   locale: 'en' | 'es';
   widgets: {
+    'workflows-plugin': WorkflowsPluginWidget;
     collections: CollectionsWidget;
   };
   user: User | PayloadMcpApiKey;
   jobs: {
     tasks: {
+      workflowsPluginEffect: TaskWorkflowsPluginEffect;
+      workflowsPluginTick: TaskWorkflowsPluginTick;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -189,34 +200,6 @@ export interface PayloadMcpApiKeyAuthOperations {
     email: string;
     password: string;
   };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  name: string;
-  role: 'admin' | 'author' | 'editor' | 'user';
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -355,8 +338,6 @@ export interface Page {
   id: number;
   _abPassPercentage?: number | null;
   title: string;
-  header?: (number | null) | Header;
-  footer?: (number | null) | Footer;
   hero: HeroBlock[];
   blocks: (
     | ContentBlock
@@ -384,11 +365,14 @@ export interface Page {
   generateSlug?: boolean | null;
   slug: string;
   parent?: (number | null) | Page;
+  header?: (number | null) | Header;
+  footer?: (number | null) | Footer;
   breadcrumbs?:
     | {
         doc?: (number | null) | Page;
         url?: string | null;
         label?: string | null;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -412,83 +396,15 @@ export interface Page {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "header".
+ * via the `definition` "HeroBlock".
  */
-export interface Header {
-  id: number;
-  /**
-   * Internal name, shown only in the admin.
-   */
-  name?: string | null;
-  logo: number | Media;
-  navItems?:
-    | {
-        label: string;
-        type: 'link' | 'dropdown';
-        link?: {
-          type?: ('reference' | 'custom' | 'customPage') | null;
-          reference?:
-            | ({
-                relationTo: 'page';
-                value: number | Page;
-              } | null)
-            | ({
-                relationTo: 'posts';
-                value: number | Post;
-              } | null);
-          url?: string | null;
-          customPage?: ('blog' | 'search') | null;
-          newTab?: boolean | null;
-        };
-        dropdown?: {
-          featured?: {
-            enabled?: boolean | null;
-            eyebrow?: string | null;
-            title?: string | null;
-            description?: string | null;
-            link?: {
-              label?: string | null;
-              type?: ('reference' | 'custom' | 'customPage') | null;
-              reference?:
-                | ({
-                    relationTo: 'page';
-                    value: number | Page;
-                  } | null)
-                | ({
-                    relationTo: 'posts';
-                    value: number | Post;
-                  } | null);
-              url?: string | null;
-              customPage?: ('blog' | 'search') | null;
-              newTab?: boolean | null;
-            };
-          };
-          links?:
-            | {
-                title: string;
-                description?: string | null;
-                link?: {
-                  type?: ('reference' | 'custom' | 'customPage') | null;
-                  reference?:
-                    | ({
-                        relationTo: 'page';
-                        value: number | Page;
-                      } | null)
-                    | ({
-                        relationTo: 'posts';
-                        value: number | Post;
-                      } | null);
-                  url?: string | null;
-                  customPage?: ('blog' | 'search') | null;
-                  newTab?: boolean | null;
-                };
-                id?: string | null;
-              }[]
-            | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
+export interface HeroBlock {
+  heading?: SectionHeadingFields;
+  variant: 'showcase' | 'centered';
+  image?: {
+    image?: (number | null) | Media;
+    aspectRatio?: ('16/9' | '3/2' | '4/3' | '1/1' | '3/4' | 'auto') | null;
+  };
   actions?:
     | {
         link: {
@@ -508,12 +424,41 @@ export interface Header {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
+  section?: {
+    theme?: ('light' | 'dark' | 'light-gray' | 'dark-gray') | null;
+    maxWidth?: ('none' | 'base') | null;
+    paddingY?: ('none' | 'base' | 'large') | null;
+    paddingX?: ('none' | 'base') | null;
+    background?: {
+      /**
+       * Pick an image or video from the "Background" folder.
+       */
+      media?: (number | null) | Media;
+      overlay?: ('black' | 'white') | null;
+      opacity?: number | null;
+    };
+  };
+  _hidden?: boolean | null;
+  translatorKitSource?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'hero';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SectionHeadingFields".
+ */
+export interface SectionHeadingFields {
+  eyebrow?: string | null;
+  /**
+   * Wrap a word in *asterisks* to accent it in the brand colour.
+   */
+  title?: string | null;
+  description?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -615,6 +560,7 @@ export interface ContentBlock {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -634,21 +580,10 @@ export interface ContentBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "SectionHeadingFields".
- */
-export interface SectionHeadingFields {
-  eyebrow?: string | null;
-  /**
-   * Wrap a word in *asterisks* to accent it in the brand colour.
-   */
-  title?: string | null;
-  description?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -673,6 +608,7 @@ export interface FaqBlock {
       };
       [k: string]: unknown;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -690,6 +626,7 @@ export interface FaqBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'faq';
@@ -703,6 +640,7 @@ export interface TestimonialsListBlock {
   testimonialItems?:
     | {
         testimonial: number | Testimonial;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -727,6 +665,7 @@ export interface TestimonialsListBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'testimonialsList';
@@ -782,6 +721,14 @@ export interface CardsGridBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
@@ -806,6 +753,7 @@ export interface CardsGridBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   /**
@@ -830,6 +778,7 @@ export interface CardsGridBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'cardsGrid';
@@ -859,6 +808,7 @@ export interface CarouselBlock {
       };
       [k: string]: unknown;
     } | null;
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   effect?: ('slide' | 'fade') | null;
@@ -877,6 +827,7 @@ export interface CarouselBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'carousel';
@@ -907,6 +858,7 @@ export interface LogosBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   alignVariant?: ('left' | 'center' | 'right') | null;
@@ -925,6 +877,7 @@ export interface LogosBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'logos';
@@ -945,8 +898,10 @@ export interface ChartBlock {
     dataPoints: {
       label: string;
       value: number;
+      translatorKitSource?: string | null;
       id?: string | null;
     }[];
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -964,6 +919,7 @@ export interface ChartBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'chart';
@@ -992,6 +948,7 @@ export interface CtaBandBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -1009,6 +966,7 @@ export interface CtaBandBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'ctaBand';
@@ -1037,6 +995,7 @@ export interface NewsletterBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'newsletter';
@@ -1049,6 +1008,7 @@ export interface StatsBlock {
   items: {
     value: string;
     label: string;
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -1066,6 +1026,7 @@ export interface StatsBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'stats';
@@ -1091,6 +1052,7 @@ export interface RawHtmlBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'rawHtml';
@@ -1123,135 +1085,6 @@ export interface Author {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "footer".
- */
-export interface Footer {
-  id: number;
-  /**
-   * Internal name, shown only in the admin.
-   */
-  name: string;
-  logo: number | Media;
-  description?: string | null;
-  linkGroups?:
-    | {
-        label: string;
-        links: {
-          link: {
-            label: string;
-            type?: ('reference' | 'custom' | 'customPage') | null;
-            reference?:
-              | ({
-                  relationTo: 'page';
-                  value: number | Page;
-                } | null)
-              | ({
-                  relationTo: 'posts';
-                  value: number | Post;
-                } | null);
-            url?: string | null;
-            customPage?: ('blog' | 'search') | null;
-            newTab?: boolean | null;
-          };
-          id?: string | null;
-        }[];
-        id?: string | null;
-      }[]
-    | null;
-  legalLinks?:
-    | {
-        link: {
-          label: string;
-          type?: ('reference' | 'custom' | 'customPage') | null;
-          reference?:
-            | ({
-                relationTo: 'page';
-                value: number | Page;
-              } | null)
-            | ({
-                relationTo: 'posts';
-                value: number | Post;
-              } | null);
-          url?: string | null;
-          customPage?: ('blog' | 'search') | null;
-          newTab?: boolean | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Icons in the bottom-right corner of the footer.
-   */
-  socialLinks?:
-    | {
-        platform: 'instagram' | 'x' | 'facebook' | 'youtube' | 'github' | 'tiktok' | 'linkedin';
-        link?: {
-          type?: 'custom' | null;
-          url?: string | null;
-          newTab?: boolean | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
-  copyrightText?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "HeroBlock".
- */
-export interface HeroBlock {
-  heading?: SectionHeadingFields;
-  variant: 'showcase' | 'centered';
-  image?: {
-    image?: (number | null) | Media;
-    aspectRatio?: ('16/9' | '3/2' | '4/3' | '1/1' | '3/4' | 'auto') | null;
-  };
-  actions?:
-    | {
-        link: {
-          label: string;
-          appearance?: ('default' | 'outline' | 'accent' | 'ghost' | 'link') | null;
-          type?: ('reference' | 'custom' | 'customPage') | null;
-          reference?:
-            | ({
-                relationTo: 'page';
-                value: number | Page;
-              } | null)
-            | ({
-                relationTo: 'posts';
-                value: number | Post;
-              } | null);
-          url?: string | null;
-          customPage?: ('blog' | 'search') | null;
-          newTab?: boolean | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
-  section?: {
-    theme?: ('light' | 'dark' | 'light-gray' | 'dark-gray') | null;
-    maxWidth?: ('none' | 'base') | null;
-    paddingY?: ('none' | 'base' | 'large') | null;
-    paddingX?: ('none' | 'base') | null;
-    background?: {
-      /**
-       * Pick an image or video from the "Background" folder.
-       */
-      media?: (number | null) | Media;
-      overlay?: ('black' | 'white') | null;
-      opacity?: number | null;
-    };
-  };
-  _hidden?: boolean | null;
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'hero';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "GlobalSectionSlotBlock".
  */
 export interface GlobalSectionSlotBlock {
@@ -1260,6 +1093,7 @@ export interface GlobalSectionSlotBlock {
    */
   reference: number | GlobalBlock;
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'globalSectionSlot';
@@ -1293,71 +1127,191 @@ export interface GlobalBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "document-embeddings".
+ * via the `definition` "header".
  */
-export interface DocumentEmbedding {
-  id: number;
-  documentId: string;
-  collection: 'page' | 'post';
-  locale: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "redirects".
- */
-export interface Redirect {
+export interface Header {
   id: number;
   /**
-   * The old address, e.g. /old-page. Letters, numbers and / - _ . ~ only, no spaces.
+   * Internal name, shown only in the admin.
    */
-  from: string;
-  to?: {
-    type?: ('reference' | 'custom') | null;
-    reference?:
-      | ({
-          relationTo: 'page';
-          value: number | Page;
-        } | null)
-      | ({
-          relationTo: 'posts';
-          value: number | Post;
-        } | null);
-    url?: string | null;
-  };
-  /**
-   * 307 = temporary (the old address comes back later), 308 = permanent (best for SEO when a page has moved for good).
-   */
-  type: '307' | '308';
-  /**
-   * Turn off to pause this redirect without deleting it.
-   */
-  isActive: boolean;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "seo-keyphrases".
- */
-export interface SeoKeyphrase {
-  id: number;
-  docCollection: string;
-  docId: string;
-  locale: string;
-  keyphrases:
+  name?: string | null;
+  logo: number | Media;
+  navItems?:
     | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+        label: string;
+        type: 'link' | 'dropdown';
+        link?: {
+          type?: ('reference' | 'custom' | 'customPage') | null;
+          reference?:
+            | ({
+                relationTo: 'page';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          url?: string | null;
+          customPage?: ('blog' | 'search') | null;
+          newTab?: boolean | null;
+        };
+        dropdown?: {
+          featured?: {
+            enabled?: boolean | null;
+            eyebrow?: string | null;
+            title?: string | null;
+            description?: string | null;
+            link?: {
+              label?: string | null;
+              type?: ('reference' | 'custom' | 'customPage') | null;
+              reference?:
+                | ({
+                    relationTo: 'page';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              url?: string | null;
+              customPage?: ('blog' | 'search') | null;
+              newTab?: boolean | null;
+            };
+          };
+          links?:
+            | {
+                title: string;
+                description?: string | null;
+                link?: {
+                  type?: ('reference' | 'custom' | 'customPage') | null;
+                  reference?:
+                    | ({
+                        relationTo: 'page';
+                        value: number | Page;
+                      } | null)
+                    | ({
+                        relationTo: 'posts';
+                        value: number | Post;
+                      } | null);
+                  url?: string | null;
+                  customPage?: ('blog' | 'search') | null;
+                  newTab?: boolean | null;
+                };
+                translatorKitSource?: string | null;
+                id?: string | null;
+              }[]
+            | null;
+        };
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
     | null;
-  intents?: string[] | null;
+  actions?:
+    | {
+        link: {
+          label: string;
+          appearance?: ('default' | 'outline' | 'accent' | 'ghost' | 'link') | null;
+          type?: ('reference' | 'custom' | 'customPage') | null;
+          reference?:
+            | ({
+                relationTo: 'page';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          url?: string | null;
+          customPage?: ('blog' | 'search') | null;
+          newTab?: boolean | null;
+        };
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer".
+ */
+export interface Footer {
+  id: number;
+  /**
+   * Internal name, shown only in the admin.
+   */
+  name: string;
+  logo: number | Media;
+  description?: string | null;
+  linkGroups?:
+    | {
+        label: string;
+        links: {
+          link: {
+            label: string;
+            type?: ('reference' | 'custom' | 'customPage') | null;
+            reference?:
+              | ({
+                  relationTo: 'page';
+                  value: number | Page;
+                } | null)
+              | ({
+                  relationTo: 'posts';
+                  value: number | Post;
+                } | null);
+            url?: string | null;
+            customPage?: ('blog' | 'search') | null;
+            newTab?: boolean | null;
+          };
+          translatorKitSource?: string | null;
+          id?: string | null;
+        }[];
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  legalLinks?:
+    | {
+        link: {
+          label: string;
+          type?: ('reference' | 'custom' | 'customPage') | null;
+          reference?:
+            | ({
+                relationTo: 'page';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          url?: string | null;
+          customPage?: ('blog' | 'search') | null;
+          newTab?: boolean | null;
+        };
+        translatorKitSource?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Icons in the bottom-right corner of the footer.
+   */
+  socialLinks?:
+    | {
+        platform: 'instagram' | 'x' | 'facebook' | 'youtube' | 'github' | 'tiktok' | 'linkedin';
+        link?: {
+          type?: 'custom' | null;
+          url?: string | null;
+          newTab?: boolean | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  copyrightText?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * One preset = one block type. Add one block to store its field values.
@@ -1586,6 +1540,14 @@ export interface Preset {
                 | 'lightbulb'
                 | 'monitor'
                 | 'notification-box'
+                | 'mic'
+                | 'pen-line'
+                | 'signpost'
+                | 'chart-line'
+                | 'phone'
+                | 'mail'
+                | 'funnel'
+                | 'trending-up'
               )
             | null;
           description?: string | null;
@@ -1887,83 +1849,224 @@ export interface Preset {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comments".
+ * via the `definition` "page-templates".
  */
-export interface Comment {
+export interface PageTemplate {
   id: number;
-  documentId?: number | null;
-  collectionSlug?: string | null;
-  /**
-   * Slug of the Payload global being commented on. Null = collection document comment.
-   */
-  globalSlug?: string | null;
-  /**
-   * Dot-notation path of the field being commented on. Null = document-level.
-   */
-  fieldPath?: string | null;
-  /**
-   * Locale for field-level comments. Null = document-level (shown in all locales).
-   */
-  locale?: string | null;
-  text: string;
-  mentions?:
+  name: string;
+  preview?: (number | null) | Media;
+  collection: 'page';
+  content:
     | {
-        user?: (number | null) | User;
-        /**
-         * Original user id captured at mention time.
-         */
-        userIdSnapshot?: number | null;
-        /**
-         * Display name captured at mention time; used after the user is deleted.
-         */
-        displayNameSnapshot?: string | null;
-        id?: string | null;
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances".
+ */
+export interface WorkflowInstance {
+  id: number;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage: string;
+  status: 'active' | 'completed' | 'aborted';
+  fields?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  activities?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  fired?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  visit: number;
+  visited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  nextSeq: number;
+  startedBy?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  schemaVersion: number;
+  definitionVersion?: string | null;
+  assignees?: string | null;
+  revision: number;
+  activeKey: string;
+  completedAt?: string | null;
+  publishedAt?: string | null;
+  approved?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects".
+ */
+export interface Redirect {
+  id: number;
+  /**
+   * The old address, e.g. /old-page. Letters, numbers and / - _ . ~ only, no spaces.
+   */
+  from: string;
+  to?: {
+    type?: ('reference' | 'custom') | null;
+    reference?:
+      | ({
+          relationTo: 'page';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'posts';
+          value: number | Post;
+        } | null);
+    url?: string | null;
+  };
+  /**
+   * 307 = temporary (the old address comes back later), 308 = permanent (best for SEO when a page has moved for good).
+   */
+  type: '307' | '308';
+  /**
+   * Turn off to pause this redirect without deleting it.
+   */
+  isActive: boolean;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name: string;
+  role: 'admin' | 'author' | 'editor' | 'user';
+  ssoSubject?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
       }[]
     | null;
-  author?: (number | null) | User;
-  isResolved?: boolean | null;
-  resolvedBy?: (number | null) | User;
-  resolvedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
+  password?: string | null;
+  collection: 'users';
 }
 /**
+ * Read-only journal of who changed what and when.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comment-reads".
+ * via the `definition` "audit-events".
  */
-export interface CommentRead {
+export interface AuditEvent {
   id: number;
-  comment: number | Comment;
-  user: number | User;
-  readAt: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ab-experiments".
- */
-export interface AbExperiment {
-  id: number;
-  /**
-   * Internal URL path used as the experiment id; matches GA4 fr_ab_experiment.
-   */
-  manifestKey: string;
-  /**
-   * ID of the original (non-variant) document.
-   */
-  parentDocId: string;
-  parentCollection: string;
-  /**
-   * Locale this experiment row is scoped to; null when localization is disabled.
-   */
-  locale?: string | null;
-  /**
-   * Set to now() when the first variant for this parent+locale is published.
-   */
-  startedAt: string;
-  updatedAt: string;
-  createdAt: string;
+  occurredAt: string;
+  action: string;
+  status?: ('success' | 'failure') | null;
+  actor: {
+    type: 'user' | 'api_key' | 'agent' | 'system' | 'anonymous';
+    docId?: string | null;
+    collection?: string | null;
+    label?: string | null;
+    source?: ('context' | 'als' | 'auth' | 'inferred' | 'plugin') | null;
+  };
+  onBehalfOf?: {
+    collection?: string | null;
+    docId?: string | null;
+    label?: string | null;
+  };
+  agent?: {
+    keyId?: string | null;
+    name?: string | null;
+    model?: string | null;
+    tool?: string | null;
+  };
+  via?: ('admin' | 'rest' | 'graphql' | 'local' | 'mcp' | 'job') | null;
+  target?: {
+    kind?: ('collection' | 'global' | 'auth' | 'audit' | 'system') | null;
+    slug?: string | null;
+    docId?: string | null;
+    label?: string | null;
+    locale?: string | null;
+  };
+  changes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  overrideAccess?: boolean | null;
+  requestId?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
 }
 /**
  * API keys control which collections, resources, tools, and prompts MCP clients can access
@@ -2135,9 +2238,145 @@ export interface PayloadMcpApiKey {
      */
     getField?: boolean | null;
     /**
-     * Upload one or more images to the media library from local file paths (dev only) or remote URLs. Call this tool BEFORE any create/update operation that requires a media relationship field. Pass the returned `id` values as the value of those fields in subsequent create/update calls. Always derive `alt` from the visible or described image content — never copy the filename. Uploads are processed concurrently (up to 3 at a time). Partial failures are tolerated — check the `failed` array in the response.
+     * Upload one or more images to the media library from http(s) URLs on the hosts the server allows (MCP_UPLOAD_ALLOWED_HOSTS). Call this tool BEFORE any create/update operation that requires a media relationship field. Pass the returned `id` values as the value of those fields in subsequent create/update calls. Always derive `alt` from the visible or described image content — never copy the filename. Uploads are processed concurrently (up to 3 at a time). Partial failures are tolerated — check the `failed` array in the response.
      */
     uploadImage?: boolean | null;
+    /**
+     * List the editorial workflows configured in this CMS: their names, the collections they run on and their stages.
+     */
+    workflowsListDefinitions?: boolean | null;
+    /**
+     * List workflow runs. scope 'mine' returns runs waiting on the current user; 'all' returns every run. Filter by workflow name and status.
+     */
+    workflowsListInstances?: boolean | null;
+    /**
+     * Get the workflow runs on one document: current stage, activities, the actions you may fire (with reasons when you may not and the params they take), holding guards and history. Also lists workflows that can be started on it, and, when a workflow is required before publishing (`requiredToPublish`), whether the document may be published now (`publish.clear`, else `publish.reason`).
+     */
+    workflowsGetState?: boolean | null;
+    /**
+     * Start a workflow on a document. Fails if it is already running there. `fields` may only set the workflow's input fields (declared with `input: true`); any other field is refused with code invalid-patch.
+     */
+    workflowsStart?: boolean | null;
+    /**
+     * Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several. Pass `documentVersion` from workflows_get_state when it gave one: the action is then refused (code conflict) if the document changed since you read it.
+     */
+    workflowsFireAction?: boolean | null;
+    /**
+     * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
+     */
+    seoGenerate?: boolean | null;
+    /**
+     * Runs the SEO analysis the editor panel shows on the saved or draft document: score, keyphrase, on-page, readability and inclusive checks with recommendations. Read the seo skill first.
+     */
+    seoGetAnalysis?: boolean | null;
+    /**
+     * Reads the focus keyphrases stored for a document, and whether the caller may change them. Read the seo skill first.
+     */
+    seoGetKeyphrases?: boolean | null;
+    /**
+     * Replaces the focus keyphrases of a document: the first is the main one, the others are related. An empty list clears them. Read the seo skill first.
+     */
+    seoSetKeyphrases?: boolean | null;
+    /**
+     * Lists the other documents, in the same locale, that already use a keyphrase. Read the seo skill first.
+     */
+    seoGetKeyphraseUsage?: boolean | null;
+    /**
+     * Returns the instructions for one plugin of this CMS. Call it before you use that plugin's tools.
+     */
+    getSkill?: boolean | null;
+    /**
+     * Lists the comments on one document or global, newest first, or on every document the user can read when no target is given. Read the comments-plugin skill first.
+     */
+    commentsPluginListComments?: boolean | null;
+    /**
+     * Counts the unresolved comments that mention the user and that the user has not read yet.
+     */
+    commentsPluginUnreadMentions?: boolean | null;
+    /**
+     * Adds a comment to a document or global, optionally on one field. Mention a user with @(<user id>) in the text. Read the comments-plugin skill first.
+     */
+    commentsPluginAddComment?: boolean | null;
+    /**
+     * Resolves a comment, or reopens a resolved one.
+     */
+    commentsPluginResolveComment?: boolean | null;
+    /**
+     * Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.
+     */
+    commentsPluginDeleteComment?: boolean | null;
+    /**
+     * Lists the users a comment may mention, with the ids to write as @(<user id>).
+     */
+    commentsPluginMentionableUsers?: boolean | null;
+    /**
+     * Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.
+     */
+    abCreateVariant?: boolean | null;
+    /**
+     * Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.
+     */
+    abGetTest?: boolean | null;
+    /**
+     * Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.
+     */
+    abSplitTraffic?: boolean | null;
+    /**
+     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
+     */
+    analyticsGetKpis?: boolean | null;
+    /**
+     * Lead actions (calls, emails, form submits) for a date range, by type and page.
+     */
+    analyticsGetLeadActions?: boolean | null;
+    /**
+     * The most common visitor paths through the site for a date range.
+     */
+    analyticsGetJourneys?: boolean | null;
+    /**
+     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
+     */
+    analyticsListSessions?: boolean | null;
+    /**
+     * Top pages, events, traffic sources, devices, countries or cities for a date range.
+     */
+    analyticsGetTop?: boolean | null;
+    /**
+     * One visitor session as a timeline of its pages and events.
+     */
+    analyticsGetSession?: boolean | null;
+    /**
+     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
+     */
+    analyticsGetAbKpis?: boolean | null;
+    /**
+     * Lists A/B experiments with their results for a date range.
+     */
+    analyticsListAbExperiments?: boolean | null;
+    /**
+     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
+     */
+    analyticsGetAbExperiment?: boolean | null;
+    /**
+     * Returns the admin link of a document and the link of its live preview, for a user signed in to the admin. Read the visual-editing skill first.
+     */
+    visualEditingGetPreviewUrl?: boolean | null;
+    /**
+     * Changes one text, textarea or upload field of a document in its latest draft, the way editing on the page does. It never publishes. Read the visual-editing skill first.
+     */
+    visualEditingEditField?: boolean | null;
+    /**
+     * Reads the rows of a blocks or array field: their ids, the blocks that can be added, and what may be done. Read the visual-editing skill first.
+     */
+    visualEditingGetRows?: boolean | null;
+    /**
+     * Moves, duplicates, removes, hides or adds a row of a blocks or array field in the latest draft, or restores a removed row. It never publishes. Read the visual-editing skill first.
+     */
+    visualEditingChangeRows?: boolean | null;
+    /**
+     * Lists audit log events: who changed what, newest first, for a time range of at most 31 days. Read the audit-log skill first.
+     */
+    auditLogQueryEvents?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2148,43 +2387,53 @@ export interface PayloadMcpApiKey {
   collection: 'payload-mcp-api-keys';
 }
 /**
- * Read-only journal of who changed what and when.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-events".
+ * via the `definition` "document-embeddings".
  */
-export interface AuditEvent {
+export interface DocumentEmbedding {
   id: number;
-  occurredAt: string;
-  action: string;
-  status?: ('success' | 'failure') | null;
-  actor: {
-    type: 'user' | 'api_key' | 'agent' | 'system' | 'anonymous';
-    docId?: string | null;
-    collection?: string | null;
-    label?: string | null;
-    source?: ('context' | 'als' | 'auth' | 'inferred' | 'plugin') | null;
-  };
-  onBehalfOf?: {
-    collection?: string | null;
-    docId?: string | null;
-    label?: string | null;
-  };
-  agent?: {
-    keyId?: string | null;
-    name?: string | null;
-    model?: string | null;
-    tool?: string | null;
-  };
-  via?: ('admin' | 'rest' | 'graphql' | 'local' | 'mcp' | 'job') | null;
-  target?: {
-    kind?: ('collection' | 'global' | 'auth' | 'audit' | 'system') | null;
-    slug?: string | null;
-    docId?: string | null;
-    label?: string | null;
-    locale?: string | null;
-  };
-  changes?:
+  documentId: string;
+  collection: 'page' | 'post';
+  locale: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ab-experiments".
+ */
+export interface AbExperiment {
+  id: number;
+  /**
+   * Internal URL path used as the experiment id; matches GA4 fr_ab_experiment.
+   */
+  manifestKey: string;
+  /**
+   * ID of the original (non-variant) document.
+   */
+  parentDocId: string;
+  parentCollection: string;
+  /**
+   * Locale this experiment row is scoped to; null when localization is disabled.
+   */
+  locale?: string | null;
+  /**
+   * Set to now() when the first variant for this parent+locale is published.
+   */
+  startedAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-keyphrases".
+ */
+export interface SeoKeyphrase {
+  id: number;
+  docCollection: string;
+  docId: string;
+  locale: string;
+  keyphrases:
     | {
         [k: string]: unknown;
       }
@@ -2193,11 +2442,113 @@ export interface AuditEvent {
     | number
     | boolean
     | null;
-  overrideAccess?: boolean | null;
-  requestId?: string | null;
-  ip?: string | null;
-  userAgent?: string | null;
-  metadata?:
+  intents?: string[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments".
+ */
+export interface Comment {
+  id: number;
+  documentId?: number | null;
+  collectionSlug?: string | null;
+  /**
+   * Slug of the Payload global being commented on. Null = collection document comment.
+   */
+  globalSlug?: string | null;
+  /**
+   * Dot-notation path of the field being commented on. Null = document-level.
+   */
+  fieldPath?: string | null;
+  /**
+   * Locale for field-level comments. Null = document-level (shown in all locales).
+   */
+  locale?: string | null;
+  text: string;
+  mentions?:
+    | {
+        user?: (number | null) | User;
+        /**
+         * Original user id captured at mention time.
+         */
+        userIdSnapshot?: number | null;
+        /**
+         * Display name captured at mention time; used after the user is deleted.
+         */
+        displayNameSnapshot?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  author?: (number | null) | User;
+  isResolved?: boolean | null;
+  resolvedBy?: (number | null) | User;
+  resolvedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-reads".
+ */
+export interface CommentRead {
+  id: number;
+  comment: number | Comment;
+  user: number | User;
+  readAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs".
+ */
+export interface TranslatorRun {
+  id: number;
+  handle: string;
+  collectionSlug: string;
+  collectionId: string;
+  sourceLng: string;
+  targetLng: string;
+  filters?: string | null;
+  lists?: string | null;
+  publishOnTranslation: boolean;
+  requesterId?: string | null;
+  requesterCollection?: string | null;
+  queuedAt: string;
+  startedAt?: string | null;
+  settledAt?: string | null;
+  outcome?: string | null;
+  error?: string | null;
+  attempts?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events".
+ */
+export interface WorkflowEvent {
+  id: number;
+  run: number | WorkflowInstance;
+  seq: number;
+  type: string;
+  at: string;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage?: string | null;
+  actorId?: string | null;
+  via?: string | null;
+  cause?: string | null;
+  activity?: string | null;
+  action?: string | null;
+  transition?: string | null;
+  toStage?: string | null;
+  effect?: string | null;
+  status?: string | null;
+  detail?:
     | {
         [k: string]: unknown;
       }
@@ -2276,7 +2627,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'schedulePublish';
+        taskSlug: 'inline' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -2309,7 +2660,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2324,16 +2675,16 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null)
-    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
     | ({
         relationTo: 'page';
         value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'testimonials';
+        value: number | Testimonial;
       } | null)
     | ({
         relationTo: 'categories';
@@ -2348,10 +2699,6 @@ export interface PayloadLockedDocument {
         value: number | Post;
       } | null)
     | ({
-        relationTo: 'testimonials';
-        value: number | Testimonial;
-      } | null)
-    | ({
         relationTo: 'header';
         value: number | Header;
       } | null)
@@ -2364,20 +2711,40 @@ export interface PayloadLockedDocument {
         value: number | GlobalBlock;
       } | null)
     | ({
-        relationTo: 'document-embeddings';
-        value: number | DocumentEmbedding;
+        relationTo: 'presets';
+        value: number | Preset;
+      } | null)
+    | ({
+        relationTo: 'page-templates';
+        value: number | PageTemplate;
+      } | null)
+    | ({
+        relationTo: 'workflow-instances';
+        value: number | WorkflowInstance;
       } | null)
     | ({
         relationTo: 'redirects';
         value: number | Redirect;
       } | null)
     | ({
-        relationTo: 'seo-keyphrases';
-        value: number | SeoKeyphrase;
+        relationTo: 'users';
+        value: number | User;
       } | null)
     | ({
-        relationTo: 'presets';
-        value: number | Preset;
+        relationTo: 'payload-mcp-api-keys';
+        value: number | PayloadMcpApiKey;
+      } | null)
+    | ({
+        relationTo: 'document-embeddings';
+        value: number | DocumentEmbedding;
+      } | null)
+    | ({
+        relationTo: 'ab-experiments';
+        value: number | AbExperiment;
+      } | null)
+    | ({
+        relationTo: 'seo-keyphrases';
+        value: number | SeoKeyphrase;
       } | null)
     | ({
         relationTo: 'comments';
@@ -2388,12 +2755,12 @@ export interface PayloadLockedDocument {
         value: number | CommentRead;
       } | null)
     | ({
-        relationTo: 'ab-experiments';
-        value: number | AbExperiment;
+        relationTo: 'translator-runs';
+        value: number | TranslatorRun;
       } | null)
     | ({
-        relationTo: 'payload-mcp-api-keys';
-        value: number | PayloadMcpApiKey;
+        relationTo: 'workflow-events';
+        value: number | WorkflowEvent;
       } | null)
     | ({
         relationTo: 'payload-folders';
@@ -2450,31 +2817,6 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users_select".
- */
-export interface UsersSelect<T extends boolean = true> {
-  name?: T;
-  role?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  email?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
-    | T
-    | {
-        id?: T;
-        createdAt?: T;
-        expiresAt?: T;
-      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2580,8 +2922,6 @@ export interface MediaSelect<T extends boolean = true> {
 export interface PageSelect<T extends boolean = true> {
   _abPassPercentage?: T;
   title?: T;
-  header?: T;
-  footer?: T;
   hero?:
     | T
     | {
@@ -2614,12 +2954,15 @@ export interface PageSelect<T extends boolean = true> {
   generateSlug?: T;
   slug?: T;
   parent?: T;
+  header?: T;
+  footer?: T;
   breadcrumbs?:
     | T
     | {
         doc?: T;
         url?: T;
         label?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   _abVariantOf?: T;
@@ -2656,6 +2999,7 @@ export interface HeroBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2674,6 +3018,7 @@ export interface HeroBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2708,6 +3053,7 @@ export interface ContentBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   layout?: T;
@@ -2727,6 +3073,7 @@ export interface ContentBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2741,6 +3088,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
     | {
         question?: T;
         answer?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2759,6 +3107,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2772,6 +3121,7 @@ export interface TestimonialsListBlockSelect<T extends boolean = true> {
     | T
     | {
         testimonial?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   showRating?: T;
@@ -2793,6 +3143,7 @@ export interface TestimonialsListBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2825,6 +3176,7 @@ export interface CardsGridBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   columns?: T;
@@ -2847,6 +3199,7 @@ export interface CardsGridBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2865,6 +3218,7 @@ export interface CarouselBlockSelect<T extends boolean = true> {
               image?: T;
             };
         text?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   effect?: T;
@@ -2884,6 +3238,7 @@ export interface CarouselBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2911,6 +3266,7 @@ export interface LogosBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   alignVariant?: T;
@@ -2930,6 +3286,7 @@ export interface LogosBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2950,8 +3307,10 @@ export interface ChartBlockSelect<T extends boolean = true> {
           | {
               label?: T;
               value?: T;
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2970,6 +3329,7 @@ export interface ChartBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2993,6 +3353,7 @@ export interface CtaBandBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3011,6 +3372,7 @@ export interface CtaBandBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3039,6 +3401,7 @@ export interface NewsletterBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3052,6 +3415,7 @@ export interface StatsBlockSelect<T extends boolean = true> {
     | {
         value?: T;
         label?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3070,6 +3434,7 @@ export interface StatsBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3095,6 +3460,7 @@ export interface RawHtmlBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3105,8 +3471,23 @@ export interface RawHtmlBlockSelect<T extends boolean = true> {
 export interface GlobalSectionSlotBlockSelect<T extends boolean = true> {
   reference?: T;
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "testimonials_select".
+ */
+export interface TestimonialsSelect<T extends boolean = true> {
+  content?: T;
+  author?: T;
+  position?: T;
+  company?: T;
+  rating?: T;
+  avatar?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3174,20 +3555,6 @@ export interface PostsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "testimonials_select".
- */
-export interface TestimonialsSelect<T extends boolean = true> {
-  content?: T;
-  author?: T;
-  position?: T;
-  company?: T;
-  rating?: T;
-  avatar?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
@@ -3242,9 +3609,11 @@ export interface HeaderSelect<T extends boolean = true> {
                           customPage?: T;
                           newTab?: T;
                         };
+                    translatorKitSource?: T;
                     id?: T;
                   };
             };
+        translatorKitSource?: T;
         id?: T;
       };
   actions?:
@@ -3261,6 +3630,7 @@ export interface HeaderSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -3292,8 +3662,10 @@ export interface FooterSelect<T extends boolean = true> {
                     customPage?: T;
                     newTab?: T;
                   };
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   legalLinks?:
@@ -3309,6 +3681,7 @@ export interface FooterSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   socialLinks?:
@@ -3353,48 +3726,6 @@ export interface GlobalBlockSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "document-embeddings_select".
- */
-export interface DocumentEmbeddingsSelect<T extends boolean = true> {
-  documentId?: T;
-  collection?: T;
-  locale?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "redirects_select".
- */
-export interface RedirectsSelect<T extends boolean = true> {
-  from?: T;
-  to?:
-    | T
-    | {
-        type?: T;
-        reference?: T;
-        url?: T;
-      };
-  type?: T;
-  isActive?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "seo-keyphrases_select".
- */
-export interface SeoKeyphrasesSelect<T extends boolean = true> {
-  docCollection?: T;
-  docId?: T;
-  locale?: T;
-  keyphrases?: T;
-  intents?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3856,53 +4187,136 @@ export interface PresetsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comments_select".
+ * via the `definition` "page-templates_select".
  */
-export interface CommentsSelect<T extends boolean = true> {
-  documentId?: T;
-  collectionSlug?: T;
-  globalSlug?: T;
-  fieldPath?: T;
-  locale?: T;
-  text?: T;
-  mentions?:
+export interface PageTemplatesSelect<T extends boolean = true> {
+  name?: T;
+  preview?: T;
+  collection?: T;
+  content?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances_select".
+ */
+export interface WorkflowInstancesSelect<T extends boolean = true> {
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  status?: T;
+  fields?: T;
+  activities?: T;
+  fired?: T;
+  visit?: T;
+  visited?: T;
+  nextSeq?: T;
+  startedBy?: T;
+  schemaVersion?: T;
+  definitionVersion?: T;
+  assignees?: T;
+  revision?: T;
+  activeKey?: T;
+  completedAt?: T;
+  publishedAt?: T;
+  approved?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects_select".
+ */
+export interface RedirectsSelect<T extends boolean = true> {
+  from?: T;
+  to?:
     | T
     | {
-        user?: T;
-        userIdSnapshot?: T;
-        displayNameSnapshot?: T;
-        id?: T;
+        type?: T;
+        reference?: T;
+        url?: T;
       };
-  author?: T;
-  isResolved?: T;
-  resolvedBy?: T;
-  resolvedAt?: T;
+  type?: T;
+  isActive?: T;
   updatedAt?: T;
   createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comment-reads_select".
+ * via the `definition` "users_select".
  */
-export interface CommentReadsSelect<T extends boolean = true> {
-  comment?: T;
-  user?: T;
-  readAt?: T;
+export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
+  ssoSubject?: T;
   updatedAt?: T;
   createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ab-experiments_select".
+ * via the `definition` "audit-events_select".
  */
-export interface AbExperimentsSelect<T extends boolean = true> {
-  manifestKey?: T;
-  parentDocId?: T;
-  parentCollection?: T;
-  locale?: T;
-  startedAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
+export interface AuditEventsSelect<T extends boolean = true> {
+  occurredAt?: T;
+  action?: T;
+  status?: T;
+  actor?:
+    | T
+    | {
+        type?: T;
+        docId?: T;
+        collection?: T;
+        label?: T;
+        source?: T;
+      };
+  onBehalfOf?:
+    | T
+    | {
+        collection?: T;
+        docId?: T;
+        label?: T;
+      };
+  agent?:
+    | T
+    | {
+        keyId?: T;
+        name?: T;
+        model?: T;
+        tool?: T;
+      };
+  via?: T;
+  target?:
+    | T
+    | {
+        kind?: T;
+        slug?: T;
+        docId?: T;
+        label?: T;
+        locale?: T;
+      };
+  changes?: T;
+  overrideAccess?: T;
+  requestId?: T;
+  ip?: T;
+  userAgent?: T;
+  metadata?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3988,6 +4402,40 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         getGlobalDocument?: T;
         getField?: T;
         uploadImage?: T;
+        workflowsListDefinitions?: T;
+        workflowsListInstances?: T;
+        workflowsGetState?: T;
+        workflowsStart?: T;
+        workflowsFireAction?: T;
+        seoGenerate?: T;
+        seoGetAnalysis?: T;
+        seoGetKeyphrases?: T;
+        seoSetKeyphrases?: T;
+        seoGetKeyphraseUsage?: T;
+        getSkill?: T;
+        commentsPluginListComments?: T;
+        commentsPluginUnreadMentions?: T;
+        commentsPluginAddComment?: T;
+        commentsPluginResolveComment?: T;
+        commentsPluginDeleteComment?: T;
+        commentsPluginMentionableUsers?: T;
+        abCreateVariant?: T;
+        abGetTest?: T;
+        abSplitTraffic?: T;
+        analyticsGetKpis?: T;
+        analyticsGetLeadActions?: T;
+        analyticsGetJourneys?: T;
+        analyticsListSessions?: T;
+        analyticsGetTop?: T;
+        analyticsGetSession?: T;
+        analyticsGetAbKpis?: T;
+        analyticsListAbExperiments?: T;
+        analyticsGetAbExperiment?: T;
+        visualEditingGetPreviewUrl?: T;
+        visualEditingEditField?: T;
+        visualEditingGetRows?: T;
+        visualEditingChangeRows?: T;
+        auditLogQueryEvents?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -3998,52 +4446,125 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-events_select".
+ * via the `definition` "document-embeddings_select".
  */
-export interface AuditEventsSelect<T extends boolean = true> {
-  occurredAt?: T;
-  action?: T;
-  status?: T;
-  actor?:
+export interface DocumentEmbeddingsSelect<T extends boolean = true> {
+  documentId?: T;
+  collection?: T;
+  locale?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ab-experiments_select".
+ */
+export interface AbExperimentsSelect<T extends boolean = true> {
+  manifestKey?: T;
+  parentDocId?: T;
+  parentCollection?: T;
+  locale?: T;
+  startedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-keyphrases_select".
+ */
+export interface SeoKeyphrasesSelect<T extends boolean = true> {
+  docCollection?: T;
+  docId?: T;
+  locale?: T;
+  keyphrases?: T;
+  intents?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments_select".
+ */
+export interface CommentsSelect<T extends boolean = true> {
+  documentId?: T;
+  collectionSlug?: T;
+  globalSlug?: T;
+  fieldPath?: T;
+  locale?: T;
+  text?: T;
+  mentions?:
     | T
     | {
-        type?: T;
-        docId?: T;
-        collection?: T;
-        label?: T;
-        source?: T;
+        user?: T;
+        userIdSnapshot?: T;
+        displayNameSnapshot?: T;
+        id?: T;
       };
-  onBehalfOf?:
-    | T
-    | {
-        collection?: T;
-        docId?: T;
-        label?: T;
-      };
-  agent?:
-    | T
-    | {
-        keyId?: T;
-        name?: T;
-        model?: T;
-        tool?: T;
-      };
+  author?: T;
+  isResolved?: T;
+  resolvedBy?: T;
+  resolvedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comment-reads_select".
+ */
+export interface CommentReadsSelect<T extends boolean = true> {
+  comment?: T;
+  user?: T;
+  readAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs_select".
+ */
+export interface TranslatorRunsSelect<T extends boolean = true> {
+  handle?: T;
+  collectionSlug?: T;
+  collectionId?: T;
+  sourceLng?: T;
+  targetLng?: T;
+  filters?: T;
+  lists?: T;
+  publishOnTranslation?: T;
+  requesterId?: T;
+  requesterCollection?: T;
+  queuedAt?: T;
+  startedAt?: T;
+  settledAt?: T;
+  outcome?: T;
+  error?: T;
+  attempts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events_select".
+ */
+export interface WorkflowEventsSelect<T extends boolean = true> {
+  run?: T;
+  seq?: T;
+  type?: T;
+  at?: T;
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  actorId?: T;
   via?: T;
-  target?:
-    | T
-    | {
-        kind?: T;
-        slug?: T;
-        docId?: T;
-        label?: T;
-        locale?: T;
-      };
-  changes?: T;
-  overrideAccess?: T;
-  requestId?: T;
-  ip?: T;
-  userAgent?: T;
-  metadata?: T;
+  cause?: T;
+  activity?: T;
+  action?: T;
+  transition?: T;
+  toStage?: T;
+  effect?: T;
+  status?: T;
+  detail?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4143,7 +4664,7 @@ export interface SiteSetting {
      */
     logo?: (number | null) | Media;
     /**
-     * Shown when the sidebar is collapsed. SVG or PNG, 32×32px.
+     * Browser tab icon of the site and the admin, and the collapsed sidebar icon. Square SVG or PNG, at least 32×32px.
      */
     icon?: (number | null) | Media;
   };
@@ -4198,7 +4719,7 @@ export interface SiteSetting {
 export interface _AbManifest {
   id: number;
   /**
-   * A/B testing manifest. Managed automatically — do not edit manually.
+   * A/B testing manifest, written by the plugin. Anyone can read it.
    */
   manifest?:
     | {
@@ -4294,6 +4815,16 @@ export interface _AbManifestSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflows-plugin_widget".
+ */
+export interface WorkflowsPluginWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -4301,6 +4832,29 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginEffect".
+ */
+export interface TaskWorkflowsPluginEffect {
+  input: {
+    instanceId: string;
+    effect: string;
+    activity: string;
+    action: string;
+    stage: string;
+    visit: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginTick".
+ */
+export interface TaskWorkflowsPluginTick {
+  input?: unknown;
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4371,6 +4925,14 @@ export interface CardsGridInlineBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
@@ -4505,9 +5067,4 @@ export interface CtaBannerInline {
  */
 export interface Auth {
   [k: string]: unknown;
-}
-
-
-declare module 'payload' {
-  export interface GeneratedTypes extends Config {}
 }

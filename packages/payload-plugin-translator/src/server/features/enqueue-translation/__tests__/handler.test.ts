@@ -1,17 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { asAsked } from "./asAsked";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
-import { EnqueueTranslationHandler } from "../handler.js";
-import type { EnqueueConfig } from "../model.js";
-import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
+import { EnqueueTranslationHandler } from "../handler";
+import type { EnqueueConfig } from "../model";
+import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
 
-// Mock collection-utils
-vi.mock("../../_lib/collection-utils.js", () => ({
+vi.mock("../../_lib/collection-utils", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
     available.has(slug) ? slug : null
   ),
-  getAllCollectionIds: vi.fn().mockResolvedValue(["doc-1", "doc-2", "doc-3"]),
+}));
+
+vi.mock("../../../shared/payload/collections", () => ({
+  getAllCollectionIds: vi.fn().mockResolvedValue({ ids: ["doc-1", "doc-2", "doc-3"], total: 3 }),
   visibleIds: vi.fn(async (_payload, _slug, ids: string[]) => new Set(ids)),
 }));
+
+const leaves = (...addresses: string[]) => [{ kind: "leaves", addresses }];
 
 describe("EnqueueTranslationHandler", () => {
   let handler: EnqueueTranslationHandler;
@@ -20,26 +27,26 @@ describe("EnqueueTranslationHandler", () => {
   let config: EnqueueConfig;
   const warn = vi.fn();
 
-  // Bare request: no localization configured. Used for the validation, collection-availability, and
-  // localization-guard paths — all of which reject before any locale resolution.
-  const createMockRequest = (body: unknown): PayloadRequest =>
+  const requestWithoutLocalization = (body: unknown): PayloadRequest =>
     ({
-      payload: {} as Payload,
+      payload: { collections: {} } as unknown as Payload,
       json: vi.fn().mockResolvedValue(body),
     }) as unknown as PayloadRequest;
 
-  // Request whose payload carries a configured locale set + logger. Translation is meaningless without
-  // localization, so every success-path test runs against this.
   const createLocalizedRequest = (body: unknown): PayloadRequest =>
     ({
       payload: {
-        config: { localization: { locales: ["en", "de", "fr", "es"] } },
+        collections: {
+          posts: { config: { versions: { drafts: true } } },
+          pages: { config: { versions: { drafts: true } } },
+        },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] } },
         logger: { warn },
       },
       json: vi.fn().mockResolvedValue(body),
     }) as unknown as PayloadRequest;
 
-  const enqueuedTasks = () => (mockTaskRunner.enqueue as any).mock.calls[0][0];
+  const enqueuedTasks = () => asAsked((mockTaskRunner.enqueue as any).mock.calls[0][0]);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -47,58 +54,35 @@ describe("EnqueueTranslationHandler", () => {
 
     mockTaskRunner = {
       enqueue: vi.fn().mockResolvedValue(undefined),
-      cancel: vi.fn(),
+      stop: vi.fn(),
       run: vi.fn(),
-      findByCollection: vi.fn(),
     };
 
     mockTaskRunnerFactory = {
       create: vi.fn().mockReturnValue(mockTaskRunner),
+      capabilities: { stop: true, run: true },
+      report: vi.fn(),
     };
 
     config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
+      managed: {
+        collections: new Set(["posts", "pages"] as CollectionSlug[]),
+        globals: new Set<string>(),
+      },
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+      canHoldText: () => true,
+      holdsText: () => true,
+      mayPublish: async () => true,
     };
 
-    handler = new EnqueueTranslationHandler(config, mockTaskRunnerFactory);
-  });
-
-  describe("locale validation", () => {
-    // `source_lng` is only ever used to exclude itself from the target list, so an unconfigured code
-    // used to travel straight through to `payload.findByID({ locale })` and read a locale the project
-    // does not have.
-    it("rejects a source locale the project does not have", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "zz",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
-    });
+    handler = new EnqueueTranslationHandler(config, mockTaskRunnerFactory, () => storeDouble());
   });
 
   describe("validation", () => {
     it("returns validation error for missing required fields", async () => {
-      const req = createMockRequest({});
+      const req = requestWithoutLocalization({});
 
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
-
-    it("returns validation error for missing source_lng", async () => {
-      const req = createMockRequest({
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      const response = await handler.handle(req);
+      const response = await handler.handleDocument(req);
 
       expect(response.status).toBe(400);
     });
@@ -106,15 +90,13 @@ describe("EnqueueTranslationHandler", () => {
 
   describe("collection availability", () => {
     it("returns bad request for unavailable collection", async () => {
-      const req = createMockRequest({
-        source_lng: "en",
+      const req = requestWithoutLocalization({
         target_lng: "de",
         collection_slug: "users",
         collection_id: ["doc-1"],
-        strategy: "overwrite",
       });
 
-      const response = await handler.handle(req);
+      const response = await handler.handleDocument(req);
 
       expect(response.status).toBe(400);
       const body = await response.json();
@@ -122,19 +104,15 @@ describe("EnqueueTranslationHandler", () => {
     });
   });
 
-  describe("localization guard (D2)", () => {
-    // Without localization there is no valid target locale: a phantom locale would either orphan rows
-    // or, with no localization at all, overwrite the single unlocalized field — wiping the source.
-    it("returns 400 and enqueues nothing when localization is not enabled", async () => {
-      const req = createMockRequest({
-        source_lng: "en",
+  describe("localization guard", () => {
+    it("returns 400 and enqueues nothing without localization, where the only field to write is the source", async () => {
+      const req = requestWithoutLocalization({
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1"],
-        strategy: "overwrite",
       });
 
-      const response = await handler.handle(req);
+      const response = await handler.handleDocument(req);
 
       expect(response.status).toBe(400);
       const body = await response.json();
@@ -146,14 +124,12 @@ describe("EnqueueTranslationHandler", () => {
   describe("success responses", () => {
     it("enqueues tasks for specific documents", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1", "doc-2"],
-        strategy: "overwrite",
       });
 
-      const response = await handler.handle(req);
+      const response = await handler.handleList(req);
 
       expect(response.status).toBe(200);
       const body = await response.json();
@@ -162,70 +138,60 @@ describe("EnqueueTranslationHandler", () => {
 
     it("calls runner.enqueue with correct tasks", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "fr",
         collection_slug: "posts",
         collection_id: ["doc-123"],
-        strategy: "skip_existing",
       });
 
-      await handler.handle(req);
+      await handler.handleDocument(req);
 
-      expect(mockTaskRunner.enqueue).toHaveBeenCalledWith(
-        [
-          {
-            collectionSlug: "posts",
-            collectionId: "doc-123",
-            sourceLng: "en",
-            targetLng: "fr",
-            strategy: "skip_existing",
-            publishOnTranslation: false,
-          },
-        ],
-        { requester: null }
-      );
+      expect(enqueuedTasks()).toEqual([
+        {
+          document: { kind: "collection", collection: "posts", id: "doc-123" },
+          sourceLng: "en",
+          targetLng: "fr",
+          filters: [],
+          publishOnTranslation: false,
+          lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
+          requester: null,
+        },
+      ]);
     });
-
-    // Note: select_all test skipped - requires non-empty collection_id in schema validation
-    // This is a schema design decision that should be tested at integration level
 
     it("creates task runner with request payload", async () => {
       const mockPayload = {
         collections: {},
-        config: { localization: { locales: ["en", "de", "fr", "es"] } },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] } },
         logger: { warn },
       } as unknown as Payload;
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1"],
-        strategy: "overwrite",
       });
       (req as any).payload = mockPayload;
 
-      await handler.handle(req);
+      await handler.handleDocument(req);
 
       expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
     });
   });
 
   describe("multi-target fan-out", () => {
-    it("fans out one task per (document x target) — 2 docs x 2 targets = 4 (AC3)", async () => {
+    it("fans out one task per (document x target) when no rule narrows the run — 2 docs x 2 targets = 4 (AC3)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "posts",
         collection_id: ["doc-1", "doc-2"],
       });
 
-      const response = await handler.handle(req);
+      const response = await handler.handleList(req);
 
       expect(response.status).toBe(200);
       expect((await response.json()).data.queued).toBe(4);
       const tasks = enqueuedTasks();
       expect(tasks).toHaveLength(4);
-      expect(tasks.map((t: any) => `${t.collectionId}:${t.targetLng}`)).toEqual([
+      expect(tasks.map((t: any) => `${t.document.id}:${t.targetLng}`)).toEqual([
         "doc-1:de",
         "doc-1:fr",
         "doc-2:de",
@@ -235,13 +201,12 @@ describe("EnqueueTranslationHandler", () => {
 
     it("drops an unknown target locale, logs it, and still runs the valid one (AC4)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["de", "xx"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
       });
 
-      await handler.handle(req);
+      await handler.handleDocument(req);
 
       const tasks = enqueuedTasks();
       expect(tasks.map((t: any) => t.targetLng)).toEqual(["de"]);
@@ -251,39 +216,36 @@ describe("EnqueueTranslationHandler", () => {
 
     it("de-dups duplicate targets to one task per locale (AC5)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["de", "de", "fr"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
       });
 
-      await handler.handle(req);
+      await handler.handleDocument(req);
 
       expect(enqueuedTasks().map((t: any) => t.targetLng)).toEqual(["de", "fr"]);
     });
 
     it("excludes the source locale from targets (AC6)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["en", "de"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
       });
 
-      await handler.handle(req);
+      await handler.handleDocument(req);
 
       expect(enqueuedTasks().map((t: any) => t.targetLng)).toEqual(["de"]);
     });
 
     it("returns 400 when every requested locale is the source or unknown", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["en", "xx"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
       });
 
-      const response = await handler.handle(req);
+      const response = await handler.handleDocument(req);
 
       expect(response.status).toBe(400);
       expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
@@ -291,23 +253,276 @@ describe("EnqueueTranslationHandler", () => {
 
     it("keeps a scalar target working end-to-end when localization is configured (back-compat, AC1)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1"],
       });
 
-      await handler.handle(req);
+      await handler.handleDocument(req);
 
       expect(enqueuedTasks()).toEqual([
         {
-          collectionSlug: "posts",
-          collectionId: "doc-1",
+          document: { kind: "collection", collection: "posts", id: "doc-1" },
           sourceLng: "en",
           targetLng: "de",
-          strategy: "overwrite",
+          filters: [],
           publishOnTranslation: false,
+          lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
+          requester: null,
         },
+      ]);
+    });
+  });
+
+  describe("list options", () => {
+    it("carries rebuild to every task", async () => {
+      await handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: ["de", "fr"],
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          rebuild: true,
+        })
+      );
+
+      const lists = { rebuild: true, unlinkedLists: "skip", answers: {} };
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ targetLng: "de", lists }),
+        expect.objectContaining({ targetLng: "fr", lists }),
+      ]);
+    });
+
+    it("carries the answer for lists with no links to every task", async () => {
+      await handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: ["de", "fr"],
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          unlinked_lists: "append",
+        })
+      );
+
+      const lists = { rebuild: false, unlinkedLists: "append", answers: {} };
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ targetLng: "de", lists }),
+        expect.objectContaining({ targetLng: "fr", lists }),
+      ]);
+    });
+
+    it("carries the per-list answers to every task", async () => {
+      await handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: ["de"],
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          unlinked_list_answers: { sections: "replace" },
+        })
+      );
+
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({
+          lists: { rebuild: false, unlinkedLists: "skip", answers: { sections: "replace" } },
+        }),
+      ]);
+    });
+  });
+
+  describe("filters", () => {
+    const asked = (body: Record<string, unknown>) =>
+      handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: "de",
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          ...body,
+        })
+      );
+
+    const askedOfTheList = (body: Record<string, unknown>) =>
+      handler.handleList(
+        createLocalizedRequest({
+          target_lng: "de",
+          collection_slug: "posts",
+          collection_id: ["doc-1", "doc-2"],
+          ...body,
+        })
+      );
+
+    it("carries the addresses through to every task of the document it names", async () => {
+      const response = await asked({
+        target_lng: ["de", "fr"],
+        filters: leaves("title", "content.#0.heading"),
+      });
+
+      const asksFor = leaves("title", "content.#0.heading");
+      expect(response.status).toBe(200);
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ targetLng: "de", filters: asksFor }),
+        expect.objectContaining({ targetLng: "fr", filters: asksFor }),
+      ]);
+    });
+
+    it("refuses a body naming more than one document", async () => {
+      const response = await asked({ collection_id: ["doc-1", "doc-2"] });
+
+      expect(response.status).toBe(400);
+      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
+    });
+
+    it("refuses a whole-collection request on the single-document route", async () => {
+      expect((await asked({ select_all: true })).status).toBe(400);
+    });
+
+    it("refuses addresses on the list route", async () => {
+      expect((await askedOfTheList({ filters: leaves("title") })).status).toBe(400);
+    });
+
+    it("refuses addresses on the list route asking for the whole collection", async () => {
+      const response = await askedOfTheList({ select_all: true, filters: leaves("title") });
+
+      expect(response.status).toBe(400);
+    });
+
+    it("carries a rule through the list route", async () => {
+      const response = await askedOfTheList({ filters: [{ kind: "rule", name: "stale" }] });
+
+      expect(response.status).toBe(200);
+    });
+
+    it("refuses an empty leaves filter rather than reading it as nothing", async () => {
+      const response = await asked({ filters: [{ kind: "leaves", addresses: [] }] });
+
+      expect(response.status).toBe(400);
+    });
+
+    it("accepts an empty filter list, which asks for every translatable leaf", async () => {
+      const response = await asked({ filters: [] });
+
+      expect(response.status).toBe(200);
+      expect(enqueuedTasks()).toEqual([expect.objectContaining({ filters: [] })]);
+    });
+  });
+
+  describe("asking for named fields where the write is live", () => {
+    const requestHolding = (
+      holding: readonly string[],
+      body: Record<string, unknown>,
+      collections: Record<string, unknown> = {}
+    ) =>
+      ({
+        payload: {
+          collections,
+          config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] } },
+          logger: { warn },
+          find: vi.fn(async ({ locale }: { locale: string }) => ({
+            docs: holding.includes(locale) ? [{ id: "doc-1" }] : [],
+          })),
+        },
+        json: vi.fn().mockResolvedValue({
+          target_lng: "de",
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          ...body,
+        }),
+      }) as unknown as PayloadRequest;
+
+    const asked = (
+      holding: readonly string[],
+      body: Record<string, unknown>,
+      collections?: Record<string, unknown>
+    ) =>
+      new EnqueueTranslationHandler(
+        {
+          managed: config.managed,
+          maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+          canHoldText: () => true,
+          holdsText: () => true,
+          mayPublish: async () => true,
+        },
+        mockTaskRunnerFactory,
+        () => storeDouble()
+      ).handleDocument(requestHolding(holding, body, collections));
+
+    it("refuses a locale holding nothing, which the write would leave with empty required fields", async () => {
+      const response = await asked([], { filters: leaves("title") });
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).message).toContain("Nothing is written yet in de");
+      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
+    });
+
+    it("takes a locale that already holds content, whoever wrote it", async () => {
+      const response = await asked(["de"], { filters: leaves("title") });
+
+      expect(response.status).toBe(200);
+      expect(mockTaskRunner.enqueue).toHaveBeenCalled();
+    });
+
+    it("decides per locale, and names only the one that holds nothing", async () => {
+      const response = await asked(["de"], { target_lng: ["de", "fr"], filters: leaves("title") });
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).message).toContain("Nothing is written yet in fr,");
+    });
+
+    it("takes a collection with nothing translatable, where no field could hold anything", async () => {
+      const response = await new EnqueueTranslationHandler(
+        {
+          managed: config.managed,
+          maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+          canHoldText: () => false,
+          holdsText: () => false,
+          mayPublish: async () => true,
+        },
+        mockTaskRunnerFactory,
+        () => storeDouble()
+      ).handleDocument(requestHolding([], { filters: leaves("title") }));
+
+      expect(response.status).toBe(200);
+    });
+
+    it("takes an empty locale where the collection keeps drafts, since a draft is not validated", async () => {
+      const response = await asked(
+        [],
+        { filters: leaves("title") },
+        {
+          posts: { config: { versions: { drafts: true } } },
+        }
+      );
+
+      expect(response.status).toBe(200);
+    });
+
+    it("takes a rule into an empty locale, which answers every leaf with no record to read", async () => {
+      const response = await asked([], { filters: [{ kind: "rule", name: "stale" }] });
+
+      expect(response.status).toBe(200);
+    });
+
+    it("takes the whole document", async () => {
+      const response = await asked([], { filters: [] });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe("a rule name", () => {
+    const asked = (names: string[]) =>
+      handler.handleList(
+        createLocalizedRequest({
+          target_lng: "de",
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          filters: names.map((name) => ({ kind: "rule", name })),
+        })
+      );
+
+    it("queues an unknown rule name as given; the run resolves it against the criteria it has then", async () => {
+      const response = await asked(["nobody-answers"]);
+
+      expect(response.status).toBe(200);
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ filters: [{ kind: "rule", name: "nobody-answers" }] }),
       ]);
     });
   });

@@ -5,7 +5,7 @@ import { bootDevAppPayload, createUser } from "../audit-log/bootAuditPayload";
 import { callEndpoint } from "./callEndpoint";
 
 const MCP_KEYS = "payload-mcp-api-keys";
-const COLLECTION_STATUS = "/translate/collection/:collection_slug";
+const COLLECTION_STATUS = "/translator/collection/:collection_slug";
 const routeParams = { collection_slug: "pages" };
 
 let ctx: { payload: Payload; cleanup: () => Promise<void> };

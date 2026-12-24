@@ -1,8 +1,8 @@
 // What the document's workflow indicator says, as a pure function of the state the server sent.
 // No React, no Payload imports, so it is unit-tested directly.
 
-import type { WorkflowState } from "../../server/queries.js";
-import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
+import type { WorkflowState } from "../../server/queries";
+import type { InstanceView, ViewAction, ViewActivity } from "../../types";
 
 /**
  * One status language for runs, wherever they show (indicator, drawer, list, board): it waits on
@@ -31,12 +31,13 @@ export type Indicator =
   | { kind: "idle"; finished?: InstanceView; tone: RunTone; publish?: PublishNote }
   | { kind: "run"; view: InstanceView; tone: RunTone; waitsOnMe: boolean; more: number };
 
-/**
- * Whether the run waits on `me`: they are assigned, or it waits on a role pool and they may take
- * one of its actions (the server computed `allowed` with their roles).
- */
+const mayFire = (view: InstanceView): boolean =>
+  !view.activities.some((activity) =>
+    activity.actions.some((action) => action.reasonCode === "access")
+  );
+
 export const waitsOn = (view: InstanceView, me: string | undefined): boolean => {
-  if (view.status !== "active" || view.stuck) {
+  if (view.status !== "active" || view.stuck || !mayFire(view)) {
     return false;
   }
   if (me !== undefined && view.waitingOn.users.includes(me)) {

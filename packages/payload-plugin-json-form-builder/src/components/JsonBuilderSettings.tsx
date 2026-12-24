@@ -3,10 +3,9 @@
 import type { ChangeEvent } from "react";
 import { Button, CheckboxInput, FieldLabel, TextInput, XIcon } from "@payloadcms/ui";
 import { toWords } from "payload/shared";
-import { IconButton } from "./IconButton.js";
-import { JsonInput } from "./JsonInput.js";
-import { holdsFields } from "../field/typedJson.js";
-import type { Leaf, TypedNode } from "../field/typedJson.js";
+import { IconButton } from "./IconButton";
+import { JsonInput } from "./JsonInput";
+import { holdsFields, type Leaf, type TypedNode } from "../field/typedJson";
 
 type Settings = { node: TypedNode; onChange: (node: TypedNode) => void };
 

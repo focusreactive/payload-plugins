@@ -1,5 +1,4 @@
-import { dim } from "../../rows";
-import type { Ga4Row } from "../../rows";
+import { dim, type Ga4Row } from "../../rows";
 
 export function aggregateBucketExposure(
   rows: Ga4Row[]
@@ -14,8 +13,22 @@ export function aggregateBucketExposure(
     const sid = dim(r, 1);
     const vid = dim(r, 2);
 
-    if (sid) (sessions.get(bucket) ?? sessions.set(bucket, new Set()).get(bucket)!).add(sid);
-    if (vid) (visitors.get(bucket) ?? visitors.set(bucket, new Set()).get(bucket)!).add(vid);
+    if (sid) {
+      let bucketSessions = sessions.get(bucket);
+      if (!bucketSessions) {
+        bucketSessions = new Set();
+        sessions.set(bucket, bucketSessions);
+      }
+      bucketSessions.add(sid);
+    }
+    if (vid) {
+      let bucketVisitors = visitors.get(bucket);
+      if (!bucketVisitors) {
+        bucketVisitors = new Set();
+        visitors.set(bucket, bucketVisitors);
+      }
+      bucketVisitors.add(vid);
+    }
   }
 
   const out: Record<string, { sessions: number; visitors: number }> = {};

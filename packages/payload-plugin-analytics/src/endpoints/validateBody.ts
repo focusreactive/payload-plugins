@@ -42,17 +42,19 @@ const DeviceCategorySchema = z.enum(["desktop", "mobile", "tablet", "other"]);
 
 export const SessionsListQuerySchema = AnalyticsQuerySchema.extend({
   limit: z.number().int().min(1).max(250).default(50),
-  cursor: z.string().optional(),
+  cursor: z.string().max(1024).optional(),
   hadLeadAction: z.boolean().optional(),
   source: z.string().min(1).max(200).optional(),
   device: DeviceCategorySchema.optional(),
   country: z.string().min(1).max(200).optional(),
 });
 
+export const MAX_JOURNEY_SAMPLE_LIMIT = 100_000;
+
 export const JourneysQuerySchema = AnalyticsQuerySchema.extend({
   limit: z.number().int().min(1).max(100).default(20),
   maxSteps: z.number().int().min(2).max(16).default(8),
-  sampleLimit: z.number().int().min(100).max(250_000).default(50_000),
+  sampleLimit: z.number().int().min(100).max(MAX_JOURNEY_SAMPLE_LIMIT).default(50_000),
 });
 
 export function formatZodIssues(issues: z.core.$ZodIssue[]) {

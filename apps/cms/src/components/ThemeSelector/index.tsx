@@ -3,8 +3,7 @@
 import { MoonIcon, SunIcon } from "lucide-react";
 import React, { useState } from "react";
 
-import type { Theme } from "@/lib/context";
-import { themeLocalStorageKey, useTheme } from "@/lib/context";
+import { type Theme, themeLocalStorageKey, useTheme } from "@/lib/context";
 import { Button, ButtonVariant, ButtonSize } from "@/components/button";
 
 export const ThemeSelector: React.FC = () => {

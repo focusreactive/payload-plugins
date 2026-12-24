@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 type Heard = { event: string; targetLng: string };
@@ -39,13 +38,12 @@ describe("a host hears onQueued before any ending, with the runner that translat
       locale: "en",
       data: { _status: "published", title: "Heard in order", note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "docs",
         collection_id: [String(made.id)],
-        strategy: "overwrite",
+
         publish_on_translation: false,
       },
     });

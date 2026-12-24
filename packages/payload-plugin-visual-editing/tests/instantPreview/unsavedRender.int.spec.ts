@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  RenderOfShape,
-  UnsavedRender,
-  UnsavedRenderState,
-  UnsavedStructure,
-} from "../../src/client/instantPreview/unsavedRender/unsavedRender";
-
 import {
+  type RenderOfShape,
+  type UnsavedRender,
+  type UnsavedRenderState,
+  type UnsavedStructure,
   COMMIT_WAIT_MS,
   createUnsavedRender,
   heldSavedOf,

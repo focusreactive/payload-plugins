@@ -1,11 +1,10 @@
 import type { FormState } from "payload";
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VeOpenFieldMessage } from "../../src/shared/protocol";
+import { type VeOpenFieldMessage, VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 
 import { createOverlay } from "../../src/client/createOverlay";
 import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
@@ -13,7 +12,6 @@ import { OpenFormAnnouncer } from "../../src/admin/openField/OpenFormAnnouncer";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
 import { LABEL_CLASS } from "../../src/client/overlay/constants";
 import { OPEN_FIELD_EVENT } from "../../src/shared/openFieldEvent";
-import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
@@ -29,14 +27,21 @@ const admin = vi.hoisted(() => ({
 }));
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => null }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => null,
+  }),
   useDocumentInfo: () => admin.documentInfo,
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useForm: () => ({ getFields: () => admin.formState as FormState }),
 }));
 
-vi.mock("../../src/admin/expandAndFocus", () => ({ expandAndFocus: admin.expandAndFocus }));
+vi.mock("../../src/admin/expandAndFocus", () => ({
+  endWalks: () => {},
+  expandAndFocus: admin.expandAndFocus,
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

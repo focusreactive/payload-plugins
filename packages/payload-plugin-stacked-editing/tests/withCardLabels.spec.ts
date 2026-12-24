@@ -1,9 +1,9 @@
 import type { Block, Config, Field } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { CARD_LABEL_COMPONENT } from "../src/lib/constants.js";
-import { withCardLabelFields } from "../src/lib/withCardLabels.js";
-import { stackedEditing } from "../src/plugin.js";
+import { CARD_LABEL_COMPONENT } from "../src/lib/constants";
+import { withCardLabelFields } from "../src/lib/withCardLabels";
+import { stackedEditing } from "../src/plugin";
 
 const leaf: Block = { slug: "leaf", fields: [{ name: "text", type: "text" }] };
 const custom: Block = {

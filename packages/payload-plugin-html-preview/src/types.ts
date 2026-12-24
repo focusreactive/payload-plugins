@@ -1,3 +1,4 @@
+import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, JsonObject, PayloadRequest } from "payload";
 
 /** How to ask the site for a page. */
@@ -25,11 +26,16 @@ export type SiteRequestArgs = {
   data: JsonObject | null;
 };
 
-export type HtmlPreviewOptions = {
+export type HtmlPreviewConfig = {
   /** The collections whose documents are pages of the site. */
   collections: CollectionSlug[];
   /** Where the site renders a document; null when there is nothing to preview. */
   site: (args: SiteRequestArgs) => Promise<SiteRequest | null> | SiteRequest | null;
+  /**
+   * The origins `site` may point at (`https://my-site.com`, `http://localhost:8080`). The plugin
+   * fetches pages and their files only from these.
+   */
+  siteOrigins: string[];
   /**
    * Room for the site's fixed header when the preview scrolls to a block: a length in px (`'80px'`),
    * or the header's selector (`'.header'`), measured at scroll time.
@@ -39,8 +45,12 @@ export type HtmlPreviewOptions = {
   depth?: number;
   /**
    * Render the editor's unsaved edits (a POST to the site). Default true. Turn it off for a site that
-   * cannot render on request — a static host answering from its build — and point `site` at the
+   * cannot render on request - a static host answering from its build - and point `site` at the
    * deployed page: the preview then shows the saved document, and click-to-edit still works.
    */
   unsaved?: boolean;
 };
+
+export type HtmlPreviewCapability = "preview";
+
+export type HtmlPreviewOptions = GuardedPluginOptions<HtmlPreviewConfig, HtmlPreviewCapability>;

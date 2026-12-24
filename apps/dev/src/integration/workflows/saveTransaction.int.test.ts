@@ -82,7 +82,7 @@ let user: TypedUser;
 const restore: (() => void)[] = [];
 
 /** Replaces one adapter method for the rest of the test. */
-const patchDb = <K extends "create" | "findOne" | "updateOne">(
+const patchDb = <K extends "create" | "find" | "findOne" | "updateOne">(
   method: K,
   wrap: (original: Payload["db"][K]) => Payload["db"][K]
 ) => {
@@ -186,7 +186,7 @@ describe("a workflow write fails during a save", () => {
   it("rejects the save when a Payload operation of the hook fails (it rolls the transaction back)", async () => {
     const { page, run } = await followedPage();
     // The settle writes the run as the hook read it; when that compare-and-swap loses, `mutateRun`
-    // reloads it with `findByID`, a Payload operation, which kills `req`'s transaction when it throws.
+    // reloads it with `find`, a Payload operation, which kills `req`'s transaction when it throws.
     let raced = false;
     patchDb(
       "updateOne",
@@ -200,14 +200,14 @@ describe("a workflow write fails during a save", () => {
         }) as Payload["db"]["updateOne"]
     );
     patchDb(
-      "findOne",
-      (findOne) =>
+      "find",
+      (find) =>
         (async (args) => {
-          if (onRuns(args)) {
+          if (onRuns(args) && raced) {
             throw new Error("injected run read failure");
           }
-          return findOne(args);
-        }) as Payload["db"]["findOne"]
+          return find(args);
+        }) as Payload["db"]["find"]
     );
 
     await expect(saveReady(page.id)).rejects.toThrow(NOT_SAVED);

@@ -1,5 +1,4 @@
-import { getRecommendation } from "./recommendations";
-import type { RecoContext } from "./recommendations";
+import { getRecommendation, type RecoContext } from "./recommendations";
 import { scoreToStatus } from "./scoreStatus";
 import type { CheckResult } from "./types/analysis";
 

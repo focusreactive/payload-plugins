@@ -1,42 +1,5 @@
-export const decode = (value: string) =>
-  value
-    .replace(/&#x26;|&amp;/g, "&")
-    .replace(/&#x27;|&rsquo;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&nbsp;/g, " ");
-
-type Node = { tag?: string; attrs?: string; text?: string; children?: Node[] };
-
-const VOID = new Set(["br", "img", "hr"]);
-
-const parseHtml = (html: string): Node[] => {
-  const root: Node = { children: [] };
-  const stack: Node[] = [root];
-  const re = /<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)([^>]*?)\/?>|([^<]+)/g;
-  let m: RegExpExecArray | null;
-
-  while ((m = re.exec(html))) {
-    const top = stack[stack.length - 1];
-    if (m[1]) {
-      for (let i = stack.length - 1; i > 0; i--) {
-        if (stack[i].tag === m[1].toLowerCase()) {
-          stack.length = i;
-          break;
-        }
-      }
-    } else if (m[2]) {
-      const tag = m[2].toLowerCase();
-      const node: Node = { tag, attrs: m[3] || "", children: [] };
-      top.children!.push(node);
-      if (!VOID.has(tag)) stack.push(node);
-    } else if (m[4]) {
-      top.children!.push({ text: decode(m[4]) });
-    }
-  }
-  return root.children!;
-};
+import type { DefaultTypedEditorState } from "@payloadcms/richtext-lexical";
+import { attribute, parseHtml, safeUrl, type HtmlNode as Node } from "./richHtml";
 
 export const textNode = (text: string, format: number) => ({
   type: "text",
@@ -48,9 +11,7 @@ export const textNode = (text: string, format: number) => ({
   version: 1,
 });
 
-const attribute = (attrs = "", name: string) =>
-  attrs.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`))?.[1];
-const href = (attrs = "") => attribute(attrs, "href") || "";
+const href = (attrs = "") => safeUrl(attribute(attrs, "href") ?? "") ?? "";
 
 const opensNewTab = (attrs?: string) => attribute(attrs, "target") === "_blank";
 
@@ -80,10 +41,14 @@ export const inlineBlock = (blockType: string) => ({
   version: 1,
 });
 
-const inline = (nodes: Node[], format = 0): any[] =>
-  nodes.flatMap((node) => {
+type Lexical = { type: string; [key: string]: unknown };
+type Text = ReturnType<typeof textNode>;
+type Inline = Text | Lexical;
+
+const inline = (nodes: Node[], format = 0): Inline[] =>
+  nodes.flatMap((node): Inline[] => {
     if (node.text !== undefined) return node.text ? [textNode(node.text, format)] : [];
-    const tag = node.tag!;
+    const tag = node.tag ?? "";
     if (tag === "br") return [{ type: "linebreak", version: 1 }];
     if (tag === "a") {
       const children = inline(node.children || [], format);
@@ -104,7 +69,7 @@ const inline = (nodes: Node[], format = 0): any[] =>
     return inline(node.children || [], format | (FORMAT[tag] || 0) | styleFormat(node.attrs));
   });
 
-const element = (type: string, children: any[], rest: Record<string, unknown> = {}) => ({
+const element = (type: string, children: Inline[], rest: Record<string, unknown> = {}) => ({
   type,
   direction: "ltr",
   format: "",
@@ -113,12 +78,12 @@ const element = (type: string, children: any[], rest: Record<string, unknown> = 
   ...rest,
   children,
 });
-const paragraph = (children: any[]) => element("paragraph", children, { textFormat: 0 });
+const paragraph = (children: Inline[]) => element("paragraph", children, { textFormat: 0 });
 
 export type Holds = { headings?: boolean; quotes?: boolean; rules?: boolean };
 export const SIMPLE: Holds = { headings: false, quotes: false, rules: false };
 
-export const listItem = (children: any[], value: number) => ({
+export const listItem = (children: Inline[], value: number) => ({
   type: "listitem",
   direction: "ltr",
   format: "",
@@ -176,26 +141,28 @@ const BLOCK = new Set([
   "blockquote",
   "hr",
 ]);
-const HEADING = /^h[1-6]$/;
+const HEADING = /^h[1-6]$/u;
 
-const blank = (node: any) =>
-  node.type === "linebreak" || (node.type === "text" && !node.text.trim());
+const isText = (node?: Inline): node is Text => node?.type === "text";
 
-const trimmed = (children: any[]) => {
+const blank = (node: Inline) => node.type === "linebreak" || (isText(node) && !node.text.trim());
+
+const trimmed = (children: Inline[]) => {
   const items = [...children];
   while (items.length && blank(items[0])) items.shift();
   while (items.length && blank(items[items.length - 1])) items.pop();
-  if (items[0]?.type === "text") items[0] = { ...items[0], text: items[0].text.trimStart() };
+  const [first] = items;
+  if (isText(first)) items[0] = { ...first, text: first.text.trimStart() };
   const last = items.length - 1;
-  if (items[last]?.type === "text")
-    items[last] = { ...items[last], text: items[last].text.trimEnd() };
+  const final = items[last];
+  if (isText(final)) items[last] = { ...final, text: final.text.trimEnd() };
   return items;
 };
 
-const blocks = (nodes: Node[], holds: Holds): any[] => {
-  const out: any[] = [];
+const blocks = (nodes: Node[], holds: Holds): Lexical[] => {
+  const out: Lexical[] = [];
   let run: Node[] = [];
-  const push = (children: any[], keepEmpty = false) => {
+  const push = (children: Inline[], keepEmpty = false) => {
     const content = trimmed(children);
     if (content.length) out.push(paragraph(content));
     else if (keepEmpty) out.push(paragraph([]));
@@ -213,7 +180,7 @@ const blocks = (nodes: Node[], holds: Holds): any[] => {
     }
     flush();
     const held = inline(node.children || []);
-    if (tag === "ul" || tag === "ol") out.push(...[list(node)].filter(Boolean));
+    if (tag === "ul" || tag === "ol") out.push(...[list(node)].filter((entry) => entry !== null));
     else if (tag === "div") out.push(...blocks(node.children || [], holds));
     else if (tag === "hr") {
       if (holds.rules !== false) out.push({ type: "horizontalrule", version: 1 });
@@ -228,11 +195,14 @@ const blocks = (nodes: Node[], holds: Holds): any[] => {
   return out;
 };
 
-export const root = (children: any[]) => ({
+export const root = (children: Lexical[]) => ({
   root: { type: "root", direction: "ltr", format: "", indent: 0, version: 1, children },
 });
 
-export const htmlToLexical = (html?: string | null, holds: Holds = {}): any => {
+export const htmlToLexical = (
+  html?: string | null,
+  holds: Holds = {}
+): DefaultTypedEditorState | null => {
   const children = blocks(parseHtml(html || ""), holds);
-  return children.length ? root(children) : null;
+  return children.length ? (root(children) as DefaultTypedEditorState) : null;
 };

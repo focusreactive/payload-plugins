@@ -1,13 +1,20 @@
-import type { VeEditedField } from "../../shared/protocol.js";
-import type { TemplateEdges } from "../../shared/shownValue.js";
-import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
-import type { Point } from "../caret.js";
-import type { FieldEdit } from "./editTransport.js";
+import type { VeEditedField } from "../../shared/protocol";
+import { type TemplateEdges, edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue";
+import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker";
+import {
+  type Point,
+  caretOffsetIn,
+  letPointerThroughCovers,
+  placeCaret,
+  placeCaretAtPoint,
+  textNodesIn,
+} from "../caret";
+import type { FieldEdit } from "./editTransport";
 
-import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
-import { edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
-import { caretOffsetIn, placeCaret, placeCaretAtPoint, textNodesIn } from "../caret.js";
-import { showEditingFrame } from "./editingFrame.js";
+import { keepGesturesInside } from "./gesturesInside";
+import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit";
+import { DEFAULT_ACCENT } from "../overlay/constants";
+import { showEditingFrame } from "./editingFrame";
 
 export const DATA_VE_EDITING_ATTR = "data-ve-editing";
 
@@ -16,11 +23,18 @@ export type TextEditingDeps = {
   beginEdit(field: VeEditedField, startedFrom: string): FieldEdit<string>;
 };
 
+export type TextState = { text: string; caret: number };
+
+export type InterruptedTextEdit = TextState & { match: FieldMatch };
+
+export type TextEditStart = { point: Point; caret?: number; lastText?: string };
+
 export interface TextEditing {
-  begin(match: FieldMatch, field: VeEditedField, point: Point, caret?: number): boolean;
+  begin(match: FieldMatch, field: VeEditedField, start: TextEditStart): boolean;
   isEditing(holder: Element): boolean;
+  isIdle(): boolean;
   commit(): void;
-  endIfRemoved(): void;
+  endIfRemoved(): InterruptedTextEdit | null;
   dispose(): void;
 }
 
@@ -35,7 +49,7 @@ type Direction = "backward" | "forward";
 
 type HistoryStep = "undo" | "redo";
 
-type TextState = { text: string; caret: number };
+const RESUMED_INPUT = "resumed";
 
 type Edit = {
   match: FieldMatch;
@@ -80,7 +94,22 @@ const LINE_BREAK_TAG = "BR";
 const STYLE_ATTR = "style";
 const LINE_BREAKING_PROPERTIES = ["overflow-wrap", "line-break"] as const;
 const STYLE_ID = "ve-inline-editing-style";
-const EDITING_STYLE = `[${DATA_VE_EDITING_ATTR}]{cursor:text !important;outline:none !important;pointer-events:auto !important}`;
+const EDITING = `[${DATA_VE_EDITING_ATTR}]`;
+const INVISIBLE_CARET = "caret";
+const TRANSPARENT = /^(?:transparent|rgba?\([^)]*,\s*0\)|rgba?\([^)]*\/\s*0\))$/u;
+
+const hasInvisibleCaret = (element: Element): boolean => {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  if (!style) return false;
+  const caret = style.caretColor && style.caretColor !== "auto" ? style.caretColor : style.color;
+  return TRANSPARENT.test((caret ?? "").trim());
+};
+const EDITING_STYLE =
+  `${EDITING}{cursor:text !important;outline:none !important;pointer-events:auto !important;` +
+  "-webkit-user-select:text !important;user-select:text !important}" +
+  `:has(${EDITING})::before,:has(${EDITING})::after{pointer-events:none !important}` +
+  `:has(${EDITING}){-webkit-user-drag:none !important}` +
+  `${EDITING}[${DATA_VE_EDITING_ATTR}="${INVISIBLE_CARET}"]{caret-color:${DEFAULT_ACCENT} !important}`;
 const INSERT_TEXT_INPUT = "insertText";
 const FIRST_INPUT_EVENT = "beforeinput";
 const LINE_INPUTS: ReadonlySet<string> = new Set(["insertLineBreak", "insertParagraph"]);
@@ -665,6 +694,15 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     edit.saving.change(valueOfText(edit, edit.text));
   };
 
+  const goOnWith = (edit: Edit, { caret, text }: TextState) => {
+    const state = { caret: Math.min(caret, text.length), text };
+    showTextState(edit, state);
+    edit.text = state.text;
+    edit.caret = state.caret;
+    rememberTextState(edit, RESUMED_INPUT);
+    edit.saving.change(valueOfText(edit, edit.text));
+  };
+
   const followCaret = (edit: Edit) => {
     keepSelectionInTheText(valueEdgesOf(edit));
     const caret = caretInTheText(edit);
@@ -752,7 +790,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
   };
 
   return {
-    begin(match, field, point, caret) {
+    begin(match, field, { point, caret, lastText }) {
       if (editing?.match === match) return true;
       commit();
 
@@ -764,6 +802,9 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
         },
         onShownAgain: () => {
           if (editing) placeCaretInTheText(editing);
+        },
+        onRenderedAsAnotherField: () => {
+          if (editing?.match === match) commit();
         },
         shownText: () => editing?.text ?? "",
       });
@@ -817,8 +858,18 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
         edit.breakLinesAsTyped = keepLinesUntilTheFirstChange(editedElement, typedTextOf(match));
       }
       editedElement.setAttribute(SPELLCHECK_ATTR, SPELLCHECK_OFF);
-      editedElement.setAttribute(DATA_VE_EDITING_ATTR, "");
-      edit.stopListening = listen(edit, isPlainTextOnly);
+      editedElement.setAttribute(
+        DATA_VE_EDITING_ATTR,
+        hasInvisibleCaret(editedElement) ? INVISIBLE_CARET : ""
+      );
+      const stopListening = listen(edit, isPlainTextOnly);
+      const stopLettingThrough = letPointerThroughCovers(editedElement);
+      const stopKeepingGestures = keepGesturesInside(editedElement);
+      edit.stopListening = () => {
+        stopListening();
+        stopLettingThrough();
+        stopKeepingGestures();
+      };
       edit.hideFrame = showEditingFrame(editedElement);
       editing = edit;
       editedElement.focus();
@@ -826,6 +877,9 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       else placeCaret(editedElement, caret, textsOf(edit));
       followCaret(edit);
       edit.history = [{ caret: edit.caret, text }];
+      if (lastText !== undefined && lastText !== text) {
+        goOnWith(edit, { caret: caret ?? lastText.length, text: lastText });
+      }
       return true;
     },
     commit,
@@ -833,8 +887,12 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       commit();
     },
     endIfRemoved() {
-      if (editing && !editing.editedElement.isConnected) commit();
+      if (!editing || editing.editedElement.isConnected) return null;
+      const { caret, match, text } = editing;
+      commit();
+      return { caret, match, text };
     },
     isEditing: (holder) => editing?.match.holder === holder,
+    isIdle: () => editing === null,
   };
 }

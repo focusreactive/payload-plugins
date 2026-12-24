@@ -1,5 +1,7 @@
 "use client";
 
-export { WorkflowIndicator } from "./components/document/WorkflowIndicator.js";
-export { SubjectCell } from "./components/list/SubjectCell.js";
-export { WaitingOnCell } from "./components/list/WaitingOnCell.js";
+export { SubjectCell } from "./components/list/SubjectCell";
+export { WaitingOnCell } from "./components/list/WaitingOnCell";
+
+// Kept so an import map generated before the button moved to the header still builds.
+export const WorkflowIndicator = () => null;

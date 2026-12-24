@@ -4,14 +4,14 @@ import {
   html,
   image,
   paragraph,
+  type ContentNode,
+  type DocStore,
 } from "@focus-reactive/payload-plugin-seo/content";
-import type { ContentNode, DocStore } from "@focus-reactive/payload-plugin-seo/content";
 
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 
 import { groupImage } from "./helpers";
-import { linkToContentNode } from "./links";
-import type { LinkResolveCtx, LinkValue } from "./links";
+import { linkToContentNode, type LinkResolveCtx, type LinkValue } from "./links";
 import type { ImageGroup, Upload } from "./types";
 
 export interface RichTextResolveCtx {

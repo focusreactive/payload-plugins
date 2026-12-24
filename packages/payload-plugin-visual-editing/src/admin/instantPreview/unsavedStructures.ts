@@ -1,14 +1,13 @@
-import type {
-  VeEditorState,
-  VeLiveDocument,
-  VeRichTextStructureMessage,
-} from "../../shared/protocol.js";
-import type { RichTextNodeText, RichTextRead } from "./richTextReads.js";
+import {
+  type VeEditorState,
+  type VeLiveDocument,
+  type VeRichTextStructureMessage,
+  VE_RICH_TEXT_STRUCTURE_TYPE,
+} from "../../shared/protocol";
+import { type RichTextNodeText, type RichTextRead, createRichTextReads } from "./richTextReads";
 
-import { VE_RICH_TEXT_STRUCTURE_TYPE } from "../../shared/protocol.js";
-import { withoutBlockFields } from "../../shared/richText/blockNodes.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { createRichTextReads } from "./richTextReads.js";
+import { withoutBlockFields } from "../../shared/richText/blockNodes";
+import { isPlainObject } from "../../shared/plainObject";
 
 export type FieldAddresses = ReadonlySet<string>;
 

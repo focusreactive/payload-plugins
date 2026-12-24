@@ -2,11 +2,10 @@
 
 import { clsx as cn } from "clsx";
 import { Collapsible, FieldDescription } from "@payloadcms/ui";
-import { JsonFields } from "./JsonNode.js";
-import { JsonFolded } from "./JsonFolded.js";
-import { JsonTabs } from "./JsonTabs.js";
-import type { Drag } from "./JsonNode.js";
-import type { Container, TypedNode } from "../field/typedJson.js";
+import { JsonFields, type Drag } from "./JsonNode";
+import { JsonFolded } from "./JsonFolded";
+import { JsonTabs } from "./JsonTabs";
+import type { Container, TypedNode } from "../field/typedJson";
 import type { ReactNode } from "react";
 
 export const JsonHolder = ({
@@ -66,7 +65,7 @@ export const JsonHolder = ({
     return (
       <div className={cn("field-type", hidden && "json-form__hidden")}>
         <FieldDescription description={node.description} path={id} />
-        <JsonTabs faults={faults} id={id} node={node} onChange={onChange} />
+        <JsonTabs faults={faults} id={id} node={node} onChange={onChange} readOnly={readOnly} />
       </div>
     );
   }
@@ -81,7 +80,7 @@ export const JsonHolder = ({
       >
         <FieldDescription description={node.description} path={id} />
         {node.type === "tabs" ? (
-          <JsonTabs faults={faults} id={id} node={node} onChange={onChange} />
+          <JsonTabs faults={faults} id={id} node={node} onChange={onChange} readOnly={readOnly} />
         ) : (
           fields
         )}

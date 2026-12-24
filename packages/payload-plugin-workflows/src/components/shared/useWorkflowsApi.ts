@@ -2,16 +2,18 @@
 
 import { useAuth, useConfig } from "@payloadcms/ui";
 import { formatAdminURL } from "payload/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import type { People } from "./format.js";
+import { ENDPOINTS } from "../../constants";
+import type { WorkflowsCapability } from "../../plugin";
+import type { People } from "./format";
 
 type Query = Record<string, string | number | undefined>;
 
-/** The server's message from Payload's error shape `{ errors: [{ message }] }`. */
+/** The server's message: the plugin's `{ error }`, or Payload's `{ errors: [{ message }] }`. */
 const messageOf = (body: unknown): string | undefined => {
-  const errors = (body as { errors?: { message?: unknown }[] } | null)?.errors;
-  const message = Array.isArray(errors) ? errors[0]?.message : undefined;
+  const shape = body as { error?: unknown; errors?: { message?: unknown }[] } | null;
+  const message = Array.isArray(shape?.errors) ? shape.errors[0]?.message : shape?.error;
   return typeof message === "string" && message ? message : undefined;
 };
 
@@ -25,36 +27,33 @@ export const useWorkflowsApi = () => {
       routes: { api: apiRoute },
     },
   } = useConfig();
-  return useCallback(
-    async <R>(
-      path: string,
-      options: { query?: Query; body?: unknown; signal?: AbortSignal } = {}
-    ): Promise<R> => {
-      const search = new URLSearchParams();
-      for (const [key, value] of Object.entries(options.query ?? {})) {
-        if (value !== undefined && value !== "") {
-          search.set(key, String(value));
-        }
+  return async <R>(
+    path: string,
+    options: { query?: Query; body?: unknown; signal?: AbortSignal } = {}
+  ): Promise<R> => {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined && value !== "") {
+        search.set(key, String(value));
       }
-      const url = formatAdminURL({
-        apiRoute,
-        path: `${path}${search.size > 0 ? `?${search}` : ""}` as `/${string}`,
-      });
-      const response = await fetch(url, {
-        method: options.body === undefined ? "GET" : "POST",
-        credentials: "include",
-        headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: options.signal,
-      });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(messageOf(body) ?? (response.statusText || `HTTP ${response.status}`));
-      }
-      return body as R;
-    },
-    [apiRoute]
-  );
+    }
+    const url = formatAdminURL({
+      apiRoute,
+      path: `${path}${search.size > 0 ? `?${search}` : ""}` as `/${string}`,
+    });
+    const response = await fetch(url, {
+      method: options.body === undefined ? "GET" : "POST",
+      credentials: "include",
+      headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(messageOf(body) ?? (response.statusText || `HTTP ${response.status}`));
+    }
+    return body as R;
+  };
 };
 
 /**
@@ -101,4 +100,36 @@ export const usePeople = (ids: string[]): People => {
   }, [api, slug, titleField, wanted]);
 
   return { me: user ? String(user.id) : undefined, labels };
+};
+
+export const useCanView = (): boolean | null => {
+  const api = useWorkflowsApi();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [canView, setCanView] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setCanView(null);
+    if (userId === undefined) {
+      return;
+    }
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const held = await api<Partial<Record<WorkflowsCapability, boolean>>>(
+          ENDPOINTS.capabilities,
+          { signal: controller.signal }
+        );
+        setCanView(held.view === true);
+      } catch {
+        if (!controller.signal.aborted) {
+          setCanView(false);
+        }
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [api, userId]);
+
+  return canView;
 };

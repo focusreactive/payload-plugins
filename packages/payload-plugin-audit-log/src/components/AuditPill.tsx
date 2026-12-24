@@ -4,8 +4,7 @@ import type {
   SelectFieldClientProps,
   TextFieldClientProps,
 } from "payload";
-import { actionLook, actorTypeLook } from "./auditPillLooks";
-import type { PillLook } from "./auditPillLooks";
+import { actionLook, actorTypeLook, type PillLook } from "./auditPillLooks";
 
 type Describe = (code: string) => PillLook;
 

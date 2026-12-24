@@ -1,15 +1,18 @@
-import type { ActionOf, OwnerOf } from "./editBadge.js";
-import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
-import type { Marker } from "./markerExtractor.js";
-import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
-import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
-
-import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
-import { LABEL_CLASS } from "./constants.js";
-import { createEditBadge } from "./editBadge.js";
-import { createFrameLayer } from "./frameLayer.js";
+import { type ActionOf, type OwnerOf, createEditBadge } from "./editBadge";
+import type { FieldMatch, FieldTracker } from "./fieldTracker";
 import {
+  type TargetMark,
+  CURSOR_STYLE,
+  CURSOR_STYLE_ID,
+  DATA_VE_MARK_ATTR,
+  DATA_VE_MODE_ATTR,
+  LABEL_CLASS,
+} from "./constants";
+import { type Marker, groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor";
+import {
+  type Measure,
+  type Point,
+  type TargetGeometry,
   geometryOncePerFrame,
   grownBy,
   hasArea,
@@ -18,12 +21,16 @@ import {
   liveMeasure,
   measureTargets,
   pointOf,
-} from "./targetGeometry.js";
-import { createHoverController } from "./hoverController.js";
-import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
-import { createTargetRegistry } from "./targetRegistry.js";
-import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector.js";
-import { createTargetsAtPoint } from "./targetsAtPoint.js";
+} from "./targetGeometry";
+import { type TargetConfig, type TargetRegistryCtx, createTargetRegistry } from "./targetRegistry";
+import { type VeDocument, DATA_VE_PATH_ATTR } from "../../shared/protocol";
+
+import { hasMarker } from "../../shared/stegaText";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument";
+import { createFrameLayer } from "./frameLayer";
+import { createHoverController } from "./hoverController";
+import { findTargetAncestor, pickTargetForGroup, shownOncePerFrame } from "./targetSelector";
+import { createTargetsAtPoint } from "./targetsAtPoint";
 
 export const CLICK_LEFT_TO_THE_PAGE = "page";
 
@@ -34,6 +41,10 @@ export type EditTargetsCtx = TargetRegistryCtx & {
   editInPlace?: (target: HTMLElement, event: MouseEvent, openField: () => void) => ClickTaken;
   actionOf?: ActionOf;
   ownerOf?: OwnerOf;
+  isReadOnly?: (document: VeDocument) => boolean;
+  onDocumentsAnswered?: (listener: () => void) => () => void;
+  markOf?: (target: HTMLElement, config: TargetConfig) => TargetMark;
+  marksChanged?: (listener: () => void) => () => void;
 };
 
 const isPlainPrimaryClick = (event: MouseEvent) =>
@@ -83,6 +94,29 @@ const removeLabelsLeftBySkippedCleanup = () => {
   }
 };
 
+export const TARGET_REGISTERED_WITHIN_MS = 50;
+
+export const TARGET_REPLACED_WITHIN_MS = 300;
+
+type ReleasedTarget = { config: TargetConfig; at: number };
+
+const isSameField = (one: TargetConfig, other: TargetConfig): boolean =>
+  one.documentAddress === other.documentAddress &&
+  one.key === other.key &&
+  one.path === other.path &&
+  one.locale === other.locale;
+
+const showsAMarkerOfItsOwn = (element: Element): boolean =>
+  [...element.childNodes].some(
+    (node) => node.nodeType === Node.TEXT_NODE && hasMarker(node.textContent ?? "")
+  );
+
+const keepLinkFromNavigating = (event: MouseEvent) => {
+  if (!isPlainPrimaryClick(event)) return;
+  const element = elementOf(event);
+  if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
+  event.preventDefault();
+};
 export function createEditTargets(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -92,6 +126,10 @@ export function createEditTargets(
   removeLabelsLeftBySkippedCleanup();
 
   const registry = createTargetRegistry();
+  const markOfTarget = (target: HTMLElement): TargetMark => {
+    const config = registry.get(target);
+    return (config && getCtx().markOf?.(target, config)) ?? "inline";
+  };
   const badge = createEditBadge((document) => getCtx().ownerOf?.(document) ?? null, measure);
   const textsOfTargets = new WeakMap<HTMLElement, readonly Text[]>();
   const measureNow = () => measureTargets(main, measure);
@@ -133,22 +171,37 @@ export function createEditTargets(
     const beneath = targetsAtPoint.innermostAt(point);
     return beneath && !beneath.contains(target) ? beneath : target;
   };
-  const hover = createHoverController(
+  const hover = createHoverController({
+    actionOf: (target) => getCtx().actionOf?.(target) ?? null,
     badge,
-    registry,
-    (target) => getCtx().actionOf?.(target) ?? null,
     isShown,
-    (target, at) => pointedTarget(target, at, measureNow()),
-    measure
-  );
+    markOf: markOfTarget,
+    measure,
+    pointedTarget: (target, at) => pointedTarget(target, at, measureNow()),
+    registry,
+  });
   const frames =
-    getCtx().mode === "always" ? createFrameLayer(main, isShownInThisFrame, measure) : null;
+    getCtx().mode === "always"
+      ? createFrameLayer(main, isShownInThisFrame, measure, markOfTarget)
+      : null;
   const wrapperTargets = new Set<HTMLElement>();
 
   const targetBeneath = (element: Element, point: Point): HTMLElement | null => {
     if (element.closest(INTERACTIVE)) return null;
     const target = targetsAtPoint.innermostAt(point);
     return target && geometryOfTheFrame().isPassedThrough(element, target, point) ? target : null;
+  };
+
+  const targetInFrame = (point: Point, geometry: TargetGeometry): HTMLElement | null => {
+    const inFrame = registry.targets().filter((target) => {
+      if (!isShown(target)) return false;
+      return holds(geometry.visibleAreaOf(geometry.boxOf(target), target), point);
+    });
+    return (
+      inFrame.find(
+        (target) => !inFrame.some((other) => other !== target && target.contains(other))
+      ) ?? null
+    );
   };
 
   const hoveredTarget = (
@@ -160,7 +213,8 @@ export function createEditTargets(
     if (ancestor) return pointedTarget(ancestor, point, geometry);
     const control = element.closest(INTERACTIVE);
     if (!control) return targetBeneath(element, point);
-    return geometryOfTheFrame().drawsAt(control, point) ? null : targetsAtPoint.innermostAt(point);
+    if (geometryOfTheFrame().drawsAt(control, point)) return null;
+    return targetsAtPoint.innermostAt(point) ?? targetInFrame(point, geometry);
   };
 
   const targetUnder = (event: MouseEvent, geometry: TargetGeometry): HTMLElement | null => {
@@ -180,10 +234,16 @@ export function createEditTargets(
     hover.point(hoveredTarget(element, point, measureNow()), point);
   };
 
+  const stampMark = (target: HTMLElement) => {
+    target.setAttribute(DATA_VE_MARK_ATTR, markOfTarget(target));
+  };
+
   const registerTarget = (target: HTMLElement, marker: Marker) => {
+    if (getCtx().isReadOnly?.(veDocumentOf(marker))) return;
     const existing = registry.get(target);
     if (existing && addressesSameField(existing, marker)) return;
     registry.upsert(target, marker, getCtx());
+    stampMark(target);
     if (existing) {
       hover.refresh(target);
     } else {
@@ -192,7 +252,18 @@ export function createEditTargets(
     }
   };
 
+  let releasedTargets: ReleasedTarget[] = [];
+
+  const releasedLately = (): ReleasedTarget[] => {
+    const since = Date.now() - TARGET_REPLACED_WITHIN_MS;
+    releasedTargets = releasedTargets.filter(({ at }) => at >= since);
+    return releasedTargets;
+  };
+
   const releaseTarget = (target: HTMLElement) => {
+    const config = registry.get(target);
+    if (config) releasedTargets = [...releasedLately(), { at: Date.now(), config }];
+    target.removeAttribute(DATA_VE_MARK_ATTR);
     hover.detach(target);
     frames?.remove(target);
     registry.remove(target);
@@ -235,13 +306,62 @@ export function createEditTargets(
     onFields: registerTargetsIn,
   });
 
+  const isAwaitedBy = (clicked: Element): ((target: HTMLElement) => boolean) | null => {
+    const marked = clicked.closest(`[${DATA_VE_PATH_ATTR}]`);
+    const unregistered = [clicked, marked].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        registry.get(element) === undefined &&
+        (element === marked || showsAMarkerOfItsOwn(element))
+    );
+    const replaced = releasedLately().map(({ config }) => config);
+    if (unregistered.length === 0 && replaced.length === 0) return null;
+    return (target) => {
+      const config = registry.get(target);
+      if (!config) return false;
+      return (
+        unregistered.some((element) => target.contains(element)) ||
+        replaced.some((released) => isSameField(released, config))
+      );
+    };
+  };
+
+  const waitsForRegistration = new Set<ReturnType<typeof setTimeout>>();
+
+  const editOnceRegistered = (event: MouseEvent, clicked: Element) => {
+    const isAwaited = isAwaitedBy(clicked);
+    if (!isAwaited) return;
+    const wait = setTimeout(() => {
+      waitsForRegistration.delete(wait);
+      const geometry = measureNow();
+      const target = targetUnder(event, geometry);
+      const config = target ? registry.get(target) : undefined;
+      if (!target || !config || !isAwaited(target) || geometry.isClippedAway(target)) return;
+      getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
+    }, TARGET_REGISTERED_WITHIN_MS);
+    waitsForRegistration.add(wait);
+  };
+  const releaseTargetsOfReadOnlyDocuments = () => {
+    for (const target of registry.targets()) {
+      const config = registry.get(target);
+      if (config && getCtx().isReadOnly?.(config.document)) releaseTarget(target);
+    }
+  };
+  const stopWatchingDocuments = getCtx().onDocumentsAnswered?.(releaseTargetsOfReadOnlyDocuments);
+
   const openFieldOnTargetClick = (event: MouseEvent) => {
     if (!isPlainPrimaryClick(event) || isActivatedByTheKeyboard(event)) return;
     const geometry = measureNow();
     const target = targetUnder(event, geometry);
     const config = target ? registry.get(target) : undefined;
     const isHitByTheBrowser = event.target instanceof Node && target?.contains(event.target);
-    if (!target || !config || (!isHitByTheBrowser && geometry.isClippedAway(target))) return;
+    if (!target || !config) {
+      if (event.target instanceof Element && main.contains(event.target)) {
+        editOnceRegistered(event, event.target);
+      }
+      return;
+    }
+    if (!isHitByTheBrowser && geometry.isClippedAway(target)) return;
     const taken = getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     if (taken === CLICK_LEFT_TO_THE_PAGE) return;
     if (taken) {
@@ -258,18 +378,39 @@ export function createEditTargets(
     event.stopPropagation();
     config.clickHandler(event);
   };
+  const cursorStyle = document.createElement("style");
+  cursorStyle.id = CURSOR_STYLE_ID;
+  cursorStyle.textContent = CURSOR_STYLE;
+  document.head.append(cursorStyle);
+  document.documentElement.setAttribute(DATA_VE_MODE_ATTR, getCtx().mode);
+  const stopFollowingMarks =
+    getCtx().marksChanged?.(() => {
+      for (const target of registry.targets()) stampMark(target);
+      frames?.refresh();
+      for (const target of registry.targets()) hover.refresh(target);
+    }) ?? (() => undefined);
+  main.addEventListener("click", keepLinkFromNavigating, true);
   main.addEventListener("click", openFieldOnTargetClick, true);
   main.addEventListener("pointermove", hoverTargetBeneath, true);
 
   return () => {
+    main.removeEventListener("click", keepLinkFromNavigating, true);
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
+    for (const wait of waitsForRegistration) clearTimeout(wait);
+    waitsForRegistration.clear();
+    stopFollowingMarks();
+    cursorStyle.remove();
+    document.documentElement.removeAttribute(DATA_VE_MODE_ATTR);
+    for (const target of registry.targets()) target.removeAttribute(DATA_VE_MARK_ATTR);
     targetsAtPoint.dispose();
     geometryOfTheFrame.dispose();
     stopTracking();
+    stopWatchingDocuments?.();
     hover.dispose();
     frames?.dispose();
     registry.disposeAll();
     badge.dispose();
+    isShownInThisFrame.dispose();
   };
 }

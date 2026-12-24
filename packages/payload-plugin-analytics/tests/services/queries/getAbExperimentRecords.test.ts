@@ -1,11 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  getAbExperimentRecords,
   getAbExperimentRecordByKey,
+  getAbExperimentRecords,
+  MAX_EXPERIMENTS,
 } from "../../../src/services/queries/getAbExperimentRecords";
+import { fakeLookup } from "../../__helpers__/lookup";
 
 const rows = [
   {
+    id: 1,
     manifestKey: "/en/about",
     parentDocId: "p1",
     parentCollection: "pages",
@@ -13,6 +16,7 @@ const rows = [
     startedAt: "2026-05-01",
   },
   {
+    id: 2,
     manifestKey: "/en/pricing",
     parentDocId: "p2",
     parentCollection: "pages",
@@ -21,32 +25,38 @@ const rows = [
   },
 ];
 
-function makeReq() {
-  return {
-    payload: {
-      // Honor the `where: { manifestKey: { equals } }` filter the way Payload would,
-      // so the by-key lookup returns the matching row rather than the first row.
-      find: vi
-        .fn()
-        .mockImplementation(({ where }: { where?: { manifestKey?: { equals?: string } } }) => {
-          const key = where?.manifestKey?.equals;
-          return Promise.resolve({ docs: key ? rows.filter((r) => r.manifestKey === key) : rows });
-        }),
-    },
-  };
+function lookup() {
+  const fake = fakeLookup({ "ab-experiments": { docs: rows } });
+  fake.caller.find.mockImplementation((async ({
+    where,
+  }: {
+    where?: { manifestKey?: { equals?: string } };
+  }) => {
+    const key = where?.manifestKey?.equals;
+    return { docs: key ? rows.filter((r) => r.manifestKey === key) : rows };
+  }) as never);
+  return fake;
 }
 
 describe("getAbExperimentRecords", () => {
-  it("returns all lifecycle rows", async () => {
-    const req = makeReq();
-    const out = await getAbExperimentRecords("ab-experiments", req as never);
+  it("returns the experiments the caller reads, capped", async () => {
+    const fake = lookup();
+    const out = await getAbExperimentRecords("ab-experiments", fake);
     expect(out).toHaveLength(2);
-    expect(out[0].manifestKey).toBe("/en/about");
+    expect(out[0]?.manifestKey).toBe("/en/about");
+    expect(fake.caller.find).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: "ab-experiments", limit: MAX_EXPERIMENTS })
+    );
   });
 
   it("looks up a single row by manifestKey", async () => {
-    const req = makeReq();
-    const one = await getAbExperimentRecordByKey("ab-experiments", "/en/pricing", req as never);
+    const one = await getAbExperimentRecordByKey("ab-experiments", "/en/pricing", lookup());
     expect(one?.parentDocId).toBe("p2");
+  });
+
+  it("returns nothing when the config has no experiments collection", async () => {
+    const fake = fakeLookup({});
+    expect(await getAbExperimentRecords("ab-experiments", fake)).toEqual([]);
+    expect(fake.caller.find).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,6 @@
 import { cn } from "@/components/utils";
 import { GlowBackdrop } from "@/components/GlowBackdrop";
-import { Media } from "@/components/media";
-import type { PreparedMedia } from "@/components/media";
+import { Media, type PreparedMedia } from "@/components/media";
 import { Link } from "@/components/link";
 import type { LinkProps } from "@/components/link/types";
 import { SectionHeading } from "@/components/SectionHeading";

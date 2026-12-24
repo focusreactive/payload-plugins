@@ -1,5 +1,5 @@
 interface StatsProps {
-  items: { value: string; label: string }[];
+  items: { value: string; label: string; rowAttrs?: Record<string, string> }[];
 }
 
 export function Stats({ items }: StatsProps) {
@@ -11,6 +11,7 @@ export function Stats({ items }: StatsProps) {
         <div
           key={i}
           className="flex flex-col gap-6 rounded-2xl border border-border-strong p-8 glass md:p-10"
+          {...item.rowAttrs}
         >
           <div className="text-h-stat text-foreground tabular-nums hyphens-auto break-words">
             {item.value}

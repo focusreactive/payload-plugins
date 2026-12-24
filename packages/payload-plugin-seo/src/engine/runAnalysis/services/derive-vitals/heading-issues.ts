@@ -6,13 +6,6 @@ export interface HeadingIssues {
   nodeIssues: (HeadingNodeIssue | undefined)[];
 }
 
-export function deriveHeadingIssues(flat: FlatHeading[]): HeadingIssues {
-  return {
-    docIssues: deriveDocIssues(flat),
-    nodeIssues: flat.map((_heading, index) => deriveNodeIssue(flat, index)),
-  };
-}
-
 function deriveDocIssues(flat: FlatHeading[]): HeadingDocIssue[] {
   const h1Count = flat.filter((heading) => heading.level === 1).length;
 
@@ -20,6 +13,16 @@ function deriveDocIssues(flat: FlatHeading[]): HeadingDocIssue[] {
   if (h1Count > 1) return [{ type: "multiple-h1", count: h1Count }];
 
   return [];
+}
+
+function levelsBetween(from: HeadingLevel, to: HeadingLevel): HeadingLevel[] {
+  const skipped: HeadingLevel[] = [];
+
+  for (let level = from + 1; level < to; level++) {
+    skipped.push(level as HeadingLevel);
+  }
+
+  return skipped;
 }
 
 function deriveNodeIssue(flat: FlatHeading[], index: number): HeadingNodeIssue | undefined {
@@ -35,12 +38,9 @@ function deriveNodeIssue(flat: FlatHeading[], index: number): HeadingNodeIssue |
   };
 }
 
-function levelsBetween(from: HeadingLevel, to: HeadingLevel): HeadingLevel[] {
-  const skipped: HeadingLevel[] = [];
-
-  for (let level = from + 1; level < to; level++) {
-    skipped.push(level as HeadingLevel);
-  }
-
-  return skipped;
+export function deriveHeadingIssues(flat: FlatHeading[]): HeadingIssues {
+  return {
+    docIssues: deriveDocIssues(flat),
+    nodeIssues: flat.map((_heading, index) => deriveNodeIssue(flat, index)),
+  };
 }

@@ -1,11 +1,12 @@
-/** Stable across rewordings of `message`, which two of these situations share word for word —
- * branch on `reason`, never on the text. */
 export type FieldTranslationReason =
   | "block-unresolved"
-  | "localized-list"
+  | "unpaired-row"
   | "not-translatable"
+  | "not-localized"
+  | "stored-once"
   | "excluded"
-  | "nothing-translatable";
+  | "nothing-translatable"
+  | "too-long";
 
 export type FieldTranslationNotice = {
   level: "info" | "warning";

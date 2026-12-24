@@ -1,15 +1,26 @@
 import type { PayloadRequest } from "payload";
 
-import { ServerResponse } from "../../shared/index.js";
-import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import type { DocumentAddress } from "../../../core/domain/document-address/index";
+import { ServerResponse } from "../../shared/index";
+import { mayInitiate } from "../../shared/access/permission";
+import { NOT_FOUND } from "../../shared/http/readRefusals";
+import { GlobalAddressSchema } from "../../shared/validation/index";
+import { readLocales } from "../_lib/readLocales";
+import { refusalOfUnavailable } from "../_lib/refusalOfUnavailable";
+import { routeAddress } from "../_lib/routeAddress";
 
-import { DismissStalenessInputSchema } from "./model.js";
-import type { StalenessConfig } from "./model.js";
+import {
+  DismissGlobalStalenessInputSchema,
+  DismissStalenessInputSchema,
+  type StalenessConfig,
+} from "./model";
 
-/** Dismisses (acknowledges) staleness of one target locale for a document. */
 export class DismissStalenessHandler {
-  constructor(private readonly config: StalenessConfig) {}
+  private readonly config: StalenessConfig;
+
+  constructor(config: StalenessConfig) {
+    this.config = config;
+  }
 
   async handle(req: PayloadRequest): Promise<Response> {
     const validationResult = DismissStalenessInputSchema.safeParse(await req.json?.());
@@ -18,27 +29,49 @@ export class DismissStalenessHandler {
     }
 
     const { collection_slug, collection_id, target_lng } = validationResult.data;
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
-      return ServerResponse.badRequest("Collection not available for translation");
-    }
+    return await this.dismiss(
+      req,
+      { kind: "collection", collection: collection_slug, id: collection_id },
+      target_lng
+    );
+  }
 
-    const knownLocales = extractLocaleCodes(req.payload.config.localization);
-    if (!knownLocales?.has(target_lng)) {
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+
+    const validationResult = DismissGlobalStalenessInputSchema.safeParse(await req.json?.());
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
+    }
+    return await this.dismiss(req, parsed.address, validationResult.data.target_lng);
+  }
+
+  private async dismiss(
+    req: PayloadRequest,
+    document: DocumentAddress,
+    targetLng: string
+  ): Promise<Response> {
+    const unavailable = refusalOfUnavailable(document, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
+
+    const locales = readLocales(req);
+    if (!locales?.configured.includes(targetLng)) {
       return ServerResponse.badRequest(
-        `target_lng "${target_lng}" is not one of this project's configured locales`
+        `target_lng "${targetLng}" is not one of this project's configured locales`
       );
     }
 
-    const service = this.config.provenanceServiceFactory?.(req.payload);
-    await service?.dismiss(
-      {
-        collectionSlug: collectionSlug,
-        documentId: collection_id,
-        targetLocale: target_lng,
-      },
-      req.user
-    );
+    const mayDismiss = await mayInitiate({
+      payload: req.payload,
+      document,
+      user: req.user,
+    });
+    if (!mayDismiss) return ServerResponse.forbidden();
+
+    const staleness = this.config.stalenessFactory(req.payload);
+    const outcome = await staleness.dismiss(document, targetLng, locales.source, req.user);
+    if (outcome === "source-unavailable") return ServerResponse.notFound(NOT_FOUND);
     return ServerResponse.success({ success: true });
   }
 }

@@ -1,5 +1,5 @@
-import { latestLogByLocale } from "../store/index.js";
-import type { PayloadJob } from "../store/index.js";
+import { latestLogByLocale } from "../store/jobLog";
+import type { PayloadJob } from "../store/index";
 
 /**
  * Which locales an **earlier** pass already delivered.

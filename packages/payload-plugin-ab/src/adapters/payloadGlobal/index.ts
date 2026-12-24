@@ -1,47 +1,17 @@
-import type { GlobalSlug } from "payload";
-import type { StorageAdapter } from "../../types/config";
-import type { PayloadGlobalAdapterConfig } from "./config";
+import { AB_MANIFEST_GLOBAL_SLUG } from "../../constants";
+import type { PayloadGlobalStorage } from "../../types/config";
 import { fetchManifest } from "./api/fetchManifest";
-import { readManifest } from "./api/readManifest";
-import { createGlobal } from "./utils/createGlobal";
+import type { PayloadGlobalAdapterConfig } from "./config";
 
 export function payloadGlobalAdapter<TVariantData extends object>(
   config?: PayloadGlobalAdapterConfig
-): StorageAdapter<TVariantData> {
-  const slug = config?.globalSlug ?? "_abManifest";
+): PayloadGlobalStorage<TVariantData> {
+  const globalSlug = config?.globalSlug ?? AB_MANIFEST_GLOBAL_SLUG;
+  const serverURL = config?.serverURL ?? "";
+  const apiRoute = config?.apiRoute ?? "/api";
 
   return {
-    async write(path, variants, payload) {
-      const currentManifest = await readManifest(payload, slug);
-
-      await payload.updateGlobal({
-        slug: slug as GlobalSlug,
-        data: { manifest: { ...currentManifest, [path]: variants } },
-        overrideAccess: true,
-      });
-    },
-
-    async read(path) {
-      const serverURL = config?.serverURL ?? "";
-      const apiRoute = config?.apiRoute ?? "/api";
-
-      return fetchManifest<TVariantData>(serverURL, apiRoute, slug, path);
-    },
-
-    async clear(path, payload) {
-      const currentManifest = await readManifest(payload, slug);
-
-      delete currentManifest[path];
-
-      await payload.updateGlobal({
-        slug: slug as GlobalSlug,
-        data: { manifest: currentManifest },
-        overrideAccess: true,
-      });
-    },
-
-    createGlobal(debug = false) {
-      return createGlobal(slug, debug);
-    },
+    globalSlug,
+    read: (path) => fetchManifest<TVariantData>(serverURL, apiRoute, globalSlug, path),
   };
 }

@@ -1,20 +1,19 @@
-import type { Endpoint, SelectType } from "payload";
+import type { SelectType } from "payload";
 
-import type {
-  VeDocument,
-  VeDocumentInfo,
-  VeDocumentsRequest,
-  VeOpensInAdminBecause,
-} from "../../shared/protocol.js";
-import type { StoredDocument } from "../storedDocument.js";
-import type { SignedInRequest } from "./draftField.js";
+import {
+  type VeDocument,
+  type VeDocumentInfo,
+  type VeDocumentsRequest,
+  type VeOpensInAdminBecause,
+  VE_DOCUMENTS_LIMIT,
+  VE_DOCUMENTS_PATH,
+} from "../../shared/protocol";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument";
+import { type SignedInRequest, BODY_UNREADABLE, signedInEndpoint } from "./draftField";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../shared/protocol.js";
-import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
-import { storedDocumentOf } from "../storedDocument.js";
-import { BODY_UNREADABLE, signedInEndpoint } from "./draftField.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { isVeDocument, veDocumentOf } from "../../shared/veDocument";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
 
 type ReadDocument = Record<string, unknown>;
 
@@ -84,11 +83,12 @@ const infoOf = async (
   };
 };
 
-export const documentInfoEndpoint: Endpoint = signedInEndpoint({
+export const documentInfoEndpoint = signedInEndpoint({
   answer: async (req, asked: VeDocumentsRequest) => {
-    if (!isLocaleOf(req.payload, asked.locale)) return BODY_UNREADABLE;
+    const inProject = projectLocaleOf(req.payload, asked.locale);
+    if (!inProject) return BODY_UNREADABLE;
     const infos = await Promise.all(
-      asked.documents.map((document) => infoOf(req, document, asked.locale))
+      asked.documents.map((document) => infoOf(req, document, inProject.locale))
     );
     return { documents: infos.filter((info): info is VeDocumentInfo => info !== null) };
   },

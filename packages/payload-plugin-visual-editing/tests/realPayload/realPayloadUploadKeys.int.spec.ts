@@ -1,24 +1,24 @@
-import type { Payload, PayloadRequest } from "payload";
+import { type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { VeMediaOptions } from "../../src/shared/protocol";
-import type { MetaInfo } from "../../src/shared/shared";
-
-import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
-import { fieldKeyOfMarker } from "../../src/shared/fieldKey";
 import {
+  type VeMediaOptions,
   DATA_VE_KEY_ATTR,
   DATA_VE_PATH_ATTR,
   VE_FIELD_EDIT_PATH,
   VE_MEDIA_OPTIONS_PATH,
 } from "../../src/shared/protocol";
+import type { MetaInfo } from "../../src/shared/shared";
+
+import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
+import { fieldKeyOfMarker } from "../../src/shared/fieldKey";
 
 import { metaAt, valueAt } from "../support/markedData";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 const POPULATED = 1;
 
@@ -49,7 +49,7 @@ describe("the key of an upload in a draft read with instantPreview", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify({ ...page(docId), locale: "en", ...body });
+    withBody(req, JSON.stringify({ ...page(docId), locale: "en", ...body }));
     const response = (await endpoint!.handler(req)) as Response;
     return { body: (await response.json()) as Body, status: response.status };
   };

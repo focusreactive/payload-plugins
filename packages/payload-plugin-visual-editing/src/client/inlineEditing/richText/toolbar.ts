@@ -1,15 +1,20 @@
-import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-import type { BlockType, ShownLink, TextFormat } from "./formatting.js";
-import type { IconName } from "./icons.js";
-import type { EditorSelection } from "./pageEditor.js";
+import type { VeRichTextFormats } from "../../../shared/richText/formats";
+import {
+  type BlockType,
+  type ShownLink,
+  type TextFormat,
+  blockTypesOf,
+  PARAGRAPH,
+  textFormatsOf,
+} from "./formatting";
+import { type IconName, ICONS } from "./icons";
+import type { EditorSelection } from "./pageEditor";
 
-import { isAllowedLinkUrl, linkUrlOf } from "../../../shared/richText/linkUrls.js";
-import { DATA_VE_LAYER_ATTR } from "../../overlay/constants.js";
-import { zoomOf } from "../../overlay/zoom.js";
-import { DATA_VE_TOGGLE_ATTR } from "../../toggle.js";
-import { blockTypesOf, PARAGRAPH, textFormatsOf } from "./formatting.js";
-import { ICONS } from "./icons.js";
-import { TOOLBAR_STYLE } from "./toolbarStyle.js";
+import { isAllowedLinkUrl, linkUrlOf } from "../../../shared/richText/linkUrls";
+import { DATA_VE_LAYER_ATTR } from "../../overlay/constants";
+import { zoomOf } from "../../overlay/zoom";
+import { DATA_VE_TOGGLE_ATTR } from "../../toggle";
+import { TOOLBAR_STYLE } from "./toolbarStyle";
 
 export type ToolbarEvents = {
   onFormat(format: TextFormat): void;
@@ -21,6 +26,7 @@ export type ToolbarEvents = {
 
 export type ToolbarAnchors = {
   selection(): DOMRect | null;
+  field?(): DOMRect | null;
   link(): DOMRect | null;
 };
 
@@ -176,14 +182,33 @@ const leftWithin = (left: number, size: DOMRect, win: Window): number =>
 const topWithin = (top: number, size: DOMRect, win: Window): number =>
   within(top, VIEWPORT_MARGIN_PX, win.innerHeight - size.height - VIEWPORT_MARGIN_PX);
 
-const placeOver = (size: DOMRect, target: DOMRect, win: Window): Placed => {
+const sideOfField = (size: DOMRect, field: DOMRect | null, win: Window): Side | null => {
+  if (!field || (field.width === 0 && field.height === 0)) return null;
+  const above = field.top - size.height - GAP_PX;
+  if (above >= VIEWPORT_MARGIN_PX) return { isBelow: false, top: above };
+  const below = field.bottom + GAP_PX;
+  if (below + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX)
+    return { isBelow: true, top: below };
+  return null;
+};
+
+type Side = { isBelow: boolean; top: number };
+
+const placeOver = (
+  size: DOMRect,
+  target: DOMRect,
+  win: Window,
+  field: DOMRect | null = null
+): Placed => {
   const topAbove = target.top - size.height - GAP_PX;
+  const side = sideOfField(size, field, win);
   const isBelow =
-    topAbove < VIEWPORT_MARGIN_PX &&
-    target.bottom + GAP_PX + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX;
+    side?.isBelow ??
+    (topAbove < VIEWPORT_MARGIN_PX &&
+      target.bottom + GAP_PX + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX);
   const placed = {
     left: leftWithin(target.left + target.width / 2 - size.width / 2, size, win),
-    top: topWithin(isBelow ? target.bottom + GAP_PX : topAbove, size, win),
+    top: topWithin(side?.top ?? (isBelow ? target.bottom + GAP_PX : topAbove), size, win),
   };
   const toggle = toggleRectIn(win.document);
   if (!toggle || !covers(placed, size, toggle)) return { ...placed, isBelow };
@@ -231,6 +256,7 @@ export function createToolbar(
   host.setAttribute(DATA_VE_RICH_TEXT_TOOLBAR_ATTR, "");
   host.setAttribute(DATA_VE_LAYER_ATTR, "toolbar");
   const shadow = host.attachShadow({ mode: "open" });
+  // security-allow raw-html: built only from the plugin's constant icons and labels, picked by known format names
   shadow.innerHTML = templateOf(formats);
   doc.body.append(host);
 
@@ -272,16 +298,22 @@ export function createToolbar(
 
   const placeMenu = () => {
     if (!menu || !dropdown || menu.hidden) return;
+    menu.style.maxHeight = "";
     const button = dropdown.getBoundingClientRect();
-    const size = menu.getBoundingClientRect();
-    const fitsBelow = button.bottom + MENU_GAP_PX + size.height <= win.innerHeight;
-    menu.toggleAttribute(BELOW_ATTR, fitsBelow);
+    const height = menu.getBoundingClientRect().height;
+    const room = MENU_GAP_PX + VIEWPORT_MARGIN_PX;
+    const below = win.innerHeight - button.bottom - room;
+    const above = button.top - room;
+    const isBelow = height <= below || (height > above && below >= above);
+    menu.toggleAttribute(BELOW_ATTR, isBelow);
+    const space = isBelow ? below : above;
+    if (height > space) menu.style.maxHeight = `${Math.max(space, 0) / zoomOf(host)}px`;
   };
 
   const placeInline = (target: DOMRect | null): (Placed & { height: number }) | null => {
     if (inline.hidden || !target) return null;
     const size = inline.getBoundingClientRect();
-    const placed = placeOver(size, target, win);
+    const placed = placeOver(size, target, win, anchors.field?.() ?? null);
     moveTo(inline, placed);
     inline.toggleAttribute(BELOW_ATTR, placed.isBelow);
     const zoom = zoomOf(host);
@@ -322,6 +354,7 @@ export function createToolbar(
     if (!dropdown || !menu) return;
     const icon = dropdown.querySelector(".dropdown-icon");
     const label = dropdown.querySelector(".dropdown-label");
+    // security-allow raw-html: one of the plugin's constant SVG icons
     if (icon) icon.innerHTML = iconOf(type ?? PARAGRAPH);
     if (label) {
       label.textContent = type === null ? "" : BLOCK_LABELS[type];
@@ -448,7 +481,10 @@ export function createToolbar(
 
   const controls = (): HTMLElement[] =>
     [...shadow.querySelectorAll<HTMLElement>(CONTROLS)].filter(
-      (control) => control.closest("[hidden]") === null && !menu?.contains(control)
+      (control) =>
+        control.closest("[hidden]") === null &&
+        !menu?.contains(control) &&
+        !(control instanceof HTMLButtonElement && control.disabled)
     );
 
   const focusControls = (): boolean => {
@@ -532,11 +568,21 @@ export function createToolbar(
   const show = (selection: EditorSelection) => {
     shown = selection;
     if (!hasControls) return;
-    const isShown = selection.hasText && !isHeld;
+    const isShown = selection.hasRange && !isHeld;
     inline.hidden = !isShown;
     if (!isShown) closeMenu();
     for (const format of textFormats) press(format, selection.formats.textFormats[format]);
     press(LINK_ACTION, selection.formats.link !== null);
+    const linkButton = shadow.querySelector<HTMLButtonElement>(`[${ACTION_ATTR}="${LINK_ACTION}"]`);
+    if (linkButton) {
+      const isDisabled = !selection.hasText && selection.formats.link === null;
+      if (isDisabled && shadow.activeElement === linkButton) {
+        controls()
+          .find((control) => control !== linkButton)
+          ?.focus();
+      }
+      linkButton.disabled = isDisabled;
+    }
     showBlockType(selection.formats.block);
     if (formats.hasLinks) showLinkPreview(selection.formats.link);
     place();

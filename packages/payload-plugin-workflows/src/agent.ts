@@ -1,18 +1,20 @@
 // The agent way in. Five operations, defined once (`workflowTools`), each with a description, a
 // zod input schema and what it runs as the user behind the agent; then two surfaces over them:
 // AI-SDK tools (`workflowAgentTools`, for `payload-content-agent`'s `customTools`) and MCP tools
-// (`workflowMcpTools`, for `@payloadcms/plugin-mcp`). Both record every step as `via: "agent"`
-// and answer a refusal with `{ error, code }` instead of throwing.
+// (`workflowMcpTools`, for `@payloadcms/plugin-mcp`). Both record every step as `via: "agent"`,
+// answer a refusal with `{ error, code }` instead of throwing, and mark text people wrote.
 
 import type { Payload, PayloadRequest, TypedUser } from "payload";
+import {
+  fenceUntrusted,
+  fenceUntrustedDeep,
+  UNTRUSTED_NOTICE,
+} from "@focus-reactive/payload-plugin-guard";
 import { z } from "zod";
 
-import { fireWorkflowAction, requireUser, startWorkflow } from "./server/operations.js";
-import {
-  getWorkflowState,
-  listWorkflowDefinitions,
-  listWorkflowInstances,
-} from "./server/queries.js";
+import { isWorkflowError } from "./engine/errors";
+import { fireWorkflowAction, requireUser, startWorkflow } from "./server/operations";
+import { getWorkflowState, listWorkflowDefinitions, listWorkflowInstances } from "./server/queries";
 
 /** What a tool's answer is when it refused: readable, and `code` is the stable part. */
 export interface ToolError {
@@ -27,18 +29,62 @@ export interface WorkflowToolContext {
   req?: PayloadRequest;
 }
 
-/** Tools never throw at the agent: a refusal comes back as `{ error }` it can read and act on. */
+/** A workflow refusal comes back as `{ error, code }`; any other failure as a generic error, so no server detail reaches the agent. */
 export const safely = async <T>(run: () => Promise<T> | T): Promise<T | ToolError> => {
   try {
     return await run();
   } catch (error) {
-    const code = (error as { code?: unknown }).code;
-    return {
-      error: error instanceof Error ? error.message : String(error),
-      ...(typeof code === "string" ? { code } : {}),
-    };
+    if (isWorkflowError(error)) {
+      return { error: error.message, code: error.code };
+    }
+    return { error: "The workflow tool failed. Try again later." };
   }
 };
+
+export { UNTRUSTED_NOTICE };
+
+const PEOPLE_WRITTEN_KEYS = new Set(["fields", "params", "reason"]);
+
+// Action `params` and `reason` are the plugin's own words, so only runs and history entries (they carry `seq`) get theirs fenced.
+const markWritten = (value: unknown, inEntry = false): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((entry) => markWritten(entry, inEntry));
+  }
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  const record = value as Record<string, unknown>;
+  const entry = typeof record.seq === "number";
+  return Object.fromEntries(
+    Object.entries(record).map(([key, child]) => {
+      if (key === "subject" && child && typeof child === "object") {
+        const subject = child as Record<string, unknown>;
+        return [
+          key,
+          typeof subject.title === "string"
+            ? { ...subject, title: fenceUntrusted(subject.title) }
+            : subject,
+        ];
+      }
+      if (key === "fields" || ((entry || inEntry) && PEOPLE_WRITTEN_KEYS.has(key))) {
+        return [key, fenceUntrustedDeep(child)];
+      }
+      if (key === "assignee" && typeof child === "string") {
+        return [key, fenceUntrusted(child)];
+      }
+      if (key === "waitingOn" && child && typeof child === "object") {
+        const { users, ...rest } = child as { users?: unknown };
+        return [key, { ...(markWritten(rest) as object), users: fenceUntrustedDeep(users) }];
+      }
+      return [key, markWritten(child, entry)];
+    })
+  );
+};
+
+const forAgent = <T>(result: T): T =>
+  result && typeof result === "object" && !Array.isArray(result) && !("error" in result)
+    ? ({ ...(markWritten(result) as object), untrustedText: UNTRUSTED_NOTICE } as T)
+    : result;
 
 const define = <S extends z.ZodObject, R>(
   description: string,
@@ -102,12 +148,13 @@ export const workflowTools = {
       })
   ),
   workflows_fire_action: define(
-    "Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several.",
+    "Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several. Pass `documentVersion` from workflows_get_state when it gave one: the action is then refused (code conflict) if the document changed since you read it.",
     z.object({
       instanceId: z.string(),
       activity: z.string().optional(),
       action: z.string(),
       params: z.record(z.string(), z.unknown()).optional(),
+      documentVersion: z.string().optional(),
     }),
     (input, { payload, user, req }) =>
       fireWorkflowAction(payload, { ...input, user, req, via: "agent" })
@@ -125,7 +172,7 @@ export const runWorkflowTool = <K extends WorkflowToolName>(
   input: unknown,
   ctx: WorkflowToolContext
 ): Promise<ResultOf<K> | ToolError> =>
-  safely(() => {
+  safely((): Promise<ResultOf<K> | ToolError> | ToolError => {
     const tool = workflowTools[name];
     const parsed = tool.inputSchema.safeParse(input ?? {});
     if (!parsed.success) {
@@ -136,10 +183,8 @@ export const runWorkflowTool = <K extends WorkflowToolName>(
         code: "invalid-params",
       };
     }
-    return (tool.run as (input: unknown, ctx: WorkflowToolContext) => ResultOf<K>)(
-      parsed.data,
-      ctx
-    );
+    const run = tool.run as (input: unknown, ctx: WorkflowToolContext) => Promise<ResultOf<K>>;
+    return Promise.resolve(run(parsed.data, ctx)).then(forAgent);
   });
 
 const NAMES = Object.keys(workflowTools) as WorkflowToolName[];

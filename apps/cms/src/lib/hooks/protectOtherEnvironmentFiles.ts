@@ -1,5 +1,8 @@
-import { APIError } from "payload";
-import type { CollectionBeforeChangeHook, CollectionBeforeDeleteHook } from "payload";
+import {
+  APIError,
+  type CollectionBeforeChangeHook,
+  type CollectionBeforeDeleteHook,
+} from "payload";
 
 import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import type { Media } from "@/payload-types";
@@ -26,6 +29,7 @@ export const protectOtherEnvironmentFilesOnDelete: CollectionBeforeDeleteHook = 
     collection: collection.slug as "media",
     depth: 0,
     id,
+    overrideAccess: false,
     req,
   });
 

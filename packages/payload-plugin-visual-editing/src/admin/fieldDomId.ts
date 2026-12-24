@@ -1,4 +1,4 @@
-import { FIELD_PATH_SEPARATOR } from "../shared/fieldKey.js";
+import { FIELD_PATH_SEPARATOR } from "../shared/fieldKey";
 
 export const FIELD_ID_PREFIX = "field-";
 export const FIELD_ID_SEPARATOR = "__";

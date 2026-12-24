@@ -5,11 +5,17 @@ import type { Media } from "@/payload-types";
 
 const CLIENT_UPLOAD_KEY = "clientUploadKey";
 
-export const rememberClientUploadKey: CollectionBeforeValidateHook<Media> = ({ data, req }) => {
-  if (data?._objectKey && data.filename) {
-    req.context[CLIENT_UPLOAD_KEY] = [data.prefix, data._objectKey, data.filename]
-      .filter(Boolean)
-      .join("/");
+const keyOf = (doc: Partial<Media> | null | undefined) =>
+  [doc?.prefix, doc?._objectKey, doc?.filename].filter(Boolean).join("/");
+
+// An update that uploads nothing carries the stored key too, and that file must survive a failed request.
+export const rememberClientUploadKey: CollectionBeforeValidateHook<Media> = ({
+  data,
+  originalDoc,
+  req,
+}) => {
+  if (data?._objectKey && data.filename && keyOf(data) !== keyOf(originalDoc)) {
+    req.context[CLIENT_UPLOAD_KEY] = keyOf(data);
   }
 
   return data;

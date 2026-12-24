@@ -1,4 +1,4 @@
-import { defineWorkflow } from "../define.js";
+import { defineWorkflow } from "../define";
 import type {
   Caller,
   Cause,
@@ -10,9 +10,9 @@ import type {
   QueuedEffect,
   Result,
   WorkflowDefinition,
-} from "../types.js";
-import { SYSTEM, abort, fire, patchFields, settle, start } from "./engine.js";
-import { view } from "./view.js";
+} from "../types";
+import { SYSTEM, abort, fire, patchFields, settle, start } from "./engine";
+import { view } from "./view";
 
 export interface SimulatedCaller {
   /** User id; defaults to `"user"`. */
@@ -70,8 +70,7 @@ export const createWorkflowSimulator = (
           def,
           state,
           { activity: who.activity, action, params: who.params },
-          callerOf(who),
-          as({ kind: "step" })
+          { caller: callerOf(who), env: as({ kind: "step" }) }
         )
       ),
     /** Replaces the subject document and settles, as saving it would. */
@@ -92,6 +91,6 @@ export const createWorkflowSimulator = (
       apply(abort(state, { reason, actor: who ? callerOf(who).actor : SYSTEM }, env)),
     /** The run as `who` sees it, with the most recent history, in `language` (default English). */
     view: (who?: SimulatedCaller, language?: string): InstanceView =>
-      view(def, state, callerOf(who), env, { events, language }),
+      view(def, state, { caller: callerOf(who), env }, { events, language }),
   };
 };

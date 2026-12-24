@@ -73,6 +73,73 @@ describe("transformSource", () => {
     expect(transformSource(`const x = 1;`, "dist/x.js").changed).toBe(false);
   });
 
+  it("follows a variable in a class position to the literals assigned to it", () => {
+    const input = `function Card(props) {
+  const t0 = props.pending ? "truncate pointer-events-none" : void 0;
+  let t1;
+  if ($[0] !== t0) {
+    t1 = cn("flex", t0);
+    $[0] = t0;
+    $[1] = t1;
+  } else {
+    t1 = $[1];
+  }
+  return jsx("div", { className: t1 });
+}`;
+    const output = `function Card(props) {
+  const t0 = props.pending ? "frseo:truncate frseo:pointer-events-none" : void 0;
+  let t1;
+  if ($[0] !== t0) {
+    t1 = cn("frseo:flex", t0);
+    $[0] = t0;
+    $[1] = t1;
+  } else {
+    t1 = $[1];
+  }
+  return jsx("div", { className: t1 });
+}`;
+    expect(t(input)).toBe(output);
+  });
+
+  it("follows a variable from a nested function to the enclosing one", () => {
+    const input = `function List(props) {
+  let t0;
+  t0 = "grid items-center";
+  return props.rows.map((row) => jsx("div", { className: t0 }, row.id));
+}`;
+    expect(t(input)).toContain(`t0 = "frseo:grid frseo:items-center";`);
+  });
+
+  it("does not follow a variable into another function with the same name", () => {
+    const input = `function First() {
+  const t0 = "flex";
+  return jsx("div", { className: t0 });
+}
+function Second() {
+  const t0 = "plain label";
+  return jsx("div", { title: t0 });
+}`;
+    const output = t(input);
+    expect(output).toContain(`const t0 = "frseo:flex";`);
+    expect(output).toContain(`const t0 = "plain label";`);
+  });
+
+  it("does not follow a parameter that shadows an outer variable", () => {
+    const input = `const className = "outer value";
+function Tile({ className }) {
+  return jsx("div", { className: className });
+}`;
+    expect(t(input)).toBe(input);
+  });
+
+  it("prefixes a literal once when two class positions read the same variable", () => {
+    const input = `function Pair() {
+  const t0 = "flex";
+  return jsxs("div", { className: t0, children: jsx("span", { className: t0 }) });
+}`;
+    expect(t(input)).toContain(`const t0 = "frseo:flex";`);
+  });
+
   it("throws with file:line:col on template literals with substitutions", () => {
     const substitution = "$".concat("{extra}");
     expect(() => t(`jsx("div", { className: \`flex ${substitution}\` });`)).toThrow(

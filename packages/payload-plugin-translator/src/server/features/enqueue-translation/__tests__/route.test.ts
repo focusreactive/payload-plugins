@@ -1,41 +1,35 @@
 import { describe, it, expect, vi } from "vitest";
-import type { PayloadRequest } from "payload";
 
-import type { AccessGuard } from "../../../shared/index.js";
-import type { TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings";
+import { TRANSLATE, TRANSLATE_IN_BULK } from "../../../modules/plugin-config/rights";
 
-import { createEnqueueRoute } from "../route.js";
-import type { EnqueueConfig } from "../model.js";
+import { createEnqueueListRoute, createEnqueueRoute } from "../route";
+import type { EnqueueConfig } from "../model";
+import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore";
 
-// Route-contract tests: pin path + method + access-guard wiring so the Phase 1
-// relocation of route registration stays behaviour-preserving. The handler
-// logic and the shared wrappers (withAccessCheck / withErrorHandler) are
-// covered by their own unit tests; here we only assert the route is wired.
-const config: EnqueueConfig = { availableCollections: new Set() };
-const denyAccess: AccessGuard = { check: vi.fn().mockReturnValue(false) };
+const config: EnqueueConfig = {
+  managed: { collections: new Set(), globals: new Set<string>() },
+  maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+  canHoldText: () => true,
+  holdsText: () => true,
+  mayPublish: async () => true,
+};
+const runner = { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() };
 
-describe("createEnqueueRoute (contract)", () => {
-  it("registers POST at {basePath}/enqueue with the default basePath", () => {
-    const endpoint = createEnqueueRoute({ create: vi.fn() }, config);
-    expect(endpoint.path).toBe("/translate/enqueue");
-    expect(endpoint.method).toBe("post");
+describe("the enqueue routes (contract)", () => {
+  it("POST /enqueue is asked against translate", () => {
+    const [route] = createEnqueueRoute(runner, () => storeDouble(), config);
+
+    expect(route).toMatchObject({ method: "post", path: "/enqueue", right: TRANSLATE });
   });
 
-  it("honors a custom basePath", () => {
-    const endpoint = createEnqueueRoute({ create: vi.fn() }, config, undefined, "/i18n");
-    expect(endpoint.path).toBe("/i18n/enqueue");
-  });
+  it("POST /enqueue-list is asked against translateInBulk of the document-translation module", () => {
+    const route = createEnqueueListRoute(runner, () => storeDouble(), config);
 
-  it("applies the access guard — a denied request gets 403 and never reaches the handler", async () => {
-    const taskRunnerFactory: TaskRunnerFactory = { create: vi.fn() };
-    const endpoint = createEnqueueRoute(taskRunnerFactory, config, denyAccess);
-
-    const response = await endpoint.handler({
-      user: { id: "editor" },
-    } as unknown as PayloadRequest);
-
-    expect(response.status).toBe(403);
-    expect(denyAccess.check).toHaveBeenCalled();
-    expect(taskRunnerFactory.create).not.toHaveBeenCalled();
+    expect(route).toMatchObject({
+      method: "post",
+      path: "/enqueue-list",
+      right: TRANSLATE_IN_BULK,
+    });
   });
 });

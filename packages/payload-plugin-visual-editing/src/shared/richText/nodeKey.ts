@@ -1,4 +1,4 @@
-import { isPlainObject } from "../plainObject.js";
+import { isPlainObject } from "../plainObject";
 
 const RICH_TEXT_NODE_SEPARATOR = "#";
 

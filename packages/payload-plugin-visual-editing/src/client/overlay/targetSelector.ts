@@ -1,6 +1,6 @@
-import { comparableText } from "../../shared/shownValue.js";
-import { DATA_VE_TARGET_ATTR } from "./constants.js";
-import { targetWithArea } from "./targetGeometry.js";
+import { comparableText } from "../../shared/shownValue";
+import { DATA_VE_TARGET_ATTR } from "./constants";
+import { targetWithArea } from "./targetGeometry";
 
 function walkAncestors<T>(
   start: Element | null,
@@ -19,7 +19,7 @@ function walkAncestors<T>(
 
 export type IsShown = (target: HTMLElement) => boolean;
 
-export type ShownInAFrame = IsShown & { forget(): void };
+export type ShownInAFrame = IsShown & { forget(): void; dispose(): void };
 
 export const shownOncePerFrame = (isShown: IsShown): ShownInAFrame => {
   let shown = new WeakMap<HTMLElement, boolean>();
@@ -36,7 +36,13 @@ export const shownOncePerFrame = (isShown: IsShown): ShownInAFrame => {
     if (frameRequest === 0) frameRequest = requestAnimationFrame(forget);
     return isTargetShown;
   };
-  return Object.assign(isShownInThisFrame, { forget });
+  return Object.assign(isShownInThisFrame, {
+    dispose() {
+      if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
+      forget();
+    },
+    forget,
+  });
 };
 
 export function findTargetAncestor(el: Element | null, isShown: IsShown): HTMLElement | null {
@@ -58,8 +64,9 @@ function findButtonOrAnchor(start: Element | null, boundary: Element): Element |
 }
 
 function lowestCommonAncestor(nodes: readonly Node[]): Element | null {
-  if (nodes.length === 0) return null;
-  const firstParent = nodes[0]!.parentElement;
+  const [first] = nodes;
+  if (first === undefined) return null;
+  const firstParent = first.parentElement;
   if (nodes.length === 1 || !firstParent) return firstParent;
   const otherSets = nodes.slice(1).map((n) => {
     const set = new Set<Element>();
@@ -67,7 +74,8 @@ function lowestCommonAncestor(nodes: readonly Node[]): Element | null {
     return set;
   });
   for (let p: Element | null = firstParent; p; p = p.parentElement) {
-    if (otherSets.every((s) => s.has(p!))) return p;
+    const ancestor = p;
+    if (otherSets.every((s) => s.has(ancestor))) return ancestor;
   }
   return null;
 }

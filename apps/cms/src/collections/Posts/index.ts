@@ -5,13 +5,13 @@ import { CodeInlineBlock } from "@/blocks/Code/inlineConfig";
 import { contentBlocks } from "@/blocks/contentBlocks";
 import { CtaBannerInlineBlock } from "@/blocks/CtaBanner/inlineConfig";
 import { LogosInlineBlock } from "@/blocks/Logos/inlineConfig";
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
 import {
   createLivePreviewEditComponents,
   createLivePreviewVersions,
 } from "@/lib/config/livePreview";
-import { anyone, author, editor, or, user, superAdmin } from "@/lib/access";
 import {
   createLocalizedDefault,
   createLocalizedRichText,
@@ -29,48 +29,28 @@ import { indexPostEmbedding, deletePostEmbedding } from "./hooks/indexEmbedding"
 import { revalidateDelete, revalidatePost } from "./hooks/revalidatePost";
 
 export const Posts: CollectionConfig<"posts"> = {
-  access: {
-    create: or(superAdmin, user, author, editor),
-    delete: or(superAdmin, user, author, editor),
-    read: anyone,
-    update: or(superAdmin, user, author, editor),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),
     },
     defaultColumns: ["title", PUBLIC_URL_FIELD_NAME, "heroImage", "updatedAt"],
-    group: "Blog",
+    group: ADMIN_GROUPS.blog,
     livePreview: {
       url: ({ data, locale: localeProp }) => {
         const locale = localeProp.code ?? localeProp.fallbackLocale;
 
-        return generatePreviewPath({
-          collection: BLOG_CONFIG.collection,
-          path: buildUrl({
-            absolute: false,
-            collection: "posts",
-            locale,
-            slug: data?.slug,
-          }),
-          slug: data?.slug,
-        });
+        return generatePreviewPath(
+          buildUrl({ absolute: false, collection: "posts", locale, slug: data?.slug })
+        );
       },
     },
     pagination: {
       limits: [20, 50, 100],
     },
     preview: (data, { locale }) =>
-      generatePreviewPath({
-        collection: BLOG_CONFIG.collection,
-        path: buildUrl({
-          collection: "posts",
-          slug: data?.slug as string,
-          absolute: false,
-          locale,
-        }),
-        slug: data?.slug as string,
-      }),
+      generatePreviewPath(
+        buildUrl({ absolute: false, collection: "posts", locale, slug: data?.slug as string })
+      ),
     useAsTitle: "title",
   },
   defaultPopulate: {
@@ -110,7 +90,7 @@ export const Posts: CollectionConfig<"posts"> = {
               type: "textarea",
             },
             {
-              defaultValue: async () => getDefaultMediaId(),
+              defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
               label: {
                 en: "Cover image",
                 es: "Imagen de portada",

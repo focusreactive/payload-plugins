@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Site } from "../support/savedRichTextSite";
+import {
+  type Site,
+  fieldsOfTheLastRead,
+  readThroughEndpoint,
+  startSite,
+} from "../support/savedRichTextSite";
 
 import { readUnsavedRichText } from "../../src/index";
 
 import { valueAt } from "../support/markedData";
 import { richText, START_TIMEOUT_MS } from "../support/realPayload";
 import { article, page, readMarked, topLevelTypesOf } from "../support/richTextPages";
-import { fieldsOfTheLastRead, readThroughEndpoint, startSite } from "../support/savedRichTextSite";
 
 describe("a rich text field read for the preview page", () => {
   let site: Site;

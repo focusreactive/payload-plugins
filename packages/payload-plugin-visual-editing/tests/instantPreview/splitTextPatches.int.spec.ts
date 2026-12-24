@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay } from "../../src/client/createOverlay";
-import type { VeFieldPatchMessage, VeFieldSnapshotMessage } from "../../src/shared/protocol";
-
-import { createOverlay } from "../../src/client/createOverlay";
-import { VE_FIELD_PATCH_TYPE, VE_FIELD_SNAPSHOT_TYPE } from "../../src/shared/protocol";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
+import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotMessage,
+  VE_FIELD_PATCH_TYPE,
+  VE_FIELD_SNAPSHOT_TYPE,
+} from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
 import { overlayCtx } from "../support/overlay";

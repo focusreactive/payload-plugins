@@ -1,6 +1,6 @@
-import type { DeployPhase, DeploySummary } from "../types.js";
-import { BUILDING_STATES, QUEUED_STATES } from "./constants.js";
-import type { NetlifyDeploy, NetlifySite } from "./netlify.js";
+import type { DeployPhase, DeploySummary } from "../types";
+import { BUILDING_STATES, QUEUED_STATES } from "./constants";
+import type { NetlifyDeploy, NetlifySite } from "./netlify";
 
 export const isRunning = (deploy: NetlifyDeploy) =>
   QUEUED_STATES.includes(deploy.state) || BUILDING_STATES.includes(deploy.state);
@@ -46,8 +46,7 @@ const labelOf = (
   return { label: deploy.state, tone: "muted" };
 };
 
-/** Who started a build here, as recorded when it was started; null for a build from elsewhere. */
-export type BuildRecord = { by: string } | null;
+export type BuildRecord = { by: string | null } | null;
 
 export const summarize = (
   deploy: NetlifyDeploy,

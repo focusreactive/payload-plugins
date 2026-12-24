@@ -23,7 +23,7 @@ export type ReqLike = {
   user?: UserLike | null;
   payloadAPI?: string;
   headers?: Headers;
-  payload?: { config?: { routes?: { admin?: string } } };
+  payload?: { config?: { admin?: { user?: string } } };
 };
 
 export type ResolvedActor = {
@@ -61,17 +61,13 @@ function compact<T extends Record<string, unknown>>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
 }
 
-function isAdminReferer(req: ReqLike): boolean {
-  const referer = req.headers?.get("referer");
-  if (!referer) return false;
-  const base = (req.payload?.config?.routes?.admin ?? "/admin").replace(/\/$/u, "");
-  try {
-    const { pathname } = new URL(referer);
-    return pathname === base || pathname.startsWith(`${base}/`);
-  } catch {
-    return false;
-  }
-}
+const KEY_STRATEGIES: ReadonlySet<string> = new Set(["api-key", "mcp-api-key"]);
+
+// The admin panel authenticates with its session cookie; a token in the Authorization header is an API client.
+const signedInToThePanel = ({ user, payload, headers }: ReqLike): boolean =>
+  user?.collection === (payload?.config?.admin?.user ?? "users") &&
+  !KEY_STRATEGIES.has(user._strategy ?? "") &&
+  !headers?.has("authorization");
 
 function detectVia(req: ReqLike): AuditVia {
   switch (req.payloadAPI) {
@@ -80,7 +76,7 @@ function detectVia(req: ReqLike): AuditVia {
     case "GraphQL":
       return "graphql";
     case "REST":
-      return isAdminReferer(req) ? "admin" : "rest";
+      return signedInToThePanel(req) ? "admin" : "rest";
     default:
       return "local";
   }

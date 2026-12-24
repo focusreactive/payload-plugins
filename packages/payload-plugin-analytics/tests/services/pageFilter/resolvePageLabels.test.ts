@@ -1,7 +1,7 @@
-// tests/services/pageFilter/resolvePageLabels.test.ts
 import { describe, expect, it, vi } from "vitest";
-import { resolvePageLabels } from "../../../src/services/pageFilter/resolvePageLabels";
 import type { ResolvedPagesConfig } from "../../../src/config/resolvePagesConfig";
+import { MAX_LABELS, resolvePageLabels } from "../../../src/services/pageFilter/resolvePageLabels";
+import { fakeLookup } from "../../__helpers__/lookup";
 
 function cfg(over: Partial<ResolvedPagesConfig> = {}): ResolvedPagesConfig {
   return {
@@ -16,55 +16,61 @@ function cfg(over: Partial<ResolvedPagesConfig> = {}): ResolvedPagesConfig {
   };
 }
 
-function fakeReq(byCollection: Record<string, Array<{ id: number; title?: string }>>) {
-  return {
-    payload: {
-      config: { localization: { defaultLocale: "en" } },
-      find: vi.fn(async ({ collection }: { collection: string }) => ({
-        docs: byCollection[collection] ?? [],
-      })),
-    },
-  };
-}
+const lookupWith = (docs: Array<Record<string, unknown> & { id: number }>) =>
+  fakeLookup({ pages: { docs } }, { locales: ["en", "de"] });
 
 describe("resolvePageLabels", () => {
   it("resolves title from the CMS doc (default locale) and path from the callback", async () => {
-    const req = fakeReq({ pages: [{ id: 42, title: "Why Pick Us" }] });
-    const map = await resolvePageLabels(req as never, cfg(), ["pages:42"]);
+    const map = await resolvePageLabels(lookupWith([{ id: 42, title: "Why Pick Us" }]), cfg(), [
+      "pages:42",
+    ]);
     expect(map.get("pages:42")).toEqual({ path: "/p/42", title: "Why Pick Us" });
   });
 
   it("queries the title field at the default locale, selecting only that field", async () => {
-    const req = fakeReq({ pages: [{ id: 1, title: "A" }] });
-    await resolvePageLabels(req as never, cfg(), ["pages:1"]);
-    const call = req.payload.find.mock.calls[0][0];
-    expect(call.collection).toBe("pages");
-    expect(call.locale).toBe("en");
-    expect(call.where).toEqual({ id: { in: [1] } });
-    expect(call.select).toEqual({ title: true });
+    const lookup = lookupWith([{ id: 1, title: "A" }]);
+    await resolvePageLabels(lookup, cfg(), ["pages:1"]);
+    const [call] = lookup.caller.find.mock.calls[0];
+    expect(call).toMatchObject({
+      collection: "pages",
+      locale: "en",
+      where: { id: { in: [1] } },
+      select: { title: true },
+    });
   });
 
   it("resolves synthetic refs via the callback; title falls back to the path", async () => {
-    const req = fakeReq({});
-    const map = await resolvePageLabels(req as never, cfg(), ["__home"]);
+    const map = await resolvePageLabels(lookupWith([]), cfg(), ["__home"]);
     expect(map.get("__home")).toEqual({ path: "/", title: "/" });
   });
 
-  it("falls back to the raw ref for title and path when nothing resolves", async () => {
-    const req = fakeReq({ pages: [] }); // doc missing
-    const map = await resolvePageLabels(req as never, cfg({ resolvePagePath: undefined }), [
-      "pages:99",
-    ]);
+  it("keeps the bare ref, without asking for a path, for a page the caller cannot read", async () => {
+    const resolvePagePath = vi.fn(() => "/secret-path");
+    const map = await resolvePageLabels(lookupWith([]), cfg({ resolvePagePath }), ["pages:99"]);
     expect(map.get("pages:99")).toEqual({ path: "pages:99", title: "pages:99" });
+    expect(resolvePagePath).not.toHaveBeenCalled();
+  });
+
+  it("looks up only refs of configured collections", async () => {
+    const lookup = fakeLookup({ users: { docs: [{ id: 1, title: "admin@x" }] } });
+    const map = await resolvePageLabels(lookup, cfg(), ["users:1"]);
+    expect(lookup.caller.find).not.toHaveBeenCalled();
+    expect(map.get("users:1")).toEqual({ path: "users:1", title: "users:1" });
+  });
+
+  it("looks up at most MAX_LABELS refs", async () => {
+    const lookup = lookupWith([]);
+    const refs = Array.from({ length: MAX_LABELS + 50 }, (_, i) => `pages:${i}`);
+    const map = await resolvePageLabels(lookup, cfg(), refs);
+    expect(map.size).toBe(MAX_LABELS);
+    const [call] = lookup.caller.find.mock.calls[0];
+    expect((call as { where: { id: { in: unknown[] } } }).where.id.in).toHaveLength(MAX_LABELS);
   });
 
   it("honors a custom titleField", async () => {
-    const req = fakeReq({ posts: [{ id: 7, title: undefined }] });
-    (req.payload.find as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      docs: [{ id: 7, name: "Headless CMS" }],
-    });
+    const lookup = fakeLookup({ posts: { docs: [{ id: 7, name: "Headless CMS" }] } });
     const map = await resolvePageLabels(
-      req as never,
+      lookup,
       cfg({ collections: [{ slug: "posts", publishedOnly: true, titleField: "name" }] }),
       ["posts:7"]
     );
@@ -72,9 +78,8 @@ describe("resolvePageLabels", () => {
   });
 
   it("degrades gracefully when one collection's find throws, without poisoning others", async () => {
-    const req = fakeReq({ pages: [{ id: 5, title: "Healthy Page" }] });
-    // First find() call rejects (the throwing collection), second resolves (healthy).
-    (req.payload.find as ReturnType<typeof vi.fn>)
+    const lookup = fakeLookup({ broken: {}, pages: {} });
+    lookup.caller.find
       .mockRejectedValueOnce(new Error("DB down"))
       .mockResolvedValueOnce({ docs: [{ id: 5, title: "Healthy Page" }] });
     const config = cfg({
@@ -83,10 +88,8 @@ describe("resolvePageLabels", () => {
         { slug: "pages", publishedOnly: true, titleField: "title" },
       ],
     });
-    const map = await resolvePageLabels(req as never, config, ["broken:1", "pages:5"]);
-    // Throwing collection's ref falls through to path/ref fallback (path from callback).
-    expect(map.get("broken:1")).toEqual({ path: "/p/1", title: "/p/1" });
-    // Healthy collection still gets its real CMS title.
+    const map = await resolvePageLabels(lookup, config, ["broken:1", "pages:5"]);
+    expect(map.get("broken:1")).toEqual({ path: "broken:1", title: "broken:1" });
     expect(map.get("pages:5")).toEqual({ path: "/p/5", title: "Healthy Page" });
   });
 });

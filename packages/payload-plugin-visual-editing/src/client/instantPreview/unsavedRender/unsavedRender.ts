@@ -1,4 +1,4 @@
-import type { VeEditorState } from "../../../shared/protocol.js";
+import type { VeEditorState } from "../../../shared/protocol";
 
 export type RenderOfShape<Node> = { node: Node; shape: string };
 

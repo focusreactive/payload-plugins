@@ -1,9 +1,7 @@
 import type { FormState } from "payload";
-import type { ReactNode } from "react";
-import type { Root } from "react-dom/client";
+import { type ReactNode, act } from "react";
+import { type Root, createRoot } from "react-dom/client";
 
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpenFormAnnouncer } from "../../src/admin/openField/OpenFormAnnouncer";
@@ -20,14 +18,21 @@ const admin = vi.hoisted(() => ({
 }));
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: admin.getEntityConfig }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: admin.getEntityConfig,
+  }),
   useDocumentInfo: () => admin.documentInfo,
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useForm: () => ({ getFields: () => admin.formState }),
 }));
 
-vi.mock("../../src/admin/expandAndFocus", () => ({ expandAndFocus: admin.expandAndFocus }));
+vi.mock("../../src/admin/expandAndFocus", () => ({
+  endWalks: () => {},
+  expandAndFocus: admin.expandAndFocus,
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

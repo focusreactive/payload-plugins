@@ -1,6 +1,6 @@
 import { BlogJsonLd, BreadcrumbsJsonLd } from "@/components/seo/components";
 import type { Locale } from "@/lib/types";
-import { getBlogPageSettings, getPayloadClient, getPosts, getSiteSettings } from "@/dal";
+import { getBlogPageSettings, getPosts, getSiteSettings } from "@/dal";
 
 interface BlogJsonLdWrapperProps {
   searchParams: Promise<{
@@ -13,10 +13,8 @@ export async function BlogJsonLdWrapper({ searchParams, locale }: BlogJsonLdWrap
   const { page } = await searchParams;
   const pageNumber = page ? Number.parseInt(page, 10) : 1;
 
-  const payload = await getPayloadClient();
-
   const [posts, blogSettings, siteSettings] = await Promise.all([
-    getPosts(payload, { locale, page: pageNumber }),
+    getPosts({ locale, page: pageNumber }),
     getBlogPageSettings({ locale }),
     getSiteSettings({ locale }),
   ]);

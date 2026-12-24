@@ -1,9 +1,9 @@
-import { BREADCRUMBS_CSS } from "./breadcrumbs.js";
-import { CARD_CSS } from "./card.js";
-import { DRAWER_CSS } from "./drawer.js";
-import { FLASH_CSS } from "./flash.js";
-import { PANEL_CSS } from "./panel.js";
-import { ROW_HEADER_CSS } from "./rows.js";
+import { BREADCRUMBS_CSS } from "./breadcrumbs";
+import { CARD_CSS } from "./card";
+import { DRAWER_CSS } from "./drawer";
+import { FLASH_CSS } from "./flash";
+import { PANEL_CSS } from "./panel";
+import { ROW_HEADER_CSS } from "./rows";
 
 export const STACKED_EDITING_CSS = [
   PANEL_CSS,

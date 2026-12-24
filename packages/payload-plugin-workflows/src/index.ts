@@ -1,12 +1,12 @@
-export { defineWorkflow } from "./define.js";
-export { workflowsPlugin } from "./plugin.js";
+export { defineWorkflow } from "./define";
+export { workflowsPlugin } from "./plugin";
 export type {
   EffectHandler,
   EffectHandlerArgs,
   WorkflowAccess,
   WorkflowAccessArgs,
   WorkflowsPluginOptions,
-} from "./plugin.js";
+} from "./plugin";
 export type {
   ActionContext,
   ActionDef,
@@ -28,11 +28,11 @@ export type {
   UnknownWorkflowEvent,
   WorkflowDefinition,
   WorkflowEvent,
-} from "./types.js";
-export { KNOWN_EVENT_TYPES, isKnownEvent, labelText } from "./vocabulary.js";
-export { WorkflowError, isWorkflowError } from "./engine/errors.js";
-export type { WorkflowErrorCode } from "./engine/errors.js";
-export { createWorkflowSimulator } from "./engine/simulator.js";
+} from "./types";
+export { KNOWN_EVENT_TYPES, isKnownEvent, labelText } from "./vocabulary";
+export { WorkflowError, isWorkflowError } from "./engine/errors";
+export type { WorkflowErrorCode } from "./engine/errors";
+export { createWorkflowSimulator } from "./engine/simulator";
 export {
   EVENTS_SLUG,
   RUNS_SLUG,
@@ -40,14 +40,15 @@ export {
   TEXT_MAX_LENGTH,
   WORKFLOW_BYPASS,
   WORKFLOW_SKIP,
-} from "./constants.js";
-export { definitionVersionOf } from "./define.js";
-export { pruneWorkflows } from "./server/store.js";
+} from "./constants";
+export { definitionVersionOf } from "./define";
+export { pruneWorkflows } from "./server/store";
+export { readableWorkflowEvents, readableWorkflowRuns } from "./server/access";
 export {
   abortWorkflow,
   fireWorkflowAction,
   startWorkflow,
   tickWorkflows,
-} from "./server/operations.js";
-export { getWorkflowHistory, getWorkflowState, listWorkflowInstances } from "./server/queries.js";
-export type { InstanceList, InstanceSummary, WorkflowState } from "./server/queries.js";
+} from "./server/operations";
+export { getWorkflowHistory, getWorkflowState, listWorkflowInstances } from "./server/queries";
+export type { InstanceList, InstanceSummary, WorkflowState } from "./server/queries";

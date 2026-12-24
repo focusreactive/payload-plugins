@@ -23,6 +23,7 @@ export const keepSingleDefaultImage: CollectionAfterChangeHook<Media> = async ({
     context: { [CONTEXT_FLAG]: true },
     data: { isDefaultImage: false },
     depth: 0,
+    overrideAccess: false,
     req,
     where: {
       and: [{ isDefaultImage: { equals: true } }, { id: { not_equals: doc.id } }],

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import {
   X,
@@ -17,7 +18,7 @@ import {
 import { DataCard } from "../../../ui/DataCard";
 import { useLeadActionRegistry } from "../../../contexts/LeadActionRegistryContext";
 import { cn } from "../../../../../utils/style";
-import { AbMultiLineChart } from "../AbMultiLineChart";
+import { SkeletonBlock } from "../../../ui/SkeletonBlock";
 import { BucketName, abLiftClass } from "../cells";
 import {
   getBucketColor,
@@ -42,8 +43,15 @@ import {
   TooltipLegend,
   TooltipLegendRow,
 } from "../../../ui/Tooltip";
-import { indBoxVariants, indPillVariants, PANEL_TBL } from "./variants";
-import type { IndTone } from "./variants";
+import { indBoxVariants, indPillVariants, PANEL_TBL, type IndTone } from "./variants";
+
+const AbMultiLineChart = dynamic(
+  async () => (await import("../AbMultiLineChart")).AbMultiLineChart,
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock shape="chart" />,
+  }
+);
 
 export interface AbDrawerProps {
   manifestKey: string;
@@ -74,7 +82,7 @@ export function AbDrawer({ manifestKey, query, onClose }: AbDrawerProps) {
   const totalSessions = exp?.buckets.reduce((a, b) => a + b.sessions, 0) ?? 0;
 
   const mdeKnown = h?.mdeRelative != null;
-  const mdePowered = mdeKnown && h!.mdeRelative! <= h!.mdeCeiling;
+  const mdePowered = h?.mdeRelative != null && h.mdeRelative <= h.mdeCeiling;
   const ceilPct = h ? (h.mdeCeiling * 100).toFixed(0) : "20";
 
   const srmTone: IndTone = exp ? (exp.srmPassed ? "ok" : "fail") : "neutral";
@@ -197,7 +205,7 @@ export function AbDrawer({ manifestKey, query, onClose }: AbDrawerProps) {
                   </span>
                 </span>
                 <span className="font-[family-name:var(--font-mono)] text-[14px] font-semibold tracking-[-0.01em] tabular-nums text-(--theme-elevation-1000)">
-                  {mdeKnown ? `${(h!.mdeRelative! * 100).toFixed(1)}%` : "—"}
+                  {h?.mdeRelative != null ? `${(h.mdeRelative * 100).toFixed(1)}%` : "—"}
                 </span>
               </span>
             </Tooltip>

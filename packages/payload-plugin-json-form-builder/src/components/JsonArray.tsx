@@ -15,15 +15,12 @@ import {
   XIcon,
 } from "@payloadcms/ui";
 import { formatLabels } from "payload/shared";
-import { EyeIcon } from "./icons/EyeIcon.js";
-import { JsonFolded } from "./JsonFolded.js";
-import { isRowHidden, JsonFields, JsonNode, toggleRowHidden } from "./JsonNode.js";
-import type { Drag } from "./JsonNode.js";
-import { JsonRowMenu } from "./JsonRowMenu.js";
-import type { MenuItem } from "./JsonRowMenu.js";
-import { nodeFault } from "../field/checks.js";
-import { rowShape } from "../field/typedJson.js";
-import type { ArrayNode, TypedNode } from "../field/typedJson.js";
+import { EyeIcon } from "./icons/EyeIcon";
+import { JsonFolded } from "./JsonFolded";
+import { isRowHidden, JsonFields, JsonNode, toggleRowHidden, type Drag } from "./JsonNode";
+import { JsonRowMenu, type MenuItem } from "./JsonRowMenu";
+import { nodeFault } from "../field/checks";
+import { rowShape, type ArrayNode, type TypedNode } from "../field/typedJson";
 
 const newId = () => Math.random().toString(36).slice(2);
 
@@ -173,7 +170,7 @@ export const JsonArray = ({
         return (
           <DraggableSortableItem id={rowId} key={rowId}>
             {({ attributes, isDragging, listeners, setNodeRef, transform, transition }) => {
-              const drag = { id: rowId, attributes, listeners };
+              const handle = { id: rowId, attributes, listeners };
               return (
                 <div
                   ref={setNodeRef}
@@ -181,7 +178,7 @@ export const JsonArray = ({
                 >
                   {row.length === 1 && !row[0].name ? (
                     <JsonNode
-                      drag={readOnly ? undefined : drag}
+                      drag={readOnly ? undefined : handle}
                       faults={faults}
                       id={`${id}.${index}`}
                       isCollapsed={!open.includes(rowId)}
@@ -195,7 +192,7 @@ export const JsonArray = ({
                     <Collapsible
                       actions={readOnly ? undefined : <JsonRowMenu items={rowMenu(index, row)} />}
                       className={cn("array-field__row", isRowHidden(row) && "json-form__hidden")}
-                      dragHandleProps={readOnly ? undefined : drag}
+                      dragHandleProps={readOnly ? undefined : handle}
                       header={<div className="array-field__row-header">{name}</div>}
                       isCollapsed={!open.includes(rowId)}
                       onToggle={toggle}
@@ -248,7 +245,7 @@ export const JsonArray = ({
               </li>
             </>
           )}
-          {!top && menu && (
+          {!top && menu && !readOnly && (
             <li>
               <JsonRowMenu items={menu} />
             </li>
@@ -288,7 +285,7 @@ export const JsonArray = ({
 
   return top ? (
     <JsonFolded
-      actions={menu && <JsonRowMenu items={menu} />}
+      actions={menu && !readOnly && <JsonRowMenu items={menu} />}
       className={cn(hidden && "json-form__hidden")}
       dragHandleProps={drag}
       header={

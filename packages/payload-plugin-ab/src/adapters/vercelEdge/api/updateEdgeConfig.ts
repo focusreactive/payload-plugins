@@ -6,11 +6,18 @@ export async function updateEdgeConfig(
   manifestKey: string,
   value: unknown
 ) {
-  const teamQuery = config.teamID ? `?teamId=${config.teamID}` : "";
+  const teamQuery = config.teamID ? `?teamId=${encodeURIComponent(config.teamID)}` : "";
 
-  await fetch(`https://api.vercel.com/v1/edge-config/${config.configID}/items${teamQuery}`, {
-    method: "PATCH",
-    headers: buildHeaders(config),
-    body: JSON.stringify({ items: [{ operation: "upsert", key: manifestKey, value }] }),
-  });
+  // security-allow server-fetch: the host is fixed to api.vercel.com; this module also loads in edge middleware, where safeFetch cannot run
+  const res = await fetch(
+    `https://api.vercel.com/v1/edge-config/${encodeURIComponent(config.configID)}/items${teamQuery}`,
+    {
+      method: "PATCH",
+      headers: buildHeaders(config),
+      body: JSON.stringify({ items: [{ operation: "upsert", key: manifestKey, value }] }),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Edge Config update failed with status ${res.status}`);
+  }
 }

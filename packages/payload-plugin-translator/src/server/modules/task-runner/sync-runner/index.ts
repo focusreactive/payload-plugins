@@ -1,1 +1,1 @@
-export { createSyncRunner } from "./SyncRunnerProvider.js";
+export { createSyncRunner } from "./SyncRunnerProvider";

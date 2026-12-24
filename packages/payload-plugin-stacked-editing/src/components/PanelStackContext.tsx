@@ -2,10 +2,10 @@
 
 import { createContext, use } from "react";
 
-import type { CrumbLevel } from "../lib/breadcrumbs.js";
-import type { DefaultMode } from "../lib/headerClick.js";
-import type { Translate } from "../lib/labels.js";
-import type { RowLevel } from "../lib/resolveRowChain.js";
+import type { CrumbLevel } from "../lib/breadcrumbs";
+import type { DefaultMode } from "../lib/headerClick";
+import type { Translate } from "../lib/labels";
+import type { RowLevel } from "../lib/resolveRowChain";
 
 export type PanelStackContextValue = {
   readonly levels: readonly RowLevel[];

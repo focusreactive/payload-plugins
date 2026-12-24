@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/components/utils";
-import { Media } from "@/components/media";
+import { holdsMediaOrItsPlace, Media } from "@/components/media";
 import { RichText } from "@/components/richText";
 import { SliderNav } from "@/components/SliderNav";
 import type { ICarouselProps } from "./types";
@@ -25,12 +25,20 @@ function Dot({ index, isActive, total, onSelect }: DotProps) {
       aria-current={isActive ? ("true" as const) : undefined}
       onClick={() => onSelect(index)}
       className={cn(
-        "h-2 cursor-pointer rounded-pill border-none p-0",
-        "transition-[width,background-color] duration-200 ease-out",
+        "group relative flex h-6 cursor-pointer items-center justify-center border-none bg-transparent p-0",
+        "transition-[width] duration-200 ease-out",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        isActive ? "w-6 bg-primary" : "w-2 bg-border-strong hover:bg-white-40"
+        isActive ? "w-8" : "w-6"
       )}
-    />
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "h-2 rounded-pill transition-[width,background-color] duration-200 ease-out",
+          isActive ? "w-6 bg-primary" : "w-2 bg-border-strong group-hover:bg-white-40"
+        )}
+      />
+    </button>
   );
 }
 
@@ -117,7 +125,7 @@ export function Carousel({ slides, effect }: ICarouselProps) {
                     : "transition-[transform] duration-[600ms] ease-out"
                 )}
               >
-                {image?.data?.src ? (
+                {holdsMediaOrItsPlace(image) ? (
                   <Media
                     {...image.data}
                     className="absolute inset-0"
@@ -170,11 +178,7 @@ export function Carousel({ slides, effect }: ICarouselProps) {
                 prevLabel="Previous slide"
                 nextLabel="Next slide"
               />
-              <div
-                className="flex items-center gap-[9px]"
-                role="tablist"
-                aria-label="Slide indicators"
-              >
+              <div className="flex items-center">
                 {slides.map((_, i) => (
                   <Dot key={i} index={i} isActive={i === current} total={count} onSelect={goTo} />
                 ))}

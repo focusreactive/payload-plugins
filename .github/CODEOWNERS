@@ -1,2 +1,11 @@
 # @ChiefCreator and @SearheiParkhamchuk are the main maintainers; @dogfrogfog is a secondary reviewer.
 * @ChiefCreator @SearheiParkhamchuk @dogfrogfog
+
+# Security-sensitive paths. The last matching pattern wins, so these stay below the catch-all.
+# With "Require review from Code Owners" on main, a change here needs a maintainer's approval.
+/packages/payload-plugin-guard/ @ChiefCreator @SearheiParkhamchuk @dogfrogfog
+/packages/security-check/ @ChiefCreator @SearheiParkhamchuk @dogfrogfog
+**/access.policy.ts @ChiefCreator @SearheiParkhamchuk @dogfrogfog
+/.github/ @ChiefCreator @SearheiParkhamchuk @dogfrogfog
+/.agents/skills/plugin-security/ @ChiefCreator @SearheiParkhamchuk @dogfrogfog
+/.releaserc.json @ChiefCreator @SearheiParkhamchuk @dogfrogfog

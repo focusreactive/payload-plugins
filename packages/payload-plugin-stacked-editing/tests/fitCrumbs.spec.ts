@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fitCrumbs } from "../src/lib/breadcrumbs.js";
+import { fitCrumbs } from "../src/lib/breadcrumbs";
 
 const widths = [50, 70, 140, 50, 110, 60, 70];
 const total = widths.reduce((sum, width) => sum + width, 0);

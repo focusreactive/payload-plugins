@@ -1,9 +1,9 @@
 import type { Block, CollectionConfig, Config, Field, GlobalConfig, Plugin } from "payload";
 
-import { STACKED_EDITING_COMPONENT } from "./lib/constants.js";
-import { withCardLabelBlock, withCardLabelFields } from "./lib/withCardLabels.js";
-import { withInitCollapsedBlock, withInitCollapsedFields } from "./lib/withInitCollapsed.js";
-import type { StackedEditingOptions } from "./types.js";
+import { STACKED_EDITING_COMPONENT } from "./lib/constants";
+import { withCardLabelBlock, withCardLabelFields } from "./lib/withCardLabels";
+import { withInitCollapsedBlock, withInitCollapsedFields } from "./lib/withInitCollapsed";
+import type { StackedEditingOptions } from "./types";
 
 const outletFor = (options: StackedEditingOptions) => ({
   path: STACKED_EDITING_COMPONENT,

@@ -3,9 +3,8 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pc from "picocolors";
-import { collectAnswers } from "./prompts.js";
-import type { Answers, PackageManager } from "./prompts.js";
-import { fetchTemplate } from "./scaffold.js";
+import { type Answers, collectAnswers, type PackageManager } from "./prompts.js";
+import { DEFAULT_REF, fetchTemplate } from "./scaffold.js";
 import { applyTransforms } from "./transforms.js";
 
 function parseCliArgs(): { name?: string; ref?: string; fromLocal?: string } {
@@ -22,13 +21,14 @@ function parseCliArgs(): { name?: string; ref?: string; fromLocal?: string } {
 
   if (values.help) {
     process.stdout.write(`
-${pc.bold("create-ideal-cms")} — scaffold a Payload CMS monorepo
+${pc.bold("create-ideal-cms")} - scaffold a Payload CMS monorepo
 
 ${pc.bold("Usage:")}
   npx create-ideal-cms [name] [--ref <git-ref>] [--from-local <path>]
 
 ${pc.bold("Options:")}
-  --ref           GitHub ref of focusreactive/payload-plugins to template from (default: main)
+  --ref           GitHub ref of focusreactive/payload-plugins to template from
+                  (default: ${DEFAULT_REF}, the release tag of this CLI)
   --from-local    Use a local checkout of the source monorepo instead of fetching from GitHub
   -h, --help
 

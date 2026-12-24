@@ -2,14 +2,13 @@ import type { Payload } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Pages } from "../support/richTextPages";
+import { type Pages, article, page, readMarked, seedPages, textOf } from "../support/richTextPages";
 
 import { readUnsavedRichText } from "../../src/index";
 
 import { metaAt } from "../support/markedData";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
-import { article, page, readMarked, seedPages, textOf } from "../support/richTextPages";
 
 describe("the rich text of a draft read through Payload without instantPreview", () => {
   let payload: Payload;

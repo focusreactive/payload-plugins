@@ -1,8 +1,10 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook } from "payload";
 
-import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
+import { routing } from "@/lib/i18n/routing";
+import type { Locale } from "@/lib/types";
 import { revalidatePageCache } from "@/lib/utils/revalidatePageCache";
-import { revalidateGlobalTags } from "@/dal/getGlobals";
+import { revalidateGlobalTags } from "@/dal/globalCacheTags";
 import type { Header } from "@/payload-types";
 
 const relationId = (rel: number | Header | null | undefined) =>
@@ -15,23 +17,28 @@ export const revalidateResourcesUsingHeader: CollectionAfterChangeHook<Header> =
   const { payload, context } = req;
 
   if (!context.disableRevalidate) {
-    const locale = getLocaleFromRequest(req);
+    const locales = routing.locales as Locale[];
 
-    const siteSettings = await payload.findGlobal({
-      depth: 1,
-      slug: "site-settings",
-    });
+    const reader = system(
+      req,
+      "find every page and setting that shows this header, so each cached copy is revalidated",
+      ["site-settings", "page"]
+    );
+    const siteSettings = await reader.findGlobal({ depth: 1, slug: "site-settings" });
 
     if (
       relationId(siteSettings?.blog?.header) === doc.id ||
       relationId(siteSettings?.notFound?.header) === doc.id
     ) {
-      revalidateGlobalTags({ collection: "site-settings", locale });
-      payload.logger?.info?.(`Revalidated site-settings for locale: ${locale}`);
+      for (const locale of locales) {
+        revalidateGlobalTags({ collection: "site-settings", locale });
+      }
+      payload.logger?.info?.("Revalidated site-settings for every locale");
     }
 
-    const pages = await payload.find({
+    const pages = await reader.find({
       collection: "page",
+      pagination: false,
       select: {
         breadcrumbs: true,
         id: true,
@@ -44,7 +51,7 @@ export const revalidateResourcesUsingHeader: CollectionAfterChangeHook<Header> =
     });
 
     for (const page of pages.docs) {
-      revalidatePageCache({ doc: page, locales: [locale], payload });
+      revalidatePageCache({ doc: page, locales, payload });
     }
   }
 

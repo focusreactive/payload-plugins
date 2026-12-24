@@ -1,5 +1,4 @@
-import type { FieldTranslationConfig } from "./types.js";
-import { TRANSLATE_KIT_CUSTOM_KEY } from "./types.js";
+import { type FieldTranslationConfig, TRANSLATE_KIT_CUSTOM_KEY } from "./types";
 
 /**
  * Extract translation configuration from a Payload field.
@@ -24,15 +23,9 @@ export function getFieldTranslationConfig(field: {
 }
 
 /**
- * @deprecated Use `getFieldTranslationConfig` instead
- */
-export const getTranslateKitFieldConfig = getFieldTranslationConfig;
-
-/**
  * Check if a field should be excluded from translation.
  *
- * @param field - The field to check (only its `custom` extension point is read)
- * @returns true if the field has `translateKit.exclude: true`
+ * @returns true when the field sets `custom.translateKit.exclude: true`
  */
 export function isFieldExcludedFromTranslation(field: {
   custom?: Record<string, unknown>;

@@ -1,12 +1,13 @@
 import type { CollectionConfig, Config, CustomComponent, GlobalConfig } from "payload";
 
-import { PACKAGE_NAME } from "../shared/packageName.js";
+import { PACKAGE_NAME } from "../shared/packageName";
 
 const PREVIEW_PAGE_BRIDGE_PATH = `${PACKAGE_NAME}/admin#PreviewPageBridge`;
 const INSTANT_PREVIEW_COMPONENT_PATH = `${PACKAGE_NAME}/admin#InstantPreviewBroadcaster`;
 const INLINE_EDIT_RECEIVER_PATH = `${PACKAGE_NAME}/admin#InlineEditReceiver`;
 const MEDIA_PICK_RECEIVER_PATH = `${PACKAGE_NAME}/admin#MediaPickReceiver`;
 const RICH_TEXT_EDIT_RECEIVER_PATH = `${PACKAGE_NAME}/admin#RichTextEditReceiver`;
+const FORM_FOCUS_SYNC_PATH = `${PACKAGE_NAME}/admin#FormFocusSync`;
 const OPEN_FORM_ANNOUNCER_PATH = `${PACKAGE_NAME}/admin#OpenFormAnnouncer`;
 
 type RootLivePreview = NonNullable<Config["admin"]>["livePreview"];
@@ -17,6 +18,9 @@ export type DocumentControlsOptions = {
   imageDescriptionField: string;
   inlineEditing: boolean;
   instantPreview: boolean;
+  rowOperations: boolean;
+  rowVisibilityField?: string;
+  syncScroll?: boolean;
 };
 
 type SlotName = "edit" | "elements";
@@ -41,6 +45,9 @@ const documentControlsOf = (
     imageDescriptionField,
     inlineEditing,
     instantPreview,
+    rowOperations,
+    rowVisibilityField,
+    syncScroll = true,
   }: DocumentControlsOptions
 ): CustomComponent[] => {
   const isPreviewed = hasLivePreview(entity, slugsPreviewedByRoot);
@@ -48,12 +55,20 @@ const documentControlsOf = (
   return [
     ...(isPreviewed ? [{ path: PREVIEW_PAGE_BRIDGE_PATH }] : []),
     { path: OPEN_FORM_ANNOUNCER_PATH },
+    ...(isPreviewed && syncScroll ? [{ path: FORM_FOCUS_SYNC_PATH }] : []),
     ...(instantPreview && isPreviewed
       ? [{ clientProps, path: INSTANT_PREVIEW_COMPONENT_PATH }]
       : []),
     ...(inlineEditing && isPreviewed
       ? [
-          { clientProps, path: INLINE_EDIT_RECEIVER_PATH },
+          {
+            clientProps: {
+              ...clientProps,
+              rowOperations,
+              ...(rowVisibilityField !== undefined && { rowVisibilityField }),
+            },
+            path: INLINE_EDIT_RECEIVER_PATH,
+          },
           {
             clientProps: { ...clientProps, imageDescriptionField },
             path: MEDIA_PICK_RECEIVER_PATH,

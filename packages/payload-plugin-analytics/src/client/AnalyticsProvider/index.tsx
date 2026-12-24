@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Suspense, useContext, useEffect, useMemo } from "react";
+import { type ReactNode, Suspense, useContext, useEffect } from "react";
 import type { AnalyticsProvider as AnalyticsProviderAdapter } from "../../types/provider";
 import type { AutoTrackLeadActionsConfig } from "../../types/config";
 import type { LeadActionType } from "../../types/leadActions";
@@ -37,14 +36,14 @@ export function AnalyticsProvider({
     }
   }, [parentCtx]);
 
-  const resolvedTypes = useMemo(() => resolveLeadActionTypes(leadActionTypes), [leadActionTypes]);
-  const optsKey = useMemo(() => JSON.stringify(autoTrackLeadActions ?? {}), [autoTrackLeadActions]);
+  const resolvedTypes = resolveLeadActionTypes(leadActionTypes);
+  const optsKey = JSON.stringify(autoTrackLeadActions ?? {});
 
   useEffect(() => {
     return installLeadActionListeners(provider, autoTrackLeadActions, resolvedTypes);
   }, [provider, optsKey, resolvedTypes]);
 
-  const ctxValue = useMemo(() => ({ provider }), [provider]);
+  const ctxValue = { provider };
 
   return (
     <AnalyticsContext.Provider value={ctxValue}>

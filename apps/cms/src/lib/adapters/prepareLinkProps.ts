@@ -1,8 +1,7 @@
 import { ButtonVariant } from "@/components/button/types";
 import type { LinkProps } from "@/components/link/types";
 
-import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
-import type { CustomPageKey } from "@/lib/config/customPages";
+import { CUSTOM_PAGES_CONFIG, type CustomPageKey } from "@/lib/config/customPages";
 import { getDocumentPath } from "@/lib/utils/path/getDocumentPath";
 import { localizePath } from "@/lib/utils/path/localizePath";
 

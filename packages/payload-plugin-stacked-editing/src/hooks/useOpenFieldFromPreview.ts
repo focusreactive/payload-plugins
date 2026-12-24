@@ -3,14 +3,9 @@
 import { useDocumentInfo } from "@payloadcms/ui";
 import { useEffect } from "react";
 
-import { focusFieldInTopPanel } from "../lib/focusField.js";
-import {
-  OPEN_FIELD_EVENT,
-  isForDocument,
-  rowDepthOf,
-  rowPathCandidates,
-} from "../lib/openField.js";
-import { useLatest } from "./useLatest.js";
+import { focusFieldInTopPanel } from "../lib/focusField";
+import { OPEN_FIELD_EVENT, isForDocument, rowDepthOf, rowPathCandidates } from "../lib/openField";
+import { useLatest } from "./useLatest";
 
 export const useOpenFieldFromPreview = ({
   ownerId,

@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldMatch, FieldTracker } from "../../src/client/overlay/fieldTracker";
+import {
+  type FieldMatch,
+  type FieldTracker,
+  createFieldTracker,
+} from "../../src/client/overlay/fieldTracker";
 
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { withoutMarker } from "../../src/shared/stegaText";
 
 import { markedText } from "../support/markedData";
@@ -23,10 +26,10 @@ describe("a field the editor types into", () => {
   let main: HTMLElement;
   let heading: HTMLElement;
   let tracker: FieldTracker;
-  let listener: { onFields: ReturnType<typeof vi.fn>; onNodesReleased: ReturnType<typeof vi.fn> };
+  let listener: { onFields: Mock; onNodesReleased: Mock };
   let match: FieldMatch;
   let shown: string;
-  let onShownAgain: ReturnType<typeof vi.fn>;
+  let onShownAgain: Mock;
 
   const textNode = () => match.textNode;
 

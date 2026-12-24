@@ -1,0 +1,23 @@
+{
+  "name": "@repo/security-check",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Type-aware static security checker for the plugins and apps of this repo",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "bun src/cli.ts",
+    "test": "vitest run",
+    "lint": "ultracite check",
+    "lint:fix": "ultracite fix",
+    "format": "ultracite fix",
+    "format:check": "ultracite check",
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/fixtures/workspace/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.9",
+    "payload": "3.90.1",
+    "typescript": "5.9.2",
+    "vitest": "^5.1.2"
+  }
+}

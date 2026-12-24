@@ -1,37 +1,12 @@
-import type {
-  EditorState,
-  EditorThemeClasses,
-  ElementNode,
-  LexicalEditor,
-  LexicalNode,
-  PointType,
-  RangeSelection,
-  TextNode as TextNodeOfLexical,
-} from "lexical";
-
-import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import {
-  $insertList,
-  $isListItemNode,
-  $isListNode,
-  ListItemNode,
-  ListNode,
-  registerList,
-} from "@lexical/list";
-import type { HeadingTagType } from "@lexical/rich-text";
-
-import {
-  $createHeadingNode,
-  $createQuoteNode,
-  $isHeadingNode,
-  $isQuoteNode,
-  HeadingNode,
-  QuoteNode,
-  registerRichText,
-} from "@lexical/rich-text";
-import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
-import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
-import {
+  type EditorState,
+  type EditorThemeClasses,
+  type ElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type PointType,
+  type RangeSelection,
+  type TextNode as TextNodeOfLexical,
   $addUpdateTag,
   $createNodeSelection,
   $createParagraphNode,
@@ -73,38 +48,66 @@ import {
   TextNode,
 } from "lexical";
 
-import type { VeEditorState } from "../../../shared/protocol.js";
-import type { EditorNode } from "../../../shared/richText/editorNodes.js";
-import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-import type { TextPosition } from "../../caret.js";
-import type { BlockType, ShownFormats, ShownLink, TextFormat } from "./formatting.js";
-
-import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin.js";
-
-import { forEachEditableNode } from "../../../shared/richText/editableNodes.js";
-import { rootOf } from "../../../shared/richText/editorNodes.js";
-import { BULLET_LIST, NUMBERED_LIST } from "../../../shared/richText/formats.js";
-import { stateForEditor, stateOfEditor } from "./editableState.js";
+import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import {
+  $insertList,
+  $isListItemNode,
+  $isListNode,
+  ListItemNode,
+  ListNode,
+  registerList,
+} from "@lexical/list";
+import {
+  type HeadingTagType,
+  $createHeadingNode,
+  $createQuoteNode,
+  $isHeadingNode,
+  $isQuoteNode,
+  HeadingNode,
+  QuoteNode,
+  registerRichText,
+} from "@lexical/rich-text";
+
+import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
+import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
+
+import type { VeEditorState } from "../../../shared/protocol";
+import { type EditorNode, rootOf } from "../../../shared/richText/editorNodes";
+import {
+  type VeRichTextFormats,
+  BULLET_LIST,
+  NUMBERED_LIST,
+} from "../../../shared/richText/formats";
+import type { TextPosition } from "../../caret";
+import {
+  type BlockType,
+  type ShownFormats,
+  type ShownLink,
+  type TextFormat,
   isHeadingType,
   isListType,
   NO_TEXT_FORMATS,
   PARAGRAPH,
   QUOTE,
   TEXT_FORMATS,
-} from "./formatting.js";
+} from "./formatting";
+
+import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin";
+
+import { forEachEditableNode } from "../../../shared/richText/editableNodes";
+import { stateForEditor, stateOfEditor } from "./editableState";
 import {
   $isOpaqueNode,
   DATA_VE_OPAQUE_ATTR,
   DATA_VE_OPAQUE_SELECTED_ATTR,
   OpaqueNode,
   showAs,
-} from "./opaqueNode.js";
-import { PageAutoLinkNode } from "./pageAutoLinkNode.js";
-import { PageLinkNode } from "./pageLinkNode.js";
-import { $linkAround, $removeLinks, $setLink, $unwrapLink } from "./pageLinks.js";
+} from "./opaqueNode";
+import { PageAutoLinkNode } from "./pageAutoLinkNode";
+import { PageLinkNode } from "./pageLinkNode";
+import { $linkAround, $removeLinks, $setLink, $unwrapLink } from "./pageLinks";
 
-export type EditorSelection = { formats: ShownFormats; hasText: boolean };
+export type EditorSelection = { formats: ShownFormats; hasText: boolean; hasRange: boolean };
 
 export type PageEditorEvents = {
   onChange(state: VeEditorState): void;
@@ -113,6 +116,14 @@ export type PageEditorEvents = {
   onLinkKey(): void;
   onToolbarKey(): boolean;
   onError(): void;
+};
+
+export type PageEditorOptions = {
+  twin: HTMLElement;
+  state: VeEditorState;
+  formats: VeRichTextFormats;
+  events: PageEditorEvents;
+  look?: RenderedLook;
 };
 
 export interface PageEditor {
@@ -158,7 +169,7 @@ const TOOLBAR_KEY = "F10";
 const PLAIN_TEXT = "text/plain";
 const NO_FORMATS: ShownFormats = { block: null, link: null, textFormats: NO_TEXT_FORMATS };
 
-const NO_SELECTION: EditorSelection = { formats: NO_FORMATS, hasText: false };
+const NO_SELECTION: EditorSelection = { formats: NO_FORMATS, hasRange: false, hasText: false };
 
 const $blockTypeOf = (block: ElementNode): BlockType | null => {
   if ($isListItemNode(block)) {
@@ -251,6 +262,7 @@ const $shownSelectionOf = (editor: LexicalEditor): EditorSelection => {
   if (!$isRangeSelection(selection)) return NO_SELECTION;
   return {
     formats: $formatsOf(selection),
+    hasRange: true,
     hasText: !editor.isComposing() && $holdsText(selection),
   };
 };
@@ -681,6 +693,32 @@ const $applyBlockShortcut = (text: TextNodeOfLexical, formats: VeRichTextFormats
   if ($isRangeSelection(selection)) shortcut.$apply(selection, typed);
 };
 
+const CODE_TEXT_FORMAT = TEXT_TYPE_TO_FORMAT.code ?? 0;
+
+const TYPED_INLINE_CODE = /`([^`]+)`$/u;
+
+const $applyInlineCodeShortcut = (text: TextNodeOfLexical, formats: VeRichTextFormats): void => {
+  if ((formats.textFormats & CODE_TEXT_FORMAT) === 0 || text.hasFormat(CODE_FORMAT)) return;
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return;
+  if (selection.anchor.key !== text.getKey()) return;
+  const end = selection.anchor.offset;
+  const typed = TYPED_INLINE_CODE.exec(text.getTextContent().slice(0, end));
+  if (!typed) return;
+  const [, code] = typed;
+  const start = typed.index;
+  const parts = text.splitText(
+    ...[start, end].filter((at) => at > 0 && at < text.getTextContentSize())
+  );
+  const marked = parts[start === 0 ? 0 : 1];
+  if (!marked) return;
+  marked.setTextContent(code as string);
+  marked.toggleFormat(CODE_FORMAT);
+  marked.selectEnd();
+  const caret = $getSelection();
+  if ($isRangeSelection(caret)) caret.format &= ~CODE_TEXT_FORMAT;
+};
+
 const registerAllowedFormats = (
   editor: LexicalEditor,
   formats: VeRichTextFormats,
@@ -697,6 +735,7 @@ const registerAllowedFormats = (
 
   return mergeRegister(
     editor.registerNodeTransform(TextNode, (text) => $applyBlockShortcut(text, formats)),
+    editor.registerNodeTransform(TextNode, (text) => $applyInlineCodeShortcut(text, formats)),
     editor.registerNodeTransform(TextNode, (text) => {
       const allowed = text.getFormat() & formats.textFormats;
       if (allowed !== text.getFormat()) text.setFormat(allowed);
@@ -794,13 +833,13 @@ const $blockWithTheCaretOnItsAddedLine = (): string | null => {
   return isOnAnAddedLine ? block.getKey() : null;
 };
 
-export function createPageEditor(
-  twin: HTMLElement,
-  state: VeEditorState,
-  formats: VeRichTextFormats,
-  events: PageEditorEvents,
-  look: RenderedLook = { fixedNodes: null, theme: {} }
-): PageEditor | null {
+export function createPageEditor({
+  twin,
+  state,
+  formats,
+  events,
+  look = { fixedNodes: null, theme: {} },
+}: PageEditorOptions): PageEditor | null {
   let isLoaded = false;
   let hasFailedToLoad = false;
   let lastRange: RangeSelection | null = null;
@@ -1003,7 +1042,9 @@ export function createPageEditor(
     },
     selectionRect: () =>
       readShownRange((selection) =>
-        selection.isCollapsed() ? null : $rangeRectOf(editor, selection)
+        selection.isCollapsed()
+          ? (editor.getRootElement()?.getBoundingClientRect() ?? null)
+          : $rangeRectOf(editor, selection)
       ),
     setBlockType(type) {
       updateSelection((selection) => $setBlockType(selection, type));

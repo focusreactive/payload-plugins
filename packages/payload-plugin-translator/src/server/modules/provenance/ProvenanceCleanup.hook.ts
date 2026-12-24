@@ -1,7 +1,9 @@
 import type { CollectionAfterDeleteHook } from "payload";
 
-import type { ManagedCollectionsConfig } from "./Provenance.shapes.js";
-import type { ProvenanceStoreFactory } from "./Provenance.store.js";
+import { storedKeyOf } from "../../../core/domain/document-address/index";
+
+import type { ManagedCollectionsConfig } from "./Provenance.shapes";
+import type { ProvenanceStoreFactory } from "./Provenance.store";
 
 /**
  * Marks the plugin's own provenance cleanup hook so a repeated `init()` can recognise an
@@ -28,7 +30,9 @@ export function makeProvenanceCleanupHook(
   const hook: MarkedHook = async ({ id, collection, req }) => {
     try {
       const store = storeFactory(req.payload);
-      await store.deleteByDocument(collection.slug, String(id));
+      await store.deleteByDocument(
+        storedKeyOf({ kind: "collection", collection: collection.slug, id: String(id) })
+      );
     } catch (error) {
       req.payload.logger.error({
         err: error,
@@ -51,7 +55,7 @@ export function makeProvenanceCleanupHook(
  */
 export function injectProvenanceCleanup(
   config: ManagedCollectionsConfig,
-  managedSlugs: Set<string>,
+  managedSlugs: ReadonlySet<string>,
   storeFactory: ProvenanceStoreFactory,
   provenanceSlug: string
 ): void {

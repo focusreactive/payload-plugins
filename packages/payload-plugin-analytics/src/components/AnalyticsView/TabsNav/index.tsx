@@ -12,23 +12,32 @@ interface Tab {
   countKey?: "leads" | "sessions";
 }
 
-const TABS: Tab[] = [
+const OVERVIEW_TABS: Tab[] = [
   { value: "overview", label: "Overview", icon: LayoutDashboard },
   { value: "lead-actions", label: "Lead Actions", icon: Zap, countKey: "leads" },
-  { value: "sessions", label: "Sessions", icon: Footprints, countKey: "sessions" },
 ];
+const SESSIONS_TAB: Tab = {
+  value: "sessions",
+  label: "Sessions",
+  icon: Footprints,
+  countKey: "sessions",
+};
+const AB_TAB: Tab = { value: "ab", label: "A/B", icon: FlaskConical };
 
 export interface TabsNavProps {
   active: AnalyticsTab;
   onChange: (next: AnalyticsTab) => void;
   counts?: { leads?: number; sessions?: number };
+  sessionsEnabled?: boolean;
   abEnabled?: boolean;
 }
 
-export function TabsNav({ active, onChange, counts, abEnabled }: TabsNavProps) {
-  const tabs: Tab[] = abEnabled
-    ? [...TABS, { value: "ab", label: "A/B", icon: FlaskConical }]
-    : TABS;
+export function TabsNav({ active, onChange, counts, sessionsEnabled, abEnabled }: TabsNavProps) {
+  const tabs = [
+    ...OVERVIEW_TABS,
+    ...(sessionsEnabled ? [SESSIONS_TAB] : []),
+    ...(abEnabled ? [AB_TAB] : []),
+  ];
 
   return (
     <nav className="flex items-center border-b border-(--theme-border-color) mb-5" role="tablist">

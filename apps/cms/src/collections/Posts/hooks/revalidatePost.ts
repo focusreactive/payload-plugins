@@ -13,8 +13,8 @@ function revalidatePostTags(slug: string, locales: readonly Locale[], payload: P
   // Revalidates this post AND all other posts (via postsList tag),
   // ensuring related articles sections on other posts stay up to date.
   for (const locale of locales) {
-    revalidateScopedTag(cacheTag({ locale, slug, type: "post" }), "max");
-    revalidateScopedTag(cacheTag({ locale, type: "postsList" }), "max");
+    revalidateScopedTag(cacheTag({ locale, slug, type: "post" }));
+    revalidateScopedTag(cacheTag({ locale, type: "postsList" }));
   }
 }
 
@@ -32,12 +32,12 @@ export const revalidatePost: CollectionAfterChangeHook<Post> = async ({
     if (doc._status === "published") {
       const statusChanged = previousDoc?._status !== doc._status;
       revalidatePostTags(doc?.slug ?? "", statusChanged ? ALL_LOCALES : [locale], payload);
-      revalidateScopedTag(cacheTag({ type: "sitemap" }), "max");
+      revalidateScopedTag(cacheTag({ type: "sitemap" }));
     }
 
     if (previousDoc?._status === "published" && doc._status !== "published") {
       revalidatePostTags(previousDoc?.slug ?? "", ALL_LOCALES, payload);
-      revalidateScopedTag(cacheTag({ type: "sitemap" }), "max");
+      revalidateScopedTag(cacheTag({ type: "sitemap" }));
     }
   }
   return doc;
@@ -48,7 +48,7 @@ export const revalidateDelete: CollectionAfterDeleteHook<Post> = async ({ doc, r
 
   if (!context.disableRevalidate) {
     revalidatePostTags(doc?.slug ?? "", ALL_LOCALES, payload);
-    revalidateScopedTag(cacheTag({ type: "sitemap" }), "max");
+    revalidateScopedTag(cacheTag({ type: "sitemap" }));
   }
 
   return doc;

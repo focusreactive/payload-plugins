@@ -11,7 +11,7 @@ export const revalidateRedirects: CollectionAfterChangeHook = async ({ doc, req 
     payload.logger.info(`Revalidating redirects`);
     const locale = getLocaleFromRequest(req);
 
-    revalidateScopedTag(cacheTag({ locale, type: "redirect" }), "max");
+    revalidateScopedTag(cacheTag({ locale, type: "redirect" }));
     payload.logger.info(`Revalidated redirects for locale: ${locale}`);
   }
 

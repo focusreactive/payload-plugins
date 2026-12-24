@@ -4,6 +4,7 @@ import { getBlockPreviewImage } from "@/lib/utils/blockPreviewImage";
 import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
 import { buttonsField } from "@/lib/fields/link";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   sectionHeadingField({
@@ -19,7 +20,7 @@ export const CtaBandBlock: Block = injectSection({
   ...getBlockPreviewImage("CTA Band"),
   labels: {
     plural: { en: "Calls to action", es: "Llamadas a la acción" },
-    singular: { en: "Call to action", es: "Llamada a la acción" },
+    singular: SECTION_LABELS.ctaBand,
   },
   fields,
 });

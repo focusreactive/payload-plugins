@@ -1,8 +1,8 @@
-import { withMarker } from "../stegaText.js";
-import { toRichTextNodeMarker } from "./nodeKey.js";
-import { shapeOf } from "./shapeOf.js";
-import { addressOf, forEachTextLeaf } from "./textLeaves.js";
-import { rootOf } from "./editorNodes.js";
+import { withMarker } from "../stegaText";
+import { toRichTextNodeMarker } from "./nodeKey";
+import { shapeOf } from "./shapeOf";
+import { addressOf, forEachTextLeaf } from "./textLeaves";
+import { rootOf } from "./editorNodes";
 
 export const markTextLeaves = (editorState: unknown, fieldAddress: string): void => {
   const root = rootOf(editorState);

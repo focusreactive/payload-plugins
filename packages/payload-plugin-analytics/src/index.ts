@@ -7,12 +7,7 @@ export {
   TRAFFIC_EVENTS,
 } from "./constants/events";
 export type { BuiltInLeadActionType } from "./constants/events";
-export type {
-  AccessFn,
-  AnalyticsPluginConfig,
-  AutoTrackLeadActionsConfig,
-  Ga4Config,
-} from "./types/config";
+export type { AnalyticsPluginConfig, AutoTrackLeadActionsConfig, Ga4Config } from "./types/config";
 export type {
   AnalyticsEventName,
   EngagementEventName,

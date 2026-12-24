@@ -4,28 +4,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
-import type { AuditLogPluginOptions } from "@focus-reactive/payload-plugin-audit-log";
+import { gate, nobody, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import {
+  auditLogPlugin,
+  type AuditEvent,
+  type AuditLogPluginOptions,
+} from "@focus-reactive/payload-plugin-audit-log";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
-import { buildConfig, getPayload, handleEndpoints } from "payload";
-import type {
-  Block,
-  CollectionAfterChangeHook,
-  CollectionAfterOperationHook,
-  CollectionConfig,
-  DatabaseAdapterObj,
-  GlobalBeforeChangeHook,
-  GlobalBeforeValidateHook,
-  GlobalConfig,
-  Payload,
-  PayloadRequest,
-  Plugin,
+import {
+  buildConfig,
+  getPayload,
+  handleEndpoints,
+  type Block,
+  type CollectionAfterChangeHook,
+  type CollectionAfterOperationHook,
+  type CollectionConfig,
+  type DatabaseAdapterObj,
+  type GlobalBeforeChangeHook,
+  type GlobalBeforeValidateHook,
+  type GlobalConfig,
+  type Payload,
+  type PayloadRequest,
+  type Plugin,
+  type SanitizedConfig,
 } from "payload";
 import type { MockInstance } from "vitest";
 
-import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { createTestDatabase } from "../testDatabase";
+import { keptAccessPolicy } from "../keptAccessPolicy";
 
 export type AuditTestPayload = {
   payload: Payload;
@@ -33,7 +41,7 @@ export type AuditTestPayload = {
   settingsAfterChangeHookCalls: () => number;
 };
 
-export type AuditEventRow = Record<string, any>;
+export type AuditEventRow = AuditEvent & { id: string | number };
 
 export const AUDIT_SLUG = "audit-events";
 export const PASSWORD = "password123";
@@ -361,6 +369,16 @@ function buildGlobals(onSettingsChange: () => void): GlobalConfig[] {
   ];
 }
 
+const isUser = gate(({ req }) => req.user?.collection === "users");
+
+const auditPolicy = (config: SanitizedConfig) =>
+  keptAccessPolicy(config, {
+    collections: config.collections.some(({ slug }) => slug === AUDIT_SLUG)
+      ? { [AUDIT_SLUG]: { create: nobody, read: isUser, update: nobody, delete: nobody } }
+      : {},
+    plugins: { "audit-log": { export: isUser } },
+  });
+
 const randomDatabaseName = () => `audit_t${randomUUID().replaceAll("-", "")}`;
 
 function databaseUrl(server: string, database: string): string {
@@ -469,11 +487,9 @@ export async function bootDevAppPayload(): Promise<{
   const database = devAppDatabase(dir);
   Object.assign(process.env, database.env, { PAYLOAD_SECRET: "audit-dev-app-secret" });
   const { default: devAppConfig } = await import("../../payload.config");
-  const sanitizedConfig = await devAppConfig;
-  const config = {
-    ...sanitizedConfig,
-    typescript: { ...sanitizedConfig.typescript, autoGenerate: false },
-  };
+  const config = await devAppConfig;
+  // Mutated, not copied: the guard recognises the config that went through withAccessPolicy by identity.
+  config.typescript = { ...config.typescript, autoGenerate: false };
   const payload = await getPayload({ config });
   const dropsWhileConnected = dbAdapterName() === "mongo";
   const cleanup = async () => {
@@ -502,7 +518,7 @@ export async function bootAuditPayload(options?: {
   const database = testDatabase(dir, options?.enableSqliteTransactions ?? false);
 
   let settingsAfterChangeHookCalls = 0;
-  const config = await buildConfig({
+  const built = await buildConfig({
     secret: "audit-integration-secret",
     db: database.db,
     editor: lexicalEditor(),
@@ -525,8 +541,12 @@ export async function bootAuditPayload(options?: {
       ...(options?.globals ?? []),
     ],
     blocks: options?.blocks,
-    plugins: [auditLogPlugin(options?.plugin), ...(options?.pluginsAfterAudit ?? [])],
+    plugins: [
+      auditLogPlugin({ access: { export: isUser }, ...options?.plugin }),
+      ...(options?.pluginsAfterAudit ?? []),
+    ],
   });
+  const config = await withAccessPolicy(auditPolicy(built), built);
 
   const payload = await getPayload({ config, key: options?.key });
   if (options?.key) instanceCacheKeys.set(payload, options.key);

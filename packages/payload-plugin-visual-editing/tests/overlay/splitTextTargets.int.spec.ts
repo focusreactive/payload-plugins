@@ -1,11 +1,17 @@
-import type { MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
 import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { createOverlay } from "../../src/client/createOverlay";
 import {
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_PATH_ATTR,
@@ -226,7 +232,7 @@ describe("a heading a site script splits into an element per letter, edited on t
   let heading: HTMLHeadingElement;
   let overlay: Overlay;
   let open: MockInstance<typeof window.open>;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
 
   const sentToEndpoint = () =>
     fetchEndpoint.mock.calls

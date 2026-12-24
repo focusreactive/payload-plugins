@@ -22,7 +22,9 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/dal/payload-client", async () => {
   const { visualEditingPlugin } = await import("@focus-reactive/payload-plugin-visual-editing");
-  const { custom } = await visualEditingPlugin({ instantPreview: true })({
+  const { nobody } = await import("@focus-reactive/payload-plugin-guard");
+  const access = { editInline: nobody, preview: nobody };
+  const { custom } = await visualEditingPlugin({ access, instantPreview: true })({
     collections: [],
     db: {
       defaultIDType: "number",

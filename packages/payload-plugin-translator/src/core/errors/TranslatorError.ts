@@ -1,3 +1,7 @@
+import type { ProviderFacts } from "./ProviderFacts.types";
+
+type TranslatorErrorOptions = ErrorOptions & { facts?: ProviderFacts };
+
 /** The root of every failure this plugin raises itself. */
 export abstract class TranslatorError extends Error {
   /**
@@ -11,11 +15,14 @@ export abstract class TranslatorError extends Error {
    */
   abstract readonly mustPropagate: boolean;
 
-  constructor(message: string, options?: ErrorOptions) {
+  readonly facts: ProviderFacts;
+
+  constructor(message: string, options?: TranslatorErrorOptions) {
     // Through `super`, never `this.cause = …`: an assigned property is enumerable, so a logger
     // serializing the error would carry the original — vendor headers and API key included.
     super(message, options);
     this.name = new.target.name;
+    this.facts = options?.facts ?? {};
   }
 }
 

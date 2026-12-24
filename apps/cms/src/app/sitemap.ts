@@ -8,25 +8,23 @@ import { getLastModifiedDate } from "@/lib/utils/getLastModifiedDate";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import type { Locale } from "@/lib/types";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
-import { getAllDocuments, getBlogPageSettings, getPayloadClient } from "@/dal";
+import { getAllDocuments, getBlogPageSettings } from "@/dal";
 
 type Sitemap = MetadataRoute.Sitemap;
 
 async function generateSitemap(): Promise<Sitemap> {
-  const payload = await getPayloadClient();
   const baseUrl = getServerSideURL();
   const changeFrequency: Sitemap[number]["changeFrequency"] = "weekly";
   const locales = I18N_CONFIG.locales.map((locale) => locale.code) as Locale[];
   try {
-    const sitemap: Sitemap = [];
+    const entries: Sitemap = [];
 
     await Promise.all(
       locales.map(async (locale) => {
-        const [allPages, allPosts, blogSettings] = await Promise.all([
-          getAllDocuments(payload, "page", {
+        const [allPages, allPosts] = await Promise.all([
+          getAllDocuments("page", {
             depth: 1,
             locale,
-            overrideAccess: false,
             select: {
               breadcrumbs: true,
               meta: true,
@@ -35,12 +33,12 @@ async function generateSitemap(): Promise<Sitemap> {
             },
             sort: "-updatedAt",
             where: {
+              _abVariantOf: { exists: false },
               _status: { equals: "published" },
             },
           }),
-          getAllDocuments(payload, BLOG_CONFIG.collection, {
+          getAllDocuments(BLOG_CONFIG.collection, {
             locale,
-            overrideAccess: false,
             select: {
               meta: true,
               publishedAt: true,
@@ -74,7 +72,7 @@ async function generateSitemap(): Promise<Sitemap> {
             locale,
           });
           const isHome = url === homeUrl;
-          sitemap.push({
+          entries.push({
             changeFrequency,
             lastModified: page.updatedAt ? new Date(page.updatedAt) : new Date(),
             priority: isHome ? 1 : 0.8,
@@ -84,7 +82,7 @@ async function generateSitemap(): Promise<Sitemap> {
 
         const blogLastModified = getLastModifiedDate(posts[0]?.publishedAt) || new Date();
 
-        sitemap.push({
+        entries.push({
           changeFrequency,
           lastModified: blogLastModified,
           priority: 0.9,
@@ -92,7 +90,7 @@ async function generateSitemap(): Promise<Sitemap> {
         });
 
         posts.forEach((post) => {
-          sitemap.push({
+          entries.push({
             changeFrequency: "monthly",
             lastModified: post.publishedAt
               ? new Date(post.publishedAt)
@@ -110,7 +108,7 @@ async function generateSitemap(): Promise<Sitemap> {
       })
     );
 
-    return sitemap;
+    return entries;
   } catch (error) {
     console.error("Error generating sitemap:", error);
     return [

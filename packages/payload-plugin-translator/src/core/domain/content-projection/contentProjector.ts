@@ -2,29 +2,25 @@
  * `projectTranslatableContent` — the pure, read-only `ContentProjector` (slice 6 design,
  * `docs/plans/2026-06-30-slice6-contentprojector-idpath-design.md`).
  *
- * Produces one `{ idPath, text }` entry per translatable leaf of a document — the projection the
- * provenance fingerprint (#47) hashes. It reuses the SAME traversal engine ({@link walkFields}),
- * the SAME leaf-selection predicate + text notion ({@link isTranslatableLeaf} /
- * {@link leafSourceText}) as the translation pipeline's `FieldChunkCollector`, so projection and
- * translation can never disagree on which content is translatable. Payload-free and read-only:
- * it never mutates the document and never captures write handles.
+ * Payload-free and read-only: it never mutates the document and never captures write handles.
  */
 
-import type { ChildCursor, FieldWalker } from "../../kernel/field-traversal/index.js";
-import { resolveBlockFields, walkFields } from "../../kernel/field-traversal/index.js";
-import type { FieldLike } from "../../kernel/field-traversal/types.js";
-import { isObject } from "../../kernel/utils/isObject.js";
-import type { IdPath, PathSegment } from "./idPath.js";
-import { elementSegment, makeIdPath } from "./idPath.js";
-import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf.js";
+import {
+  type ChildCursor,
+  type FieldWalker,
+  resolveBlockFields,
+  walkFields,
+} from "../../kernel/field-traversal/index";
+import type { FieldLike } from "../../kernel/field-traversal/types";
+import { isObject } from "../../kernel/utils/isObject";
+import { type IdPath, type PathSegment, elementSegment, makeIdPath } from "./idPath";
+import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf";
 
-/** One translatable leaf of a document: WHERE it lives ({@link IdPath}) and WHAT text it holds. */
-export interface ProjectionEntry {
+interface ProjectionEntry {
   idPath: IdPath;
   text: string;
 }
 
-/** The walk position: the current data object plus the accumulated location segments. */
 type Cursor = {
   data: Record<string, unknown>;
   segments: PathSegment[];

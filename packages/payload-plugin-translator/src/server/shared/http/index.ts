@@ -1,8 +1,3 @@
-export { ServerResponse } from "./ServerResponse.js";
-export { withErrorHandler } from "./withErrorHandler.js";
-export { withAccessCheck } from "./withAccessCheck.js";
-export {
-  toClientErrorMessage,
-  failureReasonText,
-  GENERIC_TRANSLATION_ERROR,
-} from "./toClientErrorMessage.js";
+export { ServerResponse } from "./ServerResponse";
+export { withJsonBody } from "./withJsonBody";
+export { reasonText, GENERIC_TRANSLATION_ERROR } from "./toClientErrorMessage";

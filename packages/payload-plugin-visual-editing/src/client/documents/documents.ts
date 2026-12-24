@@ -1,13 +1,18 @@
-import type { EndpointCaller } from "../../shared/endpointCaller.js";
-import type { VeDocument, VeDocumentInfo } from "../../shared/protocol.js";
+import type { EndpointCaller } from "../../shared/endpointCaller";
+import {
+  type VeDocument,
+  type VeDocumentInfo,
+  VE_DOCUMENTS_LIMIT,
+  VE_DOCUMENTS_PATH,
+} from "../../shared/protocol";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../shared/protocol.js";
-import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
+import { isPlainObject } from "../../shared/plainObject";
+import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument";
 
 export type DocumentsDeps = {
   callerOf(): EndpointCaller | null;
   getLocale(): string | undefined;
+  onAnswered?(): void;
 };
 
 export interface Documents {
@@ -44,7 +49,7 @@ const inChunks = <Item>(items: readonly Item[], size: number): Item[][] =>
     items.slice(index * size, (index + 1) * size)
   );
 
-export function createDocuments({ callerOf, getLocale }: DocumentsDeps): Documents {
+export function createDocuments({ callerOf, getLocale, onAnswered }: DocumentsDeps): Documents {
   const known = new Map<string, Known>();
   const wanted = new Map<string, VeDocument>();
   let isFlushQueued = false;
@@ -65,6 +70,7 @@ export function createDocuments({ callerOf, getLocale }: DocumentsDeps): Documen
       const key = keyOf(document, locale);
       if (known.get(key) === "asked") known.set(key, "unknown");
     }
+    onAnswered?.();
   };
 
   const flush = () => {

@@ -1,7 +1,10 @@
-import type { LiveRichTextField, LiveRichTextRequest } from "../../../shared/protocol.js";
+import {
+  type LiveRichTextField,
+  type LiveRichTextRequest,
+  VE_UNSAVED_RICH_TEXT_PATH,
+} from "../../../shared/protocol";
 
-import { isPlainObject } from "../../../shared/plainObject.js";
-import { VE_UNSAVED_RICH_TEXT_PATH } from "../../../shared/protocol.js";
+import { isPlainObject } from "../../../shared/plainObject";
 
 export type SavedRichTextRequest = { field: LiveRichTextField; locale?: string };
 
@@ -36,9 +39,10 @@ export function valueSourceOf({
     const grant = grants.current();
     if (!grant) return null;
 
+    // security-allow server-fetch: a browser call from the preview page to the configured Payload API, not a server request
     const response = await fetch(`${payloadApi}${VE_UNSAVED_RICH_TEXT_PATH}`, {
       body: JSON.stringify({ format, grant, request }),
-      headers: { "Content-Type": "text/plain" },
+      headers: { "Content-Type": "application/json" },
       method: "POST",
       signal,
     });

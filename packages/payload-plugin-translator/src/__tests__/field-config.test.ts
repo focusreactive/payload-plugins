@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { Field, RichTextField, TextField } from "payload";
 
-import { withFieldTranslation } from "../field-config.js";
-import { TranslateFieldControlExport } from "../client/widgets/translate-field-control/index.js";
+import { withFieldTranslation } from "../field-config";
+import { TranslateFieldControlExport } from "../client/widgets/translate-field-control/index";
 
 const textField = (overrides: Record<string, unknown> = {}): TextField =>
   ({ name: "title", type: "text", ...overrides }) as unknown as TextField;
@@ -65,5 +65,15 @@ describe("withFieldTranslation", () => {
     expect((result.custom as Record<string, unknown>).other).toBe("keep");
     expect(result).not.toBe(field);
     expect((field.custom as Record<string, unknown>).translateKit).toBeUndefined(); // original untouched
+  });
+});
+
+describe("composing two calls", () => {
+  it("keeps a key the second call does not name, so an exclusion survives a rewrap", () => {
+    const excluded = withFieldTranslation(richTextField(), { exclude: true });
+    const rewrapped = withFieldTranslation(excluded);
+
+    expect(kit(rewrapped)).toEqual({ exclude: true });
+    expect(beforeInput(rewrapped)).toBeUndefined();
   });
 });

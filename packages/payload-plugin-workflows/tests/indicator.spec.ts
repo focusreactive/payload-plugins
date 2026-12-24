@@ -12,11 +12,11 @@ import {
   toneOf,
   turnOf,
   waitsOn,
-} from "../src/components/shared/indicator.js";
-import { createWorkflowSimulator } from "../src/engine/simulator.js";
-import type { WorkflowState } from "../src/server/queries.js";
-import type { InstanceView, WorkflowDefinition } from "../src/types.js";
-import { author, editor, editorialReview } from "./fixtures.js";
+} from "../src/components/shared/indicator";
+import { createWorkflowSimulator } from "../src/engine/simulator";
+import type { WorkflowState } from "../src/server/queries";
+import type { InstanceView, WorkflowDefinition } from "../src/types";
+import { author, editor, editorialReview } from "./fixtures";
 
 const available = [{ name: "editorial-review", title: "Editorial review", stages: [] }];
 
@@ -30,6 +30,18 @@ const inReview = (claimedBy?: string) => {
 };
 
 const withId = (view: InstanceView, id: string): InstanceView => ({ ...view, id });
+
+const refused = (view: InstanceView): InstanceView => ({
+  ...view,
+  activities: view.activities.map((activity) => ({
+    ...activity,
+    actions: activity.actions.map((action) => ({
+      ...action,
+      allowed: false,
+      reasonCode: "access" as const,
+    })),
+  })),
+});
 
 describe("indicatorOf", () => {
   it("says nothing without a run or anything to start, and a neutral button with something to start", () => {
@@ -83,6 +95,15 @@ describe("indicatorOf", () => {
     const sim = inReview();
     expect(toneOf(sim.view(editor), editor.user)).toBe("attention");
     expect(toneOf(sim.view({ user: "u-author", roles: [] }), "u-author")).toBe("neutral");
+  });
+
+  it("waits on no one the server refused every action for want of the capability or document right", () => {
+    const named = refused(inReview(editor.user).view(editor));
+    expect(waitsOn(named, editor.user)).toBe(false);
+    expect(toneOf(named, editor.user)).toBe("neutral");
+    expect(turnOf(named, editor.user)).toMatchObject({ kind: "others" });
+    const pooled = refused(inReview().view(editor));
+    expect(toneOf(pooled, editor.user)).toBe("neutral");
   });
 
   it("completed is success, stopped is muted, stuck is an error", () => {

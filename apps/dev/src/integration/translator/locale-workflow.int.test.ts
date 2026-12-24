@@ -1,8 +1,7 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload, CRON_BATCH_LIMIT } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, CRON_BATCH_LIMIT, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // Must boot the real jobs runner: `createSyncRunner` translates inline and in order, so the fan-out
@@ -28,18 +27,22 @@ const createDoc = async (title: string) => {
   return String(doc.id);
 };
 
+const handleFor = new Map<string, string>();
+
 const enqueue = async (id: string, targets: string[]) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: targets,
       collection_slug: "docs",
       collection_id: [id],
-      strategy: "overwrite",
+
       publish_on_translation: false,
     },
   });
   expect(res.status, "the enqueue endpoint rejected the request").toBe(200);
+  const assignments =
+    (res.data as { data: { assignments?: Array<{ handle: string }> } }).data.assignments ?? [];
+  if (assignments[0]) handleFor.set(id, assignments[0].handle);
 };
 
 const runQueue = () => ctx.payload.jobs.run({ queue: "translations", limit: CRON_BATCH_LIMIT });
@@ -64,10 +67,10 @@ const workflowJob = async (id: string) => {
   return (
     docs as Array<{
       completedAt?: string | null;
-      input?: { collection_id?: string };
+      input?: { handle?: string };
       log?: Array<Record<string, unknown>>;
     }>
-  ).find((j) => j.input?.collection_id === id);
+  ).find((j) => j.input?.handle === handleFor.get(id));
 };
 
 describe("translating one document into several locales", () => {
@@ -115,7 +118,7 @@ describe("translating one document into several locales", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       {
         routeParams: { collection_slug: "docs", collection_id: id },
       }

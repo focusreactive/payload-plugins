@@ -1,10 +1,9 @@
-import { draftMode } from "next/headers";
-
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
 import type { SiteSetting } from "@/payload-types";
 
 import { getCachedGlobal } from "./getGlobals";
+import { getSiteReader } from "./getSiteReader";
 
 export type BlogPageSettingsData = NonNullable<SiteSetting["blog"]>;
 
@@ -13,14 +12,14 @@ export const getBlogPageSettings = async ({
 }: {
   locale?: Locale;
 }): Promise<BlogPageSettingsData> => {
-  const { isEnabled: draft } = await draftMode();
+  const reader = await getSiteReader();
   const resolvedLocale = await resolveLocale(locale);
 
   const settings = (await getCachedGlobal(
     "site-settings",
     1,
     resolvedLocale,
-    draft
+    reader
   )()) as SiteSetting;
 
   return settings.blog;

@@ -1,60 +1,89 @@
-import type { CollectionSlug, Endpoint } from "payload";
+import type { PayloadRequest } from "payload";
 
-import type { TranslationContext } from "../modules/translation-levels/index.js";
+import type { ConfigTimeContext, ProvenanceAccess } from "../modules/plugin-config/index";
+import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types";
+import type { SourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter";
+import type { TranslatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText";
+import type { ManagedDocuments } from "../shared/payload/ManagedDocuments.types";
+import type { CollectionCanHoldText } from "./_lib/index";
 
-import { createEnqueueRoute } from "./enqueue-translation/index.js";
-import { createRunRoute } from "./run-translation/index.js";
-import { createCancelRoute } from "./cancel/index.js";
-import { createCancelByCollectionRoute } from "./cancel-by-collection/index.js";
-import { createGetDocumentStatusRoute } from "./get-document-status/index.js";
-import { createGetCollectionStatusRoute } from "./get-collection-status/index.js";
-import { createGetDocumentStalenessRoute, createDismissStalenessRoute } from "./staleness/index.js";
+import { createEnqueueListRoute, createEnqueueRoute } from "./enqueue-translation/index";
+import { queueRoutes } from "./queueRoutes";
+import { createGetDocumentStatusRoute } from "./get-document-status/index";
+import { createGetCollectionStatusRoute } from "./get-collection-status/index";
+import { createGetDocumentStateRoute } from "./get-document-state/index";
+import { createGetListStateRoute } from "./get-list-state/index";
+import { createGetViewDocumentsRoute } from "./get-view-documents/index";
 
 export type TranslationRoutesDeps = Pick<
-  TranslationContext,
-  "taskRunnerFactory" | "access" | "provenanceServiceFactory" | "settings"
+  ConfigTimeContext,
+  "taskRunnerFactory" | "runRecordStoreFactory" | "settings" | "schemaMap"
 > & {
-  /** Collections the plugin manages — gates which slugs the routes accept. */
-  collectionConfig: { availableCollections: Set<CollectionSlug> };
+  /** What a state read needs to say how a locale stands against its source. */
+  state: { fingerprintOf: SourceFingerprinter; provenance?: ProvenanceAccess };
+  holdsText: TranslatableTextPresence;
+  canHoldText: CollectionCanHoldText;
+  managed: ManagedDocuments;
+  checks: {
+    mayPublish(req: PayloadRequest): Promise<boolean>;
+    mayTranslateInBulk(req: PayloadRequest): Promise<boolean>;
+    mayManageJobs(req: PayloadRequest): Promise<boolean>;
+  };
 };
 
-/**
- * The translator's HTTP surface as one shared bundle: the job-API endpoints
- * (enqueue / run / cancel / cancel-by-collection / document-status /
- * collection-status) plus the provenance-backed staleness endpoints
- * (document-staleness / dismiss), all wired to the same access guard.
- *
- * Extracted from the plugin's `init()` so registration is a single unit. The
- * document and collection levels each contribute this bundle via the level
- * context; the plugin deduplicates by method + path, so it registers exactly
- * once. The staleness endpoints always register; when provenance is disabled
- * (`provenanceServiceFactory` absent) they simply report no staleness.
- */
 export function createTranslationRoutes({
   taskRunnerFactory,
-  collectionConfig,
-  access,
+  runRecordStoreFactory,
+  managed,
+  schemaMap,
+  state,
+  holdsText,
+  canHoldText,
+  checks,
   settings,
-  provenanceServiceFactory,
-}: TranslationRoutesDeps): Endpoint[] {
-  const { basePath, failedWindowMs } = settings;
-  const stalenessConfig = {
-    availableCollections: collectionConfig.availableCollections,
-    provenanceServiceFactory,
+}: TranslationRoutesDeps): ModuleRoute[] {
+  const { failedWindowMs, maxDocumentsPerRequest } = settings;
+  const collectionConfig = { availableCollections: managed.collections };
+  const { retry } = taskRunnerFactory.capabilities;
+  const enqueueConfig = {
+    managed,
+    holdsText,
+    canHoldText,
+    mayPublish: checks.mayPublish,
+    maxDocumentsPerRequest,
   };
+
   return [
-    createEnqueueRoute(taskRunnerFactory, collectionConfig, access, basePath),
-    createRunRoute(collectionConfig, taskRunnerFactory, access, basePath),
-    createCancelRoute(collectionConfig, taskRunnerFactory, access, basePath),
-    createCancelByCollectionRoute(collectionConfig, taskRunnerFactory, access, basePath),
-    createGetDocumentStatusRoute(collectionConfig, taskRunnerFactory, access, basePath),
-    createGetCollectionStatusRoute(
-      { ...collectionConfig, failedWindowMs },
-      taskRunnerFactory,
-      access,
-      basePath
+    ...createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
+    createEnqueueListRoute(taskRunnerFactory, runRecordStoreFactory, {
+      ...enqueueConfig,
+      stalenessFactory: state.provenance?.stalenessFactory,
+    }),
+    ...queueRoutes({ taskRunnerFactory, runRecordStoreFactory, settings, managed, checks }),
+    ...createGetDocumentStatusRoute({ managed }, runRecordStoreFactory),
+    ...createGetDocumentStateRoute(
+      {
+        managed,
+        schemaMap,
+        failedWindowMs,
+        holdsText,
+        mayManageJobs: checks.mayManageJobs,
+        ...state,
+      },
+      runRecordStoreFactory
     ),
-    createGetDocumentStalenessRoute(stalenessConfig, access, basePath),
-    createDismissStalenessRoute(stalenessConfig, access, basePath),
+    createGetCollectionStatusRoute(
+      {
+        ...collectionConfig,
+        failedWindowMs,
+        countRetryableWith: retry ? checks : undefined,
+      },
+      runRecordStoreFactory
+    ),
+    createGetListStateRoute(
+      { ...collectionConfig, schemaMap, failedWindowMs, holdsText, ...state },
+      runRecordStoreFactory
+    ),
+    createGetViewDocumentsRoute({ ...collectionConfig, maxDocumentsPerRequest }),
   ];
 }

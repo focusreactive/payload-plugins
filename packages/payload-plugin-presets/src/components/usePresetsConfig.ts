@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfig } from "@payloadcms/ui";
-import type { PresetsPluginClientConfig } from "../plugin.js";
+import type { PresetsPluginClientConfig } from "../plugin";
 
 export function usePresetsConfig(): PresetsPluginClientConfig {
   const { config } = useConfig();

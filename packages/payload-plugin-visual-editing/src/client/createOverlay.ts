@@ -1,16 +1,19 @@
-import type { VisualEditingMode } from "./visualEditingMode.js";
-import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
-import type { KeepsShape } from "./instantPreview/liveFields.js";
-import type { OwnerOptions } from "./documents/owners.js";
-import type { OtherDocuments } from "./inlineEditing/pageFields.js";
-import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
+import type { VisualEditingMode } from "./visualEditingMode";
+import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor";
+import type { KeepsShape } from "./instantPreview/liveFields";
+import type { OwnerOptions } from "./documents/owners";
+import type { OtherDocuments } from "./inlineEditing/pageFields";
+import type { BuildImageUrl } from "./inlineEditing/shownImage";
+import { type RowEditing, createRowEditing } from "./rows/rowEditing";
 
-import { createEditTargets } from "./overlay/editTargets.js";
-import { createFieldTracker } from "./overlay/fieldTracker.js";
-import { cleanHeadOutside } from "./overlay/markerCleaner.js";
-import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
-import { createInstantPreview } from "./instantPreview/instantPreview.js";
+import { createEditTargets } from "./overlay/editTargets";
+import { type RowRenderer, inTheLocaleOf } from "./rows/rowRenderer";
+import { type PreviewUrlOf, keepLinksInThePreview } from "./overlay/linkGuard";
+import { createFieldTracker } from "./overlay/fieldTracker";
+import { cleanHeadOutside } from "./overlay/markerCleaner";
+import { createInlineEditing } from "./inlineEditing/inlineEditing";
+import { createInstantPreview } from "./instantPreview/instantPreview";
 
 export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;
@@ -26,12 +29,19 @@ export type OverlayCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  rowOperations?: boolean;
+  openAddedRows?: boolean;
+  previewUrlOf?: PreviewUrlOf;
+  rowRenderer?: RowRenderer | null;
+  navigate?: (url: string) => void;
 };
 
 export interface Overlay {
   applyMode(): void;
   dispose(): void;
 }
+
+const defaultNavigate = (url: string) => window.location.assign(url);
 
 export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Overlay {
   const cleanedHead = cleanHeadOutside(main);
@@ -54,6 +64,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         otherDocuments,
         payloadApi = "",
         richTextEditor,
+        rowOperations,
       } = getCtx();
       return {
         adminBasePath,
@@ -69,20 +80,53 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         otherDocuments,
         payloadApi,
         richTextEditor,
+        rowOperations,
       };
     },
     instantPreview
   );
 
-  let appliedMode: VisualEditingMode = "off";
+  let appliedMode: VisualEditingMode | null = null;
   let removeEditTargets: (() => void) | null = null;
+  let removeLinkGuard: (() => void) | null = null;
+  let rowEditing: RowEditing | null = null;
+
+  const editsRows = (): boolean => {
+    const { inlineEditing: isOn = false, mode, rowOperations = true } = getCtx();
+    return mode !== "off" && isOn && rowOperations;
+  };
+
+  const applyRowEditing = () => {
+    if (!editsRows()) {
+      rowEditing?.dispose();
+      rowEditing = null;
+      return;
+    }
+    rowEditing ??= createRowEditing(main, tracker, {
+      operations: inlineEditing.rows,
+      opensAddedRows: () => getCtx().openAddedRows ?? true,
+      ownerOf: inlineEditing.ownerOf,
+      placeStatus: inlineEditing.placeStatus,
+      rowRenderer: inTheLocaleOf(getCtx().rowRenderer ?? null, () => getCtx().locale),
+      showStatusAt: inlineEditing.showStatusAt,
+    });
+  };
 
   const applyMode = () => {
     const { mode } = getCtx();
     inlineEditing.sync();
+    applyRowEditing();
     if (mode === appliedMode) return;
     appliedMode = mode;
     removeEditTargets?.();
+    removeLinkGuard?.();
+    removeLinkGuard =
+      mode === "off" && getCtx().instantPreview
+        ? keepLinksInThePreview(main, {
+            navigate: (url) => (getCtx().navigate ?? defaultNavigate)(url),
+            previewUrlOf: () => getCtx().previewUrlOf,
+          })
+        : null;
     removeEditTargets =
       mode === "off"
         ? null
@@ -90,7 +134,12 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             ...getCtx(),
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
+            isReadOnly: inlineEditing.isReadOnly,
+            markOf: inlineEditing.markOf,
+            opensInANewTab: inlineEditing.opensInANewTab,
+            marksChanged: inlineEditing.marksChanged,
             mode,
+            onDocumentsAnswered: inlineEditing.onDocumentsAnswered,
             ownerOf: inlineEditing.ownerOf,
           }));
   };
@@ -99,7 +148,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
   return {
     applyMode,
     dispose() {
+      rowEditing?.dispose();
       removeEditTargets?.();
+      removeLinkGuard?.();
       inlineEditing.dispose();
       instantPreview?.stop();
       tracker.dispose();

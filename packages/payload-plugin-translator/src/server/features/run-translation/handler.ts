@@ -1,38 +1,100 @@
 import type { PayloadRequest } from "payload";
 
-import { ServerResponse } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { jobDocumentAccess } from "../_lib/collection-utils.js";
+import {
+  storedKeyOf,
+  type CollectionAddress,
+  type DocumentAddress,
+  type GlobalAddress,
+} from "../../../core/domain/document-address/index";
 
-import { RunInputSchema, type RunConfig } from "./model.js";
+import { ServerResponse } from "../../shared/index";
+import { NO_LOCALIZATION } from "../../shared/http/readRefusals";
+import { CollectionAddressSchema, GlobalAddressSchema } from "../../shared/validation/index";
+import { authorisedToStart } from "../../shared/access/authorisedToStart";
+import {
+  assignmentsFromRows,
+  newestRun,
+  type RunRecordStoreFactory,
+} from "../../modules/runs/index";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import {
+  answerForRunWithNoJob,
+  readLocales,
+  refusalOfUnavailable,
+  requireReadableDocument,
+  routeAddress,
+  type ReadableDocument,
+} from "../_lib/index";
 
-/**
- * Runs a translation task by ID
- */
+import type { RunConfig } from "./model";
+
 export class RunTranslationHandler {
   private readonly config: RunConfig;
   private readonly taskRunnerFactory: TaskRunnerFactory;
+  private readonly runRecordStoreFactory: RunRecordStoreFactory;
 
-  constructor(config: RunConfig, taskRunnerFactory: TaskRunnerFactory) {
+  constructor(
+    config: RunConfig,
+    taskRunnerFactory: TaskRunnerFactory,
+    runRecordStoreFactory: RunRecordStoreFactory
+  ) {
     this.config = config;
     this.taskRunnerFactory = taskRunnerFactory;
+    this.runRecordStoreFactory = runRecordStoreFactory;
   }
 
   async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = RunInputSchema.safeParse(req.routeParams);
-    if (validationResult.error)
-      return ServerResponse.validationError(validationResult.error.issues);
+    const parsed = routeAddress<CollectionAddress>(req, CollectionAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
 
-    const { id } = validationResult.data;
+  async handleGlobal(req: PayloadRequest): Promise<Response> {
+    const parsed = routeAddress<GlobalAddress>(req, GlobalAddressSchema);
+    if (!parsed.parsed) return parsed.refusal;
+    return await this.answer(req, parsed.address);
+  }
+
+  private async answer(req: PayloadRequest, document: DocumentAddress): Promise<Response> {
+    const unavailable = refusalOfUnavailable(document, this.config.managed, req.payload);
+    if (unavailable) return unavailable;
+
+    const locales = readLocales(req);
+    if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
+
+    const found = await requireReadableDocument({
+      req,
+      document,
+      sourceLocale: locales.source,
+    });
+    if (!found.readable) return found.refusal;
+
+    return await this.startNewestRun(req, found.document);
+  }
+
+  private async startNewestRun(req: PayloadRequest, readable: ReadableDocument): Promise<Response> {
+    const { address } = readable;
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument(storedKeyOf(address));
+    const [run] = assignmentsFromRows(newestRun(rows));
+    if (!run) return ServerResponse.notFound("No run found for this document");
+
+    const { authorised } = await authorisedToStart({
+      req,
+      mayManageJobs: this.config.mayManageJobs,
+      runs: [run],
+    });
+    const [handle] = authorised;
+    if (!handle) return ServerResponse.forbidden();
+
     const runner = this.taskRunnerFactory.create(req.payload);
-    const access = await jobDocumentAccess(runner, this.config.availableCollections, [id], req);
-    if (access.get(id) !== "visible") return ServerResponse.notFound("Queued task not found");
+    if (!runner.run) {
+      return ServerResponse.notImplemented("This runner cannot start a run on demand.");
+    }
 
-    const result = await runner.run(id);
-
+    const result = await runner.run(handle);
     if (!result.success) {
       if (result.error === "not_found" || result.error === "already_completed") {
-        return ServerResponse.notFound("Queued task not found");
+        return answerForRunWithNoJob(this.runRecordStoreFactory(req.payload), address, handle);
       }
       if (result.error === "already_running") {
         return ServerResponse.tooManyRequests("Translation task is already in progress");

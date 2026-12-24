@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bootTestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { BOLD, translateField, UNFORMATTED } from "./fieldSurfaceFixture";
-import type { TestPayload } from "./bootTestPayload";
 
-describe("per-field translation, the mode on", () => {
+describe("per-field translation of a formatted paragraph", () => {
   let ctx: TestPayload;
 
   beforeAll(async () => {
-    ctx = await bootTestPayload({ inlineMarks: true, fieldSurface: true });
+    ctx = await bootTestPayload({ fieldSurface: true });
   });
 
   afterAll(async () => {

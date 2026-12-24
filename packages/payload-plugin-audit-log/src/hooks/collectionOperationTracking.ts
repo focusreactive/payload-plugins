@@ -13,13 +13,11 @@ import {
   takeOpFlags,
   withOperationFlags,
 } from "../core/requestState";
-import { flagsOfSave } from "../core/saveFlags";
-import type { OpFlags, SaveArgs } from "../core/saveFlags";
+import { flagsOfSave, type OpFlags, type SaveArgs } from "../core/saveFlags";
 import { submittedSecretFields } from "../core/secretFields";
 import { openWrittenDocCapture, takeWrittenDoc } from "../db/writtenDocCapture";
 import { failOpen } from "../utils/failOpen";
-import { readsWithFallbackLocale } from "../utils/locales";
-import type { LocaleOfRequest } from "../utils/locales";
+import { readsWithFallbackLocale, type LocaleOfRequest } from "../utils/locales";
 import { hasAutosave, hasDrafts } from "../utils/versions";
 
 type Doc = Record<string, unknown>;
@@ -137,6 +135,7 @@ export function trackCollectionOperations(collection: CollectionConfig, localize
       req.payload,
       req,
       () =>
+        // security-allow payload-db: reads the stored main row of the document this save writes, inside its transaction and without hooks, only to tell a publish or unpublish from a draft save; nothing read is returned to anyone
         req.payload.db.findOne<Doc & { id: string | number }>({
           collection: slug,
           where: { id: { equals: docId } },

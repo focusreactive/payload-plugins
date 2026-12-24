@@ -1,10 +1,14 @@
-import type { PayloadRequest } from "payload";
+import type { CollectionSlug } from "payload";
 import type { ResolvedPagesConfig } from "../../config/resolvePagesConfig";
+import type { Lookup } from "../../types/lookup";
 
 export interface PageLabel {
   path: string;
   title: string;
 }
+
+export const MAX_LABELS = 500;
+const MAX_ID_LENGTH = 64;
 
 function parseRef(ref: string) {
   const idx = ref.indexOf(":");
@@ -17,12 +21,13 @@ function parseRef(ref: string) {
   };
 }
 
+// Site visitors can write the refs: only configured collections are looked up, as the caller.
 export async function resolvePageLabels(
-  req: PayloadRequest,
+  { req, caller }: Lookup,
   config: ResolvedPagesConfig,
   refs: string[]
 ): Promise<Map<string, PageLabel>> {
-  const unique = [...new Set(refs)];
+  const unique = [...new Set(refs)].slice(0, MAX_LABELS);
   const result = new Map<string, PageLabel>();
   const byCollection = new Map<string, string[]>();
   const defaultLocale =
@@ -31,7 +36,11 @@ export async function resolvePageLabels(
   for (const ref of unique) {
     const parsed = parseRef(ref);
 
-    if (parsed && config.collections.some((c) => c.slug === parsed.collection)) {
+    if (
+      parsed &&
+      parsed.id.length <= MAX_ID_LENGTH &&
+      config.collections.some((c) => c.slug === parsed.collection)
+    ) {
       const list = byCollection.get(parsed.collection) ?? [];
 
       list.push(parsed.id);
@@ -40,13 +49,14 @@ export async function resolvePageLabels(
   }
 
   const titleByRef = new Map<string, string>();
+  const readable = new Set<string>(config.syntheticRefs);
 
   for (const [collection, ids] of byCollection) {
     const titleField = config.collections.find((c) => c.slug === collection)?.titleField ?? "title";
 
     try {
-      const res = await req.payload.find({
-        collection,
+      const res = await caller.find({
+        collection: collection as CollectionSlug,
         locale: defaultLocale,
         where: {
           id: {
@@ -57,13 +67,14 @@ export async function resolvePageLabels(
           [titleField]: true,
         },
         depth: 0,
-        pagination: false,
-        overrideAccess: true,
+        limit: ids.length,
       } as never);
 
       for (const doc of res.docs as Array<Record<string, unknown>>) {
+        const ref = `${collection}:${String(doc.id)}`;
         const title = doc[titleField];
-        if (typeof title === "string" && title) titleByRef.set(`${collection}:${doc.id}`, title);
+        readable.add(ref);
+        if (typeof title === "string" && title) titleByRef.set(ref, title);
       }
     } catch {
       continue;
@@ -73,7 +84,7 @@ export async function resolvePageLabels(
   for (const ref of unique) {
     let path = "";
 
-    if (config.resolvePagePath) {
+    if (config.resolvePagePath && readable.has(ref)) {
       try {
         path = (await config.resolvePagePath(ref, req)) || "";
       } catch {

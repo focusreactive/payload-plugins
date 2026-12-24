@@ -1,0 +1,42 @@
+import type { LeafOutcome } from "../../../core/translation-pipeline/types/index";
+import {
+  type BeforeTranslation,
+  type ChainMember,
+  type ModuleState,
+  runAfterSave,
+  runBeforeTranslation,
+} from "../../modules/translation-run/index";
+import type { Run } from "./run";
+import type { ApprovedSource } from "./targetDocument";
+
+const moduleSeam = (run: Run): Pick<BeforeTranslation, "payload" | "target" | "scope"> => ({
+  payload: run.payload,
+  target: run.target,
+  scope: run.scope,
+});
+
+export function runModulesBefore(args: {
+  modules: readonly ChainMember[];
+  run: Run;
+  source: ApprovedSource;
+  previousAttempts: number;
+}) {
+  const { modules, run, source, previousAttempts } = args;
+  const opening = {
+    ...moduleSeam(run),
+    sourceData: source.sourceData,
+    previousAttempts,
+    moduleState: {},
+  };
+  return runBeforeTranslation(modules, opening, run.payload.logger);
+}
+
+export function runModulesAfter(args: {
+  modules: readonly ChainMember[];
+  run: Run;
+  moduleState: ModuleState;
+  leaves: readonly LeafOutcome[];
+}) {
+  const { modules, run, moduleState, leaves } = args;
+  return runAfterSave(modules, { ...moduleSeam(run), moduleState, leaves }, run.payload.logger);
+}

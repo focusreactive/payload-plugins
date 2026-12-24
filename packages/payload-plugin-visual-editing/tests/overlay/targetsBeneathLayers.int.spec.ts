@@ -1,9 +1,7 @@
-import type { MockInstance } from "vitest";
-
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BadgeAction } from "../../src/client/overlay/editBadge";
-import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
+import { type FieldTracker, createFieldTracker } from "../../src/client/overlay/fieldTracker";
 
 import {
   DATA_VE_ACTION_ATTR,
@@ -12,7 +10,6 @@ import {
   LABEL_CLASS,
 } from "../../src/client/overlay/constants";
 import { createEditTargets } from "../../src/client/overlay/editTargets";
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { DATA_VE_COLLECTION_ATTR, DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
@@ -169,13 +166,13 @@ describe("a target beneath a layer that takes the pointer", () => {
       expect(event.defaultPrevented).toBe(true);
     });
 
-    it("leaves a click on a link of the page to the page", () => {
+    it("keeps a click on a link of the page from navigating, without opening the field", () => {
       textOfLinksDrawnAt(new DOMRect(0, 70, 100, 20));
       const event = click(link, { clientX: 50, clientY: 80 });
       Reflect.deleteProperty(Range.prototype, "getClientRects");
 
       expect(open).not.toHaveBeenCalled();
-      expect(event.defaultPrevented).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
     });
 
     it("leaves a click on other content of the page drawn over the target to the page", () => {
@@ -659,21 +656,21 @@ describe("a target beneath a layer that takes the pointer", () => {
       it.each([
         ["where the browser puts no point", { clientX: 0, clientY: 0 }],
         ["over the image", AT],
-      ])("leaves to the page a click the keyboard made on the link, %s", (_, at) => {
+      ])("keeps a click the keyboard made on the link from navigating, %s", (_, at) => {
         link.focus();
         const event = click(link, { ...at, detail: 0 });
 
         expect(open).not.toHaveBeenCalled();
-        expect(event.defaultPrevented).toBe(false);
+        expect(event.defaultPrevented).toBe(true);
       });
 
-      it("leaves a click on the text of the link to the page", () => {
+      it("keeps a click on the text of the link from navigating", () => {
         const onTheText = { clientX: 50, clientY: 290 };
         pointerMovesOver(link, onTheText);
         const event = click(link, onTheText);
 
         expect(open).not.toHaveBeenCalled();
-        expect(event.defaultPrevented).toBe(false);
+        expect(event.defaultPrevented).toBe(true);
       });
     });
 

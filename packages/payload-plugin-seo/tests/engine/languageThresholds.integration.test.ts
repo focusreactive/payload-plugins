@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { ensureLanguagePack } from "../../src/components/SeoDrawer/languagePacks";
+import { ensureLanguagePack } from "../../src/engine/languagePacks";
 import { runAnalysis } from "../../src/engine/runAnalysis";
 import type { AnalysisInput, AnalysisResult, CheckResult } from "../../src/engine/types/analysis";
 import { createTranslator } from "../../src/translations";

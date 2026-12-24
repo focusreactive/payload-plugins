@@ -1,70 +1,37 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { CollectionSlug } from "payload";
+
 import { AB_PASS_PERCENTAGE_FIELD } from "../constants";
+import type { AbSystem } from "../experiment/context";
 import type { VariantPercentageEntry } from "./buildPercentagePlan";
 
 export async function applyVariantPercentage({
   collectionSlug,
   entry,
   isPublish,
-  req,
+  system,
 }: {
   collectionSlug: string;
   entry: VariantPercentageEntry;
   isPublish: boolean;
-  req: PayloadRequest;
+  system: AbSystem;
 }): Promise<void> {
-  const { payload } = req;
   const { desired, draftPercentage, isDirty, publishedPercentage, variantId } = entry;
   const collection = collectionSlug as CollectionSlug;
+  const data = { [AB_PASS_PERCENTAGE_FIELD]: desired };
 
   const shouldPublish =
     isPublish && publishedPercentage !== null && publishedPercentage !== desired;
 
   if (shouldPublish && !isDirty) {
-    await payload.update({
-      collection,
-      id: variantId,
-      data: {
-        [AB_PASS_PERCENTAGE_FIELD]: desired,
-      },
-      overrideAccess: true,
-      req,
-    });
-
+    await system.update({ collection, id: variantId, data });
     return;
   }
 
   if (desired !== draftPercentage) {
-    await payload.update({
-      collection,
-      id: variantId,
-      data: {
-        [AB_PASS_PERCENTAGE_FIELD]: desired,
-      },
-      draft: true,
-      overrideAccess: true,
-      req,
-    });
+    await system.update({ collection, id: variantId, data, draft: true });
   }
 
-  if (!shouldPublish) return;
-
-  const raw = await payload.db.findOne({
-    collection: collectionSlug,
-    where: {
-      id: { equals: variantId },
-    },
-    req,
-  });
-  if (!raw) return;
-
-  await payload.db.updateOne({
-    collection: collectionSlug,
-    id: variantId,
-    data: {
-      ...raw,
-      [AB_PASS_PERCENTAGE_FIELD]: desired,
-    },
-    req,
-  });
+  if (shouldPublish) {
+    await system.updatePublishedWithoutDraft({ collection, id: variantId, data });
+  }
 }

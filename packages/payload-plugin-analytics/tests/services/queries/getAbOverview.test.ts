@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAbOverview } from "../../../src/services/queries/getAbOverview";
 import { __setGa4ClientForTests } from "../../../src/services/ga4DataClient";
 import { setPluginConfig } from "../../../src/config";
+import { fakeLookup } from "../../__helpers__/lookup";
 
 const r = (dims: string[], metrics: string[] = ["1"]) => ({
   dimensionValues: dims.map((value) => ({ value })),
@@ -20,27 +21,26 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function makeReq() {
-  return {
-    payload: {
-      find: vi.fn().mockImplementation(({ collection }: { collection: string }) => {
-        if (collection === "ab-experiments") {
-          return Promise.resolve({
-            docs: [
-              {
-                manifestKey: "/p",
-                parentDocId: "p1",
-                parentCollection: "pages",
-                locale: null,
-                startedAt: new Date(Date.now() - 10 * 86400000).toISOString(),
-              },
-            ],
-          });
-        }
-        return Promise.resolve({ docs: [{ slug: "p--b", _abPassPercentage: 50, title: "B" }] });
-      }),
+function lookup() {
+  const fake = fakeLookup({
+    "ab-experiments": {
+      docs: [
+        {
+          id: 1,
+          manifestKey: "/p",
+          parentDocId: "p1",
+          parentCollection: "pages",
+          locale: null,
+          startedAt: new Date(Date.now() - 10 * 86400000).toISOString(),
+        },
+      ],
     },
-  };
+    pages: {
+      fields: ["slug", "_abVariantOf"],
+      docs: [{ id: 2, slug: "p--b", _abPassPercentage: 50, title: "B" }],
+    },
+  });
+  return fake;
 }
 
 describe("getAbOverview", () => {
@@ -65,7 +65,7 @@ describe("getAbOverview", () => {
     };
     __setGa4ClientForTests(fake as never);
 
-    const out = await getAbOverview({ dateRange: { preset: "last-30d" } }, makeReq() as never);
+    const out = await getAbOverview({ dateRange: { preset: "last-30d" } }, lookup());
     expect(out.kpis.activeExperiments).toBe(1);
     expect(out.kpis.variantsLive).toBe(1); // 2 buckets - control
     expect(out.kpis.exposedSessions).toBe(3);

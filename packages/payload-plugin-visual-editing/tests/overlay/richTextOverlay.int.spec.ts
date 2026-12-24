@@ -1,12 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-import type { VeFieldPatchMessage, VeFieldSnapshotMessage } from "../../src/shared/protocol";
-
-import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { hasMarker } from "../../src/shared/stegaText";
-import { createOverlay } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotMessage,
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,
   DATA_VE_KEY_ATTR,
@@ -19,6 +16,9 @@ import {
   VE_FIELDS_RENDERED_TYPE,
   VE_LIVE_OFF,
 } from "../../src/shared/protocol";
+
+import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
+import { hasMarker } from "../../src/shared/stegaText";
 import { richTextNodeKeyOf } from "../../src/shared/richText/nodeKey";
 
 import { markedText, markedTextNode } from "../support/markedData";
@@ -102,7 +102,7 @@ const announcementOf = (...keys: string[]) => ({
 describe("the text nodes of rich text in the overlay", () => {
   let main: HTMLElement;
   let overlay: Overlay | undefined;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const start = (overrides: Partial<OverlayCtx> = {}) => {
     overlay = createOverlay(main, () => ({ ...ctx, ...overrides }));

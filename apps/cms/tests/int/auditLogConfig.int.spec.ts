@@ -25,7 +25,7 @@ beforeAll(async () => {
   vi.stubEnv("PAYLOAD_SECRET", "audit-config-test-secret");
   vi.stubEnv("DATABASE_URL", "postgres://audit-config-test@localhost:1/never-connected");
   config = await (await import("@payload-config")).default;
-});
+}, 60_000);
 
 const collectionOf = (slug: string): CollectionConfig => {
   const collection = config.collections.find((candidate) => candidate.slug === slug);
@@ -38,7 +38,7 @@ const requestOf = (user: unknown) => {
   const req = {
     context: {},
     headers: new Headers(),
-    payload: { db: { create }, logger: { error: vi.fn(), warn: vi.fn() } },
+    payload: { config, db: { create }, logger: { error: vi.fn(), warn: vi.fn() } },
     payloadAPI: "local",
     query: {},
     user,
@@ -57,8 +57,8 @@ describe("apps/cms audit log config", () => {
   });
 
   it("lets only admins read the audit log", async () => {
-    expect(await readAccessOf({ id: 1, role: "editor" })).toBe(false);
-    expect(await readAccessOf({ id: 2, role: "admin" })).toBe(true);
+    expect(await readAccessOf({ collection: "users", id: 1, role: "editor" })).toBe(false);
+    expect(await readAccessOf({ collection: "users", id: 2, role: "admin" })).toBe(true);
     expect(await readAccessOf(null)).toBe(false);
   });
 

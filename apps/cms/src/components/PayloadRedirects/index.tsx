@@ -1,5 +1,4 @@
-import { redirect, permanentRedirect } from "next/navigation";
-import { notFound } from "next/navigation";
+import { redirect, permanentRedirect, notFound } from "next/navigation";
 import type React from "react";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";

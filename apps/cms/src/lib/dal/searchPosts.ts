@@ -1,4 +1,3 @@
-import type { Pool } from "pg";
 import { cache } from "react";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";
@@ -8,10 +7,12 @@ import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
 import { orderDocsByIds } from "@/lib/utils/orderDocsByIds";
 import { generateEmbedding } from "@/lib/search/generateEmbedding";
+import { capSearchQuery, isSearchRateLimited } from "@/lib/search/searchLimits";
+import { runSearch } from "@/lib/search/runSearch";
+import { vectorPool } from "@/lib/search/vectorPool";
 
 import type { getPosts } from "./getPosts";
-import { getPayloadClient } from "./payload-client";
-import { runPostSemanticSearch } from "./runPostSemanticSearch";
+import { getPayloadClient, getSite } from "./payload-client";
 
 type PostsResult = Awaited<ReturnType<typeof getPosts>>;
 
@@ -38,36 +39,47 @@ function emptyResult(page: number, limit: number): PostsResult {
   };
 }
 
-async function searchPostsQuery(
-  query: string,
-  page: number,
-  limit: number,
-  locale: Locale,
-  category: string | undefined
-): Promise<PostsResult> {
-  const payload = await getPayloadClient();
-  const embedding = await generateEmbedding(query);
-  const pool = payload.db.pool as unknown as Pool;
+interface SearchPostsQuery {
+  query: string;
+  page: number;
+  limit: number;
+  locale: Locale;
+  category: string | undefined;
+  embedding: number[] | null;
+}
 
-  const { ids, total } = await runPostSemanticSearch({
+async function searchPostsQuery({
+  query,
+  page,
+  limit,
+  locale,
+  category,
+  embedding,
+}: SearchPostsQuery): Promise<PostsResult> {
+  const payload = await getPayloadClient();
+  const { hits, total } = await runSearch({
     category,
+    collections: ["post"],
     embedding,
     limit,
     locale,
     offset: (page - 1) * limit,
-    pool,
+    pool: vectorPool(payload),
+    query,
   });
+  const ids = hits.map((hit) => Number(hit.documentId));
 
   if (ids.length === 0) {
     return emptyResult(page, limit);
   }
 
-  const { docs } = await payload.find({
+  const { docs } = await (
+    await getSite()
+  ).find({
     collection: BLOG_CONFIG.collection,
     depth: 2,
     limit: ids.length,
     locale,
-    overrideAccess: true,
     pagination: false,
     select: {
       authors: true,
@@ -110,7 +122,15 @@ const searchPostsCached = cache(
     category: string | undefined
   ) =>
     scopedCache(
-      () => searchPostsQuery(query, page, limit, locale, category),
+      async () =>
+        searchPostsQuery({
+          category,
+          embedding: await generateEmbedding(query),
+          limit,
+          locale,
+          page,
+          query,
+        }),
       ["searchPosts", query, page.toString(), limit.toString(), locale, category ?? ""],
       {
         tags: [cacheTag({ locale, type: "postsList" })],
@@ -119,16 +139,34 @@ const searchPostsCached = cache(
 );
 
 export const searchPosts = async ({
-  query,
+  query: rawQuery,
   page = 1,
   limit = BLOG_CONFIG.postsPerPage,
   locale,
   category,
 }: SearchPostsOptions): Promise<PostsResult> => {
   const resolvedLocale = await resolveLocale(locale);
+  const query = capSearchQuery(rawQuery);
+  if (!query || (await isSearchRateLimited())) {
+    return emptyResult(page, limit);
+  }
 
   try {
     return await searchPostsCached(query, page, limit, resolvedLocale, category);
+  } catch (error) {
+    console.error("[searchPosts] semantic search failed, matching by text only:", error);
+  }
+
+  // Uncached, so the text-only answer is not kept once the embedding works again.
+  try {
+    return await searchPostsQuery({
+      category,
+      embedding: null,
+      limit,
+      locale: resolvedLocale,
+      page,
+      query,
+    });
   } catch (error) {
     console.error("[searchPosts] error:", error);
     return emptyResult(page, limit);

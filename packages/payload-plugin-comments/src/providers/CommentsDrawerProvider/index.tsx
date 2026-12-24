@@ -1,8 +1,8 @@
 "use client";
 
 import { useDrawerSlug, useModal } from "@payloadcms/ui";
-import { createContext, useContext, useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 import { COMMENTS_DRAWER_BASE_SLUG } from "../../constants";
 
 interface PendingField {
@@ -33,14 +33,16 @@ export function CommentsDrawerProvider({ children }: Props) {
 
   const slug = useDrawerSlug(COMMENTS_DRAWER_BASE_SLUG);
   const { openModal, modalState } = useModal();
+  const { view: canView } = useCapabilities();
 
   const isOpen = modalState[slug]?.isOpen ?? false;
 
   const open = () => {
-    openModal(slug);
+    if (canView) openModal(slug);
   };
 
   const openForField = (path: string, label: string) => {
+    if (!canView) return;
     setScrollTargetPath(path);
     setPendingField({ path, label });
     openModal(slug);

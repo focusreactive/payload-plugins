@@ -1,9 +1,7 @@
-export type {
-  TranslationProvider,
-  TranslationInput,
-  TranslationOutput,
-} from "../core/domain/translation-providers/index.js";
+export { createTranslationProvider } from "./shared/index";
+export type { AskModel, ModelRequest, TranslationProviderConfig } from "./shared/index";
+export { canEncodeSegments, decodeSegments, encodeSegments } from "./shared/index";
+export type { SystemPromptBuilder, SystemPromptContext } from "./shared/index";
+export type { TranslationFailureCode } from "./shared/index";
 
-export * from "./shared/index.js";
-
-export * from "./openai/index.js";
+export * from "./openai/index";

@@ -1,7 +1,7 @@
-import type { PayloadRequest, TaskConfig } from "payload";
+import type { CollectionSlug, PayloadRequest, TaskConfig } from "payload";
 import { DEFAULT_PURGE_CRON, DEFAULT_PURGE_QUEUE, PURGE_TASK_SLUG } from "../constants";
-import { recordAuditEvent } from "../core/writeEvent";
-import type { EventSettings } from "../core/writeEvent";
+import { auditSystemOf } from "../core/auditSystem";
+import { recordAuditEvent, type EventSettings } from "../core/writeEvent";
 import type { AuditRetentionOptions } from "../types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,13 +21,11 @@ export function buildPurgeTask(
     ],
     handler: async ({ req }: { req: PayloadRequest }) => {
       const before = cutoffDate(new Date(), retention.days).toISOString();
-      const olderThanCutoff = {
-        collection: slug,
-        where: { occurredAt: { less_than: before } },
-        req,
-      };
-      const { totalDocs: deleted } = await req.payload.db.count(olderThanCutoff);
-      if (deleted > 0) await req.payload.db.deleteMany(olderThanCutoff);
+      const collection = slug as CollectionSlug;
+      const olderThanCutoff = { collection, where: { occurredAt: { less_than: before } } };
+      const log = auditSystemOf(req, "deletes audit events older than the retention period");
+      const { totalDocs: deleted } = await log.count(olderThanCutoff);
+      if (deleted > 0) await log.deleteRows(olderThanCutoff);
       await recordAuditEvent(req, settings, {
         action: "audit.retention_purge",
         target: { kind: "audit", slug },

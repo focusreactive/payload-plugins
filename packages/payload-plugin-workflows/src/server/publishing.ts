@@ -1,17 +1,25 @@
 // `requiredToPublish`: every publish of a document a required workflow covers needs a run of it
-// that completed in one of the approving stages it names and that no publish has used yet, and
-// uses it. A run that ended in another terminal stage counts as none. The verdict is computed here once, for the
-// hook that enforces it and for the state the drawer and agents read.
+// that completed in one of the approving stages it names, that no publish has used yet, and that
+// approved the document as it still is; the publish uses it. A run that ended in another terminal
+// stage counts as none. The verdict is computed here once, for the hook that enforces it and for
+// the state the drawer and agents read.
 
-import { APIError, type CollectionSlug, type PayloadRequest } from "payload";
+import { APIError, type PayloadRequest } from "payload";
 
-import { RUNS_SLUG } from "../constants.js";
-import { approvingStages } from "../define.js";
-import { findStage, recordBypass, recordPublish } from "../engine/engine.js";
-import { isWorkflowError } from "../engine/errors.js";
-import type { WorkflowDefinition } from "../types.js";
-import { settingsOf, titleIn, userRefOf, writerOf } from "./operations.js";
-import { mutateRun, subjectWhere, type InstanceDoc, type Subject } from "./store.js";
+import { approvingStages } from "../define";
+import { findStage, recordBypass, recordPublish } from "../engine/engine";
+import { isWorkflowError } from "../engine/errors";
+import type { WorkflowDefinition } from "../types";
+import { RUNS, settingsOf, systemOf } from "./guarded";
+import { titleIn, userRefOf, writerOf } from "./operations";
+import {
+  latestVersionOf,
+  mutateRun,
+  subjectWhere,
+  type ApprovedVersion,
+  type InstanceDoc,
+  type Subject,
+} from "./store";
 
 /** The workflows required before publishing a document of `collection`. */
 export const requiredWorkflows = (req: PayloadRequest, collection: string): WorkflowDefinition[] =>
@@ -27,11 +35,14 @@ export interface PublishCheck {
   refusal?: string;
 }
 
-/** Why a publish is refused given the workflow's latest run on the document; none: allowed. */
+const sameVersion = (a: ApprovedVersion | null | undefined, b: ApprovedVersion | null) =>
+  Boolean(a && b && a.version === b.version && a.updatedAt === b.updatedAt);
+
 const refusalOf = (
   req: PayloadRequest,
   workflow: WorkflowDefinition,
-  run: InstanceDoc | undefined
+  run: InstanceDoc | undefined,
+  latest: ApprovedVersion | null
 ): string | undefined => {
   const title = titleIn(req, workflow.title, workflow.name);
   if (run?.status === "active") {
@@ -50,12 +61,61 @@ const refusalOf = (
   if (run.publishedAt) {
     return `This version was approved and published; changes need a new ${title}.`;
   }
+  if (!sameVersion(run.approved, latest)) {
+    return `The document changed after the ${title} approved it; publishing it needs a new ${title}.`;
+  }
   return undefined;
 };
 
+const normalized = (value: unknown): unknown => {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  if (typeof value === "number") {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0 ? null : value.map(normalized);
+  }
+  if (typeof value === "object") {
+    const entries = Object.entries(value)
+      .map(([key, entry]) => [key, normalized(entry)] as const)
+      .filter(([, entry]) => entry !== null)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return entries.length === 0 ? null : Object.fromEntries(entries);
+  }
+  return value;
+};
+
+const NOT_CONTENT = new Set(["id", "_status", "createdAt", "updatedAt", "deletedAt"]);
+
+// An approval covers the latest draft it matched (`base`), not data a publish sends with it.
+export const changesContent = (data: Record<string, unknown>, base: Record<string, unknown>) =>
+  Object.keys(data)
+    .filter((key) => !NOT_CONTENT.has(key))
+    .some((key) => JSON.stringify(normalized(data[key])) !== JSON.stringify(normalized(base[key])));
+
+export const changedSinceApproval = (req: PayloadRequest, workflow: WorkflowDefinition) => {
+  const title = titleIn(req, workflow.title, workflow.name);
+  return `The document changed after the ${title} approved it; publishing it needs a new ${title}.`;
+};
+
+/** An error whose message reaches the user as is. */
+export class Refusal extends APIError {
+  // Payload answers "An unknown error occurred." for an error with an empty name, and a minified build leaves APIError's class anonymous.
+  override name = "WorkflowRefusal";
+
+  constructor(message: string, status = 403) {
+    super(message, status, null, true);
+  }
+}
+
 /** A refused publish, as the save's error (the admin shows its message). */
-export const refusedPublish = (message: string | undefined): APIError =>
-  new APIError(message ?? "Publishing is not allowed.", 403, null, true);
+export const refusedPublish = (message: string | undefined): Refusal =>
+  new Refusal(message ?? "Publishing is not allowed.");
 
 /**
  * Each required workflow's latest run on the document (one indexed read each, full access) and
@@ -67,23 +127,24 @@ export const publishChecks = async (
   id: string | number | undefined
 ): Promise<PublishCheck[]> => {
   const checks: PublishCheck[] = [];
+  const subject: Subject | undefined =
+    id === undefined ? undefined : { collection, id: String(id) };
+  let latest: ApprovedVersion | null | undefined;
   for (const workflow of requiredWorkflows(req, collection)) {
     let run: InstanceDoc | undefined;
-    if (id !== undefined) {
-      const subject: Subject = { collection, id: String(id) };
-      const found = await req.payload.find({
-        collection: RUNS_SLUG as CollectionSlug,
+    if (subject) {
+      const found = await systemOf(req, "find the run a publish depends on").find({
+        collection: RUNS,
         where: { and: [subjectWhere(subject, false), { workflow: { equals: workflow.name } }] },
         sort: "-createdAt",
         limit: 1,
         pagination: false,
         depth: 0,
-        overrideAccess: true,
-        req,
       });
       run = found.docs[0] as unknown as InstanceDoc | undefined;
+      latest ??= run?.approved ? await latestVersionOf(req, subject) : undefined;
     }
-    const refusal = refusalOf(req, workflow, run);
+    const refusal = refusalOf(req, workflow, run, latest ?? null);
     checks.push({ workflow, ...(run ? { run } : {}), ...(refusal ? { refusal } : {}) });
   }
   return checks;
@@ -101,7 +162,7 @@ export const usePublish = async (
   bypassed: boolean
 ): Promise<void> => {
   const now = new Date();
-  const actor = writerOf(req.payload, req.user);
+  const actor = await writerOf(req);
   const by = userRefOf(req.payload, req.user);
   const env = { doc: null, now, cause: { kind: "save" as const, ...(by ? { by } : {}) } };
   for (const check of checks) {
@@ -111,19 +172,21 @@ export const usePublish = async (
     }
     if (check.refusal) {
       // Only with the bypass flag: the trace of what it let through.
-      await mutateRun(req, workflow, run, (state) =>
+      await mutateRun(req, { def: workflow, from: run }, (state) =>
         recordBypass(state, { operation: "publish", guards: ["requiredToPublish"], actor }, env)
       );
       continue;
     }
     try {
-      await mutateRun(req, workflow, run, (state) => recordPublish(state, { actor }, env));
+      await mutateRun(req, { def: workflow, from: run }, (state) =>
+        recordPublish(state, { actor }, env)
+      );
     } catch (error) {
       if (bypassed || !isWorkflowError(error) || error.code !== "instance-not-active") {
         throw error;
       }
       // Another publish used it first.
-      throw refusedPublish(refusalOf(req, workflow, { ...run, publishedAt: "used" }));
+      throw refusedPublish(refusalOf(req, workflow, { ...run, publishedAt: "used" }, null));
     }
   }
 };

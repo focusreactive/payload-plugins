@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// #46 — multi-target fan-out through the real POST /translate/enqueue. The endpoint accepts
+// #46 — multi-target fan-out through the real POST /translator/enqueue. The endpoint accepts
 // `target_lng` as a string OR string[]; an array fans out one translation task per (document ×
-// target locale). Locale validation, de-dup and source-exclusion run server-side regardless of the
-// UI `targetSelection` mode. Provenance (one row per target) is the durable per-target record, so it
+// target locale). Locale validation, de-dup and source-exclusion run server-side. Provenance (one row per target) is the durable per-target record, so it
 // doubles as the assertion that every queued target is tracked independently.
 
 const tr = (locale: string, s: string) => (s.trim() ? `${locale}:${s}` : s);
@@ -34,14 +32,13 @@ const createDoc = async (ctx: TestPayload, title: string): Promise<string> => {
   return String(created.id);
 };
 
-const enqueue = (ctx: TestPayload, ids: string[], targetLng: string | string[], sourceLng = "en") =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+const enqueue = (ctx: TestPayload, ids: string[], targetLng: string | string[]) =>
+  callEndpoint(ctx.payload, "post", "/translator/enqueue-list", {
     body: {
-      source_lng: sourceLng,
       target_lng: targetLng,
       collection_slug: "docs",
       collection_id: ids,
-      strategy: "overwrite",
+
       publish_on_translation: true,
     },
   });
@@ -109,7 +106,7 @@ describe("multi-target enqueue fan-out (#46)", () => {
   it("excludes the source locale from the targets (AC6)", async () => {
     const id = await createDoc(ctx, "Selfsrc");
 
-    const res = await enqueue(ctx, [id], ["en", "de"], "en");
+    const res = await enqueue(ctx, [id], ["en", "de"]);
 
     expect(queuedOf(res)).toBe(1); // "en" == source is dropped
     expect(await provTargets(ctx, id)).toEqual(["de"]);
@@ -118,7 +115,7 @@ describe("multi-target enqueue fan-out (#46)", () => {
   it("rejects a request whose only targets are the source or unknown (400)", async () => {
     const id = await createDoc(ctx, "Nothing valid");
 
-    const res = await enqueue(ctx, [id], ["en", "xx"], "en");
+    const res = await enqueue(ctx, [id], ["en", "xx"]);
 
     expect(res.status).toBe(400);
     expect(await provTargets(ctx, id)).toEqual([]); // nothing queued
@@ -132,5 +129,42 @@ describe("multi-target enqueue fan-out (#46)", () => {
     expect(queuedOf(res)).toBe(1);
     expect(await titleIn(ctx, id, "de")).toBe(tr("de", "Scalar src"));
     expect(await provTargets(ctx, id)).toEqual(["de"]);
+  });
+
+  it("gives each locale of one request its own scope", async () => {
+    const made = await ctx.payload.create({
+      collection: "docs",
+      locale: "en",
+      data: { _status: "published", title: "Scoped src", note: "Scoped note" },
+    });
+    const id = String(made.id);
+
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      body: {
+        target_lng: ["de", "fr"],
+        collection_slug: "docs",
+        collection_id: [id],
+        locale_scopes: { de: { filters: [{ kind: "leaves", addresses: ["title"] }] }, fr: {} },
+      },
+    });
+    const read = async (locale: string) =>
+      (await ctx.payload.findByID({
+        collection: "docs",
+        id,
+        locale,
+        draft: true,
+        fallbackLocale: false,
+      })) as unknown as { title?: string; note?: string };
+
+    expect(queuedOf(res)).toBe(2);
+    const german = await read("de");
+    expect(german.title).toBe(tr("de", "Scoped src"));
+    expect(german.note, "a field outside the German scope is not translated").not.toBe(
+      tr("de", "Scoped note")
+    );
+    expect(await read("fr")).toMatchObject({
+      title: tr("fr", "Scoped src"),
+      note: tr("fr", "Scoped note"),
+    });
   });
 });

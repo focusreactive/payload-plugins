@@ -27,7 +27,12 @@ export function useAddCommentMutation() {
   return useMutation(
     {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      mutationFn: ({ ctx: _ctx, currentUser: _user, ...data }: AddCommentVariables) =>
+      mutationFn: ({
+        ctx: _ctx,
+        currentUser: _user,
+        mentionIds: _mentionIds,
+        ...data
+      }: AddCommentVariables) =>
         request<CreateCommentArgs, Comment>(COMMENTS_ENDPOINT_PATHS.create, data),
       onMutate: async (variables) => {
         const {

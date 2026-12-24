@@ -6,8 +6,8 @@ import {
   dbAdapterName,
   targetActions,
   withAuditInsertsBlocked,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
 
 describe.runIf(dbAdapterName() === "sqlite")(
   "fail open on SQLite's default setup, which runs without transactions",

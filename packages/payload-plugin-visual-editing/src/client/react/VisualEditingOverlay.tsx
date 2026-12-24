@@ -1,15 +1,13 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
-import type { OverlayScope } from "../overlayScope.js";
-import type { FollowingSession } from "../sessionOverlay.js";
+import { type OverlayScope, savedShapesWithin } from "../overlayScope";
+import { type FollowingSession, startSessionOverlay } from "../sessionOverlay";
 
-import { OverlayScopeContext } from "./overlayContext.js";
-import { savedShapesWithin } from "../overlayScope.js";
-import { startSessionOverlay } from "../sessionOverlay.js";
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
-import { useVisualEditing } from "./VisualEditingProvider.js";
+import { OverlayScopeContext } from "./overlayContext";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
+import { useVisualEditing } from "./VisualEditingProvider";
 
 export function VisualEditingOverlay({
   locale,
@@ -22,7 +20,7 @@ export function VisualEditingOverlay({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const outerScope = useContext(OverlayScopeContext);
   const [savedShapes] = useState(() => savedShapesWithin(outerScope));
-  const scope = useMemo((): OverlayScope => ({ locale, savedShapes }), [locale, savedShapes]);
+  const scope: OverlayScope = { locale, savedShapes };
   const latest = useRef({ scope, session });
   const overlay = useRef<FollowingSession | null>(null);
 
@@ -44,7 +42,11 @@ export function VisualEditingOverlay({
         documentLabel: latest.current.session.documentLabel,
         onEdited: latest.current.session.onEdited,
         otherDocuments: latest.current.session.otherDocuments,
+        previewUrlOf: latest.current.session.previewUrlOf,
         richTextEditor: latest.current.session.richTextEditor,
+        rowOperations: latest.current.session.rowOperations,
+        openAddedRows: latest.current.session.openAddedRows,
+        rowRenderer: latest.current.session.rowRenderer,
       })
     );
     overlay.current = started;

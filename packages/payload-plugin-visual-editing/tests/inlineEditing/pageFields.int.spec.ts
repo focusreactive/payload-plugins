@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { AdminFormRoute } from "../../src/client/inlineEditing/adminForms";
-import type { OpenForms, PageFieldsDeps } from "../../src/client/inlineEditing/pageFields";
+import {
+  type OpenForms,
+  type PageFieldsDeps,
+  createPageFields,
+} from "../../src/client/inlineEditing/pageFields";
 
 import type { VeDocument, VeDocumentInfo } from "../../src/shared/protocol";
 
-import { createPageFields } from "../../src/client/inlineEditing/pageFields";
 import { editedFieldAddressOf } from "../../src/shared/veDocument";
 
 const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;
@@ -199,13 +202,26 @@ describe("the fields of the page", () => {
       });
     });
 
-    it("opens every other document in the admin when the site asks for it", () => {
-      const pageFields = nextToAdmin({ otherDocuments: () => "admin" });
+    const isOther = ({ docId }: VeDocument) => docId !== PAGE.docId;
 
-      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
-        notEditable: "opens-in-admin",
+    it("opens a document that is not the page's own in the admin, next to the admin or not", () => {
+      const next = nextToAdmin({ isOtherDocument: isOther });
+      const own = pageFieldsWith({ isOtherDocument: isOther });
+
+      for (const pageFields of [next, own]) {
+        expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+          notEditable: "opens-in-admin",
+        });
+        expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
+      }
+    });
+
+    it("edits another document on the page when the site keeps other documents inline", () => {
+      const pageFields = nextToAdmin({ isOtherDocument: isOther, otherDocuments: () => "inline" });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toMatchObject({
+        field: { key: "nav.r1.label" },
       });
-      expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
     });
 
     it("edits nothing of another document next to an admin that told of no forms, as before", () => {

@@ -1,0 +1,15 @@
+version: 2
+
+# npm packages get security updates only (enabled in the repo settings); bump the rest by hand,
+# as CLAUDE.md describes.
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"

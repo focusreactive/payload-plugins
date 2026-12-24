@@ -1,3 +1,5 @@
+"use client";
+
 import type { DocQuery, DocStore } from "../../types/config";
 import { docTargetKey } from "../../keyphrases/docTarget";
 

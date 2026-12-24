@@ -4,8 +4,7 @@ import { PLUGIN_NAME } from "../../constants";
 import { docTargetKey } from "../../keyphrases/docTarget";
 import type { LinkMatch, LinkSuggestion } from "../../links/types";
 import type { ResolveUrl } from "../../types/config";
-import { findReadableDocs } from "../docTargets";
-import type { ReadableDoc } from "../docTargets";
+import { findReadableDocs, type ReadableDoc } from "../docTargets";
 import type { LinkCandidate } from "./findLinkCandidates";
 
 type LinkTarget = Omit<LinkSuggestion, keyof LinkMatch>;

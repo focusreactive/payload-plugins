@@ -1,12 +1,10 @@
-import { stillOwed } from "./stillOwed.js";
-import type { Task } from "../../types.js";
-import { isLastAttempt } from "./isLastAttempt.js";
-import { normalizeJobLocales } from "../store/index.js";
-import type { PayloadJob } from "../store/index.js";
+import { isLastAttempt } from "./isLastAttempt";
+import type { PayloadJob } from "../store/index";
+
+import { stillOwed } from "./stillOwed";
 
 /**
- * Which locales a run will never deliver, given that `target` has just thrown — nothing while the
- * run still has an attempt left.
+ * Which locales a run will never deliver, given that `target` has just thrown.
  *
  * Only the loop walking a run's locales can answer it: it stops at the locale that threw, so the
  * ones after it never start and nothing else ever sees them.
@@ -15,14 +13,21 @@ import type { PayloadJob } from "../store/index.js";
  * against the task limit (`handleTaskError.js:54`) and the run's executions against the workflow
  * limit (`getWorkflowRetryBehavior.js:8`).
  */
-export function owedIfGaveUp(
-  job: PayloadJob,
-  taskName: string,
-  target: string,
-  retryLimit: number
-): Task[] {
+export function owedIfGaveUp({
+  job,
+  taskName,
+  target,
+  retryLimit,
+  locales,
+}: {
+  job: PayloadJob;
+  taskName: string;
+  target: string;
+  retryLimit: number;
+  locales: readonly string[];
+}): string[] {
   const spentOnThisLocale = isLastAttempt(job.taskStatus?.[taskName]?.[target], retryLimit);
   const spentOnTheRun = isLastAttempt(job, retryLimit);
   if (!spentOnThisLocale && !spentOnTheRun) return [];
-  return stillOwed(normalizeJobLocales(job));
+  return stillOwed(job, locales);
 }

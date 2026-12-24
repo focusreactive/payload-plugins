@@ -1,4 +1,4 @@
-import { TranslatorError } from "./TranslatorError.js";
+import { TranslatorError } from "./TranslatorError";
 
 /** A defect in this plugin — an unreachable state actually reached — never a condition the host can cause. */
 export class TranslatorBug extends TranslatorError {

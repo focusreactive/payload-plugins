@@ -1,5 +1,4 @@
-import type { Payload } from "payload";
-import { getPayload } from "payload";
+import { type Payload, getPayload } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import config from "@/payload.config";

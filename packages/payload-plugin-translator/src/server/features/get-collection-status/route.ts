@@ -1,26 +1,22 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import type { GetCollectionStatusConfig } from "./model.js";
-import { GetCollectionStatusHandler } from "./handler.js";
+import type { GetCollectionStatusConfig } from "./model";
+import { GetCollectionStatusHandler } from "./handler";
 
-/**
- * Creates the get collection status endpoint
- */
 export function createGetCollectionStatusRoute(
   config: GetCollectionStatusConfig,
-  taskRunnerFactory: TaskRunnerFactory,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new GetCollectionStatusHandler(config, taskRunnerFactory);
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute {
+  const handler = new GetCollectionStatusHandler(config, runRecordStoreFactory);
 
   return {
-    path: `${basePath}/collection/:collection_slug`,
-    method: "get",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
+    path: ENDPOINTS.collectionStatus.path,
+    method: ENDPOINTS.collectionStatus.method,
+    right: TRANSLATE,
+    handler: handler.handle.bind(handler),
   };
 }

@@ -1,8 +1,7 @@
 import { definePreview } from "@focus-reactive/payload-plugin-stacked-editing";
 import type { Block, Field } from "payload";
 
-import { embedSectionTab } from "./embedSectionTab";
-import type { SectionFieldName } from "./embedSectionTab";
+import { embedSectionTab, type SectionFieldName } from "./embedSectionTab";
 import { withSectionVisibility } from "./withSectionVisibility";
 
 const HEADING_FIELD_NAME = "heading";

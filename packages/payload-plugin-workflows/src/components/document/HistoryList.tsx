@@ -3,9 +3,9 @@
 import { ChevronIcon, toast } from "@payloadcms/ui";
 import { useId, useState, type ReactNode } from "react";
 
-import { ENDPOINTS } from "../../constants.js";
-import type { InstanceView, WorkflowEvent } from "../../types.js";
-import { formatDateTime, type People, type T } from "../shared/format.js";
+import { ENDPOINTS } from "../../constants";
+import type { InstanceView, WorkflowEvent } from "../../types";
+import { formatDateTime, type People, type T } from "../shared/format";
 import {
   TIMELINE_VISIBLE,
   groupByDay,
@@ -19,9 +19,10 @@ import {
   type ActorKind,
   type TimelineDay,
   type TimelineRow,
-} from "../shared/history.js";
-import { useWorkflowsApi } from "../shared/useWorkflowsApi.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+} from "../shared/history";
+import { useCurrentMinute } from "../shared/useCurrentMinute";
+import { useWorkflowsApi } from "../shared/useWorkflowsApi";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
 
 const KIND_LABEL: Record<ActorKind, Parameters<T>[0]> = {
   person: "timelineKindPerson",
@@ -131,6 +132,8 @@ const dayLabel = (day: TimelineDay, t: T, language: string): string => {
  */
 export const HistoryList = ({ view, people }: { view?: InstanceView; people: People }) => {
   const { t, language } = useWorkflowsT();
+  const currentMinute = useCurrentMinute();
+  const now = currentMinute === null ? null : new Date(currentMinute);
   const api = useWorkflowsApi();
   const [all, setAll] = useState(false);
   const [loaded, setLoaded] = useState<WorkflowEvent[]>([]);
@@ -173,7 +176,9 @@ export const HistoryList = ({ view, people }: { view?: InstanceView; people: Peo
       <button
         className="workflows-history__more"
         disabled={loading}
-        onClick={() => void loadOlder()}
+        onClick={() => {
+          void loadOlder();
+        }}
         type="button"
       >
         {t("timelineLoadOlder", { count: merged.older })}
@@ -189,7 +194,7 @@ export const HistoryList = ({ view, people }: { view?: InstanceView; people: Peo
         <p className="field-description workflows-history__empty">{t("historyEmpty")}</p>
       ) : null}
       {run
-        ? groupByDay(shown, new Date()).map((day) => (
+        ? groupByDay(shown, now).map((day) => (
             <div className="workflows-history__day" key={day.key}>
               <h4 className="workflows-history__day-label">{dayLabel(day, t, language)}</h4>
               <ol className="workflows-history__list">

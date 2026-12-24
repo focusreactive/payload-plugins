@@ -1,34 +1,41 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import type { EditRoutes } from "../../src/client/inlineEditing/editRoutes";
-import type { EditTransport, ShownImage } from "../../src/client/inlineEditing/editTransport";
-import type { VePickMediaMessage, VeRichTextStateRequestMessage } from "../../src/shared/protocol";
-import type { WindowPair } from "../support/windowPair";
-
-import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
-import { MediaPickReceiver } from "../../src/admin/inlineEditing/MediaPickReceiver";
-import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
-import { createAdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
-import { createEditTransport } from "../../src/client/inlineEditing/editTransport";
-import { createMediaLibrary, FIELD_REFUSED } from "../../src/client/inlineEditing/mediaLibrary";
 import {
+  type AdminEditChannel,
+  createAdminEditChannel,
+} from "../../src/client/inlineEditing/adminEditChannel";
+import {
+  type EditRoutes,
+  createEditRoutes,
+  endpointsOf,
+} from "../../src/client/inlineEditing/editRoutes";
+import {
+  type EditTransport,
+  type ShownImage,
+  createEditTransport,
+} from "../../src/client/inlineEditing/editTransport";
+import {
+  type VePickMediaMessage,
+  type VeRichTextStateRequestMessage,
   VE_MEDIA_OPTIONS_PATH,
   VE_PICK_MEDIA_TYPE,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
 } from "../../src/shared/protocol";
+import { type WindowPair, createWindowPair } from "../support/windowPair";
 
-import { createWindowPair } from "../support/windowPair";
+import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
+import { MediaPickReceiver } from "../../src/admin/inlineEditing/MediaPickReceiver";
+import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
+import { createMediaLibrary, FIELD_REFUSED } from "../../src/client/inlineEditing/mediaLibrary";
 
 const ADMIN_ORIGIN = "https://cms.example.com";
 const PAGE_ORIGIN = "http://localhost:3333";
 const API = `${ADMIN_ORIGIN}/api`;
+const ADMIN_API = "/api";
 
 const BOLD = 1;
 
@@ -78,6 +85,7 @@ const admin = vi.hoisted(() => ({
 vi.mock("@payloadcms/ui", async () => {
   const { useState } = await import("react");
   return {
+    useAuth: () => ({ user: { id: 1 } }),
     useConfig: () => ({
       config: { blocksMap: {}, routes: { api: "/api" }, serverURL: "https://cms.example.com" },
       getEntityConfig: () => ({
@@ -90,11 +98,12 @@ vi.mock("@payloadcms/ui", async () => {
     }),
     useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
     useFormBackgroundProcessing: () => false,
+    useFormProcessing: () => false,
     useFormModified: () => false,
     useForm: () => ({
       disabled: admin.isFormDisabled,
       dispatchFields: admin.dispatchFields,
-      getFields: () => admin.fields,
+      getFields: () => ({ ...admin.fields }),
       setModified: admin.setModified,
     }),
     useListDrawer: () => {
@@ -119,6 +128,7 @@ vi.mock("@payloadcms/ui", async () => {
       url: `${PAGE_ORIGIN}/en/home`,
     }),
     useLocale: () => ({ code: "en" }),
+    useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: null }) }),
   };
 });
 
@@ -140,18 +150,18 @@ const answerOf = (body: unknown) =>
   Promise.resolve({ json: () => Promise.resolve(body), ok: true } as Response);
 
 const answersOfTheAdmin = (url: string) => {
-  if (url === `${API}${VE_RICH_TEXT_VALUE_PATH}`)
+  if (url === `${ADMIN_API}${VE_RICH_TEXT_VALUE_PATH}`)
     return answerOf({ formats: FORMATS, value: null });
-  if (url.startsWith(`${API}/media/9`)) return answerOf(LIGHTHOUSE);
-  if (url === `${API}${VE_MEDIA_OPTIONS_PATH}`) {
+  if (url.startsWith(`${ADMIN_API}/media/9`)) return answerOf(LIGHTHOUSE);
+  if (url === `${ADMIN_API}${VE_MEDIA_OPTIONS_PATH}`) {
     return answerOf({ collection: "media", documents: [LIGHTHOUSE], hasNextPage: false });
   }
   return answerOf({});
 };
 
 type PageImage = ShownImage & {
-  show: ReturnType<typeof vi.fn>;
-  openField: ReturnType<typeof vi.fn>;
+  show: Mock;
+  openField: Mock;
 };
 
 const pageImage = (): PageImage => ({
@@ -172,8 +182,8 @@ describe("the page and the admin, wired through their windows", () => {
   let routes: EditRoutes;
   let transport: EditTransport;
   let statuses: [string, string | undefined][];
-  let fetchOfTheAdmin: ReturnType<typeof vi.fn>;
-  let fetchOfThePage: ReturnType<typeof vi.fn>;
+  let fetchOfTheAdmin: Mock;
+  let fetchOfThePage: Mock;
 
   const open = ({ isPopup = false } = {}) => {
     pair = createWindowPair({ adminOrigin: ADMIN_ORIGIN, isPopup, pageOrigin: PAGE_ORIGIN });

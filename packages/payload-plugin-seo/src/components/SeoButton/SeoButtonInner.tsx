@@ -1,15 +1,14 @@
 "use client";
 
 import { useDocumentInfo, useLocale, useModal } from "@payloadcms/ui";
-import { useCallback, useState } from "react";
+import { useEffect, useState } from "react";
 import { ScoreBadge } from "./ScoreBadge";
 import { SeoTriggerButton } from "./SeoTriggerButton";
 import { SeoDrawer } from "../SeoDrawer";
 import { useLinkSuggestions } from "../SeoDrawer/links/useLinkSuggestions";
 import { useAnalysis } from "../SeoDrawer/useAnalysis";
 import type { SeoThresholds } from "../../types/config";
-import { useKeyphrases } from "../SeoDrawer/useKeyphrases";
-import type { RemoteKeyphrases } from "../SeoDrawer/useKeyphrases";
+import { useKeyphrases, type RemoteKeyphrases } from "../SeoDrawer/useKeyphrases";
 import { useLiveDocument } from "../SeoDrawer/useLiveDocument";
 
 export interface SeoButtonProps {
@@ -37,8 +36,9 @@ export function SeoButtonInner({
   thresholds,
   remote,
 }: SeoButtonInnerProps) {
-  const { openModal } = useModal();
-  const { id } = useDocumentInfo();
+  const { isModalOpen, openModal } = useModal();
+  const { id, lastUpdateTime } = useDocumentInfo();
+  const drawerOpen = isModalOpen(DRAWER_SLUG);
   const locale = useLocale();
 
   const docId = id == null ? "" : String(id);
@@ -67,35 +67,37 @@ export function SeoButtonInner({
     },
     keyphrases,
     extractContentPath,
+    enabled: drawerOpen,
   });
   const { result, analyzing, analyzeNow } = useAnalysis({
     getInput,
     signature,
     supportedLocales,
     thresholds,
+    enabled: drawerOpen,
   });
   const links = useLinkSuggestions({ collectionSlug, docId, localeCode, getInput });
 
   const overall = result?.overall ?? null;
 
-  const open = useCallback(() => {
-    syncOnOpen();
+  useEffect(() => {
     analyzeNow();
-    openModal(DRAWER_SLUG);
-  }, [analyzeNow, openModal, syncOnOpen]);
+  }, [analyzeNow, lastUpdateTime]);
 
-  const handleAddRelated = useCallback(() => {
+  const open = () => {
+    syncOnOpen();
+    openModal(DRAWER_SLUG);
+  };
+
+  const handleAddRelated = () => {
     const newId = addRelated();
     if (newId) setSelectedId(newId);
-  }, [addRelated]);
+  };
 
-  const handleRemove = useCallback(
-    (keyphraseId: string) => {
-      removeKeyphrase(keyphraseId);
-      setSelectedId((current) => (current === keyphraseId ? null : current));
-    },
-    [removeKeyphrase]
-  );
+  const handleRemove = (keyphraseId: string) => {
+    removeKeyphrase(keyphraseId);
+    setSelectedId((current) => (current === keyphraseId ? null : current));
+  };
 
   return (
     <SeoTriggerButton onClick={open}>

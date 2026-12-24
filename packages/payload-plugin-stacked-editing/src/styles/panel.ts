@@ -1,4 +1,4 @@
-import { BASE } from "./base.js";
+import { BASE } from "./base";
 
 export const PANEL_CSS = `
 .${BASE}__header {

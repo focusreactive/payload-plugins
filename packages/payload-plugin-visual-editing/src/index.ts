@@ -1,24 +1,33 @@
-import type { CollectionConfig, GlobalConfig, Plugin } from "payload";
+import type { CollectionConfig, Field, GlobalConfig } from "payload";
 
-import type { ValueExcludePredicate } from "./excludeValues.js";
-import type { Enrichment } from "./server/markedReads.js";
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
-import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "./shared/mediaOption.js";
-import { PACKAGE_NAME } from "./shared/packageName.js";
-import { defaultExcludeValues } from "./excludeValues.js";
-import { createReadHooks } from "./server/hooks/readHooks.js";
+import { type ValueExcludePredicate, defaultExcludeValues } from "./excludeValues";
+import type { Enrichment } from "./server/markedReads";
+
+import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "./shared/mediaOption";
+import { PACKAGE_NAME } from "./shared/packageName";
+import { createReadHooks } from "./server/hooks/readHooks";
 import {
   createGlobalUnsavedRichTextHook,
   createUnsavedRichTextHook,
-} from "./server/unsavedRichText/hooks.js";
-import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
-import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
-import { visualEditingEndpoints } from "./server/endpoints.js";
-import type { RenderHtml } from "./server/endpoints.js";
+} from "./server/unsavedRichText/hooks";
+import { createSchemaCache, withSchemaCache } from "./server/schemaCache";
+import {
+  createCollectionStaleSaveHook,
+  createGlobalStaleSaveHook,
+} from "./server/hooks/staleSaveHook";
+import { createStripStegaHook } from "./server/hooks/stripStegaHook";
+import { withStoredValuesKept } from "./server/hooks/storedValuesHook";
+import { registerVisualEditingEndpoints, type RenderHtml } from "./server/endpoints";
+import type { BlockTemplates } from "./server/rowTemplates/blockTemplates";
+import { VISUAL_EDITING_SKILL } from "./mcp/skill";
+import { registerPreviewTool } from "./mcp/tools";
+import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded";
 import {
   withDocumentControlsCollection,
   withDocumentControlsGlobal,
-} from "./server/withDocumentControls.js";
+} from "./server/withDocumentControls";
 
 export {
   defaultExcludeValues,
@@ -27,14 +36,14 @@ export {
   isSlug,
   isUrl,
   type ValueExcludePredicate,
-} from "./excludeValues.js";
+} from "./excludeValues";
 
-export { stripMarkers } from "./stripMarkers.js";
+export { stripMarkers } from "./stripMarkers";
 export {
   OPEN_FIELD_EVENT,
   announceOpenField,
   type OpenFieldEventDetail,
-} from "./shared/openFieldEvent.js";
+} from "./shared/openFieldEvent";
 
 export {
   DEFAULT_MAX_UNSAVED_STATE_LENGTH,
@@ -42,9 +51,10 @@ export {
   readUnsavedRichText,
   type ReadUnsavedRichTextArgs,
   type UnsavedRichTextDepth,
-} from "./readUnsavedRichText.js";
-export { isUnsavedRichTextRead } from "./server/unsavedRichText/readContext.js";
-export type { LiveRichTextField, LiveRichTextRequest } from "./shared/protocol.js";
+} from "./readUnsavedRichText";
+export { newRowOf, type NewRow, type NewRowOfArgs } from "./newRowOf";
+export { isUnsavedRichTextRead } from "./server/unsavedRichText/readContext";
+export type { LiveRichTextField, LiveRichTextRequest } from "./shared/protocol";
 
 declare module "payload" {
   interface RequestContext {
@@ -69,26 +79,41 @@ export type VisualEditingPluginConfig = {
    *  Omit to use `defaultExcludeValues` (URL / slug / hash / ISO-date). */
   excludeValues?: ValueExcludePredicate[];
   adminBasePath?: string;
-  /** `'auto'` (default) enriches any Local API draft read outside the admin.
-   *  `'explicit'` enriches only reads that pass `context: { visualEditing: true }`. */
+  /** `'explicit'` (default) enriches only reads that pass `context: { visualEditing: true }`.
+   *  `'auto'` enriches any Local API draft read outside the admin. */
   enrichment?: Enrichment;
   instantPreview?: boolean;
   inlineEditing?: boolean;
+  rowOperations?: boolean;
+  rowVisibilityField?: string;
+  blockTemplates?: BlockTemplates;
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
   imageDescriptionField?: string;
+  /** Scroll the Live Preview to the block being edited in the form. Default `true`. */
+  syncScroll?: boolean;
 };
 
-export type { RenderHtml } from "./server/endpoints.js";
+export type { RenderHtml } from "./server/endpoints";
+export type {
+  BlockTemplate,
+  BlockTemplates,
+  BlockTemplatesArgs,
+} from "./server/rowTemplates/blockTemplates";
 
-export const visualEditingPlugin =
-  (pluginConfig: VisualEditingPluginConfig = {}): Plugin =>
-  (config) => {
+export const visualEditingPlugin = createGuardedPlugin<
+  VisualEditingPluginConfig,
+  (typeof CAPABILITIES)[number]
+>({
+  capabilities: CAPABILITIES,
+  name: PLUGIN_NAME,
+  reads: (_options, config) => [config.admin.user],
+  setup: ({ config, guard, options: pluginConfig }) => {
     const skipCols = new Set([...INTERNAL_COLLECTIONS, ...(pluginConfig.skipCollections ?? [])]);
     const skipGlobals = new Set(pluginConfig.skipGlobals);
     const adminBasePath = pluginConfig.adminBasePath ?? "/admin";
     const excludeValues = pluginConfig.excludeValues ?? defaultExcludeValues;
-    const enrichment = pluginConfig.enrichment ?? "auto";
+    const enrichment = pluginConfig.enrichment ?? "explicit";
     const instantPreview = pluginConfig.instantPreview ?? false;
     const inlineEditing = instantPreview && (pluginConfig.inlineEditing ?? false);
     const excludeFieldNames = pluginConfig.excludeFieldNames ?? [];
@@ -100,6 +125,11 @@ export const visualEditingPlugin =
       inlineEditing,
       instantPreview,
       rootLivePreview: config.admin?.livePreview,
+      rowOperations: inlineEditing && (pluginConfig.rowOperations ?? true),
+      ...(pluginConfig.rowVisibilityField !== undefined && {
+        rowVisibilityField: pluginConfig.rowVisibilityField,
+      }),
+      syncScroll: pluginConfig.syncScroll ?? true,
     };
 
     const schemaCache = createSchemaCache({ excludeFieldNames });
@@ -114,32 +144,43 @@ export const visualEditingPlugin =
       unmarkedCollections: skipCols,
     });
     const stripStega = createStripStegaHook();
+    const refuseStaleSaves = inlineEditing ? [createCollectionStaleSaveHook()] : [];
+    const refuseStaleGlobalSaves = inlineEditing ? [createGlobalStaleSaveHook()] : [];
     const unsavedRichText = instantPreview ? [createUnsavedRichTextHook(schemaCache)] : [];
     const globalUnsavedRichText = instantPreview
       ? [createGlobalUnsavedRichTextHook(schemaCache)]
       : [];
+    const fieldsOf = (fields: Field[]) => (inlineEditing ? withStoredValuesKept(fields) : fields);
+
+    registerPreviewTool(guard, adminBasePath);
+    guard.skill(VISUAL_EDITING_SKILL);
+    if (instantPreview) {
+      registerVisualEditingEndpoints(guard, {
+        blockTemplates: pluginConfig.blockTemplates,
+        imageDescriptionField,
+        inlineEditing,
+        readWholeDocument: pluginConfig.readWholeDocument,
+        renderHtml: pluginConfig.renderHtml,
+        rowOperations: documentControlsOptions.rowOperations,
+        rowVisibilityField: pluginConfig.rowVisibilityField,
+      });
+    }
 
     return {
       ...config,
-      endpoints: instantPreview
-        ? [
-            ...(config.endpoints ?? []),
-            ...visualEditingEndpoints({
-              imageDescriptionField,
-              inlineEditing,
-              readWholeDocument: pluginConfig.readWholeDocument,
-              renderHtml: pluginConfig.renderHtml,
-            }),
-          ]
-        : config.endpoints,
       custom: instantPreview ? withSchemaCache(config.custom, schemaCache) : config.custom,
       collections: config.collections?.map((collection) => {
         if (skipCols.has(collection.slug)) return collection;
         const withHooks: CollectionConfig = {
           ...collection,
+          fields: collection.auth ? collection.fields : fieldsOf(collection.fields),
           hooks: {
             ...collection.hooks,
-            beforeChange: [...(collection.hooks?.beforeChange ?? []), stripStega],
+            beforeChange: [
+              ...(collection.auth ? [] : refuseStaleSaves),
+              ...(collection.hooks?.beforeChange ?? []),
+              stripStega,
+            ],
             beforeRead: [...(collection.hooks?.beforeRead ?? []), ...unsavedRichText],
             afterOperation: [...(collection.hooks?.afterOperation ?? []), collectionAfterOperation],
           },
@@ -150,11 +191,16 @@ export const visualEditingPlugin =
         if (skipGlobals.has(global.slug)) return global;
         const withHooks: GlobalConfig = {
           ...global,
+          fields: fieldsOf(global.fields),
           hooks: {
             ...global.hooks,
             beforeOperation: [...(global.hooks?.beforeOperation ?? []), globalBeforeOperation],
             beforeRead: [...(global.hooks?.beforeRead ?? []), ...globalUnsavedRichText],
-            beforeChange: [...(global.hooks?.beforeChange ?? []), stripStega],
+            beforeChange: [
+              ...refuseStaleGlobalSaves,
+              ...(global.hooks?.beforeChange ?? []),
+              stripStega,
+            ],
             afterRead: [...(global.hooks?.afterRead ?? []), globalAfterRead],
           },
         };
@@ -168,10 +214,11 @@ export const visualEditingPlugin =
             ...(config.admin?.components?.providers ?? []),
             {
               path: BRIDGE_COMPONENT_PATH,
-              clientProps: { adminBasePath },
+              clientProps: { adminBasePath, rowOperations: documentControlsOptions.rowOperations },
             },
           ],
         },
       },
     };
-  };
+  },
+});

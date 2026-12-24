@@ -1,26 +1,36 @@
 import type { FormState } from "payload";
 
-import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
-import type { PlainObject } from "../../shared/plainObject.js";
-import type {
-  VeFieldPatchMessage,
-  VeFieldSnapshotMessage,
-  VeLiveDocument,
-  VeRenderedFields,
-  VeRichTextStructureMessage,
-} from "../../shared/protocol.js";
-import type { FieldsRead, FieldValues, NodeTexts } from "./fieldMessages.js";
-import type { FieldAddresses, ToldStructures } from "./unsavedStructures.js";
+import type { EditableSchema } from "../../shared/editableSchema/editableSchema";
+import { type PlainObject, isPlainObject } from "../../shared/plainObject";
+import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotMessage,
+  type VeLiveDocument,
+  type VeRenderedFields,
+  type VeRichTextStructureMessage,
+  VE_FIELDS_RENDERED_TYPE,
+  VE_RICH_TEXT_RENDERED_TYPE,
+} from "../../shared/protocol";
+import {
+  type FieldsRead,
+  type FieldValues,
+  type NodeTexts,
+  patchOf,
+  snapshotEntriesOf,
+  snapshotOf,
+  textsSinceSaveOf,
+} from "./fieldMessages";
+import {
+  type FieldAddresses,
+  type ToldStructures,
+  createUnsavedStructures,
+} from "./unsavedStructures";
 
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_FIELDS_RENDERED_TYPE, VE_RICH_TEXT_RENDERED_TYPE } from "../../shared/protocol.js";
-import { fieldAddressOf, isVeDocument } from "../../shared/veDocument.js";
-import { patchOf, snapshotEntriesOf, snapshotOf, textsSinceSaveOf } from "./fieldMessages.js";
-import { readFormFields } from "./formFields.js";
-import { createRichTextFieldReads } from "./richTextReads.js";
-import { createUnsavedStructures } from "./unsavedStructures.js";
+import { fieldAddressOf, isVeDocument } from "../../shared/veDocument";
+import { readFormFields } from "./formFields";
+import { createRichTextFieldReads } from "./richTextReads";
 
-export { REMEMBERED_TYPED_TEXTS } from "./fieldMessages.js";
+export { REMEMBERED_TYPED_TEXTS } from "./fieldMessages";
 
 export type AdminState = {
   document: VeLiveDocument;
@@ -37,7 +47,7 @@ export type PreviewMessage =
 export interface PreviewSession {
   formChanged(admin: AdminState | null): PreviewMessage[];
   pageAnnounced(message: unknown): PreviewMessage[];
-  localeChanged(locale: string): void;
+  localeChanged(locale: string | undefined): void;
   pageLeft(): void;
 }
 
@@ -197,7 +207,7 @@ export function createPreviewSession(): PreviewSession {
       return update(admin);
     },
     localeChanged(locale) {
-      formLocale = locale;
+      formLocale = locale ?? null;
       dismissedPageId = loadedPageId ?? dismissedPageId;
       forgetPage();
       forgetTold();

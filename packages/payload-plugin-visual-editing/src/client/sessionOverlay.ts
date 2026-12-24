@@ -1,17 +1,15 @@
-import type { Overlay } from "./createOverlay.js";
-import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
-import type { OwnerOptions } from "./documents/owners.js";
-import type { OtherDocuments } from "./inlineEditing/pageFields.js";
-import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
-import type { MarkerCleaner } from "./overlay/markerCleaner.js";
-import type { OverlayScope, ScopedOverlayCtx } from "./overlayScope.js";
-import type { Session } from "./session.js";
-import type { Toggle } from "./toggle.js";
-import type { VisualEditingMode } from "./visualEditingMode.js";
-
-import { cleanPageAround } from "./overlay/markerCleaner.js";
-import { startOverlay } from "./overlayScope.js";
-import { createToggle } from "./toggle.js";
+import type { Overlay } from "./createOverlay";
+import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor";
+import type { OwnerOptions } from "./documents/owners";
+import type { OtherDocuments } from "./inlineEditing/pageFields";
+import type { BuildImageUrl } from "./inlineEditing/shownImage";
+import { type MarkerCleaner, cleanPageAround } from "./overlay/markerCleaner";
+import type { RowRenderer } from "./rows/rowRenderer";
+import type { PreviewUrlOf } from "./overlay/linkGuard";
+import { type OverlayScope, type ScopedOverlayCtx, startOverlay } from "./overlayScope";
+import type { Session } from "./session";
+import { type Toggle, createToggle } from "./toggle";
+import type { VisualEditingMode } from "./visualEditingMode";
 
 export interface FollowingSession {
   sync(): void;
@@ -27,6 +25,10 @@ export type PageEditing = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  rowOperations?: boolean;
+  openAddedRows?: boolean;
+  previewUrlOf?: PreviewUrlOf;
+  rowRenderer?: RowRenderer | null;
 };
 
 const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({

@@ -1,6 +1,6 @@
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import type { Locale } from "@/lib/types";
-import { getBlogPageSettings, getPayloadClient, getPosts, searchPosts } from "@/dal";
+import { getBlogPageSettings, getPosts, getSite, searchPosts } from "@/dal";
 import { redirect } from "@/lib/i18n/navigation";
 import { BlogPageContent } from "./BlogPageContent";
 
@@ -23,7 +23,7 @@ export async function BlogPageDynamic({ searchParams, locale }: BlogPageDynamicP
     redirect({ href: BLOG_CONFIG.basePath, locale });
   }
 
-  const payload = await getPayloadClient();
+  const site = await getSite();
 
   const postsPromise = searchQuery
     ? searchPosts({
@@ -32,7 +32,7 @@ export async function BlogPageDynamic({ searchParams, locale }: BlogPageDynamicP
         page: pageNumber,
         query: searchQuery,
       })
-    : getPosts(payload, {
+    : getPosts({
         category: activeCategory,
         locale,
         page: pageNumber,
@@ -41,12 +41,11 @@ export async function BlogPageDynamic({ searchParams, locale }: BlogPageDynamicP
   const [posts, blogSettings, allCategories] = await Promise.all([
     postsPromise,
     getBlogPageSettings({ locale }),
-    payload.find({
+    site.find({
       collection: "categories",
       depth: 0,
       limit: 100,
       locale,
-      overrideAccess: false,
       select: { slug: true, title: true },
       sort: "title",
     }),

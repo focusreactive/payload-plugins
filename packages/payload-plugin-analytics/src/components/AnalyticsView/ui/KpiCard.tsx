@@ -59,7 +59,8 @@ export function KpiCard(props: KpiCardProps) {
     );
   }
 
-  const showPending = (missing?.length ?? 0) > 0;
+  const pendingKey = missing?.[0];
+  const showPending = pendingKey !== undefined;
 
   return (
     <Refreshable
@@ -72,7 +73,7 @@ export function KpiCard(props: KpiCardProps) {
       <div className="flex items-center gap-2 text-xs text-[var(--theme-elevation-500)] font-medium">
         {Icon && <Icon size={13} />}
         <span>{label}</span>
-        {showPending && <SetupWarningIcon missingKey={missing![0]!} />}
+        {pendingKey !== undefined && <SetupWarningIcon missingKey={pendingKey} />}
       </div>
 
       <div

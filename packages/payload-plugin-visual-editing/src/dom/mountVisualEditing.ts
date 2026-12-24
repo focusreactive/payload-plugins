@@ -1,20 +1,30 @@
-import type { AccentOptions } from "../client/accent.js";
-import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEditor.js";
-import type { OwnerOptions } from "../client/documents/owners.js";
-import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
-import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
-import type { OverlayScope } from "../client/overlayScope.js";
-import type { SessionOptions } from "../client/session.js";
-import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
+import { type AccentOptions, applyAccent } from "../client/accent";
+import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEditor";
+import type { OwnerOptions } from "../client/documents/owners";
+import type { OtherDocuments } from "../client/inlineEditing/pageFields";
+import type { BuildImageUrl } from "../client/inlineEditing/shownImage";
+import type { PreviewUrlOf } from "../client/overlay/linkGuard";
+import { type RenderRow, createRowRenderer } from "../client/rows/rowRenderer";
+import { type OverlayScope, savedShapesWithin } from "../client/overlayScope";
+import { type SessionOptions, createPageStore, payloadApiOf, sessionOf } from "../client/session";
+import {
+  type RenderRichTextHtml,
+  type RenderRichTextValue,
+  startLiveRichTextElements,
+} from "./liveRichTextElements";
 
-import { applyAccent } from "../client/accent.js";
-import { hearNothing } from "../client/frameSettings.js";
-import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources.js";
-import { savedShapesWithin } from "../client/overlayScope.js";
-import { listenToSaves } from "../client/saveEvents.js";
-import { createPageStore, payloadApiOf, sessionOf } from "../client/session.js";
-import { startSessionOverlay, startSessionToggle } from "../client/sessionOverlay.js";
-import { startLiveRichTextElements } from "./liveRichTextElements.js";
+import { hearFocusedBlock } from "../client/focusBlock";
+import { hearNothing } from "../client/frameSettings";
+import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources";
+import { listenToSaves } from "../client/saveEvents";
+import { startSessionOverlay, startSessionToggle } from "../client/sessionOverlay";
+
+const showRowHtml = (into: HTMLElement, html: string, shown: () => void) => {
+  // security-allow raw-html: the markup the site's own row renderer produced for a row the editor is adding
+  into.innerHTML = html;
+  shown();
+  return () => into.replaceChildren();
+};
 
 export type MountVisualEditingOptions = SessionOptions &
   AccentOptions &
@@ -31,6 +41,10 @@ export type MountVisualEditingOptions = SessionOptions &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
+    rowOperations?: boolean;
+    openAddedRows?: boolean;
+    renderRowHtml?: RenderRow<string>;
+    previewUrlOf?: PreviewUrlOf;
   };
 
 export interface VisualEditing {
@@ -71,14 +85,25 @@ export function mountVisualEditing({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  rowOperations,
+  openAddedRows,
+  renderRowHtml,
+  previewUrlOf,
   documentBadge,
   documentLabel,
   document: pageDocument,
   accentColor,
   accentTextColor,
+  adminAccentColor,
+  globalAccentColor,
   ...sessionOptions
 }: MountVisualEditingOptions = {}): VisualEditing {
-  const removeAccent = applyAccent(document, { accentColor, accentTextColor });
+  const removeAccent = applyAccent(document, {
+    accentColor,
+    accentTextColor,
+    adminAccentColor,
+    globalAccentColor,
+  });
   const payloadApi = payloadApiOf({
     adminOrigin: sessionOptions.adminOrigin,
     payloadApi: namedPayloadApi,
@@ -94,6 +119,9 @@ export function mountVisualEditing({
   const stopHearingTheFrame = session().isDraft
     ? pageStore.hearItsFrame(window, adminOrigin)
     : hearNothing;
+  const stopFollowingTheForm = session().isDraft
+    ? hearFocusedBlock(window, adminOrigin, () => session().mode)
+    : hearNothing;
   const scope: OverlayScope = { locale, savedShapes: savedShapesWithin(null) };
 
   const instantPreview = runWhile(
@@ -104,9 +132,14 @@ export function mountVisualEditing({
         payloadApi,
         rendersOnThePage: optimistic,
       });
-      const stopLiveRichTexts = startLiveRichTextElements(root, scope, adminOrigin, renderSources, {
-        render: renderRichText ?? renderSources.htmlOfPayload,
-        renderValue: renderRichTextValue,
+      const stopLiveRichTexts = startLiveRichTextElements(root, {
+        adminOrigin,
+        renders: {
+          render: renderRichText ?? renderSources.htmlOfPayload,
+          renderValue: renderRichTextValue,
+        },
+        scope,
+        sources: renderSources,
       });
       return () => {
         stopLiveRichTexts();
@@ -126,7 +159,11 @@ export function mountVisualEditing({
     documentLabel,
     onEdited,
     otherDocuments,
+    previewUrlOf,
     richTextEditor,
+    rowOperations,
+    openAddedRows,
+    rowRenderer: renderRowHtml ? createRowRenderer(renderRowHtml, showRowHtml) : null,
   };
   const overlay = startSessionOverlay(
     root,
@@ -151,6 +188,7 @@ export function mountVisualEditing({
       removeAccent();
       stopFollowing();
       stopHearingTheFrame();
+      stopFollowingTheForm();
       saves.stop();
       instantPreview.stop();
       overlay.dispose();

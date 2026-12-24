@@ -9,7 +9,8 @@ Production-ready, open-source headless CMS built on [Payload CMS 3](https://payl
 - **Comments** — inline collaboration for content teams and developers, directly on the field.
 - **Multi-Language + AI Translation** — one-click AI translations on top of Payload's localization plugin.
 - **Scheduled Publishing on Serverless** — works on Vercel and other serverless platforms where Payload's native scheduling can't run.
-- **Locale-Scoped Semantic Search** — pgvector search that respects the visitor's active locale.
+- **Editorial Review** - pages and posts go through Drafting, Review and Approved, with publishing on hold during review, for editors and AI agents alike.
+- **Locale-Scoped Search** — stemmed title and summary matches first, then pgvector semantic matches, in the visitor's active locale.
 - **SSO** — OIDC support for Auth0, Keycloak, Okta, and any OIDC-compliant identity provider.
 - **Modular Page Builder** — composable, localizable blocks with preset and A/B-experiment hooks.
 - **AI Development Ready** — `CLAUDE.md` and `.cursor/rules` ship in-repo so Claude Code, Cursor, and other agents are productive on day one.
@@ -99,6 +100,16 @@ Payload CMS natively supports scheduled publishing, but not for serverless platf
 - Package: [`@focus-reactive/payload-plugin-scheduling`](https://github.com/focusreactive/payload-plugins)
 - [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-scheduling)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-scheduling)
 
+### Workflows Plugin for Payload CMS
+
+Approval workflows defined in code.
+Pages and blog posts run the Editorial review workflow (`src/lib/plugins/workflows/editorialReview.ts`): the author submits, a site manager or admin takes the review, then approves or requests changes with a reason, and publishing is on hold while the review is open.
+Starting a review is optional, so a page without one publishes as before.
+Every step is recorded in a history, and AI agents take the same steps through MCP, except the final approval, which is reserved for a person.
+
+- Package: [`@focus-reactive/payload-plugin-workflows`](https://github.com/focusreactive/payload-plugins)
+- [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows)
+
 ### Roadmap
 
 Two more plugins we're actively working on — game changers, in our opinion:
@@ -130,21 +141,38 @@ Copy the example file and fill in your values:
 cp .env.example .env
 ```
 
-| Variable                         | Required   | Description                                                    |
-| -------------------------------- | ---------- | -------------------------------------------------------------- |
-| `DATABASE_URL`                   | Yes        | PostgreSQL connection string                                   |
-| `PAYLOAD_SECRET`                 | Yes        | Secret key for encrypting Payload data                         |
-| `NEXT_PUBLIC_SERVER_URL`         | Yes        | Public-facing URL of the application                           |
-| `PREVIEW_SECRET`                 | No         | Secret for validating live preview requests                    |
-| `BLOB_READ_WRITE_TOKEN`          | Production | Vercel Blob storage token for media uploads                    |
-| `OPENAI_API_KEY`                 | No         | Enables AI translations and semantic search embeddings         |
-| `OIDC_ISSUER`                    | No         | OIDC provider URL for SSO                                      |
-| `OIDC_CLIENT_ID`                 | No         | OIDC client ID                                                 |
-| `OIDC_CLIENT_SECRET`             | No         | OIDC client secret                                             |
-| `OIDC_REDIRECT_URI`              | No         | Callback URL (defaults to `SERVER_URL/api/auth/oidc/callback`) |
-| `OIDC_USE_PKCE`                  | No         | Enable PKCE flow (recommended for Auth0)                       |
-| `OIDC_PROVIDER_NAME`             | No         | Label shown on the SSO login button                            |
-| `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Client-side SSO provider label                                 |
+| Variable                         | Required   | Description                                                                                  |
+| -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                   | Yes        | PostgreSQL connection string                                                                 |
+| `PAYLOAD_SECRET`                 | Yes        | Secret key for encrypting Payload data                                                       |
+| `NEXT_PUBLIC_SERVER_URL`         | Yes        | Origin of this environment; becomes Payload's `serverURL` and the first trusted CSRF origin |
+| `CSRF_TRUSTED_ORIGINS`           | No         | More origins whose cookie requests Payload accepts, comma-separated                          |
+| `CRON_SECRET`                    | No         | Secret of the scheduled-publishing cron; the run endpoint exists only when it is set        |
+| `BLOB_READ_WRITE_TOKEN`          | Production | Vercel Blob storage token for media uploads                                                  |
+| `OPENAI_API_KEY`                 | No         | Enables SEO meta generation, AI translations and semantic search embeddings                  |
+| `OIDC_ISSUER`                    | No         | OIDC provider URL for SSO                                                                    |
+| `OIDC_CLIENT_ID`                 | No         | OIDC client ID                                                                               |
+| `OIDC_CLIENT_SECRET`             | No         | OIDC client secret                                                                           |
+| `OIDC_ALLOWED_EMAIL_DOMAINS`     | For SSO    | Email domains that may sign in with SSO, comma-separated                                     |
+| `OIDC_ALLOWED_EMAILS`            | For SSO    | Single emails that may sign in with SSO, comma-separated                                     |
+| `OIDC_DEFAULT_ROLE`              | No         | Role of an account created on first SSO login: `user`, `author` or `editor` (default)       |
+| `OIDC_REDIRECT_URI`              | No         | Callback URL (defaults to `SERVER_URL/api/auth/oidc/callback`)                               |
+| `OIDC_USE_PKCE`                  | No         | PKCE is on by default; set `false` only for a provider that rejects it                       |
+| `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Label of the SSO login button; Google and Microsoft issuers get their own name and logo      |
+| `MCP_UPLOAD_ALLOWED_HOSTS`       | No         | Hostnames the MCP `uploadImage` tool may download from; uploads by URL are off while empty  |
+| `PAYLOAD_MCP_LOCAL_AUTH_BYPASS`  | No         | Development only: `true` lets MCP calls to localhost act as a local admin without a key      |
+
+Each environment needs its own `NEXT_PUBLIC_SERVER_URL`, a preview deployment included: the admin sends its API requests there, and Payload refuses cookie requests from other origins.
+On Vercel the deployment's own URLs are trusted for CSRF without listing them.
+
+SSO stays off until the allow-list is set.
+The login screen always shows Google and Microsoft buttons; a provider that is not configured answers with a "not connected" message.
+It accepts only identities whose email the provider reports as verified and that match the allow-list, on every login.
+It never creates an admin: promote accounts in the admin.
+Each login carries a state, a nonce and, unless switched off, a PKCE challenge, and the ID token must return the nonce.
+An account is matched by the provider's subject (`sub`).
+The first SSO login of an account that has no subject yet links it by email and stores the subject; after that the email at the provider no longer matters, and a different subject with the same email is refused.
+Run `bun run payload migrate` to add the subject column before deploying.
 
 ### 3. Run database migrations
 
@@ -161,6 +189,25 @@ pnpm dev
 ### 5. Open the admin
 
 Visit [`http://localhost:3333/admin`](http://localhost:3333/admin) and create your first admin user. The frontend uses locale-prefixed routes — `/en/...`, `/es/...`.
+
+## Roles and access
+
+Every rule lives in one file, [`src/access.policy.ts`](./src/access.policy.ts), enforced by `@focus-reactive/payload-plugin-guard`.
+The app does not boot when a collection, global, field rule or plugin capability is missing from it.
+
+- `admin` manages everything, including users, roles, raw HTML blocks, jobs, A/B variants and the audit log export.
+- `user` (site manager) also manages header, footer, site settings, testimonials, redirects and bulk translation, but not users.
+- `author` creates, edits, publishes and deletes pages and global sections.
+- `editor` works on the blog: posts, categories, authors and media, and can preview, comment and translate.
+
+Every role sees and takes part in editorial reviews of the documents it may edit; only `admin` and `user` review, and an author never reviews their own work.
+Only `admin` and `user` stop a review.
+
+The first account, created on the create-first-user screen, is an admin; every other new account starts as `editor`.
+Only an admin can create accounts or change a role, and an admin cannot delete their own account.
+Anonymous visitors read only published content, and only through the site: the REST and GraphQL APIs refuse them, except for media, whose files are public anyway.
+Draft mode starts only for a signed-in user whom the visual-editing `preview` capability admits (every role by default), at `/next/preview?path=/<path>`.
+Route handlers and server actions of the app go through the guard's `route()` and `action()`, with their gate from the policy file, so a new one is authenticated, size-capped and logged like a plugin endpoint.
 
 ## License
 

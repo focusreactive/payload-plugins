@@ -1,4 +1,6 @@
+import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
+import type { SEO_CAPABILITIES } from "../constants/guard";
 import type { ContentNode, HeadingLevel } from "../content/schema/nodes";
 import type { Translations } from "../translations/types";
 
@@ -110,6 +112,10 @@ export interface SeoPluginConfig {
   keyphraseIndex?: boolean;
   thresholds?: SeoThresholds;
 }
+
+export type SeoCapability = (typeof SEO_CAPABILITIES)[number];
+
+export type SeoPluginOptions = GuardedPluginOptions<SeoPluginConfig, SeoCapability>;
 
 export interface DocQuery {
   collection: string;

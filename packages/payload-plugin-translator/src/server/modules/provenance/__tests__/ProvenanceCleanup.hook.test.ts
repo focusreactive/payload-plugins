@@ -1,18 +1,12 @@
+import { storedKeyOf } from "../../../../core/domain/document-address/index";
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionAfterDeleteHook, Payload } from "payload";
 
-import type { ProvenanceStore } from "../../../../core/domain/provenance/index.js";
-import type { ManagedCollectionsConfig } from "../Provenance.shapes.js";
-import { injectProvenanceCleanup, makeProvenanceCleanupHook } from "../ProvenanceCleanup.hook.js";
+import type { ManagedCollectionsConfig } from "../Provenance.shapes";
+import { injectProvenanceCleanup, makeProvenanceCleanupHook } from "../ProvenanceCleanup.hook";
+import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore";
 
-const makeStore = () =>
-  ({
-    upsert: vi.fn().mockResolvedValue(undefined),
-    find: vi.fn().mockResolvedValue(null),
-    findByDocument: vi.fn().mockResolvedValue([]),
-    dismiss: vi.fn().mockResolvedValue(undefined),
-    deleteByDocument: vi.fn().mockResolvedValue(undefined),
-  }) satisfies ProvenanceStore;
+const makeStore = () => storeDouble();
 
 const makePayload = () => ({ logger: { error: vi.fn() } }) as unknown as Payload;
 
@@ -25,21 +19,27 @@ describe("makeProvenanceCleanupHook", () => {
     const store = makeStore();
     const hook = makeProvenanceCleanupHook(() => store, "translator-provenance");
     await hook(hookArg("doc-1", "posts"));
-    expect(store.deleteByDocument).toHaveBeenCalledWith("posts", "doc-1");
+    expect(store.deleteByDocument).toHaveBeenCalledWith(
+      storedKeyOf({ kind: "collection", collection: "posts", id: "doc-1" })
+    );
   });
 
   it("stringifies a numeric id to match the stored documentId", async () => {
     const store = makeStore();
     const hook = makeProvenanceCleanupHook(() => store, "translator-provenance");
     await hook(hookArg(42, "posts"));
-    expect(store.deleteByDocument).toHaveBeenCalledWith("posts", "42");
+    expect(store.deleteByDocument).toHaveBeenCalledWith(
+      storedKeyOf({ kind: "collection", collection: "posts", id: "42" })
+    );
   });
 
   it("uses the deleted collection's slug from the hook arg", async () => {
     const store = makeStore();
     const hook = makeProvenanceCleanupHook(() => store, "translator-provenance");
     await hook(hookArg("doc-1", "pages"));
-    expect(store.deleteByDocument).toHaveBeenCalledWith("pages", "doc-1");
+    expect(store.deleteByDocument).toHaveBeenCalledWith(
+      storedKeyOf({ kind: "collection", collection: "pages", id: "doc-1" })
+    );
   });
 
   it("swallows and logs a cleanup failure — never throws (best-effort)", async () => {
@@ -52,12 +52,12 @@ describe("makeProvenanceCleanupHook", () => {
   });
 });
 
-describe("injectProvenanceCleanup", () => {
-  // No cast to Config: the narrow ManagedCollectionsConfig accepts a plain literal.
-  const config = (slugs: string[]): ManagedCollectionsConfig => ({
-    collections: slugs.map((slug) => ({ slug })),
-  });
+// No cast to Config: the narrow ManagedCollectionsConfig accepts a plain literal.
+const config = (slugs: string[]): ManagedCollectionsConfig => ({
+  collections: slugs.map((slug) => ({ slug })),
+});
 
+describe("injectProvenanceCleanup", () => {
   it("attaches the hook only to managed collections", () => {
     const store = makeStore();
     const cfg = config(["posts", "media"]);

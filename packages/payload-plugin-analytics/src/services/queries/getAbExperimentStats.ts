@@ -11,9 +11,9 @@ import {
   experimentFilter,
   convertingFilter,
 } from "../../utils/ga4/ab";
-import { getAbExperimentRecordByKey } from "./getAbExperimentRecords";
+import type { AbExperimentRecord } from "./getAbExperimentRecords";
 import { getExperimentBucketMeta } from "./getExperimentBucketMeta";
-import type { PayloadRequest } from "payload";
+import type { Lookup } from "../../types/lookup";
 
 export interface AbExperimentStats {
   buckets: AbBucketCounts[];
@@ -22,10 +22,11 @@ export interface AbExperimentStats {
 }
 
 export async function getAbExperimentStats(
-  manifestKey: string,
+  record: AbExperimentRecord,
   query: AbExperimentQuery | { dateRange: AbExperimentQuery["dateRange"] },
-  req: PayloadRequest
+  lookup: Lookup
 ): Promise<AbExperimentStats> {
+  const { manifestKey } = record;
   const pluginConfig = getPluginConfig();
   const ab = resolveAbConfig(pluginConfig.ab);
   if (!ab) throw new Error("A/B integration not configured");
@@ -70,16 +71,7 @@ export async function getAbExperimentStats(
     (convertingReport?.rows ?? []) as never
   );
 
-  const record = await getAbExperimentRecordByKey(ab.experimentsCollectionSlug, manifestKey, req);
-  const meta = record
-    ? await getExperimentBucketMeta(
-        record.parentCollection,
-        record.parentDocId,
-        record.locale ?? undefined,
-        ab,
-        req
-      )
-    : {};
+  const meta = await getExperimentBucketMeta(record, ab, lookup);
 
   const allBuckets = new Set<string>([
     ...Object.keys(exposure),
@@ -104,5 +96,5 @@ export async function getAbExperimentStats(
     return a.bucket.localeCompare(b.bucket);
   });
 
-  return { buckets, byBucketLead, startedAt: record?.startedAt ?? null };
+  return { buckets, byBucketLead, startedAt: record.startedAt || null };
 }

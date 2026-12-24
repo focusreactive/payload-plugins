@@ -11,8 +11,8 @@ interface VariantRowProps {
   series: number;
   collectionSlug: string;
   max: number;
-  onPercentageChange: (value: number) => void;
-  onDelete: () => void;
+  onPercentageChange?: (value: number) => void;
+  onDelete?: () => void;
   onSaved: () => void;
 }
 
@@ -46,13 +46,17 @@ export function VariantRow({
         {name}
       </button>
 
-      <PercentInput
-        value={variant.passPercentage}
-        min={1}
-        max={max}
-        label={name}
-        onChange={onPercentageChange}
-      />
+      {onPercentageChange ? (
+        <PercentInput
+          value={variant.passPercentage}
+          min={1}
+          max={max}
+          label={name}
+          onChange={onPercentageChange}
+        />
+      ) : (
+        <span className="ab-row__value">{variant.passPercentage}%</span>
+      )}
 
       <Popup
         className={menuOpen ? "ab-row__menu ab-row__menu--open" : "ab-row__menu"}
@@ -82,26 +86,30 @@ export function VariantRow({
             >
               Edit variant
             </PopupList.Button>
-            <PopupList.Button
-              className="ab-menu__item--danger"
-              onClick={() => {
-                close();
-                openModal(deleteModalSlug);
-              }}
-            >
-              Delete variant
-            </PopupList.Button>
+            {onDelete && (
+              <PopupList.Button
+                className="ab-menu__item--danger"
+                onClick={() => {
+                  close();
+                  openModal(deleteModalSlug);
+                }}
+              >
+                Delete variant
+              </PopupList.Button>
+            )}
           </PopupList.ButtonGroup>
         )}
       />
 
-      <ConfirmationModal
-        modalSlug={deleteModalSlug}
-        heading={`Delete “${name}”?`}
-        body="This deletes the variant and its content. Its share of traffic goes back to the original."
-        confirmLabel="Delete variant"
-        onConfirm={onDelete}
-      />
+      {onDelete && (
+        <ConfirmationModal
+          modalSlug={deleteModalSlug}
+          heading={`Delete “${name}”?`}
+          body="This deletes the variant and its content. Its share of traffic goes back to the original."
+          confirmLabel="Delete variant"
+          onConfirm={onDelete}
+        />
+      )}
       <DocumentDrawer onSave={afterDrawerAction} onDelete={afterDrawerAction} />
     </li>
   );

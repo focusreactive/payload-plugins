@@ -2,7 +2,7 @@ import { BLOG_CONFIG } from "@/lib/config/blog";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import type { Locale } from "@/lib/types";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
-import { getPayloadClient } from "@/dal/payload-client";
+import { getSite } from "@/dal/payload-client";
 import type { Page } from "@/payload-types";
 
 type GetAlternateLocalesOptions =
@@ -22,7 +22,7 @@ type GetAlternateLocalesOptions =
 export async function getAlternateLocales(
   options: GetAlternateLocalesOptions
 ): Promise<Record<string, string>> {
-  const payload = await getPayloadClient();
+  const payload = await getSite();
   const locales = I18N_CONFIG.locales.map((l) => l.code as Locale);
   const languages: Partial<Record<Locale | "x-default", string>> = {};
 
@@ -50,7 +50,6 @@ export async function getAlternateLocales(
           collection: BLOG_CONFIG.collection,
           limit: 1,
           locale,
-          overrideAccess: false,
           pagination: false,
           select: {
             slug: true,
@@ -89,7 +88,7 @@ export async function getAlternateLocales(
     if (options.breadcrumbs && options.breadcrumbs.length > 0) {
       const lastBreadcrumb = options.breadcrumbs.at(-1);
       if (lastBreadcrumb?.url) {
-        pathSegments = lastBreadcrumb.url.replace(/^\//, "").split("/").filter(Boolean);
+        pathSegments = lastBreadcrumb.url.replace(/^\//u, "").split("/").filter(Boolean);
       }
     } else if (options.slug) {
       pathSegments = options.slug.split("/").filter(Boolean);
@@ -106,7 +105,6 @@ export async function getAlternateLocales(
         collection: "page",
         limit: 1,
         locale,
-        overrideAccess: false,
         pagination: false,
         select: {
           breadcrumbs: true,

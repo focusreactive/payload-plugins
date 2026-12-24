@@ -60,6 +60,14 @@ export const endpointsInMemory = (adminAtOf?: (adminWindow: Window) => AdminOfTh
       told.push({ message: request, through: `form of ${name}` });
       return true;
     },
+    rows: {
+      operate: (field, operation) => {
+        told.push({ message: { ...field, operation }, through: `form of ${name}` });
+        return Promise.resolve({ ok: true });
+      },
+      optionsOf: () => Promise.resolve(null),
+      templatesOf: () => Promise.resolve([]),
+    },
     tell: (message) => {
       told.push({ message, through: name });
     },

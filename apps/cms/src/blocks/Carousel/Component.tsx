@@ -6,19 +6,24 @@ import React from "react";
 import { SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareRichTextProps } from "@/lib/adapters/prepareRichTextProps";
+import { type WithEditedRows, fieldOfRow } from "@/lib/visualEditing/editedRows";
 import type { CarouselBlock } from "@/payload-types";
 
-export const CarouselBlockComponent: React.FC<CarouselBlock> = ({
+export const CarouselBlockComponent: React.FC<WithEditedRows<CarouselBlock>> = ({
   heading,
   effect,
   slides,
   section,
   id,
+  editedRows,
 }) => {
-  const cards: ICarouselCardProps[] = (slides ?? []).map((slide) => ({
+  const cards: ICarouselCardProps[] = (slides ?? []).map((slide, index) => ({
     effect: effect ?? "slide",
-    image: prepareMediaProps(slide.image),
-    text: slide.text ? prepareRichTextProps(slide.text) : undefined,
+    image: prepareMediaProps(
+      slide.image,
+      fieldOfRow(editedRows, `slides.${index}.image.image`, `slides.${slide.id}.image.image`)
+    ),
+    text: slide.text ? prepareRichTextProps(slide.text, undefined, undefined, "card") : undefined,
   }));
 
   return (

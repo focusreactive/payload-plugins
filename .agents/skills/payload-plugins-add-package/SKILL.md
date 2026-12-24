@@ -29,6 +29,9 @@ That failure blocks releases of all plugins, not just the new one.
 6. Merge the PR.
 7. The next `fix:`/`feat:`/`docs:` commit in the package is released by CI.
 
+Before step 3, the package must have a guard policy entry for every collection and every endpoint it adds, and `bun run check-security` must pass at the repository root.
+Add the entries to the reference app's `access.policy.ts`, never to the plugin, and do not publish while the check reports the package.
+
 ## Reporting to the user
 
 Start by checking the real state of every step, then report it with the status block below.
@@ -114,6 +117,7 @@ Verify before publishing:
 ```bash
 cd packages/<name>
 bun run build && bun run test && bunx ultracite check
+(cd ../.. && bun run check-security)   # every collection and endpoint of the plugin has a guard policy entry
 npm pack --dry-run   # expect only dist/, README.md, package.json; check name and version
 ```
 

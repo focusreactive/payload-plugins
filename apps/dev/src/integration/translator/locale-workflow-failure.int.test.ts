@@ -1,8 +1,7 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootTestPayload, CRON_BATCH_LIMIT } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, CRON_BATCH_LIMIT, type TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
 // Its own file: the failing provider is fixed at boot, and a boot is per process (see
@@ -32,13 +31,23 @@ describe("when one locale's provider fails", () => {
     });
     const id = String(doc.id);
 
-    const res = await callEndpoint(failing.payload, "post", "/translate/enqueue", {
+    // The run endpoint refuses a run nobody is recorded as having asked for, because starting one
+    // writes with the host's rules off. Attribute this run so the retry under test is reachable.
+    const editor = {
+      ...(await failing.payload.create({
+        collection: "users",
+        data: { email: "retry@test.dev", password: "pw123456" } as never,
+      })),
+      collection: "users",
+    };
+
+    const res = await callEndpoint(failing.payload, "post", "/translator/enqueue", {
+      user: editor as never,
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr", "es"],
         collection_slug: "docs",
         collection_id: [id],
-        strategy: "overwrite",
+
         publish_on_translation: false,
       },
     });
@@ -81,7 +90,7 @@ describe("when one locale's provider fails", () => {
     const status = await callEndpoint(
       failing.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const rows =
@@ -89,19 +98,25 @@ describe("when one locale's provider fails", () => {
       [];
     expect(
       rows.map((row) => [row.input.target_lng, row.status]).sort(),
-      "a locale is finished only on its own evidence; one whose attempt failed is still owed a retry, so it reads as pending rather than as a failure to act on"
+      "a locale is finished only on its own evidence: the one whose attempt failed is still owed a retry, so it reads as work in flight rather than as a failure to act on, and the one never reached has not started at all"
     ).toEqual([
       ["de", "completed"],
       ["es", "pending"],
-      ["fr", "pending"],
+      ["fr", "running"],
     ]);
 
     // Payload backs a failed job off exponentially; only the manual-run endpoint lifts that, so the
     // retry has to go through it.
     const before = failing.translateCount();
-    const retry = await callEndpoint(failing.payload, "post", "/translate/run/:id", {
-      routeParams: { id: String((docs[0] as { id: string | number }).id) },
-    });
+    const retry = await callEndpoint(
+      failing.payload,
+      "post",
+      "/translator/run/:collection_slug/:collection_id",
+      {
+        user: editor as never,
+        routeParams: { collection_slug: "docs", collection_id: id },
+      }
+    );
     expect(retry.status, "the retry endpoint did not accept the job").toBe(204);
 
     expect(

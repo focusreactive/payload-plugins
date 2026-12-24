@@ -1,12 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Field, Payload, PayloadRequest } from "payload";
 
-import { resolveSettings } from "../../../settings.js";
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
+import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings";
+import type { TranslationProvider } from "../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap";
+import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore";
 
-import { createTranslationRoutes } from "../createTranslationRoutes.js";
-import { createFieldRoute } from "../translate-field/index.js";
+import { createTranslationRoutes } from "../createTranslationRoutes";
+import { createDismissStalenessRoute, createGetDocumentStalenessRoute } from "../staleness/route";
+import { createFieldRoute } from "../translate-field/route";
+import { translationLanguages } from "../_lib/index";
+import { checksGranted, served } from "./served";
 
 const MCP_KEYS = "mcp-api-keys";
 const USERS = "users";
@@ -28,29 +32,48 @@ function setup() {
     update: vi.fn(),
     logger: { error: vi.fn(), warn: vi.fn() },
   };
-  const taskRunnerFactory = { create: vi.fn() };
-  const provenanceServiceFactory = vi.fn();
+  const taskRunnerFactory = {
+    create: vi.fn(),
+    capabilities: { stop: true, run: true },
+    report: vi.fn(),
+  };
+  const runRecordStoreFactory = vi.fn(() => storeDouble());
+  const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const access = { check: () => true };
+  const availableCollections = new Set<CollectionSlug>(["pages" as CollectionSlug]);
+  const schemaMap = new Map([["pages", pagesFields]]) as CollectionSchemaMap;
 
-  const endpoints = [
+  const endpoints = served([
     ...createTranslationRoutes({
       taskRunnerFactory,
-      collectionConfig: { availableCollections: new Set<CollectionSlug>(["pages"]) },
-      access,
+      runRecordStoreFactory,
+      managed: { collections: availableCollections, globals: new Set<string>() },
+      schemaMap,
+      state: { fingerprintOf: () => null },
+      canHoldText: () => true,
+      holdsText: () => true,
+      checks: checksGranted,
       settings: resolveSettings({}),
-      provenanceServiceFactory,
     }),
-    createFieldRoute({
-      schemaMap: new Map([["pages", pagesFields]]) as CollectionSchemaMap,
+    ...createGetDocumentStalenessRoute({
+      managed: { collections: availableCollections, globals: new Set<string>() },
+      stalenessFactory,
+    }),
+    ...createDismissStalenessRoute({
+      managed: { collections: availableCollections, globals: new Set<string>() },
+      stalenessFactory,
+    }),
+    ...createFieldRoute({
+      managed: { collections: availableCollections, globals: new Set<string>() },
+      schemaMap,
       translationProvider,
-      inlineMarks: false,
-      access,
+      walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
     }),
-  ];
+  ]);
 
   const call = (method: string, path: string, req: Partial<PayloadRequest>) => {
-    const endpoint = endpoints.find((e) => e.method === method && e.path === `/translate${path}`);
+    const endpoint = endpoints.find((e) => e.method === method && e.path === `/translator${path}`);
     if (!endpoint) throw new Error(`no endpoint ${method} ${path}`);
     return endpoint.handler({
       payload: payload as unknown as Payload,
@@ -59,35 +82,55 @@ function setup() {
     } as PayloadRequest);
   };
 
-  return { payload, taskRunnerFactory, provenanceServiceFactory, translationProvider, call };
+  return {
+    payload,
+    taskRunnerFactory,
+    runRecordStoreFactory,
+    stalenessFactory,
+    translationProvider,
+    call,
+  };
 }
 
 type Setup = ReturnType<typeof setup>;
 type Attempt = (call: Setup["call"], slug: string, field: string) => ReturnType<Setup["call"]>;
 
-const body = (value: Record<string, unknown>) => ({ json: async () => value });
+const body = (value: Record<string, unknown>) => ({
+  headers: new Headers({ "content-type": "application/json" }),
+  json: async () => value,
+});
 
 const attempts: Record<string, Attempt> = {
-  "enqueue with explicit ids": (call, slug) =>
+  enqueue: (call, slug) =>
     call(
       "post",
       "/enqueue",
-      body({ collection_slug: slug, collection_id: ["1"], source_lng: "en", target_lng: "de" })
+      body({ collection_slug: slug, collection_id: ["1"], target_lng: "de" })
     ),
-  "enqueue with select_all": (call, slug) =>
+  "enqueue-list with select_all": (call, slug) =>
     call(
       "post",
-      "/enqueue",
-      body({
-        collection_slug: slug,
-        collection_id: ["1"],
-        select_all: true,
-        source_lng: "en",
-        target_lng: "de",
-      })
+      "/enqueue-list",
+      body({ collection_slug: slug, collection_id: ["1"], select_all: true, target_lng: "de" })
     ),
-  "cancel-by-collection": (call, slug) =>
-    call("delete", "/cancel-by-collection/:collection_slug", {
+  run: (call, slug) =>
+    call("post", "/run/:collection_slug/:collection_id", {
+      routeParams: { collection_slug: slug, collection_id: "1" },
+    }),
+  cancel: (call, slug) =>
+    call("delete", "/cancel", body({ collection_slug: slug, select_all: true })),
+  "document state": (call, slug) =>
+    call("get", "/document-state/:collection_slug/:collection_id", {
+      routeParams: { collection_slug: slug, collection_id: "1" },
+    }),
+  "list state": (call, slug) =>
+    call("get", "/list-state/:collection_slug", {
+      routeParams: { collection_slug: slug },
+      searchParams: new URLSearchParams("ids=1"),
+    }),
+  "view documents": (call, slug) =>
+    call("post", "/view-documents/:collection_slug", {
+      ...body({ locale: "en" }),
       routeParams: { collection_slug: slug },
     }),
   "document status": (call, slug) =>
@@ -125,8 +168,8 @@ describe.each([
   { slug: USERS, field: "email" },
 ])("a signed-in caller asking for $field of $slug", ({ slug, field }) => {
   it.each(Object.entries(attempts))("is refused by %s and nothing is read", async (_, attempt) => {
-    const { payload, taskRunnerFactory, provenanceServiceFactory, translationProvider, call } =
-      setup();
+    const built = setup();
+    const { payload, call } = built;
 
     const res = await attempt(call, slug, field);
 
@@ -135,8 +178,9 @@ describe.each([
     expect(payload.find).not.toHaveBeenCalled();
     expect(payload.findByID).not.toHaveBeenCalled();
     expect(payload.update).not.toHaveBeenCalled();
-    expect(taskRunnerFactory.create).not.toHaveBeenCalled();
-    expect(provenanceServiceFactory).not.toHaveBeenCalled();
-    expect(translationProvider.translate).not.toHaveBeenCalled();
+    expect(built.taskRunnerFactory.create).not.toHaveBeenCalled();
+    expect(built.runRecordStoreFactory).not.toHaveBeenCalled();
+    expect(built.stalenessFactory).not.toHaveBeenCalled();
+    expect(built.translationProvider.translate).not.toHaveBeenCalled();
   });
 });

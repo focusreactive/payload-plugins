@@ -1,6 +1,6 @@
 import type { PayloadRequest } from "payload";
 
-import { VE_READ_HEADER } from "../shared/protocol.js";
+import { VE_READ_HEADER } from "../shared/protocol";
 
 export type Enrichment = "auto" | "explicit";
 

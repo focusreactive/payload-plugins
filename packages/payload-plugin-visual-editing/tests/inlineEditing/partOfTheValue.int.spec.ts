@@ -1,13 +1,18 @@
-import type { MockInstance } from "vitest";
+import {
+  type Mock,
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Overlay, createOverlay } from "../../src/client/createOverlay";
+import { type VeIdentity, toStegaPayload } from "../../src/shared/shared";
 
-import type { Overlay } from "../../src/client/createOverlay";
-import type { VeIdentity } from "../../src/shared/shared";
-
-import { createOverlay } from "../../src/client/createOverlay";
 import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
-import { toStegaPayload } from "../../src/shared/shared";
 import { leadingWhitespaceCountOf } from "../../src/shared/shownValue";
 import { withMarker } from "../../src/shared/stegaText";
 
@@ -70,7 +75,7 @@ describe("a value the page shows only part of in the element clicked", () => {
   let main: HTMLElement;
   let overlay: Overlay | undefined;
   let open: MockInstance<typeof window.open>;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
 
   const sentToEndpoint = () =>
     fetchEndpoint.mock.calls.filter(([url]) => String(url).endsWith(VE_FIELD_EDIT_PATH));

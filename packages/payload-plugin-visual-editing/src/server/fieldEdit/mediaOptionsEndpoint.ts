@@ -1,14 +1,22 @@
-import type { Endpoint, Payload, Where } from "payload";
+import type { CollectionSlug, Payload, Where } from "payload";
 
-import type { VeMediaOptions, VeMediaOptionsRequest } from "../../shared/protocol.js";
-import type { SignedInRequest } from "./draftField.js";
+import {
+  type VeMediaOptions,
+  type VeMediaOptionsRequest,
+  VE_MEDIA_OPTIONS_PATH,
+} from "../../shared/protocol";
+import {
+  type SignedInRequest,
+  DOCUMENT_NOT_UPDATABLE,
+  draftFieldEndpoint,
+  FIELD_NOT_EDITABLE,
+} from "./draftField";
 
-import { readEditedField } from "../../shared/fieldEdit.js";
-import { descriptionFieldOf, mediaOptionOf } from "../../shared/mediaOption.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_MEDIA_OPTIONS_PATH } from "../../shared/protocol.js";
-import { DOCUMENT_NOT_UPDATABLE, draftFieldEndpoint, FIELD_NOT_EDITABLE } from "./draftField.js";
-import { shownUploadCollectionOf } from "./editedField.js";
+import { readEditedField } from "../../shared/fieldEdit";
+import { descriptionFieldOf, mediaOptionOf } from "../../shared/mediaOption";
+import { isPlainObject } from "../../shared/plainObject";
+import { callerOf } from "../storedDocument";
+import { shownUploadCollectionOf } from "./editedField";
 
 export const MEDIA_PAGE_SIZE = 24;
 
@@ -53,16 +61,15 @@ const listMedia = async (
   { locale, page, search }: VeMediaOptionsRequest,
   descriptionField: string
 ): Promise<VeMediaOptions> => {
-  const found = await payload.find({
-    collection,
+  const reader = await callerOf(payload, user);
+  const found = await reader.find({
+    collection: collection as CollectionSlug,
     context: { visualEditing: false },
     depth: 0,
     limit: MEDIA_PAGE_SIZE,
     locale,
-    overrideAccess: false,
     page,
     sort: orderOf(payload, collection),
-    user,
     where: imagesNamedLike(search),
   });
   const shownDescription = descriptionFieldOf(
@@ -77,12 +84,12 @@ const listMedia = async (
   };
 };
 
-export const mediaOptionsEndpoint = (imageDescriptionField: string): Endpoint =>
+export const mediaOptionsEndpoint = (imageDescriptionField: string) =>
   draftFieldEndpoint({
     answer: async ({ document, schema, shown }, request, req) => {
+      if (!(await document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
       const collection = shownUploadCollectionOf(shown, schema, request.key);
       if (collection === null) return FIELD_NOT_EDITABLE;
-      if (!(await document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
       return listMedia(req, collection, request, imageDescriptionField);
     },
     path: VE_MEDIA_OPTIONS_PATH,

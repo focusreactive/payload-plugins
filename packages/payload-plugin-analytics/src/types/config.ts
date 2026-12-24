@@ -1,4 +1,6 @@
+import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
+import type { ANALYTICS_CAPABILITIES } from "../constants/access";
 import type { Translations } from "../translations/types";
 import type { AnalyticsLayoutConfigInput, BlockDefinition, BlockId } from "./layout";
 import type { LeadActionsPluginConfig } from "./leadActions";
@@ -14,7 +16,9 @@ export interface Ga4Config {
   };
 }
 
-export type AccessFn = (args: { req: PayloadRequest }) => boolean | Promise<boolean>;
+export type AnalyticsCapability = (typeof ANALYTICS_CAPABILITIES)[number];
+
+export type AnalyticsOptions = GuardedPluginOptions<AnalyticsPluginConfig, AnalyticsCapability>;
 
 export interface AutoTrackLeadActionsConfig {
   phoneClicks?: boolean;
@@ -26,7 +30,10 @@ export interface AutoTrackLeadActionsConfig {
 }
 
 export interface AbIntegrationConfig {
-  /** Slug of the AB plugin's experiments collection. Default: 'ab-experiments'. */
+  /**
+   * Slug of the AB plugin's experiments collection. Default: 'ab-experiments'.
+   * Read with the user's own rights: the project's policy for it decides which experiments a user sees.
+   */
   experimentsCollectionSlug?: string;
   dimensions?: {
     experiment?: string;
@@ -61,7 +68,6 @@ export interface AnalyticsPluginConfig {
   ga4: Ga4Config;
   leadActions?: LeadActionsPluginConfig;
   autoTrackLeadActions?: AutoTrackLeadActionsConfig;
-  access?: AccessFn;
   translations?: Translations;
   mocks?: boolean;
   blocks?: Record<BlockId, Partial<BlockDefinition>>;
@@ -93,6 +99,9 @@ export interface PagesAnalyticsConfig {
     pageRef?: string;
     contentLocale?: string;
   };
-  /** Resolve a display path for a page ref ("collection:id" or a synthetic ref like "__home"). */
+  /**
+   * Resolve a display path for a page ref ("collection:id" or a synthetic ref like "__home").
+   * Called only for synthetic refs and for pages the user may read; read with `overrideAccess: false`.
+   */
   resolvePagePath?: (ref: string, req: PayloadRequest) => string | Promise<string>;
 }

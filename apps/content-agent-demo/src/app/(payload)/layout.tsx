@@ -11,6 +11,7 @@ interface Args {
 }
 
 const serverFunction: ServerFunctionClient = async function serverFunction(args) {
+  // security-allow use-server: Payload's admin server function; it dispatches only to Payload's own handlers, each given the session user's req and permissions
   "use server";
   return handleServerFunctions({
     ...args,

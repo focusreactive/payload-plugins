@@ -1,15 +1,16 @@
-import type {
-  EditorConfig,
-  LexicalNode,
-  NodeKey,
-  RangeSelection,
-  SerializedElementNode,
+import {
+  type EditorConfig,
+  type LexicalNode,
+  type NodeKey,
+  type RangeSelection,
+  type SerializedElementNode,
+  $applyNodeReplacement,
+  addClassNamesToElement,
+  ElementNode,
 } from "lexical";
 
-import { $applyNodeReplacement, addClassNamesToElement, ElementNode } from "lexical";
-
-import { isPlainObject } from "../../../shared/plainObject.js";
-import { isAllowedLinkUrl } from "../../../shared/richText/linkUrls.js";
+import { isPlainObject } from "../../../shared/plainObject";
+import { isAllowedLinkUrl } from "../../../shared/richText/linkUrls";
 
 export type LinkFields = Record<string, unknown>;
 

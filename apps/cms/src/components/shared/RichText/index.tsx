@@ -1,10 +1,9 @@
-import { LiveRichText, liveRichTextOf } from "@focus-reactive/payload-plugin-visual-editing/client";
+import { liveRichTextOf } from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 
-import { RichTextBody } from "./Body";
-import type { RichTextProps } from "./Body";
-import { renderUnsavedRichText } from "./renderUnsavedRichText";
+import { RichTextBody, type RichTextProps } from "./Body";
+import { LiveBody } from "./LiveBody";
 
 export const RichText = async ({ content, className, variant }: RichTextProps) => {
   if (!content) {
@@ -21,11 +20,8 @@ export const RichText = async ({ content, className, variant }: RichTextProps) =
   }
 
   return (
-    <LiveRichText
-      {...liveRichText}
-      action={renderUnsavedRichText.bind(null, { className, locale, variant })}
-    >
+    <LiveBody {...liveRichText} options={{ className, locale, variant }}>
       {body}
-    </LiveRichText>
+    </LiveBody>
   );
 };

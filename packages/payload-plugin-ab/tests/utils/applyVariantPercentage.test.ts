@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { applyVariantPercentage } from "../../src/utils/applyVariantPercentage";
 import type { VariantPercentageEntry } from "../../src/utils/buildPercentagePlan";
 
-function makeReq(rawRow: Record<string, unknown> | null = { id: "v1", slug: "about--x" }) {
-  const payload = {
-    update: vi.fn().mockResolvedValue({}),
-    db: {
-      findOne: vi.fn().mockResolvedValue(rawRow),
-      updateOne: vi.fn().mockResolvedValue({}),
-    },
+const makeSystem = () => {
+  const update = vi.fn().mockResolvedValue({});
+  const updatePublishedWithoutDraft = vi.fn().mockResolvedValue(true);
+  return {
+    system: { update, updatePublishedWithoutDraft } as never,
+    update,
+    updatePublishedWithoutDraft,
   };
-  return { req: { payload } as never, payload };
-}
+};
 
 const entry = (over: Partial<VariantPercentageEntry> = {}): VariantPercentageEntry => ({
   variantId: "v1",
@@ -22,89 +22,55 @@ const entry = (over: Partial<VariantPercentageEntry> = {}): VariantPercentageEnt
   ...over,
 });
 
+const apply = (system: never, over: Partial<VariantPercentageEntry>, isPublish = true) =>
+  applyVariantPercentage({ collectionSlug: "pages", entry: entry(over), isPublish, system });
+
 describe("applyVariantPercentage", () => {
   it("writes only the draft when the original is saved as a draft", async () => {
-    const { req, payload } = makeReq();
-    await applyVariantPercentage({
-      collectionSlug: "pages",
-      entry: entry(),
-      isPublish: false,
-      req,
-    });
-    expect(payload.update).toHaveBeenCalledTimes(1);
-    expect(payload.update.mock.calls[0][0]).toMatchObject({ draft: true, id: "v1" });
-    expect(payload.db.updateOne).not.toHaveBeenCalled();
+    const { system, update, updatePublishedWithoutDraft } = makeSystem();
+    await apply(system, {}, false);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ draft: true, id: "v1" });
+    expect(updatePublishedWithoutDraft).not.toHaveBeenCalled();
   });
 
   it("publishes cleanly with a single update when the variant has no unpublished changes", async () => {
-    const { req, payload } = makeReq();
-    await applyVariantPercentage({ collectionSlug: "pages", entry: entry(), isPublish: true, req });
-    expect(payload.update).toHaveBeenCalledTimes(1);
-    expect(payload.update.mock.calls[0][0]).not.toHaveProperty("draft");
-    expect(payload.db.updateOne).not.toHaveBeenCalled();
+    const { system, update, updatePublishedWithoutDraft } = makeSystem();
+    await apply(system, {});
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0]?.[0]).not.toHaveProperty("draft");
+    expect(updatePublishedWithoutDraft).not.toHaveBeenCalled();
   });
 
-  it("writes the draft and patches the published row when the variant is dirty", async () => {
-    const { req, payload } = makeReq();
-    await applyVariantPercentage({
-      collectionSlug: "pages",
-      entry: entry({ isDirty: true }),
-      isPublish: true,
-      req,
-    });
-    expect(payload.update.mock.calls[0][0]).toMatchObject({ draft: true });
-    expect(payload.db.findOne).toHaveBeenCalledTimes(1);
-    expect(payload.db.updateOne.mock.calls[0][0].data).toMatchObject({
+  it("writes the draft and the published value without publishing a dirty variant's draft", async () => {
+    const { system, update, updatePublishedWithoutDraft } = makeSystem();
+    await apply(system, { isDirty: true });
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ draft: true });
+    expect(updatePublishedWithoutDraft).toHaveBeenCalledWith({
+      collection: "pages",
       id: "v1",
-      slug: "about--x",
-      _abPassPercentage: 30,
+      data: { _abPassPercentage: 30 },
     });
   });
 
-  it("never touches the published row of a variant that was never published", async () => {
-    const { req, payload } = makeReq();
-    await applyVariantPercentage({
-      collectionSlug: "pages",
-      entry: entry({ isDirty: true, publishedPercentage: null }),
-      isPublish: true,
-      req,
-    });
-    expect(payload.update).toHaveBeenCalledTimes(1);
-    expect(payload.db.updateOne).not.toHaveBeenCalled();
+  it("never touches the published value of a variant that was never published", async () => {
+    const { system, update, updatePublishedWithoutDraft } = makeSystem();
+    await apply(system, { isDirty: true, publishedPercentage: null });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(updatePublishedWithoutDraft).not.toHaveBeenCalled();
   });
 
   it("skips the published write when the published value already matches", async () => {
-    const { req, payload } = makeReq();
-    await applyVariantPercentage({
-      collectionSlug: "pages",
-      entry: entry({ isDirty: true, publishedPercentage: 30 }),
-      isPublish: true,
-      req,
-    });
-    expect(payload.update).toHaveBeenCalledTimes(1);
-    expect(payload.db.updateOne).not.toHaveBeenCalled();
+    const { system, update, updatePublishedWithoutDraft } = makeSystem();
+    await apply(system, { isDirty: true, publishedPercentage: 30 });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(updatePublishedWithoutDraft).not.toHaveBeenCalled();
   });
 
   it("skips the draft write when the draft value already matches", async () => {
-    const { req, payload } = makeReq();
-    await applyVariantPercentage({
-      collectionSlug: "pages",
-      entry: entry({ isDirty: true, draftPercentage: 30 }),
-      isPublish: true,
-      req,
-    });
-    expect(payload.update).not.toHaveBeenCalled();
-    expect(payload.db.updateOne).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not write when the raw row disappeared", async () => {
-    const { req, payload } = makeReq(null);
-    await applyVariantPercentage({
-      collectionSlug: "pages",
-      entry: entry({ isDirty: true }),
-      isPublish: true,
-      req,
-    });
-    expect(payload.db.updateOne).not.toHaveBeenCalled();
+    const { system, update, updatePublishedWithoutDraft } = makeSystem();
+    await apply(system, { isDirty: true, draftPercentage: 30 });
+    expect(update).not.toHaveBeenCalled();
+    expect(updatePublishedWithoutDraft).toHaveBeenCalledTimes(1);
   });
 });

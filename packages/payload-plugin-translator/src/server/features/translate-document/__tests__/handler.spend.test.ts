@@ -1,44 +1,49 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
 
-import { TranslateDocumentHandler } from "../handler.js";
-import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TranslateDocumentInput } from "../model.js";
+import { translateDocument } from "../translateDocument";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index";
+import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap";
+import { pipelineResult } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index";
 
-vi.mock("../../../../core/translation-pipeline/index.js", () => ({
-  translateContent: vi
-    .fn()
-    .mockResolvedValue({ translatedData: { title: "Titel" }, translatedPaths: ["title"] }),
-}));
+vi.mock("../../../../core/translation-pipeline/index", async () => {
+  const fixture =
+    await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult");
+  return {
+    translateContent: vi.fn().mockResolvedValue(fixture.pipelineResult({ title: "Titel" })),
+  };
+});
 
-vi.mock("../translationPermission.js", () => ({
+vi.mock("../../../shared/access/permission", () => ({
   rebuildRequester: vi.fn().mockResolvedValue(null),
   checkTranslationPermission: vi.fn(),
   mayWrite: vi.fn().mockResolvedValue(true),
 }));
 
 const mocks = async () => ({
-  translate: (await import("../../../../core/translation-pipeline/index.js"))
+  translate: (await import("../../../../core/translation-pipeline/index"))
     .translateContent as ReturnType<typeof vi.fn>,
-  permission: (await import("../translationPermission.js"))
+  permission: (await import("../../../shared/access/permission"))
     .checkTranslationPermission as ReturnType<typeof vi.fn>,
 });
 
 // Payload decides retries from the job's attempt count; there is no per-error "final" flag. So the
 // answer to "three retries against a rule that will not change" is not to suppress the retries but to
 // ask before paying: a refusal then costs three cheap checks instead of three translations.
-describe("TranslateDocumentHandler — a refusal costs nothing at the provider", () => {
-  let handler: TranslateDocumentHandler;
+describe("translateDocument — a refusal costs nothing at the provider", () => {
+  let deps: TranslateDocumentDeps;
   let payload: Payload;
 
   const input = (): TranslateDocumentInput => ({
-    collection: "posts" as CollectionSlug,
-    collectionId: "doc-123",
+    lists: DEFAULT_LIST_POLICY,
+    document: { kind: "collection", collection: "posts", id: "doc-123" },
     sourceLng: "en",
     targetLng: "de",
-    strategy: "overwrite",
     publishOnTranslation: false,
+    stillAskedToPublish: async () => true,
+    previousAttempts: 0,
   });
 
   beforeEach(async () => {
@@ -55,16 +60,16 @@ describe("TranslateDocumentHandler — a refusal costs nothing at the provider",
       collections: { posts: { config: { versions: { drafts: true } } } },
     } as unknown as Payload;
 
-    handler = new TranslateDocumentHandler(provider, schemaMap);
+    deps = { translationProvider: provider, schemaMap };
     const { translate } = await mocks();
-    translate.mockResolvedValue({ title: "Titel" });
+    translate.mockResolvedValue(pipelineResult({ title: "Titel" }));
   });
 
   it("never calls the translation pipeline when the write is refused", async () => {
     const { translate, permission } = await mocks();
     permission.mockResolvedValue(false);
 
-    await handler.handle(payload, input(), {}).catch(() => undefined);
+    await translateDocument(deps, payload, input(), {}).catch(() => undefined);
 
     expect(translate).not.toHaveBeenCalled();
   });
@@ -73,7 +78,7 @@ describe("TranslateDocumentHandler — a refusal costs nothing at the provider",
     const { translate, permission } = await mocks();
     permission.mockResolvedValue(true);
 
-    await handler.handle(payload, input(), {});
+    await translateDocument(deps, payload, input(), {});
 
     expect(translate).toHaveBeenCalled();
   });
@@ -87,10 +92,10 @@ describe("TranslateDocumentHandler — a refusal costs nothing at the provider",
     });
     translate.mockImplementation(async () => {
       order.push("translate");
-      return { title: "Titel" };
+      return pipelineResult({ title: "Titel" });
     });
 
-    await handler.handle(payload, input(), {});
+    await translateDocument(deps, payload, input(), {});
 
     expect(order).toEqual(["ask", "translate"]);
   });

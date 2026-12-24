@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { PayloadJob } from "../store/types.js";
-import { owedIfGaveUp } from "../model/owedIfGaveUp.js";
+import type { PayloadJob } from "../store/types";
+import { owedIfGaveUp } from "../model/owedIfGaveUp";
 
 const TASK = "translate-locale";
 
@@ -10,20 +10,16 @@ const run = (parts: Partial<PayloadJob> = {}): PayloadJob =>
     id: 7,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
-    input: {
-      collection_slug: "docs",
-      collection_id: "doc-1",
-      source_lng: "en",
-      target_lngs: ["de", "fr", "es"],
-      strategy: "overwrite",
-    },
+    input: { handle: "run-1", locales: ["de", "fr", "es"] },
     ...parts,
   }) as PayloadJob;
 
 const tried = (locale: string, totalTried: number) => ({ [TASK]: { [locale]: { totalTried } } });
 
+const RUN_LOCALES = ["de", "fr", "es"];
+
 const locales = (job: PayloadJob, target: string, limit: number) =>
-  owedIfGaveUp(job, TASK, target, limit).map((task) => task.input.targetLng);
+  owedIfGaveUp({ job, taskName: TASK, target, retryLimit: limit, locales: RUN_LOCALES });
 
 describe("owedIfGaveUp", () => {
   it("says nothing while the run still has an attempt left for the locale", () => {

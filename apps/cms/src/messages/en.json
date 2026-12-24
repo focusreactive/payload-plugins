@@ -36,6 +36,7 @@
     "search": {
       "all": "All",
       "label": "Search articles",
+      "placeholder": "Search articles",
       "open": "Search articles",
       "close": "Close search",
       "clear": "Clear search"
@@ -54,6 +55,28 @@
     "metadata": {
       "title": "Announcements",
       "description": "{count, plural, =0 {No announcements} =1 {1 announcement} other {# announcements}} for tenant {tenant}"
+    }
+  },
+  "search": {
+    "metaTitle": "Search",
+    "eyebrow": "Search",
+    "title": "Find a page or article",
+    "description": "Search every product page and Journal article by topic, feature or question.",
+    "label": "Search the site",
+    "placeholder": "Try “forecast” or “pricing”",
+    "clear": "Clear search",
+    "resultCount": "{count, plural, one {# result} other {# results}} for “{query}”",
+    "types": {
+      "page": "Page",
+      "post": "Article"
+    },
+    "noResults": {
+      "title": "Nothing matches “{query}”",
+      "description": "Try a shorter word or another way to say it."
+    },
+    "error": {
+      "title": "Search is unavailable right now",
+      "description": "Please try again in a moment."
     }
   }
 }

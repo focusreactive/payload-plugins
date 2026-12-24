@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../../utils/style";
 
@@ -59,12 +58,12 @@ export function Tooltip({
   const [coords, setCoords] = useState<Coords | null>(null);
   const isOpen = coords != null;
 
-  const open = useCallback(() => {
+  const open = () => {
     const el = triggerRef.current;
     if (el) setCoords(computeCoords(el.getBoundingClientRect(), side, align, width));
-  }, [side, align, width]);
+  };
 
-  const close = useCallback(() => setCoords(null), []);
+  const close = () => setCoords(null);
 
   useEffect(() => {
     if (!isOpen) return;

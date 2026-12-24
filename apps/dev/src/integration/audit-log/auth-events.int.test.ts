@@ -13,8 +13,9 @@ import {
   SERVICE_KEYS_SLUG,
   targetEvents,
   timestampAfterEverythingSoFar,
+  type AuditEventRow,
+  type AuditTestPayload,
 } from "./bootAuditPayload";
-import type { AuditEventRow, AuditTestPayload } from "./bootAuditPayload";
 
 let ctx: AuditTestPayload;
 beforeAll(async () => {
@@ -101,10 +102,9 @@ describe("auth events in real flows", () => {
       ...Array.from({ length: MAX_LOGIN_ATTEMPTS }, () => "invalid_credentials"),
       "locked",
     ]);
-    expect(failures.at(-1)?.actor).toMatchObject({
-      type: "anonymous",
-      label: "locked@example.com",
-    });
+    expect(failures.at(-1)?.actor).toMatchObject({ type: "anonymous", label: null });
+    expect(new Set(failures.map((event) => event.metadata?.identifierHash)).size).toBe(1);
+    expect(JSON.stringify(failures)).not.toContain("locked@example.com");
   });
 
   it("an SSO route that adds a session to a user through the database adapter records nothing", async () => {

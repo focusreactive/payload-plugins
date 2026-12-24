@@ -1,5 +1,8 @@
-import { CTX_ACTOR } from "@focus-reactive/payload-plugin-audit-log";
-import type { AuditActorInput, AuditRef } from "@focus-reactive/payload-plugin-audit-log";
+import {
+  CTX_ACTOR,
+  type AuditActorInput,
+  type AuditRef,
+} from "@focus-reactive/payload-plugin-audit-log";
 import type { PayloadRequest } from "payload";
 
 import type { PayloadMcpApiKey, User } from "@/payload-types";

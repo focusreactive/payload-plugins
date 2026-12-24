@@ -9,6 +9,7 @@ describe("TabsNav", () => {
         active="lead-actions"
         onChange={() => {}}
         counts={{ leads: 1842, sessions: 18234 }}
+        sessionsEnabled
       />
     );
     expect(screen.getByText("Overview")).toBeInTheDocument();
@@ -20,8 +21,17 @@ describe("TabsNav", () => {
 
   it("invokes onChange when clicking a tab", () => {
     const onChange = vi.fn();
-    render(<TabsNav active="overview" onChange={onChange} />);
+    render(<TabsNav active="overview" onChange={onChange} sessionsEnabled />);
     fireEvent.click(screen.getByText("Sessions"));
     expect(onChange).toHaveBeenCalledWith("sessions");
+  });
+
+  it("shows the Sessions and A/B tabs only to users who may open them", () => {
+    const { rerender } = render(<TabsNav active="overview" onChange={() => {}} />);
+    expect(screen.queryByText("Sessions")).toBeNull();
+    expect(screen.queryByText("A/B")).toBeNull();
+    rerender(<TabsNav active="overview" onChange={() => {}} abEnabled />);
+    expect(screen.queryByText("Sessions")).toBeNull();
+    expect(screen.getByText("A/B")).toBeInTheDocument();
   });
 });

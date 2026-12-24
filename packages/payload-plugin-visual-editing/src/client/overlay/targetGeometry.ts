@@ -1,13 +1,13 @@
-import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
-import { DATA_VE_LAYER_ATTR, DATA_VE_TARGET_ATTR } from "./constants.js";
-import { hidesItsContent, hidesItsText, isAtMostAPixel, isSqueezedToAPixel } from "./drawnText.js";
+import { DATA_VE_PATH_ATTR } from "../../shared/protocol";
+import { DATA_VE_LAYER_ATTR, DATA_VE_TARGET_ATTR } from "./constants";
+import { hidesItsContent, hidesItsText, isAtMostAPixel, isSqueezedToAPixel } from "./drawnText";
 import {
   PSEUDO_ELEMENTS,
   isVisibleColor,
   paints,
   paintsAnImageOfItsOwn,
   pseudoElementPaints,
-} from "./paint.js";
+} from "./paint";
 
 export const DATA_VE_COVER_ATTR = "data-ve-cover";
 
@@ -155,7 +155,7 @@ const isDrawnText = (
   if (!parent || !textNode.ownerDocument.defaultView) return true;
   if (hidesItsText(styleOf(parent))) return false;
   let isInsideTarget = true;
-  for (let element: Element | null = parent; element && boundary.contains(element); ) {
+  for (let element: Element | null = parent; element && boundary.contains(element);) {
     if (hidesItsContent(styleOf(element))) return false;
     if (isInsideTarget && squeezesItsContent(element, measure)) return false;
     if (element === target) isInsideTarget = false;
@@ -293,7 +293,7 @@ const pinnedCoversOver = (target: HTMLElement, rect: DOMRect, measure: Measure):
   return covers;
 };
 
-const isPinned = (element: Element, measure: Measure): boolean =>
+export const isPinned = (element: Element, measure: Measure): boolean =>
   pinnedAncestorOf(element, measure) !== null;
 
 const MEDIA = "audio, canvas, iframe, img, object, picture, svg, video";
@@ -426,7 +426,7 @@ const createsStackingContext = (style: CSSStyleDeclaration, parent: CSSStyleDecl
 const stackingOf = (element: Element, below: Element | null, measure: Measure): Stacking => {
   if (!element.ownerDocument.defaultView) return [0, 0];
   let stacking: Stacking = [0, 0];
-  for (let current: Element | null = element; current && current !== below; ) {
+  for (let current: Element | null = element; current && current !== below;) {
     const style = measure.styleOf(current) as CSSStyleDeclaration;
     const parent = current.parentElement ? measure.styleOf(current.parentElement) : null;
     if (createsStackingContext(style, parent)) {
@@ -467,6 +467,30 @@ const isPassedThrough = (
     )) ||
   isStackedOver(target, element, measuring.measure);
 
+const pinnedLayersDrawnOver = (
+  target: HTMLElement,
+  rect: DOMRect,
+  measuring: Measuring
+): DOMRect[] => {
+  const { measure } = measuring;
+  const layers = new Map<Element, DOMRect>();
+  const y = rect.top + rect.height / 2;
+  const xs = [rect.left + PROBE_INSET_PX, rect.left + rect.width / 2, rect.right - PROBE_INSET_PX];
+  for (const x of xs) {
+    const point = { x, y };
+    const topmost = measure
+      .paintedAt(point, target.ownerDocument)
+      .find((element) => !isOfTheOverlay(element));
+    if (!topmost || target.contains(topmost) || topmost.contains(target)) continue;
+    const pinned = pinnedAncestorOf(topmost, measure);
+    if (!pinned || pinned.contains(target) || layers.has(pinned)) continue;
+    if (!isPassedThrough(topmost, target, point, measuring)) {
+      layers.set(pinned, measure.boxOf(pinned));
+    }
+  }
+  return [...layers.values()];
+};
+
 const topmostOf = (
   hits: readonly HTMLElement[],
   point: Point,
@@ -493,6 +517,7 @@ export interface TargetGeometry {
   shownTextRectsOf(target: HTMLElement, texts: readonly Text[]): DOMRect[];
   coversOutside(target: HTMLElement): DOMRect[];
   coversOver(target: HTMLElement): DOMRect[];
+  coversBeneathFrame(target: HTMLElement): DOMRect[];
   topmostAt(hits: readonly HTMLElement[], point: Point): HTMLElement | null;
   isDrawnText(text: Text, target: Element, boundary: Element): boolean;
   drawsAt(control: Element, point: Point): boolean;
@@ -568,6 +593,10 @@ export const measureTargets = (
     drawsAt: (control, point) => drawsAt(control, point, measuring),
     isDrawnText: (text, target, boundary) => isDrawnText(text, target, boundary, measure),
     isPassedThrough: (element, target, point) => isPassedThrough(element, target, point, measuring),
+    coversBeneathFrame: (target) => [
+      ...coversOutside(target),
+      ...pinnedLayersDrawnOver(target, boxOf(target), measuring),
+    ],
     coversOver: (target) => [
       ...coversOutside(target),
       ...pinnedCoversOver(target, boxOf(target), measure),

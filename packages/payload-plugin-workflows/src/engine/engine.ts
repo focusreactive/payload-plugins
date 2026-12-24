@@ -37,11 +37,11 @@ import type {
   SystemActor,
   ViewActionReason,
   WorkflowDefinition,
-} from "../types.js";
-import { TEXT_MAX_LENGTH } from "../constants.js";
-import { definitionVersionOf } from "../define.js";
-import { labelText } from "../vocabulary.js";
-import { WorkflowError, type WorkflowErrorCode } from "./errors.js";
+} from "../types";
+import { TEXT_MAX_LENGTH } from "../constants";
+import { definitionVersionOf } from "../define";
+import { labelText } from "../vocabulary";
+import { WorkflowError, type WorkflowErrorCode } from "./errors";
 
 /** Guards against definitions whose conditions bounce between stages forever. */
 export const CASCADE_LIMIT = 50;
@@ -174,10 +174,8 @@ const isAssigned = (activity: ActivityDef, state: InstanceState, caller: Caller)
 
 const callerContext = (
   state: InstanceState,
-  env: Env,
-  stage: StageDef | undefined,
-  activity: ActivityDef,
-  caller: Caller
+  { stage, activity }: { stage: StageDef | undefined; activity: ActivityDef },
+  { caller, env }: { caller: Caller; env: Env }
 ): CallerContext => ({
   ...conditionContext(state, env, stage),
   actor: caller.actor,
@@ -250,6 +248,39 @@ const isDate = (value: unknown): boolean =>
 /** A problem with free text that is too long to keep in the history, or `null`. */
 const lengthProblem = (value: string, max = TEXT_MAX_LENGTH): string | null =>
   value.length > max ? `must be at most ${max} characters` : null;
+
+const START_VALUE_MAX_JSON_LENGTH = 16_384;
+
+const startValueProblem = (value: unknown): string | null => {
+  if (typeof value === "string") {
+    return lengthProblem(value);
+  }
+  const size = JSON.stringify(value ?? null)?.length ?? 0;
+  return size > START_VALUE_MAX_JSON_LENGTH
+    ? `must be at most ${START_VALUE_MAX_JSON_LENGTH} characters as JSON`
+    : null;
+};
+
+const assigneeFields = (def: WorkflowDefinition): Set<string> =>
+  new Set(
+    def.stages.flatMap((stage) =>
+      activitiesOf(stage).flatMap((activity) => (activity.assignee ? [activity.assignee] : []))
+    )
+  );
+
+// A starter who could fill an assignee field could pick themselves as their own reviewer.
+const startInputProblem = (def: WorkflowDefinition, fields: Patch, actor: Actor): string | null => {
+  const assignees = assigneeFields(def);
+  const problems = Object.entries(fields ?? {}).flatMap(([key, value]) => {
+    const problem = startValueProblem(value);
+    if (problem) {
+      return [`field "${key}" ${problem}`];
+    }
+    const self = actor.id !== undefined && value !== null && String(value) === actor.id;
+    return assignees.has(key) && self ? [`field "${key}" cannot assign the starter`] : [];
+  });
+  return problems.length > 0 ? `start fields: ${problems.join("; ")}.` : null;
+};
 
 /** A problem with a caller-supplied param value, or `null`. */
 const paramProblem = (def: ParamDef, value: unknown): string | null => {
@@ -388,7 +419,7 @@ export type Verdict =
         "instance-not-active" | "activity-not-active" | "not-allowed"
       >;
       reason: string;
-      reasonCode: Exclude<ViewActionReason, "error">;
+      reasonCode: Exclude<ViewActionReason, "error" | "access">;
     };
 
 /**
@@ -397,11 +428,12 @@ export type Verdict =
  */
 export const verdictFor = (
   state: InstanceState,
-  stage: StageDef | undefined,
-  activity: ActivityDef,
-  action: CallerActionDef,
-  caller: Caller,
-  env: Env
+  {
+    stage,
+    activity,
+    action,
+  }: { stage: StageDef | undefined; activity: ActivityDef; action: CallerActionDef },
+  { caller, env }: { caller: Caller; env: Env }
 ): Verdict => {
   if (state.status !== "active") {
     return {
@@ -420,7 +452,7 @@ export const verdictFor = (
       reasonCode: "not-active",
     };
   }
-  const ctx = callerContext(state, env, stage, activity, caller);
+  const ctx = callerContext(state, { stage, activity }, { caller, env });
   if (!ctx.assigned) {
     return {
       allowed: false,
@@ -484,7 +516,11 @@ export const mayAbort = (
         return false;
       }
       try {
-        return verdictFor(state, stage, activity, action as CallerActionDef, caller, env).allowed;
+        return verdictFor(
+          state,
+          { stage, activity, action: action as CallerActionDef },
+          { caller, env }
+        ).allowed;
       } catch {
         return false;
       }
@@ -759,6 +795,10 @@ export const start = (
         `start fields: ${quoted(notInput)} cannot be supplied when starting; only fields declared with \`input: true\` can.`
       );
     }
+    const problem = startInputProblem(def, input.fields, input.actor);
+    if (problem) {
+      throw new WorkflowError("invalid-patch", problem);
+    }
     fields = applyPatch(def, fields, input.fields, "start fields");
   }
   const stage = findStage(def, def.initialStage);
@@ -801,8 +841,7 @@ export const fire = (
   def: WorkflowDefinition,
   state: InstanceState,
   input: { activity?: string; action: string; params?: Record<string, unknown> },
-  caller: Caller,
-  env: Env
+  { caller, env }: { caller: Caller; env: Env }
 ): Result => {
   assertActive(state);
   const stage = findStage(def, state.stage);
@@ -827,7 +866,7 @@ export const fire = (
     );
   }
   const callable = action as CallerActionDef;
-  const verdict = verdictFor(state, stage, activity, callable, caller, env);
+  const verdict = verdictFor(state, { stage, activity, action: callable }, { caller, env });
   if (!verdict.allowed) {
     throw new WorkflowError(verdict.code, verdict.reason);
   }
@@ -835,7 +874,7 @@ export const fire = (
   const patch =
     typeof callable.set === "function"
       ? evaluate(`activity "${activity.name}" action "${action.name}" set`, callable.set, {
-          ...callerContext(state, env, stage, activity, caller),
+          ...callerContext(state, { stage, activity }, { caller, env }),
           params,
         })
       : callable.set;
@@ -872,8 +911,13 @@ export const patchFields = (
 export const recordEffect = (
   def: WorkflowDefinition | undefined,
   state: InstanceState,
-  effect: Pick<QueuedEffect, "name" | "stage" | "visit"> & { job?: string },
-  outcome: { status: "done" | "failed"; error?: string; set?: Patch },
+  {
+    effect,
+    outcome,
+  }: {
+    effect: Pick<QueuedEffect, "name" | "stage" | "visit"> & { job?: string };
+    outcome: { status: "done" | "failed"; error?: string; set?: Patch };
+  },
   env: Env
 ): Result => {
   const reported = outcome.set && Object.keys(outcome.set).length > 0 ? outcome.set : undefined;

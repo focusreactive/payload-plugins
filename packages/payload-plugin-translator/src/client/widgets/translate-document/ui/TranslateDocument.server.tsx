@@ -1,39 +1,31 @@
-import { headers as getHeaders } from "next/headers";
-import type { BeforeDocumentControlsServerProps, CollectionConfig } from "payload";
+import type { BeforeDocumentControlsServerProps } from "payload";
 
-import type { AccessGuard } from "../../../../types/AccessGuard.js";
-import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
-import { hasDraftsEnabled } from "payload/shared";
-import { resolveAutoTranslateSummary } from "../../../entities/translation/model/autoTranslateSummary.js";
+import type { DocumentAddress } from "../../../entities/translation/index";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices";
 
-import TranslateDocument from "./TranslateDocument.js";
+import TranslateDocument from "./TranslateDocument";
 
-type TranslateDocumentServerProps = BeforeDocumentControlsServerProps & {
-  collection: CollectionConfig;
-  access: AccessGuard;
-  targetSelection: TargetSelectionMode;
+type OnACollectionDocument = { collectionSlug: string; globalSlug?: undefined };
+type OnAGlobal = { globalSlug: string; collectionSlug?: undefined };
+
+type TranslateDocumentServerProps = BeforeDocumentControlsServerProps &
+  (OnACollectionDocument | OnAGlobal);
+
+const addressOf = (props: TranslateDocumentServerProps): DocumentAddress | null => {
+  if (props.globalSlug !== undefined) return { kind: "global", global: props.globalSlug };
+  if (!props.id) return null;
+  return { kind: "collection", collection: props.collectionSlug, id: String(props.id) };
 };
 
 async function TranslateDocumentServer(props: TranslateDocumentServerProps) {
-  const headers = await getHeaders();
-  const hasAccess = await props.access.check({
-    req: { user: props.user, headers, payload: props.payload },
-  });
+  const document = addressOf(props);
+  if (document === null) return null;
 
-  if (!hasAccess) return null;
-  if (!props.id) return null;
-
-  const hasDrafts = hasDraftsEnabled(props.collection);
-  const autoTranslate = resolveAutoTranslateSummary(
-    props.collection,
-    props.payload.config.localization ? props.payload.config.localization.defaultLocale : undefined
-  );
-
+  const { localization } = props.payload.config;
   return (
     <TranslateDocument
-      hasDrafts={hasDrafts}
-      autoTranslate={autoTranslate}
-      targetSelection={props.targetSelection}
+      document={document}
+      locales={localization ? localeChoicesOf(localization.locales) : []}
     />
   );
 }

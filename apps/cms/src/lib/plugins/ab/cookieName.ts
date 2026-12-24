@@ -1,7 +1,7 @@
 export function manifestKeyToExpId(manifestKey: string): string {
   return decodeURIComponent(manifestKey)
-    .replace(/^\/+/, "")
-    .replace(/\/+$/, "")
+    .replace(/^\/+/u, "")
+    .replace(/\/+$/u, "")
     .replaceAll("/", "_");
 }
 

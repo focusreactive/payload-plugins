@@ -2,85 +2,77 @@
 
 ## Full Example
 
-Configuration with all main options.
-
 ```ts
-// payload.config.ts
-import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
+// src/access.policy.ts
+import { defineAccessPolicy, gate, nobody } from "@focus-reactive/payload-plugin-guard";
 
-export default buildConfig({
-  plugins: [
-    commentsPlugin({
-      enabled: true,
-      collections: [
-        { slug: "pages", titleField: "title" },
-        { slug: "posts", titleField: "title" },
-        { slug: "products", titleField: "name" },
-      ],
-      usernameFieldPath: "name",
-      tenant: {
-        enabled: true,
-        collectionSlug: "tenants",
-        documentTenantField: "tenant",
-      },
-      overrides: {
-        access: {
-          read: ({ req }) => !!req.user,
-          create: ({ req }) => !!req.user,
-          update: ({ req }) => !!req.user,
-          delete: ({ req }) => req.user?.role === "admin",
-        },
-        fields: (defaultFields) => [
-          ...defaultFields,
-          {
-            name: "priority",
-            type: "select",
-            options: ["low", "medium", "high"],
-          },
-        ],
-      },
-      translations: {
-        fr: {
-          label: "Commentaires",
-          add: "Ajouter un commentaire",
-          comment: "Commenter",
-          resolve: "Résoudre",
-          reopen: "Rouvrir",
-          delete: "Supprimer",
-          cancel: "Annuler",
-        },
-      },
-    }),
-  ],
+const hasRole = (...roles: string[]) =>
+  gate(({ req }) =>
+    req.user?.collection === "users" ? (req.user.roles ?? []).some((role) => roles.includes(role)) : false
+  );
+
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    // ...your collections
+    comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
+    "comment-reads": { create: nobody, read: nobody, update: nobody, delete: nobody },
+  },
+  globals: {
+    // ...your globals
+  },
+  jobs: { run: hasRole("admin"), queue: hasRole("admin"), cancel: hasRole("admin") },
+  plugins: {
+    "comments-plugin": {
+      view: hasRole("admin", "editor", "reviewer"),
+      comment: hasRole("admin", "editor", "reviewer"),
+      resolve: hasRole("admin", "editor"),
+      moderate: hasRole("admin"),
+    },
+  },
 });
 ```
 
----
-
-## Stylesheet Import
-
-In your admin's custom global CSS file (e.g. `app/(payload)/custom.scss`):
-
-```css
-@import "@focus-reactive/payload-plugin-comments/styles.css";
-```
-
-Or in a TypeScript entry point:
-
 ```ts
-import "@focus-reactive/payload-plugin-comments/styles.css";
+// payload.config.ts
+import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
+import { accessPolicy } from "./access.policy";
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [
+      commentsPlugin({
+        collections: [
+          { slug: "pages", titleField: "title" },
+          { slug: "products", titleField: "name" },
+        ],
+        globals: ["settings"],
+        usernameFieldPath: "name",
+        access: accessPolicy.plugins["comments-plugin"],
+        overrides: {
+          fields: [{ name: "priority", type: "select", options: ["low", "medium", "high"] }],
+        },
+        translations: {
+          fr: { label: "Commentaires", add: "Ajouter un commentaire", resolve: "Résoudre" },
+        },
+      }),
+    ],
+  })
+);
 ```
 
 ---
 
 ## Nested Username Field
 
-When the display name lives inside a nested object on the users collection.
-
 ```ts
-// Users collection has: { profile: { displayName: string } }
+// The admin user collection has: { profile: { displayName: string } }
 commentsPlugin({
+  collections: [{ slug: "pages", titleField: "title" }],
   usernameFieldPath: "profile.displayName",
+  access: accessPolicy.plugins["comments-plugin"],
 });
 ```
 
@@ -92,18 +84,30 @@ commentsPlugin({
 import { multiTenantPlugin } from "@payloadcms/plugin-multi-tenant";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 
-export default buildConfig({
-  plugins: [
-    multiTenantPlugin({
-      collections: { pages: {}, posts: {} },
-    }),
-    commentsPlugin({
-      tenant: {
-        enabled: true,
-        collectionSlug: "tenants",
-        documentTenantField: "tenant",
-      },
-    }),
-  ],
-});
+const isSuperAdmin = (user) => user?.roles?.includes("super-admin") ?? false;
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [
+      multiTenantPlugin({
+        collections: { pages: {}, posts: {} },
+        userHasAccessToAllTenants: isSuperAdmin,
+      }),
+      commentsPlugin({
+        collections: [
+          { slug: "pages", titleField: "title" },
+          { slug: "posts", titleField: "title" },
+        ],
+        access: accessPolicy.plugins["comments-plugin"],
+        tenant: {
+          enabled: true,
+          collectionSlug: "tenants",
+          documentTenantField: "tenant",
+          userHasAccessToAllTenants: isSuperAdmin,
+        },
+      }),
+    ],
+  })
+);
 ```

@@ -17,11 +17,6 @@ export type SerializedTextNode = SerializedLexicalNode & {
   text: string;
 };
 
-/** An element node that carries children (e.g. the editor root, paragraphs). */
-export type SerializedRootNode = SerializedLexicalNode & {
-  children: SerializedLexicalNode[];
-};
-
 /**
  * Serialized Lexical root structure as stored in Payload CMS richText fields.
  * Wraps the root node in a { root: ... } object.

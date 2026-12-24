@@ -4,10 +4,9 @@ import { BLOG_CONFIG } from "@/lib/config/blog";
 import type { Locale } from "@/lib/types";
 import { EmptyState } from "@/components/EmptyState";
 import { Pagination } from "@/components/Pagination";
+import { DimWhilePending, PendingNavigationProvider } from "@/components/PendingNavigation";
 import { SectionHeading } from "@/components/SectionHeading";
 
-import { BlogFilterProvider } from "./components/BlogFilterProvider";
-import { DimWhilePending } from "./components/DimWhilePending";
 import { FeaturedPost } from "./components/FeaturedPost";
 import { NewsletterBand } from "./components/NewsletterBand";
 import { PostsGrid } from "./components/PostsGrid";
@@ -48,7 +47,7 @@ export async function BlogPageContent({
   const gridPosts = showFeatured ? posts.slice(1) : posts;
 
   return (
-    <BlogFilterProvider>
+    <PendingNavigationProvider>
       <section className="pt-[clamp(48px,7vw,88px)]">
         <div className="mx-auto w-full max-w-containerMaxW px-containerBase">
           <SectionHeading
@@ -63,7 +62,7 @@ export async function BlogPageContent({
             categories={categories}
             activeCategory={activeCategory}
             initialQuery={searchQuery}
-            placeholder={searchPlaceholder ?? ""}
+            placeholder={searchPlaceholder || t("search.placeholder")}
           />
         </div>
       </section>
@@ -97,6 +96,6 @@ export async function BlogPageContent({
       </section>
 
       <NewsletterBand />
-    </BlogFilterProvider>
+    </PendingNavigationProvider>
   );
 }

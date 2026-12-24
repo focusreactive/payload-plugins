@@ -65,6 +65,33 @@ function mergeRow(user: RowConfigInput | undefined, base: RowConfig): RowConfig 
   };
 }
 
+function buildUserRow(rowId: RowId, override: RowConfigInput): RowConfig {
+  if (override.order === undefined || override.columns === undefined) {
+    throw new Error(
+      `[payload-plugin-analytics] Row "${rowId}" added by user but is missing required fields { order, columns }`
+    );
+  }
+  const blocks: Record<BlockId, BlockPlacement> = {};
+  for (const [bid, bp] of Object.entries(override.blocks ?? {})) {
+    if (bp?.order === undefined || bp?.colSpan === undefined) {
+      throw new Error(
+        `[payload-plugin-analytics] Block "${bid}" in user row "${rowId}" is missing { order, colSpan }`
+      );
+    }
+    blocks[bid] = {
+      order: bp.order,
+      colSpan: bp.colSpan,
+      ...(bp.enabled !== undefined ? { enabled: bp.enabled } : {}),
+    };
+  }
+  return {
+    order: override.order,
+    columns: override.columns,
+    blocks,
+    ...(override.enabled !== undefined ? { enabled: override.enabled } : {}),
+  };
+}
+
 function mergeTab(
   user: TabLayoutConfigInput | undefined,
   base: TabLayoutConfig | undefined
@@ -78,30 +105,7 @@ function mergeTab(
       if (baseRow) {
         mergedRows[rowId] = mergeRow(override, baseRow);
       } else if (override) {
-        if (override.order === undefined || override.columns === undefined) {
-          throw new Error(
-            `[payload-plugin-analytics] Row "${rowId}" added by user but is missing required fields { order, columns }`
-          );
-        }
-        const blocks: Record<BlockId, BlockPlacement> = {};
-        for (const [bid, bp] of Object.entries(override.blocks ?? {})) {
-          if (bp?.order === undefined || bp?.colSpan === undefined) {
-            throw new Error(
-              `[payload-plugin-analytics] Block "${bid}" in user row "${rowId}" is missing { order, colSpan }`
-            );
-          }
-          blocks[bid] = {
-            order: bp.order,
-            colSpan: bp.colSpan,
-            ...(bp.enabled !== undefined ? { enabled: bp.enabled } : {}),
-          };
-        }
-        mergedRows[rowId] = {
-          order: override.order,
-          columns: override.columns,
-          blocks,
-          ...(override.enabled !== undefined ? { enabled: override.enabled } : {}),
-        };
+        mergedRows[rowId] = buildUserRow(rowId, override);
       }
     }
   }

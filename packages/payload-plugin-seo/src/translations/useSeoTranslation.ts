@@ -1,9 +1,13 @@
 "use client";
 
 import { useTranslation } from "@payloadcms/ui";
-import { useMemo } from "react";
-import { createTranslator, FALLBACK_LANGUAGE, TRANSLATION_NAMESPACE } from "./translate";
-import type { Messages, Translate } from "./translate";
+import {
+  createTranslator,
+  FALLBACK_LANGUAGE,
+  TRANSLATION_NAMESPACE,
+  type Messages,
+  type Translate,
+} from "./translate";
 
 export function useSeoTranslation(): { t: Translate; language: string } {
   const { i18n } = useTranslation();
@@ -12,7 +16,7 @@ export function useSeoTranslation(): { t: Translate; language: string } {
     TRANSLATION_NAMESPACE
   ] as Messages | undefined;
 
-  const t = useMemo(() => createTranslator(language, messages), [language, messages]);
+  const t = createTranslator(language, messages);
 
   return { t, language };
 }

@@ -1,26 +1,34 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
 
-import type { GetDocumentStatusConfig } from "./model.js";
-import { GetDocumentStatusHandler } from "./handler.js";
+import { routesFor } from "../_lib/routesFor";
+import type { GetDocumentStatusConfig } from "./model";
+import { GetDocumentStatusHandler } from "./handler";
 
 /**
  * Creates the get document status endpoint
  */
 export function createGetDocumentStatusRoute(
   config: GetDocumentStatusConfig,
-  taskRunnerFactory: TaskRunnerFactory,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new GetDocumentStatusHandler(config, taskRunnerFactory);
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute[] {
+  const handler = new GetDocumentStatusHandler(config, runRecordStoreFactory);
 
-  return {
-    path: `${basePath}/document/:collection_slug/:collection_id`,
-    method: "get",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: "/document/:collection_slug/:collection_id",
+      method: "get",
+      right: TRANSLATE,
+      handler: handler.handle.bind(handler),
+    },
+    {
+      path: "/global/:global_slug/document",
+      method: "get",
+      right: TRANSLATE,
+      handler: handler.handleGlobal.bind(handler),
+    }
+  );
 }

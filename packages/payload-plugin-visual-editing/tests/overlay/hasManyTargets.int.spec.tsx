@@ -1,14 +1,15 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SchemaField } from "../../src/shared/editableSchema/editableSchema";
+import {
+  type SchemaField,
+  buildEditableSchema,
+} from "../../src/shared/editableSchema/editableSchema";
 
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
 import { createOverlay } from "../../src/client/createOverlay";
 import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markRead } from "../../src/server/markRead";
 
 import { restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
@@ -24,7 +25,10 @@ const pageFields = [
 ];
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => ({ fields: pageFields }) }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => ({ fields: pageFields }),
+  }),
 }));
 
 const pagesSchema = buildEditableSchema(pageFields as SchemaField[]);

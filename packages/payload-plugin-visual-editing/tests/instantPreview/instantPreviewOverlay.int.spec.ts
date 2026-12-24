@@ -1,23 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 import type {
   FieldListener,
   FieldMatch,
   FieldTracker,
 } from "../../src/client/overlay/fieldTracker";
-import type { VeFieldPatchMessage, VeFieldSnapshotMessage } from "../../src/shared/protocol";
-
-import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
-import { createOverlay } from "../../src/client/createOverlay";
-import { createInstantPreview } from "../../src/client/instantPreview/instantPreview";
 import {
+  type VeFieldPatchMessage,
+  type VeFieldSnapshotMessage,
   VE_ANNOUNCE_REQUEST_TYPE,
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MESSAGE_TYPE,
   VE_FIELDS_RENDERED_TYPE,
 } from "../../src/shared/protocol";
+
+import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
+import { createInstantPreview } from "../../src/client/instantPreview/instantPreview";
 
 import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
@@ -106,7 +106,7 @@ describe("instant preview in the overlay", () => {
   let main: HTMLElement;
   let heading: HTMLHeadingElement;
   let overlay: Overlay | undefined;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const start = (overrides: Partial<OverlayCtx> = {}) => {
     overlay = createOverlay(main, () => ({ ...ctx, ...overrides }));

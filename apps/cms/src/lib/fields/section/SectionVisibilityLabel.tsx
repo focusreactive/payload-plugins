@@ -59,10 +59,10 @@ export function SectionVisibilityLabel() {
     const toggleWrapper = row.querySelector(".collapsible__toggle-wrap") as HTMLElement | null;
     const content = row.querySelector(".collapsible__content") as HTMLElement | null;
 
-    const toggleStyles = (el: HTMLElement | null, style: "bg" | "opacity", isHidden?: boolean) => {
+    const toggleStyles = (el: HTMLElement | null, style: "bg" | "opacity", hidden?: boolean) => {
       if (!el) return;
 
-      if (isHidden) {
+      if (hidden) {
         if (style === "bg") {
           el.style.backgroundColor = "var(--theme-elevation-100)";
         } else {

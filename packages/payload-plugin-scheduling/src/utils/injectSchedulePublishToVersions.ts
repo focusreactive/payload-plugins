@@ -4,7 +4,7 @@ type Versions = CollectionConfig["versions"] | GlobalConfig["versions"];
 
 export function injectSchedulePublishToVersions(
   versions: Versions,
-  schedulePublishValue: SchedulePublish = true
+  schedulePublishValue: SchedulePublish | true = true
 ): Versions {
   if (!versions || versions === true) {
     return {

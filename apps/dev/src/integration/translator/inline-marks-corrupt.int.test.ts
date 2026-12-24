@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildNestedCollections } from "./nestedCollections";
 import { callEndpoint } from "./callEndpoint";
 
@@ -56,7 +55,6 @@ describe("a reply whose marks cannot be parsed", () => {
 
   beforeAll(async () => {
     ctx = await bootTestPayload({
-      inlineMarks: true,
       collections: buildNestedCollections(),
       fake: { corrupt: "drop" },
     });
@@ -68,13 +66,12 @@ describe("a reply whose marks cannot be parsed", () => {
     });
     const id = String((created as { id: string | number }).id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "nested",
         collection_id: [id],
-        strategy: "overwrite",
+
         publish_on_translation: true,
       },
     });

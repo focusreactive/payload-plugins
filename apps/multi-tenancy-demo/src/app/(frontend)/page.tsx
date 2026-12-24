@@ -5,7 +5,7 @@ import config from "@/payload.config";
 import { getTheme, neutralTheme, themeStyle } from "@/lib/themes";
 import { SiteChrome } from "./_components/SiteChrome";
 
-// Reads live tenant data per request — never prerender against an empty DB.
+// Reads live tenant data per request - never prerender against an empty DB.
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
@@ -13,6 +13,7 @@ export default async function HomePage() {
   const { docs: tenants } = await payload.find({
     collection: "tenants",
     limit: 100,
+    overrideAccess: false,
     sort: "name",
   });
 
@@ -22,7 +23,7 @@ export default async function HomePage() {
         <h1 className="hero-title">One Payload app, many isolated tenants.</h1>
         <p className="hero-tagline">
           Each tenant below owns its own pages and its own look. Pick one to preview only that
-          tenant&apos;s content — the frontend equivalent of the admin tenant selector.
+          tenant&apos;s content - the frontend equivalent of the admin tenant selector.
         </p>
       </section>
 

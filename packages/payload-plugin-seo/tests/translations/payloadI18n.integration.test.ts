@@ -2,8 +2,12 @@ import { initI18n } from "@payloadcms/translations";
 import { cs as csLanguage } from "@payloadcms/translations/languages/cs";
 import { en as enLanguage } from "@payloadcms/translations/languages/en";
 import { describe, expect, it } from "vitest";
-import { buildTranslations, createTranslator, TRANSLATION_NAMESPACE } from "../../src/translations";
-import type { Messages } from "../../src/translations";
+import {
+  buildTranslations,
+  createTranslator,
+  TRANSLATION_NAMESPACE,
+  type Messages,
+} from "../../src/translations";
 import { mergeTranslations } from "../../src/utils/config/mergeTranslations";
 
 const i18nFor = (language: "en" | "cs") =>

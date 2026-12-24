@@ -1,14 +1,14 @@
 import type { CollectionBeforeReadHook, GlobalBeforeReadHook, PayloadRequest } from "payload";
 
-import type { LiveRichTextField, VeDocument } from "../../shared/protocol.js";
-import type { SchemaCache } from "../schemaCache.js";
+import type { LiveRichTextField, VeDocument } from "../../shared/protocol";
+import type { SchemaCache } from "../schemaCache";
 
-import { localeOf } from "../localeCodesKeyingValues.js";
-import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument.js";
-import { placeUnsavedState } from "./placeUnsavedState.js";
-import { savedReferencesOnlyOf, unsavedRichTextOf } from "./readContext.js";
-import { isPrivateCollectionOf, withOnlyReferencesOf } from "./savedReferences.js";
-import { richTextValueAt } from "../../shared/editableSchema/editableSchema.js";
+import { localeOf } from "../localeCodesKeyingValues";
+import { collectionDocumentOf, documentAddressOf } from "../../shared/veDocument";
+import { placeUnsavedState } from "./placeUnsavedState";
+import { savedReferencesOnlyOf, unsavedRichTextOf } from "./readContext";
+import { isPrivateCollectionOf, withOnlyReferencesOf } from "./savedReferences";
+import { richTextValueAt } from "../../shared/editableSchema/editableSchema";
 
 type DocumentRead = {
   document: VeDocument;

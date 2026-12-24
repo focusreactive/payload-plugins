@@ -3,8 +3,8 @@
 import { Pill } from "@payloadcms/ui";
 import type { ComponentProps } from "react";
 
-import type { ActivityStatus, InstanceStatus } from "../../types.js";
-import { useWorkflowsT } from "./useWorkflowsT.js";
+import type { ActivityStatus, InstanceStatus } from "../../types";
+import { useWorkflowsT } from "./useWorkflowsT";
 
 type Status = ActivityStatus | InstanceStatus | "stuck";
 

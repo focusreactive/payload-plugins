@@ -1,3 +1,38 @@
+# create-ideal-cms [2.2.0](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.1.0...create-ideal-cms@2.2.0) (2026-12-09)
+
+
+### Features
+
+* **create-ideal-cms:** scaffolded projects delete the Neon preview branch when a PR closes ([#262](https://github.com/focusreactive/payload-plugins/issues/262)) ([b75457f](https://github.com/focusreactive/payload-plugins/commit/b75457f5a9b5feb1ff9464bae4faf0107bf87de4))
+
+# create-ideal-cms [2.1.0](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.0.2...create-ideal-cms@2.1.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+## create-ideal-cms [2.0.2](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.0.1...create-ideal-cms@2.0.2) (2026-12-07)
+
+## create-ideal-cms [2.0.1](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.0.0...create-ideal-cms@2.0.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **create-ideal-cms:** upgrade giget to 3.3.1 to drop vulnerable tar 6 ([#312](https://github.com/focusreactive/payload-plugins/issues/312)) ([3986070](https://github.com/focusreactive/payload-plugins/commit/3986070a721a485d884c9e3b4f6de1c1a2893ac0))
+
+# create-ideal-cms [2.0.0](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@1.4.1...create-ideal-cms@2.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
 ## create-ideal-cms [1.4.1](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@1.4.0...create-ideal-cms@1.4.1) (2026-11-24)
 
 

@@ -1,8 +1,7 @@
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { cn } from "@/components/utils";
-import { AlignVariant } from "./types";
-import type { ILinksListProps } from "./types";
+import { AlignVariant, type ILinksListProps } from "./types";
 
 export function LinksList({ links, alignVariant }: ILinksListProps) {
   if (!links?.length) return null;

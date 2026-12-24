@@ -1,19 +1,13 @@
 import type { CollectionConfig } from "payload";
 import { KEYPHRASES_COLLECTION_SLUG } from "../../constants";
+import type { SeoGuard } from "./types";
 
-const denyAll = () => false;
-
-export function createKeyphraseCollection(): CollectionConfig {
-  return {
+export function createKeyphraseCollection(guard: SeoGuard): CollectionConfig {
+  return guard.collection({
     slug: KEYPHRASES_COLLECTION_SLUG,
+    locked: ["create", "read", "update", "delete"],
     admin: { hidden: true },
     graphQL: false,
-    access: {
-      read: denyAll,
-      create: denyAll,
-      update: denyAll,
-      delete: denyAll,
-    },
     indexes: [{ fields: ["docCollection", "docId", "locale"], unique: true }],
     fields: [
       { name: "docCollection", type: "text", required: true },
@@ -22,5 +16,5 @@ export function createKeyphraseCollection(): CollectionConfig {
       { name: "keyphrases", type: "json", required: true },
       { name: "intents", type: "text", hasMany: true, index: true },
     ],
-  };
+  });
 }

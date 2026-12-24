@@ -2,28 +2,21 @@
 
 import "./WorkflowIndicator.css";
 
-import {
-  Button,
-  CheckIcon,
-  Drawer,
-  useDocumentInfo,
-  useDrawerSlug,
-  useModal,
-} from "@payloadcms/ui";
+import { Drawer, useDocumentEvents, useDrawerSlug, useModal } from "@payloadcms/ui";
 
-import { holdLead, userIdsIn, waitingOnText, type People, type T } from "../shared/format.js";
-import { indicatorOf, type Indicator, type RunTone } from "../shared/indicator.js";
-import { usePeople } from "../shared/useWorkflowsApi.js";
-import { useWorkflowsT } from "../shared/useWorkflowsT.js";
-import { useWorkflowState } from "./useWorkflowState.js";
-import { WorkflowDrawerBody } from "./WorkflowDrawer.js";
+import { holdLead, userIdsIn, waitingOnText, type People, type T } from "../shared/format";
+import { indicatorOf, type Indicator, type RunTone } from "../shared/indicator";
+import { useCanView, usePeople } from "../shared/useWorkflowsApi";
+import { useWorkflowsT } from "../shared/useWorkflowsT";
+import { useWorkflowState } from "./useWorkflowState";
+import { WorkflowDrawerBody } from "./WorkflowDrawer";
 
-/** What the button shows, and its full accessible name. */
+/** The button's tone, and its full accessible name. */
 const describe = (
   indicator: Exclude<Indicator, { kind: "none" }>,
   people: People,
   t: T
-): { text: string; label: string; tone: RunTone; completed: boolean } => {
+): { label: string; tone: RunTone } => {
   const open = t("indicatorOpen");
   if (indicator.kind === "idle") {
     const { finished, publish } = indicator;
@@ -37,10 +30,8 @@ const describe = (
       if (publish === "unapproved") {
         // Ended without approval: publishing needs a new run, as with none.
         return {
-          text: t("publishRequired"),
           label: `${t("indicatorLabel")}: ${completed}. ${t("publishUnapproved")} ${t("publishRequired")}. ${open}`,
           tone: indicator.tone,
-          completed: false,
         };
       }
       let note = "";
@@ -49,22 +40,15 @@ const describe = (
       } else if (publish === "used") {
         note = ` ${t("publishUsed")}`;
       }
-      return {
-        text: publish === "ready" ? t("publishReadyShort") : finished.stage.title,
-        label: `${t("indicatorLabel")}: ${completed}.${note} ${open}`,
-        tone: "success",
-        completed: true,
-      };
+      return { label: `${t("indicatorLabel")}: ${completed}.${note} ${open}`, tone: "success" };
     }
     const summary = finished
       ? t("indicatorAborted", { title: finished.title })
       : t("indicatorNone");
     const required = publish === "required" ? ` ${t("publishRequired")}.` : "";
     return {
-      text: publish === "required" ? t("publishRequired") : t("indicatorLabel"),
       label: `${t("indicatorLabel")}: ${summary}.${required} ${open}`,
       tone: indicator.tone,
-      completed: false,
     };
   }
   const { view, tone, waitsOnMe, more } = indicator;
@@ -80,13 +64,27 @@ const describe = (
   const heldOps = [...new Set(view.guards.flatMap((guard) => guard.operations))];
   const held = !view.stuck && heldOps.length > 0 ? ` ${holdLead(heldOps, t)}` : "";
   const extra = more > 0 ? ` ${t("indicatorMore", { count: more })}` : "";
-  return {
-    text: view.stage.title,
-    label: `${view.title}: ${view.stage.title}, ${waiting}.${held} ${open}${extra}`,
-    tone,
-    completed: false,
-  };
+  return { label: `${view.title}: ${view.stage.title}, ${waiting}.${held} ${open}${extra}`, tone };
 };
+
+/** Lucide's `workflow` glyph, drawn like the other header actions' icons. */
+const WorkflowGlyph = () => (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    height="16"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="2"
+    viewBox="0 0 24 24"
+    width="16"
+  >
+    <rect height="8" rx="2" width="8" x="3" y="3" />
+    <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+    <rect height="8" rx="2" width="8" x="13" y="13" />
+  </svg>
+);
 
 const IndicatorBody = ({
   collection,
@@ -117,50 +115,31 @@ const IndicatorBody = ({
   }
   const shown: Exclude<Indicator, { kind: "none" }> =
     indicator && indicator.kind !== "none" ? indicator : { kind: "idle", tone: "neutral" };
-  const look = describe(shown, people, t);
   const failed = !state && Boolean(error);
-  const more = shown.kind === "run" ? shown.more : 0;
+  const look = failed
+    ? {
+        label: `${t("indicatorLabel")}: ${t("indicatorFailed")}. ${t("indicatorOpen")}`,
+        tone: "error" as const,
+      }
+    : describe(shown, people, t);
 
   return (
     <>
-      <Button
-        aria-label={
-          failed
-            ? `${t("indicatorLabel")}: ${t("indicatorFailed")}. ${t("indicatorOpen")}`
-            : look.label
-        }
-        buttonStyle="secondary"
+      <button
+        aria-haspopup="dialog"
+        aria-label={look.label}
         className="workflows-indicator"
-        extraButtonProps={{
-          "data-tone": failed ? "error" : look.tone,
-          "data-kind": shown.kind,
-          "aria-haspopup": "dialog",
-          title: failed ? undefined : look.label,
-        }}
-        margin={false}
+        data-tone={look.tone}
         onClick={() => {
           void reload();
           openModal(drawerSlug);
         }}
-        size="medium"
+        title={look.label}
+        type="button"
       >
-        <span className="workflows-indicator__content">
-          {look.completed ? (
-            <span aria-hidden="true" className="workflows-indicator__check">
-              <CheckIcon />
-            </span>
-          ) : (
-            // Idle, the dot shows only where the label collapses (narrow screens).
-            <span aria-hidden="true" className="workflows-indicator__dot" />
-          )}
-          <span className="workflows-indicator__text">{look.text}</span>
-          {more > 0 ? (
-            <span aria-hidden="true" className="workflows-indicator__more">
-              +{more}
-            </span>
-          ) : null}
-        </span>
-      </Button>
+        <WorkflowGlyph />
+        <span aria-hidden="true" className="workflows-indicator__badge" />
+      </button>
       <Drawer className="workflows-drawer-modal" gutter={false} Header={null} slug={drawerSlug}>
         <WorkflowDrawerBody drawerSlug={drawerSlug} people={people} {...controls} />
       </Drawer>
@@ -168,16 +147,19 @@ const IndicatorBody = ({
   );
 };
 
+const Offered = (props: { collection: string; id: string; refreshKey: unknown }) =>
+  useCanView() ? <IndicatorBody {...props} /> : null;
+
 /**
- * The workflow's one-line indicator beside Save / Publish, and the drawer it opens. Hidden until
- * the document has an id and while there is nothing to show. Owns the document's workflow state:
- * one fetch, refetched on save (`lastUpdateTime`) and after every action; the drawer gets it as
- * props. A drawer, not a page: the document form and its unsaved changes stay as they are.
+ * The header action of a document under a workflow. A drawer, not a page: the document form and
+ * its unsaved changes stay as they are. The header sits outside the document's providers, so a
+ * save is heard through Payload's document events.
  */
-export const WorkflowIndicator = () => {
-  const { id, collectionSlug, lastUpdateTime } = useDocumentInfo();
-  if (id === undefined || id === null || id === "" || !collectionSlug) {
-    return null;
-  }
-  return <IndicatorBody collection={collectionSlug} id={String(id)} refreshKey={lastUpdateTime} />;
+export const WorkflowIndicator = ({ collection, id }: { collection: string; id: string }) => {
+  const { mostRecentUpdate } = useDocumentEvents();
+  const saved =
+    mostRecentUpdate?.entitySlug === collection && String(mostRecentUpdate.id) === id
+      ? mostRecentUpdate.updatedAt
+      : undefined;
+  return <Offered collection={collection} id={id} refreshKey={saved} />;
 };

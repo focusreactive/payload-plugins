@@ -1,8 +1,7 @@
-import type { VisualEditingMode } from "./visualEditingMode.js";
+import { type VisualEditingMode, VISUAL_EDITING_MODES } from "./visualEditingMode";
 
-import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
-import { zoomOf } from "./overlay/zoom.js";
-import { VISUAL_EDITING_MODES } from "./visualEditingMode.js";
+import { DATA_VE_LAYER_ATTR } from "./overlay/constants";
+import { zoomOf } from "./overlay/zoom";
 
 export interface Toggle {
   show(mode: VisualEditingMode): void;
@@ -235,6 +234,7 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
   host.setAttribute(DATA_VE_TOGGLE_ATTR, "");
   host.setAttribute(DATA_VE_LAYER_ATTR, "toggle");
   const shadow = host.attachShadow({ mode: "open" });
+  // security-allow raw-html: a constant template of the plugin, no document data
   shadow.innerHTML = TEMPLATE;
   const buttons = [...shadow.querySelectorAll<HTMLButtonElement>("button")];
 

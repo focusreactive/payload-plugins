@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import type { ComponentType } from "react";
 import { ErrorTile } from "../ui/ErrorTile";
 import { BUILTIN_BLOCK_COMPONENTS } from "../blocks/builtInRegistry";
@@ -18,10 +17,7 @@ function CustomBlockShell({
   Component,
   ...rest
 }: Omit<BlockRendererProps, "hasFetch"> & { Component: ComponentType<Record<string, unknown>> }) {
-  const query = useMemo(
-    () => ({ dateRange: rest.dateRange, comparison: rest.comparison }),
-    [rest.dateRange, rest.comparison]
-  );
+  const query = { dateRange: rest.dateRange, comparison: rest.comparison };
   const { data, isLoading, isPlaceholderData, error } = useCustomBlockQuery<unknown>(
     blockId,
     query

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeOptions } from "../../src/options";
 import { buildPurgeTask, cutoffDate } from "../../src/retention/purgeTask";
+import { guardedConfig } from "../helpers/fakeRequest";
 
 const run = (task: ReturnType<typeof buildPurgeTask>, req: unknown) =>
   (task.handler as (a: unknown) => Promise<unknown>)({ req, input: {} });
@@ -14,7 +15,11 @@ const makeReq = (stale = 3) => {
     user: null,
     payloadAPI: "local",
     headers: new Headers(),
-    payload: { db: { count, deleteMany, create } },
+    payload: {
+      count,
+      db: { deleteMany, create },
+      config: guardedConfig(),
+    },
   };
   return { req, deleteMany, count, create };
 };
@@ -26,7 +31,7 @@ describe("retention", () => {
     );
   });
 
-  it("counts and deletes older events through the adapter and records how many it deleted", async () => {
+  it("counts older events with access off, deletes them through the guard's row delete and records how many", async () => {
     const { req, deleteMany, count, create } = makeReq(3);
     const task = buildPurgeTask(normalizeOptions(), { days: 30 });
     expect(task.slug).toBe("auditLogPurge");
@@ -35,7 +40,15 @@ describe("retention", () => {
     const arg = deleteMany.mock.calls[0]?.[0];
     expect(arg.collection).toBe("audit-events");
     expect(arg.where.occurredAt.less_than).toMatch(/^\d{4}-/u);
-    expect(count).toHaveBeenCalledWith({ collection: "audit-events", where: arg.where, req });
+    expect(arg.req).toBe(req);
+    expect(count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "audit-events",
+        where: arg.where,
+        req,
+        overrideAccess: true,
+      })
+    );
     const data = create.mock.calls[0]?.[0].data;
     expect(data).toMatchObject({
       action: "audit.retention_purge",

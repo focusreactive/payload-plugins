@@ -41,14 +41,24 @@ const isOutOfOrder = (indexes: readonly number[]): boolean =>
   indexes.some((index, position) => position > 0 && index < (indexes[position - 1] ?? index));
 
 function isEquivalent(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b) || isSameRelation(a, b)) return true;
-  if (!(isContainer(a) && isContainer(b)) || Array.isArray(a) !== Array.isArray(b)) {
-    return JSON.stringify(a) === JSON.stringify(b);
+  const pending: [unknown, unknown][] = [[a, b]];
+  while (pending.length > 0) {
+    const [x, y] = pending.pop() as [unknown, unknown];
+    if (Object.is(x, y) || isSameRelation(x, y)) continue;
+    const xIsContainer = isContainer(x);
+    const yIsContainer = isContainer(y);
+    if (xIsContainer !== yIsContainer || Array.isArray(x) !== Array.isArray(y)) return false;
+    if (!xIsContainer) {
+      if (JSON.stringify(x) !== JSON.stringify(y)) return false;
+      continue;
+    }
+    const xObject = x as DocObject;
+    const yObject = y as DocObject;
+    for (const key of new Set([...Object.keys(xObject), ...Object.keys(yObject)])) {
+      pending.push([xObject[key], yObject[key]]);
+    }
   }
-  const aObject = a as DocObject;
-  const bObject = b as DocObject;
-  const keys = new Set([...Object.keys(aObject), ...Object.keys(bObject)]);
-  return [...keys].every((key) => isEquivalent(aObject[key], bObject[key]));
+  return true;
 }
 
 export const isLexicalRichText = (value: unknown): boolean =>
@@ -69,9 +79,14 @@ function rowsPairedById(rowsBefore: readonly DocObject[], rowsAfter: readonly Do
 }
 
 function hasLeafValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false;
-  if (typeof value !== "object" || value instanceof Date) return true;
-  return Object.values(value).some(hasLeafValue);
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (next === null || next === undefined) continue;
+    if (typeof next !== "object" || next instanceof Date) return true;
+    for (const child of Object.values(next)) pending.push(child);
+  }
+  return false;
 }
 
 export function diffPaths(
@@ -92,7 +107,11 @@ export function diffPaths(
   const isIgnoredKey = (key: string, depth: number, isRow: boolean): boolean =>
     (depth === 0 && ignore.has(key)) || (isRow && key === ROW_ID_KEY);
 
-  const walk = (a: unknown, b: unknown, path: string, depth: number, isRow = false): void => {
+  const walk = (
+    a: unknown,
+    b: unknown,
+    { path, depth, isRow = false }: { path: string; depth: number; isRow?: boolean }
+  ): void => {
     if (truncated || Object.is(a, b) || isSameRelation(a, b)) return;
     const bothSameContainerKind =
       isContainer(a) && isContainer(b) && Array.isArray(a) === Array.isArray(b);
@@ -114,7 +133,11 @@ export function diffPaths(
       const { reshaped, pairs } = rowsPairedById(a, b as DocObject[]);
       if (path && reshaped) addPath(path);
       for (const { rowBefore, rowAfter, index } of pairs) {
-        walk(rowBefore, rowAfter, childPath(path, index), depth + 1, true);
+        walk(rowBefore, rowAfter, {
+          path: childPath(path, index),
+          depth: depth + 1,
+          isRow: true,
+        });
       }
       return;
     }
@@ -124,11 +147,15 @@ export function diffPaths(
     const keys = new Set([...Object.keys(aObject), ...Object.keys(bObject)]);
     for (const key of keys) {
       if (isIgnoredKey(key, depth, isRow)) continue;
-      walk(aObject[key], bObject[key], childPath(path, key), depth + 1, childrenAreRows);
+      walk(aObject[key], bObject[key], {
+        path: childPath(path, key),
+        depth: depth + 1,
+        isRow: childrenAreRows,
+      });
     }
   };
 
-  walk(before ?? {}, after ?? {}, "", 0);
+  walk(before ?? {}, after ?? {}, { path: "", depth: 0 });
   if (truncated) paths.push(TRUNCATED_MARKER);
   return paths;
 }

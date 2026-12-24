@@ -1,11 +1,13 @@
 import { vercelStegaSplit } from "@vercel/stega";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Field } from "payload";
 
-import type { SchemaField } from "../../src/shared/editableSchema/editableSchema";
+import {
+  type SchemaField,
+  buildEditableSchema,
+} from "../../src/shared/editableSchema/editableSchema";
 
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { markRead } from "../../src/server/markRead";
 import { META_KEY } from "../../src/shared/shared";
 
@@ -308,7 +310,11 @@ const EVERY_LOCALE = { localeCodes: LOCALE_CODES };
 type Titled<Title> = { title: Title };
 
 describe("a draft read through the hooks of the plugin", () => {
-  const read = readThroughPlugin(titledConfig);
+  let read: Awaited<ReturnType<typeof readThroughPlugin>>;
+
+  beforeAll(async () => {
+    read = await readThroughPlugin(titledConfig);
+  });
   const everyLocale = draftReadRequest(titledConfig, { locale: "all", localization: EVERY_LOCALE });
 
   it("marks the localized text of a collection document per locale", () => {

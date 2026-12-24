@@ -1,19 +1,20 @@
-"use server";
-
-import type { Pool } from "pg";
+import { hasLocale } from "next-intl";
 
 import { getPayloadClient } from "@/dal";
+import { routing } from "@/lib/i18n/routing";
+import type { Locale } from "@/lib/types";
 
-import { generateEmbedding } from "./generateEmbedding";
+import { generateQueryEmbedding } from "./generateEmbedding";
 import { getDocumentSearchData } from "./getDocumentSearchData";
-import { groupResultsByCollection } from "./groupResultsByCollection";
-import { runSemanticSearch } from "./runSemanticSearch";
-import type { SearchResultGroup } from "./types";
+import { runSearch } from "./runSearch";
+import { capSearchQuery, isSearchRateLimited } from "./searchLimits";
+import { vectorPool } from "./vectorPool";
+import type { SearchResultItem } from "./types";
 
 type Response =
   | {
       success: true;
-      data: SearchResultGroup[];
+      data: SearchResultItem[];
     }
   | {
       success: false;
@@ -22,54 +23,51 @@ type Response =
 
 interface Params {
   query: string;
-  locale: string;
+  locale: Locale;
 }
 
-const VALID_LOCALES = new Set(["en", "es"]);
+const MAX_RESULTS = 12;
 
-export async function search({ query, locale }: Params): Promise<Response> {
-  if (!VALID_LOCALES.has(locale)) {
-    return {
-      data: [],
-      success: true,
-    };
+export async function search({ query: rawQuery, locale }: Params): Promise<Response> {
+  const query = capSearchQuery(rawQuery);
+  if (!(query && hasLocale(routing.locales, locale))) {
+    return { data: [], success: true };
+  }
+  if (await isSearchRateLimited()) {
+    return { error: "Too many searches", success: false };
   }
 
   try {
-    const [embedding, payload] = await Promise.all([generateEmbedding(query), getPayloadClient()]);
+    const [embedding, payload] = await Promise.all([
+      generateQueryEmbedding(query),
+      getPayloadClient(),
+    ]);
 
-    const pool = payload.db.pool as unknown as Pool;
-    const rawItems = await runSemanticSearch({ embedding, locale, pool });
+    const { hits } = await runSearch({
+      collections: ["page", "post"],
+      embedding,
+      limit: MAX_RESULTS,
+      locale,
+      pool: vectorPool(payload),
+      query,
+    });
 
-    const enrichedItems = await Promise.all(
-      rawItems.map(async (item) => {
-        const displayData = await getDocumentSearchData(
-          payload,
-          item.documentId,
-          item.collection,
-          item.locale
-        );
-
-        if (!displayData) {
-          return null;
-        }
-
-        return { ...item, ...displayData };
+    const items = await Promise.all(
+      hits.map(async (hit) => {
+        const displayData = await getDocumentSearchData(hit.documentId, hit.collection, locale);
+        return displayData && { ...hit, ...displayData };
       })
     );
 
-    const items = enrichedItems.filter((item) => item !== null);
-    const groups = groupResultsByCollection(items);
-
     return {
-      data: groups,
+      data: items.filter((item) => item !== null),
       success: true,
     };
   } catch (error) {
     console.error("[search] error:", error);
 
     return {
-      error: error as string,
+      error: "Search failed",
       success: false,
     };
   }

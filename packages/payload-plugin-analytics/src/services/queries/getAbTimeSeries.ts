@@ -84,11 +84,10 @@ export async function getAbTimeSeries(
 
     let found: string | null = null;
 
-    for (let i = 0; i < dates.length; i++) {
-      const cd = control.days[i]!;
-      const vd = s.days[i]!;
+    for (const [i, vd] of s.days.entries()) {
+      const cd = control.days[i];
 
-      if (vd.cumulativeSessions > 50 && cd.cumulativeSessions > 50) {
+      if (cd && vd.cumulativeSessions > 50 && cd.cumulativeSessions > 50) {
         const t = twoProportionZTest(
           vd.cumulativeConvertingSessions,
           vd.cumulativeSessions,

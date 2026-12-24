@@ -1,9 +1,8 @@
 import { vercelStegaDecode } from "@vercel/stega";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
+import { type FieldTracker, createFieldTracker } from "../../src/client/overlay/fieldTracker";
 
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import {
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,

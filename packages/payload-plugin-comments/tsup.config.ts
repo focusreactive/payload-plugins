@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { reactCompilerForEsbuild } from "@repo/build-config/reactCompiler";
 import { transformDistDirectory } from "./scripts/prefix-classes";
 import { verifyCss, verifyJs } from "./scripts/verify-dist";
 
@@ -30,6 +31,11 @@ const compileCss = () =>
     });
   });
 
+export const COMPILED_BY_REACT_COMPILER = {
+  include: /\/src\/(api|components|hooks|providers|utils\/comment)\/.*\.tsx?$/u,
+  target: "19",
+} as const;
+
 export default defineConfig({
   entry: ["src/**/*.{ts,tsx}"],
   bundle: false,
@@ -43,12 +49,13 @@ export default defineConfig({
     "react-dom",
     "next",
     "@payloadcms/ui",
-    "@payloadcms/plugin-multi-tenant",
+    "@focus-reactive/payload-plugin-guard",
     "resend",
   ],
+  esbuildPlugins: [reactCompilerForEsbuild(COMPILED_BY_REACT_COMPILER)],
   async onSuccess() {
     const changed = transformDistDirectory("dist");
-    console.log(`[prefix-classes] prefixed class literals in ${changed} files`);
+    process.stdout.write(`[prefix-classes] prefixed class literals in ${changed} files\n`);
 
     await compileCss();
 

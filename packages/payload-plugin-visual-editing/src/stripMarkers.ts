@@ -1,5 +1,5 @@
-import { META_KEY } from "./shared/shared.js";
-import { withoutMarker } from "./shared/stegaText.js";
+import { META_KEY } from "./shared/shared";
+import { withoutMarker } from "./shared/stegaText";
 
 const isJsonObject = (value: unknown): value is Record<string, unknown> => {
   if (value === null || typeof value !== "object") return false;

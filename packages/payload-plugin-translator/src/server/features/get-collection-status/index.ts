@@ -1,1 +1,1 @@
-export { createGetCollectionStatusRoute } from "./route.js";
+export { createGetCollectionStatusRoute } from "./route";

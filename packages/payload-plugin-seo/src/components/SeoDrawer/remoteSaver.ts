@@ -1,3 +1,5 @@
+"use client";
+
 import { KEYPHRASES_ENDPOINT_PATH, KEYPHRASE_SAVE_DELAY_MS } from "../../constants";
 import type { StoredKeyphrase } from "../../keyphrases/stored";
 import type { KeyphraseEntry } from "./keyphraseState";
@@ -126,7 +128,9 @@ export function createRemoteSaver(
     pending = list;
     saveKeyphrases(backupKey, list);
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), KEYPHRASE_SAVE_DELAY_MS);
+    timer = setTimeout(() => {
+      void flush();
+    }, KEYPHRASE_SAVE_DELAY_MS);
   };
 
   return { schedule, save, flush };

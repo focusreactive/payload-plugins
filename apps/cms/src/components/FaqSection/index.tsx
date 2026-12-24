@@ -1,15 +1,18 @@
 import type { SerializedEditorState } from "@payloadcms/richtext-lexical/lexical";
-import type { SectionHeadingContent } from "@/components/SectionHeading";
-import { SectionHeading, hasSectionHeading } from "@/components/SectionHeading";
+import {
+  type SectionHeadingContent,
+  SectionHeading,
+  hasSectionHeading,
+} from "@/components/SectionHeading";
 
 import { RichText } from "@/components/shared";
-import type { AccordionItemData } from "@/components/Accordion";
-import { Accordion } from "@/components/Accordion";
+import { type AccordionItemData, Accordion } from "@/components/Accordion";
 
 export interface FaqSectionItem {
   question: string;
   answer: SerializedEditorState;
   id?: string | null;
+  rowAttrs?: Record<string, string>;
 }
 
 interface FaqSectionProps {
@@ -21,6 +24,7 @@ export function FaqSection({ heading, items }: FaqSectionProps) {
   const accordionItems: AccordionItemData[] = (items ?? []).map((item, index) => ({
     content: <RichText content={item.answer} />,
     id: item.id ?? String(index),
+    rowAttrs: item.rowAttrs,
     trigger: item.question,
   }));
 

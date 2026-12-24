@@ -49,11 +49,15 @@ export default function DefaultCard({
   backgroundColor,
   icon,
   alignVariant,
+  rowAttrs,
 }: IDefaultCardProps) {
   const align = alignVariants({ alignVariant });
 
   return (
-    <article className={cn(cardVariants({ backgroundColor: backgroundColor ?? "none" }), align)}>
+    <article
+      className={cn(cardVariants({ backgroundColor: backgroundColor ?? "none" }), align)}
+      {...rowAttrs}
+    >
       {icon !== undefined && (
         <div className="flex size-14 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-foreground md:size-16">
           {icon !== null ? icon : <span className="text-h-item leading-none">✦</span>}
@@ -72,7 +76,10 @@ export default function DefaultCard({
             (link.variant ?? ButtonVariant.Default) === ButtonVariant.Default && "!p-0 leading-5"
           )}
         >
-          <span>{link.text || "Learn more"}</span>
+          <span>
+            {link.text || "Learn more"}
+            {title && <span className="sr-only"> about {title}</span>}
+          </span>
           <ChevronRight
             aria-hidden
             size={16}

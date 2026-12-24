@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CollectionConfig } from "payload";
 
-import { bootTestPayload } from "./bootTestPayload";
-import type { TestPayload } from "./bootTestPayload";
+import { bootTestPayload, type TestPayload } from "./bootTestPayload";
 import { buildTestCollections } from "./testCollections";
 import { callEndpoint } from "./callEndpoint";
 
@@ -81,13 +80,13 @@ describe("a report shows only what its caller may read", () => {
   });
 
   const documentReport = (user: Record<string, unknown>) =>
-    callEndpoint(ctx.payload, "get", "/translate/document/:collection_slug/:collection_id", {
+    callEndpoint(ctx.payload, "get", "/translator/document/:collection_slug/:collection_id", {
       user: user as never,
       routeParams: { collection_slug: "docs", collection_id: docId },
     });
 
   const collectionReport = (user: Record<string, unknown>) =>
-    callEndpoint(ctx.payload, "get", "/translate/collection/:collection_slug", {
+    callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
       user: user as never,
       routeParams: { collection_slug: "docs" },
     });
@@ -108,13 +107,12 @@ describe("a report shows only what its caller may read", () => {
   });
 
   it('queues nothing for "translate everything" when the caller may read nothing', async () => {
-    const { data } = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const { data } = await callEndpoint(ctx.payload, "post", "/translator/enqueue-list", {
       user: refused as never,
       body: {
         collection_slug: "docs",
         collection_id: [docId],
         select_all: true,
-        source_lng: "en",
         target_lng: ["de"],
       },
     });

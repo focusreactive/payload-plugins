@@ -2,26 +2,32 @@
 
 import type { DocumentEvent } from "payload";
 
-import { useConfig, useDocumentEvents, useLocale } from "@payloadcms/ui";
+import { useConfig, useDocumentEvents, useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { useContext, useEffect, useRef } from "react";
 
-import type { VeDocument, VeDocumentSavedMessage } from "../shared/protocol.js";
+import {
+  type VeDocument,
+  type VeDocumentSavedMessage,
+  VE_DOCUMENT_SAVED_TYPE,
+} from "../shared/protocol";
 
-import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
-import { collectionDocumentOf } from "../shared/veDocument.js";
-import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
-import { PreviewPagesContext } from "./previewPages.js";
-import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments.js";
+import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument";
+import { usePreviewWindow } from "./instantPreview/usePreviewWindow";
+import { PreviewPagesContext } from "./previewPages";
+import { reportedSaves, savedAtOf } from "./reportedSaves";
+import { useAdminApiUrl } from "./useAdminApiUrl";
+import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments";
 
-const savedDocumentOf = ({ entitySlug, id }: DocumentEvent): VeDocument =>
+type SavedEvent = Pick<DocumentEvent, "entitySlug" | "id">;
+
+type StoredVersion = { address: string; savedAt: string };
+
+const savedDocumentOf = ({ entitySlug, id }: SavedEvent): VeDocument =>
   id === undefined || id === null
     ? { collectionSlug: entitySlug, kind: "global" }
     : collectionDocumentOf(entitySlug, id);
 
-const savedMessageOf = (
-  saved: DocumentEvent,
-  locale: string | undefined
-): VeDocumentSavedMessage => ({
+const savedMessageOf = (saved: SavedEvent, locale: string | undefined): VeDocumentSavedMessage => ({
   ...savedDocumentOf(saved),
   ...(locale && { locale }),
   type: VE_DOCUMENT_SAVED_TYPE,
@@ -31,11 +37,20 @@ export function PreviewPageBridge() {
   const { getWindow, hear, origin, post } = usePreviewWindow();
   const { mostRecentUpdate, reportUpdate } = useDocumentEvents();
   const { config } = useConfig();
-  const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const apiUrl = useAdminApiUrl();
   const { collections, globals } = config;
   const { code: locale } = useLocale();
   const announcePreviewPage = useContext(PreviewPagesContext);
   const reportedUpdate = useRef(mostRecentUpdate);
+  const { id, collectionSlug, data, globalSlug } = useDocumentInfo();
+  const savedAt = savedAtOf(data);
+  const storedVersion = useRef<StoredVersion | null>(null);
+
+  const reportOnce = (saved: SavedEvent, savedAtOfTheSave: string) => {
+    const document = savedDocumentOf(saved);
+    if (reportedSaves.isReported(document, savedAtOfTheSave)) return;
+    if (post([savedMessageOf(saved, locale)])) reportedSaves.remember(document, savedAtOfTheSave);
+  };
 
   useEffect(() => {
     if (!origin) return;
@@ -56,10 +71,23 @@ export function PreviewPageBridge() {
   );
 
   useEffect(() => {
+    const saved = collectionSlug
+      ? id !== undefined && id !== null && { entitySlug: collectionSlug, id }
+      : globalSlug && { entitySlug: globalSlug };
+    if (!saved || savedAt === undefined) return;
+    const document = savedDocumentOf(saved);
+    const address = documentAddressOf(document);
+    const before = storedVersion.current;
+    storedVersion.current = { address, savedAt };
+    if (before?.address !== address) reportedSaves.remember(document, savedAt);
+    else if (before.savedAt !== savedAt) reportOnce(saved, savedAt);
+  }, [collectionSlug, globalSlug, id, reportOnce, savedAt]);
+
+  useEffect(() => {
     if (mostRecentUpdate === reportedUpdate.current) return;
     reportedUpdate.current = mostRecentUpdate;
-    if (mostRecentUpdate) post([savedMessageOf(mostRecentUpdate, locale)]);
-  }, [locale, mostRecentUpdate, post]);
+    if (mostRecentUpdate) reportOnce(mostRecentUpdate, mostRecentUpdate.updatedAt);
+  }, [mostRecentUpdate, reportOnce]);
 
   return null;
 }

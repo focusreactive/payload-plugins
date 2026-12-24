@@ -1,6 +1,16 @@
+import {
+  createGuardedPlugin,
+  type Gate,
+  type Guard,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
 import type {
   Access,
+  CollectionAdminOptions,
+  CollectionConfig,
   Config,
+  EditConfig,
+  EditConfigWithoutRoot,
   Field,
   Payload,
   PayloadRequest,
@@ -9,21 +19,29 @@ import type {
   WidgetInstance,
 } from "payload";
 
-import { JOBS_QUEUE, WIDGET_SLUG, componentPath } from "./constants.js";
+import {
+  EVENTS_SLUG,
+  JOBS_QUEUE,
+  PLUGIN_NAME,
+  RUNS_SLUG,
+  WIDGET_SLUG,
+  componentPath,
+} from "./constants";
 import {
   activitiesWithPaths,
   approvingStages,
   defineWorkflow,
   definitionIssues,
   formatIssues,
-} from "./define.js";
-import { workflowEndpoints } from "./endpoints.js";
-import { hasDrafts, withWorkflowHooks } from "./hooks.js";
-import { effectTask, tickTask } from "./server/effects.js";
-import { eventsCollection } from "./server/events.js";
-import { RUN_COLUMNS, runsCollection } from "./server/store.js";
-import { NAMESPACE, en } from "./translations.js";
-import type { InstanceView, Patch, QueuedEffect, WorkflowDefinition } from "./types.js";
+} from "./define";
+import { registerEndpoints } from "./endpoints";
+import { WORKFLOWS_SKILL } from "./mcp/skill";
+import { hasDrafts, withWorkflowHooks } from "./hooks";
+import { effectTask, tickTask } from "./server/effects";
+import { eventsCollection } from "./server/events";
+import { RUN_COLUMNS, runsCollection } from "./server/store";
+import { NAMESPACE, en } from "./translations";
+import type { InstanceView, Patch, QueuedEffect, WorkflowDefinition } from "./types";
 
 // ---- Options --------------------------------------------------------------------------------
 
@@ -96,6 +114,12 @@ export interface WorkflowVisibility {
   read: Access;
 }
 
+export type WorkflowsCapability = "view" | "start" | "fire" | "abort";
+
+export type WorkflowOperation = "start" | "fire" | "abort";
+
+export type DocumentRight = "read" | "update";
+
 export interface WorkflowsPluginOptions {
   /**
    * Default `true`. `false` keeps the runs collection (its data and schema) and the job tasks (so
@@ -108,15 +132,19 @@ export interface WorkflowsPluginOptions {
   /** Roles of a user. Default: `user.roles` (array) or `user.role` (string), else none. */
   roles?: (user: TypedUser) => string[];
   /**
-   * Who may start a run, fire an action or abort a run. Only `true` allows. Default: everyone who
-   * takes part. Only users of the admin user collection (`admin.user`) take part, whatever these
-   * return: they narrow, never widen. The document is always read with the user's access first,
-   * so someone who cannot read it is refused before these run. `fire` also gets the stage,
-   * activity, action and run (`{ id, fields }`); `abort` the stage and run.
+   * Narrower rules per run, checked after the capability and the document right; only `true` allows.
+   * `fire` also gets the stage, activity, action and run (`{ id, fields }`); `abort` the stage and run.
    */
-  access?: { start?: WorkflowAccess; fire?: WorkflowAccess; abort?: WorkflowAccess };
+  rules?: { start?: WorkflowAccess; fire?: WorkflowAccess; abort?: WorkflowAccess };
+  /**
+   * The right on the subject document each operation needs on top of its capability. Default
+   * `"update"` for all three; `"read"` lets a reviewer who cannot edit the document still act.
+   */
+  documentAccess?: Partial<Record<WorkflowOperation, DocumentRight>>;
   /** Default `true`: the "Workflows" dashboard widget, first on the default dashboard. */
   dashboard?: boolean;
+  /** The admin nav group of the "Workflows" list. Default: none, Payload's "Collections". */
+  adminGroup?: CollectionAdminOptions["group"];
   /**
    * Who sees which workflows, decided by facts kept on the runs (see `WorkflowVisibility`).
    * Without it, a run is visible to whoever may read its document, resolved per request to at
@@ -127,9 +155,16 @@ export interface WorkflowsPluginOptions {
 
 /** The options as the server reads them back (`config.custom.workflows`), defaults filled in. */
 export type WorkflowsSettings = Required<
-  Omit<WorkflowsPluginOptions, "enabled" | "dashboard" | "visibility">
+  Omit<
+    WorkflowsPluginOptions,
+    "enabled" | "dashboard" | "adminGroup" | "visibility" | "documentAccess"
+  >
 > &
-  Pick<WorkflowsPluginOptions, "visibility">;
+  Pick<WorkflowsPluginOptions, "visibility"> & {
+    access: Record<WorkflowsCapability, Gate>;
+    documentAccess: Record<WorkflowOperation, DocumentRight>;
+    system: Guard<WorkflowsCapability>["system"];
+  };
 
 const defaultRoles = (user: TypedUser): string[] => {
   const record = user as unknown as Record<string, unknown>;
@@ -263,7 +298,7 @@ export const warnWithoutRunner = async (
     return;
   }
   payload.logger.warn(
-    `workflows: no jobs runner covers the "${JOBS_QUEUE}" queue, so effects (${[...effects].map((name) => `"${name}"`).join(", ")}) queued while a transaction is open — by a document save that settles a run or auto-starts one (with database transactions on), or by a Local API call given a \`req\` that carries a transaction — and effects that failed inline and wait for a retry will wait until something runs it. Add \`jobs: { autoRun: [{ queue: "${JOBS_QUEUE}", cron: "* * * * *" }] }\` to your Payload config, or run that queue another way (e.g. the jobs run endpoint from a cron).`
+    `workflows: no jobs runner covers the "${JOBS_QUEUE}" queue, so effects (${[...effects].map((name) => `"${name}"`).join(", ")}) queued while a transaction is open - by a document save that settles a run or auto-starts one (with database transactions on), or by a Local API call given a \`req\` that carries a transaction - and effects that failed inline and wait for a retry will wait until something runs it. Add \`jobs: { autoRun: [{ queue: "${JOBS_QUEUE}", cron: "* * * * *" }] }\` to your Payload config, or run that queue another way (e.g. the jobs run endpoint from a cron).`
   );
 };
 
@@ -308,15 +343,67 @@ export const withWidget = (dashboard: Dashboard | undefined): Dashboard => {
 };
 
 /**
+ * The edit views plus the workflow's header action: on `default` (the edit screen, not versions or
+ * API), or on `root` when the host replaced the whole document view. The cast: Payload's index
+ * signature for custom views rejects the optional known views a spread carries.
+ */
+const withHeaderAction = (edit: EditConfig = {}): EditConfig => {
+  const action = componentPath("rsc", "WorkflowHeaderAction");
+  if (edit.root) {
+    return { ...edit, root: { ...edit.root, actions: [...(edit.root.actions ?? []), action] } };
+  }
+  return {
+    ...edit,
+    default: { ...edit.default, actions: [...(edit.default?.actions ?? []), action] },
+  } as EditConfigWithoutRoot;
+};
+
+const withWorkflowUi = (collection: CollectionConfig): CollectionConfig => ({
+  ...collection,
+  admin: {
+    ...collection.admin,
+    components: {
+      ...collection.admin?.components,
+      views: {
+        ...collection.admin?.components?.views,
+        edit: withHeaderAction(collection.admin?.components?.views?.edit),
+      },
+    },
+  },
+});
+
+const RIGHTS: ReadonlySet<string> = new Set<DocumentRight>(["read", "update"]);
+
+const documentAccessOf = (
+  given: WorkflowsPluginOptions["documentAccess"]
+): Record<WorkflowOperation, DocumentRight> => {
+  const rights = { start: "update", fire: "update", abort: "update", ...given } as const;
+  const wrong = Object.entries(rights).filter(([, right]) => !RIGHTS.has(right));
+  if (wrong.length > 0) {
+    throw new Error(
+      `workflowsPlugin(): documentAccess.${wrong.map(([name]) => name).join(", documentAccess.")} must be "read" or "update"`
+    );
+  }
+  return rights;
+};
+
+const subjectsOf = (options: WorkflowsPluginOptions): string[] => [
+  ...new Set(options.workflows.flatMap((def) => def.collections ?? [])),
+];
+
+/**
  * Adds to each collection a workflow runs on: the indicator beside Save / Publish (it opens the
  * drawer) and the hooks (guards, auto-start, settle on save, abort on delete). Adds the runs
- * collection (the "Workflows" list in the admin) with the endpoints, the events collection (each
- * run's history), the effect and tick jobs, the dashboard widget and the admin strings. Disabled,
- * only the two collections and the jobs.
+ * collection (the "Workflows" list in the admin), the events collection (each run's history), the
+ * endpoints under `/api/workflows/`, the effect and tick jobs, the dashboard widget and the admin
+ * strings. Disabled, only the two collections and the jobs.
  */
-export const workflowsPlugin =
-  (options: WorkflowsPluginOptions): Plugin =>
-  (config: Config): Config => {
+const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, WorkflowsCapability>({
+  name: PLUGIN_NAME,
+  capabilities: ["view", "start", "fire", "abort"],
+  owns: () => ({ collections: [RUNS_SLUG, EVENTS_SLUG] }),
+  manages: subjectsOf,
+  setup: ({ config, options, guard }) => {
     const enabled = options.enabled !== false;
     if (enabled) {
       const issues = optionIssues(options, config);
@@ -328,18 +415,30 @@ export const workflowsPlugin =
       workflows: options.workflows.map(defineWorkflow),
       effects: options.effects ?? {},
       roles: options.roles ?? defaultRoles,
-      access: options.access ?? {},
+      rules: options.rules ?? {},
+      documentAccess: documentAccessOf(options.documentAccess),
+      access: options.access,
+      system: guard.system,
       ...(options.visibility ? { visibility: options.visibility } : {}),
     };
-    const subjects = new Set(enabled ? settings.workflows.flatMap((def) => def.collections) : []);
+    const subjects = new Set(enabled ? subjectsOf(options) : []);
     const translations = (config.i18n?.translations ?? {}) as Record<
       string,
       Record<string, unknown>
     >;
     const visibilityFields = options.visibility?.fields ?? [];
-    const runs = enabled
-      ? runsCollection({ components: true, endpoints: workflowEndpoints(), visibilityFields })
-      : runsCollection({ components: false, visibilityFields });
+    const runs = guard.collection({
+      ...runsCollection({ adminGroup: options.adminGroup, components: enabled, visibilityFields }),
+      locked: ["create", "update", "delete"],
+    });
+    const events = guard.collection({
+      ...eventsCollection(),
+      locked: ["create", "update", "delete"],
+    });
+    if (enabled) {
+      registerEndpoints(guard);
+      guard.skill(WORKFLOWS_SKILL);
+    }
     return {
       ...config,
       collections: [
@@ -347,26 +446,10 @@ export const workflowsPlugin =
           if (!subjects.has(collection.slug)) {
             return collection;
           }
-          const edit = collection.admin?.components?.edit;
-          return withWorkflowHooks({
-            ...collection,
-            admin: {
-              ...collection.admin,
-              components: {
-                ...collection.admin?.components,
-                edit: {
-                  ...edit,
-                  beforeDocumentControls: [
-                    ...(edit?.beforeDocumentControls ?? []),
-                    componentPath("client", "WorkflowIndicator"),
-                  ],
-                },
-              },
-            },
-          });
+          return withWorkflowHooks(withWorkflowUi(collection));
         }),
         runs,
-        eventsCollection(),
+        events,
       ],
       // English strings for every locale, under the host's own translations of them.
       i18n: {
@@ -398,4 +481,9 @@ export const workflowsPlugin =
         }
       },
     };
-  };
+  },
+});
+
+export const workflowsPlugin: (
+  options: GuardedPluginOptions<WorkflowsPluginOptions, WorkflowsCapability>
+) => Plugin = guardedWorkflowsPlugin;

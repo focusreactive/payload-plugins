@@ -9,10 +9,11 @@ function makeErr(messagePrefix: string, originalMessage: string) {
 }
 
 describe("mapGa4Error", () => {
-  it("INVALID_ARGUMENT → 400 with full message", () => {
+  it("INVALID_ARGUMENT → 400, full message for the log, generic message for the caller", () => {
     const r = mapGa4Error(makeErr("3 INVALID_ARGUMENT", "bad date format"));
     expect(r.status).toBe(400);
     expect(r.message).toMatch(/INVALID_ARGUMENT/u);
+    expect(r.publicMessage).toBe("GA4 rejected the analytics query");
   });
   it("PERMISSION_DENIED → 403", () => {
     expect(mapGa4Error(makeErr("7 PERMISSION_DENIED", "no access")).status).toBe(403);
@@ -23,15 +24,20 @@ describe("mapGa4Error", () => {
   it("UNAUTHENTICATED → 500 with creds-invalid message", () => {
     const r = mapGa4Error(makeErr("16 UNAUTHENTICATED", "bad creds"));
     expect(r.status).toBe(500);
-    expect(r.message).toMatch(/credentials are invalid/iu);
+    expect(r.publicMessage).toMatch(/credentials are invalid/iu);
   });
   it("plain Error (no gRPC code prefix) → 500 with err.message", () => {
     const r = mapGa4Error(new Error("boom"));
     expect(r.status).toBe(500);
     expect(r.message).toBe("boom");
+    expect(r.publicMessage).toBe("The analytics request failed");
   });
-  it("non-Error rejection (plain string) → 500 with String(err)", () => {
-    expect(mapGa4Error("network down")).toEqual({ status: 500, message: "network down" });
+  it("non-Error rejection (plain string) → 500 with String(err) kept for the log only", () => {
+    expect(mapGa4Error("network down")).toEqual({
+      status: 500,
+      message: "network down",
+      publicMessage: "The analytics request failed",
+    });
   });
 });
 
@@ -43,6 +49,9 @@ describe("mapGa4Error setupRequired derivation", () => {
     expect(m.status).toBe(400);
     expect(m.setupRequired).toBe(true);
     expect(m.missingKey).toBe("fr_session_id");
+    expect(m.publicMessage).toBe(
+      "GA4 does not know the custom dimension fr_session_id; register it in GA4"
+    );
   });
 
   it("flags setupRequired + fr_elapsed_ms for averageCustomEvent:fr_elapsed_ms", () => {

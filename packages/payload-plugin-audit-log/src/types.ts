@@ -1,4 +1,5 @@
-import type { Access } from "payload";
+import type { CollectionAdminOptions } from "payload";
+
 import type {
   ACTOR_SOURCES,
   ACTOR_TYPES,
@@ -79,10 +80,11 @@ export type AuditRetentionOptions = {
 export type AuditLogPluginOptions = {
   enabled?: boolean;
   slug?: string;
+  adminGroup?: CollectionAdminOptions["group"];
   excludeCollections?: string[];
   excludeGlobals?: string[];
   retention?: AuditRetentionOptions;
-  access?: { read?: Access };
   recordIpAndUserAgent?: boolean;
+  clientIp?: { header?: string; trustedProxies?: number };
   maxChangedPaths?: number;
 };

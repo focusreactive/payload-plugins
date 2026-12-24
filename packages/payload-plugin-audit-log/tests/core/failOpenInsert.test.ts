@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { deferAuditWritesToCommit, readForAudit } from "../../src/core/failOpenInsert";
 import { writeAuditEvent } from "../../src/core/writeEvent";
+import { guardedConfig } from "../helpers/fakeRequest";
+
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: async (_options: unknown, payload: unknown) => ({ context: {}, payload }),
+}));
+
+const withPayload = (f: { payload: unknown }, req: object) =>
+  ({ ...req, payload: f.payload }) as never;
 
 const event = {
   occurredAt: "t",
@@ -34,7 +43,7 @@ function sqlPayload(createImpl: () => Promise<unknown>) {
     sessions[String(await id)] = undefined;
   });
   const db = { create, execute, sessions, commitTransaction, rollbackTransaction };
-  const payload = { db, logger: { error } };
+  const payload = { db, logger: { error }, config: guardedConfig() };
   return { calls, create, db, error, execute, payload: payload as never, tx };
 }
 
@@ -43,7 +52,7 @@ describe("writeAuditEvent on SQL adapters inside a transaction", () => {
 
   it("wraps the insert in SAVEPOINT / RELEASE on the transaction connection", async () => {
     const f = sqlPayload(async () => ({}));
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     expect(f.calls).toEqual(["SAVEPOINT", "CREATE", "RELEASE SAVEPOINT"]);
     for (const [args] of f.execute.mock.calls) expect(args.db).toBe(f.tx);
     const names = f.execute.mock.calls.map(([a]) => a.raw.split(" ").pop());
@@ -54,8 +63,8 @@ describe("writeAuditEvent on SQL adapters inside a transaction", () => {
 
   it("uses a different savepoint name on each call", async () => {
     const f = sqlPayload(async () => ({}));
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     const first = f.execute.mock.calls[0]?.[0].raw;
     const second = f.execute.mock.calls[2]?.[0].raw;
     expect(first).not.toBe(second);
@@ -66,7 +75,7 @@ describe("writeAuditEvent on SQL adapters inside a transaction", () => {
       throw new Error("column does not exist");
     });
     await expect(
-      writeAuditEvent(f.payload, "audit-events", event, req as never)
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req))
     ).resolves.toBeUndefined();
     expect(f.calls).toEqual(["SAVEPOINT", "CREATE", "ROLLBACK TO SAVEPOINT", "RELEASE SAVEPOINT"]);
     expect(f.error).toHaveBeenCalledTimes(1);
@@ -79,7 +88,7 @@ describe("writeAuditEvent on SQL adapters inside a transaction", () => {
     const f = sqlPayload(async () => ({}));
     f.execute.mockRejectedValueOnce(new Error("current transaction is aborted"));
     await expect(
-      writeAuditEvent(f.payload, "audit-events", event, req as never)
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req))
     ).resolves.toBeUndefined();
     expect(f.create).not.toHaveBeenCalled();
     expect(f.error).toHaveBeenCalled();
@@ -91,7 +100,7 @@ describe("writeAuditEvent on SQL adapters inside a transaction", () => {
     });
     f.execute.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("rollback failed"));
     await expect(
-      writeAuditEvent(f.payload, "audit-events", event, req as never)
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req))
     ).resolves.toBeUndefined();
     expect(f.error).toHaveBeenCalledTimes(2);
   });
@@ -100,7 +109,7 @@ describe("writeAuditEvent on SQL adapters inside a transaction", () => {
 describe("writeAuditEvent without a transaction", () => {
   it("inserts without savepoints when req has no transactionID", async () => {
     const f = sqlPayload(async () => ({}));
-    await writeAuditEvent(f.payload, "audit-events", event, { context: {} } as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, { context: {} }));
     expect(f.execute).not.toHaveBeenCalled();
     expect(f.create).toHaveBeenCalledTimes(1);
   });
@@ -108,7 +117,7 @@ describe("writeAuditEvent without a transaction", () => {
   it("inserts without savepoints when the transaction session is gone", async () => {
     const f = sqlPayload(async () => ({}));
     const req = { context: {}, transactionID: "missing" };
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     expect(f.execute).not.toHaveBeenCalled();
     expect(f.create).toHaveBeenCalledTimes(1);
   });
@@ -128,9 +137,9 @@ describe("serialized writes inside one transaction (commit deferral not installe
     const f = sqlPayload(() => new Promise((resolve) => setTimeout(() => resolve({}), 5)));
     const req = { context: {}, transactionID: Promise.resolve("tx-1") };
     await Promise.all([
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
     ]);
     expect(f.calls).toEqual([
       "SAVEPOINT",
@@ -154,8 +163,8 @@ describe("serialized writes inside one transaction (commit deferral not installe
     });
     const req = { context: {}, transactionID: "tx-1" };
     await Promise.all([
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
     ]);
     expect(f.calls).toEqual([
       "SAVEPOINT",
@@ -176,8 +185,8 @@ describe("deferAuditWritesToCommit", () => {
     const f = sqlPayload(async () => ({}));
     deferAuditWritesToCommit(f.payload);
     await Promise.all([
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
     ]);
     expect(f.calls).toEqual([]);
     await (f.db.commitTransaction as (id: unknown) => Promise<void>)(req.transactionID);
@@ -189,7 +198,7 @@ describe("deferAuditWritesToCommit", () => {
   it("drops the queued writes when the transaction is rolled back", async () => {
     const f = sqlPayload(async () => ({}));
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     await (f.db.rollbackTransaction as (id: unknown) => Promise<void>)("tx-1");
     expect(f.calls).toEqual(["ROLLBACK"]);
     expect(f.create).not.toHaveBeenCalled();
@@ -204,8 +213,8 @@ describe("deferAuditWritesToCommit", () => {
       return {};
     });
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     await (f.db.commitTransaction as (id: unknown) => Promise<void>)("tx-1");
     expect(f.calls).toEqual([
       "SAVEPOINT",
@@ -228,7 +237,7 @@ describe("deferAuditWritesToCommit", () => {
   it("still commits when the flush cannot even open its savepoint", async () => {
     const f = sqlPayload(async () => ({}));
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     f.execute.mockRejectedValueOnce(new Error("connection lost"));
     await (f.db.commitTransaction as (id: unknown) => Promise<void>)("tx-1");
     expect(f.calls.at(-1)).toBe("COMMIT");
@@ -248,7 +257,7 @@ describe("deferAuditWritesToCommit", () => {
   it("writes immediately when there is no transaction", async () => {
     const f = sqlPayload(async () => ({}));
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, { context: {} } as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, { context: {} }));
     expect(f.calls).toEqual(["CREATE"]);
   });
 
@@ -270,7 +279,7 @@ describe("deferAuditWritesToCommit: transaction id and queue edge cases", () => 
   it("flushes the queue when commitTransaction receives the transaction id as a Promise", async () => {
     const f = sqlPayload(async () => ({}));
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     await commitOf(f)(Promise.resolve("tx-1"));
     expect(f.calls).toEqual(["SAVEPOINT", "CREATE", "RELEASE SAVEPOINT", "COMMIT"]);
   });
@@ -279,11 +288,11 @@ describe("deferAuditWritesToCommit: transaction id and queue edge cases", () => 
     let n = 0;
     const f = sqlPayload(async () => {
       n += 1;
-      if (n === 1) await writeAuditEvent(f.payload, "audit-events", event, req as never);
+      if (n === 1) await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
       return {};
     });
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     await commitOf(f)("tx-1");
     expect(f.calls).toEqual([
       "SAVEPOINT",
@@ -300,7 +309,7 @@ describe("deferAuditWritesToCommit: transaction id and queue edge cases", () => 
     const f = sqlPayload(async () => ({}));
     const commit = f.db.commitTransaction;
     f.db.commitTransaction = vi.fn(async function commitWithLateEvent(this: unknown, id: unknown) {
-      await writeAuditEvent(f.payload, "audit-events", event, req as never);
+      await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
       return commit.call(this, id);
     });
     deferAuditWritesToCommit(f.payload);
@@ -312,7 +321,7 @@ describe("deferAuditWritesToCommit: transaction id and queue edge cases", () => 
     const f = sqlPayload(async () => ({}));
     deferAuditWritesToCommit(f.payload);
     for (let i = 0; i < 3; i += 1) {
-      await writeAuditEvent(f.payload, "audit-events", event, req as never);
+      await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     }
     f.execute.mockRejectedValue(new Error("current transaction is aborted"));
     await commitOf(f)("tx-1");
@@ -345,8 +354,8 @@ describe("deferAuditWritesToCommit across module copies", () => {
 
 function mongoPayload(createImpl: () => Promise<unknown> = async () => ({})) {
   const calls: string[] = [];
-  const create = vi.fn(async (args: { req?: unknown }) => {
-    calls.push(args.req ? "CREATE in session" : "CREATE");
+  const create = vi.fn(async (args: { req?: { transactionID?: unknown } }) => {
+    calls.push(args.req?.transactionID ? "CREATE in session" : "CREATE");
     return createImpl();
   });
   const error = vi.fn();
@@ -369,7 +378,7 @@ function mongoPayload(createImpl: () => Promise<unknown> = async () => ({})) {
     calls.push("ROLLBACK");
   });
   const db = { create, sessions, commitTransaction, rollbackTransaction };
-  const payload = { db, logger: { error } };
+  const payload = { db, logger: { error }, config: guardedConfig() };
   return { calls, create, db, error, payload: payload as never, session };
 }
 
@@ -383,20 +392,20 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
     const f = mongoPayload();
     deferAuditWritesToCommit(f.payload);
     await Promise.all([
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
-      writeAuditEvent(f.payload, "audit-events", event, req as never),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req)),
     ]);
     expect(f.calls).toEqual([]);
     await commitMongo(f, Promise.resolve("tx-1"));
     expect(f.calls).toEqual(["COMMIT", "CREATE", "CREATE"]);
-    for (const [args] of f.create.mock.calls) expect(args.req).toBeUndefined();
+    for (const [args] of f.create.mock.calls) expect(args.req?.transactionID).toBeUndefined();
     expect(f.error).not.toHaveBeenCalled();
   });
 
   it("drops the queued events when the transaction is rolled back", async () => {
     const f = mongoPayload();
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     await f.db.rollbackTransaction("tx-1");
     await commitMongo(f);
     expect(f.calls).toEqual(["ROLLBACK"]);
@@ -406,7 +415,7 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
   it("drops the queued events and rethrows when the commit fails", async () => {
     const f = mongoPayload();
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     f.session.commitTransaction.mockRejectedValueOnce(new Error("write conflict"));
     await expect(commitMongo(f)).rejects.toThrow("write conflict");
     expect(f.create).not.toHaveBeenCalled();
@@ -415,7 +424,7 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
   it("drops the queued events when the session is no longer in a transaction at commit", async () => {
     const f = mongoPayload();
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     f.session.inTransaction.mockReturnValue(false);
     await commitMongo(f);
     expect(f.create).not.toHaveBeenCalled();
@@ -429,8 +438,8 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
       return {};
     });
     deferAuditWritesToCommit(f.payload);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     await expect(commitMongo(f)).resolves.toBeUndefined();
     expect(f.create).toHaveBeenCalledTimes(2);
     expect(f.error).toHaveBeenCalledTimes(1);
@@ -438,7 +447,7 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
 
   it("writes at once outside the session when the commit deferral is not installed", async () => {
     const f = mongoPayload();
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     expect(f.calls).toEqual(["CREATE"]);
   });
 
@@ -448,7 +457,7 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
     });
     deferAuditWritesToCommit(f.payload);
     await expect(
-      writeAuditEvent(f.payload, "audit-events", event, { context: {} } as never)
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, { context: {} }))
     ).resolves.toBeUndefined();
     expect(f.create).toHaveBeenCalledTimes(1);
     expect(f.error).toHaveBeenCalledTimes(1);
@@ -458,7 +467,7 @@ describe("writeAuditEvent on a mongo-like adapter (transactions without savepoin
     const f = mongoPayload();
     deferAuditWritesToCommit(f.payload);
     await commitMongo(f);
-    await writeAuditEvent(f.payload, "audit-events", event, req as never);
+    await writeAuditEvent(f.payload, "audit-events", event, withPayload(f, req));
     expect(f.calls).toEqual(["COMMIT", "CREATE in session"]);
   });
 });
@@ -518,7 +527,7 @@ describe("readForAudit", () => {
       return null;
     };
     await Promise.all([
-      writeAuditEvent(f.payload, "audit-events", event, txReq as never),
+      writeAuditEvent(f.payload, "audit-events", event, withPayload(f, txReq)),
       readForAudit(f.payload, txReq as never, read, "reading failed"),
     ]);
     expect(f.calls).toEqual([

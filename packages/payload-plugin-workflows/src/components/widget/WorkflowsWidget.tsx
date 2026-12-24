@@ -1,28 +1,29 @@
 import "./WorkflowsWidget.css";
 
 import { Link, Pill } from "@payloadcms/ui";
-import type { CollectionSlug, Payload, TypedUser, WidgetServerProps } from "payload";
+import { caller } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionSlug, PayloadRequest, TypedUser, WidgetServerProps } from "payload";
 import { formatAdminURL } from "payload/shared";
 import type { ReactNode } from "react";
 
-import { RUNS_SLUG } from "../../constants.js";
-import { isWorkflowError } from "../../engine/errors.js";
-import { settingsOf } from "../../server/operations.js";
+import { RUNS_SLUG } from "../../constants";
+import { isWorkflowError } from "../../engine/errors";
+import { settingsOf } from "../../server/guarded";
 import {
   listWorkflowInstances,
   workflowBoards,
   type Board as BoardData,
   type InstanceSummary,
-} from "../../server/queries.js";
-import { NAMESPACE } from "../../translations.js";
+} from "../../server/queries";
+import { NAMESPACE } from "../../translations";
 import {
   formatDateTime,
   formatRelative,
   waitingOnText,
   type People,
   type T,
-} from "../shared/format.js";
-import { PILL_STYLE, summaryToneOf } from "../shared/indicator.js";
+} from "../shared/format";
+import { PILL_STYLE, summaryToneOf } from "../shared/indicator";
 
 /** Rows under "Waiting on you". */
 const WAITING_ROWS = 5;
@@ -32,22 +33,20 @@ const COLUMN_CARDS = 3;
 const BOARDS = 3;
 
 /** Display names for user ids, read with the viewer's access; unreadable ones stay ids. */
-const peopleOf = async (payload: Payload, user: TypedUser, ids: string[]): Promise<People> => {
+const peopleOf = async (req: PayloadRequest, user: TypedUser, ids: string[]): Promise<People> => {
   const me = String(user.id);
   const wanted = [...new Set(ids)].filter((id) => id !== me);
   const labels: Record<string, string> = {};
   if (wanted.length > 0) {
-    const slug = payload.config.admin.user as CollectionSlug;
-    const field = payload.collections[slug]?.config.admin?.useAsTitle;
-    const found = await payload
+    const slug = req.payload.config.admin.user as CollectionSlug;
+    const field = req.payload.collections[slug]?.config.admin?.useAsTitle;
+    const found = await caller(req)
       .find({
         collection: slug,
         where: { id: { in: wanted } },
         depth: 0,
         limit: wanted.length,
         pagination: false,
-        overrideAccess: false,
-        user,
       })
       .catch(() => ({ docs: [] }));
     for (const doc of found.docs as Record<string, unknown>[]) {
@@ -111,8 +110,7 @@ const Board = ({
  * open documents they may see. Read with the viewer's access through the same functions as the
  * Local API; nothing for someone who may not read workflows.
  */
-export const WorkflowsWidget = async ({ req }: WidgetServerProps) => {
-  const user = req.user;
+export const WorkflowsWidget = async ({ req, user }: WidgetServerProps) => {
   if (!user) {
     return null;
   }
@@ -148,7 +146,7 @@ export const WorkflowsWidget = async ({ req }: WidgetServerProps) => {
   const several = settingsOf(payload).workflows.length > 1;
   const cards = open.boards.flatMap((board) => board.columns.flatMap((column) => column.runs));
   const people = await peopleOf(
-    payload,
+    req,
     user,
     cards.flatMap((run) => run.waitingOn.users)
   );

@@ -1,17 +1,17 @@
 import type { Payload } from "payload";
 
-import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
-import type { StoredDocument } from "../storedDocument.js";
+import type { LiveRichTextField, VeEditorState } from "../../shared/protocol";
+import { type StoredDocument, storedDocumentOf } from "../storedDocument";
 
-import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
-import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
-import { schemaCacheOf } from "../schemaCache.js";
-import { storedDocumentOf } from "../storedDocument.js";
-import { readJsonBody } from "./jsonBody.js";
-import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
+import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema";
+import { isPlainObject } from "../../shared/plainObject";
+import { isRichTextNodeKey } from "../../shared/richText/nodeKey";
+import { isVeDocument, veDocumentOf } from "../../shared/veDocument";
+import { projectLocaleOf } from "../localeCodesKeyingValues";
+import { mayPreview } from "../previewers";
+import { schemaCacheOf } from "../schemaCache";
+import { readJsonBody } from "./jsonBody";
+import { readPostedEditorState } from "../../shared/richText/postedEditorState";
 
 const MAX_BYTES_PER_CHARACTER = 3;
 const MAX_REQUEST_ENVELOPE_BYTES = 4096;
@@ -81,13 +81,15 @@ export const readUnsaved = (
   const document = field && storedDocumentOf(payload, field);
   const fieldPath = document && fieldPathOf(payload, field);
   const posted = fieldPath && postedStateOf(body.state, maxStateLength);
-  if (!field || !document || !fieldPath || !posted || !isLocaleOf(payload, body.locale))
-    return null;
-  return { document, field, fieldPath, locale: body.locale, state: posted.state };
+  const inProject = projectLocaleOf(payload, body.locale);
+  if (!field || !document || !fieldPath || !posted || !inProject) return null;
+  return { document, field, fieldPath, locale: inProject.locale, state: posted.state };
 };
 
-const userOf = async (payload: Payload, headers: Headers): Promise<User> =>
-  (await payload.auth({ headers })).user;
+const userOf = async (payload: Payload, headers: Headers): Promise<User> => {
+  const { user } = await payload.auth({ headers });
+  return (await mayPreview(payload, user)) ? user : null;
+};
 
 export const signInAndReadBody = async (
   payload: Payload,

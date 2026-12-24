@@ -1,25 +1,36 @@
+import { safeFetch } from "@focus-reactive/payload-plugin-guard";
+import { GENERATE_TIMEOUT_MS, OPENAI_HOST } from "../../constants/generation";
+
 export interface OpenAIChatArgs {
   apiKey: string;
   model: string;
   system: string;
   user: string;
-  signal?: AbortSignal;
 }
 
 interface ChatCompletionResponse {
   choices?: Array<{ message?: { content?: string } }>;
 }
 
-const ENDPOINT = "https://api.openai.com/v1/chat/completions";
+const ENDPOINT = `https://${OPENAI_HOST}/v1/chat/completions`;
+
+async function errorKind(res: Response): Promise<string> {
+  try {
+    const errBody = (await res.json()) as { error?: { type?: string; code?: string } };
+    return errBody.error?.code ?? errBody.error?.type ?? "";
+  } catch {
+    return "";
+  }
+}
 
 export async function callOpenAIChat({
   apiKey,
   model,
   system,
   user,
-  signal,
 }: OpenAIChatArgs): Promise<string> {
-  const res = await fetch(ENDPOINT, {
+  const res = await safeFetch(ENDPOINT, {
+    allowedHosts: [OPENAI_HOST],
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -33,19 +44,11 @@ export async function callOpenAIChat({
         { role: "user", content: user },
       ],
     }),
-    signal,
+    signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
   });
 
   if (!res.ok) {
-    let kind = "";
-
-    try {
-      const errBody = (await res.json()) as { error?: { type?: string; code?: string } };
-      kind = errBody.error?.code ?? errBody.error?.type ?? "";
-    } catch {
-      // non-JSON error body — ignore it; do not surface raw text
-    }
-
+    const kind = await errorKind(res);
     throw new Error(`OpenAI request failed (${res.status}${kind ? `, ${kind}` : ""})`);
   }
 

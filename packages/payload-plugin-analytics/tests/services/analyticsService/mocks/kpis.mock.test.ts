@@ -1,7 +1,9 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { kpisMock } from "../../../../src/services/analyticsService/mocks/kpis";
-import { aggregateSessions } from "../../../../src/services/queries/kpiRecompute/aggregateSessions";
-import type { KpiSessionEventRow } from "../../../../src/services/queries/kpiRecompute/aggregateSessions";
+import {
+  aggregateSessions,
+  type KpiSessionEventRow,
+} from "../../../../src/services/queries/kpiRecompute/aggregateSessions";
 import {
   setActiveExistingRefs,
   __clearActiveExistingRefs,

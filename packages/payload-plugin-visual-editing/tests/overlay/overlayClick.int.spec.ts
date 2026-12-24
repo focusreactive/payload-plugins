@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildOverlayClickHandler } from "../../src/client/overlayClickHandler";
-import type { OverlayClickContext } from "../../src/client/overlayClickHandler";
+import {
+  buildOverlayClickHandler,
+  type OverlayClickContext,
+} from "../../src/client/overlayClickHandler";
 import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 
 beforeEach(() => {
@@ -90,6 +92,37 @@ describe("overlay click handler", () => {
     const handler = buildOverlayClickHandler(ctx, win);
     handler({ preventDefault: vi.fn() } as unknown as MouseEvent);
     expect(open).toHaveBeenCalledWith(`http://localhost:3000${ctx.href}`, "_blank");
+  });
+
+  it("cuts the admin tab off from the page it was opened from", () => {
+    const opened = { opener: "the page" as unknown };
+    const open = vi.fn(() => opened);
+    const win = { opener: null, open, location: { origin: "http://localhost:3000" } };
+    Object.assign(win, { parent: win });
+
+    buildOverlayClickHandler(
+      ctx,
+      win as unknown as Window
+    )({
+      preventDefault: vi.fn(),
+    } as unknown as MouseEvent);
+    expect(opened.opener).toBeNull();
+  });
+
+  it("cuts the admin tab of a link that opens in a new tab off from the page", () => {
+    const opened = { opener: "the page" as unknown };
+    const win = {
+      opener: null,
+      open: vi.fn(() => opened),
+      location: { origin: "http://localhost:3000" },
+    };
+    Object.assign(win, { parent: win });
+
+    buildOverlayClickHandler(
+      { ...ctx, opensInANewTab: () => true },
+      win as unknown as Window
+    )({ preventDefault: vi.fn() } as unknown as MouseEvent);
+    expect(opened.opener).toBeNull();
   });
 
   const openedWithoutAdminWindow = (context: OverlayClickContext) => {

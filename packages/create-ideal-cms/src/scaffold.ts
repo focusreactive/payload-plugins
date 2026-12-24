@@ -1,32 +1,37 @@
 import { downloadTemplate } from "giget";
-import { copyFile, mkdir, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { readPluginVersions } from "./versions.js";
+import { existsSync, readFileSync } from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { readTemplatePackages } from "./versions.js";
 
 export type TemplateSource = { kind: "github"; ref: string } | { kind: "local"; path: string };
 
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf-8")
+) as { version: string };
+
+export const DEFAULT_REF = `create-ideal-cms@${version}`;
+
+const REPOSITORY = "focusreactive/payload-plugins";
+const COMMIT_LOOKUP_TIMEOUT_MS = 8000;
+const COMMIT_SHA = /^[0-9a-f]{40}$/u;
+
 const PRUNE_PATHS = [
-  // Plugin source — users consume them as published npm packages instead.
-  "packages/payload-plugin-ab",
-  "packages/payload-plugin-admin-kit",
-  "packages/payload-plugin-analytics",
-  "packages/payload-plugin-audit-log",
-  "packages/payload-plugin-comments",
-  "packages/payload-plugin-json-form-builder",
-  "packages/payload-plugin-presets",
-  "packages/payload-plugin-scheduling",
-  "packages/payload-plugin-seo",
-  "packages/payload-plugin-stacked-editing",
-  "packages/payload-plugin-translator",
-  "packages/payload-plugin-visual-editing",
-  "packages/payload-plugin-ai-page-builder",
-  // The CLI itself — its source lives inside the monorepo and must not bleed into scaffolded projects.
-  "packages/create-ideal-cms",
-  // Internal example/demo apps — only useful inside the source monorepo.
+  // Internal example/demo apps, only useful inside the source monorepo.
   "apps/dev",
   "apps/multi-tenancy-demo",
   "apps/content-agent-demo",
-  // Release machinery — not relevant downstream.
+  "packages/payload-plugin-admin-kit",
+  // Release machinery - not relevant downstream.
   ".releaserc.json",
   ".github",
   // Internal repo bookkeeping.
@@ -43,6 +48,8 @@ const PRUNE_PATHS = [
   "apps/cms/.env",
   "apps/cms/test.env",
 ] as const;
+
+const KEEP_PATHS = [".github/workflows/cleanup-neon-preview-branch.yml"] as const;
 
 // When copying from a local source repo we skip these at any depth to avoid
 // dragging huge generated trees and the upstream .git history. `.test-output`
@@ -64,7 +71,7 @@ export const migrations: { up: () => Promise<void>; down: () => Promise<void>; n
 `;
 
 // Manual recursive copy. Replaces `fs.cp` because that errors with EINVAL when
-// `dest` is a subdirectory of `src` — which is exactly what `bun run test:local`
+// `dest` is a subdirectory of `src` - which is exactly what `bun run test:local`
 // does (scaffolds into `.test-output` inside the source monorepo).
 async function copyLocal(src: string, dest: string): Promise<void> {
   await mkdir(dest, { recursive: true });
@@ -102,6 +109,20 @@ async function resetMigrations(targetDir: string): Promise<void> {
   await writeFile(join(dir, "index.ts"), MIGRATION_STUB);
 }
 
+async function resolveCommit(ref: string): Promise<string> {
+  const api = process.env.GIGET_GITHUB_URL || "https://api.github.com";
+  // security-allow server-fetch: a fixed GitHub API host; only the repository ref varies and it is encoded
+  const res = await fetch(`${api}/repos/${REPOSITORY}/commits/${encodeURIComponent(ref)}`, {
+    headers: { Accept: "application/vnd.github.sha" },
+    signal: AbortSignal.timeout(COMMIT_LOOKUP_TIMEOUT_MS),
+  });
+  const sha = (await res.text()).trim();
+  if (!(res.ok && COMMIT_SHA.test(sha))) {
+    throw new Error(`Could not resolve ${ref} to a commit of ${REPOSITORY} (HTTP ${res.status})`);
+  }
+  return sha;
+}
+
 export async function fetchTemplate(
   targetDir: string,
   source: TemplateSource
@@ -109,7 +130,8 @@ export async function fetchTemplate(
   if (source.kind === "local") {
     await copyLocal(source.path, targetDir);
   } else {
-    await downloadTemplate(`gh:focusreactive/payload-plugins#${source.ref}`, {
+    const commit = await resolveCommit(source.ref);
+    await downloadTemplate(`gh:${REPOSITORY}#${commit}`, {
       dir: targetDir,
       force: false,
       preferOffline: false,
@@ -117,13 +139,29 @@ export async function fetchTemplate(
     });
   }
 
-  const pluginVersions = await readPluginVersions(targetDir);
+  const packages = await readTemplatePackages(targetDir);
+  // Published packages (the plugins and this CLI) reach the project from npm, so their source goes.
+  const published = packages.filter((pkg) => !pkg.private);
 
+  const kept = await Promise.all(
+    KEEP_PATHS.filter((path) => existsSync(join(targetDir, path))).map(async (path) => ({
+      path,
+      content: await readFile(join(targetDir, path)),
+    }))
+  );
   await Promise.all(
-    PRUNE_PATHS.map((path) => rm(join(targetDir, path), { recursive: true, force: true }))
+    [...PRUNE_PATHS, ...published.map((pkg) => pkg.dir)].map((path) =>
+      rm(join(targetDir, path), { recursive: true, force: true })
+    )
+  );
+  await Promise.all(
+    kept.map(async ({ path, content }) => {
+      await mkdir(dirname(join(targetDir, path)), { recursive: true });
+      await writeFile(join(targetDir, path), content);
+    })
   );
 
   await resetMigrations(targetDir);
 
-  return pluginVersions;
+  return Object.fromEntries(published.map((pkg) => [pkg.name, pkg.version]));
 }

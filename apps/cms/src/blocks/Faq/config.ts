@@ -11,6 +11,7 @@ import { generateRichText } from "@/lib/utils/generateRichText";
 import type { Locale } from "@/lib/types";
 import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 function buildFaqItems(locale: Locale) {
   const { question, answer } = DEFAULT_VALUES.blocks.faq;
@@ -65,7 +66,7 @@ export const FaqBlock: Block = injectSection({
   ...getBlockPreviewImage("FAQ Section"),
   labels: {
     plural: { en: "FAQ", es: "Preguntas frecuentes" },
-    singular: { en: "FAQ", es: "Preguntas frecuentes" },
+    singular: SECTION_LABELS.faq,
   },
   fields,
 });

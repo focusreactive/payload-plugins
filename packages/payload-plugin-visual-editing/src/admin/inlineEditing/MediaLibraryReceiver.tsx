@@ -1,15 +1,13 @@
 "use client";
 
-import { useConfig } from "@payloadcms/ui";
-
-import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { answerMediaLibraryRequest } from "./mediaLibraryRequest.js";
-import { mediaLibraryRequestOf } from "./pageMessages.js";
-import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
+import { payloadMediaApi } from "../../shared/mediaApi";
+import { answerMediaLibraryRequest } from "./mediaLibraryRequest";
+import { mediaLibraryRequestOf } from "./pageMessages";
+import { useAdminApiUrl } from "../useAdminApiUrl";
+import { useOpenDocumentForm } from "./useOpenDocumentForm";
 
 export function MediaLibraryReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
-  const { config } = useConfig();
-  const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const apiUrl = useAdminApiUrl();
 
   useOpenDocumentForm(excludeFieldNames, (message, document, form) => {
     const request = mediaLibraryRequestOf(message, document);

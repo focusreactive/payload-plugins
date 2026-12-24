@@ -2,13 +2,12 @@
 
 import { Drawer } from "@payloadcms/ui";
 import { Loader2 } from "lucide-react";
-import { memo, useState } from "react";
+import { useState } from "react";
 import type { AnalysisResult, TotalStatus } from "../../engine/types/analysis";
 import type { KeyphraseEntry } from "./keyphraseState";
 import type { LinkSuggestions } from "./links/useLinkSuggestions";
 import { Header } from "./components/Header";
-import { TABS, TABS_WITH_LINKS, TabsNav } from "./TabsNav";
-import type { TabKey } from "./TabsNav";
+import { TABS, TABS_WITH_LINKS, TabsNav, type TabKey } from "./TabsNav";
 import { KeyphraseTab } from "./tabs/KeyphraseTab";
 import { LinksTab } from "./tabs/LinksTab";
 import { VitalsTab } from "./tabs/VitalsTab";
@@ -40,7 +39,7 @@ export interface SeoDrawerProps {
 
 const TABS_WITHOUT_ANALYSIS = new Set<TabKey>(["keyphrase", "links"]);
 
-export const SeoDrawer = memo(function SeoDrawer({
+export function SeoDrawer({
   drawerSlug,
   result,
   site,
@@ -139,4 +138,4 @@ export const SeoDrawer = memo(function SeoDrawer({
       </div>
     </Drawer>
   );
-});
+}

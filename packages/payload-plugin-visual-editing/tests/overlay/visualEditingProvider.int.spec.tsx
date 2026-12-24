@@ -1,13 +1,12 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   useVisualEditing,
   VisualEditingProvider,
 } from "../../src/client/react/VisualEditingProvider";
-import { VE_FRAME_SETTINGS_TYPE } from "../../src/shared/protocol";
+import { VE_DOCUMENT_SAVED_TYPE, VE_FRAME_SETTINGS_TYPE } from "../../src/shared/protocol";
 import {
   ADMIN_ORIGIN,
   frameTurnedOff,
@@ -40,6 +39,7 @@ function renderProvider(props: {
   adminOrigin?: string;
   accentColor?: string;
   accentTextColor?: string;
+  onSave?: () => void;
 }) {
   act(() => {
     root.render(
@@ -180,5 +180,39 @@ describe("VisualEditingProvider — accent", () => {
     renderProvider({ available: true });
 
     expect(accentOf()).toBe("");
+  });
+});
+
+describe("VisualEditingProvider — onSave", () => {
+  const SAVED = {
+    collectionSlug: "pages",
+    docId: "7",
+    kind: "collection",
+    type: VE_DOCUMENT_SAVED_TYPE,
+  };
+
+  it("is called when the admin reports a save, and only then", () => {
+    setFramed(true);
+    stubAdminWindow({ postMessage: vi.fn() });
+    const onSave = vi.fn();
+    renderProvider({ adminOrigin: ADMIN_ORIGIN, available: true, onSave });
+
+    postFromAdmin(SAVED, { origin: "https://elsewhere.example" });
+    postFromAdmin({ type: "payload-document-event" });
+    expect(onSave).not.toHaveBeenCalled();
+
+    postFromAdmin(SAVED);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not called on a page where visual editing is not available", () => {
+    setFramed(true);
+    stubAdminWindow({ postMessage: vi.fn() });
+    const onSave = vi.fn();
+    renderProvider({ adminOrigin: ADMIN_ORIGIN, available: false, onSave });
+
+    postFromAdmin(SAVED);
+
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

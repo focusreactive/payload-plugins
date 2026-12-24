@@ -1,6 +1,5 @@
 import type { CollectionConfig } from "payload";
 
-import { anyone, or, user, superAdmin } from "@/lib/access";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { getDefaultMediaId } from "@/dal/getDefaultMediaId";
 import { link, linkListRowLabel } from "@/lib/fields/link";
@@ -15,12 +14,6 @@ import { createStandalonePreview } from "@/lib/utils/standalonePreview";
 import { revalidateResourcesUsingFooter } from "./hooks/revalidateResourcesUsingFooter";
 
 export const Footer: CollectionConfig<"footer"> = {
-  access: {
-    create: or(superAdmin, user),
-    delete: or(superAdmin, user),
-    read: anyone,
-    update: or(superAdmin, user),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),
@@ -49,7 +42,7 @@ export const Footer: CollectionConfig<"footer"> = {
       fields: [
         {
           admin: { width: "50%" },
-          defaultValue: async () => getDefaultMediaId(),
+          defaultValue: async ({ req }) => getDefaultMediaId(req.payload),
           label: { en: "Logo", es: "Logo" },
           name: "logo",
           relationTo: "media",
@@ -209,10 +202,6 @@ export const Footer: CollectionConfig<"footer"> = {
       type: "array",
     },
     {
-      defaultValue: createLocalizedDefault({
-        en: "© 2026 Cadence (The Netherlands)",
-        es: "© 2026 Cadence (Países Bajos)",
-      }),
       label: { en: "Copyright line", es: "Texto de copyright" },
       localized: true,
       name: "copyrightText",

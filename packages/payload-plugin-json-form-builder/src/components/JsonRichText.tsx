@@ -4,8 +4,9 @@ import { FieldLabel } from "@payloadcms/ui";
 import { RenderLexical } from "@payloadcms/richtext-lexical/client";
 import { convertLexicalToHTML } from "@payloadcms/richtext-lexical/html";
 import { useState } from "react";
-import { htmlToLexical } from "../field/htmlToLexical.js";
-import { useJsonFormConfig } from "../useJsonFormConfig.js";
+import { htmlToLexical } from "../field/htmlToLexical";
+import { useJsonFormConfig } from "../useJsonFormConfig";
+import { RichTextView } from "./RichTextView";
 
 // The editor is not mounted from here: `RenderLexical` takes the path of a real richText field,
 // which the plugin puts in the config as its anchor.
@@ -29,8 +30,7 @@ export const JsonRichText = ({
     return (
       <div className="field-type json-form__read-only">
         <FieldLabel label={label} path={id} />
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the html is this field's own value */}
-        <div dangerouslySetInnerHTML={{ __html: html }} />
+        <RichTextView html={html} />
       </div>
     );
   }
@@ -41,10 +41,10 @@ export const JsonRichText = ({
       path={`${anchor.split(".").pop()}.${id}`}
       schemaPath={anchor}
       setValue={(next) => {
-        setState(next);
-        const data = next as Parameters<typeof convertLexicalToHTML>[0]["data"];
+        const data = next as typeof state;
+        setState(data);
         onChange(
-          next
+          data
             ? convertLexicalToHTML({
                 data,
                 disableContainer: true,

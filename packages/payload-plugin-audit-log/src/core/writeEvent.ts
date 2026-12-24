@@ -1,12 +1,15 @@
-import type { Payload, PayloadRequest } from "payload";
+import { createLocalReq, type CollectionSlug, type Payload, type PayloadRequest } from "payload";
 import { CUSTOM_CONFIG_KEY } from "../constants";
+import { inLocale } from "./auditTarget";
+import { auditSystemOf } from "./auditSystem";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
+import { configuredLocale, configuredLocalesOf } from "../utils/locales";
 import { logError } from "../utils/logError";
-import { clientInfoOf } from "./clientInfo";
+import { withoutNulCharacters } from "../utils/withoutNulCharacters";
+import { type ClientIpSource, clientInfoOf } from "./clientInfo";
 import { failOpenInsert } from "./failOpenInsert";
 import { getRequestId } from "./requestState";
-import type { ReqLike, ResolvedActor } from "./resolveActor";
-import { resolveActor } from "./resolveActor";
+import { type ReqLike, type ResolvedActor, resolveActor } from "./resolveActor";
 
 export type AuditEventArgs = {
   action: AuditAction;
@@ -23,25 +26,32 @@ export type LogAuditEventArgs = AuditEventArgs & { req?: PayloadRequest; headers
 
 export type OperationEventArgs = AuditEventArgs & { occurredAt?: string };
 
-export type EventSettings = { slug: string; recordIpAndUserAgent: boolean };
+export type EventSettings = {
+  slug: string;
+  recordIpAndUserAgent: boolean;
+  clientIp?: ClientIpSource;
+};
 
 export const standaloneLocalReq = (): ReqLike => ({ context: {}, payloadAPI: "local" });
 
+const withoutLocale = ({ locale: _unchecked, ...target }: AuditTarget): AuditTarget => target;
+
 export function buildEvent(
   req: ReqLike & { locale?: unknown },
-  args: OperationEventArgs
+  args: OperationEventArgs,
+  configuredLocales: readonly string[]
 ): AuditEvent {
   const resolved = resolveActor(req);
   const who = args.actorOverride ? { ...resolved, ...args.actorOverride } : resolved;
-  const locale =
-    args.localized !== false && typeof req.locale === "string" ? req.locale : undefined;
+  const requestLocale = args.localized === false ? undefined : req.locale;
+  const locale = configuredLocale(args.target.locale || requestLocale, configuredLocales);
   const event: AuditEvent = {
     occurredAt: args.occurredAt ?? new Date().toISOString(),
     action: args.action,
     status: args.status ?? "success",
     actor: who.actor,
     via: who.via,
-    target: locale && !args.target.locale ? { ...args.target, locale } : args.target,
+    target: inLocale(withoutLocale(args.target), locale),
     requestId: getRequestId(req),
   };
   if (who.onBehalfOf) event.onBehalfOf = who.onBehalfOf;
@@ -54,20 +64,27 @@ export function buildEvent(
 
 function buildEventOrLog(
   payload: Payload,
-  req: ReqLike & { locale?: unknown },
+  { req, headers }: { req: ReqLike & { locale?: unknown }; headers?: Headers },
   args: OperationEventArgs,
-  settings: EventSettings,
-  headers?: Headers
+  settings: EventSettings
 ): AuditEvent | undefined {
   try {
-    const event = buildEvent(req, args);
+    const event = buildEvent(req, args, configuredLocalesOf({ payload }));
     if (!settings.recordIpAndUserAgent) return event;
-    return { ...event, ...clientInfoOf(headers ?? req.headers) };
+    return { ...event, ...clientInfoOf(headers ?? req.headers, settings.clientIp) };
   } catch (err) {
     logError(payload, "could not build the audit event", err);
     return undefined;
   }
 }
+
+const detachedReq = (payload: Payload) => createLocalReq({}, payload);
+
+const insertEvent = (req: PayloadRequest, slug: string, event: AuditEvent) =>
+  auditSystemOf(req, "appends an event to the audit log, which nobody may write").insertRow({
+    collection: slug as CollectionSlug,
+    data: withoutNulCharacters(event),
+  });
 
 export async function writeAuditEvent(
   payload: Payload,
@@ -75,8 +92,8 @@ export async function writeAuditEvent(
   event: AuditEvent,
   req?: PayloadRequest
 ): Promise<void> {
-  await failOpenInsert(payload, req, (writeReq) =>
-    payload.db.create({ collection: slug, data: event as never, req: writeReq, returning: false })
+  await failOpenInsert(payload, req, async (writeReq) =>
+    insertEvent(writeReq ?? (await detachedReq(payload)), slug, event)
   );
 }
 
@@ -85,7 +102,7 @@ export async function recordAuditEvent(
   settings: EventSettings,
   args: OperationEventArgs
 ): Promise<void> {
-  const event = buildEventOrLog(req.payload, req, args, settings);
+  const event = buildEventOrLog(req.payload, { req }, args, settings);
   if (event) await writeAuditEvent(req.payload, settings.slug, event, req);
 }
 
@@ -94,7 +111,7 @@ export async function recordAuditEventOutsideTransaction(
   settings: EventSettings,
   args: AuditEventArgs
 ): Promise<void> {
-  const event = buildEventOrLog(req.payload, req, args, settings);
+  const event = buildEventOrLog(req.payload, { req }, args, settings);
   if (event) await writeAuditEvent(req.payload, settings.slug, event);
 }
 
@@ -104,6 +121,11 @@ export async function logAuditEvent(
 ): Promise<void> {
   const settings = payload.config?.custom?.[CUSTOM_CONFIG_KEY] as EventSettings | undefined;
   if (!settings) return;
-  const event = buildEventOrLog(payload, req ?? standaloneLocalReq(), args, settings, headers);
+  const event = buildEventOrLog(
+    payload,
+    { req: req ?? standaloneLocalReq(), headers },
+    args,
+    settings
+  );
   if (event) await writeAuditEvent(payload, settings.slug, event, req);
 }

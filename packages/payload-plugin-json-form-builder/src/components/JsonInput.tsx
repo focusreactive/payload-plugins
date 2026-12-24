@@ -3,7 +3,7 @@
 import { clsx as cn } from "clsx";
 import type { ChangeEvent } from "react";
 import { DatePicker, FieldLabel, TextInput } from "@payloadcms/ui";
-import { numberOf } from "../field/typedJson.js";
+import { numberOf } from "../field/typedJson";
 
 export const JsonInput = ({
   fault,
@@ -41,7 +41,7 @@ export const JsonInput = ({
         <div className="field-type__wrap">
           <input
             disabled={readOnly}
-            id={`field-${id.replace(/\./g, "__")}`}
+            id={`field-${id.replace(/\./gu, "__")}`}
             max={max}
             min={min}
             name={id}

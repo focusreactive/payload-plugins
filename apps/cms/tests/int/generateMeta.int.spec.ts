@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getAbOriginalPage } from "@/dal/getAbOriginalPage";
 import { getAlternateLocales } from "@/dal/getAlternateLocales";
 import { getSiteSettings } from "@/dal/getSiteSettings";
 import { generateMeta } from "@/lib/utils/generateMeta";
@@ -8,6 +9,7 @@ import { generateNotFoundMeta } from "@/lib/utils/generateNotFoundMeta";
 import { markedField as marked } from "../support/markers";
 
 vi.mock("@/dal/getSiteSettings", () => ({ getSiteSettings: vi.fn() }));
+vi.mock("@/dal/getAbOriginalPage", () => ({ getAbOriginalPage: vi.fn(async () => null) }));
 vi.mock("@/dal/getAlternateLocales", () => ({ getAlternateLocales: vi.fn(async () => ({})) }));
 
 const neverRead = <Value extends object>(field: string, value: Value): Value =>
@@ -92,5 +94,59 @@ describe("the metadata of a draft read", () => {
     const notFound = await generateNotFoundMeta({ locale: "en" });
 
     expect(notFound.title).toBe("Nothing here | Acme");
+  });
+});
+
+describe("the metadata of an A/B variant page", () => {
+  const variant = {
+    _abVariantOf: 7,
+    breadcrumbs: [{ url: "/pricing--lyuk9d" }],
+    meta: { robots: "index" },
+    slug: "pricing--lyuk9d",
+    title: "Pricing",
+  };
+
+  beforeEach(() => {
+    vi.mocked(getSiteSettings).mockResolvedValue({
+      general: { siteName: "Acme" },
+      seo: {},
+    } as never);
+    vi.mocked(getAbOriginalPage).mockResolvedValue({
+      breadcrumbs: [{ url: "/pricing" }],
+      meta: { robots: "noindex" },
+      slug: "pricing",
+    } as never);
+  });
+
+  it("takes robots from the original and names it as canonical and alternate source", async () => {
+    const meta = await generateMeta({ collection: "page", doc: variant as never, locale: "es" });
+
+    expect(meta.robots).toMatchObject({ follow: true, index: false });
+    expect(meta.alternates?.canonical).toMatch(/\/es\/pricing$/u);
+    expect(meta.openGraph?.url).toMatch(/\/es\/pricing$/u);
+    expect(getAlternateLocales).toHaveBeenLastCalledWith(
+      expect.objectContaining({ breadcrumbs: [{ url: "/pricing" }], slug: "pricing" })
+    );
+  });
+
+  it("stays indexable when the original is, because it is served at the original URL", async () => {
+    vi.mocked(getAbOriginalPage).mockResolvedValue({
+      breadcrumbs: [{ url: "/pricing" }],
+      meta: { robots: "index" },
+      slug: "pricing",
+    } as never);
+
+    const meta = await generateMeta({ collection: "page", doc: variant as never, locale: "en" });
+
+    expect(meta.robots).toMatchObject({ index: true });
+  });
+
+  it("is noindex with a self canonical when the original is gone", async () => {
+    vi.mocked(getAbOriginalPage).mockResolvedValue(null);
+
+    const meta = await generateMeta({ collection: "page", doc: variant as never, locale: "en" });
+
+    expect(meta.robots).toMatchObject({ index: false });
+    expect(meta.alternates?.canonical).toMatch(/\/pricing--lyuk9d$/u);
   });
 });

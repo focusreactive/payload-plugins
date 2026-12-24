@@ -3,12 +3,12 @@ import type {
   VeRenderedFields,
   VeRenderedMessage,
   VeRenderedType,
-} from "../../shared/protocol.js";
+} from "../../shared/protocol";
 
-import { findAdminWindow, hearTheAdmin } from "../adminWindow.js";
-import { PAGE_SHOWN_EVENT } from "../overlay/constants.js";
-import { isAnnounceRequest, isForAnotherLocale } from "./liveMessages.js";
-import { pageLoadIdOf } from "./pageLoad.js";
+import { findAdminWindow, hearTheAdmin } from "../adminWindow";
+import { PAGE_SHOWN_EVENT } from "../overlay/constants";
+import { isAnnounceRequest, isForAnotherLocale } from "./liveMessages";
+import { pageLoadIdOf } from "./pageLoad";
 
 export type AdminPage = { adminOrigin: string; locale: string | undefined };
 

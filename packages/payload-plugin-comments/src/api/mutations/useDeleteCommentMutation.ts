@@ -10,7 +10,7 @@ import type { Comment, QueryContext } from "../../types";
 
 interface DeleteCommentVariables {
   ctx: QueryContext;
-  commentId: string | number;
+  commentId: number;
 }
 
 export function useDeleteCommentMutation() {

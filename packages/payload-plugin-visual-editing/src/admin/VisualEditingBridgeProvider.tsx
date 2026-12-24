@@ -1,28 +1,47 @@
 "use client";
 
 import { useConfig } from "@payloadcms/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { VeDocument } from "../shared/protocol.js";
+import {
+  type VeDocument,
+  VE_ADMIN_UNLOADED_TYPE,
+  VE_FOCUS_KEY_PARAM,
+  VE_FOCUS_PARAM,
+  VE_MESSAGE_TYPE,
+  type DocKind,
+  type VeAdminUnloadedMessage,
+  type VeOpenFieldMessage,
+} from "../shared/protocol";
 
-import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
-import { announceOpenField } from "../shared/openFieldEvent.js";
-import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/protocol.js";
-import { documentAddressOf } from "../shared/veDocument.js";
-import type { DocKind } from "../shared/protocol.js";
-import type { VeOpenFieldMessage } from "../shared/protocol.js";
-import { expandAndFocus, expandAndShow } from "./expandAndFocus.js";
-import { answerFrameHellos } from "./frameSettings.js";
-import { openDocumentOf } from "./openField/openDocument.js";
-import { createOpenForms, currentFormPathOf, OpenFormsContext } from "./openField/openForms.js";
-import type { OpenForms } from "./openField/openForms.js";
-import { parseFieldPath } from "./parseFieldPath.js";
-import { isFromAdminOrPreviewPage, PreviewPagesContext } from "./previewPages.js";
-import type { AnnouncePreviewPage, PreviewPage } from "./previewPages.js";
-import { resolveContainerChain } from "./resolveContainerChain.js";
-import type { ContainerInstruction, ResolverField } from "./resolveContainerChain.js";
+import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl";
+import { announceOpenField } from "../shared/openFieldEvent";
+import { documentAddressOf } from "../shared/veDocument";
+import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus";
+import { answerFrameHellos } from "./frameSettings";
+import { createLeftPreviewPages, ROW_CAPABILITIES } from "./leftPreviewPages";
+import { openDocumentOf } from "./openField/openDocument";
+import {
+  createOpenForms,
+  currentFormPathOf,
+  OpenFormsContext,
+  type OpenForms,
+} from "./openField/openForms";
+import { parseFieldPath } from "./parseFieldPath";
+import {
+  isFromAdminOrPreviewPage,
+  PreviewPagesContext,
+  type AnnouncePreviewPage,
+  type PreviewPage,
+} from "./previewPages";
+import {
+  resolveContainerChain,
+  type ContainerInstruction,
+  type ResolverField,
+} from "./resolveContainerChain";
+import { useAdminApiUrl } from "./useAdminApiUrl";
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const decoded = (segment: string): string => {
   try {
@@ -34,8 +53,8 @@ const decoded = (segment: string): string => {
 
 const makeLocators = (adminBasePath: string) => {
   const base = escapeRegex(adminBaseOf(adminBasePath));
-  const collectionRe = new RegExp(`^${base}/collections/([^/]+)/([^/?#]+)`);
-  const globalRe = new RegExp(`^${base}/globals/([^/?#]+)`);
+  const collectionRe = new RegExp(`^${base}/collections/([^/]+)/([^/?#]+)`, "u");
+  const globalRe = new RegExp(`^${base}/globals/([^/?#]+)`, "u");
 
   const currentCollectionLocation = (): { slug: string; id: string } | null => {
     const match = window.location.pathname.match(collectionRe);
@@ -60,8 +79,7 @@ const makeLocators = (adminBasePath: string) => {
       locale: message.locale,
       path: message.path,
     });
-    const opened = window.open(url, "_blank");
-    if (!opened) window.location.assign(url);
+    window.open(url, "_blank", "noopener");
   };
 
   return { currentCollectionLocation, currentGlobalSlug, navigateAndFocus };
@@ -83,8 +101,7 @@ type FocusTarget = { docId?: string; locale?: string; takesFocus?: boolean };
 
 const focusFieldPath = async (
   path: string,
-  kind: DocKind,
-  slug: string,
+  { kind, slug }: { kind: DocKind; slug: string },
   getFields: EntityFieldsLookup,
   target: FocusTarget = {}
 ): Promise<void> => {
@@ -128,9 +145,14 @@ const focusFieldOnceFormIsOpen = async (
       type: VE_MESSAGE_TYPE,
     };
     const formPath = currentFormPathOf(message, openForms.forms);
-    await focusFieldPath(formPath, document.kind, document.collectionSlug, getFields, {
-      ...(document.docId === undefined ? {} : { docId: document.docId }),
-    });
+    await focusFieldPath(
+      formPath,
+      { kind: document.kind, slug: document.collectionSlug },
+      getFields,
+      {
+        ...(document.docId === undefined ? {} : { docId: document.docId }),
+      }
+    );
   } finally {
     forgetFocusParam();
   }
@@ -139,24 +161,58 @@ const focusFieldOnceFormIsOpen = async (
 export function VisualEditingBridgeProvider({
   adminBasePath = "/admin",
   children,
+  rowOperations = false,
 }: {
   adminBasePath?: string;
   children: React.ReactNode;
+  rowOperations?: boolean;
 }) {
   const { getEntityConfig } = useConfig();
+  const apiUrl = useAdminApiUrl();
+  const latestApiUrl = useRef(apiUrl);
+  latestApiUrl.current = apiUrl;
   const [openForms] = useState(createOpenForms);
   const [previewPages] = useState(() => new Set<PreviewPage>());
+  const [leftPages] = useState(() =>
+    createLeftPreviewPages({
+      apiUrl: () => latestApiUrl.current,
+      openDocuments: () => openForms.documents(),
+      supports: rowOperations ? ROW_CAPABILITIES : [],
+    })
+  );
   const [linkedFocus] = useState(() => ({ started: false }));
 
   const announcePreviewPage = useCallback<AnnouncePreviewPage>(
     (page) => {
       previewPages.add(page);
+      leftPages.return(page);
       return () => {
         previewPages.delete(page);
+        leftPages.leave(page);
       };
     },
-    [previewPages]
+    [leftPages, previewPages]
   );
+
+  useEffect(() => {
+    const hearLeftPages = (event: MessageEvent) => {
+      leftPages.hear(event);
+    };
+    window.addEventListener("message", hearLeftPages);
+    return () => window.removeEventListener("message", hearLeftPages);
+  }, [leftPages]);
+
+  useEffect(() => openForms.subscribe(() => leftPages.tellOpenForms()), [leftPages, openForms]);
+
+  useEffect(() => {
+    const tellPreviewPagesTheAdminUnloads = () => {
+      const unloaded: VeAdminUnloadedMessage = { type: VE_ADMIN_UNLOADED_TYPE };
+      for (const { getWindow, origin } of previewPages) getWindow()?.postMessage(unloaded, origin);
+      leftPages.tell(unloaded);
+    };
+    window.addEventListener("pagehide", tellPreviewPagesTheAdminUnloads);
+    return () => window.removeEventListener("pagehide", tellPreviewPagesTheAdminUnloads);
+  }, [leftPages, previewPages]);
 
   useEffect(() => {
     const { currentCollectionLocation, currentGlobalSlug, navigateAndFocus } =
@@ -200,8 +256,7 @@ export function VisualEditingBridgeProvider({
     const focusInTheDrawer = (message: VeOpenFieldMessage, takesFocus: boolean) =>
       focusFieldPath(
         currentFormPathOf(message, openForms.forms),
-        message.kind,
-        message.collectionSlug,
+        { kind: message.kind, slug: message.collectionSlug },
         getFields,
         {
           ...(message.docId === undefined ? {} : { docId: message.docId }),
@@ -233,8 +288,7 @@ export function VisualEditingBridgeProvider({
         }
         void focusFieldPath(
           currentFormPathOf(data, openForms.forms),
-          "collection",
-          data.collectionSlug,
+          { kind: "collection", slug: data.collectionSlug },
           getFields,
           { docId: current.id, locale: data.locale, takesFocus }
         );
@@ -249,8 +303,7 @@ export function VisualEditingBridgeProvider({
         }
         void focusFieldPath(
           currentFormPathOf(data, openForms.forms),
-          "global",
-          data.collectionSlug,
+          { kind: "global", slug: data.collectionSlug },
           getFields,
           { locale: data.locale, takesFocus }
         );
@@ -262,6 +315,8 @@ export function VisualEditingBridgeProvider({
   }, [getEntityConfig, adminBasePath, openForms, previewPages, linkedFocus]);
 
   useEffect(() => answerFrameHellos(window), []);
+
+  useEffect(() => endWalks, []);
 
   return (
     <PreviewPagesContext.Provider value={announcePreviewPage}>

@@ -1,9 +1,8 @@
 import { act, useLayoutEffect } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRoot, type Root } from "react-dom/client";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VisualEditingMode } from "../../src/client/visualEditingMode";
+import { type VisualEditingMode, STORAGE_KEY } from "../../src/client/visualEditingMode";
 
 import { DATA_VE_TARGET_ATTR } from "../../src/client/overlay/constants";
 import { VisualEditingOverlay } from "../../src/client/react/VisualEditingOverlay";
@@ -11,7 +10,6 @@ import {
   useVisualEditing,
   VisualEditingProvider,
 } from "../../src/client/react/VisualEditingProvider";
-import { STORAGE_KEY } from "../../src/client/visualEditingMode";
 import {
   VE_FIELD_SNAPSHOT_TYPE,
   VE_FIELDS_RENDERED_TYPE,
@@ -40,7 +38,7 @@ const snapshotWithTypedTitle = {
 
 let container: HTMLDivElement;
 let root: Root;
-let postToAdmin: ReturnType<typeof vi.fn>;
+let postToAdmin: Mock;
 let setMode: (mode: VisualEditingMode) => void;
 
 function ModeSwitch() {

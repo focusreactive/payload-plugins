@@ -20,6 +20,7 @@ export default defineConfig({
     "**/payload-types.ts",
     "**/importMap.js",
     "**/migrations/**",
+    "packages/security-check/baseline/**",
     "apps/cms/scripts/**",
     "upload-data-scripta/**",
     // Markdown is excluded from formatting: oxfmt's markdown reflow is

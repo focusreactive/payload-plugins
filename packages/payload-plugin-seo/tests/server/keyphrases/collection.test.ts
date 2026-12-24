@@ -1,8 +1,12 @@
+import type { CollectionConfig } from "payload";
 import { describe, expect, it } from "vitest";
 import { KEYPHRASES_COLLECTION_SLUG } from "../../../src/constants";
 import { createKeyphraseCollection } from "../../../src/server/keyphrases/collection";
+import type { SeoGuard } from "../../../src/server/keyphrases/types";
 
-const collection = createKeyphraseCollection();
+const collection = createKeyphraseCollection({
+  collection: (definition: CollectionConfig) => definition,
+} as unknown as SeoGuard) as CollectionConfig & { locked?: string[] };
 
 describe("createKeyphraseCollection", () => {
   it("is hidden in the admin and from GraphQL", () => {
@@ -28,11 +32,8 @@ describe("createKeyphraseCollection", () => {
     expect(byName.intents).toMatchObject({ type: "text", hasMany: true, index: true });
   });
 
-  it("denies every operation through the collection APIs", () => {
-    for (const op of ["read", "create", "update", "delete"] as const) {
-      const access = collection.access?.[op] as (args: { req: { user?: unknown } }) => boolean;
-      expect(access({ req: {} })).toBe(false);
-      expect(access({ req: { user: { id: 1 } } })).toBe(false);
-    }
+  it("locks every operation through the collection APIs", () => {
+    expect(collection.locked).toEqual(["create", "read", "update", "delete"]);
+    expect(collection.access).toBeUndefined();
   });
 });

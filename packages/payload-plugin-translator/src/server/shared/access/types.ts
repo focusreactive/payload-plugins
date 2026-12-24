@@ -1,1 +1,5 @@
-export type { AccessGuard, AccessGuardRequest } from "../../../types/AccessGuard.js";
+export type {
+  TranslatorAccess,
+  TranslatorChannel,
+  TranslatorGate,
+} from "../../../types/TranslatorAccess.types";

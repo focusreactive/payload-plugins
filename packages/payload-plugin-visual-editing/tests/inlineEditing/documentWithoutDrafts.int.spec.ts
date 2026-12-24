@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+import { type Overlay, type OverlayCtx, createOverlay } from "../../src/client/createOverlay";
 
-import { createOverlay } from "../../src/client/createOverlay";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import {
   DATA_VE_ACTION_ATTR,
@@ -22,7 +21,12 @@ import {
 
 import { markedText, markedTextNode } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
-import { postFromAdmin, restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
+import {
+  ADMIN_ORIGIN,
+  postFromAdmin,
+  restorePreviewWindow,
+  stubAdminWindow,
+} from "../support/previewWindow";
 
 const PAGE = { collectionSlug: "pages", docId: "5", kind: "collection" } as const;
 
@@ -64,15 +68,11 @@ describe("a global without drafts on a page next to the admin", () => {
 
   const action = () => document.querySelector<HTMLElement>(`[${DATA_VE_ACTION_ATTR}]`);
 
-  const openedFields = () => postedOfType(VE_MESSAGE_TYPE);
+  const askedAdminToOpen = () => postedOfType(VE_MESSAGE_TYPE);
 
-  const openedField = (path: string, key: string) => ({
-    ...WHY_US,
-    key,
-    locale: "en",
-    path,
-    type: VE_MESSAGE_TYPE,
-  });
+  const tabsOpened = () => vi.mocked(window.open).mock.calls.map(([url]) => url);
+
+  const adminTab = `${ADMIN_ORIGIN}/admin/edit`;
 
   const renderCard = () => {
     const item = document.createElement("div");
@@ -151,7 +151,8 @@ describe("a global without drafts on a page next to the admin", () => {
     await settle();
 
     expect(cardTitle.hasAttribute("contenteditable")).toBe(false);
-    expect(openedFields()).toEqual([openedField("items.0.title", `${ROW}.title`)]);
+    expect(askedAdminToOpen()).toEqual([]);
+    expect(tabsOpened()).toEqual([adminTab]);
   });
 
   it("opens its rich text in the admin and asks for no state of it", async () => {
@@ -165,7 +166,8 @@ describe("a global without drafts on a page next to the admin", () => {
     expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
     expect(postedOfType(VE_RICH_TEXT_STATE_REQUEST_TYPE)).toEqual([]);
     expect(requestsFor(VE_RICH_TEXT_VALUE_PATH)).toEqual([]);
-    expect(openedFields()).toEqual([openedField("items.0.text", `${ROW}.text`)]);
+    expect(askedAdminToOpen()).toEqual([]);
+    expect(tabsOpened()).toEqual([adminTab]);
   });
 
   it("offers no Replace image for its upload, and opens the field in the admin on a click on the image and on Edit", async () => {
@@ -180,9 +182,7 @@ describe("a global without drafts on a page next to the admin", () => {
     document.querySelector<HTMLElement>(`.${LABEL_CLASS}`)?.click();
     await settle();
 
-    expect(openedFields()).toEqual([
-      openedField("items.0.image", `${ROW}.image`),
-      openedField("items.0.image", `${ROW}.image`),
-    ]);
+    expect(askedAdminToOpen()).toEqual([]);
+    expect(tabsOpened()).toEqual([adminTab, adminTab]);
   });
 });

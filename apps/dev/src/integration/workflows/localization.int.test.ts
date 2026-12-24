@@ -183,7 +183,7 @@ describe("conditions see the document in the default locale", () => {
     expect((await runsOf(english.id)).map((run) => run.workflow)).toEqual(["auto-on-title"]);
   });
 
-  it("reads the document again only when the save is in another locale", async () => {
+  it("reads the document again in the default locale after every save, and before it in another locale", async () => {
     const article = await createArticle("Draft");
     await startWorkflow(payload, {
       workflow: "judged",
@@ -192,13 +192,16 @@ describe("conditions see the document in the default locale", () => {
       user: editor,
     });
     await save(article.id, "Open", "en");
-    const findByID = vi.spyOn(payload, "findByID");
+    const find = vi.spyOn(payload, "find");
+    const reads = () =>
+      find.mock.calls.filter(([args]) => args.collection === ARTICLES && args.locale === "en")
+        .length;
     await save(article.id, "Open", "en");
-    expect(findByID.mock.calls.filter(([args]) => args.collection === ARTICLES)).toHaveLength(0);
+    // Once for the settle (after).
+    expect(reads()).toBe(1);
+    find.mockClear();
     await save(article.id, "Offen", "de");
     // Once for the guards (before), once for the settle (after).
-    expect(
-      findByID.mock.calls.filter(([args]) => args.collection === ARTICLES && args.locale === "en")
-    ).toHaveLength(2);
+    expect(reads()).toBe(2);
   });
 });

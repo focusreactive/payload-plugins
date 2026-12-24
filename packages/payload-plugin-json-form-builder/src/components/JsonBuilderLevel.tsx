@@ -11,11 +11,10 @@ import {
   Pill,
   XIcon,
 } from "@payloadcms/ui";
-import { IconButton } from "./IconButton.js";
-import { labelOf } from "./JsonNode.js";
-import { KINDS } from "../field/kinds.js";
-import { holdsFields } from "../field/typedJson.js";
-import type { NodeType, TypedNode } from "../field/typedJson.js";
+import { IconButton } from "./IconButton";
+import { labelOf } from "./JsonNode";
+import { KINDS } from "../field/kinds";
+import { holdsFields, type NodeType, type TypedNode } from "../field/typedJson";
 
 const marks = (node: TypedNode) =>
   [
@@ -39,7 +38,7 @@ type Row = { from: number; upto: number; shape?: string };
 
 const rowsOf = (fields: TypedNode[]): Row[] => {
   const rows: Row[] = [];
-  for (let at = 0; at < fields.length; ) {
+  for (let at = 0; at < fields.length;) {
     const shape = fields[at].shape;
     if (!shape) {
       rows.push({ from: at, upto: at + 1 });
@@ -87,7 +86,7 @@ const Card = ({
           {kind?.glyph ?? "?"}
         </span>
         <span className="json-builder__card-text">
-          <span className="json-builder__name">
+          <span className={cn("json-builder__name", node.hidden && "json-builder__struck")}>
             {labelOf(node) || <em>no name</em>}
             {node.name ? <code className="json-builder__key">#{node.name}</code> : null}
           </span>

@@ -1,31 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  AdminState,
-  PreviewMessage,
-  PreviewSession,
-} from "../../src/admin/instantPreview/previewSession";
-import type { SchemaField } from "../../src/shared/editableSchema/editableSchema";
-import type { VeDocument } from "../../src/shared/protocol";
-
 import {
+  type AdminState,
+  type PreviewMessage,
+  type PreviewSession,
   createPreviewSession,
   REMEMBERED_TYPED_TEXTS,
 } from "../../src/admin/instantPreview/previewSession";
-import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import {
+  type SchemaField,
+  buildEditableSchema,
+} from "../../src/shared/editableSchema/editableSchema";
+import {
+  type VeDocument,
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_FIELDS_RENDERED_TYPE,
   VE_RICH_TEXT_RENDERED_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
 } from "../../src/shared/protocol";
+
 import { shapeOf } from "../../src/shared/richText/shapeOf";
 import { fieldAddressOf } from "../../src/shared/veDocument";
 
-import type { EditorState } from "../support/editorState";
-
-import { editorState, paragraph, paragraphsOf, textNode } from "../support/editorState";
+import {
+  type EditorState,
+  editorState,
+  paragraph,
+  paragraphsOf,
+  textNode,
+} from "../support/editorState";
 
 type FormFields = Record<string, { value: unknown; rows?: { id: string; blockType?: string }[] }>;
 
@@ -154,7 +158,7 @@ const blockOf = (fields: object) => ({ fields, type: "block", version: 2 });
 let session: PreviewSession;
 let form: FormFields;
 let savedDocument: Record<string, unknown>;
-let locale: string;
+let locale: string | undefined;
 
 const adminState = (): AdminState => ({
   document: { ...OPEN_PAGE, locale },
@@ -175,7 +179,7 @@ const save = (data: Record<string, unknown>) => {
   return formChanged();
 };
 
-const switchLocale = (next: string) => {
+const switchLocale = (next: string | undefined) => {
   locale = next;
   session.localeChanged(next);
   return formChanged();
@@ -295,6 +299,14 @@ describe("the admin preview session", () => {
       });
 
       expect(edit({ body: { value: paragraphsOf(["Body"], ["New"]) } })).toEqual([]);
+    });
+
+    it("is answered when the admin has no locale, as a project without localization", () => {
+      switchLocale(undefined);
+
+      expect(announce({ locale: "en", pageId: "page-load-2" })).toEqual([
+        snapshot(SAVED_SNAPSHOT_FIELDS, { ...OPEN_PAGE, locale: undefined }),
+      ]);
     });
 
     it("is answered again once the form is in its locale", () => {

@@ -3,7 +3,9 @@ import { CUSTOM_KEY_PATTERNS } from "../utils/ga4/deriveMissing";
 
 export interface MappedGa4Error {
   status: number;
+  /** The full upstream message, for the server log and setup detection; never sent to the caller. */
   message: string;
+  publicMessage: string;
   setupRequired?: true;
   missingKey?: CustomRegistrationKey;
 }
@@ -69,6 +71,9 @@ export function mapGa4Error(err: unknown): MappedGa4Error {
     return {
       status: 400,
       message: msg,
+      publicMessage: missingKey
+        ? `GA4 does not know the custom dimension ${missingKey}; register it in GA4`
+        : "GA4 rejected the analytics query",
       ...(missingKey ? { setupRequired: true as const, missingKey } : {}),
     };
   }
@@ -76,26 +81,30 @@ export function mapGa4Error(err: unknown): MappedGa4Error {
   if (msg.includes("PERMISSION_DENIED")) {
     return {
       status: 403,
-      message: "GA4 service account lacks permission for this property",
+      message: msg,
+      publicMessage: "GA4 service account lacks permission for this property",
     };
   }
 
   if (msg.includes("RESOURCE_EXHAUSTED")) {
     return {
       status: 429,
-      message: "Analytics quota exceeded; try again in a few minutes",
+      message: msg,
+      publicMessage: "Analytics quota exceeded; try again in a few minutes",
     };
   }
 
   if (msg.includes("UNAUTHENTICATED")) {
     return {
       status: 500,
-      message: "GA4 service account credentials are invalid",
+      message: msg,
+      publicMessage: "GA4 service account credentials are invalid",
     };
   }
 
   return {
     status: 500,
     message: msg || "Unknown analytics error",
+    publicMessage: "The analytics request failed",
   };
 }

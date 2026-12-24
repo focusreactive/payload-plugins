@@ -1,7 +1,7 @@
 import type { FormState } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { rowsSignature, rowsToCollapse } from "../src/lib/collapseRows.js";
+import { rowsSignature, rowsToCollapse } from "../src/lib/collapseRows";
 
 const state = (rows: Record<string, { id: string; collapsed?: boolean }[]>) =>
   Object.fromEntries([

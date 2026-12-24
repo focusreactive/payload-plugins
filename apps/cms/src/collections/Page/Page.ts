@@ -1,11 +1,12 @@
 import { createParentField, createBreadcrumbsField } from "@payloadcms/plugin-nested-docs";
 import type { CollectionConfig } from "payload";
 
+import { getSoleRelationId } from "@/dal/getSoleRelationId";
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import {
   createLivePreviewEditComponents,
   createLivePreviewVersions,
 } from "@/lib/config/livePreview";
-import { anyone, author, or, superAdmin, user } from "@/lib/access";
 import { generatePreviewPath } from "@/lib/utils/generatePreviewPath";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 import { PUBLIC_URL_FIELD_NAME, publicUrlField } from "@/lib/fields/publicUrlField";
@@ -21,42 +22,32 @@ import { revalidateDelete, revalidatePage } from "./hooks/revalidatePage";
 import { validateReservedSlug, validateReservedPath } from "./hooks/validateReservedSlug";
 
 export const Page: CollectionConfig<"page"> = {
-  access: {
-    create: or(superAdmin, user, author),
-    delete: or(superAdmin, user, author),
-    read: anyone,
-    update: or(superAdmin, user, author),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),
     },
     defaultColumns: ["title", PUBLIC_URL_FIELD_NAME, "updatedAt"],
-    group: "Content",
+    group: ADMIN_GROUPS.content,
     livePreview: {
       url: ({ data, locale }) =>
-        generatePreviewPath({
-          collection: "page",
-          path: buildUrl({
+        generatePreviewPath(
+          buildUrl({
             collection: "page",
             breadcrumbs: data?.breadcrumbs,
             absolute: false,
             locale: locale.code ?? locale.fallbackLocale,
-          }),
-          slug: data?.slug,
-        }),
+          })
+        ),
     },
     preview: (data, { locale }) =>
-      generatePreviewPath({
-        collection: "page",
-        path: buildUrl({
+      generatePreviewPath(
+        buildUrl({
           collection: "page",
           breadcrumbs: data?.breadcrumbs as PageType["breadcrumbs"],
           absolute: false,
           locale,
-        }),
-        slug: data?.slug as string,
-      }),
+        })
+      ),
     useAsTitle: "title",
   },
   defaultPopulate: {
@@ -72,7 +63,7 @@ export const Page: CollectionConfig<"page"> = {
       required: true,
       type: "text",
     },
-    ...createBasePageFields({ withBlocksDefaultValue: true }),
+    ...createBasePageFields({ startsWithSections: true }),
     createSharedSlugField("page"),
     publicUrlField(),
     createParentField("page", {
@@ -84,6 +75,22 @@ export const Page: CollectionConfig<"page"> = {
         slug: { not_equals: "home" },
       }),
     }),
+    {
+      admin: { position: "sidebar" },
+      defaultValue: async ({ req }) => getSoleRelationId(req, "header"),
+      label: { en: "Header", es: "Cabecera" },
+      name: "header",
+      relationTo: "header",
+      type: "relationship",
+    },
+    {
+      admin: { position: "sidebar" },
+      defaultValue: async ({ req }) => getSoleRelationId(req, "footer"),
+      label: { en: "Footer", es: "Pie de página" },
+      name: "footer",
+      relationTo: "footer",
+      type: "relationship",
+    },
     createBreadcrumbsField("page", {
       // Computed by nestedDocsPlugin from the parent chain; stays in form state, hooks,
       // live preview and the list "URL" column, but editors never need to touch it.

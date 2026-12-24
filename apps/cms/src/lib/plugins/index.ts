@@ -8,13 +8,21 @@ import { seoPlugin as seoAnalysisPlugin } from "@focus-reactive/payload-plugin-s
 import { stackedEditing } from "@focus-reactive/payload-plugin-stacked-editing";
 import {
   translatorPlugin,
-  createOpenAIProvider,
+  documentTranslation,
+  translateDocumentControl,
+  bulkTranslationDashboard,
   createSyncRunner,
+  createTranslationProvider,
+  askOpenAI,
+  type AskModel,
 } from "@focus-reactive/payload-plugin-translator";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
+import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
+import { contentAgentPlugin } from "@focus-reactive/payload-plugin-content-agent";
 import { nestedDocsPlugin } from "@payloadcms/plugin-nested-docs";
 import { redirectsPlugin } from "@payloadcms/plugin-redirects";
 import { vercelBlobStorage } from "@payloadcms/storage-vercel-blob";
+
 import type { Field, PayloadRequest, Plugin } from "payload";
 
 import { Authors } from "@/collections/Authors";
@@ -27,16 +35,16 @@ import serverExtractPageContent from "@/collections/Page/serverExtractPageConten
 import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
+import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
+import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
 import { resolveDocUrl } from "@/lib/contentExtraction/links";
 import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
-import type { ABVariantData } from "@/lib/plugins/ab/types";
-import { superAdmin, or, authenticated, user, isEditor } from "@/lib/access";
-import { BLOG_CONFIG } from "@/lib/config/blog";
+import { editorialReview } from "@/lib/plugins/workflows/editorialReview";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
 import { validateRedirectPath } from "@/lib/utils/redirectUrl";
@@ -46,11 +54,15 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { mcpPluginConfig } from "./mcp";
-import { restrictApiAccess } from "./restrictApiAccess";
-import { restrictEditorAccess } from "./restrictEditorAccess";
+import {
+  accessPolicy,
+  canUseContentAgent,
+  documentTranslationAccess,
+  translatorAccess,
+} from "@/access.policy";
 
-const ALL_OPERATIONS = ["create", "read", "update", "delete"] as const;
+import { mcpPluginConfig } from "./mcp";
+import { orderNavGroups } from "./orderNavGroups";
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -86,12 +98,7 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
   if (collection === "page") {
     const doc = await req.payload
-      .findByID({
-        collection: "page",
-        id,
-        depth: 0,
-        overrideAccess: true,
-      })
+      .findByID({ collection: "page", id, depth: 0, overrideAccess: false, req })
       .catch(() => null);
 
     return (
@@ -106,12 +113,7 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
   if (collection === "posts") {
     const doc = await req.payload
-      .findByID({
-        collection: "posts",
-        id,
-        depth: 0,
-        overrideAccess: true,
-      })
+      .findByID({ collection: "posts", id, depth: 0, overrideAccess: false, req })
       .catch(() => null);
 
     return buildUrl({
@@ -126,6 +128,41 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 };
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
+
+let translationAsk: Promise<AskModel> | undefined;
+
+/**
+ * The SDK's own default is ten minutes, which would hold a live editor request that long.
+ */
+const OPENAI_TIMEOUT_MS = 60_000;
+
+const buildTranslationAsk = async (): Promise<AskModel> => {
+  const { default: OpenAI } = await import("openai");
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: OPENAI_TIMEOUT_MS });
+
+  return askOpenAI({ client, params: { model: "gpt-4o-mini" } });
+};
+
+/**
+ * Loaded on the first translation, not at config load: the `openai` constructor throws without
+ * OPENAI_API_KEY, which `apps/cms/README.md` documents as optional, and evaluating the module
+ * costs ~55ms / ~7MB (openai@4.104.0, measured 2026-11).
+ */
+const askTranslationModel: AskModel = async (request) => {
+  translationAsk ??= buildTranslationAsk();
+
+  let ask: AskModel;
+  try {
+    ask = await translationAsk;
+  } catch (cause) {
+    translationAsk = undefined;
+    throw cause;
+  }
+
+  return await ask(request);
+};
+
+const isPreview = process.env.VERCEL_ENV === "preview";
 
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
@@ -144,8 +181,11 @@ export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ["page", "posts"],
     overrides: {
-      admin: { defaultColumns: ["from", "type", "isActive", "updatedAt"], group: "Settings" },
-      // @ts-expect-error — `.map()` over the `Field` union returns spread object literals that TS
+      admin: {
+        defaultColumns: ["from", "type", "isActive", "updatedAt"],
+        group: ADMIN_GROUPS.site,
+      },
+      // @ts-expect-error - `.map()` over the `Field` union returns spread object literals that TS
       // will not re-narrow to `Field`, so the callback's return type is not assignable to
       // `FieldsOverride`'s `Field[]`.
       fields: ({ defaultFields }) => {
@@ -222,12 +262,6 @@ export const plugins: Plugin[] = [
         afterChange: [revalidateRedirects],
         beforeChange: [normalizeRedirectFields],
       },
-      access: {
-        create: or(superAdmin, user),
-        delete: or(superAdmin, user),
-        read: or(superAdmin, user),
-        update: or(superAdmin, user),
-      },
     },
     redirectTypeFieldOverride: {
       admin: {
@@ -272,9 +306,11 @@ export const plugins: Plugin[] = [
     ],
     site: {
       baseUrl: getServerSideURL(),
-      faviconUrl: "/favicon.ico",
+      faviconUrl: SITE_ICON_PATH,
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
+    generation: { apiKey: process.env.OPENAI_API_KEY },
+    access: accessPolicy.plugins.seo,
   }),
 
   nestedDocsPlugin({
@@ -292,13 +328,8 @@ export const plugins: Plugin[] = [
       plural: { en: "Section templates", es: "Plantillas de sección" },
       singular: { en: "Section template", es: "Plantilla de sección" },
     },
+    access: accessPolicy.plugins["presets-plugin"],
     overrides: {
-      access: {
-        create: or(superAdmin, user),
-        delete: or(superAdmin, user),
-        read: authenticated,
-        update: or(superAdmin, user),
-      },
       admin: {
         defaultColumns: ["name", "preview", "presetBlock", "updatedAt"],
         group: ADMIN_GROUPS.visualSections,
@@ -306,6 +337,10 @@ export const plugins: Plugin[] = [
       fields: (defaultFields: Field[]) => defaultFields.map(withBlockNameCell),
     },
     packageName: "@focus-reactive/payload-plugin-presets",
+    pageTemplates: {
+      collections: ["page"],
+      overrides: { admin: { group: ADMIN_GROUPS.visualSections } },
+    },
   }),
 
   // `presets` only exists once presetsPlugin has run, so it gets its own pass. The plugin is
@@ -353,6 +388,7 @@ export const plugins: Plugin[] = [
     },
 
     usernameFieldPath: "name",
+    access: accessPolicy.plugins["comments-plugin"],
   }),
 
   schedulePublicationPlugin({
@@ -361,7 +397,8 @@ export const plugins: Plugin[] = [
     schedulePublish: {
       timeIntervals: 60,
     },
-    secret: process.env.CRON_SECRET!,
+    secret: process.env.CRON_SECRET,
+    access: accessPolicy.plugins["scheduled-publish"],
   }),
 
   translatorPlugin({
@@ -377,18 +414,18 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: { check: ({ req }) => req.user?.collection === req.payload.config.admin.user },
+    access: translatorAccess,
     runner: createSyncRunner(),
-    translationProvider: createOpenAIProvider({
-      apiKey: process.env.OPENAI_API_KEY!,
-      dryRun: false,
-      model: "gpt-4o-mini",
+    modules: [documentTranslation({ access: documentTranslationAccess })],
+    components: [translateDocumentControl(), bulkTranslationDashboard()],
+    translationProvider: createTranslationProvider({
+      askModel: askTranslationModel,
       systemPrompt: ({ defaultPrompt }) =>
         `${defaultPrompt}\nUse formal language. Keep brand names unchanged.`,
     }),
   }),
 
-  abTestingPlugin<ABVariantData>({
+  abTestingPlugin({
     collections: {
       page: {
         generatePath: ({ doc: docProp, locale }) => {
@@ -409,16 +446,16 @@ export const plugins: Plugin[] = [
     },
     debug: isDev(),
     storage: abAdapter,
+    access: accessPolicy.plugins.ab,
   }),
 
   analyticsPlugin({
-    // Editors only work on the blog; site analytics stay with the other roles.
-    access: ({ req }) => Boolean(req.user) && !isEditor(req.user),
+    access: accessPolicy.plugins.analytics,
     ga4: {
-      measurementId: process.env.GA4_MEASUREMENT_ID!,
-      propertyId: process.env.GA4_PROPERTY_ID!,
+      measurementId: process.env.GA4_MEASUREMENT_ID ?? "",
+      propertyId: process.env.GA4_PROPERTY_ID ?? "",
       serviceAccount: {
-        clientEmail: process.env.GA4_CLIENT_EMAIL!,
+        clientEmail: process.env.GA4_CLIENT_EMAIL ?? "",
         privateKey: (process.env.GA4_PRIVATE_KEY ?? "").replace(/\\n/gu, "\n"),
       },
     },
@@ -435,11 +472,19 @@ export const plugins: Plugin[] = [
     },
   }),
 
+  workflowsPlugin({
+    adminGroup: ADMIN_GROUPS.editorial,
+    workflows: [editorialReview],
+    access: accessPolicy.plugins.workflows,
+  }),
+
   visualEditingPlugin({
+    access: accessPolicy.plugins["visual-editing"],
     adminBasePath: "/admin",
     enrichment: "explicit",
     inlineEditing: true,
     instantPreview: true,
+    rowVisibilityField: HIDDEN_FIELD_NAME,
     skipCollections: [
       "users",
       "media",
@@ -450,53 +495,36 @@ export const plugins: Plugin[] = [
       "comments",
       "comment-reads",
       "ab-experiments",
+      "workflow-instances",
+      "workflow-events",
       "payload-mcp-api-keys",
       "seo-keyphrases",
     ],
     skipGlobals: ["site-settings"],
   }),
 
+  auditLogPlugin({
+    access: accessPolicy.plugins["audit-log"],
+    adminGroup: ADMIN_GROUPS.teamAndAccess,
+  }),
+
   mcpPluginConfig,
 
   runAfter(
     mcpPluginConfig,
-    auditLogPlugin({
-      access: { read: superAdmin },
+    contentAgentPlugin({
+      access: canUseContentAgent,
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      disabled: !process.env.MCP_API_KEY,
+      mcpApiKey: process.env.MCP_API_KEY ?? "",
+      // On a preview serverURL is the production domain.
+      imageInput: !isPreview,
+      mcpUrl: isPreview ? `https://${process.env.VERCEL_URL}/api/mcp` : undefined,
+      memoryDatabaseUrl: process.env.DATABASE_URL,
+      provider: "anthropic",
+      schemaPromptMode: "auto",
     })
   ),
 
-  // Confines the `editor` role to the Blog group. Runs after every other plugin (its own `order`),
-  // so plugin-added collections/globals (redirects, presets, comments, A/B, MCP API keys…) are
-  // covered too.
-  restrictEditorAccess({
-    collections: {
-      [BLOG_CONFIG.collection]: { navigation: true, operations: ALL_OPERATIONS },
-      authors: { navigation: true, operations: ALL_OPERATIONS },
-      categories: { navigation: true, operations: ALL_OPERATIONS },
-      // Not in the editor's sidebar, but usable through a post's upload fields and drawers.
-      media: { operations: ["create", "read", "update"] },
-      // Browse media folders in the upload drawer, without reorganising them.
-      "payload-folders": { operations: ["read"] },
-      // Read-only targets of post fields: link references, testimonial sections, block presets.
-      page: { operations: ["read"] },
-      presets: { operations: ["read"] },
-      testimonials: { operations: ["read"] },
-      // Comment threads on the blog documents the editor works on.
-      "comment-reads": { operations: ALL_OPERATIONS },
-      comments: {
-        operations: ALL_OPERATIONS,
-        where: () => ({
-          collectionSlug: { in: [BLOG_CONFIG.collection, "authors", "categories"] },
-        }),
-      },
-      // Their own account only (sign-in, profile, password).
-      users: { operations: ["read", "update"], where: ({ id }) => ({ id: { equals: id } }) },
-    },
-  }),
-
-  // Must stay last so it also protects collections and globals added by the plugins above.
-  restrictApiAccess({
-    collectionsWithPublicFiles: ["media"],
-    globalsWithPublicRead: abAdapter.createGlobal ? [abAdapter.createGlobal(false).slug] : [],
-  }),
+  orderNavGroups,
 ];

@@ -3,17 +3,16 @@
 import { useRef, useEffect } from "react";
 import { useTranslation } from "@payloadcms/ui";
 import type { Comment } from "../../../types/comment";
-import { CollapsibleGroup } from "./CollapsibleGroup";
-import type { CollapsibleGroupHandle } from "./CollapsibleGroup";
+import { CollapsibleGroup, type CollapsibleGroupHandle } from "./CollapsibleGroup";
 import { CommentItem } from "../../CommentItem";
 import { createCollapsibleGroupKey } from "../utils/createCollapsibleGroupKey";
 import { resolveFieldLabel } from "../utils/resolveFieldLabel";
 import { useComments } from "../../../providers/CommentsProvider";
-import { CommentEditor } from "../../CommentEditor";
-import type { CommentEditorHandle } from "../../CommentEditor";
+import { CommentEditor, type CommentEditorHandle } from "../../CommentEditor";
 import { useCommentsDrawer } from "../../../providers/CommentsDrawerProvider";
 import { useFieldLabelsQuery } from "../../../api/queries/useFieldLabelsQuery";
 import { DRAWER_OPENING_TIME } from "../../../constants";
+import { useCapabilities } from "../../../api/queries/useCapabilitiesQuery";
 
 interface Props {
   fields: Map<string | null, Comment[]>;
@@ -34,6 +33,7 @@ export function FieldGroupSection({
   const { queryContext } = useComments();
   const { data: fieldLabelRegistry = {} } = useFieldLabelsQuery(queryContext);
   const { pendingField } = useCommentsDrawer();
+  const { comment: canComment } = useCapabilities();
   const editorRef = useRef<CommentEditorHandle | null>(null);
   const pendingFieldCollapsibleGroup = useRef<CollapsibleGroupHandle | null>(null);
 
@@ -77,18 +77,20 @@ export function FieldGroupSection({
             <CommentItem key={comment.id} comment={comment} currentUserId={userId} />
           ))}
 
-          <CommentEditor
-            className={
-              generalComments.length > 0
-                ? "pt-3 border-t border-(--theme-elevation-100)"
-                : undefined
-            }
-            placeholder={generalComments.length > 0 ? t("comments:reply" as never) : undefined}
-            fieldPath={null}
-            collectionSlug={collectionSlug}
-            documentId={documentId}
-            globalSlug={globalSlug}
-          />
+          {canComment && (
+            <CommentEditor
+              className={
+                generalComments.length > 0
+                  ? "pt-3 border-t border-(--theme-elevation-100)"
+                  : undefined
+              }
+              placeholder={generalComments.length > 0 ? t("comments:reply" as never) : undefined}
+              fieldPath={null}
+              collectionSlug={collectionSlug}
+              documentId={documentId}
+              globalSlug={globalSlug}
+            />
+          )}
         </div>
       </CollapsibleGroup>
 
@@ -125,19 +127,21 @@ export function FieldGroupSection({
                 <CommentItem key={comment.id} comment={comment} currentUserId={userId} />
               ))}
 
-              <CommentEditor
-                className={
-                  fieldComments.length > 0
-                    ? "pt-3 border-t border-(--theme-elevation-100)"
-                    : undefined
-                }
-                placeholder={fieldComments.length > 0 ? t("comments:reply" as never) : undefined}
-                ref={isPending ? editorRef : undefined}
-                fieldPath={fieldPath}
-                collectionSlug={collectionSlug}
-                documentId={documentId}
-                globalSlug={globalSlug}
-              />
+              {canComment && (
+                <CommentEditor
+                  className={
+                    fieldComments.length > 0
+                      ? "pt-3 border-t border-(--theme-elevation-100)"
+                      : undefined
+                  }
+                  placeholder={fieldComments.length > 0 ? t("comments:reply" as never) : undefined}
+                  ref={isPending ? editorRef : undefined}
+                  fieldPath={fieldPath}
+                  collectionSlug={collectionSlug}
+                  documentId={documentId}
+                  globalSlug={globalSlug}
+                />
+              )}
             </div>
           </CollapsibleGroup>
         );

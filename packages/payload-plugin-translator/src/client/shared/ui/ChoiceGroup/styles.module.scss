@@ -1,0 +1,46 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  padding-block: 6px;
+  box-sizing: border-box;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+
+  & > input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--theme-elevation-800);
+    cursor: pointer;
+  }
+
+  & > input:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.consequence {
+  max-width: 60ch;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--theme-elevation-600);
+}

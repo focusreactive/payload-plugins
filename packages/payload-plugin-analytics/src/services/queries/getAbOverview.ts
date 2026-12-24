@@ -2,11 +2,10 @@ import type { AbKpisResponse, AbExperimentListRow, AbExperimentQuery } from "../
 import { getPluginConfig } from "../../config";
 import { resolveAbConfig } from "../../config/resolveAbConfig";
 import { resolveDateRange } from "../../utils/date/resolveDateRange";
-import { dateRangesFor } from "../../utils/ga4";
-import type { AbFilterExpression } from "../../utils/ga4";
+import { dateRangesFor, exact, type AbFilterExpression } from "../../utils/ga4";
 import { runQuery } from "../analyticsService/runQuery";
 import { AB_CONTROL_BUCKET } from "../../constants/ab";
-import { convertingFilter } from "../../utils/ga4/ab";
+import { LEAD_ACTION_EVENT_NAME } from "../../constants/events";
 import { sampleRatioMismatchCheck } from "../abStatistics/sampleRatioMismatchCheck";
 import { twoProportionZTest } from "../abStatistics/twoProportionZTest";
 import { isQualified } from "../abStatistics/isQualified";
@@ -15,7 +14,7 @@ import { portfolioWinRate } from "../abStatistics/portfolioWinRate";
 import type { PortfolioExperiment, WinnerCandidate } from "../abStatistics/types";
 import { getAbExperimentRecords } from "./getAbExperimentRecords";
 import { getExperimentBucketMeta } from "./getExperimentBucketMeta";
-import type { PayloadRequest } from "payload";
+import type { Lookup } from "../../types/lookup";
 
 interface Row {
   dimensionValues?: Array<{ value?: string | null }>;
@@ -36,18 +35,20 @@ function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
 
-  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+  const upper = s[mid] ?? 0;
+
+  return s.length % 2 ? upper : ((s[mid - 1] ?? 0) + upper) / 2;
 }
 
 export async function getAbOverview(
   query: { dateRange: AbExperimentQuery["dateRange"] },
-  req: PayloadRequest
+  lookup: Lookup
 ): Promise<AbOverviewResult> {
   const pluginConfig = getPluginConfig();
   const ab = resolveAbConfig(pluginConfig.ab);
   if (!ab) throw new Error("A/B integration not configured");
 
-  const records = await getAbExperimentRecords(ab.experimentsCollectionSlug, req);
+  const records = await getAbExperimentRecords(ab.experimentsCollectionSlug, lookup);
   const keys = records.map((r) => r.manifestKey);
   const empty: AbOverviewResult = {
     kpis: {
@@ -68,6 +69,7 @@ export async function getAbOverview(
   const inExperiments: AbFilterExpression = {
     filter: { fieldName: `customEvent:${D.experiment}`, inListFilter: { values: keys } },
   };
+  const isLeadAction = exact("eventName", LEAD_ACTION_EVENT_NAME);
 
   const exposureReq = {
     dateRanges,
@@ -92,7 +94,7 @@ export async function getAbOverview(
     ],
     dimensionFilter: {
       andGroup: {
-        expressions: [inExperiments, convertingFilter(D.experiment, "").andGroup!.expressions![1]!],
+        expressions: [inExperiments, isLeadAction],
       },
     },
     limit: 250_000,
@@ -104,7 +106,7 @@ export async function getAbOverview(
     dimensions: [{ name: `customEvent:${D.experiment}` }, { name: "pagePath" }],
     dimensionFilter: {
       andGroup: {
-        expressions: [inExperiments, convertingFilter(D.experiment, "").andGroup!.expressions![1]!],
+        expressions: [inExperiments, isLeadAction],
       },
     },
     limit: 100_000,
@@ -125,8 +127,16 @@ export async function getAbOverview(
       sid = d(row, 2),
       vid = d(row, 3);
     if (!e || !b) continue;
-    const byB = exp.get(e) ?? exp.set(e, new Map()).get(e)!;
-    const cell = byB.get(b) ?? byB.set(b, { s: new Set(), v: new Set() }).get(b)!;
+    let byB = exp.get(e);
+    if (!byB) {
+      byB = new Map();
+      exp.set(e, byB);
+    }
+    let cell = byB.get(b);
+    if (!cell) {
+      cell = { s: new Set(), v: new Set() };
+      byB.set(b, cell);
+    }
     if (sid) cell.s.add(sid);
     if (vid) cell.v.add(vid);
   }
@@ -138,8 +148,17 @@ export async function getAbOverview(
       e = d(row, 0),
       sid = d(row, 2);
     if (!e || !b || !sid) continue;
-    const byB = conv.get(e) ?? conv.set(e, new Map()).get(e)!;
-    (byB.get(b) ?? byB.set(b, new Set()).get(b)!).add(sid);
+    let byB = conv.get(e);
+    if (!byB) {
+      byB = new Map();
+      conv.set(e, byB);
+    }
+    let sessions = byB.get(b);
+    if (!sessions) {
+      sessions = new Set();
+      byB.set(b, sessions);
+    }
+    sessions.add(sid);
   }
 
   // lead conversions by page: keep only pagePath == experiment
@@ -157,13 +176,7 @@ export async function getAbOverview(
   for (const rec of records) {
     const byB = exp.get(rec.manifestKey) ?? new Map();
     const convB = conv.get(rec.manifestKey) ?? new Map();
-    const meta = await getExperimentBucketMeta(
-      rec.parentCollection,
-      rec.parentDocId,
-      rec.locale ?? undefined,
-      ab,
-      req
-    );
+    const meta = await getExperimentBucketMeta(rec, ab, lookup);
 
     const bucketNames = new Set<string>([...byB.keys(), ...convB.keys(), ...Object.keys(meta)]);
     const orderedBuckets = [...bucketNames].sort((a, b) =>

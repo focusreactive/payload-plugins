@@ -1,8 +1,8 @@
-import type { VeEditedField, VeMediaOption } from "../../shared/protocol.js";
-import type { MediaLibrary } from "./mediaLibrary.js";
+import type { VeEditedField, VeMediaOption } from "../../shared/protocol";
+import { type MediaLibrary, FIELD_REFUSED } from "./mediaLibrary";
 
-import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
-import { FIELD_REFUSED } from "./mediaLibrary.js";
+import { focusedElementOf } from "../focusedElement";
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants";
 
 export interface MediaPicker {
   open(field: VeEditedField, onUse: (media: VeMediaOption) => void, onRefused: () => void): void;
@@ -371,7 +371,9 @@ export function createMediaPicker(
 
   const listAfterPause = (open: OpenPick) => {
     if (open.searchPause !== null) clearTimeout(open.searchPause);
-    open.searchPause = setTimeout(() => void list(open, FIRST_PAGE), SEARCH_PAUSE_MS);
+    open.searchPause = setTimeout(() => {
+      void list(open, FIRST_PAGE);
+    }, SEARCH_PAUSE_MS);
   };
 
   const uploadChosenFile = async (open: OpenPick) => {
@@ -432,13 +434,14 @@ export function createMediaPicker(
     host.setAttribute(DATA_VE_LAYER_ATTR, "media-picker");
     host.setAttribute("popover", SHOWN_BY_THE_PICKER_ALONE);
     const shadow = host.attachShadow({ mode: "open" });
+    // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
     const open: OpenPick = {
       collection: null,
       descriptionField: null,
       documents: [],
       field,
-      focusedBefore: doc.activeElement,
+      focusedBefore: focusedElementOf(doc),
       host,
       listing: 0,
       onRefused,
@@ -456,10 +459,14 @@ export function createMediaPicker(
     backdrop.addEventListener("click", close);
     cancel.addEventListener("click", close);
     useSelected.addEventListener("click", () => use(open));
-    more.addEventListener("click", () => void list(open, open.page + 1));
+    more.addEventListener("click", () => {
+      void list(open, open.page + 1);
+    });
     search.addEventListener("input", () => listAfterPause(open));
     upload.addEventListener("click", () => file.click());
-    file.addEventListener("change", () => void uploadChosenFile(open));
+    file.addEventListener("change", () => {
+      void uploadChosenFile(open);
+    });
     doc.addEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     doc.body.append(host);
     if (typeof host.showPopover === "function") host.showPopover();

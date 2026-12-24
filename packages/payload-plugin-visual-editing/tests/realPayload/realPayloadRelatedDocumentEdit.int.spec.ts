@@ -1,12 +1,12 @@
-import type { Payload, PayloadRequest } from "payload";
+import { type Payload, type PayloadRequest, createLocalReq } from "payload";
 
-import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { VE_DOCUMENTS_PATH, VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -25,7 +25,7 @@ describe("an edit on the page of a document the page only shows", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify(body);
+    withBody(req, JSON.stringify(body));
     const response = (await endpoint!.handler(req)) as Response;
     return { body: (await response.json()) as Record<string, unknown>, status: response.status };
   };

@@ -1,8 +1,14 @@
 import type { CollectionBeforeChangeHook, Config, Plugin } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootAuditPayload, createUser, loginHeaders, rest, targetEvents } from "./bootAuditPayload";
-import type { AuditTestPayload } from "./bootAuditPayload";
+import {
+  bootAuditPayload,
+  createUser,
+  loginHeaders,
+  rest,
+  targetEvents,
+  type AuditTestPayload,
+} from "./bootAuditPayload";
 
 const COLLECTIONS_WITH_REPLACED_DATA = new Set(["users", "posts"]);
 

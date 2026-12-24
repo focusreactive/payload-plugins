@@ -1,31 +1,29 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withAccessCheck, withErrorHandler } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
+import { withJsonBody } from "../../shared/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import type { FieldTranslationConfig } from "./model.js";
-import { TranslateFieldHandler } from "./handler.js";
+import { routesFor } from "../_lib/routesFor";
+import type { FieldTranslationConfig } from "./model";
+import { TranslateFieldHandler } from "./handler";
 
-export type CreateFieldRouteArgs = FieldTranslationConfig & {
-  access?: AccessGuard;
-  basePath?: string;
-};
-
-/**
- * Creates the synchronous field-translation endpoint: `POST {basePath}/field`.
- * Wired with the same access + error-envelope plumbing as the document routes.
- */
-export function createFieldRoute({
-  access,
-  basePath = "/translate",
-  ...config
-}: CreateFieldRouteArgs): Endpoint {
-  // Passed through whole: naming the fields here is how one gets dropped without the build noticing.
+export function createFieldRoute(config: FieldTranslationConfig): ModuleRoute[] {
   const handler = new TranslateFieldHandler(config);
 
-  return {
-    path: `${basePath}/field`,
-    method: "post",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.translateField.path,
+      method: ENDPOINTS.translateField.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handle.bind(handler)),
+    },
+    {
+      path: ENDPOINTS.globalTranslateField.path,
+      method: ENDPOINTS.globalTranslateField.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handleGlobal.bind(handler)),
+    }
+  );
 }

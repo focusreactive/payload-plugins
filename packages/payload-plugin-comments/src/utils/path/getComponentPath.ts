@@ -7,8 +7,8 @@ export function getComponentPath(componentPath: string, componentName: string) {
 interface GetComponentConfigProps {
   componentPath: string;
   componentName: string;
-  clientProps?: Record<string, any>;
-  serverProps?: Record<string, any>;
+  clientProps?: Record<string, unknown>;
+  serverProps?: Record<string, unknown>;
 }
 
 export function getComponentConfig({

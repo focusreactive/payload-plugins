@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBreadcrumbs } from "../src/lib/breadcrumbs.js";
-import { createTranslate, fieldLabelOf, humanize, rowLabelOf } from "../src/lib/labels.js";
-import { resolveRowChain } from "../src/lib/resolveRowChain.js";
-import { blocksMap, documentFields, getBlockType } from "./fixtures.js";
+import { buildBreadcrumbs } from "../src/lib/breadcrumbs";
+import { createTranslate, fieldLabelOf, humanize, rowLabelOf } from "../src/lib/labels";
+import { resolveRowChain } from "../src/lib/resolveRowChain";
+import { blocksMap, documentFields, getBlockType } from "./fixtures";
 
 const levels = resolveRowChain({
   blocksMap,

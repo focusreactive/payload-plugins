@@ -1,20 +1,13 @@
-import type { CollectionConfig } from "payload";
-import { slugField } from "payload";
+import { type CollectionConfig, slugField } from "payload";
 
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { DEFAULT_VALUES } from "@/lib/constants/defaultValues";
-import { anyone, author, editor, or, superAdmin, user } from "@/lib/access";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 
 export const Categories: CollectionConfig<"categories"> = {
-  access: {
-    create: or(superAdmin, user, author, editor),
-    delete: or(superAdmin, user, author, editor),
-    read: anyone,
-    update: or(superAdmin, user, author, editor),
-  },
   admin: {
     defaultColumns: ["title", "slug", "updatedAt"],
-    group: "Blog",
+    group: ADMIN_GROUPS.blog,
     useAsTitle: "title",
   },
   fields: [

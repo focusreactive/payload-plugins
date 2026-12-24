@@ -1,68 +1,78 @@
-import Image from "next/image";
-import Link from "next/link";
+import { SearchX } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import NextImage from "next/image";
 
+import { BlogCardGrid, BlogPostCard, BlogPostCardSkeleton } from "@/components/blog";
+import { EmptyState } from "@/components/EmptyState";
+import { NextLink } from "@/components/shared/NextLink";
 import { search } from "@/lib/search/search";
-
-const PLACEHOLDER = "/empty-placeholder.jpg";
+import type { Locale } from "@/lib/types";
 
 interface SearchResultsProps {
-  query?: string;
-  locale: string;
+  query: string;
+  locale: Locale;
 }
 
 export async function SearchResults({ query, locale }: SearchResultsProps) {
-  if (!query) {
-    return null;
-  }
-
-  const result = await search({ locale, query });
+  const [t, result] = await Promise.all([getTranslations("search"), search({ locale, query })]);
 
   if (!result.success) {
     return (
-      <div className="mt-6 space-y-2 text-sm text-gray-500">
-        <p>Search unavailable, please try again.</p>
-      </div>
+      <EmptyState
+        description={t("error.description")}
+        icon={<SearchX aria-hidden className="size-8" />}
+        title={t("error.title")}
+      />
     );
   }
 
-  if (!result.data.length) {
+  if (result.data.length === 0) {
     return (
-      <div className="mt-6 space-y-2 text-sm text-gray-500">
-        <p>No results found.</p>
-      </div>
+      <EmptyState
+        description={t("noResults.description")}
+        icon={<SearchX aria-hidden className="size-8" />}
+        title={t("noResults.title", { query })}
+      />
     );
   }
 
   return (
-    <div className="mt-6 space-y-8">
-      {result.data.map((group) => (
-        <section key={group.collection}>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
-            {group.collection === "post" ? "Posts" : "Pages"}
-          </h2>
+    <>
+      <p className="mb-8 text-center text-small text-muted-foreground" role="status">
+        {t("resultCount", { count: result.data.length, query })}
+      </p>
 
-          <div className="space-y-2">
-            {group.items.map((item) => (
-              <Link
-                key={item.documentId}
-                href={item.url}
-                className="flex items-center gap-4 rounded-lg border border-gray-200 p-4 transition-colors hover:bg-gray-50"
-              >
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-gray-100">
-                  <Image
-                    src={item.imageUrl ?? PLACEHOLDER}
-                    alt={item.imageAlt ?? item.title}
-                    fill
-                    className="object-cover"
-                    sizes="64px"
-                  />
-                </div>
-                <span className="text-sm font-medium text-gray-900 line-clamp-2">{item.title}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+      <BlogCardGrid>
+        {result.data.map((item) => (
+          <NextLink className="block" href={item.url} key={`${item.collection}-${item.documentId}`}>
+            <BlogPostCard
+              category={t(`types.${item.collection}`)}
+              excerpt={item.summary}
+              image={
+                <NextImage
+                  alt={item.imageAlt ?? ""}
+                  className="object-cover"
+                  fill
+                  quality={85}
+                  sizes="(max-width: 620px) 100vw, (max-width: 980px) 50vw, 33vw"
+                  src={item.imageUrl ?? "/empty-placeholder.jpg"}
+                />
+              }
+              title={item.title}
+            />
+          </NextLink>
+        ))}
+      </BlogCardGrid>
+    </>
+  );
+}
+
+export function SearchResultsSkeleton() {
+  return (
+    <BlogCardGrid>
+      {Array.from({ length: 3 }).map((_, index) => (
+        <BlogPostCardSkeleton key={index} />
       ))}
-    </div>
+    </BlogCardGrid>
   );
 }

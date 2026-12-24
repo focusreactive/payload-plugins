@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useRef, useImperativeHandle, startTransition } from "react";
-import type { RefObject } from "react";
+import { useState, useRef, useImperativeHandle, startTransition, type RefObject } from "react";
 import { toast, useAuth, useLocale, useTranslation } from "@payloadcms/ui";
 import { useComments } from "../../providers/CommentsProvider";
 import { useMentionableUsersQuery } from "../../api/queries/useMentionableUsersQuery";
@@ -127,7 +126,7 @@ export function CommentEditor({
     setMentionQuery(null);
   };
 
-  const insertMention = (user: User) => {
+  const insertMention = (mentionedUser: User) => {
     if (!triggerRange || !editorRef.current) return;
 
     const sel = window.getSelection();
@@ -137,14 +136,14 @@ export function CommentEditor({
     sel.addRange(triggerRange);
     sel.deleteFromDocument();
 
-    const { id: userId } = user;
+    const { id: userId } = mentionedUser;
 
     const mentionLabelContainer = document.createElement("span");
     const mentionLabelContainerRoot = createRoot(mentionLabelContainer);
 
     mentionLabelContainerRoot.render(
       <MentionLabel
-        name={resolveUsername(user, usernameFieldPath, unknownLabel)}
+        name={resolveUsername(mentionedUser, usernameFieldPath, unknownLabel)}
         isSelf={isSelfMention(currentUserId, userId)}
       />
     );
@@ -209,15 +208,15 @@ export function CommentEditor({
     setTriggerRange(null);
 
     if (editorRef.current) {
-      editorRef.current.innerHTML = "";
+      editorRef.current.replaceChildren();
       editorRef.current.classList.add("frcomments-is-empty");
     }
   };
 
-  const restoreEditor = (html: string) => {
+  const restoreEditor = (nodes: Node[]) => {
     if (!editorRef.current) return;
 
-    editorRef.current.innerHTML = html;
+    editorRef.current.replaceChildren(...nodes);
     updateEmptyClass();
   };
 
@@ -237,19 +236,19 @@ export function CommentEditor({
     const serialized = getEditorValue();
     if (!serialized) return;
 
-    const draft = editorRef.current?.innerHTML ?? "";
+    const draft = [...(editorRef.current?.childNodes ?? [])].map((node) => node.cloneNode(true));
 
     clearEditor();
 
     startTransition(async () => {
-      const res = await addComment(
-        serialized,
+      const res = await addComment({
+        text: serialized,
         fieldPath,
         documentId,
         collectionSlug,
         locale,
-        globalSlug
-      );
+        globalSlug,
+      });
 
       if (res.success) {
         onSuccessAddComment?.();

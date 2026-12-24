@@ -1,6 +1,6 @@
 import { Paper, SeoAssessor } from "yoastseo";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { ensureLanguagePack } from "../../../src/components/SeoDrawer/languagePacks";
+import { ensureLanguagePack } from "../../../src/engine/languagePacks";
 import { makeResearcher } from "../../../src/engine/researcherAdapter";
 import { analysisThresholds } from "../../../src/engine/thresholds/analysisThresholds";
 import {

@@ -1,8 +1,7 @@
-import type { Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { VisualEditingOverlay } from "../../src/client/react/VisualEditingOverlay";
 import { VisualEditingProvider } from "../../src/client/react/VisualEditingProvider";
@@ -63,8 +62,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 describe("the rich text editor a site hands the page", () => {
   let container: HTMLDivElement;
-  let startEditSession: ReturnType<typeof vi.fn>;
-  let richTextEditor: ReturnType<typeof vi.fn>;
+  let startEditSession: Mock;
+  let richTextEditor: Mock;
 
   const clickRichText = async () => {
     await act(() => vi.advanceTimersByTimeAsync(0));

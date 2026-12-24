@@ -1,11 +1,13 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { TaskRunnerFactory } from "../../modules/task-runner/index";
+import type { RunRecordStoreFactory } from "../../modules/runs/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
 
-import type { RunConfig } from "./model.js";
-import { RunTranslationHandler } from "./handler.js";
+import { routesFor } from "../_lib/routesFor";
+import { RunTranslationHandler } from "./handler";
+import type { RunConfig } from "./model";
 
 /**
  * Creates the run translation endpoint
@@ -13,14 +15,23 @@ import { RunTranslationHandler } from "./handler.js";
 export function createRunRoute(
   config: RunConfig,
   taskRunnerFactory: TaskRunnerFactory,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new RunTranslationHandler(config, taskRunnerFactory);
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute[] {
+  const handler = new RunTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
-  return {
-    path: `${basePath}/run/:id`,
-    method: "post",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.runNow.path,
+      method: ENDPOINTS.runNow.method,
+      right: TRANSLATE,
+      handler: handler.handle.bind(handler),
+    },
+    {
+      path: ENDPOINTS.globalRunNow.path,
+      method: ENDPOINTS.globalRunNow.method,
+      right: TRANSLATE,
+      handler: handler.handleGlobal.bind(handler),
+    }
+  );
 }

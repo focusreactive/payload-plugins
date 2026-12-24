@@ -1,17 +1,11 @@
 import type { CollectionConfig } from "payload";
 
-import { superAdmin } from "@/lib/access";
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 
 export const DocumentEmbeddings: CollectionConfig = {
-  access: {
-    create: superAdmin,
-    delete: superAdmin,
-    read: superAdmin,
-    update: superAdmin,
-  },
   admin: {
     defaultColumns: ["documentId", "collection", "locale", "updatedAt"],
-    group: "System",
+    group: ADMIN_GROUPS.system,
   },
   fields: [
     {

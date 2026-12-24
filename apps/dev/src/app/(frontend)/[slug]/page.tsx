@@ -25,6 +25,7 @@ export default async function Page({ params, searchParams }: Props) {
     depth: 1,
     limit: 1,
     locale,
+    overrideAccess: false,
     where: {
       and: [{ slug: { equals: slug } }, { _status: { equals: "published" } }],
     },
@@ -43,7 +44,7 @@ export default async function Page({ params, searchParams }: Props) {
           the previous locale's content would survive the switch. */}
       <PageClient
         key={locale}
-        initialData={page as any}
+        initialData={page}
         serverURL={process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040"}
       />
     </>

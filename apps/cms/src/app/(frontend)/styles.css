@@ -201,17 +201,18 @@ body {
     color: color-mix(in srgb, var(--color-foreground) 80%, transparent);
   }
 
-  .prose-copy code {
+  .prose :not(pre) > code {
     background: var(--color-muted);
     color: var(--color-foreground);
     border-radius: 0.25rem;
     padding: 0.125rem 0.375rem;
     font-family: var(--font-mono);
     font-size: 0.85em;
+    font-weight: inherit;
   }
 
-  .prose-copy code::before,
-  .prose-copy code::after {
+  .prose code::before,
+  .prose code::after {
     content: "";
   }
 
@@ -369,8 +370,8 @@ body {
     margin-bottom: 1.25rem;
   }
 
-  /* h5 / h6 act as the slide eyebrow ("03 — Timeline") */
-  .prose-card :is(h5, h6) {
+  /* h5 / h6 render as paragraphs and act as the slide eyebrow ("03 / Timeline") */
+  .prose-card .prose-eyebrow {
     font-family: var(--font-sans);
     font-size: 0.875rem;
     line-height: 1.4286;

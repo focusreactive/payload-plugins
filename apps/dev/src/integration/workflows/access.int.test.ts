@@ -53,7 +53,7 @@ const codeOf = async (run: Promise<unknown>): Promise<string | undefined> => {
 
 beforeAll(async () => {
   booted = await bootWorkflowsPayload({
-    access: {
+    rules: {
       start: (args) => {
         calls.push({ op: "start", args });
         return roles(args.user).includes("starter") && args.doc?.title !== "No start";
@@ -122,10 +122,9 @@ describe("access options", () => {
     ).toEqual(["ai-check", "auto-start"]);
   });
 
-  it("checks the user passed in, never a different req.user", async () => {
+  it("refuses a request that belongs to another user than the one the operation acts for", async () => {
     const page = await createPage("Who");
     const reqAsStarter = await createLocalReq({ user: starter }, payload);
-    // The request belongs to a starter, but the operation acts for the author: refused.
     expect(
       await codeOf(
         startWorkflow(payload, {
@@ -137,22 +136,23 @@ describe("access options", () => {
         })
       )
     ).toBe("not-allowed");
-    const reqAsAuthor = await createLocalReq({ user: author }, payload);
     const view = await startWorkflow(payload, {
       workflow: "review",
       collection: "pages",
       id: page.id,
-      user: aborter,
-      req: reqAsAuthor,
-    });
-    expect(view.canAbort).toBe(true);
-    const fired = await fireWorkflowAction(payload, {
-      instanceId: view.id as string,
-      action: "submit",
       user: starter,
-      req: await createLocalReq({ user: aborter }, payload),
+      req: reqAsStarter,
     });
-    expect(fired.canAbort).toBe(false);
+    expect(
+      await codeOf(
+        fireWorkflowAction(payload, {
+          instanceId: view.id as string,
+          action: "submit",
+          user: starter,
+          req: await createLocalReq({ user: aborter }, payload),
+        })
+      )
+    ).toBe("not-allowed");
   });
 
   it("fire: a per-document rule refuses; abort: only who the rule allows", async () => {

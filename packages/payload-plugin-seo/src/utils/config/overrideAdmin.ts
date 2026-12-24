@@ -4,7 +4,6 @@ import { isKeyphraseIndexEnabled } from "./isKeyphraseIndexEnabled";
 import { validateSeoFieldRanges } from "./validateSeoFieldRanges";
 import { fieldRangesFor } from "../../measure/fieldRanges";
 import { resolveApiKey } from "../../server/generate/apiKey";
-import { createGenerateEndpoint } from "../../server/generate/endpoint";
 import type { SeoClientConfig } from "../../client-config/registry";
 import type { ResolvedSeoThresholds, SeoPluginConfig, SeoSiteConfig } from "../../types/config";
 
@@ -76,7 +75,6 @@ export function overrideAdmin(
   return {
     ...incomingConfig,
     collections,
-    endpoints: [...(incomingConfig.endpoints ?? []), createGenerateEndpoint()],
     admin: {
       ...incomingConfig.admin,
       components: {

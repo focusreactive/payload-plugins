@@ -7,7 +7,7 @@ import {
   rowContainerIdOf,
   rowIndexFromContainerId,
   rowPathFromIds,
-} from "../src/lib/domPath.js";
+} from "../src/lib/domPath";
 
 describe("Payload DOM ids", () => {
   it("round-trips field wrapper ids", () => {

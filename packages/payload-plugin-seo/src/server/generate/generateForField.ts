@@ -2,8 +2,7 @@ import { DEFAULT_MAX_CONTENT_CHARS, DEFAULT_MODEL } from "../../constants/genera
 import type { SeoGenerationConfig } from "../../types/config";
 import type { LengthUnit } from "../../measure/measure";
 import { callOpenAIChat } from "./openai";
-import type { SeoFieldKind } from "./prompts";
-import { buildPrompt } from "./prompts";
+import { buildPrompt, type SeoFieldKind } from "./prompts";
 
 export interface GenerateForFieldArgs {
   kind: SeoFieldKind;
@@ -16,7 +15,6 @@ export interface GenerateForFieldArgs {
   locale?: string;
   config: SeoGenerationConfig;
   apiKey: string;
-  signal?: AbortSignal;
 }
 
 const QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
@@ -54,7 +52,6 @@ export async function generateForField(args: GenerateForFieldArgs): Promise<stri
     model: args.config.model ?? DEFAULT_MODEL,
     system,
     user,
-    signal: args.signal,
   });
 
   return stripQuotes(text);

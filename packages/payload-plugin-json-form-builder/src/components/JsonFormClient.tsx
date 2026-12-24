@@ -3,8 +3,7 @@
 import "./jsonForm.scss";
 
 import { clsx as cn } from "clsx";
-import type { ComponentProps } from "react";
-import { useCallback, useState } from "react";
+import { type ComponentProps, useCallback, useState } from "react";
 import {
   Button,
   ConfirmationModal,
@@ -21,30 +20,42 @@ import {
   XIcon,
 } from "@payloadcms/ui";
 import type { JSONFieldClientComponent } from "payload";
-import { BracesIcon } from "./icons/BracesIcon.js";
-import { IconButton } from "./IconButton.js";
-import { JsonBuilder } from "./JsonBuilder.js";
-import { JsonCode } from "./JsonCode.js";
-import { hideItem, JsonNode, labelOf } from "./JsonNode.js";
-import { followed } from "../library/reconcileSection.js";
-import { useJsonFormConfig } from "../useJsonFormConfig.js";
-import { faults, jsonErrors, schemaErrors } from "../field/checks.js";
-import { isObject, isTyped, visible } from "../field/typedJson.js";
-import type { TypedNode, TypedRoot } from "../field/typedJson.js";
+import { BracesIcon } from "./icons/BracesIcon";
+import { IconButton } from "./IconButton";
+import { JsonBuilder } from "./JsonBuilder";
+import { JsonCode } from "./JsonCode";
+import { hideItem, JsonNode, labelOf } from "./JsonNode";
+import { followed } from "../library/reconcileSection";
+import { useJsonFormConfig } from "../useJsonFormConfig";
+import { useRowSections } from "../useRowSections";
+import { faults, jsonErrors, schemaErrors } from "../field/checks";
+import { isTyped, visible, type TypedNode, type TypedRoot } from "../field/typedJson";
 
 type Props = ComponentProps<JSONFieldClientComponent> & {
   library?: boolean;
   mayBuild: boolean;
+  rows?: boolean;
   shares?: boolean;
 };
 
-export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }: Props) => {
+export const JsonFormClient = ({
+  library,
+  mayBuild,
+  rows = false,
+  shares: offered,
+  ...props
+}: Props) => {
   const { path, field } = props;
   const validate = useCallback(
     (next: unknown, options: { required?: boolean }) => jsonErrors(next, options?.required),
     []
   );
   const { setValue, showError, value } = useField<unknown>({ path, validate });
+  const rowSections = useRowSections(path, rows);
+  const reshape = (next: unknown) => {
+    setValue(next);
+    if (mayBuild && !props.readOnly && isTyped(next)) rowSections.spread(next);
+  };
   const { openModal } = useModal();
   const builderSlug = useDrawerSlug("json-builder");
   const { isWithinCollapsible } = useCollapsible();
@@ -57,6 +68,8 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
   const broken = schemaErrors(root).length > 0;
   const asCode = code || broken;
   const locked = props.readOnly || !mayBuild;
+  const canBuild = mayBuild && !props.readOnly;
+  const attaches = rows && !mayBuild && !props.readOnly;
   const shares = Boolean(offered) && Boolean(useJsonFormConfig().library) && !library;
   const set = (name: string, node: TypedNode) =>
     setValue(root.map((entry) => (entry.name === name ? node : entry)));
@@ -105,7 +118,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                 </button>
               </div>
             )}
-            {mayBuild && !bare && (
+            {canBuild && !bare && (
               <>
                 <span className="json-form__split" />
                 <IconButton label="Field settings" onClick={build}>
@@ -150,7 +163,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                 maxHeight={
                   typeof field.admin?.maxHeight === "number" ? field.admin.maxHeight : undefined
                 }
-                onChange={setValue}
+                onChange={reshape}
                 readOnly={locked}
                 value={value}
               />
@@ -213,6 +226,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                               ]}
                               node={node}
                               onChange={(next) => set(key, next)}
+                              readOnly={props.readOnly}
                               top
                             />
                           </div>
@@ -227,13 +241,13 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                   This json has no field types yet — it is converted by the typed-json script.
                 </p>
               )}
-              {!sections.length && !untyped && !mayBuild && (
+              {!sections.length && !untyped && !canBuild && !attaches && (
                 <p className="field-description">
                   No fields yet — someone with the builder adds them.
                 </p>
               )}
               <div className="json-form__actions">
-                {mayBuild && !untyped && (
+                {canBuild && !untyped && (
                   <Button
                     buttonStyle="icon-label"
                     className="array-field__add-row json-form__add-row"
@@ -243,6 +257,18 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                     onClick={build}
                   >
                     Add field
+                  </Button>
+                )}
+                {attaches && !untyped && (
+                  <Button
+                    buttonStyle="icon-label"
+                    className="array-field__add-row json-form__add-row"
+                    icon="plus"
+                    iconPosition="left"
+                    iconStyle="with-border"
+                    onClick={build}
+                  >
+                    Add section
                   </Button>
                 )}
                 <footer className="json-form__foot">
@@ -274,11 +300,13 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
             <FieldDescription description={field.admin.description} path={path} />
           </div>
         ) : null}
-        {mayBuild && (
+        {(canBuild || attaches) && (
           <JsonBuilder
+            attachOnly={!canBuild}
             library={library}
             shares={shares}
-            onChange={setValue}
+            onChange={reshape}
+            rowSections={rows ? rowSections.offered : undefined}
             root={root}
             slug={builderSlug}
           />

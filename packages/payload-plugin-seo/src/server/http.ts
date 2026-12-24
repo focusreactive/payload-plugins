@@ -1,9 +1,11 @@
-import type { PayloadRequest } from "payload";
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
 
-export async function readJsonBody(req: PayloadRequest): Promise<Record<string, unknown>> {
-  try {
-    return ((await req.json?.()) ?? {}) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
+export function invalidRequest(): never {
+  throw new GuardError(400, "Invalid request");
+}
+
+export function readObject(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return invalidRequest();
+
+  return raw as Record<string, unknown>;
 }

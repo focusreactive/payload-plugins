@@ -1,5 +1,5 @@
-import { rowWithId } from "./rowWithId.js";
-import { isPlainObject } from "./plainObject.js";
+import { rowWithId } from "./rowWithId";
+import { isPlainObject } from "./plainObject";
 
 export const FIELD_PATH_SEPARATOR = ".";
 

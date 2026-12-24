@@ -4,3 +4,7 @@ node_modules
 media
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# written by next dev
+/AGENTS.md
+/CLAUDE.md

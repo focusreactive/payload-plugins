@@ -1,7 +1,13 @@
 "use client";
 
-import type { MouseEvent, FormEvent, ReactElement } from "react";
-import { Children, cloneElement, isValidElement } from "react";
+import {
+  type MouseEvent,
+  type FormEvent,
+  type ReactElement,
+  Children,
+  cloneElement,
+  isValidElement,
+} from "react";
 import { useAnalyticsProvider } from "../hooks/useAnalytics";
 import type { TrackProps } from "../../types";
 import { mergeHandler } from "./mergeHandler";

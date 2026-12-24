@@ -1,6 +1,9 @@
 import type { CollectionConfig } from "payload";
 
-export function buildExperimentsCollection(debug: boolean, slug: string): CollectionConfig {
+export function buildExperimentsCollection(
+  debug: boolean,
+  slug: string
+): Omit<CollectionConfig, "access" | "endpoints"> {
   return {
     slug,
     admin: {
@@ -8,9 +11,6 @@ export function buildExperimentsCollection(debug: boolean, slug: string): Collec
       group: "System",
       useAsTitle: "manifestKey",
       defaultColumns: ["manifestKey", "parentCollection", "locale", "startedAt"],
-    },
-    access: {
-      read: () => true,
     },
     fields: [
       {

@@ -167,6 +167,7 @@ export const TOOLBAR_STYLE = `
     box-sizing: border-box;
     min-width: 160px;
     max-width: 220px;
+    overflow-y: auto;
     padding: 4px;
     background: var(--ve-surface);
     border: 1px solid var(--ve-border);
@@ -181,6 +182,7 @@ export const TOOLBAR_STYLE = `
     display: flex;
     align-items: center;
     gap: 6.25px;
+    flex-shrink: 0;
     width: 100%;
     height: 30px;
     padding: 0 6.25px;

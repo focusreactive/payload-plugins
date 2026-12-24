@@ -11,27 +11,35 @@ import {
   LABEL_CLASS,
   LABEL_ICON_SVG,
   LABEL_STYLES,
-  FRAME_ACTIVE_BORDER,
+  accentOfMark,
+  activeBorderOf,
   FRAME_ACTIVE_WIDTH,
   FRAME_RADIUS,
   OWNER_SHOWN_DISPLAY,
   OWNER_STYLES,
-} from "./constants.js";
-import type { VeDocument } from "../../shared/protocol.js";
-import { placeFrame } from "./frameLayer.js";
-import type { Measure } from "./targetGeometry.js";
-import { liveMeasure, measureTargets } from "./targetGeometry.js";
-import { rectInZoomOf, zoomOf } from "./zoom.js";
+  type TargetMark,
+} from "./constants";
+import type { VeDocument } from "../../shared/protocol";
+import { placeFrame } from "./frameLayer";
+import { type Measure, liveMeasure, measureTargets } from "./targetGeometry";
+import { rectInZoomOf, zoomOf } from "./zoom";
 
 type EditBadgeConfig = {
   href: string;
   clickHandler: (event: MouseEvent) => void;
   document?: VeDocument;
+  mark?: TargetMark;
 };
 
 export type OwnerOf = (document: VeDocument) => string | null;
 
 const noOwner: OwnerOf = () => null;
+
+const LABEL_TEXT_BY_MARK: Record<TargetMark, string> = {
+  admin: "Edit in admin",
+  global: "Edit in admin",
+  inline: "Edit",
+};
 
 export type BadgeAction = {
   label: string;
@@ -149,7 +157,7 @@ export function createEditBadge(
     width: "0",
     height: "0",
     boxSizing: "border-box",
-    border: FRAME_ACTIVE_BORDER,
+    border: activeBorderOf("inline"),
     borderRadius: FRAME_RADIUS,
     borderTopRightRadius: "0",
     pointerEvents: "none",
@@ -157,7 +165,11 @@ export function createEditBadge(
   } as Partial<CSSStyleDeclaration>);
 
   const label = document.createElement("a");
-  label.innerHTML = `${LABEL_ICON_SVG}<span>Edit</span>`;
+  // security-allow raw-html: a constant SVG icon of the plugin
+  label.innerHTML = LABEL_ICON_SVG;
+  const labelText = document.createElement("span");
+  labelText.textContent = LABEL_TEXT_BY_MARK.inline;
+  label.append(labelText);
   const owner = document.createElement("span");
   owner.setAttribute(DATA_VE_OWNER_ATTR, "");
   Object.assign(owner.style, OWNER_STYLES);
@@ -239,6 +251,11 @@ export function createEditBadge(
     },
     show(target, config, offered = null) {
       offer(offered);
+      const mark = config.mark ?? "inline";
+      anchor.style.border = activeBorderOf(mark);
+      label.style.background = accentOfMark(mark);
+      labelText.textContent = LABEL_TEXT_BY_MARK[mark];
+      action.style.background = accentOfMark(mark);
       nameOwner(config.document ? ownerOf(config.document) : null);
       reposition(target);
       openFieldOfTarget = config.clickHandler;

@@ -1,39 +1,26 @@
-import { headers as getHeaders } from "next/headers";
 import type { BeforeListTableServerProps } from "payload";
 
-import type { AccessGuard } from "../../../../types/AccessGuard.js";
-import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
-import { hasDraftsEnabled } from "payload/shared";
-import { resolveAutoTranslateSummary } from "../../../entities/translation/model/autoTranslateSummary.js";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices";
 
-import BulkTranslationDashboard from "./BulkTranslationDashboard.js";
+import { labelText } from "../model/labelText";
+import BulkTranslationDashboard from "./BulkTranslationDashboard";
 
-type BulkTranslationDashboardServerProps = BeforeListTableServerProps & {
-  access: AccessGuard;
-  targetSelection: TargetSelectionMode;
-};
+const BulkTranslationDashboardServer = async (props: BeforeListTableServerProps) => {
+  if (props.params?.segments?.[2] === "trash") return null;
 
-const BulkTranslationDashboardServer = async (props: BulkTranslationDashboardServerProps) => {
-  const headers = await getHeaders();
-  const hasAccess = await props.access.check({
-    req: { user: props.user, headers, payload: props.payload },
-  });
-
-  if (!hasAccess) return null;
   if (!props.collectionSlug) return null;
 
-  const collection = props.payload.collections[props.collectionSlug]?.config;
-  const hasDrafts = collection ? hasDraftsEnabled(collection) : false;
-  const autoTranslate = resolveAutoTranslateSummary(
-    collection,
-    props.payload.config.localization ? props.payload.config.localization.defaultLocale : undefined
-  );
-
+  const { localization } = props.payload.config;
+  const labels = props.payload.collections[props.collectionSlug]?.config.labels;
   return (
     <BulkTranslationDashboard
-      hasDrafts={hasDrafts}
-      autoTranslate={autoTranslate}
-      targetSelection={props.targetSelection}
+      collection={props.collectionSlug}
+      labels={{
+        singular: labelText(labels?.singular, props.i18n),
+        plural: labelText(labels?.plural, props.i18n),
+      }}
+      locales={localization ? localeChoicesOf(localization.locales) : []}
+      defaultLocale={localization ? localization.defaultLocale : undefined}
     />
   );
 };

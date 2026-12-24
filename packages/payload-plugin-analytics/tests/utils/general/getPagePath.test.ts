@@ -6,8 +6,9 @@ describe("getPagePath", () => {
     expect(getPagePath("/about", "")).toBe("/about");
   });
 
-  it("appends ?search when search is non-empty", () => {
-    expect(getPagePath("/blog", "tag=foo&page=2")).toBe("/blog?tag=foo&page=2");
+  it("appends only the campaign parameters of the search", () => {
+    expect(getPagePath("/blog", "tag=foo&page=2")).toBe("/blog");
+    expect(getPagePath("/search", "q=a%40b.c&utm_medium=cpc")).toBe("/search?utm_medium=cpc");
   });
 
   it("returns empty string under SSR (no window)", () => {

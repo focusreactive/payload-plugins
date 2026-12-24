@@ -1,7 +1,13 @@
-import type { Block, ClientConfig, Config, SanitizedConfig } from "payload";
+import {
+  type Block,
+  type ClientConfig,
+  type Config,
+  type SanitizedConfig,
+  buildConfig,
+  createClientConfig,
+} from "payload";
 
 import { initI18n } from "@payloadcms/translations";
-import { buildConfig, createClientConfig } from "payload";
 
 const databaseStub: Config["db"] = {
   defaultIDType: "text",

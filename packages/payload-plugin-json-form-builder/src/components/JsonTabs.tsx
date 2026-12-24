@@ -3,19 +3,21 @@
 import { useState } from "react";
 import { TabComponent } from "@payloadcms/ui";
 import type { ClientTab } from "payload";
-import { JsonFields, labelOf } from "./JsonNode.js";
-import type { Container, TypedNode } from "../field/typedJson.js";
+import { JsonFields, labelOf } from "./JsonNode";
+import type { Container, TypedNode } from "../field/typedJson";
 
 export const JsonTabs = ({
   faults,
   node,
   id,
   onChange,
+  readOnly,
 }: {
   faults?: boolean;
   node: Container;
   id: string;
   onChange: (node: TypedNode) => void;
+  readOnly?: boolean;
 }) => {
   const [active, setActive] = useState(0);
   const tabs = node.fields.filter((tab): tab is Container => "fields" in tab);
@@ -48,6 +50,7 @@ export const JsonTabs = ({
                 fields: node.fields.map((tab) => (tab === current ? { ...current, fields } : tab)),
               })
             }
+            readOnly={readOnly}
           />
         </div>
       )}

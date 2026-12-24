@@ -1,17 +1,21 @@
 import { TrackPage } from "@focus-reactive/payload-plugin-analytics/client";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { draftMode } from "next/headers";
 import { Suspense } from "react";
 
 import { SYNTHETIC_REFS } from "@/lib/plugins/analytics/SYNTHETIC_REFS";
+import { capSearchQuery } from "@/lib/search/searchLimits";
 import type { Locale } from "@/lib/types";
 import { getSiteSettings } from "@/dal/getSiteSettings";
 import type { Footer as FooterType, Header as HeaderType } from "@/payload-types";
 import { Footer } from "@/collections/Footer/Component";
 import { Header } from "@/collections/Header/Component";
+import { DimWhilePending, PendingNavigationProvider } from "@/components/PendingNavigation";
+import { SectionHeading } from "@/components/SectionHeading";
 
-import { SearchInput } from "./_components/SearchInput";
-import { SearchResults } from "./_components/SearchResults";
+import { SearchResults, SearchResultsSkeleton } from "./_components/SearchResults";
+import { SiteSearch } from "./_components/SiteSearch";
 
 interface Args {
   params: Promise<{ locale: Locale }>;
@@ -20,30 +24,57 @@ interface Args {
 
 export default async function SearchPage({ params, searchParams }: Args) {
   const [{ locale }, { query: rawQuery }] = await Promise.all([params, searchParams]);
-  const query = rawQuery && decodeURIComponent(rawQuery);
+  const query = capSearchQuery(rawQuery);
   const { isEnabled: draft } = await draftMode();
-  const siteSettings = await getSiteSettings({ locale });
+  const [siteSettings, t] = await Promise.all([
+    getSiteSettings({ locale }),
+    getTranslations("search"),
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col">
       <TrackPage pageRef={SYNTHETIC_REFS.search} locale={locale} enabled={!draft} />
       <Header data={siteSettings.blog.header as HeaderType} />
       <main className="grow">
-        <div className="mx-auto max-w-2xl px-4 py-8">
-          <SearchInput defaultValue={query ?? ""} />
+        <PendingNavigationProvider>
+          <section className="pt-[clamp(48px,7vw,88px)]">
+            <div className="mx-auto w-full max-w-containerMaxW px-containerBase">
+              <SectionHeading
+                align="center"
+                as="h1"
+                description={t("description")}
+                eyebrow={t("eyebrow")}
+                size="display-2"
+                title={t("title")}
+              />
+              <SiteSearch initialQuery={query ?? ""} />
+            </div>
+          </section>
 
-          <Suspense fallback={null}>
-            <SearchResults query={query} locale={locale} />
-          </Suspense>
-        </div>
+          <section className="pb-sectionBase pt-[clamp(28px,4vw,44px)]">
+            <div className="mx-auto w-full max-w-containerMaxW px-containerBase">
+              {query && (
+                <DimWhilePending>
+                  <Suspense fallback={<SearchResultsSkeleton />}>
+                    <SearchResults locale={locale} query={query} />
+                  </Suspense>
+                </DimWhilePending>
+              )}
+            </div>
+          </section>
+        </PendingNavigationProvider>
       </main>
       <Footer data={siteSettings.blog.footer as FooterType} />
     </div>
   );
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: Args): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "search" });
+
   return {
-    title: "Search",
+    robots: { follow: true, index: false },
+    title: t("metaTitle"),
   };
 }

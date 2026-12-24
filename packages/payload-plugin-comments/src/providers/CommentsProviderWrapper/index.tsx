@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { useConfig } from "@payloadcms/ui";
-import { CommentsDrawerProvider } from "../CommentsDrawerProvider";
+import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
+import { CommentsDrawer } from "../../components/CommentsDrawer";
+import { CommentsDrawerProvider, useCommentsDrawer } from "../CommentsDrawerProvider";
 import { CommentsFilterProvider } from "../CommentsFilterProvider";
 import { CommentsProvider } from "../CommentsProvider";
 import { CommentsQueryClientProvider } from "../CommentsQueryClientProvider";
@@ -13,6 +15,13 @@ import "../../styles.css";
 
 interface Props {
   children: ReactNode;
+}
+
+function CommentsDrawerHost() {
+  const { slug } = useCommentsDrawer();
+  const { view: canView } = useCapabilities();
+
+  return canView ? <CommentsDrawer slug={slug} /> : null;
 }
 
 export function CommentsProviderWrapper({ children }: Props) {
@@ -29,7 +38,10 @@ export function CommentsProviderWrapper({ children }: Props) {
       <CommentsProvider usernameFieldPath={usernameFieldPath}>
         <CommentsDrawerProvider>
           <CommentsFilterProvider>
-            <UnreadMentionsProvider>{children}</UnreadMentionsProvider>
+            <UnreadMentionsProvider>
+              {children}
+              <CommentsDrawerHost />
+            </UnreadMentionsProvider>
           </CommentsFilterProvider>
         </CommentsDrawerProvider>
       </CommentsProvider>

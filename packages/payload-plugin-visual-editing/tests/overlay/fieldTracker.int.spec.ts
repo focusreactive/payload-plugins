@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { FieldMatch, FieldTracker } from "../../src/client/overlay/fieldTracker";
+import {
+  type FieldMatch,
+  type FieldTracker,
+  createFieldTracker,
+} from "../../src/client/overlay/fieldTracker";
 
 import { LABEL_CLASS } from "../../src/client/overlay/constants";
-import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import {
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_DOC_ID_ATTR,

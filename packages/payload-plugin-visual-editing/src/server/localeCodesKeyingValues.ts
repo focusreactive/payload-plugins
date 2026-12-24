@@ -12,12 +12,17 @@ export const localeCodesKeyingValues = (req: PayloadRequest): readonly string[] 
 export const localeOf = (req: PayloadRequest): string | undefined =>
   typeof req.locale === "string" && req.locale !== EVERY_LOCALE ? req.locale : undefined;
 
-export const isLocaleOf = (payload: Payload, locale: unknown): locale is string | undefined => {
-  if (locale === undefined) return true;
+export type ProjectLocale = { locale: string | undefined };
+
+/**
+ * Reads a locale a request names. A project without localization has no locales, so a locale
+ * sent to it is ignored (read as absent); a project with localization refuses an unknown one.
+ * Returns null when the request must be refused.
+ */
+export const projectLocaleOf = (payload: Payload, asked: unknown): ProjectLocale | null => {
+  if (asked === undefined) return { locale: undefined };
+  if (typeof asked !== "string") return null;
   const { localization } = payload.config;
-  return (
-    typeof locale === "string" &&
-    localization !== false &&
-    localization.localeCodes.includes(locale)
-  );
+  if (!localization) return { locale: undefined };
+  return localization.localeCodes.includes(asked) ? { locale: asked } : null;
 };

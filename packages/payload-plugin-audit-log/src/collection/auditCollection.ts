@@ -1,10 +1,9 @@
-import { Forbidden } from "payload";
-import type {
-  Access,
-  CollectionBeforeOperationHook,
-  CollectionConfig,
-  Field,
-  HookOperationType,
+import {
+  Forbidden,
+  type CollectionBeforeOperationHook,
+  type CollectionConfig,
+  type Field,
+  type HookOperationType,
 } from "payload";
 import {
   ACTOR_SOURCES,
@@ -13,7 +12,6 @@ import {
   TARGET_KINDS,
   VIA_CHANNELS,
 } from "../constants";
-import { buildExportEndpoint } from "../export/exportEndpoint";
 import type { ResolvedOptions } from "../options";
 
 const clientComponent = (name: string) => `@focus-reactive/payload-plugin-audit-log/client#${name}`;
@@ -40,15 +38,9 @@ const refuseJournalWritesEvenWithOverrideAccess: CollectionBeforeOperationHook =
   if (JOURNAL_WRITING_OPERATIONS.has(operation)) throw new Forbidden(req?.t);
 };
 
-const isAdminUser =
-  (adminUserSlug: string): Access =>
-  ({ req }) =>
-    req.user?.collection === adminUserSlug;
-
 export function buildAuditCollection(
-  opts: ResolvedOptions,
-  ctx: { adminUserSlug: string }
-): CollectionConfig {
+  opts: ResolvedOptions
+): Omit<CollectionConfig, "access" | "endpoints"> {
   return {
     slug: opts.slug,
     labels: { singular: "Audit event", plural: "Audit log" },
@@ -69,24 +61,12 @@ export function buildAuditCollection(
         "via",
       ],
       listSearchableFields: ["action", "actor.label", "target.label", "target.docId"],
-      group: "Settings",
+      group: opts.adminGroup,
       description: "Read-only journal of who changed what and when.",
       components: {
-        beforeListTable: [
-          {
-            path: clientComponent("AuditExportButton"),
-            clientProps: { slug: opts.slug },
-          },
-        ],
+        beforeListTable: [clientComponent("AuditExportButton")],
       },
     },
-    access: {
-      create: () => false,
-      update: () => false,
-      delete: () => false,
-      read: opts.readAccess ?? isAdminUser(ctx.adminUserSlug),
-    },
-    endpoints: [buildExportEndpoint(opts)],
     fields: [
       {
         name: "occurredAt",

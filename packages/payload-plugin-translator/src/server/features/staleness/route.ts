@@ -1,38 +1,50 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
+import { withJsonBody } from "../../shared/index";
+import { ENDPOINTS } from "../../../types/wire/endpoints";
+import { routesFor } from "../_lib/routesFor";
 
-import type { StalenessConfig } from "./model.js";
-import { GetDocumentStalenessHandler } from "./getDocumentStaleness.handler.js";
-import { DismissStalenessHandler } from "./dismissStaleness.handler.js";
+import type { StalenessConfig } from "./model";
+import { GetDocumentStalenessHandler } from "./getDocumentStaleness.handler";
+import { DismissStalenessHandler } from "./dismissStaleness.handler";
 
-/** GET per-locale staleness for one document. */
-export function createGetDocumentStalenessRoute(
-  config: StalenessConfig,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
+export function createGetDocumentStalenessRoute(config: StalenessConfig): ModuleRoute[] {
   const handler = new GetDocumentStalenessHandler(config);
 
-  return {
-    path: `${basePath}/stale/:collection_slug/:collection_id`,
-    method: "get",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: "/stale/:collection_slug/:collection_id",
+      method: "get",
+      right: TRANSLATE,
+      handler: handler.handle.bind(handler),
+    },
+    {
+      path: "/global/:global_slug/stale",
+      method: "get",
+      right: TRANSLATE,
+      handler: handler.handleGlobal.bind(handler),
+    }
+  );
 }
 
-/** POST to dismiss (acknowledge) staleness of one target locale. */
-export function createDismissStalenessRoute(
-  config: StalenessConfig,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
+export function createDismissStalenessRoute(config: StalenessConfig): ModuleRoute[] {
   const handler = new DismissStalenessHandler(config);
 
-  return {
-    path: `${basePath}/stale/dismiss`,
-    method: "post",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+  return routesFor(
+    config.managed,
+    {
+      path: ENDPOINTS.dismissStaleness.path,
+      method: ENDPOINTS.dismissStaleness.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handle.bind(handler)),
+    },
+    {
+      path: ENDPOINTS.globalDismissStaleness.path,
+      method: ENDPOINTS.globalDismissStaleness.method,
+      right: TRANSLATE,
+      handler: withJsonBody(handler.handleGlobal.bind(handler)),
+    }
+  );
 }

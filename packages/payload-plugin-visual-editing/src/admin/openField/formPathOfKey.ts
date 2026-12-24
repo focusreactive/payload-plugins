@@ -1,4 +1,4 @@
-import { FIELD_PATH_SEPARATOR, isRowIndex } from "../../shared/fieldKey.js";
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "../../shared/fieldKey";
 
 type KeyedField = { key: string; path: string };
 
