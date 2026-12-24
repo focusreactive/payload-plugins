@@ -190,6 +190,7 @@ const storage = vercelGlobalAdapter({
 ```
 
 Required env vars for Vercel Global Config: `GLOBAL_CONFIG`, `GLOBAL_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`.
+Vercel sets only `GLOBAL_CONFIG` when the store is connected to a project; set `GLOBAL_CONFIG_ID` yourself to the store ID from the Vercel dashboard.
 
 ---
 
@@ -304,7 +305,7 @@ export default async function Page({ params }) {
 - **Import map must be regenerated** — Run `payload generate:importmap` after adding the plugin. Without it, the Variants sidebar panel will not appear.
 - **`generatePath` returning `null`** — Documents where `generatePath` returns `null` are silently skipped in the manifest. This is intentional for drafts or incomplete documents.
 - **`serverURL` is required for payloadGlobalAdapter** — Middleware reads the manifest via HTTP, so the URL must be reachable from the edge.
-- **Vercel Global Config needs 4 env vars** — `GLOBAL_CONFIG`, `GLOBAL_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`, and optionally `VERCEL_TEAM_ID`. Missing any one causes adapter initialization failures.
+- **Vercel Global Config needs 4 env vars** — `GLOBAL_CONFIG`, `GLOBAL_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`, and optionally `VERCEL_TEAM_ID`. Vercel sets only `GLOBAL_CONFIG`; `GLOBAL_CONFIG_ID` is the store ID from the Vercel dashboard and must be set by hand. Missing any one causes adapter initialization failures.
 - **Total traffic percentage must not exceed 100** — The `beforeChange` hook validates that the sum of all variant `_abPassPercentage` values stays below 100. The original always gets the remainder.
 - **Variants are hidden from list views** — Variant documents (those with `_abVariantOf` set) are filtered out of collection list views. They are only accessible from the Variants panel on the original.
 - **Do not set `debug: true` in production** — This exposes the `ab-experiments` collection in the admin sidebar, which is intended only for development debugging.

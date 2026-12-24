@@ -6,20 +6,30 @@ export function createManifestReader<TVariantData extends object>(
   configURL: string,
   manifestKey: string
 ) {
-  let client: GlobalConfigClient | null = null;
+  let clientPromise: Promise<GlobalConfigClient> | null = null;
 
-  return async function readManifest(): Promise<Manifest<TVariantData>> {
+  async function connect() {
     try {
-      if (client === null) {
-        const { createClient } = await import("@vercel/global-config");
-        client = createClient(configURL);
-      }
-
-      const manifest = await client.get<Manifest<TVariantData>>(manifestKey);
-
-      return manifest ?? {};
-    } catch {
-      return {};
+      const { createClient } = await import("@vercel/global-config");
+      return createClient(configURL);
+    } catch (error) {
+      clientPromise = null;
+      throw error;
     }
+  }
+
+  function getClient() {
+    clientPromise ??= connect();
+
+    return clientPromise;
+  }
+
+  return async function readManifest(options?: {
+    consistentRead?: boolean;
+  }): Promise<Manifest<TVariantData>> {
+    const client = await getClient();
+    const manifest = await client.get<Manifest<TVariantData>>(manifestKey, options);
+
+    return manifest ?? {};
   };
 }

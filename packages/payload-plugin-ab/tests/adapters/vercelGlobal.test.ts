@@ -63,6 +63,39 @@ describe("vercelGlobalAdapter.write", () => {
     );
   });
 
+  it("reads the stored manifest consistently before merging into it", async () => {
+    const get = storedManifest({ "/pricing": [{ bucket: "pricing--a" }] });
+    const fetchSpy = respond(200);
+
+    await vercelGlobalAdapter(config).write("/about", [{ bucket: "about--a" }]);
+
+    expect(get).toHaveBeenCalledWith("ab-testing", { consistentRead: true });
+    expect(sentBody(fetchSpy).items[0].value).toEqual({
+      "/pricing": [{ bucket: "pricing--a" }],
+      "/about": [{ bucket: "about--a" }],
+    });
+  });
+
+  it("rejects without writing when the stored manifest cannot be read", async () => {
+    const get = storedManifest(undefined);
+    get.mockRejectedValueOnce(new Error("Global Config unavailable"));
+    const fetchSpy = respond(200);
+    const { write } = vercelGlobalAdapter(config);
+
+    await expect(write("/about", [{ bucket: "about--a" }])).rejects.toThrow(
+      "Global Config unavailable"
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    get.mockResolvedValueOnce({ "/pricing": [{ bucket: "pricing--a" }] });
+    await write("/about", [{ bucket: "about--a" }]);
+
+    expect(sentBody(fetchSpy).items[0].value).toEqual({
+      "/pricing": [{ bucket: "pricing--a" }],
+      "/about": [{ bucket: "about--a" }],
+    });
+  });
+
   it("rejects when the update fails", async () => {
     storedManifest(undefined);
     respond(403);
@@ -82,7 +115,7 @@ describe("vercelGlobalAdapter.read", () => {
     expect(await read("/about")).toEqual([{ bucket: "about--a" }]);
     expect(createClient).toHaveBeenCalledTimes(1);
     expect(createClient).toHaveBeenCalledWith(config.configURL);
-    expect(get).toHaveBeenCalledWith("experiments");
+    expect(get).toHaveBeenCalledWith("experiments", undefined);
   });
 
   it("returns null for a path that is not stored", async () => {
@@ -105,6 +138,27 @@ describe("vercelGlobalAdapter.read", () => {
       throw new Error("Invalid connection string");
     });
     expect(await vercelGlobalAdapter(config).read("/about")).toBeNull();
+  });
+
+  it("creates one client for concurrent first reads", async () => {
+    storedManifest({ "/about": [{ bucket: "about--a" }] });
+    const { read } = vercelGlobalAdapter(config);
+
+    await Promise.all([read("/about"), read("/about")]);
+
+    expect(createClient).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries creating the client after a failure", async () => {
+    storedManifest({ "/about": [{ bucket: "about--a" }] });
+    vi.mocked(createClient).mockImplementationOnce(() => {
+      throw new Error("Invalid connection string");
+    });
+    const { read } = vercelGlobalAdapter(config);
+
+    expect(await read("/about")).toBeNull();
+    expect(await read("/about")).toEqual([{ bucket: "about--a" }]);
+    expect(createClient).toHaveBeenCalledTimes(2);
   });
 });
 

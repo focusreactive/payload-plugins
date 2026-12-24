@@ -27,7 +27,7 @@ export function vercelGlobalAdapter<TVariantData extends object>(
 
   async function getManifest() {
     if (localCache === null) {
-      localCache = await readManifest();
+      localCache = await readManifest({ consistentRead: true });
     }
 
     return localCache;

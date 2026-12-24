@@ -411,17 +411,11 @@ const storage = vercelGlobalAdapter({
 
 **Required environment variables:** `GLOBAL_CONFIG`, `GLOBAL_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`.
 Create a Global Config store in the Vercel dashboard (Storage tab) and install `@vercel/global-config`.
-The adapter reads the store at `configURL`, and a failed Global Config update fails the save that caused it.
+Connecting the store to a project sets only `GLOBAL_CONFIG`; set `GLOBAL_CONFIG_ID` yourself to the store ID shown in the dashboard.
+The adapter reads the store at `configURL`.
+A save fails when the stored manifest cannot be read or the Global Config update fails, so a failure never overwrites other experiments.
 
-#### Migrating from vercelEdgeAdapter
-
-Vercel renamed Edge Config to Global Config, and 5.0 replaces `vercelEdgeAdapter` with `vercelGlobalAdapter`.
-
-1. Install `@vercel/global-config` instead of `@vercel/edge-config`.
-2. Import `vercelGlobalAdapter` from `@focus-reactive/payload-plugin-ab/adapters/vercel-global` in place of `vercelEdgeAdapter` from `.../adapters/vercel-edge`.
-   The options are the same.
-
-Existing stores and `EDGE_CONFIG` connection strings keep working, so you can keep passing `process.env.EDGE_CONFIG_ID` and `process.env.EDGE_CONFIG` if your project already has them.
+Coming from `vercelEdgeAdapter`? See [Migrating from 4.x](#migrating-from-4x).
 
 ## Middleware
 
@@ -595,6 +589,36 @@ generatePath: ({ doc, locale }) => {
   return locale ? `/${locale}/${slug}` : `/${slug}`; // '/en/about', '/fr/about'
 };
 ```
+
+## Migrating from 4.x
+
+Vercel renamed Edge Config to Global Config, and 5.0 replaces `vercelEdgeAdapter` with `vercelGlobalAdapter`.
+Projects on `payloadGlobalAdapter` or a custom adapter need no changes.
+
+### What changes
+
+- The `@focus-reactive/payload-plugin-ab/adapters/vercel-edge` export is gone; `vercelGlobalAdapter` lives at `@focus-reactive/payload-plugin-ab/adapters/vercel-global` and takes the same options.
+- The adapter needs `@vercel/global-config` instead of `@vercel/edge-config`.
+- The adapter reads the store at `configURL`; `vercelEdgeAdapter` read the store named by the `EDGE_CONFIG` environment variable.
+- A save fails when the stored manifest cannot be read, instead of writing a manifest that holds only the saved page.
+
+### Steps
+
+1. Install the new SDK and remove the old one:
+   `pnpm add @vercel/global-config && pnpm remove @vercel/edge-config`.
+2. Swap the import and the function name:
+
+   ```ts
+   import { vercelGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/vercel-global";
+
+   const storage = vercelGlobalAdapter({
+     configID: process.env.EDGE_CONFIG_ID!,
+     configURL: process.env.EDGE_CONFIG!,
+     vercelRestAPIAccessToken: process.env.VERCEL_REST_API_ACCESS_TOKEN!,
+   });
+   ```
+
+Existing stores and `EDGE_CONFIG` connection strings keep working, so you can keep the `EDGE_CONFIG*` environment variables if your project already has them.
 
 ## Migrating from 2.x
 
