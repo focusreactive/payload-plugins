@@ -69,6 +69,7 @@ The plugin carries `order: 100`, so Payload applies it after the workflows, MCP 
 - A user without a capability does not see its control: no search button, no Dashboard section in the settings dialog, no view entries.
 - A user without a role holds no role, so a gate that names a role refuses them and every item with a `roles` list is hidden from them.
 - The kit owns no collection, so the policy needs no other entry for it. The dashboard layout is stored in Payload's own `payload-preferences`, one row per user, and queues and chips read `payload-query-presets`.
+- Widget keys and labels are not secret. Payload sends them to every signed-in user, along with every collection and field name. Only what a widget reads is protected.
 - The endpoints take a signed-in admin panel session. An anonymous request gets 401. A user of another auth collection, an API key, and a user without the capability get 403.
 - `GET /api/admin-kit/capabilities` answers which of the three the caller holds.
 
