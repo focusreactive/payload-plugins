@@ -650,15 +650,71 @@ describe("SettingsLauncher", () => {
     expect(checked("Trend")).toBe("false");
   });
 
-  it("reverts the switch and raises an error toast when the write fails", async () => {
-    serve(state(), [{ status: 500 }]);
+  it("raises an error toast and shows the server's state when the write fails", async () => {
+    const server = serve(state(), [{ status: 500 }]);
     await open();
 
     await click("Quote requests");
 
-    await waitFor(() => expect(ui.toastError).toHaveBeenCalledWith("adminKit:settingsSaveFailed"));
-    expect(checked("Quote requests")).toBe("true");
-    expect(ui.refresh).not.toHaveBeenCalled();
+    await waitFor(() => expect(checked("Quote requests")).toBe("true"));
+    expect(ui.toastError).toHaveBeenCalledExactlyOnceWith("adminKit:settingsSaveFailed");
+    expect(server.gets).toBe(2);
+  });
+
+  describe("a request that never answers", () => {
+    const limits: AbortController[] = [];
+    const expire = () => act(async () => limits.at(-1)?.abort(new Error("timed out")));
+    const never = (init?: RequestInit) =>
+      new Promise<never>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error));
+      });
+
+    beforeEach(() => {
+      limits.length = 0;
+      vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+        const limit = new AbortController();
+        limits.push(limit);
+        return limit.signal;
+      });
+    });
+
+    it("is cut off when it is a write: the dialog shows what was saved and the next intent goes out", async () => {
+      const server = serve(state());
+      const answer = globalThis.fetch;
+      await open();
+      globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+        await answer(url, init);
+        return never(init);
+      }) as never;
+
+      await click("Trend");
+      await click("Quote requests");
+      expect(server.posted).toEqual([{ intent: "show", widget: "trend" }]);
+
+      globalThis.fetch = answer;
+      await expire();
+      await waitFor(() => expect(server.gets).toBe(2));
+      expect(server.posted).toHaveLength(2);
+      expect(checked("Trend")).toBe("true");
+      expect(checked("Quote requests")).toBe("false");
+      expect(ui.toastError).toHaveBeenCalledTimes(1);
+      expect(ui.refresh).toHaveBeenCalled();
+    });
+
+    it("offers Retry when it is the load", async () => {
+      serve(state());
+      const answer = globalThis.fetch;
+      globalThis.fetch = vi.fn((_url: string, init?: RequestInit) => never(init)) as never;
+      launch();
+      await waitFor(() => expect(limits).toHaveLength(1));
+      await expire();
+
+      globalThis.fetch = answer;
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "adminKit:settingsRetry" }));
+      });
+      expect(checked("Quote requests")).toBe("true");
+    });
   });
 
   it("does not refresh when the modal is opened away from the dashboard", async () => {
@@ -715,6 +771,8 @@ describe("SettingsLauncher", () => {
 
     await waitFor(() => expect(checked("Trend")).toBe("true"));
     expect(checked("Quote requests")).toBe("false");
+    expect(listed("adminKit:settingsOnDashboard")).toEqual(["Trend"]);
+    expect(listed("adminKit:settingsAvailable")).toEqual(["Quote requests"]);
     expect(server.gets).toBe(2);
   });
 

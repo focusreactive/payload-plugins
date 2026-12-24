@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 
+import { SETTINGS_REQUEST_MS } from "../constants";
 import { type SettingsState, type SettingsWidget, slugOfId } from "../dashboard/layout";
 import type { LayoutIntent } from "../settings/endpoint";
 import type { ResolvedSettingsEntry } from "../settings/entries";
@@ -146,7 +147,11 @@ const useRequestChain = (endpoint: string) => {
   return useCallback(
     (init?: RequestInit) => {
       const send = async () => {
-        const response = await fetch(endpoint, { credentials: "include", ...init });
+        const response = await fetch(endpoint, {
+          credentials: "include",
+          signal: AbortSignal.timeout(SETTINGS_REQUEST_MS),
+          ...init,
+        });
         if (!response.ok) {
           throw new Error(String(response.status));
         }
@@ -177,20 +182,26 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
   const pathname = usePathname();
   const { config } = useConfig();
   const [state, setState] = useState<SettingsState>();
+  const [loaded, setLoaded] = useState<SettingsState>();
   const [status, setStatus] = useState<Status>("loading");
   const [pending, setPending] = useState<Pending>({});
   const tokens = useRef(0);
   const request = useRequestChain(endpoint);
 
-  const load = useCallback(async () => {
+  const read = useCallback(async () => {
     setStatus("loading");
     try {
-      setState(await request());
+      const answer = await request();
+      setState(answer);
       setStatus("ready");
+      return answer;
     } catch {
       setStatus("error");
+      return undefined;
     }
   }, [request]);
+
+  const load = useCallback(async () => setLoaded(await read()), [read]);
 
   useEffect(() => {
     if (open) {
@@ -217,11 +228,13 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
         })
       );
       setStatus("ready");
-      if (trim(pathname ?? "") === trim(config.routes.admin)) {
-        router.refresh();
-      }
     } catch {
       toast.error(text("settingsSaveFailed"));
+      // A write that failed here, by the time limit too, may still have been saved.
+      await read();
+    }
+    if (trim(pathname ?? "") === trim(config.routes.admin)) {
+      router.refresh();
     }
   };
 
@@ -235,7 +248,7 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
 
   const reset = () => send({ intent: "reset" });
 
-  return { state, status, pending, load, toggle, reset };
+  return { state, loaded, status, pending, load, toggle, reset };
 };
 
 const freshKeys = (state: SettingsState, pending: Pending) => {
@@ -259,11 +272,13 @@ const WidgetGroup = ({ label, children }: { label: string; children: ReactNode }
 
 const WidgetRows = ({
   state,
+  loaded,
   pending,
   onToggle,
   onReset,
 }: {
   state: SettingsState;
+  loaded: SettingsState | undefined;
   pending: Pending;
   onToggle: (widget: SettingsWidget, on: boolean) => void;
   onReset: () => void;
@@ -273,15 +288,23 @@ const WidgetRows = ({
   const labels = new Map(state.widgets.map((widget) => [widget.key, widget.label]));
   const fresh = freshKeys(state, pending);
   const isOn = (widget: SettingsWidget) => pending[widget.key]?.on ?? shown.has(widget.slug);
-  const [onAtOpen] = useState(() => new Set(state.widgets.filter(isOn).map(({ key }) => key)));
+  const groupNow = () => ({
+    loaded,
+    on: new Set(state.widgets.filter(isOn).map(({ key }) => key)),
+  });
+  const [grouping, setGrouping] = useState(groupNow);
+  if (grouping.loaded !== loaded) {
+    setGrouping(groupNow());
+  }
+
   const groups = [
     {
       label: text("settingsOnDashboard"),
-      widgets: state.widgets.filter(({ key }) => onAtOpen.has(key)),
+      widgets: state.widgets.filter(({ key }) => grouping.on.has(key)),
     },
     {
       label: text("settingsAvailable"),
-      widgets: state.widgets.filter(({ key }) => !onAtOpen.has(key)),
+      widgets: state.widgets.filter(({ key }) => !grouping.on.has(key)),
     },
   ].filter(({ widgets }) => widgets.length > 0);
   const bands = state.widgets.filter((widget) => widget.items && isOn(widget));
@@ -332,7 +355,10 @@ const DashboardSection = ({
 }) => {
   const text = useKitText();
   const headingId = useId();
-  const { state, status, pending, load, toggle, reset } = useDashboardSettings(endpoint, open);
+  const { state, loaded, status, pending, load, toggle, reset } = useDashboardSettings(
+    endpoint,
+    open
+  );
   const busy = status === "loading" || Object.keys(pending).length > 0;
   const freshCount = state ? freshKeys(state, pending).length : undefined;
 
@@ -353,7 +379,15 @@ const DashboardSection = ({
       </p>
     );
   } else if (state && open) {
-    body = <WidgetRows onReset={reset} onToggle={toggle} pending={pending} state={state} />;
+    body = (
+      <WidgetRows
+        loaded={loaded}
+        onReset={reset}
+        onToggle={toggle}
+        pending={pending}
+        state={state}
+      />
+    );
   } else {
     body = (
       <ul aria-hidden="true" className="admin-kit-settings__rows">
