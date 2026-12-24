@@ -57,4 +57,11 @@
   .doc-controls__divider {
     display: none;
   }
+
+  /* Payload places the picker for its own 60px gutter. */
+  @media (min-width: 1025px) {
+    .app-header__localizer.localizer {
+      inset-inline-end: calc(var(--gutter-h) + var(--base) * 1.5);
+    }
+  }
 }
