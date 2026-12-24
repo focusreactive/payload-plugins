@@ -10,7 +10,6 @@ const isAdmin = ({ req }: { req: PayloadRequest }) =>
 
 const boot = () =>
   bootAdminKit({
-    // Without fallback Payload hands an unknown ?locale= to the endpoint as it is.
     localization: { locales: ["en", "de"], defaultLocale: "en", fallback: false },
     collections: [
       {
