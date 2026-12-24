@@ -112,6 +112,7 @@ describe("quick actions", () => {
     const ctx = {
       req: withCreate,
       permissions: access,
+      roles: [],
       range: range(),
       options,
       key: "create",

@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   custom,
   metric,
+  metrics,
   queue,
   quickActions,
   recordList,
@@ -31,6 +32,7 @@ vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
 
 const { KitWidget } = await import("../../src/dashboard/KitWidget");
 const views = await import("../../src/dashboard/views");
+const { WidgetBoundary } = await import("../../src/ui/frame/WidgetBoundary");
 const { WidgetFrame } = await import("../../src/ui/frame/WidgetFrame");
 
 const options: AdminKitOptions = {
@@ -41,9 +43,11 @@ const options: AdminKitOptions = {
         collection: "quoteRequests",
         date: "createdAt",
         compare: "previous-period",
+        linkLabel: "All requests",
       }),
       team: metric({ label: "Team", collection: "users", roles: ["admin"] }),
       quotes: metric({ label: "Quote requests", collection: "quoteRequests" }),
+      band: metrics({ label: "At a glance", items: ["quotes", "team"] }),
       create: quickActions({ label: "Quick create" }),
       chart: custom({ label: "Chart", Component: "./Chart#Chart" }),
       leads: recordList({
@@ -109,6 +113,7 @@ describe("KitWidget", () => {
       skeleton: "chart",
       compare: true,
       until: "2026-12-03",
+      linkLabel: "All requests",
     });
     await expect(element.props.data).resolves.toEqual({ state: "empty" });
     expect(asked[0]?.args).toMatchObject({
@@ -128,6 +133,11 @@ describe("KitWidget", () => {
     const { element, asked } = await render("admin-kit-quotes", readable());
     expect(element.props).toMatchObject({ state: "no-access", noAccess: "Quote requests" });
     expect(asked).toEqual([]);
+  });
+
+  it("tells the browser nothing of a band's metric the viewer may not see", async () => {
+    const { element } = await render("admin-kit-band");
+    expect(element.props.tiles).toEqual([{ key: "quotes" }]);
   });
 
   it("names a widget slug the catalog no longer has", async () => {
@@ -157,7 +167,8 @@ describe("KitWidget", () => {
 
   it("renders a custom widget with the range and its data", async () => {
     const { element } = await render("admin-kit-chart");
-    expect(element).toBe("custom");
+    expect(element.type).toBe(WidgetBoundary);
+    expect(element.props).toEqual({ frame: { title: "Chart" }, children: "custom" });
     expect(rendered.props).toMatchObject({
       Component: "./Chart#Chart",
       serverProps: { widgetData: {}, range: { days: 30 } },

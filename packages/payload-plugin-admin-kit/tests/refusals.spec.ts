@@ -21,7 +21,7 @@ import {
 } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { adminKitPlugin, custom, metric } from "../src/index";
+import { adminKitPlugin, custom, metric, metrics } from "../src/index";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -157,6 +157,7 @@ beforeAll(async () => {
               widgets: {
                 notes: metric({ label: "Notes", collection: "notes" }),
                 margins: metric({ label: "Margins", collection: "margins" }),
+                band: metrics({ label: "At a glance", items: ["notes", "margins"] }),
                 total: metric({ label: "Total", load: loadTotal }),
                 chart: custom({ label: "Chart", Component: "./Chart#Chart" }),
               },
@@ -263,10 +264,33 @@ describe("an editor who holds the capabilities", () => {
 
     expect((body.widgets as { key: string }[]).map(({ key }) => key)).toEqual([
       "notes",
+      "band",
       "total",
       "chart",
     ]);
     expect((await write("editor", '{ "intent": "show", "widget": "margins" }')).status).toBe(400);
+  });
+
+  it("is told of no band member that reads a refused collection", async () => {
+    const [editor, admin] = await Promise.all(
+      ["editor", "admin"].map(async (who) => {
+        const { widgets } = (await read(who, SETTINGS)).body as {
+          widgets: { key: string; items?: string[] }[];
+        };
+        const { data, tiles } = await widget(who, "band");
+        return {
+          settings: widgets.find(({ key }) => key === "band")?.items,
+          tiles: (tiles as { key: string }[]).map(({ key }) => key),
+          loaded: ((await data) as { model: { items: { key: string }[] } }).model.items.map(
+            ({ key }) => key
+          ),
+        };
+      })
+    );
+
+    const both = ["notes", "margins"];
+    expect(admin).toEqual({ settings: both, tiles: both, loaded: both });
+    expect(editor).toEqual({ settings: ["notes"], tiles: ["notes"], loaded: ["notes"] });
   });
 
   it("is refused a layout write that is not JSON, too large or not an intent", async () => {

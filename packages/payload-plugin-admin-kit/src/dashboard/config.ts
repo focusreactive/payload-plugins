@@ -21,7 +21,7 @@ import type {
   LayoutItem,
   WidgetSpec,
 } from "../types";
-import { refusal, specCollections } from "./context";
+import { refusal, specCollections, type WidgetViewer } from "./context";
 
 const KIT_WIDGET = `${RSC}#KitWidget`;
 const HEADER = `${RSC}#DashboardHeader`;
@@ -58,13 +58,10 @@ const specOf = (dashboard: DashboardOptions, item: LayoutItem): WidgetSpec | und
     ? dashboard.widgets[item.widget]
     : undefined;
 
-export const visibleLayout = (
-  dashboard: DashboardOptions,
-  { options, roles, permissions }: Parameters<typeof refusal>[1]
-): LayoutItem[] =>
-  layoutFor(dashboard.layouts, roles).filter((item) => {
+export const visibleLayout = (dashboard: DashboardOptions, viewer: WidgetViewer): LayoutItem[] =>
+  layoutFor(dashboard.layouts, viewer.roles).filter((item) => {
     const spec = specOf(dashboard, item);
-    return !(spec && refusal(spec, { options, roles, permissions }));
+    return !(spec && refusal(spec, viewer));
   });
 
 const shownTo = async (
@@ -183,8 +180,20 @@ const namesIn = (
       return { collection: spec.collections, global: spec.globals };
     case "quickActions":
       return { collection: createSlugs(spec.collections) };
-    default:
+    case "metric":
+    case "metrics":
+    case "timeSeries":
+    case "breakdown":
+    case "rankedList":
+    case "recordList":
+    case "contentHealth":
+    case "photoCard":
+    case "heatmap":
+    case "custom":
       return { collection: specCollections(spec, options) };
+    default:
+      spec satisfies never;
+      return {};
   }
 };
 

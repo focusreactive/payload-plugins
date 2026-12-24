@@ -7,6 +7,7 @@ import type {
 } from "payload";
 import { vi } from "vitest";
 
+import { viewerRoles } from "../src/roles";
 import { savedViewsOf } from "../src/saved-view";
 import type { AdminKitOptions, Range } from "../src/types";
 import type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "../src/viewer-list";
@@ -305,8 +306,10 @@ export const memoryContext = ({
   custom?: Record<string, unknown>;
 } = {}) => {
   const lists = memoryLists(rows, { fail, options });
+  const req = configReq({ collections, options, rows, custom });
   return {
-    req: configReq({ collections, options, rows, custom }),
+    req,
+    roles: viewerRoles(options, req.user),
     permissions: permissions ?? readable(...Object.keys(collections)),
     range: range(days),
     options,

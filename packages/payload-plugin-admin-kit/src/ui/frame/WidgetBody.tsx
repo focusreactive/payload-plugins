@@ -1,22 +1,21 @@
 "use client";
 
-import { Component, type ReactNode, Suspense, use } from "react";
+import { type ReactNode, use } from "react";
 
 import type { WidgetState } from "../../types";
-import { WidgetFrame, type WidgetFrameProps } from "./WidgetFrame";
+import { type BoundaryFrame, WidgetBoundary } from "./WidgetBoundary";
+import { WidgetFrame } from "./WidgetFrame";
 
-type FrameProps = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error">;
-
-export type WidgetBodyProps<M> = FrameProps & {
+export type WidgetBodyProps<M> = BoundaryFrame & {
   data: Promise<WidgetState<M>>;
   render: (model: M) => ReactNode;
-  decorate?: (model: M) => Partial<FrameProps>;
+  decorate?: (model: M) => Partial<BoundaryFrame>;
   shell?: (model: M) => ReactNode;
   fallback?: ReactNode;
 };
 
 type ResolvedProps<M> = Pick<WidgetBodyProps<M>, "data" | "render" | "decorate" | "shell"> & {
-  frame: FrameProps;
+  frame: BoundaryFrame;
 };
 
 // use() suspends again on a new promise, so each loader promise maps to one guarded copy.
@@ -39,21 +38,6 @@ const settle = <M,>(data: Promise<WidgetState<M>>): Promise<WidgetState<M>> => {
   // The entry was stored for this same data promise, so its model is M.
   return safe as Promise<WidgetState<M>>;
 };
-
-class Backstop extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
 
 const Resolved = <M,>({ data, render, decorate, shell, frame }: ResolvedProps<M>) => {
   const result = use(settle(data));
@@ -83,9 +67,7 @@ export const WidgetBody = <M,>({
   fallback,
   ...frame
 }: WidgetBodyProps<M>) => (
-  <Backstop fallback={<WidgetFrame {...frame} state="error" />}>
-    <Suspense fallback={fallback ?? <WidgetFrame {...frame} state="loading" />}>
-      <Resolved data={data} decorate={decorate} frame={frame} render={render} shell={shell} />
-    </Suspense>
-  </Backstop>
+  <WidgetBoundary fallback={fallback} frame={frame}>
+    <Resolved data={data} decorate={decorate} frame={frame} render={render} shell={shell} />
+  </WidgetBoundary>
 );

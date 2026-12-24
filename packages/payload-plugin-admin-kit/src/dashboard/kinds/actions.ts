@@ -8,7 +8,7 @@ import type {
   QuickActionsSpec,
   WidgetState,
 } from "../../types";
-import { contextRoles, type KindContext, ready, settle, specLabel } from "../context";
+import { type KindContext, ready, settle, specLabel } from "../context";
 import { canRead, visibleCollections } from "../shared";
 
 export const actionItems = ({
@@ -40,7 +40,7 @@ export const loadActions = (
     const items = actionItems({
       req: ctx.req,
       permissions: ctx.permissions,
-      roles: contextRoles(ctx),
+      roles: ctx.roles,
       entries: spec.collections ?? ctx.options.create?.collections,
     });
     return items.length > 0 ? ready({ items }) : { state: "empty" };

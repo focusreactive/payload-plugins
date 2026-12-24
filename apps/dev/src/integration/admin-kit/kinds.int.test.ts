@@ -172,6 +172,7 @@ const contextFor = async (user: TypedUser): Promise<KindContext> => {
     permissions: await getAccessResults({ req }),
     range: readRange(req, { ranges: [30], defaultRange: 30 }),
     options,
+    roles: [],
     key: "widget",
     lists: { open: (args) => viewerList(req, args), savedViews: savedViews(req) },
   };

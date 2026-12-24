@@ -188,14 +188,16 @@ export const SeriesView = ({
   compare,
   until,
   mark = "line",
+  linkLabel,
   ...frame
-}: Streamed<SeriesModel> & { compare: boolean; until: string; mark?: "line" | "columns" }) => {
+}: Streamed<SeriesModel> &
+  Linked & { compare: boolean; until: string; mark?: "line" | "columns" }) => {
   const { locale, text } = useDashText();
   return (
     <WidgetBody
       data={data}
       decorate={(model) => ({
-        action: frame.action ?? viewAll(model.href, text("widgetViewAll")),
+        action: frame.action ?? viewAll(model.href, linkLabel ?? text("widgetViewAll")),
       })}
       {...frame}
       aside={<ChartLegend previous={compare} />}

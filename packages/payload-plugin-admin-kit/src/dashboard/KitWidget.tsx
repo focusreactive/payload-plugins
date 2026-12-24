@@ -12,16 +12,16 @@ import type {
   MetricModel,
   MetricSpec,
   MetricsModel,
-  MetricsSpec,
   PhotoCardSpec,
   TimeSeriesSpec,
   WidgetSpec,
   WidgetState,
 } from "../types";
+import { WidgetBoundary } from "../ui/frame/WidgetBoundary";
 import { WidgetFrame } from "../ui/frame/WidgetFrame";
 import { savedViews } from "../saved-view";
 import { viewerList } from "../viewer-list";
-import { type KindContext, ready, refusal, specLabel } from "./context";
+import { bandMembers, type KindContext, ready, refusal, specLabel } from "./context";
 import { loadActions } from "./kinds/actions";
 import { loadBreakdown } from "./kinds/breakdown";
 import { loadHealth } from "./kinds/health";
@@ -101,15 +101,7 @@ const collectionIcons = ({ req, options }: KindContext) =>
     )
   );
 
-const bandTiles = ({ req, options }: KindContext, spec: MetricsSpec) => {
-  const widgets = options.dashboard?.widgets ?? {};
-  return spec.items.flatMap((item) => {
-    const entry = widgets[item];
-    return entry?.kind === "metric" ? [tileOf(req, item, entry)] : [];
-  });
-};
-
-const seriesView = (ctx: KindContext, spec: TimeSeriesSpec, frame: Frame) => (
+const seriesView = (ctx: KindContext, spec: TimeSeriesSpec, frame: Frame & Links) => (
   <SeriesView
     {...frame}
     compare={spec.compare === "previous-period"}
@@ -161,7 +153,7 @@ const rowsView = (ctx: KindContext, spec: RowsSpec, frame: Frame & Links) => {
       return <RowsView {...frame} data={loadRecent(ctx, spec)} />;
     case "scheduled":
       return <RowsView {...frame} data={loadScheduled(ctx, spec)} glyph="calendar" />;
-    default:
+    case "stale":
       return (
         <RowsView
           {...frame}
@@ -169,6 +161,9 @@ const rowsView = (ctx: KindContext, spec: RowsSpec, frame: Frame & Links) => {
           description={frame.description ?? translate(ctx.req)("staleTitle", { days: spec.days })}
         />
       );
+    default:
+      spec satisfies never;
+      return null;
   }
 };
 
@@ -199,11 +194,11 @@ const kindView = (
           {...frame}
           data={loadMetrics(ctx, spec)}
           days={range.days}
-          tiles={bandTiles(ctx, spec)}
+          tiles={bandMembers(spec, ctx).map((member) => tileOf(req, member.key, member.item))}
         />
       );
     case "timeSeries":
-      return seriesView(ctx, spec, frame);
+      return seriesView(ctx, spec, { ...frame, ...links });
     case "breakdown":
       return <BreakdownView {...frame} data={loadBreakdown(ctx, spec)} form={spec.form} />;
     case "rankedList":
@@ -230,23 +225,25 @@ const kindView = (
     case "heatmap":
       return <HeatmapView {...frame} data={loadHeatmap(ctx, spec)} />;
     case "custom":
-      return RenderServerComponent({
-        Component: spec.Component,
-        importMap: req.payload.importMap,
-        serverProps: { ...serverProps, range, spec },
-      });
+      return (
+        <WidgetBoundary frame={frame}>
+          {RenderServerComponent({
+            Component: spec.Component,
+            importMap: req.payload.importMap,
+            serverProps: { ...serverProps, range, spec },
+          })}
+        </WidgetBoundary>
+      );
     default:
+      spec satisfies never;
       return null;
   }
 };
 
 const renderWidget = ({ req, permissions, options, key, spec, serverProps }: RenderArgs) => {
   const title = specLabel(req, spec, key);
-  const refused = refusal(spec, {
-    options,
-    roles: viewerRoles(options, req.user),
-    permissions,
-  });
+  const viewer = { options, permissions, roles: viewerRoles(options, req.user) };
+  const refused = refusal(spec, viewer);
   if (refused) {
     const label = refused.collection ? collectionName(req, refused.collection) : title;
     return <WidgetFrame noAccess={label} state="no-access" title={title} />;
@@ -263,7 +260,7 @@ const renderWidget = ({ req, permissions, options, key, spec, serverProps }: Ren
     open: (args: Parameters<typeof viewerList>[1]) => viewerList(req, args),
     savedViews: savedViews(req),
   };
-  return kindView({ req, permissions, range, options, key, lists }, spec, {
+  return kindView({ ...viewer, req, range, key, lists }, spec, {
     frame,
     links,
     serverProps,

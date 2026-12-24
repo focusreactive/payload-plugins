@@ -1,13 +1,12 @@
 import { aggregateList, bucketFor } from "../../data";
 import type { MetricModel, MetricSpec, MetricsModel, MetricsSpec, WidgetState } from "../../types";
 import {
-  contextRoles,
+  bandMembers,
   type KindContext,
   linkHref,
   narrowingOf,
   type QuerySpec,
   ready,
-  refusal,
   settle,
   settleQuery,
   specLabel,
@@ -46,17 +45,12 @@ export const loadMetrics = (
   spec: MetricsSpec
 ): Promise<WidgetState<MetricsModel>> =>
   settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
-    const widgets = ctx.options.dashboard?.widgets ?? {};
-    const access = { options: ctx.options, roles: contextRoles(ctx), permissions: ctx.permissions };
-    const entries = spec.items.flatMap((key) => {
-      const item = widgets[key];
-      return item?.kind === "metric" && !refusal(item, access) ? [{ key, item }] : [];
-    });
-    if (entries.length === 0) {
+    const members = bandMembers(spec, ctx);
+    if (members.length === 0) {
       return { state: "no-access", label: specLabel(ctx.req, spec, ctx.key) };
     }
     const items = await Promise.all(
-      entries.map(async ({ key, item }) => ({
+      members.map(async ({ key, item }) => ({
         key,
         label: specLabel(ctx.req, item, key),
         result: await loadMetric({ ...ctx, key }, item),

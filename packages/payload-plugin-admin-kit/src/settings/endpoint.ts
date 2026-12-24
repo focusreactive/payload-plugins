@@ -11,7 +11,7 @@ import { PREFERENCE_KEYS } from "payload/shared";
 
 import { widgetSlug } from "../constants";
 import { visibleLayout } from "../dashboard/config";
-import { refusal } from "../dashboard/context";
+import { bandMembers, refusal } from "../dashboard/context";
 import { labelText } from "../dashboard/shared";
 import {
   defaultWidth,
@@ -81,18 +81,18 @@ const itemKey = (item: LayoutItem) => ("payloadWidget" in item ? item.payloadWid
 
 const catalogState = ({ req, user, permissions, options }: Viewer) => {
   const { dashboard } = options;
-  const roles = viewerRoles(options, user);
+  const sees = { options, permissions, roles: viewerRoles(options, user) };
   const registered = req.payload.config.admin.dashboard?.widgets ?? [];
   const sizes = (slug: string) => {
     const widget = registered.find((entry) => entry.slug === slug);
     return { minWidth: widget?.minWidth ?? "x-small", maxWidth: widget?.maxWidth ?? "full" };
   };
 
-  const roleItems = visibleLayout(dashboard, { options, roles, permissions });
+  const roleItems = visibleLayout(dashboard, sees);
   const roleWidth = new Map(roleItems.map((item) => [itemSlug(item), item.width]));
 
   const catalog = Object.entries(dashboard.widgets)
-    .filter(([, spec]) => !refusal(spec, { options, roles, permissions }))
+    .filter(([, spec]) => !refusal(spec, sees))
     .map(([key, spec]): SettingsWidget => {
       const slug = widgetSlug(key);
       return {
@@ -102,7 +102,9 @@ const catalogState = ({ req, user, permissions, options }: Viewer) => {
         ...(spec.description === undefined
           ? {}
           : { description: labelText(req, spec.description, "") }),
-        ...(spec.kind === "metrics" ? { items: spec.items } : {}),
+        ...(spec.kind === "metrics"
+          ? { items: bandMembers(spec, sees).map((member) => member.key) }
+          : {}),
         defaultWidth: roleWidth.get(slug) ?? defaultWidth(spec),
         ...sizes(slug),
       };

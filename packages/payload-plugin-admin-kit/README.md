@@ -330,7 +330,7 @@ In development the kit also warns about a widget that names a collection, global
 
 Days, weeks and hours are UTC: the start and end of the date range, the bars of a chart, the heatmap's hours and a row's date. The exceptions are the times of `scheduled` and `StatusSteps`, shown in the viewer's own time zone.
 
-Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `linkLabel?` (the list link, default "View all"), `minWidth?` and `roles?`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total for the period (whatever the previous period held), no rows, an empty heatmap. A metric at 0 still shows its figure.
+Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `minWidth?` and `roles?`. `linkLabel?` names the list link of `timeSeries`, `rankedList`, `recordList` and `queue` (default "View all"). Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total for the period (whatever the previous period held), no rows, an empty heatmap. A metric at 0 still shows its figure.
 
 | Kind | Spec | Shows |
 | --- | --- | --- |
@@ -361,7 +361,7 @@ A link opens the rows its number counts, with one condition on a `{ preset }` li
 
 `draft` defaults to whether the collection has drafts, and then the latest draft of each document counts, as in Payload's list. `draft: false` reads published documents only, and its links filter the list to them. One difference is left: Payload's list always shows the latest draft, so a published document with unpublished changes is counted, but is not among the rows the link opens.
 
-Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
+Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. A `custom` widget that throws gets the same error frame, and one that has not answered yet the same skeleton, so neither takes the page down; Next logs what it threw. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
 
 Aggregations run with the viewer's access. A plain total is a count and reads no rows. Buckets, groups and sums read rows, at most 10 000 per window; above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here". A sum over a field the viewer may not read shows the no-access state.
 

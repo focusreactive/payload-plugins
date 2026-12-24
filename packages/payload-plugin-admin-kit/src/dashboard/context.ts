@@ -1,19 +1,32 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 
 import { AggregateLimitError, isForbidden } from "../data";
-import { allowedFor, viewerRoles } from "../roles";
-import type { AdminKitOptions, Loader, Range, WidgetLink, WidgetSpec, WidgetState } from "../types";
+import { allowedFor } from "../roles";
+import type {
+  AdminKitOptions,
+  Loader,
+  MetricSpec,
+  MetricsSpec,
+  Range,
+  WidgetLink,
+  WidgetSpec,
+  WidgetState,
+} from "../types";
 import type { SavedViews } from "../saved-view";
 import type { Narrowing, ViewerList, ViewerListArgs } from "../viewer-list";
 import { canRead, labelText, translate } from "./shared";
 
 export type KindLists = { open(args: ViewerListArgs): ViewerList; savedViews: SavedViews };
 
-export type KindContext = {
-  req: PayloadRequest;
-  permissions: SanitizedPermissions | undefined;
-  range: Range;
+export type WidgetViewer = {
   options: AdminKitOptions;
+  roles: string[];
+  permissions: SanitizedPermissions | undefined;
+};
+
+export type KindContext = WidgetViewer & {
+  req: PayloadRequest;
+  range: Range;
   key: string;
   lists: KindLists;
 };
@@ -102,37 +115,44 @@ export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): str
     }
     case "contentHealth":
       return spec.checks.map((check) => check.collection);
+    case "metrics":
+    case "quickActions":
+    case "recent":
+    case "scheduled":
+    case "stale":
+    case "custom":
+      return [];
     default:
+      spec satisfies never;
       return [];
   }
 };
 
 type Refusal = { reason: "roles" | "collection"; collection?: string };
 
-export const refusal = (
-  spec: WidgetSpec,
-  {
-    options,
-    roles,
-    permissions,
-  }: { options: AdminKitOptions; roles: string[]; permissions: SanitizedPermissions | undefined }
-): Refusal | undefined => {
-  if (!allowedFor(spec.roles, roles)) {
+const ownRefusal = (spec: WidgetSpec, viewer: WidgetViewer): Refusal | undefined => {
+  if (!allowedFor(spec.roles, viewer.roles)) {
     return { reason: "roles" };
   }
-  if (spec.kind === "metrics") {
-    const widgets = options.dashboard?.widgets ?? {};
-    const open = spec.items.some((key) => {
-      const item = widgets[key];
-      return item?.kind === "metric" && !refusal(item, { options, roles, permissions });
-    });
-    return open ? undefined : { reason: "roles" };
-  }
-  const collections = specCollections(spec, options);
-  if (collections.length === 0 || collections.some((slug) => canRead(permissions, slug))) {
+  const collections = specCollections(spec, viewer.options);
+  if (collections.length === 0 || collections.some((slug) => canRead(viewer.permissions, slug))) {
     return undefined;
   }
   return { reason: "collection", collection: collections[0] };
 };
 
-export const contextRoles = (ctx: KindContext) => viewerRoles(ctx.options, ctx.req.user);
+export const bandMembers = (
+  spec: MetricsSpec,
+  viewer: WidgetViewer
+): { key: string; item: MetricSpec }[] => {
+  const widgets = viewer.options.dashboard?.widgets ?? {};
+  return spec.items.flatMap((key) => {
+    const item = widgets[key];
+    return item?.kind === "metric" && !ownRefusal(item, viewer) ? [{ key, item }] : [];
+  });
+};
+
+export const refusal = (spec: WidgetSpec, viewer: WidgetViewer): Refusal | undefined => {
+  const isEmptyBand = spec.kind === "metrics" && bandMembers(spec, viewer).length === 0;
+  return ownRefusal(spec, viewer) ?? (isEmptyBand ? { reason: "roles" } : undefined);
+};

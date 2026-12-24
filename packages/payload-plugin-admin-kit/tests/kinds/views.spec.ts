@@ -133,6 +133,18 @@ describe("SeriesView", () => {
     );
     expect(html).toContain(`href="${href.replaceAll("&", "&amp;")}"`);
     expect(html).toContain("adminKit:widgetViewAll");
+
+    const named = await settled(
+      h(SeriesView, {
+        title: "Pages over time",
+        data,
+        compare: false,
+        until: "2026-12-02",
+        linkLabel: "All pages",
+      })
+    );
+    expect(named).toContain("All pages");
+    expect(named).not.toContain("widgetViewAll");
   });
 });
 
