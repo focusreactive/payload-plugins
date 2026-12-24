@@ -9,7 +9,7 @@ import type {
 import { formatAdminURL } from "payload/shared";
 import type { ReactNode } from "react";
 
-import { canSee, type Viewer } from "../sidebar/resolve";
+import { canSee, collectionHref, type Viewer } from "../sidebar/resolve";
 import type { AdminKitOptions, SettingsEntry } from "../types";
 
 export type ResolvedSettingsEntry = {
@@ -29,7 +29,6 @@ const lookup = (config: Entities, entry: SettingsEntry) => {
       kind: "collection",
       slug: entry.collection,
       id: `settings-${entry.collection}`,
-      path: `/collections/${entry.collection}`,
       entity: collection && {
         label: collection.labels.plural,
         description: collection.admin?.description,
@@ -41,7 +40,6 @@ const lookup = (config: Entities, entry: SettingsEntry) => {
     kind: "global",
     slug: entry.global,
     id: `settings-global-${entry.global}`,
-    path: `/globals/${entry.global}`,
     entity: global && { label: global.label, description: global.admin?.description },
   } as const;
 };
@@ -57,7 +55,6 @@ export const settingsEntries = ({
   viewer: Viewer;
   renderIcon: (icon: PayloadComponent | undefined) => ReactNode;
 }): ResolvedSettingsEntry[] => {
-  const adminRoute = config.routes.admin;
   const text = (label: StaticLabel | LabelFunction | EntityDescription) =>
     getTranslation(label as string, i18n);
 
@@ -65,7 +62,7 @@ export const settingsEntries = ({
     .filter((entry) => canSee(entry, viewer))
     .flatMap((entry): ResolvedSettingsEntry[] => {
       const icon = renderIcon(entry.icon);
-      const { id, path, entity } = lookup(config, entry);
+      const { kind, slug, id, entity } = lookup(config, entry);
       if (!entity) {
         return [];
       }
@@ -73,7 +70,10 @@ export const settingsEntries = ({
       return [
         {
           id,
-          href: formatAdminURL({ adminRoute, path }),
+          href:
+            kind === "collection"
+              ? collectionHref(config, viewer.options, slug)
+              : formatAdminURL({ adminRoute: config.routes.admin, path: `/globals/${slug}` }),
           label: text(entry.label ?? entity.label),
           description: description && text(description),
           icon,

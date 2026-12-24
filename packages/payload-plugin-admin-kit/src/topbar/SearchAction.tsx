@@ -8,7 +8,7 @@ import { kitOptions } from "../options";
 import { type ActionProps, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
 import { readSidebar } from "../sidebar/read";
-import { resolveSidebar, type Viewer, visibleSidebar } from "../sidebar/resolve";
+import { collectionHref, resolveSidebar, type Viewer, visibleSidebar } from "../sidebar/resolve";
 import { createItems } from "./items";
 import { type GoToItem, SearchDialog } from "./SearchDialog";
 
@@ -42,7 +42,7 @@ const goToItems = async (
         visibleEntities.collections.includes(slug) && permissions.collections?.[slug]?.read
     )
     .map(({ slug, labels }) => ({
-      href: formatAdminURL({ adminRoute: config.routes.admin, path: `/collections/${slug}` }),
+      href: collectionHref(config, options, slug),
       label: getTranslation(labels.plural, i18n),
     }));
   return [home, ...collections];

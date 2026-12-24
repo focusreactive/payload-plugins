@@ -53,9 +53,9 @@ const options: AdminKitOptions = {
   },
 };
 
-const goTo = async (presets: (typeof preset)[]) => {
-  memory.lists = memoryLists({ "payload-query-presets": presets }, { options });
-  const req = configReq({ collections: { pages: { label: "Page" } }, options });
+const goTo = async (presets: (typeof preset)[], kit = options) => {
+  memory.lists = memoryLists({ "payload-query-presets": presets }, { options: kit });
+  const req = configReq({ collections: { pages: { label: "Page" } }, options: kit });
   Object.assign(req.payload.config.routes, { api: "/api" });
   const dialog = (await SearchAction({
     i18n: req.i18n,
@@ -76,6 +76,12 @@ describe("the Go to entries of ⌘K", () => {
     expect(queue?.href).toContain('"savedView":{"id":7');
     expect(pages).toEqual({ label: "Pages", href: "/admin/collections/pages?preset=&sort=" });
     expect(lists().asked).toEqual([]);
+  });
+
+  it("open a plain list, not its queue, in a kit without a sidebar", async () => {
+    const [, pages] = await goTo([preset], { queues: options.queues });
+
+    expect(pages).toEqual({ label: "Pages", href: "/admin/collections/pages?preset=&sort=" });
   });
 
   it("leave out a queue whose preset is missing, as the sidebar does", async () => {

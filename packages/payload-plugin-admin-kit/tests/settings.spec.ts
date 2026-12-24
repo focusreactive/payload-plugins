@@ -208,6 +208,17 @@ describe("SettingsAction", () => {
     expect(launched).not.toHaveProperty("preferencesEndpoint");
   });
 
+  it("links a list that has a queue so that it opens without the queue", async () => {
+    const payload = payloadWith({
+      queues: { invited: { collection: "users", preset: "Invited", label: "Invited" } },
+      settings: { entries: [{ collection: "users" }] },
+    });
+
+    expect((await launcherProps({ payload }))?.entries).toEqual([
+      expect.objectContaining({ href: "/admin/collections/users?preset=&sort=" }),
+    ]);
+  });
+
   it("hides entries outside the viewer's roles, read permission or visible entities", async () => {
     expect(await entryIds()).not.toContain("settings-redirects");
     expect(await entryIds({ user: { ...user, role: "admin" } })).toContain("settings-redirects");

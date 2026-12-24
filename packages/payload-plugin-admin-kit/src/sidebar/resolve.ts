@@ -62,6 +62,11 @@ export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
   return opensViews && Boolean(view) && allowedFor(view?.roles ?? [], roles);
 };
 
+// The list view keeps the last ?preset= and ?sort= in preferences; only empty values clear them.
+export const collectionHref = (config: SanitizedConfig, options: AdminKitOptions, slug: string) =>
+  formatAdminURL({ adminRoute: config.routes.admin, path: `/collections/${slug}` }) +
+  (hasQueue(options, slug) ? "?preset=&sort=" : "");
+
 const settingsMatcher = (options: AdminKitOptions): ((entry: SidebarEntry) => boolean) => {
   const slugs = new Set(
     (options.settings?.entries ?? []).map((entry) =>
@@ -113,11 +118,7 @@ const entryResolver = (args: ResolveArgs) => {
       return {
         ...base,
         id: uniqueId(`nav-${entry.collection}`),
-        href:
-          read.href ??
-          url(`/collections/${entry.collection}`) +
-            // The list view keeps the last ?preset= and ?sort= in preferences; only empty values clear them.
-            (hasQueue(options, entry.collection) ? "?preset=&sort=" : ""),
+        href: read.href ?? collectionHref(config, options, entry.collection),
         label: label(collection?.labels.plural ?? entry.collection),
         active: "path",
       };
