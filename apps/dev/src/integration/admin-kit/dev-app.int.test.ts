@@ -13,7 +13,7 @@ import { createItems } from "../../../../../packages/payload-plugin-admin-kit/sr
 import { viewerRoles } from "../../../../../packages/payload-plugin-admin-kit/src/roles";
 import { adminKitOptions } from "../../adminKit";
 import type { ROLES } from "../../collections/Users";
-import { schedulePublish } from "../../seed/adminKit";
+import { schedulePublish } from "../../seed/scheduledPublish";
 import { bootDevAppPayload } from "../audit-log/bootAuditPayload";
 
 const PASSWORD = "dev-app-password-1";
@@ -188,9 +188,9 @@ describe("the seed's scheduled publish", () => {
       return docs.map(({ waitUntil }) => waitUntil);
     };
 
-    await schedulePublish(payload, page.id, user);
+    await schedulePublish(payload, page, user);
     const first = await times();
-    await schedulePublish(payload, page.id, user);
+    await schedulePublish(payload, page, user);
     const second = await times();
 
     expect(first).toHaveLength(2);

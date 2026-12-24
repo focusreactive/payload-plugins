@@ -1,6 +1,7 @@
 import type { Payload } from "payload";
 
 import type { User } from "../payload-types";
+import { schedulePublish } from "./scheduledPublish";
 
 // Documents that give the admin kit's dashboard, queues and presets something to show. Seeded only
 // with SEED_ADMIN_KIT=1: the translator scenarios count the documents a list holds.
@@ -124,37 +125,6 @@ const seedPresets = async (payload: Payload, admin: User) => {
   }
 };
 
-const SEEDED_JOB = "seed-admin-kit:scheduled-publish";
-
-type SeededJob = { id: number; waitUntil: string };
-
-export const schedulePublish = async (payload: Payload, pageId: number, admin: User) => {
-  const earlier = await payload.kv.get<SeededJob>(SEEDED_JOB);
-  if (earlier) {
-    // SQLite can give a finished job's id to a new one, so the time has to match too.
-    // security-allow local-api: clears the one publish job an earlier run of the sandbox seed queued, whose page is gone
-    await payload.delete({
-      collection: "payload-jobs",
-      where: {
-        and: [{ id: { equals: earlier.id } }, { waitUntil: { equals: earlier.waitUntil } }],
-      },
-    });
-  }
-
-  const waitUntil = new Date(Date.now() + DAY);
-  // security-allow local-api: queues Payload's own publish task for a page the sandbox seed created, as its admin user
-  const { id } = await payload.jobs.queue({
-    task: "schedulePublish",
-    waitUntil,
-    input: {
-      type: "publish",
-      doc: { relationTo: "pages", value: pageId },
-      user: { relationTo: "users", value: admin.id },
-    },
-  });
-  await payload.kv.set(SEEDED_JOB, { id, waitUntil: waitUntil.toISOString() });
-};
-
 export const seedAdminKit = async (
   payload: Payload,
   emails: { admin: string; editor: string; author: string },
@@ -193,7 +163,7 @@ export const seedAdminKit = async (
 
   const acting = { ...admin, collection: "users" as const };
   await seedPresets(payload, acting);
-  await schedulePublish(payload, pages[0].id, acting);
+  await schedulePublish(payload, pages[0], acting);
   payload.logger.info(
     `Seeded the admin kit's ${PAGES} pages, ${ARTICLES + 1} articles and presets`
   );
