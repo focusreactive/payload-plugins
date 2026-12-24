@@ -4,7 +4,7 @@
 
 ## Before the page
 
-1. **Demo data.** When a catalog chart or list would show only a few points from the records step 1 counted, write realistic demo data that fits the schema: real field names and select values, the client's product and page titles from the seed, synthetic companies and contacts, dates spread over two 90-day windows so the previous period has values. Write it as `docs/admin-demo-data.json`, because step 4's local demo seed loads the same file and the built admin then shows what the session owner approved.
+1. **Demo data.** When a catalog chart or list would show only a few points from the records step 1 counted, write realistic demo data that fits the schema: real field names and select values, the client's product and page titles from the seed, synthetic companies and contacts, dates as days before or after the seeding day, spread over two 90-day windows so the previous period has values. Write it as `docs/admin-demo-data.json`, because step 4's local demo seed loads the same file and the built admin then shows what the session owner approved.
 2. **Tokens and fonts from the site's code.** Read the colours, type families, radii and shadows from the client's front end (CSS variables, the Tailwind theme, `next/font` calls, a brand guide in the repo). Fill every key of the kit's `ThemeTokens` for light and dark (implementation.md, The options), because the prototype's palette becomes `branding.tokens` as it stands. Derive a colour the site lacks (a dark sidebar, chart colours) from the site's own palette, never from a stock one.
 3. **Visual direction.** Load the `frontend-design` skill and write a short direction (five lines at most) from those tokens: the type, the imagery, the mood, what makes this admin this client's.
 
@@ -33,7 +33,7 @@ Label the role switcher, the modal's per-role picking and the state strip as rev
 ## Check before showing it
 
 - Look at it at 1280, 1440 and 1920 wide, in light and dark, and at every widget in each of its states. Fix clipped labels, unaligned cards and text below 4.5:1 contrast.
-- Ask: "Could this pass for another client's admin?" Swap the logo and the names in your head: when it would still fit any client, the tokens, the imagery or the widget choice are not this client's yet. Rework it first, because an admin that feels generic is the failure this step exists to prevent.
+- Ask: "Could this pass for another client's admin?" Put each role's dashboard beside those of earlier clients (ask the session owner for their screenshots or `dashboard.layouts`). The same kinds in the same order, or a look that survives swapping the logo and the names, means the choice came from the example and not from this client's jobs. Rework it first, because an admin that feels generic is the failure this step exists to prevent.
 
 ## Publishing
 

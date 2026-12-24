@@ -68,9 +68,9 @@ Say what was cut and why in the memory file's Rejected table, so a later run doe
 ## Default dashboards
 
 - Keep each role's default lean: one screen and a little scroll at 1440 wide, about six to nine widgets, because a crowded first screen leaves the editor nothing to focus on. Every other row the role may see is "Available": off by default, and one switch away in the settings modal.
-- Get variety from kinds, not count: a band of metrics, one chart, one breakdown, one list with images and quick actions read as a designed dashboard; nine metric tiles do not.
+- Get variety from kinds, not count: nine metric tiles do not read as a designed dashboard. A chart or a band of metrics earns its place like any other row; a dashboard without either is fine.
 - Lay each role out in rows on a 12-column grid, then map spans to Payload's widths, because Payload's dashboard has no other widths: 3 is `x-small`, 4 `small`, 6 `medium`, 8 `large`, 9 `x-large`, 12 `full`. A row of 7 + 5 becomes 8 + 4. Make every row add up to 12, so cards in a row line up.
-- The first row is usually a `metrics` band at `full`.
+- The first row answers the role's most frequent job in the Jobs table: what waits for an answer, what is coming up, what is half-written, or how the numbers moved. Open with a `metrics` band only for a role whose first question is a number.
 - A role that approves content gets the workflows plugin's widget when it is installed (implementation.md, The options).
 
 ## Done
