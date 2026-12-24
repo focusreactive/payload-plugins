@@ -7,6 +7,7 @@ import {
 } from "payload";
 
 import { kitSystem } from "../../capabilities";
+import { findAsViewer } from "../../data";
 import type { RowsModel, ScheduledSpec, WidgetState } from "../../types";
 import { type KindContext, ready, settle, specLabel } from "../context";
 import {
@@ -15,11 +16,10 @@ import {
   collectBatches,
   isReadable,
   readableTargets,
-  targetKey,
   targetLink,
   type Target,
 } from "../readable";
-import { documentTitle, translate } from "../shared";
+import { translate } from "../shared";
 
 const SHOWN = 50;
 
@@ -79,6 +79,18 @@ export const scheduledTargets = async (
     req,
     "read the publish jobs no user may read; keep() drops every job whose document the viewer may not read or publish"
   );
+  const latestById = async (collection: string, ids: string[]) => {
+    const { docs } = await findAsViewer(req, {
+      collection,
+      where: { id: { in: ids } },
+      limit: ids.length,
+      pagination: false,
+      draft: true,
+      depth: 0,
+    });
+    return docs as Record<string, unknown>[];
+  };
+
   const { rows, exhausted } = await collectBatches({
     want: SHOWN + 1,
     fetch: async (page) => {
@@ -88,7 +100,6 @@ export const scheduledTargets = async (
         sort: ["waitUntil", "id"],
         limit: BATCH,
         page,
-        pagination: false,
         select: { waitUntil: true, input: true },
       });
       return project(docs, (found) => found as unknown as Job[]);
@@ -101,8 +112,7 @@ export const scheduledTargets = async (
           : [];
       });
       const readable = await readableTargets(
-        req,
-        access,
+        { req, permissions: access, rowsById: latestById },
         scheduled.map(({ target }) => target)
       );
       const visible = scheduled.filter(({ target }) => isReadable(readable, target));
@@ -111,22 +121,12 @@ export const scheduledTargets = async (
       );
       return visible
         .filter((_, index) => mayPublish[index])
-        .map(({ job, target, when }): ScheduledItem => {
-          const title =
-            "global" in target
-              ? undefined
-              : documentTitle(
-                  req,
-                  target.collection,
-                  readable.docs.get(targetKey(target)) ?? { id: target.id }
-                );
-          return {
-            key: String(job.id),
-            when,
-            type: job.input?.type === "unpublish" ? "unpublish" : "publish",
-            ...targetLink(req, target, title),
-          };
-        });
+        .map(({ job, target, when }): ScheduledItem => ({
+          key: String(job.id),
+          when,
+          type: job.input?.type === "unpublish" ? "unpublish" : "publish",
+          ...targetLink(req, readable, target),
+        }));
     },
   });
   return { items: rows.slice(0, SHOWN), incomplete: rows.length > SHOWN || !exhausted };

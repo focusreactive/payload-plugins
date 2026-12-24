@@ -1,10 +1,10 @@
 import { getTranslation } from "@payloadcms/translations";
 import type { FlattenedField, PayloadRequest } from "payload";
 
+import { findAsViewer } from "../data";
 import { thumbnailAt } from "../image";
 import { fieldAt, segments, valueAt } from "../paths";
 import type { RowAside, RowItem, RowSpec, RowStatus, StatusTone } from "../types";
-import type { KindContext } from "./context";
 import { documentHref, documentTitle, translate } from "./shared";
 
 export const relationOf = (req: PayloadRequest, collection: string, path: string) => {
@@ -73,7 +73,7 @@ export const rowPaths = (row: Partial<RowSpec> | undefined): string[] => {
 const STATUS = "_status";
 
 export const publishedIds = async (
-  { lists }: Pick<KindContext, "lists">,
+  req: PayloadRequest,
   {
     collection,
     docs,
@@ -87,9 +87,14 @@ export const publishedIds = async (
     return new Set();
   }
 
-  const live = await lists
-    .open({ collection, where: { id: { in: drafts } }, draft: false })
-    .rows({ select: { [STATUS]: true }, limit: drafts.length, depth: 0 });
+  const live = await findAsViewer(req, {
+    collection,
+    where: { id: { in: drafts }, [STATUS]: { equals: "published" } },
+    select: { [STATUS]: true },
+    limit: drafts.length,
+    pagination: false,
+    depth: 0,
+  });
   return new Set(live.docs.map(({ id }) => id));
 };
 

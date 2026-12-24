@@ -5,8 +5,15 @@ import {
   type SanitizedPermissions,
 } from "payload";
 
-import { canReadGlobal, findAsViewer } from "../data";
-import { adminHref, canRead, collectionConfig, documentHref, globalName } from "./shared";
+import { canReadGlobal } from "../data";
+import {
+  adminHref,
+  canRead,
+  collectionConfig,
+  documentHref,
+  documentTitle,
+  globalName,
+} from "./shared";
 
 export const BATCH = 50;
 const MAX_BATCHES = 5;
@@ -22,8 +29,15 @@ export const targetKey = (target: Target) =>
   "global" in target ? `global:${target.global}` : `${target.collection}:${target.id}`;
 
 export const readableTargets = async (
-  req: PayloadRequest,
-  permissions: SanitizedPermissions | undefined,
+  {
+    req,
+    permissions,
+    rowsById,
+  }: {
+    req: PayloadRequest;
+    permissions: SanitizedPermissions | undefined;
+    rowsById: (collection: string, ids: string[]) => Promise<Record<string, unknown>[]>;
+  },
   targets: Target[]
 ): Promise<ReadableTargets> => {
   const ids = new Map<string, Set<string>>();
@@ -42,15 +56,7 @@ export const readableTargets = async (
   const globals = new Set<string>();
   await Promise.all([
     ...[...ids].map(async ([collection, wanted]) => {
-      const { docs: found } = await findAsViewer(req, {
-        collection,
-        where: { id: { in: [...wanted] } },
-        limit: wanted.size,
-        pagination: false,
-        draft: true,
-        depth: 0,
-      });
-      for (const doc of found as Record<string, unknown>[]) {
+      for (const doc of await rowsById(collection, [...wanted])) {
         docs.set(targetKey({ collection, id: String(doc.id) }), doc);
       }
     }),
@@ -71,15 +77,22 @@ export const isReadable = (readable: ReadableTargets, target: Target) =>
 
 export const targetLink = (
   req: PayloadRequest,
-  target: Target,
-  title?: string
+  { docs }: ReadableTargets,
+  target: Target
 ): { title: string; href: string } =>
   "global" in target
     ? {
         title: globalName(req, target.global),
         href: adminHref(req, `/globals/${target.global}`),
       }
-    : { title: title || target.id, href: documentHref(req, target.collection, target.id) };
+    : {
+        title: documentTitle(
+          req,
+          target.collection,
+          docs.get(targetKey(target)) ?? { id: target.id }
+        ),
+        href: documentHref(req, target.collection, target.id),
+      };
 
 export const canPublishTarget = async (
   req: PayloadRequest,

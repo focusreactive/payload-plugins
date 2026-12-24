@@ -23,7 +23,7 @@ export const loadRecords = (
           images: spec.row?.image ? [spec.row.image] : [],
         }),
       });
-      const published = await publishedIds(ctx, { collection, docs, row: spec.row });
+      const published = await publishedIds(ctx.req, { collection, docs, row: spec.row });
       return {
         total: totalDocs,
         href: (await linkHref(ctx, list, spec.link, narrowing)) ?? list.href,

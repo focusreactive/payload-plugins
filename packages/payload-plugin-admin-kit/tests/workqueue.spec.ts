@@ -113,11 +113,10 @@ describe("work queue", () => {
       { id: "a", title: "Live", createdAt: daysBefore(2), _status: "draft" },
       { id: "b", title: "New", createdAt: daysBefore(1), _status: "draft" },
     ]);
-    const { open } = ctx.lists;
-    ctx.lists.open = (args) =>
-      args.draft === false
-        ? withRows([{ id: "a", _status: "published" }]).lists.open(args)
-        : open(args);
+    ctx.req.payload.find.mockResolvedValue({
+      docs: [{ id: "a", _status: "published" }],
+      totalDocs: 1,
+    });
 
     const result = await loadQueue(ctx, { ...review, row: { title: "title", status: "_status" } });
     expect(result).toMatchObject({

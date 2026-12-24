@@ -458,9 +458,25 @@ describe("the draft rule", () => {
       id: withdrawn.id,
       data: { _status: "draft" } as never,
     });
+    const restored = await payload.create({
+      collection: "pages",
+      data: {
+        title: "S archived",
+        _status: "published",
+        archived: true,
+        owner: editor.id,
+      } as never,
+    });
+    await payload.update({
+      collection: "pages",
+      id: restored.id,
+      data: { title: "S restored", archived: false } as never,
+      draft: true,
+    });
     const created = [
       edited,
       withdrawn,
+      restored,
       await add("S live", "published"),
       await add("S new", "draft"),
     ];
@@ -477,6 +493,7 @@ describe("the draft rule", () => {
       ["S edited again", "Unpublished changes"],
       ["S live", "Published"],
       ["S new", "Draft"],
+      ["S restored", "Unpublished changes"],
       ["S withdrawn", "Draft"],
     ]);
 
@@ -511,6 +528,40 @@ describe("recent activity through the audit log", () => {
 
     const all = await recentItems(await contextFor(admin), latest);
     expect(all.some((item) => item.href.endsWith(`/pages/${String(theirs.id)}`))).toBe(true);
+  });
+
+  it("shows the documents as the collection's list does, with the widget's draft rule", async () => {
+    const { payload } = kit;
+    const add = (data: Record<string, unknown>) =>
+      payload.create({
+        collection: "pages",
+        data: { owner: editor.id, _status: "published", ...data } as never,
+      });
+    const edited = await add({ title: "R live" });
+    await payload.update({
+      collection: "pages",
+      id: edited.id,
+      data: { title: "R draft" } as never,
+      draft: true,
+    });
+    const fresh = await payload.create({
+      collection: "pages",
+      data: { title: "R never live", owner: editor.id, _status: "draft" } as never,
+      draft: true,
+    });
+    const archived = await add({ title: "R archived", archived: true });
+
+    const ctx = await contextFor(editor);
+    const shown = async (spec: typeof latest) =>
+      titles(await recentItems(ctx, { ...spec, limit: 20 })).filter((title) =>
+        title.startsWith("R ")
+      );
+    expect(await shown(latest)).toEqual(["R never live", "R draft"]);
+    expect(await shown({ ...latest, draft: false })).toEqual(["R live"]);
+
+    for (const { id } of [edited, fresh, archived]) {
+      await payload.delete({ collection: "pages", id });
+    }
   });
 
   it("keeps reading past events the viewer cannot read", async () => {

@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories";
 import type { RowItem, RowSpec } from "../../src/types";
-import { daysBefore, type Doc, forbidden, memoryContext, memoryHref } from "../viewer-list-memory";
+import {
+  daysBefore,
+  type Doc,
+  forbidden,
+  matches,
+  memoryContext,
+  memoryHref,
+} from "../viewer-list-memory";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -183,23 +190,22 @@ describe("record list", () => {
 
     const withPublished = (latest: Doc[], publishedIds: unknown[]) => {
       const ctx = context({ page: latest });
-      const { open } = ctx.lists;
-      ctx.lists.open = (args) =>
-        args.draft === false
-          ? context({
-              page: latest.map((doc) => ({
-                ...doc,
-                _status: publishedIds.includes(doc.id) ? "published" : "draft",
-              })),
-            }).lists.open(args)
-          : open(args);
-      return { ctx, opened: vi.spyOn(ctx.lists, "open") };
+      const asked = ctx.req.payload.find.mockImplementation(async ({ where }) => {
+        const docs = latest
+          .map((doc) => ({
+            ...doc,
+            _status: publishedIds.includes(doc.id) ? "published" : "draft",
+          }))
+          .filter((doc) => matches(doc, where));
+        return { docs, totalDocs: docs.length };
+      });
+      return { ctx, asked };
     };
     const rowsOf = async (ctx: ReturnType<typeof context>, spec = pages) =>
       ((await loadRecords(ctx, spec)) as { model: { rows: RowItem[] } }).model.rows;
 
     it("reads Unpublished changes over a published version, and Draft without one", async () => {
-      const { ctx, opened } = withPublished([live, never, published], [1, 3]);
+      const { ctx, asked } = withPublished([live, never, published], [1, 3]);
       const rows = await rowsOf(ctx);
 
       expect(rows.map(({ title, status }) => [title, status?.label, status?.value])).toEqual([
@@ -207,12 +213,13 @@ describe("record list", () => {
         ["Never published", "Draft", "draft"],
         ["Published", "Published", "published"],
       ]);
-      expect(opened).toHaveBeenCalledTimes(2);
-      expect(opened).toHaveBeenLastCalledWith({
-        collection: "page",
-        where: { id: { in: [1, 2] } },
-        draft: false,
-      });
+      expect(asked).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          collection: "page",
+          where: { id: { in: [1, 2] }, _status: { equals: "published" } },
+          overrideAccess: false,
+        })
+      );
     });
 
     it("says so where the status is a row's meta or aside", async () => {
@@ -228,11 +235,11 @@ describe("record list", () => {
     it("asks nothing more when no row is a draft, or the status is not shown", async () => {
       const none = withPublished([published], [3]);
       await rowsOf(none.ctx);
-      expect(none.opened).toHaveBeenCalledTimes(1);
+      expect(none.asked).not.toHaveBeenCalled();
 
       const hidden = withPublished([live], [1]);
       await rowsOf(hidden.ctx, { ...pages, row: { title: "title" } });
-      expect(hidden.opened).toHaveBeenCalledTimes(1);
+      expect(hidden.asked).not.toHaveBeenCalled();
     });
   });
 

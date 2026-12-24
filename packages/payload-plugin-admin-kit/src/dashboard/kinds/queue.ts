@@ -44,7 +44,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       if (docs.length === 0) {
         return { state: "empty" };
       }
-      const published = await publishedIds(ctx, {
+      const published = await publishedIds(ctx.req, {
         collection: queue.collection,
         docs,
         row: spec.row,

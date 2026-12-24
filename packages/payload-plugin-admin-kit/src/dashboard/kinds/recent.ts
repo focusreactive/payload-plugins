@@ -1,4 +1,4 @@
-import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
+import type { SanitizedPermissions, Where } from "payload";
 
 import { findAsViewer } from "../../data";
 import type { Range, RecentSpec, RowsModel, WidgetState } from "../../types";
@@ -49,7 +49,6 @@ type AuditEvent = {
     kind?: string | null;
     slug?: string | null;
     docId?: string | null;
-    label?: string | null;
   } | null;
 };
 
@@ -62,9 +61,9 @@ const auditTarget = (event: AuditEvent): Target | undefined => {
 };
 
 const fromAudit = async (
-  req: PayloadRequest,
+  { req, lists }: Pick<KindContext, "req" | "lists">,
   auditSlug: string,
-  { permissions, collections, limit, since }: Scope
+  { permissions, collections, limit, since, draft }: Scope
 ): Promise<RecentItem[]> => {
   const where: Where = {
     and: [
@@ -73,6 +72,11 @@ const fromAudit = async (
       ...(since ? [{ occurredAt: { greater_than_equal: since.toISOString() } }] : []),
     ],
   };
+  const rowsById = async (collection: string, ids: string[]) => {
+    const list = lists.open({ collection, where: { id: { in: ids } }, draft });
+    return (await list.rows({ limit: ids.length, depth: 0 })).docs;
+  };
+
   const seen = new Set<string>();
   const { rows } = await collectBatches({
     want: limit,
@@ -83,7 +87,6 @@ const fromAudit = async (
         sort: ["-occurredAt", "-id"],
         limit: BATCH,
         page,
-        pagination: false,
         depth: 0,
       });
       return docs as AuditEvent[];
@@ -94,8 +97,7 @@ const fromAudit = async (
         return target ? [{ event, target }] : [];
       });
       const readable = await readableTargets(
-        req,
-        permissions,
+        { req, permissions, rowsById },
         targeted.map(({ target }) => target)
       );
       return targeted
@@ -111,7 +113,7 @@ const fromAudit = async (
           when: new Date(event.occurredAt),
           who: event.actor?.label ?? undefined,
           ...("collection" in target ? { collection: target.collection } : {}),
-          ...targetLink(req, target, event.target?.label || undefined),
+          ...targetLink(req, readable, target),
         }));
     },
   });
@@ -162,7 +164,7 @@ export const recentItems = (
   return typeof auditSlug === "string" &&
     collectionConfig(req, auditSlug) &&
     canRead(permissions, auditSlug)
-    ? fromAudit(req, auditSlug, scope)
+    ? fromAudit(ctx, auditSlug, scope)
     : fromUpdatedAt(ctx, scope);
 };
 
