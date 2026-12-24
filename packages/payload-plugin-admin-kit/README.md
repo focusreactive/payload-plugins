@@ -238,7 +238,7 @@ A queue names a shared [query preset](https://payloadcms.com/docs/query-presets/
    queryPresets: { access: {}, constraints: {}, filterConstraints: savedViewSharing },
    ```
 
-   Everyone else can still save private views, which the kit never uses. Without a rule the development startup log warns. List chips find their views the same way.
+   Everyone else can still save private views, which the kit never uses. The rule also runs on a migration or seed, even with `overrideAccess: true`, so pass `user` as in step 2. Without a rule the development startup log warns. List chips find their views the same way.
 
 A queue takes an optional `icon` (a Payload component path), used by its sidebar entries unless the entry sets its own.
 
