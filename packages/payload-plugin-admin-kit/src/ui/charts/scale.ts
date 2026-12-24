@@ -26,6 +26,12 @@ export const formatNumber = (value: number, locale: string) =>
 export const spread = (count: number, index: number) =>
   count <= 1 ? 50 : (index / (count - 1)) * 100;
 
-export const axisMarks = (count: number) => [
-  ...new Set([0, 0.25, 0.5, 0.75, 1].map((share) => Math.round((count - 1) * share))),
-];
+const MAX_MARKS = 5;
+
+export const axisMarks = (count: number) => {
+  const last = count - 1;
+  const step = Math.max(1, Math.ceil(last / (MAX_MARKS - 1)));
+  return Array.from({ length: count }, (_, index) => index).filter(
+    (index) => (last - index) % step === 0
+  );
+};

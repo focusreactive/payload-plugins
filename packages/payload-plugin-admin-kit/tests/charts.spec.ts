@@ -21,7 +21,7 @@ const { SegmentedBar } = await import("../src/ui/charts/SegmentedBar");
 const { RankedBars } = await import("../src/ui/charts/RankedBars");
 const { Heatmap } = await import("../src/ui/charts/Heatmap");
 const { nextIndex } = await import("../src/ui/charts/ChartInspector");
-const { niceScale } = await import("../src/ui/charts/scale");
+const { axisMarks, niceScale } = await import("../src/ui/charts/scale");
 
 // One renderer for every chart, each with its own props type.
 const render = (component: unknown, props: Record<string, unknown>) =>
@@ -40,6 +40,25 @@ describe("niceScale", () => {
     expect(niceScale(0)).toEqual({ top: 4, ticks: [0, 1, 2, 3, 4] });
     expect(niceScale(5)).toEqual({ top: 8, ticks: [0, 2, 4, 6, 8] });
     expect(niceScale(17)).toEqual({ top: 20, ticks: [0, 5, 10, 15, 20] });
+  });
+});
+
+describe("axisMarks", () => {
+  it("steps evenly back from the last point, with at most five marks", () => {
+    expect(axisMarks(7)).toEqual([0, 2, 4, 6]);
+    expect(axisMarks(13)).toEqual([0, 3, 6, 9, 12]);
+    expect(axisMarks(30)).toEqual([5, 13, 21, 29]);
+    expect([0, 1, 2].map(axisMarks)).toEqual([[], [0], [0, 1]]);
+
+    for (let count = 2; count <= 400; count += 1) {
+      const marks = axisMarks(count);
+      const steps = new Set(marks.slice(1).map((mark, index) => mark - (marks[index] ?? 0)));
+      expect([steps.size, marks.at(-1), marks.length <= 5], String(count)).toEqual([
+        1,
+        count - 1,
+        true,
+      ]);
+    }
   });
 });
 
