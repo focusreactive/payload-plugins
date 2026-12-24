@@ -71,7 +71,7 @@ const Resolved = <M,>({ data, render, decorate, shell, frame }: ResolvedProps<M>
     case "error":
       return <WidgetFrame {...frame} error={result} state="error" />;
     default:
-      return <WidgetFrame {...frame} state="empty" />;
+      return <WidgetFrame {...frame} emptyText={result.message ?? frame.emptyText} state="empty" />;
   }
 };
 

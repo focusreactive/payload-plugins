@@ -231,7 +231,7 @@ export type FrameState = "ready" | "loading" | "empty" | "no-access" | "error";
 
 export type WidgetState<M> =
   | { state: "ready"; model: M }
-  | { state: "empty" }
+  | { state: "empty"; message?: string }
   | { state: "no-access"; label: string }
   | { state: "error"; message?: string; href?: string };
 
@@ -278,7 +278,9 @@ export type RankedModel = { rows: RankedRow[]; total?: number; href?: string };
 
 export type RowStatus = { value: string; label: string; tone?: StatusTone };
 
-export type RowAside = { kind: "text"; text: string } | { kind: "age" | "date"; date: string };
+export type RowAside =
+  | { kind: "text"; text: string }
+  | { kind: "age" | "date" | "dateTime"; date: string };
 
 export type RowItem = {
   id: string;

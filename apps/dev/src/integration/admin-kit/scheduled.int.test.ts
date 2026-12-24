@@ -58,6 +58,14 @@ const pageJob = (minutes: number, id: string | number, extra?: { queue?: string 
 const clearJobs = () =>
   kit.payload.delete({ collection: "payload-jobs", where: { id: { exists: true } } });
 
+const widgetData = async () => {
+  const view = (await KitWidget({
+    req: editor,
+    widgetSlug: "admin-kit-upcoming",
+  } as unknown as WidgetServerProps)) as ReactElement<{ data: Promise<unknown> }>;
+  return view.props.data;
+};
+
 const targets = (spec: Parameters<typeof scheduledTargets>[1] = {}) =>
   scheduledTargets(editor, spec, { now: NOW });
 
@@ -284,25 +292,30 @@ describe("scheduled publishing on real SQLite", () => {
     expect(items.map((item) => item.title)).toEqual(["In queue"]);
   });
 
-  it("shows the publish time on a 24-hour UTC clock in the widget", async () => {
+  it("gives the widget the moment of each publish, for the browser to show in the viewer's time zone", async () => {
     await clearJobs();
     const page = await createPage("Evening");
-    const evening = new Date(NOW.getTime() + 24 * 60 * MINUTE);
-    evening.setUTCHours(21, 0, 0, 0);
-    await kit.payload.jobs.queue({
-      task: "schedulePublish",
-      input: { type: "publish", doc: { relationTo: "pages", value: String(page.id) } } as never,
-      waitUntil: evening,
-    });
+    await pageJob(90, page.id);
 
-    const view = (await KitWidget({
-      req: editor,
-      widgetSlug: "admin-kit-upcoming",
-    } as unknown as WidgetServerProps)) as ReactElement<{ data: Promise<unknown> }>;
-
-    expect(await view.props.data).toMatchObject({
+    expect(await widgetData()).toMatchObject({
       state: "ready",
-      model: { rows: [{ title: "Evening", meta: expect.stringContaining("21:00 UTC") }] },
+      model: {
+        rows: [{ title: "Evening", meta: "Publish", aside: { kind: "dateTime", date: at(90) } }],
+      },
+    });
+  });
+
+  it("does not say nothing is scheduled when it stopped before the end of the list", async () => {
+    await clearJobs();
+    expect(await widgetData()).toEqual({ state: "empty" });
+
+    const hidden = await createPage("Hidden from the widget", { hidden: true });
+    for (let minute = 1; minute <= 251; minute += 1) {
+      await pageJob(minute, hidden.id);
+    }
+    expect(await widgetData()).toEqual({
+      state: "empty",
+      message: expect.stringContaining("more scheduled changes than this list can check"),
     });
   });
 });

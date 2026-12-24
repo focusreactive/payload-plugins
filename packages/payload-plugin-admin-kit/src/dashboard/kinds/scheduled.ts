@@ -137,27 +137,22 @@ export const loadScheduled = (
   spec: ScheduledSpec
 ): Promise<WidgetState<RowsModel>> =>
   settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
-    const { items } = await scheduledTargets(ctx.req, spec, { permissions: ctx.permissions });
-    if (items.length === 0) {
-      return { state: "empty" };
-    }
     const t = translate(ctx.req);
-    const time = new Intl.DateTimeFormat(ctx.req.i18n.language, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZone: "UTC",
+    const { items, incomplete } = await scheduledTargets(ctx.req, spec, {
+      permissions: ctx.permissions,
     });
+    if (items.length === 0) {
+      return { state: "empty", ...(incomplete ? { message: t("scheduledIncomplete") } : {}) };
+    }
+
     return ready({
       total: items.length,
       rows: items.map((item) => ({
         id: item.key,
         title: item.title,
         href: item.href,
-        meta: t(item.type === "publish" ? "scheduledPublish" : "scheduledUnpublish", {
-          time: `${time.format(item.when)} UTC`,
-        }),
-        aside: { kind: "date" as const, date: item.when.toISOString() },
+        meta: t(item.type === "publish" ? "scheduledPublish" : "scheduledUnpublish"),
+        aside: { kind: "dateTime" as const, date: item.when.toISOString() },
       })),
     });
   });

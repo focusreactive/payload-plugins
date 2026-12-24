@@ -20,8 +20,10 @@ export const en = {
   workQueueMissing:
     "No shared preset named “{{preset}}” on {{collection}}. Create it in the list, share it with everyone, or fix the name in the admin kit's queues.",
 
-  scheduledPublish: "Publish · {{time}}",
-  scheduledUnpublish: "Unpublish · {{time}}",
+  scheduledPublish: "Publish",
+  scheduledUnpublish: "Unpublish",
+  scheduledIncomplete:
+    "Nothing found so far. There are more scheduled changes than this list can check.",
 
   staleTitle: "Not updated in {{days}} days",
 

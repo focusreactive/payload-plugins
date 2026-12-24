@@ -97,6 +97,30 @@ describe("RowsView", () => {
   });
 });
 
+describe("a scheduled row", () => {
+  it("leaves the time to the browser, which knows the viewer's time zone", async () => {
+    const date = "2026-12-24T21:00:00.000Z";
+    const data: Promise<WidgetState<RowsModel>> = Promise.resolve({
+      state: "ready",
+      model: { rows: [{ id: "1", title: "Sale", href: "/1", aside: { kind: "dateTime", date } }] },
+    });
+    const html = await settled(h(RowsView, { title: "Upcoming", data }));
+    expect(html).toContain(`dateTime="${date}">\u00A0</time>`);
+  });
+
+  it("says when the list stopped early, over the widget's own empty text", async () => {
+    const data: Promise<WidgetState<RowsModel>> = Promise.resolve({
+      state: "empty",
+      message: "Not everything was checked.",
+    });
+    const html = await settled(
+      h(RowsView, { title: "Upcoming", data, emptyText: "Nothing scheduled" })
+    );
+    expect(html).toContain("Not everything was checked.");
+    expect(html).not.toContain("Nothing scheduled");
+  });
+});
+
 describe("SeriesView", () => {
   it("links the card to its windowed list", async () => {
     const href = "/admin/collections/pages?preset=&where[and][0][createdAt][greater_than_equal]=x";

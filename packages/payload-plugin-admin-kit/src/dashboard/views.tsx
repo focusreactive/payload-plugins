@@ -34,6 +34,7 @@ import { WidgetBody } from "../ui/frame/WidgetBody";
 import type { FrameLink, WidgetFrameProps } from "../ui/frame/WidgetFrame";
 import { useKitText } from "../ui/KitText";
 import { useCurrentMinute } from "../ui/useCurrentMinute";
+import { useLocalFormat } from "../ui/useLocalFormat";
 
 type Frame = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error" | "title"> & {
   title: string;
@@ -78,24 +79,35 @@ const age = (iso: string, now: number) => {
   return hours >= 1 ? `${Math.floor(hours)}h` : `${Math.floor(hours * 60)}m`;
 };
 
-const Waiting = ({ since }: { since: string }) => {
+const Waiting = ({ date }: { date: string }) => {
   const now = useCurrentMinute();
   const { text } = useDashText();
-  return now === null ? null : text("rowWaiting", { age: age(since, now) });
+  return now === null ? null : text("rowWaiting", { age: age(date, now) });
 };
 
+const Day = ({ date }: { date: string }) => dayLabel(new Date(date), useDashText().locale);
+
+const DayAndTime = ({ date }: { date: string }) => {
+  const format = useLocalFormat(useDashText().locale, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return format(new Date(date));
+};
+
+const MOMENTS = { age: Waiting, date: Day, dateTime: DayAndTime };
+
 const Aside = ({ aside }: { aside: RowAside }) => {
-  const { locale } = useDashText();
   if (aside.kind === "text") {
     return <span className="admin-kit-row__end">{aside.text}</span>;
   }
+  const Moment = MOMENTS[aside.kind];
   return (
     <time className="admin-kit-row__end" dateTime={aside.date}>
-      {aside.kind === "age" ? (
-        <Waiting since={aside.date} />
-      ) : (
-        dayLabel(new Date(aside.date), locale)
-      )}
+      <Moment date={aside.date} />
     </time>
   );
 };

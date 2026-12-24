@@ -6,7 +6,7 @@ import type { ClientField, SelectFieldClientProps } from "payload";
 
 import { kitText } from "../translations";
 import type { StatusStepsProps } from "../types";
-import { useTimeZone } from "../ui/useTimeZone";
+import { useLocalFormat } from "../ui/useLocalFormat";
 import type { ListKey } from "./translations";
 import "./list.css";
 
@@ -32,24 +32,9 @@ const findField = (fields: ClientField[], name: string): ClientField | undefined
   return undefined;
 };
 
-const NBSP = "\u00A0";
-
-const formatDate = (value: unknown, language: string, timeZone: string | null): string => {
+const dateOf = (value: unknown): Date | undefined => {
   const date = typeof value === "string" || typeof value === "number" ? new Date(value) : undefined;
-  if (!date || Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  if (timeZone === null) {
-    return NBSP;
-  }
-  return new Intl.DateTimeFormat(language, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone,
-  }).format(date);
+  return date && !Number.isNaN(date.getTime()) ? date : undefined;
 };
 
 type Props = SelectFieldClientProps & StatusStepsProps;
@@ -59,7 +44,13 @@ export const StatusSteps = ({ field, path, readOnly, dates = [], tones = {} }: P
   const { collectionSlug, savedDocumentData } = useDocumentInfo();
   const { getEntityConfig } = useConfig();
   const { value, setValue, showError } = useField<string>({ path });
-  const timeZone = useTimeZone();
+  const format = useLocalFormat(i18n.language, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   const fields = (collectionSlug ? getEntityConfig({ collectionSlug })?.fields : undefined) ?? [];
   const disabled = Boolean(readOnly || field.admin?.readOnly);
@@ -105,15 +96,13 @@ export const StatusSteps = ({ field, path, readOnly, dates = [], tones = {} }: P
                 : name;
             const raw = savedDocumentData?.[name];
             const isDate = dateField?.type === "date" || own !== undefined;
+            const date = isDate ? dateOf(raw) : undefined;
+            const text = raw === undefined || raw === null || isDate ? "—" : String(raw);
             return (
               <div key={name}>
                 <dt>{label}</dt>
                 <dd className={isDate ? undefined : "admin-kit-steps__mono"}>
-                  {isDate
-                    ? formatDate(raw, i18n.language, timeZone)
-                    : raw === undefined || raw === null
-                      ? "—"
-                      : String(raw)}
+                  {date ? format(date) : text}
                 </dd>
               </div>
             );
