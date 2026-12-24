@@ -13,6 +13,7 @@ import { createItems } from "../../../../../packages/payload-plugin-admin-kit/sr
 import { viewerRoles } from "../../../../../packages/payload-plugin-admin-kit/src/roles";
 import { adminKitOptions } from "../../adminKit";
 import type { ROLES } from "../../collections/Users";
+import { schedulePublish } from "../../seed/adminKit";
 import { bootDevAppPayload } from "../audit-log/bootAuditPayload";
 
 const PASSWORD = "dev-app-password-1";
@@ -154,5 +155,47 @@ describe("apps/dev admin kit with its access policy", () => {
     });
     const found = await request("/admin-kit/search?q=admin-kit-admin", viewer);
     expect(JSON.stringify(found.body)).toContain("admin-kit-admin@dev.local");
+  });
+});
+
+describe("the seed's scheduled publish", () => {
+  it("replaces its own job on the next run and leaves every other one", async () => {
+    const { payload } = ctx;
+    const user = await payload.create({
+      collection: "users",
+      data: { email: "admin-kit-seed@dev.local", password: PASSWORD, roles: ["admin"], title: "S" },
+    });
+    const page = await payload.create({
+      collection: "pages",
+      data: { title: "Seeded page" } as never,
+      draft: true,
+    });
+    const theirs = await payload.jobs.queue({
+      task: "schedulePublish",
+      waitUntil: new Date(Date.now() + 3_600_000),
+      input: {
+        type: "publish",
+        doc: { relationTo: "pages", value: page.id },
+        user: { relationTo: "users", value: user.id },
+      },
+    });
+    const times = async () => {
+      const { docs } = await payload.find({
+        collection: "payload-jobs",
+        where: { taskSlug: { equals: "schedulePublish" } },
+        sort: "id",
+      });
+      return docs.map(({ waitUntil }) => waitUntil);
+    };
+
+    await schedulePublish(payload, page.id, user);
+    const first = await times();
+    await schedulePublish(payload, page.id, user);
+    const second = await times();
+
+    expect(first).toHaveLength(2);
+    expect(second).toHaveLength(2);
+    expect(second).toContain(theirs.waitUntil);
+    expect(second.filter((time) => first.includes(time))).toEqual([theirs.waitUntil]);
   });
 });

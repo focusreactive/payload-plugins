@@ -124,22 +124,35 @@ const seedPresets = async (payload: Payload, admin: User) => {
   }
 };
 
-const schedulePublish = async (payload: Payload, pageId: number, admin: User) => {
-  // security-allow local-api: clears the publish jobs an earlier run of the sandbox seed queued, whose pages are gone
-  await payload.delete({
-    collection: "payload-jobs",
-    where: { taskSlug: { equals: "schedulePublish" } },
-  });
+const SEEDED_JOB = "seed-admin-kit:scheduled-publish";
+
+type SeededJob = { id: number; waitUntil: string };
+
+export const schedulePublish = async (payload: Payload, pageId: number, admin: User) => {
+  const earlier = await payload.kv.get<SeededJob>(SEEDED_JOB);
+  if (earlier) {
+    // SQLite can give a finished job's id to a new one, so the time has to match too.
+    // security-allow local-api: clears the one publish job an earlier run of the sandbox seed queued, whose page is gone
+    await payload.delete({
+      collection: "payload-jobs",
+      where: {
+        and: [{ id: { equals: earlier.id } }, { waitUntil: { equals: earlier.waitUntil } }],
+      },
+    });
+  }
+
+  const waitUntil = new Date(Date.now() + DAY);
   // security-allow local-api: queues Payload's own publish task for a page the sandbox seed created, as its admin user
-  await payload.jobs.queue({
+  const { id } = await payload.jobs.queue({
     task: "schedulePublish",
-    waitUntil: new Date(Date.now() + DAY),
+    waitUntil,
     input: {
       type: "publish",
       doc: { relationTo: "pages", value: pageId },
       user: { relationTo: "users", value: admin.id },
     },
   });
+  await payload.kv.set(SEEDED_JOB, { id, waitUntil: waitUntil.toISOString() });
 };
 
 export const seedAdminKit = async (
