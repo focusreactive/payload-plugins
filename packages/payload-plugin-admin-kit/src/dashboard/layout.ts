@@ -50,26 +50,28 @@ export const toggleWidget = (
     return layout;
   }
 
-  const roleSlugs = roleLayout.map(({ id }) => slugOfId(id));
-  const position = roleSlugs.indexOf(widget.slug);
-  const data = roleLayout[position]?.data;
-  const added: LayoutPref = {
-    id: `${widget.slug}-${now}`,
-    width: widget.defaultWidth,
-    minWidth: widget.minWidth ?? "x-small",
-    maxWidth: widget.maxWidth ?? "full",
-    ...(data ? { data } : {}),
-  };
-  if (position === -1) {
+  const inRole = roleLayout.flatMap((item, position) =>
+    slugOfId(item.id) === widget.slug ? [{ item, position }] : []
+  );
+  if (inRole.length === 0) {
+    const added: LayoutPref = {
+      id: `${widget.slug}-${now}`,
+      width: widget.defaultWidth,
+      minWidth: widget.minWidth ?? "x-small",
+      maxWidth: widget.maxWidth ?? "full",
+    };
     return [...layout, added];
   }
 
-  const before = new Set(roleSlugs.slice(0, position));
-  const after = layout.reduce(
-    (last, item, index) => (before.has(slugOfId(item.id)) ? index + 1 : last),
-    0
-  );
-  return [...layout.slice(0, after), added, ...layout.slice(after)];
+  return inRole.reduce((restored, { item, position }, index) => {
+    const before = new Set(roleLayout.slice(0, position).map(({ id }) => slugOfId(id)));
+    const after = restored.reduce(
+      (last, { id }, at) => (before.has(slugOfId(id)) ? at + 1 : last),
+      0
+    );
+    const added = { ...item, id: `${widget.slug}-${now + index}` };
+    return [...restored.slice(0, after), added, ...restored.slice(after)];
+  }, layout);
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

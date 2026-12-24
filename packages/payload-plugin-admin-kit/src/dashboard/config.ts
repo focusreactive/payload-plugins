@@ -39,6 +39,16 @@ const kitWidget = (key: string, spec: WidgetSpec): Widget => ({
   ...(spec.kind === "custom" && spec.maxWidth ? { maxWidth: spec.maxWidth } : {}),
 });
 
+const assertOwnKeys = ({ layouts, widgets }: DashboardOptions) => {
+  for (const item of Object.values(layouts).flat()) {
+    if ("payloadWidget" in item && Object.hasOwn(widgets, item.payloadWidget)) {
+      throw new Error(
+        `admin-kit: dashboard widget "${item.payloadWidget}" has the name of a Payload widget in dashboard.layouts, so the settings dialog cannot tell them apart. Rename the key in dashboard.widgets.`
+      );
+    }
+  }
+};
+
 const registerWidgets = (current: Widget[], dashboard: DashboardOptions): Widget[] => {
   const added = Object.entries(dashboard.widgets).flatMap(([key, spec]) => {
     const slug = widgetSlug(key);
@@ -108,6 +118,7 @@ export const applyDashboard = (config: Config, options: AdminKitOptions): Config
   if (!dashboard) {
     return config;
   }
+  assertOwnKeys(dashboard);
   const current = config.admin?.dashboard;
   const withWidgets: Config = {
     ...config,

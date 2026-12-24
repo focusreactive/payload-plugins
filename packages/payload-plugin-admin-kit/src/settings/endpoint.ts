@@ -89,7 +89,6 @@ const catalogState = ({ req, user, permissions, options }: Viewer) => {
   };
 
   const roleItems = visibleLayout(dashboard, sees);
-  const roleWidth = new Map(roleItems.map((item) => [itemSlug(item), item.width]));
 
   const catalog = Object.entries(dashboard.widgets)
     .filter(([, spec]) => !refusal(spec, sees))
@@ -105,7 +104,7 @@ const catalogState = ({ req, user, permissions, options }: Viewer) => {
         ...(spec.kind === "metrics"
           ? { items: bandMembers(spec, sees).map((member) => member.key) }
           : {}),
-        defaultWidth: roleWidth.get(slug) ?? defaultWidth(spec),
+        defaultWidth: defaultWidth(spec),
         ...sizes(slug),
       };
     });

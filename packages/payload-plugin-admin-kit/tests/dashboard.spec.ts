@@ -199,6 +199,20 @@ describe("applyDashboard", () => {
     expect(() => applyDashboard(taken, options)).toThrow(/admin-kit-team/u);
   });
 
+  it("throws when a layout shows a Payload widget named like a catalog key", () => {
+    const widgets = options.dashboard?.widgets ?? {};
+    const withPayloadWidget = (payloadWidget: string) => () =>
+      applyDashboard(baseConfig(), {
+        ...options,
+        dashboard: {
+          widgets,
+          layouts: { default: [], editor: [{ payloadWidget, width: "full" }] },
+        },
+      });
+    expect(withPayloadWidget("team")).toThrow(/"team".*Rename/u);
+    expect(withPayloadWidget("collections")).not.toThrow();
+  });
+
   it("registers each widget once and adds the header once when applied twice", () => {
     const twice = applyDashboard(applyDashboard(baseConfig(), options), options);
     const registered = slugs(twice);

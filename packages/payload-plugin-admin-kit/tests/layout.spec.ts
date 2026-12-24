@@ -93,6 +93,24 @@ describe("toggleWidget", () => {
     expect(shown[1]).toEqual({ ...item("workflows", 8, "full"), data: { scope: "mine" } });
   });
 
+  it("on brings back every place the role's layout gives the widget, each with its own width and data", () => {
+    const twice: LayoutPref[] = [
+      item("admin-kit-band", 0, "full"),
+      { ...item("workflows", 1, "small"), data: { scope: "mine" } },
+      item("admin-kit-recent", 2),
+      { ...item("workflows", 3, "large"), data: { scope: "team" } },
+    ];
+    const workflows = { slug: "workflows", defaultWidth: "full" as const };
+    const hidden = toggleWidget(twice, workflows, { on: false, roleLayout: twice, now: 7 });
+    const shown = toggleWidget(hidden, workflows, { on: true, roleLayout: twice, now: 8 });
+
+    expect(shown.map(({ width, data }) => [width, data])).toEqual(
+      twice.map(({ width, data }) => [width, data])
+    );
+    expect(shown.map(({ id }) => slugOfId(id))).toEqual(twice.map(({ id }) => slugOfId(id)));
+    expect(new Set(shown.map(({ id }) => id)).size).toBe(4);
+  });
+
   it("on with a role default whose predecessors are all gone lands first", () => {
     const next = toggleWidget(
       [item("admin-kit-recent", 2)],
