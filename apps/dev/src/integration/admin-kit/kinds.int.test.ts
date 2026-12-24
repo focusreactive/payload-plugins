@@ -66,6 +66,8 @@ const pages: CollectionConfig = {
     {
       name: "status",
       type: "select",
+      // On Postgres the default name is also that of Payload's own _status enum.
+      enumName: "enum_pages_stage",
       options: [
         { label: "Idea", value: "idea" },
         { label: "Review", value: "review" },
