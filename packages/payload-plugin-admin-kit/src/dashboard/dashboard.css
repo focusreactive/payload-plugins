@@ -254,7 +254,7 @@
 }
 
 .admin-kit-row__main {
-  flex: 1;
+  flex: 1 1 50%;
   min-width: 0;
 }
 
@@ -305,6 +305,12 @@
   color: var(--theme-elevation-500);
   background: var(--theme-elevation-50);
   border-radius: 6px;
+}
+
+.admin-kit-row .admin-kit-badge {
+  flex: 0 1 auto;
+  text-align: center;
+  white-space: normal;
 }
 
 .admin-kit-badge[data-tone="accent"] {
