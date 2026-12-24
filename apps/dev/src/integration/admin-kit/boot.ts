@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { adminKitPlugin, type AdminKitOptions } from "@focus-reactive/payload-plugin-admin-kit";
+import { gate, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import {
   buildConfig,
   type CollectionConfig,
@@ -15,6 +16,7 @@ import {
 } from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { keptAccessPolicy } from "../keptAccessPolicy";
 
 export type AdminKitBoot = {
   payload: Payload;
@@ -26,18 +28,32 @@ export type AdminKitBoot = {
   teardown: () => Promise<void>;
 };
 
+type Policy = Parameters<typeof keptAccessPolicy>[1];
+
+const isUser = gate(({ req }) => req.user?.collection === "users");
+const access = { search: isUser, customizeDashboard: isUser, openViews: isUser };
+
+export const withBody = (req: PayloadRequest, text: string): PayloadRequest =>
+  Object.assign(req, {
+    method: "POST",
+    headers: new Headers({ "content-type": "application/json" }),
+    body: new Blob([text]).stream(),
+  });
+
 export const bootAdminKit = async ({
   collections = [],
   plugins = [],
   adminKit = {},
+  policy = { plugins: {} },
 }: {
   collections?: CollectionConfig[];
   plugins?: Plugin[];
   adminKit?: AdminKitOptions;
+  policy?: Policy;
 } = {}): Promise<AdminKitBoot> => {
   const dir = mkdtempSync(join(tmpdir(), "admin-kit-int-"));
   const { db, drop } = createTestDatabase(join(dir, "test.db"));
-  const config = await buildConfig({
+  const built = buildConfig({
     secret: "admin-kit-integration-secret",
     db,
     admin: { user: "users" },
@@ -53,10 +69,18 @@ export const bootAdminKit = async ({
       adminKitPlugin({
         roles: (user) => [String((user as { role?: string } | null)?.role ?? "")],
         ...adminKit,
+        access,
       }),
       ...plugins,
     ],
   });
+  const config = await withAccessPolicy(
+    keptAccessPolicy(await built, {
+      ...policy,
+      plugins: { ...policy.plugins, "admin-kit": access },
+    }),
+    built
+  );
   const payload = await getPayload({
     config,
     key: `admin-kit-${Date.now()}-${Math.random().toString(36).slice(2)}`,

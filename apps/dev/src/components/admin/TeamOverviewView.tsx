@@ -13,10 +13,7 @@ export const TeamOverviewView = async ({ initPageResult }: AdminViewServerProps)
       label: role,
       value: await viewerList(req, {
         collection: "users",
-        where:
-          role === "admin"
-            ? { or: [{ role: { equals: "admin" } }, { role: { exists: false } }] }
-            : { role: { equals: role } },
+        where: { roles: { in: [role] } },
       }).count(),
     }))
   );

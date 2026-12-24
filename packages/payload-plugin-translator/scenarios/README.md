@@ -9,12 +9,13 @@ Each scenario works on a target of its own, so they run in any order on one seed
 the scenario's `Start`.
 
 The stand signs in as `admin@example.com`, who holds every right, unless a scenario's `Stand` names
-another user. The users, all with the password `dev123456`; the editor and the admin are
-seeded only with `SEED_SCENARIOS=1`:
+another user. The users, all with the password `dev123456`; the author, the editor and the admin
+are seeded only with `SEED_SCENARIOS=1`:
 
 | User | Roles | Translator rights in apps/dev |
 | --- | --- | --- |
 | `dev@example.com` | none | translate |
+| `author@example.com` | author | translate |
 | `editor@example.com` | editor | translate, translate in bulk, publish |
 | `admin@example.com` | admin | every right, including acting on runs others queued |
 

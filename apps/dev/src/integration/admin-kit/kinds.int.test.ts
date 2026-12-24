@@ -1,4 +1,5 @@
 import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
+import { gate, nobody } from "@focus-reactive/payload-plugin-guard";
 import {
   type CollectionConfig,
   getAccessResults,
@@ -92,10 +93,18 @@ let editor: TypedUser;
 let reviewPreset: string | number;
 
 beforeAll(async () => {
+  const isUser = gate(({ req }) => req.user?.collection === "users");
+  const auditAccess = { export: isUser };
   kit = await bootAdminKit({
     collections: [pages, tickets],
-    plugins: [Object.assign(auditLogPlugin(), { order: 11 })],
+    plugins: [auditLogPlugin({ access: auditAccess })],
     adminKit: options,
+    policy: {
+      collections: {
+        "audit-events": { create: nobody, read: isUser, update: nobody, delete: nobody },
+      },
+      plugins: { "audit-log": auditAccess },
+    },
   });
   ({ admin, editor } = kit.users);
 

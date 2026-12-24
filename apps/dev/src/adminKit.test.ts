@@ -10,7 +10,7 @@ it("places every collection and global in the admin sidebar", async () => {
   assertSidebarPlacement(await config);
 });
 
-it("keeps Users and the site header in Settings, out of the sidebar", () => {
+it("keeps Users, the site header and the footer in Settings, out of the sidebar", () => {
   const placed = (adminKitOptions.sidebar?.sections ?? [])
     .flatMap((section) => section.groups.flatMap((group) => group.entries))
     .map((entry) =>
@@ -20,7 +20,8 @@ it("keeps Users and the site header in Settings, out of the sidebar", () => {
     "collection" in entry ? entry.collection : entry.global
   );
 
-  expect(settings).toEqual(["users", "header"]);
+  expect(settings).toEqual(["users", "header", "footer"]);
   expect(placed).not.toContain("users");
   expect(placed).not.toContain("header");
+  expect(placed).not.toContain("footer");
 });

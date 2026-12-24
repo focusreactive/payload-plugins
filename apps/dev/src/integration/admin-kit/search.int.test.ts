@@ -163,14 +163,14 @@ afterAll(async () => {
 });
 
 describe("search endpoint on real SQLite", () => {
-  it("answers 401 without a signed-in admin user, and reads nothing", async () => {
+  it("refuses a visitor and a user of another collection, and reads nothing", async () => {
     const find = vi.spyOn(kit.payload, "find");
 
     const anonymous = await search(null, "meridian");
     const outsider = await search(customer, "meridian");
 
     expect(anonymous.status).toBe(401);
-    expect(outsider.status).toBe(401);
+    expect(outsider.status).toBe(403);
     expect(find).not.toHaveBeenCalled();
   });
 

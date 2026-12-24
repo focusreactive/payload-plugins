@@ -18,7 +18,6 @@ import {
   viewerList,
 } from "@focus-reactive/payload-plugin-admin-kit";
 
-import { roleOf } from "./collections/Users";
 import { dark, light } from "./lib/adminKit/tokens";
 
 const icon = (name: string) => `/components/admin/icons#${name}`;
@@ -73,7 +72,7 @@ const widgets = {
   team: breakdown({
     label: "Team by role",
     collection: "users",
-    groupBy: "role",
+    groupBy: "roles",
     form: "bars",
     roles: ["admin"],
   }),
@@ -101,7 +100,7 @@ const widgets = {
     collection: "users",
     sort: "-createdAt",
     limit: 4,
-    row: { title: "title", meta: "email", status: "role", glyph: "person" },
+    row: { title: "title", meta: "email", status: "roles", glyph: "person" },
     roles: ["admin"],
   }),
   review: queue({
@@ -159,10 +158,6 @@ const widgets = {
 } satisfies NonNullable<AdminKitOptions["dashboard"]>["widgets"];
 
 const options: AdminKitOptions = {
-  roles: (user) => {
-    const role = roleOf(user);
-    return role ? [role] : [];
-  },
   queues: {
     review: {
       collection: "pages",
@@ -181,6 +176,7 @@ const options: AdminKitOptions = {
     },
   },
   sidebar: {
+    hidden: ["members"],
     sections: [
       {
         title: "Content",
@@ -193,6 +189,7 @@ const options: AdminKitOptions = {
               { collection: "pages", count: true, icon: icon("PageIcon") },
               { collection: "articles", icon: icon("ArticleIcon") },
               { collection: "playground", label: "Sandbox", icon: icon("SandboxIcon") },
+              { collection: "blocks-lab", icon: icon("SandboxIcon") },
             ],
           },
           {
@@ -269,6 +266,13 @@ const options: AdminKitOptions = {
         global: "header",
         label: "Site header",
         description: "Navigation links shown on every page",
+        icon: icon("HeaderIcon"),
+        roles: ["admin", "editor"],
+      },
+      {
+        global: "footer",
+        label: "Site footer",
+        description: "Links and legal line under every page",
         icon: icon("HeaderIcon"),
         roles: ["admin", "editor"],
       },

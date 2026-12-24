@@ -76,7 +76,13 @@ export const accessPolicy = defineAccessPolicy({
     media: { ...staffContent, read: anyone },
     pages: { ...staffContent, read: or(isStaff, published), readVersions: isStaff },
     articles: { ...staffContent, readVersions: isStaff },
-    playground: { ...staffContent, readVersions: isStaff },
+    playground: {
+      create: isEditor,
+      read: isEditor,
+      update: isEditor,
+      delete: isEditor,
+      readVersions: isEditor,
+    },
     "blocks-lab": staffContent,
     members: {
       create: nobody,
@@ -118,6 +124,7 @@ export const accessPolicy = defineAccessPolicy({
     "payload-jobs": "payload-default",
     "payload-locked-documents": "payload-default",
     "payload-preferences": "payload-default",
+    "payload-query-presets": "payload-default",
     "payload-migrations": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
   },
   globals: {
@@ -161,6 +168,7 @@ export const accessPolicy = defineAccessPolicy({
     },
     "audit-log": { export: isAdmin, mcp: "all" },
     "scheduled-publish": { mcp: "all" },
+    "admin-kit": { search: isStaff, customizeDashboard: isStaff, openViews: isAdmin },
   },
   allowedEndpoints: [
     {

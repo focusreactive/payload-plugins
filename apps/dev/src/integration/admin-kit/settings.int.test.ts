@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { metric, timeSeries } from "@focus-reactive/payload-plugin-admin-kit";
 import {
   type CollectionConfig,
+  createLocalReq,
   getAccessResults,
   type Payload,
   type PayloadRequest,
@@ -13,10 +14,12 @@ import { isValidElement } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsAction } from "../../../../../packages/payload-plugin-admin-kit/dist/topbar/SettingsAction.js";
-import { type AdminKitBoot, bootAdminKit } from "./boot";
+import { type AdminKitBoot, bootAdminKit, withBody } from "./boot";
 
 // By path, not the rsc entry: both reach Payload's admin UI, whose CSS imports do not load in node.
 vi.mock("@payloadcms/ui", () => ({}));
+vi.mock("@payloadcms/next/rsc", () => ({}));
+vi.mock("@payloadcms/next/client", () => ({}));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: () => null,
 }));
@@ -81,14 +84,10 @@ const call = async (req: PayloadRequest, method: "get" | "post") => {
 
 const get = async (user: TypedUser) => call(await kit.asUser(user), "get");
 
-const post = async (user: TypedUser | null, json: () => Promise<unknown>) => {
-  const req = user
-    ? await kit.asUser(user)
-    : ({ payload, user: null, i18n: undefined } as unknown as PayloadRequest);
-  return call(Object.assign(req, { method: "POST", json }) as PayloadRequest, "post");
-};
+const post = async (user: TypedUser | null, text: string) =>
+  call(withBody(user ? await kit.asUser(user) : await createLocalReq({}, payload), text), "post");
 
-const send = (user: TypedUser, intent: unknown) => post(user, async () => intent);
+const send = (user: TypedUser, intent: unknown) => post(user, JSON.stringify(intent) ?? "");
 
 const stored = async (user: TypedUser) => {
   const { docs } = await payload.find({
@@ -437,17 +436,15 @@ describe("POST dashboard settings", () => {
     for (const body of bodies) {
       expect((await send(editor, body)).status).toBe(400);
     }
-    const unparsable = await post(editor, async () => {
-      throw new SyntaxError("Unexpected token");
-    });
+    const unparsable = await post(editor, "{ intent:");
     expect(unparsable.status).toBe(400);
     expect(await stored(editor)).toHaveLength(0);
   });
 
   it("refuses a request without an admin user", async () => {
-    expect((await post(null, async () => ({ intent: "reset" }))).status).toBe(401);
+    expect((await post(null, '{ "intent": "reset" }')).status).toBe(401);
     const customer = { ...editor, collection: "customers" } as TypedUser;
-    expect((await send(customer, { intent: "reset" })).status).toBe(401);
+    expect((await send(customer, { intent: "reset" })).status).toBe(403);
   });
 });
 
@@ -458,6 +455,7 @@ describe("SettingsAction", () => {
       i18n: req.i18n,
       payload,
       permissions: await getAccessResults({ req }),
+      req,
       user: editor,
       visibleEntities: { collections: ["notes"], globals: [] },
       viewType,
