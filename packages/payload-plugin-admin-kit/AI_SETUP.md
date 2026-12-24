@@ -1,0 +1,123 @@
+# AI integration prompt for @focus-reactive/payload-plugin-admin-kit
+
+Paste this prompt into your AI coding agent, such as Claude Code, Cursor or Codex, to add the plugin to an existing Payload project.
+To decide what the admin should look like for a client, use the [`tailor-payload-admin`](../../.agents/skills/tailor-payload-admin/SKILL.md) skill instead; it covers this setup too.
+
+```
+I want to tailor the admin of my Payload CMS v3 project using
+@focus-reactive/payload-plugin-admin-kit. Follow these steps in order, and stop to ask me where a step says so.
+
+## Rules you must follow
+
+- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
+  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
+- Do not invent roles. Ask me which roles get each capability.
+- A user without a role has no role. Never treat a missing role as an admin, neither in a gate nor in the
+  kit's `roles(user)` option.
+- Write every policy entry by hand in `src/access.policy.ts`. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
+- In a widget or view of mine, read data with `viewerList`, `aggregate` or `findAsViewer` from the package,
+  never with a plain `payload.find`, which reads as an admin.
+
+## How it works
+
+The plugin replaces the admin sidebar, adds search, a Create menu, a settings dialog and a theme toggle to
+the top bar, brands both themes, and builds a dashboard per role from widgets. It adds no collection.
+Every number, row and search result is read with the viewer's own access.
+It declares three capabilities that the project grants in its access policy:
+- `search`: the ⌘K search (GET /api/admin-kit/search).
+- `customizeDashboard`: show, hide and reset one's own widgets (GET and POST /api/admin-kit/dashboard-settings).
+- `openViews`: open the custom views listed in the `views` option.
+The `roles` lists in the options only narrow what a capability grants. They never add to it.
+
+## Step 1: install
+
+The kit is not on npm yet. Ask me where it comes from (a packed tarball or a workspace path), install it
+from there, then install the guard:
+pnpm add @focus-reactive/payload-plugin-guard
+
+Check that `payload` and every `@payloadcms/*` package are 3.90 or later; if they are not, upgrade them first.
+React 19 is required.
+
+## Step 2: ask me about roles
+
+Look at the auth collection named in `admin.user`: which field holds the role (`role` or `roles`), and which
+values it has. Ask me:
+"Which roles may search? Which may change their own dashboard? Which may open the custom views?"
+Tell me how many users have no role, because those users will get none of the three, and wait for my answers.
+
+## Step 3: the access policy file
+
+Open `src/access.policy.ts`, or create it if the project has none, following the guard README
+(`defineAccessPolicy`, `gate`, `filter`, `nobody`, checked with `satisfies AccessPolicy<Config>`).
+If you create it, every collection and global of the config needs an entry: move each existing
+`access` of the project into the file, and ask me for every rule you cannot read from the code.
+Add this entry for the plugin:
+
+plugins: {
+  'admin-kit': {
+    search: <the gate from my first answer>,
+    customizeDashboard: <the gate from my second answer>,
+    openViews: <the gate from my third answer, or nobody without custom views>,
+  },
+},
+
+Only if a collection has `enableQueryPresets: true` (sidebar queues and list chips need it), also add:
+collections: { 'payload-query-presets': 'payload-default' }
+
+## Step 4: register the plugin and wrap the config
+
+// payload.config.ts
+import { buildConfig } from 'payload'
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
+import { adminKitPlugin } from '@focus-reactive/payload-plugin-admin-kit'
+import { accessPolicy } from './access.policy'
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...the existing config
+    plugins: [
+      adminKitPlugin({
+        access: accessPolicy.plugins['admin-kit'],
+        sidebar: {
+          sections: [
+            { title: 'Content', groups: [{ label: 'Pages', entries: [{ collection: 'pages', count: true }] }] },
+          ],
+        },
+        search: { sources: [{ collection: 'pages', fields: ['title', 'slug'], subtitle: 'slug' }] },
+      }),
+    ],
+  })
+)
+
+With `sidebar` set, every collection and global must be placed in a section, listed in `settings.entries`
+or named in `sidebar.hidden`. The dev server log names the ones that are not. The plugin README lists every option.
+
+Run `payload generate:importmap`, then start the app.
+A missing or wrong policy entry stops the boot with a list of what to fix.
+Fix each item; never loosen a rule to make an error go away.
+Setting `enableQueryPresets` on a first collection adds a table: with migrations, run
+`payload migrate:create add_query_presets && payload migrate`. The plugin itself needs no migration.
+
+## Step 5: verify, and show me the output
+
+With the app running, send each request and show me the status code.
+Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
+Requests 1 to 3 need `search` in the options, request 4 needs `dashboard`; skip those you did not configure.
+
+1. Anonymous search, expect 401:
+   curl -i 'http://localhost:3000/api/admin-kit/search?q=test'
+2. The same request with the session cookie of a user whose role may not search, expect 403.
+3. The same request with the session cookie of a user without a role, expect 403.
+4. Anonymous write of a dashboard, expect 401:
+   curl -i -X POST http://localhost:3000/api/admin-kit/dashboard-settings \
+     -H 'Content-Type: application/json' -d '{"intent":"reset"}'
+
+Send a session cookie together with an `Origin: http://localhost:3000` header, as a browser does.
+
+Then sign in once per role and once as a user without a role. Check that the sidebar, the search results,
+the Create menu, the dashboard and the settings dialog show only what that role may open, and that a custom
+view answers "not found" to a role you did not grant `openViews`.
+```

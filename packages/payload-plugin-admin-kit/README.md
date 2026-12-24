@@ -8,23 +8,73 @@ The [`tailor-payload-admin`](../../.agents/skills/tailor-payload-admin/SKILL.md)
 
 ## Setup
 
-Requires `payload`, `@payloadcms/ui`, `@payloadcms/next` and `@payloadcms/translations` 3.84+, `next` 15.2.9+ or 16.2.2+, and `react` 19.
+Requires `payload`, `@payloadcms/ui`, `@payloadcms/next` and `@payloadcms/translations` 3.90+, a Next.js version Payload 3.90 supports (see `peerDependencies`), `react` 19, and [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md) with the config wrapped in `withAccessPolicy`.
+
+```ts
+// src/access.policy.ts
+import { type AccessPolicy, defineAccessPolicy, gate } from "@focus-reactive/payload-plugin-guard";
+
+import type { Config } from "./payload-types";
+
+const holds = (...allowed: string[]) =>
+  gate(({ req }) => req.user?.collection === "users" && allowed.includes(req.user.role ?? ""));
+
+const isAdmin = holds("admin");
+const isStaff = holds("admin", "editor");
+
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    // ...an entry for every collection of the project
+    "payload-query-presets": "payload-default", // with `enableQueryPresets` on any collection
+  },
+  plugins: {
+    "admin-kit": { search: isStaff, customizeDashboard: isStaff, openViews: isAdmin },
+  },
+}) satisfies AccessPolicy<Config>;
+```
 
 ```ts
 // payload.config.ts
 import { adminKitPlugin } from "@focus-reactive/payload-plugin-admin-kit";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 
-export default buildConfig({
-  // ...
-  plugins: [adminKitPlugin(adminKitOptions)],
-});
+import { accessPolicy } from "./access.policy";
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...
+    plugins: [adminKitPlugin({ access: accessPolicy.plugins["admin-kit"], ...adminKitOptions })],
+  })
+);
 ```
 
-Then run `payload generate:importmap`. With no options the kit changes nothing you can see and leaves `admin.components.Nav` alone.
+Then run `payload generate:importmap`. With only `access` the kit changes nothing you can see and leaves `admin.components.Nav` alone.
+
+[`AI_SETUP.md`](./AI_SETUP.md) has a prompt that walks a coding agent through this setup.
 
 The plugin carries `order: 100`, so Payload applies it after the workflows, MCP and audit-log plugins wherever it sits in `plugins`.
 
+## Access and capabilities
+
+`access` is a required option with one gate per capability. A gate you leave out stops the boot.
+
+| Capability | Lets a user | Also needs |
+| --- | --- | --- |
+| `search` | open ⌘K search and call `GET /api/admin-kit/search` | read access to each searched collection, and the source's `roles` |
+| `customizeDashboard` | show, hide and reset their own widgets in the settings dialog, and call `/api/admin-kit/dashboard-settings` | read access to the widget's collection, and the widget's `roles` |
+| `openViews` | open the custom views of `views` and see their sidebar entries | the view's `roles` |
+
+- A gate says who may use the feature at all. The `roles` lists in the options narrow it per source, widget, view or entry. Both must hold.
+- A user without a capability does not see its control: no search button, no Dashboard section in the settings dialog, no view entries.
+- A user without a role holds no role, so a gate that names a role refuses them and every item with a `roles` list is hidden from them.
+- The kit owns no collection, so the policy needs no other entry for it. The dashboard layout is stored in Payload's own `payload-preferences`, one row per user, and queues and chips read `payload-query-presets`.
+- The endpoints take a signed-in admin panel session. An anonymous request gets 401. A user of another auth collection, an API key, and a user without the capability get 403.
+- `GET /api/admin-kit/capabilities` answers which of the three the caller holds.
+
 ## Options
+
+The options below go beside `access`:
 
 ```ts
 import {
@@ -184,7 +234,7 @@ A queue entry is marked current when the open list has its preset: from the URL'
 
 Each view becomes an admin route at `path`, inside Payload's frame, with a nav entry for `{ view: key }`.
 
-- A visitor who is not signed in is sent to the login and back. A user Payload denies the admin gets Payload's unauthorized screen. A user without one of the view's `roles` gets a not-found.
+- A visitor who is not signed in is sent to the login and back. A user Payload denies the admin gets Payload's unauthorized screen. A user without the `openViews` capability, or without one of the view's `roles`, gets a not-found.
 - `Component` is a server component. It receives the server props Payload gives an admin view (`initPageResult`, `params`, `searchParams`, …). `icon` is an optional Payload component path, used by the view's sidebar entries unless the entry sets its own.
 - A view reaches the nav only through a `{ view: key }` entry in `sidebar.sections`. With `sidebar` set, a view no entry uses fails the [drift check](#drift-check) and is named in the startup warning; without `sidebar` the startup log warns that the view has no nav link.
 - A path may not be `/`, be or start with `/collections` or `/globals`, or equal one of Payload's admin routes. The kit throws at startup on such a path, on two views with one path, and on a path or generated key (`admin-kit-<key>`) that another entry of `admin.components.views` already holds.
@@ -194,7 +244,7 @@ Each view becomes an admin route at `path`, inside Payload's frame, with a nav e
 Each key sets one thing and leaves the rest of the host's config alone:
 
 - `titleSuffix` is appended to every admin page title after a space, as Payload's `meta.titleSuffix`; write the separator yourself (`"– Client"`).
-- `favicon`, `logo` (login and sidebar) and `icon` (the small mark in the step nav) take URLs. `logo` and `icon` replace a project's own `admin.components.graphics.Logo` and `Icon`, and the development startup log names the replaced component; leave them unset to keep a project component, for example one that reads a logo from the editors' settings.
+- `favicon`, `logo` (login and sidebar) and `icon` (the small mark in the step nav) take URLs. `logo` and `icon` replace a project's own `admin.components.graphics.Logo` and `Icon`, and the development startup log names the replaced component; leave them unset to keep a project component, for example one that reads a logo from the editors' settings. Setting `icon` also turns off the link-preview image Payload draws for admin pages (`admin.meta.defaultOGImageType: "off"`), which cannot draw a brand icon; set `defaultOGImageType` yourself to keep one.
 - `login` adds an image banner and a tagline above Payload's login form. The tagline takes a string or a `{ en, de }` object.
 - `tokens` is `{ light, dark }`, one `ThemeTokens` object per theme (the type lists every key: `canvas`, `surface`, `input`, `ink`, `accent`, `accentHover`, `accentInk`, `accentSoft`, the `sidebar*`, `chip*`, `feature*` and `chart*` colours, `breakdown` (a list), `thumb`, `overlay`, `photoOverlay`, `positive`, `warning`, `negative`, `shadowCard`, `shadowOverlay`). `muted` and `line` are derived when left out. `elevation` takes optional anchors (`{ 50: "#…", 100: "#…" }`); Payload's 21 elevation steps are mixed in OKLab between them, from `surface` at 0 to `ink` at 1000.
   - The kit writes one `<style>` with `--ak-*` variables and maps them onto Payload's own: `--theme-bg`, `--theme-elevation-*`, `--theme-input-bg`, `--theme-text`, `--theme-border-color`, `--theme-overlay`, the `--theme-success-*`, `--theme-warning-*` and `--theme-error-*` ramps, primary buttons (a disabled button stays grey), the focus ring and the active nav mark. Lists and edit forms pick these up without any change to their views.
@@ -208,7 +258,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
 
 `search.sources` adds a ⌘K (Ctrl+K) button to the top bar. Each source is `{ collection, fields, title?, subtitle?, image?, label?, roles?, limit? }`.
 
-- The dialog queries `GET /api/admin-kit/search?q=`. A query is trimmed and cut to 80 characters; under 2 returns no groups. A request without a signed-in admin user gets 401.
+- The dialog queries `GET /api/admin-kit/search?q=`. A query is trimmed and cut to 80 characters; under 2 returns no groups. It needs the [`search`](#access-and-capabilities) capability.
 - Each source matches `like` on its own `fields` only, reads with the viewer's access (`overrideAccess: false`) and returns at most `limit` results, 10 at most. A source whose collection the viewer cannot read is dropped from the results, as is a source whose `roles` exclude the viewer.
 - Results show `title` (default: the collection's `useAsTitle`), `subtitle` and an `image` (an upload field) and open the document. Two more groups come from the browser: "Go to" (the viewer's sidebar entries) and "Create" (the viewer's create menu).
 - In development the kit warns about a source that names no collection or a field the collection does not have.
@@ -219,14 +269,14 @@ Each key sets one thing and leaves the rest of the host's config alone:
 
 ### Settings
 
-A gear in the top bar opens a settings dialog. It shows when `dashboard` is set, `settings` is set, or both, and only to a viewer who has something in it.
+A gear in the top bar opens a settings dialog. It shows when `dashboard` is set, `settings` is set, or both, and only to a viewer who has something in it. The Dashboard section needs the [`customizeDashboard`](#access-and-capabilities) capability.
 
 - **Administration** comes from `settings.entries`: `{ collection }` or `{ global }`, each with optional `label` (default: the plural or global label), `description` (default: the entity's `admin.description` when it is text), `icon` (a Payload component path, added to the import map) and `roles`. An entry shows by the same rule as a sidebar entry: `roles`, Payload's visible entities and read access. A link closes the dialog and opens the list or the global.
 - Put configuration there (accounts, API keys, redirects, site-wide settings) and keep what editors compose pages with in the sidebar. With `sidebar` set, these entries leave the sidebar; the development startup log warns about an entry that is also placed in `sidebar.sections`, or that names an unknown slug. Without `sidebar`, Payload's own nav still lists them: hide them there with `admin.group: false`.
 - **Dashboard** comes with `dashboard`. It lists the catalog widgets the viewer may read, plus the Payload widgets of the viewer's role layout, each with a switch. A switch shows or hides that widget on the viewer's own dashboard at once; nobody else's dashboard changes. A widget turned on that is in the role layout lands after its nearest default neighbour at the role's width; any other is appended at its kind's width (`metrics` full; `timeSeries`, `heatmap`, `photoCard` large; the rest small, within `minWidth`/`maxWidth`).
 - **Reset to default** brings the role layout back. It is enabled once the viewer has saved a layout.
 - The layout is Payload's own `dashboard-layout` preference, with one key Payload ignores: `{ layouts, adminKit: { defaults } }`, where `defaults` lists the role defaults the viewer has already seen. Reset writes `{ layouts: null, adminKit: { defaults } }`, which Payload reads as "use the default layout".
-- `/api/admin-kit/dashboard-settings` serves the state and writes it, for signed-in admin users only (401 otherwise; 404 without `dashboard`). `GET` answers the state. `POST` takes one intent, `{ intent: "show" | "hide", widget: "<key>" }` or `{ intent: "reset" }`, writes the caller's own `dashboard-layout` preference with the caller's access, and answers the new state; a malformed body or a widget the viewer's catalog does not offer gets 400. The dialog flips a switch at once, sends its intents one after another, and puts the switch back with an error toast when a write fails. When one user writes from two tabs, the last write wins.
+- `/api/admin-kit/dashboard-settings` serves the state and writes it, for users with the [`customizeDashboard`](#access-and-capabilities) capability. Without `dashboard` it does not exist (404). `GET` answers the state. `POST` takes one intent, `{ intent: "show" | "hide", widget: "<key>" }` or `{ intent: "reset" }`, writes the caller's own `dashboard-layout` preference with the caller's access, and answers the new state; a malformed body or a widget the viewer's catalog does not offer gets 400. The dialog flips a switch at once, sends its intents one after another, and puts the switch back with an error toast when a write fails. When one user writes from two tabs, the last write wins.
 - When a project adds a widget to a role's layout, viewers with a saved layout see "New for your role" in the dialog, and a dot on the gear on the dashboard, until they switch it on or off. A layout saved before the kit's settings existed has no `defaults`, so every role default missing from it shows once as new.
 - The dialog is a native modal `<dialog>`: focus moves into it and stays there, Escape or the close button closes it and focus returns to the gear. Switches are `role="switch"` buttons with their label and description.
 
@@ -294,7 +344,7 @@ Widgets are built with factories from the package root. Every kind takes `label`
 | `stale` | `collections, days` | documents not updated in `days`, oldest first |
 | `custom` | `Component, fields?, maxWidth?` | your own server component (below) |
 
-`row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`). `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
+`row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`), and a field with several values shows them all. `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
 
 A link opens the rows its number counts, with one condition on a `{ preset }` link:
 
@@ -367,7 +417,7 @@ There are two ways to add a client's own widget:
 
    A dated figure of your own: `const list = viewerList(req, { collection: "orders", where, window: { field: "createdAt", from: range.from, to: range.to } }); return { value: await list.count(), href: list.href };`.
 
-2. **`custom({ Component })`.** A server component that gets Payload's widget props plus `range` and its `spec`. Payload 3.84 passes no `user`: read the viewer from `req.user`.
+2. **`custom({ Component })`.** A server component that gets Payload's widget props plus `range` and its `spec`. Payload passes the viewer as `user`, and the same user is on `req.user`.
 
    ```tsx
    import { aggregate, readRange } from "@focus-reactive/payload-plugin-admin-kit";
@@ -398,6 +448,30 @@ There are two ways to add a client's own widget:
 - From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component, with an error frame if the promise rejects; `decorate(model)` adds frame props from the model, `shell(model)` renders the ready state without the frame, `fallback` replaces the loading frame), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts use only the `--ak-chart-*`, `--ak-feature*` and `--ak-breakdown-*` colours.
 - The option types (`AdminKitOptions`, `WidgetSpec`, `ThemeTokens`, `SearchSource`, `LayoutItem`, …) are exported from the package root.
 - `widgetData` is whatever the browser sent: check it against your config before using it.
+
+## Upgrading from a build before the guard
+
+Builds packed before the kit moved onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md) took no `access` option and ran on Payload 3.84.
+[Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the policy file with a complete example.
+
+What changes:
+
+- Payload and every `@payloadcms/*` package must be 3.90 or later.
+- `access` is required, and the config must be wrapped in `withAccessPolicy`.
+- `adminKitPlugin(options)` returns a plugin that finishes asynchronously, as `plugins` allows. A test that calls it by hand must `await` the result.
+- Adding the kit twice stops the boot.
+- The endpoint paths are the same, but they answer 403 instead of 401 to a signed-in user of another auth collection. A `POST` that is not JSON gets 415.
+- With `branding.icon`, Payload's link-preview image is off (see [Branding](#branding)).
+
+Steps:
+
+1. Upgrade Payload, then install the guard: `pnpm add @focus-reactive/payload-plugin-guard`.
+2. Write `src/access.policy.ts`, or add the `"admin-kit"` entry from [Setup](#setup) to it, with gates for your own roles.
+3. Pass `access: accessPolicy.plugins["admin-kit"]`, wrap the config, and run `payload generate:importmap`.
+4. If your `roles(user)` treats a user without a role as an admin, remove that fallback and give those users a role.
+5. Sign in as each role, and check that a user without a role sees no search, view or setting you did not grant them.
+
+There is no database migration. Saved dashboard layouts keep working.
 
 ## Known limits
 
