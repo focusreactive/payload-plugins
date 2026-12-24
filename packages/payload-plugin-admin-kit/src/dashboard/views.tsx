@@ -29,6 +29,7 @@ import { RankedBars } from "../ui/charts/RankedBars";
 import { dayLabel } from "../ui/charts/scale";
 import { SegmentedBar } from "../ui/charts/SegmentedBar";
 import { Sparkline } from "../ui/charts/Sparkline";
+import { withOther } from "../ui/charts/withOther";
 import { WidgetBody } from "../ui/frame/WidgetBody";
 import type { FrameLink, WidgetFrameProps } from "../ui/frame/WidgetFrame";
 import { useKitText } from "../ui/KitText";
@@ -215,7 +216,7 @@ export const BreakdownView = ({
   form = "segmented",
   ...frame
 }: Streamed<BreakdownModel> & { form?: "segmented" | "bars" }) => {
-  const { locale } = useDashText();
+  const { locale, text } = useDashText();
   return (
     <WidgetBody
       data={data}
@@ -224,7 +225,7 @@ export const BreakdownView = ({
         form === "bars" ? (
           <RankedBars
             locale={locale}
-            model={{ rows: model.groups, total: model.total }}
+            model={{ rows: withOther(model, text("aggregateOther")), total: model.total }}
             title={frame.title}
           />
         ) : (

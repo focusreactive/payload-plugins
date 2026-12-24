@@ -2,7 +2,9 @@ import { createElement as h, type ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
 
+import { breakdown } from "../../src/dashboard/factories";
 import type { ActionsModel, RowsModel, SeriesModel, WidgetState } from "../../src/types";
+import { memoryContext } from "../viewer-list-memory";
 
 vi.mock("next/navigation.js", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
@@ -28,7 +30,8 @@ vi.mock("@payloadcms/ui", () => ({
   Button: ({ children }: { children: ReactNode }) => h("button", { type: "button" }, children),
 }));
 
-const { ActionsView, MetricsView, PhotoView, RowsView, SeriesView } =
+const { loadBreakdown } = await import("../../src/dashboard/kinds/breakdown");
+const { ActionsView, BreakdownView, MetricsView, PhotoView, RowsView, SeriesView } =
   await import("../../src/dashboard/views");
 
 const settled = async (node: ReactNode) => {
@@ -106,6 +109,37 @@ describe("SeriesView", () => {
     );
     expect(html).toContain(`href="${href.replaceAll("&", "&amp;")}"`);
     expect(html).toContain("adminKit:widgetViewAll");
+  });
+});
+
+describe("BreakdownView", () => {
+  it("shows Other after the top groups in both forms, without a link", async () => {
+    const countries = ["DE", "ES", "FR", "IT", "PL", "PT"];
+    const ctx = memoryContext({
+      collections: { quotes: {} },
+      rows: { quotes: countries.map((country, id) => ({ id, country })) },
+    });
+    const markets = breakdown({
+      label: "Requests by country",
+      collection: "quotes",
+      groupBy: "country",
+      top: 5,
+      rest: true,
+    });
+
+    for (const form of ["segmented", "bars"] as const) {
+      const html = await settled(
+        h(BreakdownView, { title: "Requests by country", data: loadBreakdown(ctx, markets), form })
+      );
+      const items = html.match(/<li>.*?<\/li>/gu) ?? [];
+      expect(items, form).toHaveLength(6);
+      expect(
+        items.filter((item) => item.includes("<a ")),
+        form
+      ).toHaveLength(5);
+      expect(items.at(-1), form).toContain("adminKit:aggregateOther");
+      expect(items.at(-1), form).not.toContain("<a ");
+    }
   });
 });
 

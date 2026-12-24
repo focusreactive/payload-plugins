@@ -1,28 +1,18 @@
 import "./charts.css";
 
 import { Link } from "@payloadcms/ui";
-import type { ReactNode } from "react";
 
 import { breakdownVar } from "../../constants";
 import type { BreakdownModel } from "../../types";
 import { KitText } from "../KitText";
 import { ChartEmpty } from "./ChartEmpty";
 import { formatNumber } from "./scale";
+import { withOther } from "./withOther";
 
 export type SegmentedBarProps = { title: string; model: BreakdownModel; locale?: string };
 
-type Row = { key: string; label: ReactNode; value: number; href?: string };
-
-// Group keys are field values, so the Other row needs a key no value can take.
-const OTHER_KEY = "\u0000other";
-
 export const SegmentedBar = ({ title, model, locale = "en" }: SegmentedBarProps) => {
-  const rows: Row[] = [
-    ...model.groups,
-    ...(model.other
-      ? [{ key: OTHER_KEY, label: <KitText k="aggregateOther" />, value: model.other }]
-      : []),
-  ];
+  const rows = withOther(model, <KitText k="aggregateOther" />);
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   if (total === 0) {
     return <ChartEmpty />;
