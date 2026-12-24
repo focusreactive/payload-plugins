@@ -283,7 +283,6 @@ describe("saved view warnings", () => {
     });
 
     expect(warnings).toEqual([
-      expect.stringContaining("any admin user can share a saved view"),
       'admin-kit: 2 shared presets on "quotes" are titled "New"; queue "review" uses the oldest. Rename the others.',
       'admin-kit: list chip "Waiting" names the preset "Waiting" on "quotes", but no shared preset has that title, so the chip is hidden. Create the preset in the list and share it with everyone, or fix the title in lists.quotes.chips.presets.',
       'admin-kit: list chip "Mine" names the preset "Mine" on "quotes", but no shared preset has that title, so the chip is hidden. Create the preset in the list and share it with everyone, or fix the title in lists.quotes.chips.presets.',

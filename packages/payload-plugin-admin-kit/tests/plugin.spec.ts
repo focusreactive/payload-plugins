@@ -1,7 +1,7 @@
 import { initI18n } from "@payloadcms/translations";
 import { de } from "@payloadcms/translations/languages/de";
 import { en } from "@payloadcms/translations/languages/en";
-import type { Config, Payload } from "payload";
+import type { Config, Option, Payload } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { adminKitPlugin, metric, quickActions } from "../src/index";
@@ -22,8 +22,11 @@ const hostConfig = (): Config =>
     },
   }) as unknown as Config;
 
+const filterConstraints = ({ options }: { options: Option[] }) => options;
+
 const withPresets = (): Config => ({
   ...hostConfig(),
+  queryPresets: { access: {}, constraints: {}, filterConstraints },
   collections: [{ slug: "pages", enableQueryPresets: true, fields: [] }],
 });
 
@@ -129,7 +132,7 @@ describe("adminKitPlugin", () => {
         },
       },
       {
-        ...hostConfig(),
+        ...withPresets(),
         collections: [
           { slug: "pages", enableQueryPresets: true, fields: [{ name: "title", type: "text" }] },
         ],
@@ -288,21 +291,22 @@ describe("adminKitPlugin", () => {
     expect(messages.some((message) => message.includes('global "missing"'))).toBe(true);
   });
 
-  it("warns that any admin user can share a view until the project says who may", async () => {
-    const options: AdminKitOptions = {
-      queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
-    };
-    const warningsWith = async (queryPresets?: Partial<NonNullable<Config["queryPresets"]>>) => {
-      const config = await apply(options, { ...withPresets(), queryPresets } as Config);
-      const { payload, warn } = fakePayload(config, 1);
-      await config.onInit?.(payload);
-      return warn.mock.calls.map(String).filter((message) => message.includes("can share"));
-    };
+  it("throws at startup until the project says who may share a view", async () => {
+    const queues = { review: { collection: "pages", preset: "In review", label: "In review" } };
+    const lists = { pages: { chips: { presets: ["New"] } } };
+    const startWith = (
+      options: AdminKitOptions,
+      queryPresets?: Partial<NonNullable<Config["queryPresets"]>>
+    ) => apply(options, { ...withPresets(), queryPresets } as Config);
 
-    expect(await warningsWith()).toHaveLength(1);
-    expect(await warningsWith({ access: {}, constraints: {} })).toHaveLength(1);
-    expect(await warningsWith({ filterConstraints: ({ options: all }) => all })).toEqual([]);
-    expect(await warningsWith({ access: { create: () => false } })).toEqual([]);
+    const refusal = "Say who may share in queryPresets.filterConstraints";
+    await expect(startWith({ queues })).rejects.toThrow(refusal);
+    await expect(startWith({ lists })).rejects.toThrow(refusal);
+    await expect(startWith({ queues }, { access: {}, constraints: {} })).rejects.toThrow(refusal);
+
+    await expect(startWith({ queues }, { filterConstraints })).resolves.toBeDefined();
+    await expect(startWith({ lists }, { access: { create: () => false } })).resolves.toBeDefined();
+    await expect(startWith({})).resolves.toBeDefined();
   });
 
   it("throws at startup for a queue or chip list whose collection has no query presets", async () => {

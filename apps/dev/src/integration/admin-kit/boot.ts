@@ -60,6 +60,7 @@ export const bootAdminKit = async ({
     secret: "admin-kit-integration-secret",
     db,
     admin: { user: "users" },
+    queryPresets: { access: {}, constraints: {}, filterConstraints: ({ options }) => options },
     ...(localization ? { localization } : {}),
     collections: [
       {

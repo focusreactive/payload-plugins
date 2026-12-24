@@ -143,6 +143,13 @@ const needsPresets = (option: string, slug: string) =>
     `admin-kit: ${option} reads shared query presets, so the "${slug}" collection needs enableQueryPresets: true.`
   );
 
+const usesSavedViews = ({ queues, lists }: AdminKitOptions): boolean =>
+  Object.keys(queues ?? {}).length > 0 ||
+  Object.values(lists ?? {}).some(({ chips }) => (chips?.presets.length ?? 0) > 0);
+
+const limitsSharing = ({ queryPresets }: Config): boolean =>
+  Boolean(queryPresets?.filterConstraints ?? queryPresets?.access?.create);
+
 export const assertSavedViews = (config: Config, options: AdminKitOptions): void => {
   const collections = new Map((config.collections ?? []).map((entry) => [entry.slug, entry]));
   for (const [key, queue] of Object.entries(options.queues ?? {})) {
@@ -161,6 +168,11 @@ export const assertSavedViews = (config: Config, options: AdminKitOptions): void
     if (collection && (list.chips?.presets.length ?? 0) > 0 && !collection.enableQueryPresets) {
       throw needsPresets(`lists.${slug}.chips`, slug);
     }
+  }
+  if (usesSavedViews(options) && !limitsSharing(config)) {
+    throw new Error(
+      "admin-kit: queues and list chips find their saved view by title, and Payload lets any admin user share a view with that title. Say who may share in queryPresets.filterConstraints of the Payload config."
+    );
   }
 };
 
@@ -196,17 +208,6 @@ const lookUp = async (
   }
 };
 
-const sharingWarning = ({ config }: Payload): string[] => {
-  const sharing = config.queryPresets as
-    | { access?: { create?: unknown }; filterConstraints?: unknown }
-    | undefined;
-  return sharing?.access?.create || sharing?.filterConstraints
-    ? []
-    : [
-        "admin-kit: any admin user can share a saved view, and queues and list chips find theirs by title, so a shared view with the same title can replace one. Say who may share in queryPresets.filterConstraints.",
-      ];
-};
-
 export const savedViewWarnings = async (
   payload: Payload,
   options: AdminKitOptions
@@ -227,10 +228,6 @@ export const savedViewWarnings = async (
       )
     )
   );
-  const used = [...queues, ...chips];
-  if (used.length === 0) {
-    return [];
-  }
-  const found = await Promise.all(used);
-  return [...sharingWarning(payload), ...found.filter((warning) => warning !== undefined)];
+  const found = await Promise.all([...queues, ...chips]);
+  return found.filter((warning) => warning !== undefined);
 };

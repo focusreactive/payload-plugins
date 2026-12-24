@@ -68,7 +68,7 @@ plugins: {
 
 Only if a collection has `enableQueryPresets: true` (sidebar queues and list chips need it), also add:
 collections: { 'payload-query-presets': 'payload-default' }
-and limit who may share a saved view, because queues and list chips find theirs by title. Follow step 3 of
+and limit who may share a saved view, because queues and list chips find theirs by title; the kit refuses to start with either until you do. Follow step 3 of
 "Queues" in the plugin's README: a `filterConstraints` function exported from `src/access.policy.ts` and set in
 `queryPresets` of the Payload config, with the roles from my answer.
 
