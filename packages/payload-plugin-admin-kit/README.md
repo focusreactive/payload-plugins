@@ -338,7 +338,7 @@ Widgets are built with factories from the package root. Every kind takes `label`
 | `metric` | `collection, date?, compare?: "previous-period", sum?, icon?, link?, spark?` | a figure with its change on the previous period |
 | `metrics` | `items`: keys of `metric` entries | up to four metrics as one band of divided tiles |
 | `timeSeries` | `collection, date, bucket?, compare?, sum?, mark?: "line" \| "columns", tone?` | counts or sums per day (7 and 30 days) or week (90), the previous period dashed |
-| `breakdown` | `collection, groupBy, date?, order?, top?, rest?, form?: "segmented" \| "bars", sum?` | shares per group; `rest` adds the groups past `top` as an "Other" row, without a link |
+| `breakdown` | `collection, groupBy, date?, order?, top?, rest?, form?: "segmented" \| "bars", sum?` | shares per group; `order` fixes the rows, so a status keeps its place and colour and shows 0 when nothing has it; `rest` adds the groups past `top` as an "Other" row, without a link |
 | `rankedList` | `collection, groupBy, date?, image?, top?, sum?, countBy?` | top groups as bars, with an optional thumbnail |
 | `recordList` | `collection, sort, row, date?, limit?` | rows with title, meta, status badge, date or age, image or glyph |
 | `queue` | `queue, row?, limit?, lateAfterHours?` | the rows of a [queue](#queues), oldest first, with "N waiting" |

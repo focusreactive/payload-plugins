@@ -1,4 +1,8 @@
+import type { PayloadRequest } from "payload";
+
 import { aggregateList } from "../../data";
+import { optionLabel, optionsOf, optionValue } from "../../option-label";
+import { fieldAt } from "../../paths";
 import type { AggregateGroup, BreakdownModel, BreakdownSpec, WidgetState } from "../../types";
 import type { ViewerList } from "../../viewer-list";
 import { type KindContext, narrowingOf, type QuerySpec, settleQuery } from "../context";
@@ -6,13 +10,29 @@ import { type KindContext, narrowingOf, type QuerySpec, settleQuery } from "../c
 export const groupHref = (list: ViewerList, field: string, key: string) =>
   list.narrow({ where: { [field]: { equals: key } } }).href;
 
-const ordered = (groups: AggregateGroup[], order: string[] | undefined) =>
-  order
-    ? [
-        ...order.flatMap((key) => groups.filter((group) => group.key === key)),
-        ...groups.filter((group) => !order.includes(group.key)),
-      ]
-    : groups;
+const ordered = (
+  req: PayloadRequest,
+  {
+    collection,
+    groupBy,
+    order,
+  }: Pick<QuerySpec<BreakdownSpec>, "collection" | "groupBy" | "order">,
+  groups: AggregateGroup[]
+): AggregateGroup[] => {
+  if (!order) {
+    return groups;
+  }
+
+  const options = optionsOf(fieldAt(req, collection, groupBy));
+  const listed = order.flatMap((key) => {
+    const found = groups.filter((group) => group.key === key);
+    const known = options?.some((option) => optionValue(option) === key);
+    return found.length === 0 && known
+      ? [{ key, label: optionLabel(options, key, req.i18n), value: 0 }]
+      : found;
+  });
+  return [...listed, ...groups.filter((group) => !order.includes(group.key))];
+};
 
 export const loadBreakdown = (
   ctx: KindContext,
@@ -33,7 +53,7 @@ export const loadBreakdown = (
         countBy: spec.countBy,
       });
 
-      const named = ordered(result.groups ?? [], spec.order);
+      const named = ordered(ctx.req, spec, result.groups ?? []);
       const shown = spec.top === undefined ? named : named.slice(0, spec.top);
       const rest = named.slice(shown.length).reduce((sum, group) => sum + group.value, 0);
       const other = (result.other?.value ?? 0) + (spec.rest ? rest : 0);

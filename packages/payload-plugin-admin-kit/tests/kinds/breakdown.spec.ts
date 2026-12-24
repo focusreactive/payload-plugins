@@ -59,7 +59,7 @@ describe("breakdown", () => {
     order: ["new", "inProgress", "quoted", "closed"],
   });
 
-  it("groups in the configured order with option labels and list links that keep the window", async () => {
+  it("groups in the configured order, empty ones included, with option labels and list links that keep the window", async () => {
     const result = await loadBreakdown(
       context([
         quote(1, { status: "quoted" }),
@@ -80,6 +80,7 @@ describe("breakdown", () => {
             value: 1,
             href: expect.stringMatching(/^memory:quoteRequests/u),
           },
+          expect.objectContaining({ key: "inProgress", label: "In progress", value: 0 }),
           expect.objectContaining({ key: "quoted", label: "Quoted", value: 2 }),
           expect.objectContaining({ key: "closed", value: 1 }),
         ],
