@@ -1,93 +1,66 @@
-# Agent check
+# Checking the result
 
-*Loaded at step 4: once on the admin as it is, for the "before" clicks, and again after the build for the whole check. The agent checks that the basics work and feel natural; the session owner reviews after it.*
+Try the finished admin the way an editor would, and fix what doesn't work before the lead sees it.
 
-## Contents
+Use the `agent-browser` tool, and run `agent-browser skills get core` first for its current commands. If you can't open a browser at all, tell the lead that this check wasn't done.
 
-- The browser
-- Clicks per job
-- The walk
-- What counts as a defect
-- Fresh-eyes review
-- The report
+Keep a separate signed-in session for each role and one for the user without a role.
 
-## The browser
+## Count the clicks
 
-Use agent-browser. Run `agent-browser skills get core` before the first command and drive it the way that guide says, because its commands change between versions.
-If `agent-browser` is not on the path, run it as `npx agent-browser`. If no browser can be opened at all, report the agent check as not done, with the error, and never hand over as if it passed.
+For each job and each role that does it, count the clicks from the first page after sign-in to the place where the work happens: the record, the form, or the list if that's where they work. Typing doesn't count. Do this once before you change anything and once at the end, and put both in `docs/admin-experience.md`.
 
-Sign in once per role into its own named session, so each role's cookies stay apart. Use the local test users (one per role, and one without a role); create a missing one in the local database only.
+Every main job should start with one click from the dashboard or the sidebar, and no job should take more clicks than before. Settings that people rarely touch may take one more, since they move out of the sidebar.
 
-## Clicks per job
+## Go through the admin
 
-For every job in the findings and every role that does it, count the clicks from `/admin` right after sign-in to the screen where the job's work happens (the list filtered to the right rows, the document, the create form). A click is one activation of a link, button or menu; typing does not count.
+Reset the test users' dashboards first, so that you see the new defaults.
 
-- **Before**: on the admin as it is, before any edit in step 4.
-- **After**: on the built admin, with the same jobs, roles and end screens.
-- Put both in the "Clicks per job" table of `docs/admin-experience.md`.
+As each role, do every job in the findings. Open every sidebar entry and every link on the dashboard. Then try what the role may use, and make sure the controls it may not use don't appear:
 
-The bar: every main job starts from the dashboard or the sidebar in one click, and no job takes more clicks after than before. A job that misses either is a defect.
+- **Date range:** every range changes the figures and charts that depend on it, leaves the all-time figures alone, and survives a reload.
+- **Charts:** you can read the values with the mouse and with the arrow keys.
+- **Search:** you can find and open a record from the keyboard, and nothing appears that this role can't read.
+- **Create:** the menu offers only what this role may create, and creating a record works.
+- **Saved views:** someone who may not share views gets an error when they try.
+- **Sidebar:** a closed group stays closed after a reload, and opens when you visit a page inside it.
+- **Settings:** a widget you switch on or off stays that way after a reload, and the reset brings back the defaults.
+- **Motion:** the content animates between pages while the sidebar and top bar stay still. With reduced motion switched on in the browser, those animations stop.
+- **Your own widgets:** each one looks right while it loads, when it's empty, when access is denied and when it fails.
 
-## The walk
+As the user without a role, confirm that you see nothing meant for a role, including when you open a custom page by its address.
 
-Clear each test user's saved dashboard layout first, because a saved layout hides the role's new default.
+## Take screenshots
 
-For every role, walk every job of that role from the dashboard, the sidebar or "+ Create", and open each sidebar entry and each dashboard widget link once. Then, as each role:
+For each role, take the dashboard, open sidebar, search, Create form, settings, restyled list and edit form. Take the login page too. Do this in light and dark, at 1280, 1440 and 1920 pixels. Force the theme each time, because Payload follows the browser's setting and you can end up with the same theme twice. For each further language, one theme and one width are enough.
 
-- switch the date range through 7, 30 and 90 days and check that every number and chart changes and the URL keeps `?range=`;
-- hover and arrow-key through one chart and read its tooltip;
-- open ⌘K, search a record from the demo data, open it with the arrow keys and Enter, and check that no group the role cannot read appears;
-- open "+ Create", check it lists only what the role may create, and create one record in the drawer;
-- collapse a sidebar group, reload, and check it stays collapsed and opens when you visit a page inside it;
-- open the gear, turn one widget on and one off, reload and check both choices held, then "Reset to default"; check Administration shows only what the role may read;
-- as the user without a role, check that nothing meant for a role shows: no Administration entry, no widget or sidebar entry with a `roles` list, "nothing found" on the address of each client view, and no search or widget switches unless the policy grants them;
-- move between pages and check the content animates in while the sidebar and top bar stay still, and that nothing moves with `prefers-reduced-motion: reduce` emulated.
+Name the files `<role>-<screen>-<theme>-<width>.png`, with the language at the end if it isn't the main one, and keep them out of the client's source code.
 
-Take screenshots of the dashboard, the sidebar with every group open, the search dialog, the create drawer, the settings modal, the restyled list and edit views and the login screen:
+## What to fix
 
-- in the light theme and the dark theme, forcing each one: set the theme in Payload's account settings, or emulate `prefers-color-scheme` in the browser (`agent-browser set media light` or `dark`, then reload), because Payload's automatic theme follows the browser and an unforced run takes the same theme twice;
-- at 1280, 1440 and 1920 pixels wide;
-- in every admin language the config enables (`i18n.supportedLanguages`), at one width and theme for the second and later languages.
+- **Broken:** browser errors, failed requests, dead links, blank spaces where something should be, warnings from the kit in the server log.
+- **Wrong access:** someone sees something they shouldn't, or can't find something they need.
+- **Wrong numbers:** a count doesn't match the list it opens, or a queue doesn't start with whatever has waited longest.
+- **Hard to read:** cut-off or overlapping text, uneven cards, contrast below 4.5:1.
+- **Unclear words:** anything that breaks [admin-rules.md](admin-rules.md).
+- **Generic:** a screen that still looks like standard Payload, a dashboard that could belong to another client, or a placeholder picture.
 
-Name each file `<role>-<screen>-<theme>-<width>[-<lang>].png`, and keep them with the run's evidence, outside the client repo's source.
+After each fix, check the affected role again.
 
-## What counts as a defect
+## Get a second opinion
 
-Record every one of these, as each role:
+Start a separate agent on a strong model and give it only the screenshots. Don't explain the project, because you want to know what a new editor would notice. Ask it:
 
-- a console error or a failed request on any page walked;
-- a link that leads to a 404, Payload's unauthorized screen, or an empty page;
-- an import-map error ("PayloadComponent not found" or a blank where a component belongs): run `generate:importmap` again and restart;
-- an entry, count or widget a role sees but must not, or one it needs and cannot see (compare with the findings' Roles table);
-- anything a user without a role can see or open that the findings give to a role;
-- a count that differs from the row count of the list its link opens, or a queue whose list does not start with the record that has waited longest;
-- a word from the banned list in [`admin-rules.md`](admin-rules.md) anywhere in the sidebar or on the dashboard;
-- broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, cards in a row of different heights, text below 4.5:1 contrast;
-- a screen that looks like stock Payload: default greys, default type, a widget with no question behind it;
-- a dashboard with the same kinds in the same order as an earlier client's (compare the screenshots), unless the findings show the same jobs;
-- a placeholder picture, or a picture loaded from a host that is neither the client's nor the admin's own;
-- a widget whose empty text does not say what fills it;
-- a kit warning in the dev server log from startup on; each starts with `admin-kit:` and names what to fix.
+> These are screenshots of a CMS admin. List everything that would trouble an editor here: anything broken, confusing, inconsistent or hard to read, and any word they'd have to be taught. For each, name the screenshot and say how sure you are.
 
-Fix each defect, then walk the affected role again.
+Check each point in the running admin and fix the real ones.
 
-## Fresh-eyes review
+## Report
 
-Start a separate agent with the screenshots only. Give it no findings, no prototype and no reasoning, because the point is what an editor sees cold. Set its model and effort explicitly (a strong model for judgment, high effort). Its prompt:
+Give the lead:
 
-- "These are screenshots of a CMS admin, per role, theme, width and language. List every problem an editor of this site would hit: anything broken, confusing, inconsistent, hard to read, or that uses a word they would have to be taught. Report everything you see, however small. For each, name the screenshot file, what is wrong, and a grade 1-10 for how sure you are, saying what would change your mind for anything under 7."
-- Give it an absolute path to write its report to before it replies.
-
-Read its report, check each item against the running admin, fix what is real, and list what you did not fix with the reason.
-
-## The report
-
-Hand to the session owner:
-
-- the click table, before and after, per role;
-- the screenshots (or their folder);
-- the defects found, each fixed or open with its reason;
-- the fresh-eyes report and what was done about each item;
-- anything not checked and why (for example "no second admin language configured").
-
-Done when the report has every part above and no defect is open without a reason.
+- the clicks before and after;
+- the screenshots;
+- what you found and fixed, what's still open, and why;
+- what the second opinion raised and what you did about it;
+- anything you couldn't check.
