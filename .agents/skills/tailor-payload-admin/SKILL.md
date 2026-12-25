@@ -7,6 +7,16 @@ description: Shape a client's Payload admin around the work their editors do - b
 
 By the end, the client has an admin that is clearly theirs. It carries their brand, uses their words, and shows each role only what that role needs. Every regular job starts one click away, from the dashboard or the sidebar.
 
+## Why we do this
+
+Payload's standard admin has to suit any project, so it's organised around collections and fields. Editors think in jobs: answer a request, publish a story, update a price. In the standard admin they search through lists, learn developers' words, and miss work that nobody pointed out to them.
+
+The admin is also the part of a project the client's team uses every day. If it looks and works like everyone else's, it feels unfinished, however good the website is.
+
+So when these instructions don't cover a choice, pick what saves an editor time or makes a screen easier to understand. A plain list of what's waiting is better than an impressive chart nobody acts on. If the standard admin already does a job well, leave it alone.
+
+## How it works
+
 There are four steps. The first three each end with a question to the **project lead**, the person you're working with in this session. Wait for the answer before you go on.
 
 ## Before you start
