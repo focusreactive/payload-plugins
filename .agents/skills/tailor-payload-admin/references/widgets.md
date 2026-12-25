@@ -22,7 +22,7 @@ Start with one of the kit's own kinds. If it looks right but needs different dat
 ## Leave out
 
 - Decoration: clocks, greetings, charts that answer no question.
-- Links that are already in the sidebar.
+- Links that are already in the sidebar. People can pin the ones they use most there.
 - Numbers nobody can do anything about.
 
 Record what you left out and why, so it isn't suggested again.

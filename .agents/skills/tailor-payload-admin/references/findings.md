@@ -30,7 +30,7 @@ Describe what goes wrong for the editor: "New requests are mixed in with closed 
 Payload projects often have these. Look for them, and keep the ones your evidence shows:
 
 - Work that waits for someone can only be found by filtering a list.
-- The sidebar follows the order of the config, or uses developer names.
+- The sidebar follows the order of the config, uses developer names, or is one long list that people scroll through.
 - Site-wide settings are mixed in with everyday content.
 - People see collections they never use.
 - Nobody notices when prices, opening hours or other facts go out of date.

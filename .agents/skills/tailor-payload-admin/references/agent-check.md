@@ -23,7 +23,10 @@ As each role, do every job in the findings. Open every sidebar entry and every l
 - **Search:** you can find and open a record from the keyboard, and nothing appears that this role can't read.
 - **Create:** the menu offers only what this role may create, and creating a record works.
 - **Saved views:** someone who may not share views gets an error when they try.
-- **Sidebar:** a closed group stays closed after a reload, and opens when you visit a page inside it. Collapse the whole sidebar: it stays collapsed on the next page and after a reload, every group shows its own icon, and each icon opens a menu you can use from the keyboard.
+- **Sidebar areas:** every area has its own icon and a caption you can read in full, and picking it shows its links. On any page, the area it belongs to is the one picked. What waits for someone shows its count on Home, and on its area when that panel isn't open.
+- **Sidebar, personal:** pin a link and open a record, then sign in from another browser. Both are on Home there. Sign in as another person: they have their own.
+- **Sidebar, collapsed:** collapse it, and it stays collapsed on the next page and after a reload. Each area opens its panel over the page, from the keyboard too, and Escape closes it. Home still leads to the pinned links.
+- **Phone:** at 390 pixels wide, the menu opens over the page with the same areas and closes when you follow a link.
 - **Settings:** a widget you switch on or off stays that way after a reload, and the reset brings back the defaults.
 - **Motion:** the content animates between pages while the sidebar and top bar stay still. With reduced motion switched on in the browser, those animations stop.
 - **Your own widgets:** each one looks right while it loads, when it's empty, when access is denied and when it fails.
@@ -32,7 +35,7 @@ As the user without a role, confirm that you see nothing meant for a role, inclu
 
 ## Take screenshots
 
-For each role, take the dashboard with the sidebar open and collapsed, search, Create form, settings, restyled list and edit form. Take the login page too. Do this in light and dark, at 1280, 1440 and 1920 pixels. Force the theme each time, because Payload follows the browser's setting and you can end up with the same theme twice. For each further language, one theme and one width are enough.
+For each role, take the dashboard with the sidebar open and collapsed, one other area of the sidebar, search, Create form, settings, restyled list and edit form. Take the login page too. Do this in light and dark, at 1280, 1440 and 1920 pixels. Force the theme each time, because Payload follows the browser's setting and you can end up with the same theme twice. For each further language, one theme and one width are enough.
 
 Name the files `<role>-<screen>-<theme>-<width>.png`, with the language at the end if it isn't the main one, and keep them out of the client's source code.
 
@@ -42,7 +45,7 @@ Name the files `<role>-<screen>-<theme>-<width>.png`, with the language at the e
 - **Wrong access:** someone sees something they shouldn't, or can't find something they need.
 - **Wrong numbers:** a count doesn't match the list it opens, or a queue doesn't start with whatever has waited longest.
 - **Hard to read:** cut-off or overlapping text, contrast below 4.5:1.
-- **Out of line:** card edges that don't share the same lines from row to row, a row that stops short, one card in another colour than the rest, a logo that disappears into the sidebar in one theme.
+- **Out of line:** card edges that don't share the same lines from row to row, a row that stops short, one card in another colour than the rest, a logo that disappears on the sidebar's Home panel in one theme.
 - **Unclear words:** anything that breaks [admin-rules.md](admin-rules.md).
 - **Generic:** a screen that still looks like standard Payload, a dashboard that could belong to another client, or a placeholder picture.
 

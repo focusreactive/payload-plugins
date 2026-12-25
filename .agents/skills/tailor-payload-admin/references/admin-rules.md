@@ -37,11 +37,16 @@ If a form still has an "Add Block" button, suggest a clearer singular label for 
 
 ## Organise the sidebar
 
-- Put what each role uses most at the top.
-- Group entries by the kind of work and give the groups titles: what you publish, what you build pages from, what you rarely change. If a role works through incoming requests or orders, those come first.
+The kit's sidebar has a rail of areas and one panel that shows the picked area. Each group you configure is an area. The kit adds Home itself, with the dashboard, everything that waits for someone, and each person's own pinned links and recent documents.
+
+- Aim for four to eight areas per role. A small admin may need fewer. With more, people have to read the rail instead of recognising the icons.
+- Group links by the kind of work, not by how the config is split: what you publish, what you build pages from, what comes in, what you rarely change. If a role works through incoming requests or orders, that area comes first.
+- Put what each role uses most at the top, on the rail and in each area. The first two links someone sees are pinned on their Home until they choose their own.
+- Name an area with one or two short words: "Events", "Leads", "Media". The caption has two short lines and the rest is cut.
+- Put each thing in one place. Don't list a collection in two areas, and don't add an area for things people can pin or find under recent documents.
 - Give work that waits for someone its own entry with a count, so that nobody has to filter a list to find it.
 - Settings that exist only once open directly, without a list in between. This works for Payload globals.
-- Give every group its own icon, one that says what's inside. People can fold the sidebar down to a strip of these icons, so two groups must never share one. Take them from the set the kit ships.
+- Give every area and every link an icon that says what it is. Two areas must never share one, because people find them by it. Take them from the set the kit ships.
 - Show each role only what it uses.
 
 ## Organise edit forms
