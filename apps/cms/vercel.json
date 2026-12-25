@@ -1,10 +1,11 @@
 {
   "installCommand": "rm -rf ../../packages/*/node_modules && bun install",
   "buildCommand": "cd ../.. && bunx turbo run build --filter='./packages/*' && cd apps/cms && bun run migrate && bun run build",
-  "crons": [
-    {
+  "schedules": {
+    "scheduled-publish": {
       "path": "/api/scheduled-publish/run",
+      "requestMethod": "GET",
       "schedule": "0 * * * *"
     }
-  ]
+  }
 }
