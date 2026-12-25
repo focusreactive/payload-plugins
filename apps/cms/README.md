@@ -144,10 +144,10 @@ cp .env.example .env
 | Variable                         | Required   | Description                                                                                  |
 | -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                   | Yes        | PostgreSQL connection string                                                                 |
-| `PAYLOAD_SECRET`                 | Yes        | Secret key for encrypting Payload data                                                       |
+| `PAYLOAD_SECRET`                 | Except on Neon | Secret key for encrypting Payload data                                                   |
 | `NEXT_PUBLIC_SERVER_URL`         | Yes        | Origin of this environment; becomes Payload's `serverURL` and the first trusted CSRF origin |
 | `CSRF_TRUSTED_ORIGINS`           | No         | More origins whose cookie requests Payload accepts, comma-separated                          |
-| `CRON_SECRET`                    | No         | Secret of the scheduled-publishing cron; the run endpoint exists only when it is set        |
+| `CRON_SECRET`                    | Outside Vercel | Secret your cron sends to `/api/scheduled-publish/run`; on Vercel a private function publishes on schedule and needs none |
 | `BLOB_READ_WRITE_TOKEN`          | Production | Vercel Blob storage token for media uploads                                                  |
 | `OPENAI_API_KEY`                 | No         | Enables SEO meta generation, AI translations and semantic search embeddings                  |
 | `OIDC_ISSUER`                    | No         | OIDC provider URL for SSO                                                                    |
@@ -161,6 +161,10 @@ cp .env.example .env
 | `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Label of the SSO login button; Google and Microsoft issuers get their own name and logo      |
 | `MCP_UPLOAD_ALLOWED_HOSTS`       | No         | Hostnames the MCP `uploadImage` tool may download from; uploads by URL are off while empty  |
 | `PAYLOAD_MCP_LOCAL_AUTH_BYPASS`  | No         | Development only: `true` lets MCP calls to localhost act as a local admin without a key      |
+
+On Neon the app starts without `PAYLOAD_SECRET`: it derives the secret from the password that Neon generated for the database.
+When that password or the secret changes, everyone is signed out and API keys must be created again.
+Environments that share a database need the same secret, or an API key made in one does not work in the other.
 
 Each environment needs its own `NEXT_PUBLIC_SERVER_URL`, a preview deployment included: the admin sends its API requests there, and Payload refuses cookie requests from other origins.
 On Vercel the deployment's own URLs are trusted for CSRF without listing them.

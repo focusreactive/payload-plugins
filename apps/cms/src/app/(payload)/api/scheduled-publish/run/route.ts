@@ -1,4 +1,15 @@
 import config from "@payload-config";
-import { scheduledPublishRoute } from "@focus-reactive/payload-plugin-scheduling/next";
+import {
+  runScheduledPublish,
+  scheduledPublishRoute,
+} from "@focus-reactive/payload-plugin-scheduling/next";
 
-export const GET = scheduledPublishRoute({ config });
+const runWithSecret = scheduledPublishRoute({ config });
+
+const runInPrivateFunction = async () => {
+  await runScheduledPublish({ config });
+  return Response.json({ ok: true });
+};
+
+export const GET = runWithSecret;
+export const POST = process.env.VERCEL_ENV ? runInPrivateFunction : runWithSecret;
