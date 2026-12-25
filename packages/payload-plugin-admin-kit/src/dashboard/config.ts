@@ -15,13 +15,12 @@ import { viewerRoles } from "../roles";
 import { withDependencies } from "../sidebar/dependencies";
 import type {
   AdminKitOptions,
-  CreateEntry,
   DashboardLayouts,
   DashboardOptions,
   LayoutItem,
   WidgetSpec,
 } from "../types";
-import { refusal, specCollections, type WidgetViewer } from "./context";
+import { isLimited, refusal, widgetScope, type WidgetViewer } from "./context";
 
 const KIT_WIDGET = `${RSC}#KitWidget`;
 const HEADER = `${RSC}#DashboardHeader`;
@@ -82,7 +81,7 @@ const shownTo = async (
   const roles = viewerRoles(options, req.user);
   const needed = layoutFor(dashboard.layouts, roles).some((item) => {
     const spec = specOf(dashboard, item);
-    return spec && (spec.kind === "metrics" || specCollections(spec, options).length > 0);
+    return spec && (spec.kind === "metrics" || isLimited(widgetScope(spec, options)));
   });
   const permissions: SanitizedPermissions | undefined = needed
     ? await getAccessResults({ req })
@@ -174,43 +173,19 @@ const bandWarnings = (dashboard: DashboardOptions): string[] =>
       : []
   );
 
-const createSlugs = (entries: CreateEntry[] = []) =>
-  entries.map((entry) => (typeof entry === "string" ? entry : entry.collection));
-
-const namesIn = (
-  spec: WidgetSpec,
-  options: AdminKitOptions
-): Parameters<typeof unknownNames>[2] => {
-  switch (spec.kind) {
-    case "queue":
-      return { queue: [spec.queue] };
-    case "recent":
-    case "stale":
-      return { collection: spec.collections };
-    case "scheduled":
-      return { collection: spec.collections, global: spec.globals };
-    case "quickActions":
-      return { collection: createSlugs(spec.collections) };
-    case "metric":
-    case "metrics":
-    case "timeSeries":
-    case "breakdown":
-    case "rankedList":
-    case "recordList":
-    case "contentHealth":
-    case "photoCard":
-    case "heatmap":
-    case "custom":
-      return { collection: specCollections(spec, options) };
-    default:
-      spec satisfies never;
-      return {};
-  }
+const namesIn = (spec: WidgetSpec): Parameters<typeof unknownNames>[2] => {
+  // Without the options: queues and create.collections warn about their own names.
+  const { collections = [], globals } = widgetScope(spec, {});
+  return {
+    collection: collections.map(({ slug }) => slug),
+    global: globals,
+    queue: spec.kind === "queue" ? [spec.queue] : [],
+  };
 };
 
 const nameWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] =>
   Object.entries(options.dashboard?.widgets ?? {}).flatMap(([key, spec]) =>
-    unknownNames(config, options, namesIn(spec, options)).map(
+    unknownNames(config, options, namesIn(spec)).map(
       (name) =>
         `admin-kit: dashboard widget "${key}" names ${name}, which does not exist. Fix it in dashboard.widgets.${key}.`
     )

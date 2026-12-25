@@ -62,7 +62,7 @@ The plugin carries `order: 100`, so Payload applies it after the workflows, MCP 
 | Capability | Lets a user | Also needs |
 | --- | --- | --- |
 | `search` | open ⌘K search and call `GET /api/admin-kit/search` | read access to each searched collection, and the source's `roles` |
-| `customizeDashboard` | show, hide and reset their own widgets in the settings dialog, and call `/api/admin-kit/dashboard-settings`. It gates the kit's settings only: Payload lets every signed-in user write their own preferences, the stored layout included | read access to the widget's collection, and the widget's `roles` |
+| `customizeDashboard` | show, hide and reset their own widgets in the settings dialog, and call `/api/admin-kit/dashboard-settings`. It gates the kit's settings only: Payload lets every signed-in user write their own preferences, the stored layout included | the [access the widget needs](#dashboard), and the widget's `roles` |
 | `openView:<key>`, one per entry of `views` | open that custom view and see its sidebar entries | nothing: the component reads its data as the viewer |
 
 - A gate says who may use the feature at all. The `roles` lists in the options narrow it per source, widget or entry. Both must hold.
@@ -362,7 +362,7 @@ Override a kit string in your own translations, for example `i18n.translations.e
 
 The dashboard is Payload's modular dashboard. Every entry in `dashboard.widgets` is registered as a Payload widget with the slug `admin-kit-<key>`, and `layouts` give each role its default: the first of the viewer's roles with a key, else `default`. A layout item is `{ widget: "<key>", width }`, or `{ payloadWidget: "<slug>", width, data? }` for another plugin's widget (`workflows-plugin`) or Payload's own `collections`. The kit throws at startup when a catalog key equals a `payloadWidget` in the layouts. Widths are Payload's: `x-small` 25 %, `small` 33 %, `medium` 50 %, `large` 66 %, `x-large` 75 %, `full`.
 
-The default layout leaves out widgets whose collection the viewer cannot read and widgets whose `roles` exclude the viewer. A widget that reaches a layout anyway shows a "You can't open …" frame. So does every widget, `custom` ones included, for a user who may not open the admin: Payload's own widget action asks only for a session.
+The default layout and the settings dialog leave out widgets whose `roles` exclude the viewer and widgets the viewer lacks the access for. A widget needs read access to at least one collection it names; `quickActions` also needs create access there, and `scheduled` update access to a collection or global in its scope. A widget that names no collection is never left out for access. A widget that reaches a layout anyway shows a "You can't open …" frame. So does every widget, `custom` ones included, for a user who may not open the admin: Payload's own widget action asks only for a session.
 
 Each user shows and hides widgets in the [settings dialog](#settings). Payload's own "Dashboard ▾" edit menu (edit mode, add widget, reset) is hidden, so its unfiltered widget list is out of reach.
 

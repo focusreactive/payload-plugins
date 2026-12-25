@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AdminKitOptions, DashboardOptions } from "../src/types";
+import type { AdminKitOptions, DashboardOptions, WidgetSpec } from "../src/types";
 import { ACCESS } from "./gates";
 
 const access = vi.hoisted(() => ({
@@ -32,6 +32,7 @@ vi.mock("payload", async (original) => ({
 
 const { applyDashboard, dashboardWarnings, layoutFor, visibleLayout } =
   await import("../src/dashboard/config");
+const { refusal } = await import("../src/dashboard/context");
 const factories = await import("../src/dashboard/factories");
 const { adminKitPlugin } = await import("../src/plugin");
 
@@ -332,6 +333,83 @@ describe("visibleLayout", () => {
         "widget" in item ? item.widget : item.payloadWidget
       )
     ).toEqual(["band", "pagesUpdated", WORKFLOWS]);
+  });
+});
+
+describe("refusal", () => {
+  const { contentHealth, metric, queue, quickActions, recent, scheduled, stale } = factories;
+  const withQueue: AdminKitOptions = {
+    queues: { review: { collection: "page", preset: "In review", label: "In review" } },
+  };
+  const collections = ["page", "post"];
+  const reason = (
+    spec: WidgetSpec,
+    entities: { collections?: object; globals?: object },
+    viewer: { roles?: string[]; options?: AdminKitOptions } = {}
+  ) =>
+    refusal(spec, {
+      options: viewer.options ?? withQueue,
+      roles: viewer.roles ?? [],
+      permissions: entities as unknown as SanitizedPermissions,
+    })?.reason;
+
+  it.each([
+    ["metric", metric({ label: "W", collection: "page" }), "read"],
+    ["queue", queue({ label: "W", queue: "review" }), "read"],
+    [
+      "contentHealth",
+      contentHealth({ label: "W", checks: [{ label: "C", collection: "page", where: {} }] }),
+      "read",
+    ],
+    ["recent", recent({ label: "W", collections }), "read"],
+    ["stale", stale({ label: "W", collections, days: 30 }), "read"],
+    ["quickActions", quickActions({ label: "W", collections }), "create"],
+    ["scheduled", scheduled({ label: "W", collections, globals: [] }), "update"],
+  ] as const)(
+    "asks for the access a %s widget needs on one of its collections",
+    (_kind, spec, needed) => {
+      expect(reason(spec, {})).toBe("collection");
+      expect(
+        reason(spec, { collections: { page: { read: true, [needed]: true } } })
+      ).toBeUndefined();
+      expect(reason(spec, { collections: { other: { read: true, [needed]: true } } })).toBe(
+        "collection"
+      );
+      if (needed !== "read") {
+        expect(reason(spec, { collections: { page: { read: true } } })).toBe("collection");
+        expect(reason(spec, { collections: { page: { [needed]: true } } })).toBe("collection");
+      }
+    }
+  );
+
+  it("shows a schedule to a viewer who may update a global in its scope", () => {
+    const updatable = { globals: { header: { read: true, update: true } } };
+    expect(reason(scheduled({ label: "W", collections }), updatable)).toBeUndefined();
+    expect(
+      reason(scheduled({ label: "W", collections, globals: ["header"] }), updatable)
+    ).toBeUndefined();
+    expect(reason(scheduled({ label: "W", collections, globals: ["footer"] }), updatable)).toBe(
+      "collection"
+    );
+  });
+
+  it("takes quick actions from the create menu, with each entry's roles", () => {
+    const menu = { create: { collections: [{ collection: "page", roles: ["admin"] }] } };
+    const creatable = { collections: { page: { read: true, create: true } } };
+    const spec = quickActions({ label: "W" });
+    expect(reason(spec, creatable, { options: menu, roles: ["admin"] })).toBeUndefined();
+    expect(reason(spec, creatable, { options: menu, roles: ["editor"] })).toBe("collection");
+  });
+
+  it("refuses no widget that names no collection", () => {
+    for (const spec of [
+      quickActions({ label: "W" }),
+      scheduled({ label: "W" }),
+      queue({ label: "W", queue: "gone" }),
+      metric({ label: "W", load: async () => ({ value: 1 }) }),
+    ]) {
+      expect(reason(spec, {})).toBeUndefined();
+    }
   });
 });
 

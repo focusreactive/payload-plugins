@@ -16,7 +16,7 @@ import type {
 import type { SavedViews } from "../saved-view";
 import { withTimeLimit } from "../time-limit";
 import type { Narrowing, ViewerList, ViewerListArgs } from "../viewer-list";
-import { canRead, labelText, translate } from "./shared";
+import { labelText, translate } from "./shared";
 
 export type KindLists = { open(args: ViewerListArgs): ViewerList; savedViews: SavedViews };
 
@@ -101,7 +101,22 @@ export const linkHref = async (
   return view ? view.list.narrow(narrowing).href : list.href;
 };
 
-export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): string[] => {
+type ScopedCollection = { slug: string; roles?: string[] };
+
+// An undefined list means every collection or global.
+type WidgetScope = {
+  action: "read" | "create" | "update";
+  collections?: ScopedCollection[];
+  globals?: string[];
+};
+
+const reading = (slugs: string[] | undefined): WidgetScope => ({
+  action: "read",
+  collections: slugs?.map((slug) => ({ slug })),
+  globals: [],
+});
+
+export const widgetScope = (spec: WidgetSpec, options: AdminKitOptions): WidgetScope => {
   switch (spec.kind) {
     case "metric":
     case "timeSeries":
@@ -110,24 +125,60 @@ export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): str
     case "recordList":
     case "photoCard":
     case "heatmap":
-      return spec.load || !spec.collection ? [] : [spec.collection];
+      return reading(spec.load || !spec.collection ? undefined : [spec.collection]);
     case "queue": {
       const queues = options.queues ?? {};
-      return Object.hasOwn(queues, spec.queue) ? [queues[spec.queue]?.collection ?? ""] : [];
+      const queue = Object.hasOwn(queues, spec.queue) ? queues[spec.queue] : undefined;
+      return reading(queue && [queue.collection]);
     }
     case "contentHealth":
-      return spec.checks.map((check) => check.collection);
-    case "metrics":
-    case "quickActions":
+      return reading(spec.checks.map((check) => check.collection));
     case "recent":
-    case "scheduled":
     case "stale":
+      return reading(spec.collections);
+    case "scheduled":
+      return {
+        action: "update",
+        collections: spec.collections?.map((slug) => ({ slug })),
+        globals: spec.globals,
+      };
+    case "quickActions":
+      return {
+        action: "create",
+        collections: (spec.collections ?? options.create?.collections)?.map((entry) =>
+          typeof entry === "string"
+            ? { slug: entry }
+            : { slug: entry.collection, roles: entry.roles }
+        ),
+        globals: [],
+      };
+    case "metrics":
     case "custom":
-      return [];
+      return reading(undefined);
     default:
       spec satisfies never;
-      return [];
+      return reading(undefined);
   }
+};
+
+export const isLimited = ({ collections, globals }: WidgetScope): boolean =>
+  collections !== undefined && collections.length + (globals?.length ?? 0) > 0;
+
+type EntityAccess = { read?: unknown; create?: unknown; update?: unknown };
+
+const reaches = (
+  { action, collections = [], globals }: WidgetScope,
+  { permissions, roles }: WidgetViewer
+): boolean => {
+  const allows = (entity: EntityAccess | undefined) => Boolean(entity?.read && entity[action]);
+  return (
+    collections.some(
+      (entry) => allowedFor(entry.roles, roles) && allows(permissions?.collections?.[entry.slug])
+    ) ||
+    (globals ?? Object.keys(permissions?.globals ?? {})).some((slug) =>
+      allows(permissions?.globals?.[slug])
+    )
+  );
 };
 
 type Refusal = { reason: "roles" | "collection"; collection?: string };
@@ -136,11 +187,14 @@ const ownRefusal = (spec: WidgetSpec, viewer: WidgetViewer): Refusal | undefined
   if (!allowedFor(spec.roles, viewer.roles)) {
     return { reason: "roles" };
   }
-  const collections = specCollections(spec, viewer.options);
-  if (collections.length === 0 || collections.some((slug) => canRead(viewer.permissions, slug))) {
+  const scope = widgetScope(spec, viewer.options);
+  if (!isLimited(scope) || reaches(scope, viewer)) {
     return undefined;
   }
-  return { reason: "collection", collection: collections[0] };
+  return {
+    reason: "collection",
+    ...(scope.action === "read" ? { collection: scope.collections?.[0]?.slug } : {}),
+  };
 };
 
 export const bandMembers = (
