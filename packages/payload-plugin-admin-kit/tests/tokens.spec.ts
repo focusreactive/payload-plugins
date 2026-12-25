@@ -222,6 +222,28 @@ describe("tokensCss", () => {
     expect(variable(dark, "--ak-shadow-card")).toBe("none");
   });
 
+  it("uses muted for secondary text, unless elevation 500 is set", () => {
+    const tokens = parseTokens(brewlineTokens());
+    tokens.light.muted = "#4a4a4a";
+    expect(variable(block(tokensCss({ tokens }), ":root"), "--theme-elevation-500")).toBe(
+      tokens.light.elevation?.[500]
+    );
+
+    delete tokens.light.elevation;
+    const muted = block(tokensCss({ tokens }), ":root");
+    expect(variable(muted, "--theme-elevation-500")).toBe("#4a4a4a");
+    expect(variable(muted, "--ak-muted")).toBe("#4a4a4a");
+  });
+
+  it("warns about secondary text that is hard to read", () => {
+    const tokens = parseTokens(brewlineTokens());
+    tokens.dark.muted = "#5a605c";
+    delete tokens.dark.elevation;
+    const warnings = tokenWarnings(tokens).join("\n");
+    expect(warnings).toContain("dark theme: muted on canvas");
+    expect(warnings).toContain("dark theme: muted on surface");
+  });
+
   it("fills all eight breakdown slots, cycling a shorter palette", () => {
     for (let slot = 1; slot <= 8; slot += 1) {
       expect(variable(light, `--ak-breakdown-${slot}`)).toMatch(/^#[0-9a-f]{6}$/u);

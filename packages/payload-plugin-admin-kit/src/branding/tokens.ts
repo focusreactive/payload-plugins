@@ -21,7 +21,8 @@ const FONT = /^[\w\s,"'-]+$/u;
 const RADIUS_MAX = 32;
 
 const OPTIONAL = new Set<ColorToken>(["muted", "line", "sidebarLine", "photoCaption", "photoLink"]);
-const OPAQUE = new Set<ColorToken>(["surface", "ink", "positive", "warning", "negative"]);
+const OPAQUE = new Set<ColorToken>(["surface", "ink", "muted", "positive", "warning", "negative"]);
+const MUTED_STEP = 500;
 const COLOR_TOKENS = Object.keys(TOKEN_VARS) as ColorToken[];
 
 const ELEVATION_STEPS = Array.from({ length: 21 }, (_, index) => index * 50) as ElevationStep[];
@@ -142,6 +143,7 @@ export const elevationRamp = (theme: ThemeTokens): Record<ElevationStep, string>
     new Map<number, string>([
       [0, theme.surface],
       [1000, theme.ink],
+      ...(theme.muted ? [[MUTED_STEP, theme.muted] as const] : []),
       ...Object.entries(theme.elevation ?? {}).map(
         ([step, color]) => [Number(step), color] as const
       ),
@@ -255,7 +257,7 @@ const resolved = (theme: ThemeTokens): Record<ColorToken, string> => {
   return {
     ...theme,
     line: theme.line ?? elevation[100],
-    muted: theme.muted ?? elevation[500],
+    muted: elevation[MUTED_STEP],
     sidebarLine:
       theme.sidebarLine ??
       mix(theme.sidebar, over(theme.sidebarInk, theme.sidebar), SIDEBAR_LINE_MIX),
@@ -361,6 +363,8 @@ type Pair = [foreground: ColorToken, background: ColorToken, minimum: number];
 const PAIRS: Pair[] = [
   ["ink", "canvas", TEXT_MIN],
   ["ink", "surface", TEXT_MIN],
+  ["muted", "canvas", TEXT_MIN],
+  ["muted", "surface", TEXT_MIN],
   ["accentInk", "accent", TEXT_MIN],
   ["accentInk", "accentHover", TEXT_MIN],
   ["sidebarInk", "sidebar", TEXT_MIN],
