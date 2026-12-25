@@ -31,7 +31,10 @@ Record what you left out and why, so it isn't suggested again.
 
 - Start with the role's most frequent job. That may be a list of what's waiting, upcoming events or unfinished drafts. Start with numbers only if numbers are what this person looks for first.
 - Keep it short, usually six to nine widgets, with what matters most visible without scrolling. The rest can be available for people to switch on themselves.
-- Make each row fill the full width, using the widget widths Payload offers.
+- Keep the cards on the kit's grid. It has four equal columns, and each kind of widget has a sensible default size, so start without setting any. Change a size only when the content needs it.
+- Any number of widgets can share a row. If a role needs five or six small ones side by side, raise the number of columns for the whole dashboard instead of squeezing one row.
+- Match a band of numbers to the columns below it: four numbers above four columns, three above three. Otherwise its dividers line up with nothing.
+- Put widgets of similar height in one row, so that no card is mostly empty.
 - If people approve content and the project uses the workflows plugin, give them that plugin's widget.
 
 Two clients should rarely end up with the same dashboard. If yours looks like the kit's example or an earlier project, go back to the jobs.

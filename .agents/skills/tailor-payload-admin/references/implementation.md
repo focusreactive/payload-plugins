@@ -12,7 +12,7 @@ The setup prompt has questions about who may do what. Suggest the answers from t
 
 ## 2. Configure what was approved
 
-1. Set the branding (the colours and fonts from the client's website, as in [prototype.md](prototype.md)), sidebar, search, Create menu, settings and dashboards through the kit's options. Take the widgets from `docs/admin-widgets.md`.
+1. Set the branding (the colours, fonts and both logos from the client's website, as in [prototype.md](prototype.md)), sidebar, search, Create menu, settings and dashboards through the kit's options. Take the widgets from `docs/admin-widgets.md`.
 2. Create a saved view for every queue and every filter chip (the kit's `lists` option), in a migration or the seed, so that each database gets it.
 3. Load the fonts. Restyle the approved list and edit form with the components in the "Lists" section of the README.
 4. Write custom widgets last, and only for what the kit can't do. They belong in the client's repo. Read data through the kit's helpers, so that nobody sees records they can't open. Use Payload's own UI components for menus, pickers and dialogs, because they already work with a keyboard and a screen reader. If the admin has more than one language, translate the text in them.

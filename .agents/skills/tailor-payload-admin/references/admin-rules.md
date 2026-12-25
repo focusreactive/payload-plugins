@@ -41,7 +41,7 @@ If a form still has an "Add Block" button, suggest a clearer singular label for 
 - Group entries by the kind of work and give the groups titles: what you publish, what you build pages from, what you rarely change. If a role works through incoming requests or orders, those come first.
 - Give work that waits for someone its own entry with a count, so that nobody has to filter a list to find it.
 - Settings that exist only once open directly, without a list in between. This works for Payload globals.
-- Give every group an icon.
+- Give every group its own icon, one that says what's inside. People can fold the sidebar down to a strip of these icons, so two groups must never share one. Take them from the set the kit ships.
 - Show each role only what it uses.
 
 ## Organise edit forms
