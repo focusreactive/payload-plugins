@@ -12,4 +12,4 @@ const runInPrivateFunction = async () => {
 };
 
 export const GET = runWithSecret;
-export const POST = process.env.VERCEL_ENV ? runInPrivateFunction : runWithSecret;
+export const POST = process.env.VERCEL_DEPLOYMENT_ID ? runInPrivateFunction : runWithSecret;

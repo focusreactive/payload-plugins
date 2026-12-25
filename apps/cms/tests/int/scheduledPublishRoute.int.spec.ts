@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe("the scheduled publish run route", () => {
   it("lets the scheduler in without a secret on Vercel", async () => {
-    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_DEPLOYMENT_ID", "dpl_test");
     expect((await call("POST")).status).toBe(200);
     expect(runScheduledPublish).toHaveBeenCalledTimes(1);
     expect((await call("GET")).status).toBe(401);
@@ -42,8 +42,9 @@ describe("the scheduled publish run route", () => {
     expect(vercelConfig.schedules["scheduled-publish"].function).toBe("api/scheduled-publish/run");
   });
 
-  it("asks for the secret on any other host", async () => {
-    vi.stubEnv("VERCEL_ENV", "");
+  it("asks for the secret on any other host, also when it names itself production", async () => {
+    vi.stubEnv("VERCEL_DEPLOYMENT_ID", "");
+    vi.stubEnv("VERCEL_ENV", "production");
     expect((await call("POST")).status).toBe(401);
     expect((await call("GET")).status).toBe(401);
     expect(runScheduledPublish).not.toHaveBeenCalled();

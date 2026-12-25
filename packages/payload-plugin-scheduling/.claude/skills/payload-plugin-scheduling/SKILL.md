@@ -105,7 +105,7 @@ export const POST = async () => {
 
 `function` is the path in the build output, not the source file. `runScheduledPublish` checks no secret: the `schedule/v1beta` trigger is what keeps the route closed, so on any other host use `scheduledPublishRoute`. Hobby runs a schedule at most every 15 minutes, Pro every minute. New schedules stay off in preview deployments until enabled.
 
-To keep the secret on Vercel, leave the `GET` handler, remove the `functions` entry and use `"path": "/api/scheduled-publish/run", "requestMethod": "GET"` instead of `function`; Vercel sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET`.
+To keep the secret on Vercel, leave only the `GET` handler, remove the `functions` entry and use `"path": "/api/scheduled-publish/run", "requestMethod": "GET"` instead of `function`; Vercel sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET`.
 
 #### External cron / curl
 

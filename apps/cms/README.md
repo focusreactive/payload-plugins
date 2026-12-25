@@ -165,6 +165,8 @@ cp .env.example .env
 On Neon the app starts without `PAYLOAD_SECRET`: it derives the secret from the password that Neon generated for the database.
 When that password or the secret changes, everyone is signed out and API keys must be created again.
 Environments that share a database need the same secret, or an API key made in one does not work in the other.
+A Neon preview branch keeps the password of the production branch unless that branch is protected, so previews get the production secret too.
+Set `PAYLOAD_SECRET` for Production when people who deploy previews must not reach the production admin.
 
 Each environment needs its own `NEXT_PUBLIC_SERVER_URL`, a preview deployment included: the admin sends its API requests there, and Payload refuses cookie requests from other origins.
 On Vercel the deployment's own URLs are trusted for CSRF without listing them.

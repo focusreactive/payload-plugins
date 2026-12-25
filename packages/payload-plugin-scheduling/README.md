@@ -175,11 +175,11 @@ In `vercel.json`, the trigger makes the function private, and the schedule names
 
 `runScheduledPublish` does steps 2 to 4 above and throws when running the queue fails.
 It checks no secret, so without that trigger, or on another host, anyone can call this route.
-If the project also runs outside Vercel, export `scheduledPublishRoute({ config })` when `process.env.VERCEL_ENV` is not set.
+If the project also runs outside Vercel, keep the `GET` handler for the cron there, and export `scheduledPublishRoute({ config })` as `POST` while `process.env.VERCEL_DEPLOYMENT_ID` is not set.
 
 The plugin's `secret` option may then stay empty on Vercel; the server logs a warning that you can ignore.
 
-To keep the secret on Vercel too, leave the `GET` handler, remove the `functions` entry and replace `function` with `"path": "/api/scheduled-publish/run", "requestMethod": "GET"`.
+To keep the secret on Vercel too, leave only the `GET` handler, remove the `functions` entry and replace `function` with `"path": "/api/scheduled-publish/run", "requestMethod": "GET"`.
 Set `CRON_SECRET` in the project settings and pass it to the plugin's `secret` option; Vercel sends it as `Authorization: Bearer $CRON_SECRET`.
 
 A schedule runs at most every 15 minutes on the Hobby plan and every minute on Pro.
