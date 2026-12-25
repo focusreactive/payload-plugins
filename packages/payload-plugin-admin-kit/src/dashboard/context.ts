@@ -5,17 +5,15 @@ import { AggregateLimitError, isForbidden } from "../data";
 import { allowedFor } from "../roles";
 import type {
   AdminKitOptions,
-  Loader,
   MetricSpec,
   MetricsSpec,
   Range,
-  WidgetLink,
   WidgetSpec,
   WidgetState,
 } from "../types";
 import type { SavedViews } from "../saved-view";
 import { withTimeLimit } from "../time-limit";
-import type { Narrowing, ViewerList, ViewerListArgs } from "../viewer-list";
+import type { ViewerList, ViewerListArgs } from "../viewer-list";
 import { labelText, translate } from "./shared";
 
 export type KindLists = { open(args: ViewerListArgs): ViewerList; savedViews: SavedViews };
@@ -37,7 +35,7 @@ export const ready = <M>(model: M): WidgetState<M> => ({ state: "ready", model }
 
 export const settle = async <M>(
   ctx: KindContext,
-  { collection, label }: { collection?: string; label: string },
+  { label, listHref }: { label: string; listHref?: () => string | undefined },
   run: () => Promise<WidgetState<M>>
 ): Promise<WidgetState<M>> => {
   try {
@@ -47,10 +45,11 @@ export const settle = async <M>(
       return { state: "no-access", label };
     }
     if (error instanceof AggregateLimitError) {
+      const href = listHref?.();
       return {
         state: "error",
         message: translate(ctx.req)("widgetTooMany"),
-        ...(collection ? { href: ctx.lists.open({ collection }).href } : {}),
+        ...(href ? { href } : {}),
       };
     }
     ctx.req.payload.logger.error({ err: error, msg: `admin-kit: the "${ctx.key}" widget failed` });
@@ -60,46 +59,6 @@ export const settle = async <M>(
 
 export const specLabel = (req: PayloadRequest, spec: WidgetSpec, key: string) =>
   labelText(req, spec.label, key);
-
-export type QuerySpec<S> = Extract<S, { load?: undefined }>;
-
-export const settleQuery = <M, Q extends { collection: string }>(
-  ctx: KindContext,
-  spec: Pick<WidgetSpec, "label"> & ((Q & { load?: undefined }) | { load: Loader<M> }),
-  query: (spec: Q) => Promise<M | undefined>,
-  isEmpty: (model: M) => boolean = () => false
-): Promise<WidgetState<M>> => {
-  const label = labelText(ctx.req, spec.label, ctx.key);
-  const collection = spec.load ? undefined : spec.collection;
-  return settle(ctx, { collection, label }, async () => {
-    const model = await (spec.load ? spec.load({ req: ctx.req, range: ctx.range }) : query(spec));
-    return model === undefined || isEmpty(model) ? { state: "empty" } : ready(model);
-  });
-};
-
-export const narrowingOf = (
-  { range: { from, to } }: KindContext,
-  { where, date, draft }: Omit<Narrowing, "window"> & { date?: string }
-): Narrowing => ({ where, window: date ? { field: date, from, to } : undefined, draft });
-
-export const linkHref = async (
-  ctx: KindContext,
-  list: ViewerList,
-  link: WidgetLink | undefined,
-  narrowing: Narrowing
-): Promise<string | undefined> => {
-  if (!link) {
-    return undefined;
-  }
-  if (link === "list") {
-    return list.href;
-  }
-  if ("href" in link) {
-    return link.href;
-  }
-  const view = await ctx.lists.savedViews.find({ collection: list.collection, title: link.preset });
-  return view ? view.list.narrow(narrowing).href : list.href;
-};
 
 type ScopedCollection = { slug: string; roles?: string[] };
 

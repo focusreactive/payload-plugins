@@ -12,6 +12,10 @@ _Avoid_: list query, filtered count, list read
 A shared Payload query preset, named by its title on a collection.
 _Avoid_: preset (alone), chip, filter
 
+**Widget query**:
+The **viewer list** a widget reads, narrowed by its own filter, draft choice and the dashboard's range, with the totals and link that come from it.
+_Avoid_: narrowing, widget filter
+
 **Queue**:
 A saved view given a key in the kit's options, so sidebar entries and the `queue` widget can name it.
 _Avoid_: work queue, saved queue

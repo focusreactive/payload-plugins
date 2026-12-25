@@ -415,7 +415,7 @@ A link opens the rows its number counts, with one condition on a `{ preset }` li
 
 Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. A `custom` widget that throws gets the same error frame, and one that has not answered yet the same skeleton, so neither takes the page down; Next logs what it threw. A kit widget whose read fails or takes longer than 30 seconds, a `load` included, shows the error state, and the server log names the widget; in a band only that metric does. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
 
-Aggregations run with the viewer's access. A plain total is a count and reads no rows. Buckets, groups and sums read rows, at most 10 000 per window; above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here". A sum over a field the viewer may not read shows the no-access state.
+Aggregations run with the viewer's access. A plain total is a count and reads no rows. Buckets, groups and sums read rows, at most 10 000 per window; above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here", with a link to the widget's own list, filtered to the rows it would have read. A sum over a field the viewer may not read shows the no-access state.
 
 A layout naming an unknown key is a development warning, not an error. A user who saved their own layout keeps it: a new role default shows as "New for your role" in the settings dialog until they switch it on or off, or press **Reset to default**.
 

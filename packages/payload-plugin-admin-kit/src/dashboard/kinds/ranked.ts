@@ -1,7 +1,8 @@
-import { aggregateList, findAsViewer } from "../../data";
+import { findAsViewer } from "../../data";
 import { thumbnailAt } from "../../image";
 import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types";
-import { type KindContext, linkHref, narrowingOf, type QuerySpec, settleQuery } from "../context";
+import type { KindContext } from "../context";
+import { type QuerySpec, settleQuery } from "../query";
 import { documentHref } from "../shared";
 import { depthFor, relationOf } from "../values";
 import { groupHref } from "./breakdown";
@@ -38,18 +39,9 @@ export const loadRanked = (
   settleQuery(
     ctx,
     widget,
-    async (spec: QuerySpec<RankedListSpec>) => {
-      const { collection, groupBy } = spec;
-      const narrowing = narrowingOf(ctx, spec);
-      const list = ctx.lists.open({ collection, ...narrowing });
-      const result = await aggregateList(ctx.req, list, {
-        collection,
-        date: spec.date,
-        range: spec.date ? ctx.range : undefined,
-        groupBy,
-        sum: spec.sum,
-        countBy: spec.countBy,
-      });
+    async (query, spec: QuerySpec<RankedListSpec>) => {
+      const { collection, groupBy, sum, countBy } = spec;
+      const result = await query.totals({ groupBy, sum, countBy });
       const top = (result.groups ?? [])
         .filter((group) => group.value > 0)
         .slice(0, spec.top ?? DEFAULT_TOP);
@@ -67,7 +59,7 @@ export const loadRanked = (
               spec.image
             )
           : new Map<string, Image>();
-      const href = await linkHref(ctx, list, spec.link, narrowing);
+      const href = await query.link();
       return {
         total: result.total,
         ...(href ? { href } : {}),
@@ -80,7 +72,7 @@ export const loadRanked = (
             ...(image ? { image: { src: image.src, alt: image.alt || group.label } } : {}),
             href: related
               ? documentHref(ctx.req, related, group.key)
-              : groupHref(list, groupBy, group.key),
+              : groupHref(query.list, groupBy, group.key),
           };
         }),
       };

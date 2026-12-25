@@ -171,15 +171,28 @@ describe("metric", () => {
     });
   });
 
-  it("shows the limit error with the list link when a sum has too many rows", async () => {
-    const many = Array.from({ length: 10_001 }, (_, id) => ({ id, createdAt: daysBefore(1) }));
+  it("links the limit error to the rows the sum would have read, whatever the widget links to", async () => {
+    const many = Array.from({ length: 10_001 }, (_, id) => ({
+      id,
+      createdAt: daysBefore(1),
+      status: "new",
+    }));
     const ctx = context(many);
-    const revenue = metric({ ...quotes, label: "Revenue", sum: "total" });
+    const where = { status: { equals: "new" } };
+    const revenue = metric({
+      ...quotes,
+      label: "Revenue",
+      sum: "total",
+      where,
+      link: { href: "/admin/reports" },
+    });
     const result = await loadMetric(ctx, revenue);
     expect(result).toMatchObject({ state: "error", message: "adminKit:widgetTooMany" });
     expect(memoryHref((result as { href?: string }).href)).toEqual({
       path: "memory:quoteRequests",
       collection: "quoteRequests",
+      where,
+      window,
     });
   });
 

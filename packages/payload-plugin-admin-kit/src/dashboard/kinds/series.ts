@@ -1,6 +1,7 @@
-import { aggregateList, bucketFor } from "../../data";
+import { bucketFor } from "../../data";
 import type { Bucket, Range, SeriesModel, TimeSeriesSpec, WidgetState } from "../../types";
-import { type KindContext, linkHref, narrowingOf, type QuerySpec, settleQuery } from "../context";
+import type { KindContext } from "../context";
+import { type QuerySpec, settleQuery } from "../query";
 
 export const seriesBucket = (spec: TimeSeriesSpec, range: Range): Bucket =>
   spec.bucket && spec.bucket !== "auto" ? spec.bucket : bucketFor(range.days);
@@ -12,20 +13,10 @@ export const loadSeries = (
   settleQuery(
     ctx,
     widget,
-    async (spec: QuerySpec<TimeSeriesSpec>) => {
-      const { collection } = spec;
+    async (query, spec: QuerySpec<TimeSeriesSpec>) => {
       const compare = spec.compare === "previous-period";
       const bucket = seriesBucket(spec, ctx.range);
-      const narrowing = narrowingOf(ctx, spec);
-      const list = ctx.lists.open({ collection, ...narrowing });
-      const result = await aggregateList(ctx.req, list, {
-        collection,
-        date: spec.date,
-        range: ctx.range,
-        bucket,
-        compare,
-        sum: spec.sum,
-      });
+      const result = await query.totals({ bucket, compare, sum: spec.sum });
       return {
         bucket,
         total: result.total,
@@ -35,7 +26,7 @@ export const loadSeries = (
           current: point.value,
           ...(compare ? { previous: point.previous ?? 0 } : {}),
         })),
-        href: (await linkHref(ctx, list, spec.link, narrowing)) ?? list.href,
+        href: (await query.link()) ?? query.list.href,
       };
     },
     (model) => model.total === 0

@@ -1,5 +1,6 @@
 import type { RecordListSpec, RowsModel, WidgetState } from "../../types";
-import { type KindContext, linkHref, narrowingOf, type QuerySpec, settleQuery } from "../context";
+import type { KindContext } from "../context";
+import { type QuerySpec, settleQuery } from "../query";
 import { depthFor, publishedIds, rowItem, rowPaths } from "../values";
 
 const DEFAULT_LIMIT = 5;
@@ -11,11 +12,9 @@ export const loadRecords = (
   settleQuery(
     ctx,
     widget,
-    async (spec: QuerySpec<RecordListSpec>) => {
+    async (query, spec: QuerySpec<RecordListSpec>) => {
       const { collection } = spec;
-      const narrowing = narrowingOf(ctx, spec);
-      const list = ctx.lists.open({ collection, ...narrowing });
-      const { docs, totalDocs } = await list.rows({
+      const { docs, totalDocs } = await query.list.rows({
         sort: spec.sort,
         limit: spec.limit ?? DEFAULT_LIMIT,
         depth: depthFor({
@@ -26,7 +25,7 @@ export const loadRecords = (
       const published = await publishedIds(ctx.req, { collection, docs, row: spec.row });
       return {
         total: totalDocs,
-        href: (await linkHref(ctx, list, spec.link, narrowing)) ?? list.href,
+        href: (await query.link()) ?? query.list.href,
         rows: docs.map((doc) =>
           rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date, published })
         ),

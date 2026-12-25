@@ -157,10 +157,9 @@ describe("heatmap", () => {
 
   it("shows the limit error past the row limit", async () => {
     const many = Array.from({ length: 10_001 }, (_, id) => ({ id, createdAt: daysBefore(1) }));
-    expect(await loadHeatmap(context(many), when)).toMatchObject({
-      state: "error",
-      message: "adminKit:widgetTooMany",
-    });
+    const result = await loadHeatmap(context(many), when);
+    expect(result).toMatchObject({ state: "error", message: "adminKit:widgetTooMany" });
+    expect(memoryHref((result as { href?: string }).href)).toMatchObject({ window });
   });
 
   it("shows the empty state when the project's load finds nothing", async () => {

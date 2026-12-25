@@ -1,6 +1,7 @@
 import { coverAt } from "../../image";
 import type { PhotoCardSpec, PhotoModel, WidgetState } from "../../types";
-import { type KindContext, type QuerySpec, settleQuery } from "../context";
+import type { KindContext } from "../context";
+import { type QuerySpec, settleQuery } from "../query";
 import { documentTitle, labelText } from "../shared";
 import { depthFor, displayValue } from "../values";
 
@@ -8,9 +9,8 @@ export const loadPhoto = (
   ctx: KindContext,
   widget: PhotoCardSpec
 ): Promise<WidgetState<PhotoModel>> =>
-  settleQuery(ctx, widget, async (spec: QuerySpec<PhotoCardSpec>) => {
+  settleQuery(ctx, widget, async ({ list }, spec: QuerySpec<PhotoCardSpec>) => {
     const { collection, image } = spec;
-    const list = ctx.lists.open({ collection, where: spec.where, draft: spec.draft });
     const {
       docs: [doc],
     } = await list.rows({

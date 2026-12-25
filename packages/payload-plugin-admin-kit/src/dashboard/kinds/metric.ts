@@ -1,34 +1,19 @@
-import { aggregateList, bucketFor } from "../../data";
+import { bucketFor } from "../../data";
 import type { MetricModel, MetricSpec, MetricsModel, MetricsSpec, WidgetState } from "../../types";
-import {
-  bandMembers,
-  type KindContext,
-  linkHref,
-  narrowingOf,
-  type QuerySpec,
-  ready,
-  settleQuery,
-  specLabel,
-} from "../context";
+import { bandMembers, type KindContext, ready, specLabel } from "../context";
+import { type QuerySpec, settleQuery } from "../query";
 
 export const loadMetric = (
   ctx: KindContext,
   widget: MetricSpec
 ): Promise<WidgetState<MetricModel>> =>
-  settleQuery(ctx, widget, async (spec: QuerySpec<MetricSpec>) => {
-    const { collection } = spec;
-    const dated = spec.date !== undefined;
-    const narrowing = narrowingOf(ctx, spec);
-    const list = ctx.lists.open({ collection, ...narrowing });
-    const result = await aggregateList(ctx.req, list, {
-      collection,
-      date: spec.date,
-      range: dated ? ctx.range : undefined,
-      compare: dated && spec.compare === "previous-period",
-      bucket: dated && spec.spark ? bucketFor(ctx.range.days) : undefined,
+  settleQuery(ctx, widget, async (query, spec: QuerySpec<MetricSpec>) => {
+    const result = await query.totals({
+      compare: spec.compare === "previous-period",
+      bucket: spec.spark ? bucketFor(ctx.range.days) : undefined,
       sum: spec.sum,
     });
-    const href = await linkHref(ctx, list, spec.link, narrowing);
+    const href = await query.link();
     return {
       value: result.total,
       ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),

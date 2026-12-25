@@ -30,10 +30,6 @@ const run = async (
     collection: args.collection,
     where: args.where,
     draft: args.draft,
-    window:
-      args.range && args.date
-        ? { field: args.date, from: args.range.from, to: args.range.to }
-        : undefined,
   });
   return { result: await aggregateList(req, list, args), asked: lists.asked, req };
 };
@@ -259,7 +255,6 @@ describe("aggregate over a viewer list", () => {
     req.payload.find.mockRejectedValueOnce(forbidden());
     const lists = memoryLists({ leads: [{ id: 1, download: 10 }] });
     const result = await aggregateList(req, lists.open({ collection: "leads" }), {
-      collection: "leads",
       groupBy: "download",
     });
     expect(result.groups).toEqual([]);
@@ -271,10 +266,7 @@ describe("aggregate over a viewer list", () => {
     req.payload.find.mockRejectedValueOnce(new Error("Connection lost"));
     const lists = memoryLists({ leads: [{ id: 1, download: 10 }] });
     await expect(
-      aggregateList(req, lists.open({ collection: "leads" }), {
-        collection: "leads",
-        groupBy: "download",
-      })
+      aggregateList(req, lists.open({ collection: "leads" }), { groupBy: "download" })
     ).rejects.toThrow("Connection lost");
   });
 

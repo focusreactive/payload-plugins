@@ -394,15 +394,19 @@ const assertSummable = async (req: PayloadRequest, { collection, sum }: Aggregat
   }
 };
 
+export type ListTotals = Omit<AggregateArgs, "collection" | "where" | "draft">;
+
 export const aggregateList = async (
   req: PayloadRequest,
-  list: ViewerList,
-  args: AggregateArgs
+  source: ViewerList,
+  asked: ListTotals
 ): Promise<AggregateResult> => {
+  const args: AggregateArgs = { ...asked, collection: source.collection };
   await assertSummable(req, args);
 
   const { date, range, groupBy, maxRows = MAX_ROWS } = args;
   const window = range && date ? { ...range, field: date } : undefined;
+  const list = window ? source.narrow({ window }) : source;
   const query: Query = {
     req,
     list,
@@ -417,7 +421,7 @@ export const aggregateList = async (
     return aggregateByCounts(query);
   }
 
-  const source = window
+  const read = window
     ? list.narrow({
         window: {
           field: window.field,
@@ -426,10 +430,10 @@ export const aggregateList = async (
         },
       })
     : list;
-  if ((await source.count()) > maxRows) {
+  if ((await read.count()) > maxRows) {
     return aggregateByCounts(query);
   }
-  const docs = await source.capped({ select: selectOf([date, groupBy, args.sum]), maxRows });
+  const docs = await read.capped({ select: selectOf([date, groupBy, args.sum]), maxRows });
   // Rows can land between the count and the read.
   if (!docs) {
     return aggregateByCounts(query);
@@ -481,10 +485,6 @@ export const aggregate = (req: PayloadRequest, args: AggregateArgs): Promise<Agg
       collection: args.collection,
       where: args.where,
       draft: args.draft,
-      window:
-        args.range && args.date
-          ? { field: args.date, from: args.range.from, to: args.range.to }
-          : undefined,
     }),
     args
   );

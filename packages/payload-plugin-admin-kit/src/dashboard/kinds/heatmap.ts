@@ -2,7 +2,8 @@ import { MAX_ROWS } from "../../constants";
 import { AggregateLimitError, selectOf } from "../../data";
 import { valueAt } from "../../paths";
 import type { HeatmapModel, HeatmapSpec, WidgetState } from "../../types";
-import { type KindContext, narrowingOf, type QuerySpec, settleQuery } from "../context";
+import type { KindContext } from "../context";
+import { type QuerySpec, settleQuery } from "../query";
 
 const DEFAULT_BINS = 6;
 const WEEK = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2026, 10, 30 + index)));
@@ -16,11 +17,9 @@ export const loadHeatmap = (
   settleQuery(
     ctx,
     widget,
-    async (spec: QuerySpec<HeatmapSpec>) => {
+    async (query, spec: QuerySpec<HeatmapSpec>) => {
       const { collection, date } = spec;
-      const docs = await ctx.lists
-        .open({ collection, ...narrowingOf(ctx, spec) })
-        .capped({ select: selectOf([date]), maxRows: MAX_ROWS });
+      const docs = await query.list.capped({ select: selectOf([date]), maxRows: MAX_ROWS });
       if (!docs) {
         throw new AggregateLimitError(collection, MAX_ROWS);
       }
