@@ -48,7 +48,7 @@ export const schedulePublicationPlugin = createGuardedPlugin<
       });
     } else {
       console.warn(
-        `${PREFIX} The "secret" option is empty (likely CRON_SECRET is not set), so GET /api/${PLUGIN_NAME}/run is not registered.`
+        `${PREFIX} The "secret" option is empty, so GET /api/${PLUGIN_NAME}/run is not registered. That is fine when a private function calls runScheduledPublish. Otherwise set the secret (likely CRON_SECRET), or due documents stay unpublished.`
       );
     }
 

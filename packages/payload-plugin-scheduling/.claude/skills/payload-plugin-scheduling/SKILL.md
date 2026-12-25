@@ -74,18 +74,38 @@ The cron step is the delay you accept for a publish. With the route file an idle
 
 #### Vercel (`vercel.json`)
 
+Vercel Schedules (Beta) can run the route as a private function: no public URL, no secret. Replace the `GET` handler of the route file:
+
+```ts
+// app/(payload)/api/scheduled-publish/run/route.ts
+import config from "@payload-config";
+import { runScheduledPublish } from "@focus-reactive/payload-plugin-scheduling/next";
+
+export const POST = async () => {
+  await runScheduledPublish({ config });
+  return Response.json({ ok: true });
+};
+```
+
 ```json
 {
-  "crons": [
-    {
-      "path": "/api/scheduled-publish/run",
+  "functions": {
+    "app/(payload)/api/scheduled-publish/run/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "scheduled-publish": {
+      "function": "api/scheduled-publish/run",
       "schedule": "0 * * * *"
     }
-  ]
+  }
 }
 ```
 
-Vercel automatically sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET`. Set it in Vercel project settings and pass it to the plugin's `secret` option. The Hobby plan runs crons at most once a day; hourly or per-minute needs Pro.
+`function` is the path in the build output, not the source file. `runScheduledPublish` checks no secret: the `schedule/v1beta` trigger is what keeps the route closed, so on any other host use `scheduledPublishRoute`. Hobby runs a schedule at most every 15 minutes, Pro every minute. New schedules stay off in preview deployments until enabled.
+
+To keep the secret on Vercel, leave the `GET` handler, remove the `functions` entry and use `"path": "/api/scheduled-publish/run", "requestMethod": "GET"` instead of `function`; Vercel sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET`.
 
 #### External cron / curl
 
@@ -133,12 +153,12 @@ cron.schedule("*/5 * * * *", async () => {
 
 ## Pitfalls
 
-- **`secret` must be passed** - when it is empty the run endpoint is not registered and the server logs a warning. Store it in an environment variable, never in client-side code.
+- **`secret` must be passed** - when it is empty the run endpoint is not registered and the server logs a warning. Only a private function that calls `runScheduledPublish` works without it. Store it in an environment variable, never in client-side code.
 - **Jobs created by code need a `user`** - a `schedulePublish` job without a user who may update the document is refused.
 - **No CSS, no import map step** - unlike some other plugins, this one adds no UI components that need stylesheet imports or import map regeneration.
 - **No migration needed** - the plugin adds no new collections or tables; it only modifies collection/global config and registers a job queue + endpoint.
 - **`collections`/`globals` slugs must match exactly** - the plugin logs a warning for unknown slugs at startup.
-- **Cron frequency = scheduling precision** - if you call the endpoint every 5 minutes, documents can only go live on 5-minute boundaries.
+- **Cron frequency = scheduling precision** - if you call the endpoint every 5 minutes, documents can only go live on 5-minute boundaries. Vercel Schedules may start a run up to 15 minutes late on Hobby and one minute late on Pro.
 - **No route file = a woken database on every call** - on a scale-to-zero database (Neon) an hourly cron costs about $7 and a per-minute cron about $76 per site a month without the route file, because each call starts Payload and connects before the secret is checked.
 - **Self-hosted `next start`** - cache invalidation lives in memory, so after a restart or on another instance the route may serve an old next due time for up to `cacheLifetimeSeconds` plus one cron step; use a shared `cacheHandler` or a shorter lifetime.
 - **Scripts that queue schedules, hosts without `waitUntil`** - where clearing cannot be deferred the cache is not cleared; the server logs a warning with the reason and the schedule is picked up within `cacheLifetimeSeconds` plus one cron step.
