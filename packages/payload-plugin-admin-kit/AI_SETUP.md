@@ -1,7 +1,7 @@
 # AI integration prompt for @focus-reactive/payload-plugin-admin-kit
 
 Paste this prompt into your AI coding agent, such as Claude Code, Cursor or Codex, to add the plugin to an existing Payload project.
-To decide what the admin should look like for a client, use the [`tailor-payload-admin`](../../.agents/skills/tailor-payload-admin/SKILL.md) skill instead; it covers this setup too.
+To decide what the admin should look like for a client, use the [`tailor-payload-admin`](../../.agents/skills/tailor-payload-admin/SKILL.md) skill, which uses this prompt for the setup.
 
 ```
 I want to tailor the admin of my Payload CMS v3 project using
@@ -39,7 +39,11 @@ The kit is not on npm yet. Ask me where it comes from (a packed tarball or a wor
 from there, then install the guard:
 pnpm add @focus-reactive/payload-plugin-guard
 
-Check that `payload` and every `@payloadcms/*` package are 3.90 or later; if they are not, upgrade them first.
+A tarball packed again under the same version can leave the old build in place. When I give you a new one,
+reinstall with `--force`.
+
+Check that `payload` and every `@payloadcms/*` package are 3.90 or later. If they are not, ask me before you
+upgrade them, because that affects the whole project.
 React 19 is required.
 
 ## Step 2: ask me about roles
@@ -47,8 +51,9 @@ React 19 is required.
 Look at the auth collection named in `admin.user`: which field holds the role (`role` or `roles`), and which
 values it has. Ask me:
 "Which roles may search? Which may change their own dashboard? Which may open each custom view?"
-If a collection has `enableQueryPresets: true`, also ask: "Which roles may share a saved view with others?"
-Tell me how many users have no role, because those users will get none of them, and wait for my answers.
+If a collection has `enableQueryPresets: true`, or will need it for queues or list chips, also ask: "Which roles may share a saved view with others?"
+Tell me how many users have no role, because those users will get none of them. If any access rule treats them as
+admins today, name the rule and what they would lose, and don't change it before I agree. Wait for my answers.
 
 ## Step 3: the access policy file
 
@@ -101,7 +106,7 @@ export default withAccessPolicy(
 With `sidebar` set, every collection and global must be placed in a section, listed in `settings.entries`
 or named in `sidebar.hidden`. The dev server log names the ones that are not. The plugin README lists every option.
 
-Run `payload generate:importmap`, then start the app.
+Run `payload generate:importmap` and `payload generate:types`, then start the app.
 A missing or wrong policy entry stops the boot with a list of what to fix.
 Fix each item; never loosen a rule to make an error go away.
 Setting `enableQueryPresets` on a first collection adds a table: with migrations, run

@@ -4,7 +4,7 @@ Tailor the [Payload CMS](https://payloadcms.com/) admin to how a project's edito
 
 Lists and forms stay Payload's own views, restyled through Payload's theme variables. Every number, row, search result and link is read with the viewer's own access.
 
-The [`tailor-payload-admin`](../../.agents/skills/tailor-payload-admin/SKILL.md) agent skill decides what to put in these options for a client, from evidence about their editors.
+The [`tailor-payload-admin`](../../.agents/skills/tailor-payload-admin/SKILL.md) agent skill helps you work out what to put in these options for a client, starting from how their editors work.
 
 ## Setup
 
@@ -71,7 +71,7 @@ The plugin carries `order: 100`, so Payload applies it after the workflows, MCP 
 - The kit owns no collection, so the policy needs no other entry for it. The dashboard layout is stored in Payload's own `payload-preferences`, one row per user, and queues and chips read `payload-query-presets`.
 - Widget keys and labels are not secret. Payload sends them to every signed-in user, along with every collection and field name. Only what a widget reads is protected.
 - The endpoints take a signed-in admin panel session. An anonymous request gets 401. A user of another auth collection, an API key, and a user without the capability get 403.
-- `GET /api/admin-kit/capabilities` answers which of them the caller holds.
+- `GET /api/admin-kit/capabilities` answers which of them the caller holds. Check it first when an entry or a widget that should show does not.
 
 ## Options
 
@@ -177,13 +177,13 @@ export const adminKitOptions: AdminKitOptions = {
 
 ### Roles
 
-`roles(user)` maps a user to role strings. Without it the kit reads `user.roles` when it is a string array, else `user.role` when it is a string. Every `roles` list in the options shows the item to a user holding any of the roles; no list means everyone.
+`roles(user)` maps a user to role strings. Without it the kit reads `user.roles` when it is a string array, else `user.role` when it is a string. Every `roles` list in the options shows the item to a user holding any of the roles; no list means everyone. Return `[]` for a user without a role. A fallback to an admin role would show new accounts the items you reserved for admins.
 
 ### Sidebar
 
 - `sections` replace Payload's groups: sections in order, each with an optional `title`, groups in order inside them, entries in order inside groups. The Dashboard link sits above them.
 - Entries: `{ collection, count? }` (`count: true` shows how many rows the collection's list shows; for a filtered count, use a [queue](#queues)), `{ global }` (opens the global's document), `{ queue }` and `{ view }` (below). Each takes an optional `label`, `icon` and `roles`.
-- `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile.
+- `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile; an icon in `settings.entries` is not.
 - Groups collapse. The toggle carries `aria-expanded`, the open state is Payload's own per-user nav preference (kept by label), and the group holding the current page is always open. `collapsible: false` makes a group a plain heading.
 - The sidebar keeps its scroll position from page to page, per browser tab (`sessionStorage`).
 - From 1024 px the sidebar stays open and clickable, and Payload's hamburger is hidden. With `branding.tokens`, `fonts` or `radius`, it is 220 px wide (200 px up to 1280 px). Otherwise it keeps Payload's 275 px. Below 1024 px Payload's own toggle returns.
@@ -196,13 +196,14 @@ export const adminKitOptions: AdminKitOptions = {
 - Only `sidebar` makes the kit set `admin.components.Nav`. It then replaces a Nav the project already has, and the development startup log names the replaced component. Without `sidebar` the kit leaves `admin.components.Nav` as it found it: the project's own Nav, or Payload's.
 - The nav renders at once and its entries stream in when their counts and queue lookups finish. A count that fails, or takes longer than 10 seconds, leaves its entry without a number; a queue whose lookup does is left out of that page. The server log names it.
 - The sidebar's colours come from `branding.tokens`; without tokens it falls back to Payload's theme. `branding.logo` sits on the dark sidebar, so give it a variant that reads on `sidebar`.
+- Without `branding.logo` the sidebar shows no logo. To show the project's own Logo component there, add it to Payload's `admin.components.beforeNavLinks`, which the kit renders above the entries. A logo that follows the page theme needs a light variant there, because the sidebar stays dark in both themes.
 
 ### Queues
 
 A queue names a shared [query preset](https://payloadcms.com/docs/query-presets/overview) by its title on a collection. Its entry links to the list with that preset applied, and its count is the number of rows that list shows.
 
 1. Set `enableQueryPresets: true` on the collection, and run a migration if the database does not push its schema.
-2. Create the preset in a migration or the seed, readable by everyone, so every database has it:
+2. Create the preset in a migration or the seed, readable by everyone, so every database has it. `admin` below is a user allowed to share views, such as the first one with the admin role. A new database has no users while its migrations run, so create the preset from the seed there. Run `payload generate:types` first, or the collection has no type yet:
 
    ```ts
    await payload.create({
@@ -242,7 +243,7 @@ A queue names a shared [query preset](https://payloadcms.com/docs/query-presets/
 
 A queue takes an optional `icon` (a Payload component path), used by its sidebar entries unless the entry sets its own.
 
-Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so. A queue on a collection without `enableQueryPresets`, or on a collection the config does not have, throws at startup.
+Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so. So renaming a preset in the admin hides its queue or chip until the options use the new title. A queue on a collection without `enableQueryPresets`, or on a collection the config does not have, throws at startup.
 
 A queue opens its list oldest first from everywhere: the sidebar, the `queue` widget, a chip and any `{ preset }` link to its saved view. Sorting inside the list works as usual after that.
 
@@ -266,13 +267,36 @@ Each key sets one thing and leaves the rest of the host's config alone:
 - `titleSuffix` is appended to every admin page title after a space, as Payload's `meta.titleSuffix`; write the separator yourself (`"– Client"`).
 - `favicon`, `logo` (login and sidebar) and `icon` (the small mark in the step nav) take URLs. `logo` and `icon` replace a project's own `admin.components.graphics.Logo` and `Icon`, and the development startup log names the replaced component; leave them unset to keep a project component, for example one that reads a logo from the editors' settings. Setting `icon` also turns off the link-preview image Payload draws for admin pages (`admin.meta.defaultOGImageType: "off"`), which cannot draw a brand icon; set `defaultOGImageType` yourself to keep one.
 - `login` adds an image banner and a tagline above Payload's login form. The tagline takes a string or a `{ en, de }` object.
-- `tokens` is `{ light, dark }`, one `ThemeTokens` object per theme (the type lists every key: `canvas`, `surface`, `input`, `ink`, `accent`, `accentHover`, `accentInk`, `accentSoft`, the `sidebar*`, `chip*`, `feature*` and `chart*` colours, `breakdown` (a list), `thumb`, `overlay`, `photoOverlay`, `positive`, `warning`, `negative`, `shadowCard`, `shadowOverlay`). `muted` and `line` are derived when left out. `elevation` takes optional anchors (`{ 50: "#…", 100: "#…" }`); Payload's 21 elevation steps are mixed in OKLab between them, from `surface` at 0 to `ink` at 1000.
+- `tokens` is `{ light, dark }`, one `ThemeTokens` object per theme. [Colour tokens](#colour-tokens) says what each one colours. `elevation` takes optional anchors (`{ 50: "#…", 100: "#…" }`); Payload's 21 elevation steps are mixed in OKLab between them, from `surface` at 0 to `ink` at 1000.
   - The kit writes one `<style>` with `--ak-*` variables and maps them onto Payload's own: `--theme-bg`, `--theme-elevation-*`, `--theme-input-bg`, `--theme-text`, `--theme-border-color`, `--theme-overlay`, the `--theme-success-*`, `--theme-warning-*` and `--theme-error-*` ramps, primary buttons (a disabled button stays grey), the focus ring and the active nav mark. Lists and edit forms pick these up without any change to their views.
   - With `tokens`, `fonts` or `radius` set, on desktop (from 1025 px) the kit sets Payload's `--gutter-h` to the spec gutter, 32 px (25 px up to 1280 px), so lists, documents and drawers share the dashboard's edges. The document bar stays full width, with its content on that gutter. It also puts an 8 px gap between a list's preset bar and its search bar.
   - Colours must be `#rgb`, `#rrggbb` or `#rrggbbaa`; shadows `none` or up to four px lengths and a hex colour (`0 2px 3px #241b1308`). Anything else throws at startup, naming the option.
-  - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card falls below 4.5:1, or a chart line colour on the feature card below 3:1. Links on the feature card take `accent` when it reads there at 4.5:1, else the nearest mix of `accent` and `featureInk` that does. It also checks `positive`, `warning` and `negative` text (step 750 of their ramps) on `surface` at 4.5:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
-- `fonts` takes CSS `font-family` lists for `display` (titles and figures), `body` and `mono`. Values may hold letters, digits, spaces, commas, quotes and hyphens only. The kit does not load fonts: self-host them with `@font-face` in the project's `(payload)/custom.scss`, for example from the `@fontsource` packages.
+  - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card or secondary text (`muted`) on canvas or surface falls below 4.5:1, or a chart line colour on the feature card below 3:1. Links on the feature card take `accent` when it reads there at 4.5:1, else the nearest mix of `accent` and `featureInk` that does. It also checks `positive`, `warning` and `negative` text (step 750 of their ramps) on `surface` at 4.5:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
+- `fonts` takes CSS `font-family` lists for `display` (titles and figures), `body` and `mono`. Values may hold letters, digits, spaces, commas, quotes and hyphens only. The kit does not load fonts: self-host them with `@font-face` in the project's `(payload)/custom.scss`, for example from the `@fontsource` packages. Leave `(payload)/layout.tsx` alone: Payload generates it, and an edit there is lost on an upgrade.
 - `radius` is `{ s, m, l }` in px, integers 0–32, mapped to Payload's `--style-radius-*`.
+
+#### Colour tokens
+
+| Token | Colours |
+| --- | --- |
+| `canvas`, `surface`, `input` | the page, cards and tables, form inputs |
+| `ink` | main text |
+| `muted` (optional) | secondary text. It sets step 500 of the grey ramp; `elevation: { 500 }` wins when both are set. Payload's field descriptions use step 400, so set `elevation: { 400 }` too if they are hard to read |
+| `line` (optional) | borders |
+| `accent`, `accentHover`, `accentInk` | primary buttons, links and focus rings; their hover; the text on them |
+| `accentSoft` | the background of the current chip or step, accent badges and the change on a metric |
+| `tint` | the dot of an `accent` status |
+| `sidebar`, `sidebarHover`, `sidebarLine` (optional) | the sidebar, a hovered or current entry, its borders |
+| `sidebarInk`, `sidebarRow`, `sidebarMuted`, `sidebarRail` | section titles and the current entry, other entries, group labels, the bar beside the current entry |
+| `chip`, `chipHover`, `chipInk` | the count beside a sidebar entry, its hover, its text |
+| `feature`, `featureInk`, `featureMuted`, `featureGrid` | a card with `tone: "feature"`: background, text, secondary text, grid lines |
+| `chartCurrent`, `chartPrevious`, `chartInspect` | a line chart: this period, the previous one, the inspected point |
+| `breakdown` | the list of colours for breakdown groups, up to eight |
+| `thumb` | the background behind a small picture |
+| `overlay` | the shade behind a dialog |
+| `photoOverlay`, `photoCaption` (optional), `photoLink` (optional) | text over a `photoCard`: the shade under it, the caption, the link |
+| `positive`, `warning`, `negative` | statuses and changes |
+| `shadowCard`, `shadowOverlay` | shadows of cards and dialogs |
 
 ### Search
 
@@ -348,31 +372,41 @@ In development the kit also warns about a widget that names a collection, global
 
 Days, weeks and hours are UTC: the start and end of the date range, the bars of a chart, the heatmap's hours and a row's date. The exceptions are the times of `scheduled` and `StatusSteps`, shown in the viewer's own time zone.
 
-Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `minWidth?` and `roles?`. `linkLabel?` names the list link of `timeSeries`, `rankedList`, `recordList` and `queue` (default "View all"). Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total for the period (whatever the previous period held), no rows, an empty heatmap. A metric at 0 still shows its figure.
+Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `minWidth?` and `roles?`. `linkLabel?` names the list link of `timeSeries`, `rankedList`, `recordList` and `queue` (default "View all"). A `rankedList` and a `metric` have a link only when you set `link`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total for the period (whatever the previous period held), no rows, an empty heatmap. A metric at 0 still shows its figure.
 
-| Kind | Spec | Shows |
-| --- | --- | --- |
-| `metric` | `collection, date?, compare?: "previous-period", sum?, icon?, link?, spark?` | a figure with its change on the previous period |
-| `metrics` | `items`: keys of `metric` entries | up to four metrics as one band of divided tiles |
-| `timeSeries` | `collection, date, bucket?, compare?, sum?, mark?: "line" \| "columns", tone?` | counts or sums per day (7 and 30 days) or week (90), the previous period dashed |
-| `breakdown` | `collection, groupBy, date?, order?, top?, rest?, form?: "segmented" \| "bars", sum?` | shares per group; `order` fixes the rows, so a status keeps its place and colour and shows 0 when nothing has it; `rest` adds the groups past `top` as an "Other" row, without a link |
-| `rankedList` | `collection, groupBy, date?, image?, top?, sum?, countBy?` | top groups as bars, with an optional thumbnail |
-| `recordList` | `collection, sort, row, date?, limit?` | rows with title, meta, status badge, date or age, image or glyph |
-| `queue` | `queue, row?, limit?, lateAfterHours?` | the rows of a [queue](#queues), oldest first, with "N waiting" |
-| `contentHealth` | `checks: { label, collection, where, link? }[]` | counts of documents that need attention |
-| `quickActions` | `collections?` (default `create.collections`) | create tiles that open Payload's drawer |
-| `photoCard` | `collection, image, sort?, title?, eyebrow?` | the newest document with its photo: the smallest upload size at least 800 px wide, else the original |
-| `heatmap` | `collection, date` | records by weekday and hour |
-| `recent` | `collections, limit?, range?` | the latest change per document; who changed it with [`payload-plugin-audit-log`](../payload-plugin-audit-log), else from `updatedAt` |
-| `scheduled` | `collections?, globals?, queue?` | upcoming scheduled publishes the viewer may update or publish, as Payload's Schedule drawer shows them, with the time in the viewer's own time zone. It checks at most 250 scheduled changes, and says so when that turned up none |
-| `stale` | `collections, days` | documents not updated in `days`, oldest first |
-| `custom` | `Component, maxWidth?` | your own server component (below) |
+| Kind | Answers | Spec | Shows |
+| --- | --- | --- | --- |
+| `metric` | How many, and is it more or less than before? | `collection, date?, compare?: "previous-period", sum?, icon?, link?, spark?` | a figure with its change on the previous period |
+| `metrics` | The same, for several figures side by side | `items`: keys of `metric` entries | up to four metrics as one band of divided tiles |
+| `timeSeries` | When does it rise and fall? | `collection, date, bucket?, compare?, sum?, mark?: "line" \| "columns", tone?` | counts or sums per day (7 and 30 days) or week (90), the previous period dashed |
+| `breakdown` | How does the total split by status, type or country? | `collection, groupBy, date?, order?, top?, rest?, form?: "segmented" \| "bars", sum?` | shares per group, `segmented` for the parts of one whole and `bars` otherwise; `order` fixes the rows, so a status keeps its place and colour and shows 0 when nothing has it; `rest` adds the groups past `top` as an "Other" row, without a link |
+| `rankedList` | Which items come up most? | `collection, groupBy, date?, image?, top?, sum?, countBy?` | top groups as bars, with an optional thumbnail |
+| `recordList` | Which records are newest, or come next? | `collection, sort, row, date?, limit?` | rows with title, meta, status badge, date or age, image or glyph |
+| `queue` | What is waiting for someone? | `queue, row?, limit?, lateAfterHours?` | the rows of a [queue](#queues), oldest first, with "N waiting" |
+| `contentHealth` | What is missing or incomplete? | `checks: { label, collection, where, link? }[]` | counts of documents that need attention |
+| `quickActions` | What can I start? | `collections?` (default `create.collections`) | create tiles that open Payload's drawer |
+| `photoCard` | Which photo or page is featured? | `collection, image, sort?, title?, eyebrow?` | the newest document with its photo: the smallest upload size at least 800 px wide, else the original |
+| `heatmap` | On which days and hours is it busiest? | `collection, date` | records by weekday and hour |
+| `recent` | What changed lately? | `collections, limit?, range?` | the latest change per document; who changed it with [`payload-plugin-audit-log`](../payload-plugin-audit-log), else from `updatedAt` |
+| `scheduled` | What publishes next? | `collections?, globals?, queue?` | upcoming scheduled publishes the viewer may update or publish, as Payload's Schedule drawer shows them, with the time in the viewer's own time zone. It checks at most 250 scheduled changes, and says so when that turned up none |
+| `stale` | What is out of date? | `collections, days` | documents not updated in `days`, oldest first |
+| `custom` | Anything else | `Component, maxWidth?` | your own server component (below) |
 
-`row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`), and a field with several values shows them all. A `_status` path reads "Unpublished changes" on a draft whose document has a published version the viewer can read, and "Draft" on one without. `status` is a field, or `{ field, tones: { <value>: "accent" } }` with the tones of [`StatusCell`](#lists); without `tones` only `draft` and `published` have a colour. `image` takes the same picture as a [search result](#search). `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
+A few options need more words:
+
+- `countBy` decides what a group counts when its field has several values, such as the products of an order: `"document"` (default) counts each order once per product, `"row"` counts every line.
+- `lateAfterHours` on `queue` marks a row that has waited longer than that.
+- `range: true` on `recent` limits it to the dashboard's date range.
+- `queue` on `scheduled` reads one Payload job queue only. With [`payload-plugin-scheduling`](../payload-plugin-scheduling/README.md) that is `scheduled-publish` by default.
+- `bins` on `heatmap` sets how many blocks a day is divided into, 24 at most.
+
+Fields may be paths into groups and arrays, such as `items.product`. A kind groups and sums the collection's own fields. To group by a field of a related document, such as units sold by product category, give it a [`load`](#your-own-widgets-and-views).
+
+`row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`), and a field with several values shows them all. A `_status` path reads "Unpublished changes" on a draft whose document has a published version the viewer can read, and "Draft" on one without. `status` is a field, or `{ field, tones: { <value>: "accent" } }` with the tones of [`StatusCell`](#lists); without `tones` only `draft` and `published` have a colour. For the `aside`, use `"age"` (since `createdAt`) or `"date"` (the widget's `date` field, else `updatedAt`); `{ field }` prints the stored value, so a date there is not formatted. `image` takes the same picture as a [search result](#search). `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
 
 A link opens the rows its number counts, with one condition on a `{ preset }` link:
 
-- A dated widget's links (`"list"`, a breakdown group, a ranked row, a record list's "View all", a time series) filter the list to the dashboard's range as well as the widget's `where`.
+- A dated widget's links (`"list"`, a breakdown group, a ranked row, a record list's "View all", a time series) filter the list to the dashboard's range as well as the widget's `where`. A ranked row grouped by a relationship opens the related document instead.
 - A `{ preset }` link opens the saved view narrowed by the widget's `where` and, on a dated widget, the range. It holds every counted row only when the widget's `where` selects within the saved view, so give the widget the saved view's `where` or a narrower one. A widget with no `where`, or a wider one, counts rows its link does not open.
 - Every link to a list sends `preset`, and `sort` when the collection has a [queue](#queues). Without a saved view it is empty (`?preset=`), which clears a preset Payload stored for that list. With one it is the preset's id; when the link also filters, it repeats the preset's own `where`, because a `where` in the URL replaces the preset's. A `{ preset }` whose preset is missing links the widget's own list instead.
 - Payload reads the list URL with qs, which keeps 10 levels and 20 items per list. A filter beyond either is left out, and the link opens the list with only its `preset`.
@@ -418,22 +452,28 @@ There are two ways to add a client's own widget:
 1. **A kit kind with its own `load`.** The kit keeps the frame, states and chart; `load({ req, range })` returns the kind's model type (`MetricModel`, `SeriesModel`, `BreakdownModel`, `RankedModel`, `RowsModel`, `PhotoModel`, … from the package root), or `undefined` for the empty state.
 
    ```ts
-   import { photoCard, viewerList } from "@focus-reactive/payload-plugin-admin-kit";
+   import { recordList, viewerList } from "@focus-reactive/payload-plugin-admin-kit";
 
-   photoCard({
-     label: "Latest image",
+   recordList({
+     label: "Coming up",
+     empty: "Events with a future start date will appear here.",
      load: async ({ req }) => {
-       const images = viewerList(req, { collection: "media" });
-       const {
-         docs: [doc],
-       } = await images.rows({ sort: "-createdAt", limit: 1, depth: 0 });
-       if (!doc) {
-         return undefined;
-       }
+       const events = viewerList(req, {
+         collection: "events",
+         where: { startsAt: { greater_than: new Date().toISOString() } },
+       });
+       const { docs, totalDocs } = await events.rows({ sort: "startsAt", limit: 8, depth: 0 });
+
        return {
-         title: String(doc.alt ?? doc.id),
-         href: images.documentHref(doc.id as number),
-         ...(doc.url ? { image: { src: String(doc.url), alt: String(doc.alt ?? "") } } : {}),
+         total: totalDocs,
+         href: events.href,
+         rows: docs.map((doc) => ({
+           id: String(doc.id),
+           title: String(doc.name),
+           href: events.documentHref(String(doc.id)),
+           meta: String(doc.city),
+           aside: { kind: "date", date: String(doc.startsAt) },
+         })),
        };
      },
    });
@@ -499,6 +539,9 @@ There is no database migration. Saved dashboard layouts keep working.
 
 ## Known limits
 
+- The date range shows on every dashboard that has a header, even when none of that role's widgets has a date.
+- A sidebar entry opens a list or a global. It cannot open one document of a collection.
+- On Next 16, `/admin` can fail at random in `next dev` with "This page couldn't load" (`chunk.reason.enqueueModel is not a function`), with or without the kit. Set `experimental.reactDebugChannel: false` in `next.config`. Production builds are not affected.
 - Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A dashboard list that shows `_status` adds one read for its draft rows. A preset is looked up once per request, however many entries, chips and widgets name it. A chip list reads one count per chip, plus one preset read when the user's stored preset is not one of the chips. On a collection list page without `preset` in the URL, the sidebar also reads the viewer's stored preset for that list.
 - On a collection without drafts, totals, chip counts and sidebar counts use Payload's `count` operation, so a collection hook that scopes reads only when `operation` is `"read"` does not apply to them, as it doesn't to Payload's own `/count` endpoint. Scope what a role sees with `access.read` or `admin.baseFilter`.
 - Recent activity without the audit-log plugin cannot say who made a change.
