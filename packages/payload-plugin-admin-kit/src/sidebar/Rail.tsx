@@ -8,6 +8,7 @@ import { Link, PlainLink, SettingsMenuButton } from "../payload-compat.client";
 import type { ResolvedGroup, ResolvedSection } from "../types";
 import { useKitText } from "../ui/KitText";
 import { HOME, isQueue } from "./live";
+import { NavLink } from "./NavLink";
 import type { Place } from "./usePlace";
 
 const COUNT_MAX = 99;
@@ -168,17 +169,16 @@ export const Rail = ({
           <LogOut aria-hidden="true" />
         </Link>
       )}
-      <Link
+      <NavLink
         aria-current={place.pathname === place.account ? "page" : undefined}
         aria-label={accountLabel}
         className="admin-kit-sidebar__account"
         href={place.account}
         onClick={onFollow}
-        prefetch={false}
         title={accountLabel}
       >
         {initialsOf(viewerName)}
-      </Link>
+      </NavLink>
     </nav>
   );
 };

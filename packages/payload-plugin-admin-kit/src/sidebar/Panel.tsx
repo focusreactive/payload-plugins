@@ -6,11 +6,11 @@ import { Check, FileText, Folder, LayoutDashboard, Pin, PinOff } from "lucide-re
 import { type ComponentProps, type ReactNode, useId } from "react";
 
 import { BrandImage } from "../branding/BrandImage";
-import { Link, PlainLink } from "../payload-compat.client";
 import type { BrandGraphic, RecentDocument, ResolvedEntry, ResolvedGroup } from "../types";
 import { useKitText } from "../ui/KitText";
 import { isCurrentPage, needsReload } from "./active";
 import { entriesOf, groupsOf, HOME, isQueue, type LiveSidebar, pinsOf } from "./live";
+import { NavLink } from "./NavLink";
 import type { Place } from "./usePlace";
 
 type Pins = {
@@ -33,16 +33,14 @@ const EntryLink = ({
 }: { entry: ResolvedEntry; place: Place } & Omit<ComponentProps<"a">, "href">) => {
   const onItsPage = isCurrentPage(entry, pathname, preset);
   const here: "page" | "location" = isQueue(entry) || onItsPage ? "page" : "location";
-  const link = {
-    ...props,
-    "aria-current": active.has(entry) ? here : undefined,
-    href: entry.href,
-    id: entry.id,
-  };
-  return onItsPage || needsReload(entry, pathname, preset) ? (
-    <PlainLink {...link} />
-  ) : (
-    <Link prefetch={false} {...link} />
+  return (
+    <NavLink
+      {...props}
+      aria-current={active.has(entry) ? here : undefined}
+      fullLoad={onItsPage || needsReload(entry, pathname, preset)}
+      href={entry.href}
+      id={entry.id}
+    />
   );
 };
 
@@ -143,21 +141,20 @@ const Recents = ({
         const name = `${title} · ${getTranslation(labels?.singular ?? collection, i18n)}`;
         const placed = entries.find((entry) => entry.collection === collection && !isQueue(entry));
         return (
-          <Link
+          <NavLink
             aria-current={place.pathname === href ? "page" : undefined}
             aria-label={name}
             className="admin-kit-sidebar__document"
             href={href}
             key={`${collection}/${id}`}
             onClick={onFollow}
-            prefetch={false}
             title={name}
           >
             <EntryIcon>{placed?.icon ?? <FileText />}</EntryIcon>
             <span className="admin-kit-sidebar__title" dir="auto">
               {title}
             </span>
-          </Link>
+          </NavLink>
         );
       })}
     </>
@@ -178,20 +175,19 @@ const HomeLinks = ({
 
   return (
     <>
-      <Link
+      <NavLink
         aria-current={place.atHome ? "page" : undefined}
         className="admin-kit-sidebar__link"
         href={place.home}
         onClick={onFollow}
-        prefetch={false}
       >
         <EntryIcon>
           <LayoutDashboard />
         </EntryIcon>
         <span className="admin-kit-sidebar__label">{t("general:dashboard")}</span>
-      </Link>
+      </NavLink>
       {folders ? (
-        <Link
+        <NavLink
           aria-current={
             pathname === folders ? "page" : pathname.startsWith(folders) ? "location" : undefined
           }
@@ -199,13 +195,12 @@ const HomeLinks = ({
           href={folders}
           id="browse-by-folder"
           onClick={onFollow}
-          prefetch={false}
         >
           <EntryIcon>
             <Folder />
           </EntryIcon>
           <span className="admin-kit-sidebar__label">{t("folder:browseByFolder")}</span>
-        </Link>
+        </NavLink>
       ) : null}
       {entries.filter(isQueue).map((entry) => (
         <Entry entry={entry} key={entry.id} {...item} />

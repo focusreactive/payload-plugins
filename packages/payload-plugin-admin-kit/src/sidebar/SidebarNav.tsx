@@ -18,6 +18,7 @@ import {
 import type { BrandGraphic, ResolvedSection, ResolvedSidebar } from "../types";
 import { useKitText } from "../ui/KitText";
 import { groupsOf, HOME, type LiveSidebar, withReading } from "./live";
+import { opensElsewhere } from "./NavLink";
 import { Panel } from "./Panel";
 import { Rail } from "./Rail";
 import { useKeptScroll } from "./useKeptScroll";
@@ -166,7 +167,7 @@ const Frame = ({
     if (!atHome) {
       homeOnArrival = { keyboard: event.detail === 0, open: floating };
       setPicked({ page, area: HOME, over: floating });
-    } else if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
+    } else if (!opensElsewhere(event)) {
       event.preventDefault();
       pick(event, HOME);
     }

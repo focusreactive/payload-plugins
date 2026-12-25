@@ -309,6 +309,29 @@ describe("areas and their panel", () => {
     expect(inApp()).toBe(true);
   });
 
+  it("stays on the page when its own link is clicked, and still opens it in a new tab", async () => {
+    const staysAt = async (path: string, name: RegExp) => {
+      await show(path);
+      const [link] = inPanel()
+        .getAllByRole("link", { name })
+        .filter((shown) => shown.getAttribute("aria-current") === "page");
+      const stays = (init: MouseEventInit) => {
+        let prevented: boolean | undefined;
+        document.body.addEventListener("click", (event) => (prevented = event.defaultPrevented), {
+          once: true,
+        });
+        fireEvent.click(link as Element, init);
+        return prevented;
+      };
+      return [link?.hasAttribute("data-in-app"), stays({}), stays({ metaKey: true })];
+    };
+
+    expect(await staysAt("/admin", /dashboard/u)).toEqual([false, true, false]);
+    expect(await staysAt(pagesList, /^Pages/u)).toEqual([false, true, false]);
+    expect(await staysAt(`${pagesList}?preset=7`, /^In review/u)).toEqual([false, true, false]);
+    expect(await staysAt(`${pagesList}/4`, /^About us/u)).toEqual([false, true, false]);
+  });
+
   it("shows a queue's count on its area only while the queue's link is out of sight", async () => {
     const badge = () => area(/^Content/u).querySelector(".admin-kit-sidebar__badge")?.textContent;
 
