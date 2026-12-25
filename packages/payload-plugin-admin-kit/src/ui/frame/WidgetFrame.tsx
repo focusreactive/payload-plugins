@@ -21,7 +21,6 @@ export type WidgetFrameProps = {
   emptyAction?: FrameLink;
   noAccess?: string;
   error?: { message?: string; href?: string };
-  tone?: "default" | "feature";
   skeleton?: "metric" | "chart" | "list";
   children?: ReactNode;
 };
@@ -68,7 +67,6 @@ export const WidgetFrame = ({
   emptyAction,
   noAccess,
   error,
-  tone = "default",
   skeleton = "list",
   children,
 }: WidgetFrameProps) => {
@@ -126,7 +124,6 @@ export const WidgetFrame = ({
       aria-busy={state === "loading" ? true : undefined}
       className="admin-kit-frame"
       data-state={state}
-      data-tone={tone}
     >
       <header className="admin-kit-frame__head">
         <div className="admin-kit-frame__heading">

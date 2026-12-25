@@ -171,7 +171,7 @@ beforeAll(async () => {
                 total: metric({ label: "Total", load: loadTotal }),
                 chart: custom({ label: "Chart", Component: "./Chart#Chart" }),
               },
-              layouts: { default: [{ widget: "notes", width: "small" }] },
+              layouts: { default: [{ widget: "notes" }] },
             },
           }),
         ],

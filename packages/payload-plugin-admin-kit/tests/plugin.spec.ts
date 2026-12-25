@@ -124,10 +124,7 @@ describe("adminKitPlugin", () => {
             create: quickActions({ label: "Create" }),
           },
           layouts: {
-            default: [
-              { widget: "pages", width: "small" },
-              { widget: "create", width: "small" },
-            ],
+            default: [{ widget: "pages" }, { widget: "create" }],
           },
         },
       },

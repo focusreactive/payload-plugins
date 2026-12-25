@@ -15,11 +15,13 @@ import { openViewsOf } from "../capabilities";
 import { kitOptions } from "../options";
 import { savedViews } from "../saved-view";
 import { viewerRoles } from "../roles";
-import type { Image } from "../types";
+import { BrandImage } from "../branding/BrandImage";
+import type { BrandGraphic } from "../types";
 import { readOrLog, readSidebar } from "./read";
 import { type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve";
 import { ShellNav } from "./ShellNav";
 import { SidebarClient } from "./SidebarClient";
+import { SidebarToggle } from "./SidebarToggle";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
 
@@ -64,9 +66,9 @@ const readNav = async (
   return { ...resolveSidebar({ ...args, reads }), current };
 };
 
-const BrandLink = ({ adminRoute, logo }: { adminRoute: string; logo: Image }) => (
+const BrandLink = ({ adminRoute, logo }: { adminRoute: string; logo: BrandGraphic }) => (
   <a className="admin-kit-shell-nav__brand" href={formatAdminURL({ adminRoute, path: "" })}>
-    <img alt={logo.alt} src={logo.src} />
+    <BrandImage {...logo} variant="logo" />
   </a>
 );
 
@@ -124,13 +126,16 @@ export const AdminKitNav = async (props: NavProps) => {
   const { logo } = options.branding ?? {};
 
   return (
-    <ShellNav>
-      {slot(beforeNav)}
+    <ShellNav startCollapsed={navPreferences?.open === false}>
+      <div className="admin-kit-shell-nav__slot">{slot(beforeNav)}</div>
       <nav className="nav__wrap">
-        {logo ? <BrandLink adminRoute={adminRoute} logo={logo} /> : null}
-        {slot(beforeNavLinks)}
+        <div className="admin-kit-shell-nav__top">
+          {logo ? <BrandLink adminRoute={adminRoute} logo={logo} /> : null}
+          <SidebarToggle />
+        </div>
+        <div className="admin-kit-shell-nav__slot">{slot(beforeNavLinks)}</div>
         <SidebarClient navPreferences={navPreferences} sidebar={sidebar} />
-        {slot(afterNavLinks)}
+        <div className="admin-kit-shell-nav__slot">{slot(afterNavLinks)}</div>
         <div className="nav__controls">
           <SettingsMenuButton
             settingsMenu={(settingsMenu ?? []).map((item, index) =>
@@ -146,7 +151,7 @@ export const AdminKitNav = async (props: NavProps) => {
           })}
         </div>
       </nav>
-      {slot(afterNav)}
+      <div className="admin-kit-shell-nav__slot">{slot(afterNav)}</div>
       <div className="nav__header">
         <div className="nav__header-content">
           <NavHamburger baseClass="nav" />

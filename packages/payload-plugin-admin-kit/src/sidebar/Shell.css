@@ -5,6 +5,7 @@
     --nav-padding-inline-start: 15px;
     --nav-padding-inline-end: 15px;
     border-inline: 0;
+    border-inline-end: 1px solid var(--ak-sidebar-line, var(--theme-elevation-100));
     background: var(--ak-sidebar, var(--theme-elevation-50));
     color: var(--ak-sidebar-ink, var(--theme-text));
   }
@@ -13,16 +14,53 @@
     gap: 0;
   }
 
-  .admin-kit-shell-nav__brand {
-    display: block;
-    width: 134px;
-    margin: 1px 9px 31px;
+  .admin-kit-shell-nav__slot {
+    display: contents;
   }
 
-  .admin-kit-shell-nav__brand img {
-    display: block;
+  .admin-kit-shell-nav__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     width: 100%;
-    height: auto;
+    margin-bottom: 24px;
+    padding-inline-start: 9px;
+  }
+
+  .admin-kit-shell-nav__brand {
+    width: 134px;
+    min-width: 0;
+  }
+
+  .admin-kit-shell-nav__brand .admin-kit-brand-image {
+    width: 100%;
+  }
+
+  .admin-kit-shell-nav__toggle {
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--style-radius-s);
+    background: none;
+    color: var(--ak-sidebar-muted, var(--theme-elevation-500));
+    cursor: pointer;
+  }
+
+  .admin-kit-shell-nav__toggle:hover {
+    background: var(--ak-sidebar-hover, var(--theme-elevation-100));
+    color: var(--ak-sidebar-ink, var(--theme-text));
+  }
+
+  .admin-kit-shell-nav__toggle:focus-visible {
+    outline: 2px solid var(--ak-sidebar-accent, var(--theme-text));
+    outline-offset: -2px;
   }
 
   .admin-kit-shell-nav .nav__controls {
@@ -48,9 +86,36 @@
       grid-template-columns: var(--nav-width) minmax(0, 1fr);
     }
 
+    .template-default:has(> .admin-kit-shell-nav[data-collapsed]) {
+      --nav-width: 64px;
+    }
+
     .template-default > .admin-kit-shell-nav {
       display: unset;
       opacity: 1;
+    }
+
+    .admin-kit-shell-nav__toggle {
+      display: inline-flex;
+    }
+
+    .admin-kit-shell-nav[data-collapsed]
+      :is(.admin-kit-shell-nav__slot, .admin-kit-shell-nav__brand) {
+      display: none;
+    }
+
+    .admin-kit-shell-nav[data-collapsed] .admin-kit-shell-nav__top {
+      justify-content: center;
+      padding: 0;
+    }
+
+    .admin-kit-shell-nav[data-collapsed] .admin-kit-shell-nav__toggle {
+      margin: 0;
+    }
+
+    .admin-kit-shell-nav[data-collapsed] .nav__controls {
+      align-items: center;
+      padding: 0;
     }
 
     .admin-kit-shell-nav .nav__header,

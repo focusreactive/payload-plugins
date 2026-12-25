@@ -11,6 +11,7 @@ import { type EntryRead, resolveSidebar, type ResolveArgs } from "../src/sidebar
 import type { AdminKitOptions, ResolvedSidebar, SidebarEntry } from "../src/types";
 
 const navigation = { pathname: "/admin", preset: "" };
+const ui = { folders: false };
 const setPreference = vi.fn(async () => undefined);
 const nav = { hydrated: true, navOpen: true, navRef: { current: null }, shouldAnimate: false };
 
@@ -21,13 +22,18 @@ vi.mock("next/navigation.js", () => ({
 }));
 vi.mock("@payloadcms/ui", () => ({
   ChevronIcon: () => null,
-  useConfig: () => ({ config: { routes: { admin: "/admin" }, admin: { routes: {} } } }),
+  useConfig: () => ({
+    config: {
+      routes: { admin: "/admin" },
+      admin: { routes: { browseByFolder: "/browse-by-folder" } },
+      folders: { browseByFolder: ui.folders },
+    },
+  }),
   useNav: () => nav,
   usePreferences: () => ({ setPreference }),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock("../src/payload-compat.client", () => ({
-  BrowseByFolderButton: () => null,
   Link: ({ children, prefetch: _prefetch, ...props }: Record<string, unknown>) =>
     createElement("a", props, children as never),
 }));
@@ -689,7 +695,7 @@ describe("sidebarWarnings", () => {
     const warnings = sidebarWarnings(project, {
       queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
       views: { team: { path: "/team", Component: "./Team#Team", label: "Team" } },
-      sidebar: { sections: [{ groups: [{ label: "All", entries: placed }] }] },
+      sidebar: { sections: [{ groups: [{ label: "All", icon: "./icons#All", entries: placed }] }] },
     });
     expect(warnings).toEqual([
       expect.stringContaining('the collection "header"'),
@@ -698,6 +704,18 @@ describe("sidebarWarnings", () => {
       expect.stringContaining('the view "taem"'),
     ]);
     expect(sidebarWarnings(project, {})).toEqual([]);
+  });
+
+  it("names a group without an icon", () => {
+    const project = { collections: [{ slug: "pages" }], globals: [] } as unknown as SanitizedConfig;
+    const groups = [
+      { label: "Site", icon: "./icons#Site", entries: [{ collection: "pages" }] },
+      { label: { en: "Lab", de: "Labor" }, entries: [{ collection: "pages" }] },
+    ];
+
+    expect(sidebarWarnings(project, { sidebar: { sections: [{ groups }] } })).toEqual([
+      expect.stringContaining('the sidebar group {"en":"Lab","de":"Labor"} has no icon'),
+    ]);
   });
 });
 
@@ -848,6 +866,78 @@ describe("SidebarClient", () => {
       "Header",
     ]);
     expect(document.querySelector(".admin-kit-nav__foot")).toBeNull();
+  });
+
+  it("puts Browse by Folder under Dashboard when the project has it", async () => {
+    ui.folders = true;
+    navigation.pathname = "/admin/browse-by-folder/3";
+    await show(null);
+    ui.folders = false;
+
+    const folders = screen.getAllByRole("link")[1] as HTMLElement;
+    expect(folders.id).toBe("browse-by-folder");
+    expect(folders.getAttribute("href")).toBe("/admin/browse-by-folder");
+    expect(folders.hasAttribute("data-active")).toBe(true);
+    expect(folders.hasAttribute("aria-current")).toBe(false);
+  });
+
+  describe("collapsed", () => {
+    const showCollapsed = async () => {
+      window.matchMedia = vi.fn(() => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      await act(async () => {
+        render(
+          createElement(
+            ShellNav,
+            { startCollapsed: true },
+            createElement(SidebarClient, {
+              sidebar: Promise.resolve(sidebar),
+              navPreferences: null,
+            })
+          )
+        );
+      });
+    };
+
+    it("shows one button per group, named after it, and marks the one with the current page", async () => {
+      navigation.pathname = "/admin/collections/playground";
+      await showCollapsed();
+
+      const buttons = screen.getAllByRole("button");
+      expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+        "Site",
+        "Lab",
+        "Settings",
+      ]);
+      expect(buttons.map((button) => button.textContent)).toEqual(["S", "L", "S"]);
+      expect(buttons.map((button) => button.hasAttribute("data-active"))).toEqual([
+        false,
+        true,
+        false,
+      ]);
+      expect(screen.queryByText("Pages")).toBeNull();
+    });
+
+    it("opens a group's entries as a menu, and closes it on Tab", async () => {
+      await showCollapsed();
+      await act(async () => {
+        fireEvent.keyDown(toggle("Site"), { key: "Enter" });
+      });
+
+      const items = screen.getAllByRole("menuitem");
+      expect(items.map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
+        ["Pages", "/admin/collections/pages"],
+        ["Posts", "/admin/collections/posts"],
+      ]);
+
+      await act(async () => {
+        fireEvent.keyDown(items[0] as HTMLElement, { key: "Tab" });
+      });
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
   });
 });
 

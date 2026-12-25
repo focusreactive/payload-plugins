@@ -60,9 +60,10 @@ export const applySidebar = (config: Config, options: AdminKitOptions): Config =
 export const sidebarWarnings = (
   config: Pick<SanitizedConfig, "collections" | "globals">,
   options: AdminKitOptions
-): string[] =>
-  (options.sidebar?.sections ?? [])
-    .flatMap((section) => section.groups.flatMap((group) => group.entries))
+): string[] => {
+  const groups = (options.sidebar?.sections ?? []).flatMap((section) => section.groups);
+  const missing = groups
+    .flatMap((group) => group.entries)
     .flatMap((entry) =>
       unknownNames(config, options, {
         ...("collection" in entry ? { collection: [entry.collection] } : {}),
@@ -70,8 +71,18 @@ export const sidebarWarnings = (
         ...("queue" in entry ? { queue: [entry.queue] } : {}),
         ...("view" in entry ? { view: [entry.view] } : {}),
       })
-    )
-    .map(
+    );
+
+  return [
+    ...missing.map(
       (name) =>
         `admin-kit: a sidebar entry names ${name}, which does not exist, so the sidebar leaves it out. Fix it in sidebar.sections.`
-    );
+    ),
+    ...groups
+      .filter((group) => !group.icon)
+      .map(
+        (group) =>
+          `admin-kit: the sidebar group ${JSON.stringify(group.label)} has no icon, so the collapsed sidebar shows its first letter. Set one with icon: kitIcon("Folder").`
+      ),
+  ];
+};

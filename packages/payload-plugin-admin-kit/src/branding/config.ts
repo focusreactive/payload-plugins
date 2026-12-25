@@ -1,7 +1,7 @@
 import type { Config, CustomComponent } from "payload";
 
 import { RSC } from "../constants";
-import type { AdminKitOptions, BrandingOptions } from "../types";
+import type { AdminKitOptions, BrandGraphic, BrandingOptions } from "../types";
 import { parseFonts, parseRadius, parseTokens, tokensCss } from "./tokens";
 
 type Provider = NonNullable<
@@ -29,9 +29,9 @@ export const replacedGraphics = (config: Config, options: AdminKitOptions): Repl
   });
 };
 
-const brandImage = (image: { src: string; alt: string }, variant: "logo" | "icon") => ({
+const brandImage = ({ src, srcDark, alt }: BrandGraphic, variant: "logo" | "icon") => ({
   path: BRAND_IMAGE,
-  serverProps: { src: image.src, alt: image.alt, variant },
+  serverProps: { src, alt, variant, ...(srcDark ? { srcDark } : {}) },
 });
 
 const loginBrand = (login: NonNullable<BrandingOptions["login"]>): CustomComponent | undefined =>

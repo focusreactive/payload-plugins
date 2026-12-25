@@ -1,7 +1,18 @@
 import "./BrandImage.css";
 
-export type BrandImageProps = { src: string; alt: string; variant: "logo" | "icon" };
+import type { BrandGraphic } from "../types";
 
-export const BrandImage = ({ src, alt, variant }: BrandImageProps) => (
-  <img alt={alt} className={`admin-kit-brand-image admin-kit-brand-image--${variant}`} src={src} />
-);
+export type BrandImageProps = BrandGraphic & { variant: "logo" | "icon" };
+
+export const BrandImage = ({ src, srcDark, alt, variant }: BrandImageProps) => {
+  const className = `admin-kit-brand-image admin-kit-brand-image--${variant}`;
+  if (!srcDark) {
+    return <img alt={alt} className={className} src={src} />;
+  }
+  return (
+    <>
+      <img alt={alt} className={className} data-theme-only="light" src={src} />
+      <img alt={alt} className={className} data-theme-only="dark" src={srcDark} />
+    </>
+  );
+};

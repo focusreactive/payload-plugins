@@ -1,19 +1,14 @@
 import { caller, GuardError } from "@focus-reactive/payload-plugin-guard";
-import {
-  NotFound,
-  type PayloadRequest,
-  type SanitizedPermissions,
-  type TypedUser,
-  type WidgetWidth,
-} from "payload";
+import { NotFound, type PayloadRequest, type SanitizedPermissions, type TypedUser } from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
 
 import { widgetSlug } from "../constants";
-import { visibleLayout } from "../dashboard/config";
+import { PAYLOAD_WIDTH, visibleLayout } from "../dashboard/config";
 import { bandMembers, refusal } from "../dashboard/context";
+import { itemSpan } from "../dashboard/grid";
 import { labelText } from "../dashboard/shared";
 import { viewerRoles } from "../roles";
-import type { AdminKitOptions, DashboardOptions, LayoutItem, WidgetSpec } from "../types";
+import type { AdminKitOptions, DashboardOptions, LayoutItem } from "../types";
 
 export type LayoutViewer = {
   req: PayloadRequest;
@@ -40,9 +35,7 @@ export type PersonalLayout = { widgets: PersonalWidget[]; customized: boolean };
 
 type LayoutPref = {
   id: string;
-  width: WidgetWidth;
-  minWidth: WidgetWidth;
-  maxWidth: WidgetWidth;
+  width: typeof PAYLOAD_WIDTH;
   data?: Record<string, unknown>;
 };
 
@@ -50,12 +43,12 @@ type StoredLayout = { layouts?: LayoutPref[]; defaults: string[] };
 
 type StoredValue = { layouts: LayoutPref[] | null; adminKit: { defaults: string[] } };
 
-type CatalogWidget = Omit<PersonalWidget, "on" | "isNew"> &
-  Omit<LayoutPref, "id" | "data"> & { slug: string };
+type CatalogWidget = Omit<PersonalWidget, "on" | "isNew"> & { slug: string; span: number };
 
 type Catalog = {
   widgets: CatalogWidget[];
   roleLayout: LayoutPref[];
+  roleSpans: number[];
   roleDefaults: { key: string; slug: string }[];
 };
 
@@ -63,22 +56,6 @@ const PREFERENCES = "payload-preferences";
 
 // Payload's dashboard reads the newest row (Drizzle's -createdAt; on a tie, the first inserted).
 const LAYOUT_ORDER = ["-createdAt", "id"];
-
-const WIDTHS: WidgetWidth[] = ["x-small", "small", "medium", "large", "x-large", "full"];
-
-const KIND_WIDTHS: Partial<Record<WidgetSpec["kind"], WidgetWidth>> = {
-  metrics: "full",
-  timeSeries: "large",
-  heatmap: "large",
-  photoCard: "large",
-};
-
-const defaultWidth = (spec: WidgetSpec): WidgetWidth => {
-  const wanted = WIDTHS.indexOf(KIND_WIDTHS[spec.kind] ?? "small");
-  const least = WIDTHS.indexOf(spec.minWidth ?? "x-small");
-  const most = WIDTHS.indexOf((spec.kind === "custom" ? spec.maxWidth : undefined) ?? "full");
-  return WIDTHS[Math.min(Math.max(wanted, least), most)] ?? "small";
-};
 
 const roleDefault = (item: LayoutItem) =>
   "payloadWidget" in item
@@ -94,11 +71,6 @@ const catalogOf = ({ req, user, permissions, options }: LayoutViewer): Catalog =
   const sees = { options, permissions, roles: viewerRoles(options, user) };
   const roleItems = visibleLayout(dashboard, sees);
   const registered = req.payload.config.admin.dashboard?.widgets ?? [];
-  const registration = (slug: string) => registered.find((entry) => entry.slug === slug);
-  const limits = (slug: string) => {
-    const { minWidth = "x-small", maxWidth = "full" } = registration(slug) ?? {};
-    return { minWidth, maxWidth };
-  };
 
   const kitWidgets = Object.entries(dashboard.widgets)
     .filter(([, spec]) => !refusal(spec, sees))
@@ -112,30 +84,29 @@ const catalogOf = ({ req, user, permissions, options }: LayoutViewer): Catalog =
       ...(spec.kind === "metrics"
         ? { items: bandMembers(spec, sees).map((member) => member.key) }
         : {}),
-      width: defaultWidth(spec),
-      ...limits(widgetSlug(key)),
+      span: itemSpan(dashboard, { widget: key }),
     }));
   const payloadWidgets = roleItems
     .filter((item) => "payloadWidget" in item)
-    .map(({ payloadWidget: slug, width }): CatalogWidget => ({
-      key: slug,
-      slug,
-      label: labelText(req, registration(slug)?.label, slug),
-      width,
-      ...limits(slug),
+    .map((item): CatalogWidget => ({
+      key: item.payloadWidget,
+      slug: item.payloadWidget,
+      label: labelText(
+        req,
+        registered.find((entry) => entry.slug === item.payloadWidget)?.label,
+        item.payloadWidget
+      ),
+      span: itemSpan(dashboard, item),
     }));
 
   return {
     widgets: [...kitWidgets, ...uniqueByKey(payloadWidgets)],
-    roleLayout: roleItems.map((item, index) => {
-      const { slug } = roleDefault(item);
-      return {
-        id: `${slug}-${index}`,
-        width: item.width,
-        ...limits(slug),
-        ...("payloadWidget" in item && item.data ? { data: item.data } : {}),
-      };
-    }),
+    roleLayout: roleItems.map((item, index) => ({
+      id: `${roleDefault(item).slug}-${index}`,
+      width: PAYLOAD_WIDTH,
+      ...("payloadWidget" in item && item.data ? { data: item.data } : {}),
+    })),
+    roleSpans: roleItems.map((item) => itemSpan(dashboard, item)),
     roleDefaults: uniqueByKey(roleItems.map(roleDefault)),
   };
 };
@@ -245,7 +216,7 @@ const placesOf = (layout: LayoutPref[]): string[] => {
 
 const withWidget = (
   layout: LayoutPref[],
-  { slug, width, minWidth, maxWidth }: CatalogWidget,
+  { slug }: CatalogWidget,
   roleLayout: LayoutPref[]
 ): LayoutPref[] => {
   if (slugsIn(layout).has(slug)) {
@@ -257,7 +228,7 @@ const withWidget = (
     slugOfId(item.id) === slug ? [{ item, position }] : []
   );
   if (inRole.length === 0) {
-    return [...layout, { id: `${slug}-${now}`, width, minWidth, maxWidth }];
+    return [...layout, { id: `${slug}-${now}`, width: PAYLOAD_WIDTH }];
   }
 
   const rolePlaces = placesOf(roleLayout);
@@ -313,6 +284,20 @@ const summaryOf = (catalog: Catalog, stored: StoredLayout): PersonalLayout => {
 
 export const personalLayout = async (viewer: LayoutViewer): Promise<PersonalLayout> =>
   summaryOf(catalogOf(viewer), await readStored(viewer));
+
+const spansIn = (layout: LayoutPref[], { widgets, roleLayout, roleSpans }: Catalog): number[] => {
+  const rolePlaces = new Map(placesOf(roleLayout).map((place, index) => [place, roleSpans[index]]));
+  return placesOf(layout).map((place, index) => {
+    const slug = slugOfId(layout[index]?.id ?? "");
+    return rolePlaces.get(place) ?? widgets.find((widget) => widget.slug === slug)?.span ?? 1;
+  });
+};
+
+export const shownSpans = async (viewer: LayoutViewer): Promise<number[]> => {
+  const catalog = catalogOf(viewer);
+  const { layouts } = await readStored(viewer);
+  return spansIn(layouts ?? catalog.roleLayout, catalog);
+};
 
 export const changePersonalLayout = async (
   viewer: LayoutViewer,

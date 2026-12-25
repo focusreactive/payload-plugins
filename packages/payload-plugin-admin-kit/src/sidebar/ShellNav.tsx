@@ -1,7 +1,8 @@
 "use client";
 
-import { useNav } from "@payloadcms/ui";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { useNav, usePreferences } from "@payloadcms/ui";
+import { PREFERENCE_KEYS } from "payload/shared";
+import { createContext, type ReactNode, use, useState, useSyncExternalStore } from "react";
 
 import "./Shell.css";
 
@@ -17,9 +18,33 @@ const isWide = () => window.matchMedia(WIDE).matches;
 
 const unknownOnServer = () => null;
 
-export const ShellNav = ({ children }: { children?: ReactNode }) => {
+const CollapseContext = createContext<{ collapsed: boolean; toggle?: () => void }>({
+  collapsed: false,
+});
+
+export const useCollapse = () => use(CollapseContext);
+
+// The nav remounts on every page, and a cached page still carries the preference from before the last toggle.
+let lastChoice: boolean | undefined;
+
+export const ShellNav = ({
+  startCollapsed = false,
+  children,
+}: {
+  startCollapsed?: boolean;
+  children?: ReactNode;
+}) => {
   const { hydrated, navOpen, navRef, shouldAnimate } = useNav();
+  const { setPreference } = usePreferences();
   const wide = useSyncExternalStore(subscribe, isWide, unknownOnServer);
+  const [prefersCollapsed, setPrefersCollapsed] = useState(() => lastChoice ?? startCollapsed);
+  const collapsed = prefersCollapsed && wide !== false;
+
+  const toggle = () => {
+    lastChoice = !prefersCollapsed;
+    setPrefersCollapsed(!prefersCollapsed);
+    void setPreference(PREFERENCE_KEYS.NAV, { open: prefersCollapsed }, true);
+  };
 
   const className = [
     "nav",
@@ -32,10 +57,16 @@ export const ShellNav = ({ children }: { children?: ReactNode }) => {
     .join(" ");
 
   return (
-    <aside className={className} inert={wide === false && !navOpen ? true : undefined}>
-      <div className="nav__scroll" ref={navRef}>
-        {children}
-      </div>
-    </aside>
+    <CollapseContext value={{ collapsed, toggle }}>
+      <aside
+        className={className}
+        data-collapsed={collapsed ? "" : undefined}
+        inert={wide === false && !navOpen ? true : undefined}
+      >
+        <div className="nav__scroll" ref={navRef}>
+          {children}
+        </div>
+      </aside>
+    </CollapseContext>
   );
 };

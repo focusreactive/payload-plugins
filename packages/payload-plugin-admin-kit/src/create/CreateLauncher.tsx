@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import type { CreateItem } from "../types";
+import { closeOnTab } from "../ui/close-on-tab";
 import { useKitText } from "../ui/KitText";
 import "./Create.css";
 
@@ -111,12 +112,7 @@ const CreateMenu = ({ collections }: { collections: CreateItem[] }) => {
                 event.preventDefault();
               }
             }}
-            onKeyDown={(event) => {
-              // Radix swallows Tab inside a menu, so without this the menu stays open on Tab.
-              if (event.key === "Tab") {
-                setOpen(false);
-              }
-            }}
+            onKeyDown={closeOnTab(setOpen)}
             sideOffset={7}
           >
             {collections.map((item) => (

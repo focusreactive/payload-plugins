@@ -104,12 +104,11 @@ describe("KitWidget", () => {
     vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
   });
 
-  it("streams a time series into the feature card with the range from the URL", async () => {
+  it("streams a time series with the range from the URL", async () => {
     const { element, asked } = await render("admin-kit-requests", undefined, { range: "7" });
     expect(element.type).toBe(views.SeriesView);
     expect(element.props).toMatchObject({
       title: "Requests over time",
-      tone: "feature",
       skeleton: "chart",
       compare: true,
       until: "2026-12-03",

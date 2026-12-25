@@ -112,7 +112,6 @@ const seriesView = (ctx: KindContext, spec: TimeSeriesSpec, frame: Frame & Links
     }
     mark={spec.mark ?? "line"}
     skeleton="chart"
-    tone={spec.tone ?? "feature"}
     until={ctx.range.to.toISOString().slice(0, 10)}
   />
 );

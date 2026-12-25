@@ -20,15 +20,33 @@ const LENGTH = /^(?:0|-?\d+(?:\.\d+)?px)$/u;
 const FONT = /^[\w\s,"'-]+$/u;
 const RADIUS_MAX = 32;
 
-const OPTIONAL = new Set<ColorToken>(["muted", "line", "sidebarLine", "photoCaption", "photoLink"]);
+const OPTIONAL = new Set<ColorToken>([
+  "muted",
+  "line",
+  "sidebar",
+  "sidebarHover",
+  "sidebarCurrent",
+  "sidebarInk",
+  "sidebarRow",
+  "sidebarMuted",
+  "sidebarAccent",
+  "sidebarLine",
+  "chip",
+  "chipHover",
+  "chipInk",
+  "chartCurrent",
+  "chartPrevious",
+  "chartInspect",
+  "photoCaption",
+  "photoLink",
+]);
 const OPAQUE = new Set<ColorToken>(["surface", "ink", "muted", "positive", "warning", "negative"]);
 const MUTED_STEP = 500;
 const COLOR_TOKENS = Object.keys(TOKEN_VARS) as ColorToken[];
 
 const ELEVATION_STEPS = Array.from({ length: 21 }, (_, index) => index * 50) as ElevationStep[];
 const STATUS_STEPS = ELEVATION_STEPS.slice(1, -1);
-const SIDEBAR_LINE_MIX = 0.14;
-const FEATURE_LINK_STEP = 0.05;
+const PHOTO_TEXT = "#ffffff";
 
 const TEXT_MIN = 4.5;
 const GRAPHIC_MIN = 3;
@@ -252,28 +270,44 @@ export const parseRadius = (input: RadiusOptions): RadiusOptions =>
     })
   ) as RadiusOptions;
 
-const resolved = (theme: ThemeTokens): Record<ColorToken, string> => {
-  const elevation = elevationRamp(theme);
+const sidebarColors = (theme: ThemeTokens) => {
+  const canvas = over(theme.canvas, theme.surface);
+  const sidebar = theme.sidebar ?? mix(canvas, theme.surface, 0.5);
+  const sidebarInk = theme.sidebarInk ?? theme.ink;
+  const sidebarAccent = theme.sidebarAccent ?? theme.accent;
+
+  const base = over(sidebar, canvas);
+  const tint = (color: string, amount: number) => mix(base, over(color, base), amount);
   return {
-    ...theme,
-    line: theme.line ?? elevation[100],
-    muted: elevation[MUTED_STEP],
-    sidebarLine:
-      theme.sidebarLine ??
-      mix(theme.sidebar, over(theme.sidebarInk, theme.sidebar), SIDEBAR_LINE_MIX),
-    photoCaption: theme.photoCaption ?? theme.featureInk,
-    photoLink: theme.photoLink ?? theme.chipInk,
+    sidebar,
+    sidebarInk,
+    sidebarAccent,
+    sidebarHover: tint(sidebarInk, 0.05),
+    sidebarCurrent: tint(sidebarAccent, 0.14),
+    sidebarRow: tint(sidebarInk, 0.85),
+    sidebarMuted: tint(sidebarInk, 0.65),
+    sidebarLine: tint(sidebarInk, 0.12),
+    chip: tint(sidebarInk, 0.08),
+    chipHover: tint(sidebarInk, 0.13),
+    chipInk: tint(sidebarInk, 0.85),
   };
 };
 
-const featureLink = ({ accent, canvas, feature, featureInk }: Record<ColorToken, string>) => {
-  const card = over(feature, canvas);
-  const [link, ink] = [over(accent, card), over(featureInk, card)];
-
-  const steps = Array.from({ length: 1 / FEATURE_LINK_STEP - 1 }, (_, index) =>
-    mix(link, ink, (index + 1) * FEATURE_LINK_STEP)
-  );
-  return [link, ...steps].find((color) => contrastRatio(color, card) >= TEXT_MIN) ?? ink;
+const resolved = (theme: ThemeTokens): Record<ColorToken, string> => {
+  const elevation = elevationRamp(theme);
+  const line = theme.line ?? elevation[100];
+  const muted = elevation[MUTED_STEP];
+  return {
+    ...sidebarColors(theme),
+    chartCurrent: theme.accent,
+    chartPrevious: muted,
+    chartInspect: line,
+    photoCaption: PHOTO_TEXT,
+    photoLink: PHOTO_TEXT,
+    ...theme,
+    line,
+    muted,
+  };
 };
 
 const themeVariables = (theme: ThemeTokens, name: Theme): [string, string][] => {
@@ -291,7 +325,6 @@ const themeVariables = (theme: ThemeTokens, name: Theme): [string, string][] => 
       breakdownVar(index),
       theme.breakdown[index % theme.breakdown.length] as string,
     ]),
-    [CSS_VARS.featureLink, featureLink(colors)],
     [CSS_VARS.shadowCard, theme.shadowCard],
     [CSS_VARS.shadowOverlay, theme.shadowOverlay],
     ["--theme-bg", colors.canvas],
@@ -368,9 +401,11 @@ const PAIRS: Pair[] = [
   ["accentInk", "accent", TEXT_MIN],
   ["accentInk", "accentHover", TEXT_MIN],
   ["sidebarInk", "sidebar", TEXT_MIN],
-  ["featureInk", "feature", TEXT_MIN],
-  ["chartCurrent", "feature", GRAPHIC_MIN],
-  ["chartPrevious", "feature", GRAPHIC_MIN],
+  ["sidebarInk", "sidebarCurrent", TEXT_MIN],
+  ["sidebarRow", "sidebar", TEXT_MIN],
+  ["sidebarMuted", "sidebar", TEXT_MIN],
+  ["chartCurrent", "surface", GRAPHIC_MIN],
+  ["chartPrevious", "surface", GRAPHIC_MIN],
 ];
 
 const STATUS_TEXT: ColorToken[] = ["positive", "warning", "negative"];

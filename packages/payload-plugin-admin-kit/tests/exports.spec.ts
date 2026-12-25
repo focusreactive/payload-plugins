@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import * as icons from "../src/icons";
 import * as kit from "../src/index";
 
 const SRC = new URL("../src/", import.meta.url);
@@ -14,6 +15,15 @@ describe("package root", () => {
     expect(kit.viewerList).toBeTypeOf("function");
     expect(kit.findAsViewer).toBeTypeOf("function");
     expect(kit).not.toHaveProperty("countAsViewer");
+  });
+});
+
+describe("kitIcon", () => {
+  it("names an icon the icons entry exports", () => {
+    expect(kit.kitIcon("Folder")).toBe("@focus-reactive/payload-plugin-admin-kit/icons#Folder");
+    for (const [name, icon] of Object.entries(icons)) {
+      expect(icon, name).toBeDefined();
+    }
   });
 });
 

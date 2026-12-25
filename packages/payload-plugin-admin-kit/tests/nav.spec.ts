@@ -466,9 +466,8 @@ describe("AdminKitNav", () => {
       "sidebar",
     ]);
     const nav = findElement(element, "nav")?.props as { children: ReactNode[] };
-    const brand = Children.toArray(nav.children).find(
-      (child) => isValidElement(child) && "logo" in (child.props as object)
-    ) as ReactElement<{ logo: unknown }>;
-    expect(brand.props.logo).toEqual({ src: "/logo.svg", alt: "Brewline" });
+    const [top] = Children.toArray(nav.children) as ReactElement<{ children: ReactNode[] }>[];
+    const [brand] = Children.toArray(top?.props.children) as ReactElement<{ logo: unknown }>[];
+    expect(brand?.props.logo).toEqual({ src: "/logo.svg", alt: "Brewline" });
   });
 });

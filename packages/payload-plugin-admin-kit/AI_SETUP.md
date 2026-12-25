@@ -82,7 +82,7 @@ and limit who may share a saved view, because queues and list chips find theirs 
 // payload.config.ts
 import { buildConfig } from 'payload'
 import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
-import { adminKitPlugin } from '@focus-reactive/payload-plugin-admin-kit'
+import { adminKitPlugin, kitIcon } from '@focus-reactive/payload-plugin-admin-kit'
 import { accessPolicy } from './access.policy'
 
 export default withAccessPolicy(
@@ -94,7 +94,11 @@ export default withAccessPolicy(
         access: accessPolicy.plugins['admin-kit'],
         sidebar: {
           sections: [
-            { title: 'Content', groups: [{ label: 'Pages', entries: [{ collection: 'pages', count: true }] }] },
+            { title: 'Content', groups: [{
+              label: 'Pages',
+              icon: kitIcon('Files'),
+              entries: [{ collection: 'pages', count: true }],
+            }] },
           ],
         },
         search: { sources: [{ collection: 'pages', fields: ['title', 'slug'], subtitle: 'slug' }] },
@@ -104,7 +108,10 @@ export default withAccessPolicy(
 )
 
 With `sidebar` set, every collection and global must be placed in a section, listed in `settings.entries`
-or named in `sidebar.hidden`. The dev server log names the ones that are not. The plugin README lists every option.
+or named in `sidebar.hidden`. The dev server log names the ones that are not. Give every group an icon, because
+the collapsed sidebar shows only icons: `kitIcon` completes the names the kit ships. Leave the `sidebar*`,
+`chip*` and `chart*` colour tokens out, and widget `span`s too, unless I ask for something the defaults don't
+give. The plugin README lists every option.
 
 Run `payload generate:importmap` and `payload generate:types`, then start the app.
 A missing or wrong policy entry stops the boot with a list of what to fix.
@@ -129,6 +136,7 @@ Requests 1 to 3 need `search` in the options, request 4 needs `dashboard`; skip 
 Send a session cookie together with an `Origin: http://localhost:3000` header, as a browser does.
 
 Then sign in once per role and once as a user without a role. Check that the sidebar, the search results,
-the Create menu, the dashboard and the settings dialog show only what that role may open, and that a custom
+the Create menu, the dashboard and the settings dialog show only what that role may open, collapse and open
+the sidebar in the light and the dark theme, and that a custom
 view answers "not found" to a role you did not grant that view's `openView:<key>`.
 ```

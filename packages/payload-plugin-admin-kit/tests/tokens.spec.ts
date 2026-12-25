@@ -9,6 +9,7 @@ import {
   tokensCss,
   tokenWarnings,
 } from "../src/branding/tokens";
+import type { ThemeTokens } from "../src/types";
 import { brewlineTokens } from "./brewline-tokens";
 
 const block = (css: string, selector: string): string => {
@@ -19,17 +20,6 @@ const block = (css: string, selector: string): string => {
 
 const variable = (declarations: string, name: string): string | undefined =>
   new RegExp(`(?:^|;)${name}:([^;]+)`, "u").exec(declarations)?.[1];
-
-const channels = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-
-const compositeOver = (color: string, background: string): string => {
-  const alpha = color.length === 9 ? Number.parseInt(color.slice(7), 16) / 255 : 1;
-  const under = channels(background);
-  return `#${channels(color)
-    .map((value, index) => Math.round(value * alpha + (under[index] ?? 0) * (1 - alpha)))
-    .map((value) => value.toString(16).padStart(2, "0"))
-    .join("")}`;
-};
 
 describe("contrastRatio", () => {
   it("matches known WCAG pairs", () => {
@@ -65,8 +55,8 @@ describe("parseTokens", () => {
 
   it("throws on a missing colour, an empty breakdown and a bad breakdown colour", () => {
     const missing = brewlineTokens();
-    delete (missing.light as Partial<typeof missing.light>).chip;
-    expect(() => parseTokens(missing)).toThrow("branding.tokens.light.chip");
+    delete (missing.light as Partial<typeof missing.light>).accentSoft;
+    expect(() => parseTokens(missing)).toThrow("branding.tokens.light.accentSoft");
 
     const empty = brewlineTokens();
     empty.dark.breakdown = [];
@@ -261,8 +251,34 @@ describe("tokensCss", () => {
     }
     const derived = block(tokensCss({ tokens }), ":root");
     expect(variable(derived, "--ak-sidebar-line")).toMatch(/^#[0-9a-f]{6}$/u);
-    expect(variable(derived, "--ak-photo-caption")).toBe("#f9f4ed");
-    expect(variable(derived, "--ak-photo-link")).toBe("#f8c5a6");
+    expect(variable(derived, "--ak-photo-caption")).toBe("#ffffff");
+    expect(variable(derived, "--ak-photo-link")).toBe("#ffffff");
+    expect(variable(derived, "--ak-chart-current")).toBe("#9a4a23");
+    expect(variable(derived, "--ak-chart-previous")).toBe(tokens.light.elevation?.[500]);
+  });
+
+  it("derives a readable sidebar from the page's own colours in each theme", () => {
+    const withoutSidebar = (theme: ThemeTokens) =>
+      Object.fromEntries(
+        Object.entries(theme).filter(([key]) => !/^(?:sidebar|chip)/u.test(key))
+      ) as ThemeTokens;
+    const { light: day, dark: night } = brewlineTokens();
+    const tokens = parseTokens({ light: withoutSidebar(day), dark: withoutSidebar(night) });
+    const derived = tokensCss({ tokens });
+
+    for (const [theme, selector] of [
+      ["light", ":root"],
+      ["dark", 'html[data-theme="dark"]'],
+    ] as const) {
+      const colour = (name: string) => variable(block(derived, selector), name) as string;
+      const { canvas, surface, ink, accent } = tokens[theme];
+      expect(contrastRatio(colour("--ak-sidebar"), canvas)).toBeLessThan(1.2);
+      expect([canvas, surface]).not.toContain(colour("--ak-sidebar"));
+      expect(colour("--ak-sidebar-ink")).toBe(ink);
+      expect(colour("--ak-sidebar-accent")).toBe(accent);
+      expect(colour("--ak-sidebar-current")).not.toBe(colour("--ak-sidebar-hover"));
+    }
+    expect(tokenWarnings(tokens)).toEqual([]);
   });
 
   it("sets fonts and radii on Payload's variables", () => {
@@ -290,48 +306,6 @@ describe("tokensCss", () => {
   });
 });
 
-describe("the link colour on the feature card", () => {
-  const COLOURS = ["#000000", "#ffffff", "#9a4a23", "#e8a175", "#7a5cff", "#ffd400", "#777777"];
-
-  const linkOf = (css: string, theme: "light" | "dark") =>
-    variable(
-      block(css, theme === "light" ? ":root" : 'html[data-theme="dark"]'),
-      "--ak-feature-link"
-    ) as string;
-
-  it("keeps an accent that reads on the card", () => {
-    expect(linkOf(tokensCss({ tokens: parseTokens(brewlineTokens()) }), "dark")).toBe("#e8a175");
-  });
-
-  it("moves an accent that does not read towards the card's ink, no further than it needs", () => {
-    const tokens = parseTokens(brewlineTokens());
-    const link = linkOf(tokensCss({ tokens }), "light");
-    expect(contrastRatio(tokens.light.accent, tokens.light.feature)).toBeLessThan(4.5);
-    expect(contrastRatio(link, tokens.light.feature)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(link, tokens.light.feature)).toBeLessThan(5.5);
-  });
-
-  it("reads at 4.5:1 whatever colours a client picks, or the startup check names the pair", () => {
-    for (const theme of ["light", "dark"] as const) {
-      for (const accent of [...COLOURS, "#9a4a2340"]) {
-        for (const feature of [...COLOURS, "#1b272480"]) {
-          for (const featureInk of COLOURS) {
-            const tokens = brewlineTokens();
-            Object.assign(tokens[theme], { accent, feature, featureInk });
-            const parsed = parseTokens(tokens);
-            const named = tokenWarnings(parsed).some((warning) =>
-              warning.includes(`${theme} theme: featureInk on feature`)
-            );
-            const card = compositeOver(feature, tokens[theme].canvas);
-            const ratio = contrastRatio(linkOf(tokensCss({ tokens: parsed }), theme), card);
-            expect(ratio >= 4.5 || named, `${theme} ${accent} ${feature} ${featureInk}`).toBe(true);
-          }
-        }
-      }
-    }
-  });
-});
-
 describe("tokenWarnings", () => {
   it("stays silent for Brewline's palette, low-contrast breakdown colours included", () => {
     expect(tokenWarnings(parseTokens(brewlineTokens()))).toEqual([]);
@@ -341,7 +315,8 @@ describe("tokenWarnings", () => {
     const tokens = brewlineTokens();
     tokens.dark.sidebarInk = "#3a4a40";
     const warnings = tokenWarnings(parseTokens(tokens));
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[1]).toContain("sidebarInk on sidebarCurrent");
     const ratio = contrastRatio("#3a4a40", "#101612").toFixed(2);
     expect(warnings[0]).toContain("dark theme");
     expect(warnings[0]).toContain("sidebarInk on sidebar");
@@ -354,15 +329,15 @@ describe("tokenWarnings", () => {
     tokens.light.sidebarInk = "#e9e9df20";
     expect(contrastRatio("#e9e9df", "#202925")).toBeGreaterThan(4.5);
     expect(tokenWarnings(parseTokens(tokens))).toEqual([
-      expect.stringContaining("light theme: sidebarInk on sidebar"),
+      expect.stringContaining("light theme: sidebarInk on sidebar "),
+      expect.stringContaining("light theme: sidebarInk on sidebarCurrent"),
     ]);
   });
 
-  it("checks text pairs at 4.5:1 and chart lines on the feature card at 3:1", () => {
+  it("checks text pairs at 4.5:1 and chart lines on surface at 3:1", () => {
     const tokens = brewlineTokens();
     tokens.light.ink = "#a09a90";
     tokens.light.accentInk = "#b05a30";
-    tokens.light.featureInk = "#3a4a44";
     tokens.dark.chartPrevious = "#34483e";
     const warnings = tokenWarnings(parseTokens(tokens));
     expect(warnings).toEqual(
@@ -370,8 +345,7 @@ describe("tokenWarnings", () => {
         expect.stringContaining("light theme: ink on canvas"),
         expect.stringContaining("light theme: ink on surface"),
         expect.stringContaining("light theme: accentInk on accent"),
-        expect.stringContaining("light theme: featureInk on feature"),
-        expect.stringContaining("dark theme: chartPrevious on feature"),
+        expect.stringContaining("dark theme: chartPrevious on surface"),
       ])
     );
     expect(warnings.find((warning) => warning.includes("chartPrevious"))).toContain("below 3:1");

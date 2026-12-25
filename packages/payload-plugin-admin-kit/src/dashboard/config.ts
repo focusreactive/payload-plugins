@@ -21,9 +21,13 @@ import type {
   WidgetSpec,
 } from "../types";
 import { isLimited, refusal, widgetScope, type WidgetViewer } from "./context";
+import { assertGrid } from "./grid";
 
 const KIT_WIDGET = `${RSC}#KitWidget`;
 const HEADER = `${RSC}#DashboardHeader`;
+
+// Payload needs one of its own widths; the grid in DashboardHeader sets the real one.
+export const PAYLOAD_WIDTH = "full" as const;
 
 export const layoutFor = (layouts: DashboardLayouts, roles: string[]): LayoutItem[] => {
   const role = roles.find((name) => Object.hasOwn(layouts, name));
@@ -34,8 +38,6 @@ const kitWidget = (key: string, spec: WidgetSpec): Widget => ({
   slug: widgetSlug(key),
   Component: KIT_WIDGET,
   label: spec.label,
-  ...(spec.minWidth ? { minWidth: spec.minWidth } : {}),
-  ...(spec.kind === "custom" && spec.maxWidth ? { maxWidth: spec.maxWidth } : {}),
 });
 
 const assertOwnKeys = ({ layouts, widgets }: DashboardOptions) => {
@@ -91,10 +93,10 @@ const shownTo = async (
     "payloadWidget" in item
       ? {
           widgetSlug: item.payloadWidget,
-          width: item.width,
+          width: PAYLOAD_WIDTH,
           ...(item.data ? { data: item.data } : {}),
         }
-      : { widgetSlug: widgetSlug(item.widget), width: item.width }
+      : { widgetSlug: widgetSlug(item.widget), width: PAYLOAD_WIDTH }
   );
 };
 
@@ -118,6 +120,7 @@ export const applyDashboard = (config: Config, options: AdminKitOptions): Config
     return config;
   }
   assertOwnKeys(dashboard);
+  assertGrid(dashboard);
   const current = config.admin?.dashboard;
   const withWidgets: Config = {
     ...config,

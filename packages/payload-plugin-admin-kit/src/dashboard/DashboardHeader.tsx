@@ -1,14 +1,22 @@
 import "./dashboard.css";
 
-import { getTranslation, type I18nClient } from "@payloadcms/translations";
-import type { PayloadRequest, TypedUser } from "payload";
+import { getTranslation } from "@payloadcms/translations";
+import type { SanitizedPermissions } from "payload";
 import type { ReactNode } from "react";
 
 import { DAY, DEFAULT_RANGES } from "../constants";
 import { readRange } from "../data";
 import { kitOptions } from "../options";
+import { type ActionProps, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
-import type { DashboardHeader as HeaderSpec, DashboardOptions, Range } from "../types";
+import { shownSpans } from "../settings/personal-layout";
+import type {
+  AdminKitOptions,
+  DashboardHeader as HeaderSpec,
+  DashboardOptions,
+  Range,
+} from "../types";
+import { columnsOf, gridCss } from "./grid";
 import { RangeControl } from "./RangeControl";
 
 const rangeSpan = (range: Range, locale: string) =>
@@ -56,16 +64,33 @@ const PageHeader = ({
   </header>
 );
 
+const DashboardGrid = async ({
+  options,
+  locale,
+  payload,
+  permissions,
+  user,
+}: Pick<ActionProps, "locale" | "payload" | "user"> & {
+  options: AdminKitOptions & { dashboard: DashboardOptions };
+  permissions: SanitizedPermissions | undefined;
+}) => {
+  if (!(user && permissions)) {
+    return null;
+  }
+  const req = await viewerReq({ payload, user, locale: locale?.code });
+  const spans = await shownSpans({ req, user, permissions, options });
+  return <style>{gridCss(spans, columnsOf(options.dashboard))}</style>;
+};
+
 export const DashboardHeader = ({
   i18n,
+  locale,
   payload,
+  permissions,
   searchParams,
   user,
-}: {
-  i18n: I18nClient;
-  payload: { config: PayloadRequest["payload"]["config"] };
+}: Omit<ActionProps, "req" | "visibleEntities"> & {
   searchParams?: Record<string, unknown>;
-  user?: TypedUser | null;
 }) => {
   const options = kitOptions(payload.config);
   const { dashboard } = options;
@@ -77,13 +102,22 @@ export const DashboardHeader = ({
   const text = (label: HeaderSpec["title"] | undefined) =>
     label === undefined ? undefined : getTranslation(label, i18n);
   return (
-    <PageHeader
-      dashboard={dashboard}
-      description={text(header?.description)}
-      eyebrow={text(header?.eyebrow)}
-      locale={i18n.language}
-      range={range}
-      title={text(header?.title) ?? i18n.t("general:dashboard")}
-    />
+    <>
+      <PageHeader
+        dashboard={dashboard}
+        description={text(header?.description)}
+        eyebrow={text(header?.eyebrow)}
+        locale={i18n.language}
+        range={range}
+        title={text(header?.title) ?? i18n.t("general:dashboard")}
+      />
+      <DashboardGrid
+        locale={locale}
+        options={{ ...options, dashboard }}
+        payload={payload}
+        permissions={permissions}
+        user={user}
+      />
+    </>
   );
 };

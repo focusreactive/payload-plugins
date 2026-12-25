@@ -13,3 +13,8 @@
   height: 100%;
   object-fit: contain;
 }
+
+html[data-theme="dark"] .admin-kit-brand-image[data-theme-only="light"],
+html:not([data-theme="dark"]) .admin-kit-brand-image[data-theme-only="dark"] {
+  display: none;
+}

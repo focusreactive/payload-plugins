@@ -1,4 +1,5 @@
 export { adminKitPlugin } from "./plugin";
+export { kitIcon } from "./kit-icon";
 export { assertSidebarPlacement, checkSidebarPlacement } from "./drift";
 export { AggregateLimitError, aggregate, bucketFor, findAsViewer, readRange } from "./data";
 export {

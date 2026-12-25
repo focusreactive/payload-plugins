@@ -1,9 +1,12 @@
 "use client";
 
 import { ChevronIcon, useConfig, useNav, usePreferences, useTranslation } from "@payloadcms/ui";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Folder, House } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation.js";
 import { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";
 import {
+  type ComponentProps,
   Fragment,
   type ReactNode,
   Suspense,
@@ -14,16 +17,16 @@ import {
   useState,
 } from "react";
 
-import { BrowseByFolderButton, Link } from "../payload-compat.client";
+import { Link } from "../payload-compat.client";
 import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types";
+import { closeOnTab } from "../ui/close-on-tab";
 import { useKitText } from "../ui/KitText";
 import { activeEntries, isCurrentPage, needsReload, openPreset } from "./active";
+import { useCollapse } from "./ShellNav";
 import { NAMESPACE } from "../constants";
 import "./Sidebar.css";
 
 type NavPreferences = { groups?: Record<string, { open?: boolean }> } | null | undefined;
-
-type NavLink = { href: string; label: string };
 
 const SCROLL_KEY = `${NAMESPACE}:nav-scroll`;
 
@@ -68,35 +71,39 @@ const useKeptScroll = () => {
   }, [navRef]);
 };
 
-const HomeIcon = () => (
-  <svg fill="none" height="16" viewBox="0 0 16 16" width="16">
-    <path
-      d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5h-3V10H6v3.5H3a.5.5 0 0 1-.5-.5V7Z"
-      stroke="currentColor"
-      strokeLinejoin="round"
-      strokeWidth="1.3"
-    />
-  </svg>
-);
-
 const FixedLink = ({
   href,
   label,
   icon,
+  id,
   current,
-}: NavLink & { icon: ReactNode; current: boolean }) => (
-  <Link
-    aria-current={current ? "page" : undefined}
-    className="nav__link admin-kit-nav__fixed"
-    href={href}
-    prefetch={false}
-  >
-    <span aria-hidden="true" className="admin-kit-nav__icon">
-      {icon}
-    </span>
-    <span className="nav__link-label">{label}</span>
-  </Link>
-);
+  active = current,
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  id?: string;
+  current: boolean;
+  active?: boolean;
+}) => {
+  const { collapsed } = useCollapse();
+  return (
+    <Link
+      aria-current={current ? "page" : undefined}
+      className="nav__link"
+      data-active={active ? "" : undefined}
+      href={href}
+      id={id}
+      prefetch={false}
+      title={collapsed ? label : undefined}
+    >
+      <span aria-hidden="true" className="admin-kit-nav__icon">
+        {icon}
+      </span>
+      <span className="nav__link-label">{label}</span>
+    </Link>
+  );
+};
 
 const NavEntry = ({
   entry,
@@ -104,13 +111,14 @@ const NavEntry = ({
   pathname,
   preset,
   reserveIcon,
+  ...menuItem
 }: {
   entry: ResolvedEntry;
   active: boolean;
   pathname: string;
   preset: string;
   reserveIcon: boolean;
-}) => {
+} & Omit<ComponentProps<"a">, "href" | "id">) => {
   const text = useKitText();
   const content = (
     <>
@@ -128,12 +136,12 @@ const NavEntry = ({
       )}
     </>
   );
-  const shared = { "data-active": active ? "" : undefined, id: entry.id };
+  const shared = { ...menuItem, "data-active": active ? "" : undefined, id: entry.id };
   if (isCurrentPage(entry, pathname, preset)) {
     return (
-      <div aria-current="page" className="nav__link" {...shared}>
+      <a aria-current="page" className="nav__link" {...shared}>
         {content}
-      </div>
+      </a>
     );
   }
   if (needsReload(entry, pathname, preset)) {
@@ -217,6 +225,47 @@ const SidebarGroup = ({
   );
 };
 
+const CollapsedGroup = ({
+  group,
+  holdsCurrent,
+  children,
+}: {
+  group: ResolvedGroup;
+  holdsCurrent: boolean;
+  children: ReactNode;
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <DropdownMenu.Root modal={false} onOpenChange={setOpen} open={open}>
+      <DropdownMenu.Trigger
+        aria-label={group.label}
+        className="nav__link"
+        data-active={holdsCurrent ? "" : undefined}
+        title={group.label}
+      >
+        <span aria-hidden="true" className="admin-kit-nav__icon">
+          {group.icon ?? [...group.label][0]}
+        </span>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          className="admin-kit-nav admin-kit-nav__menu"
+          collisionPadding={8}
+          onKeyDown={closeOnTab(setOpen)}
+          side="right"
+          sideOffset={18}
+        >
+          <DropdownMenu.Label className="admin-kit-nav__group-label">
+            {group.label}
+          </DropdownMenu.Label>
+          {children}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+};
+
 type SidebarProps = {
   sidebar: Promise<ResolvedSidebar>;
   navPreferences: NavPreferences;
@@ -227,7 +276,7 @@ const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
   const pathname = usePathname();
   useKeptScroll();
   const preset = openPreset(sidebar.current, pathname, useSearchParams()?.get("preset"));
-  const { config } = useConfig();
+  const { collapsed } = useCollapse();
 
   const active = activeEntries(
     sidebar.sections.flatMap((section) => section.groups.flatMap((group) => group.entries)),
@@ -235,38 +284,42 @@ const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
     preset
   );
 
-  const folderURL = formatAdminURL({
-    adminRoute: config.routes.admin,
-    path: config.admin.routes.browseByFolder,
-  });
-
   return (
     <>
-      {config.folders && config.folders.browseByFolder ? (
-        <BrowseByFolderButton active={pathname.startsWith(folderURL)} />
-      ) : null}
       {sidebar.sections.map((section, sectionIndex) => (
         <Fragment key={section.title ?? `section-${sectionIndex}`}>
           {section.title ? <p className="admin-kit-nav__section">{section.title}</p> : null}
-          {section.groups.map((group) => (
-            <SidebarGroup
-              group={group}
-              holdsCurrent={group.entries.some((entry) => active.has(entry))}
-              key={group.label}
-              preferredOpen={navPreferences?.groups?.[group.label]?.open}
-            >
-              {group.entries.map((entry, index) => (
-                <NavEntry
-                  active={active.has(entry)}
-                  entry={entry}
-                  key={`${entry.id}-${index}`}
-                  pathname={pathname}
-                  preset={preset}
-                  reserveIcon={group.reserveIcon && !entry.icon}
-                />
-              ))}
-            </SidebarGroup>
-          ))}
+          {section.groups.map((group) => {
+            const holdsCurrent = group.entries.some((entry) => active.has(entry));
+            const entries = group.entries.map((entry) => (
+              <NavEntry
+                active={active.has(entry)}
+                entry={entry}
+                key={entry.id}
+                pathname={pathname}
+                preset={preset}
+                reserveIcon={group.reserveIcon && !entry.icon}
+              />
+            ));
+            return collapsed ? (
+              <CollapsedGroup group={group} holdsCurrent={holdsCurrent} key={group.label}>
+                {entries.map((entry) => (
+                  <DropdownMenu.Item asChild key={entry.key}>
+                    {entry}
+                  </DropdownMenu.Item>
+                ))}
+              </CollapsedGroup>
+            ) : (
+              <SidebarGroup
+                group={group}
+                holdsCurrent={holdsCurrent}
+                key={group.label}
+                preferredOpen={navPreferences?.groups?.[group.label]?.open}
+              >
+                {entries}
+              </SidebarGroup>
+            );
+          })}
         </Fragment>
       ))}
     </>
@@ -277,16 +330,30 @@ export const SidebarClient = (props: SidebarProps) => {
   const pathname = usePathname();
   const { config } = useConfig();
   const { t } = useTranslation();
-  const home = formatAdminURL({ adminRoute: config.routes.admin, path: "" });
+  const adminRoute = config.routes.admin;
+  const home = formatAdminURL({ adminRoute, path: "" });
+  const folders = formatAdminURL({ adminRoute, path: config.admin.routes.browseByFolder });
 
   return (
     <div className="admin-kit-nav">
-      <FixedLink
-        current={pathname === home || pathname === `${home}/`}
-        href={home}
-        icon={<HomeIcon />}
-        label={t("general:dashboard")}
-      />
+      <div className="admin-kit-nav__fixed">
+        <FixedLink
+          current={pathname === home || pathname === `${home}/`}
+          href={home}
+          icon={<House />}
+          label={t("general:dashboard")}
+        />
+        {config.folders && config.folders.browseByFolder ? (
+          <FixedLink
+            active={pathname.startsWith(folders)}
+            current={pathname === folders}
+            href={folders}
+            icon={<Folder />}
+            id="browse-by-folder"
+            label={t("folder:browseByFolder")}
+          />
+        ) : null}
+      </div>
       <Suspense fallback={null}>
         <Sidebar {...props} />
       </Suspense>

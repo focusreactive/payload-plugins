@@ -111,10 +111,6 @@ describe("WidgetFrame", () => {
     expect(html).toContain('href="/admin/collections/quotes"');
     expect(frame({ state: "error" })).toContain("adminKit:frameError");
   });
-
-  it("marks the feature tone for the dark chart card", () => {
-    expect(frame({ tone: "feature" })).toContain('data-tone="feature"');
-  });
 });
 
 describe("WidgetBody", () => {

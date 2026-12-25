@@ -1,3 +1,16 @@
+@layer payload-default {
+  :root {
+    --ak-breakdown-1: var(--theme-success-500);
+    --ak-breakdown-2: var(--theme-warning-400);
+    --ak-breakdown-3: var(--theme-error-400);
+    --ak-breakdown-4: var(--theme-elevation-400);
+    --ak-breakdown-5: var(--theme-success-300);
+    --ak-breakdown-6: var(--theme-warning-600);
+    --ak-breakdown-7: var(--theme-error-250);
+    --ak-breakdown-8: var(--theme-elevation-600);
+  }
+}
+
 .admin-kit-chart {
   --admin-kit-chart-muted: var(--admin-kit-muted, var(--theme-elevation-500));
   --admin-kit-chart-accent: var(--admin-kit-accent, var(--ak-accent, var(--color-blue-500)));
@@ -62,7 +75,7 @@
 }
 
 .admin-kit-line__grid {
-  stroke: var(--ak-feature-grid, var(--theme-elevation-150));
+  stroke: var(--theme-elevation-100);
 }
 
 .admin-kit-line__stop {

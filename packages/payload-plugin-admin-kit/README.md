@@ -1,6 +1,6 @@
 # @focus-reactive/payload-plugin-admin-kit
 
-Tailor the [Payload CMS](https://payloadcms.com/) admin to how a project's editors work, from one option object: a branded shell (a permanent dark sidebar with icons, counts, saved queues and collapsible groups; a top bar with search, a theme toggle and a Create menu), brand tokens and fonts for light and dark, per-role dashboards built from widget kinds with a shared date range, saved-view chips and status cells for lists, and protected custom views in the nav.
+Tailor the [Payload CMS](https://payloadcms.com/) admin to how a project's editors work, from one option object: a branded shell (a sidebar in the brand's own light or dark tones, with icons, counts, saved queues and collapsible groups, that folds down to its icons; a top bar with search, a theme toggle and a Create menu), brand tokens and fonts for light and dark, per-role dashboards built from widget kinds with a shared date range, saved-view chips and status cells for lists, and protected custom views in the nav.
 
 Lists and forms stay Payload's own views, restyled through Payload's theme variables. Every number, row, search result and link is read with the viewer's own access.
 
@@ -80,6 +80,7 @@ The options below go beside `access`:
 ```ts
 import {
   type AdminKitOptions,
+  kitIcon,
   metric,
   metrics,
   queue,
@@ -107,10 +108,10 @@ export const adminKitOptions: AdminKitOptions = {
         groups: [
           {
             label: "Pages",
-            icon: "/components/admin/icons#PagesIcon",
+            icon: kitIcon("Files"),
             entries: [
               { queue: "review", count: true },
-              { collection: "pages", count: true, icon: "/components/admin/icons#PageIcon" },
+              { collection: "pages", count: true, icon: kitIcon("FileText") },
               { global: "header", label: "Site header" },
             ],
           },
@@ -119,7 +120,7 @@ export const adminKitOptions: AdminKitOptions = {
       {
         title: "Team",
         roles: ["admin"],
-        groups: [{ label: "People", collapsible: false, entries: [{ view: "team" }] }],
+        groups: [{ label: "People", icon: kitIcon("Users"), collapsible: false, entries: [{ view: "team" }] }],
       },
     ],
     hidden: ["media"],
@@ -127,13 +128,13 @@ export const adminKitOptions: AdminKitOptions = {
   settings: {
     entries: [
       { collection: "users", description: "Accounts and roles", roles: ["admin"] },
-      { global: "site-settings", icon: "/components/admin/icons#SettingsIcon" },
+      { global: "site-settings", icon: kitIcon("Settings") },
     ],
   },
   branding: {
     titleSuffix: "– Client",
     favicon: "/brand/favicon.svg",
-    logo: { src: "/brand/logo-light.svg", alt: "Client" },
+    logo: { src: "/brand/logo.svg", srcDark: "/brand/logo-on-dark.svg", alt: "Client" },
     icon: { src: "/brand/icon.svg", alt: "Client" },
     login: { image: { src: "/brand/login.jpg", alt: "" }, tagline: "Welcome back" },
     tokens: { light: lightTokens, dark: darkTokens },
@@ -160,15 +161,15 @@ export const adminKitOptions: AdminKitOptions = {
     },
     layouts: {
       default: [
-        { widget: "band", width: "full" },
-        { widget: "updates", width: "large" },
-        { widget: "create", width: "small" },
+        { widget: "band" },
+        { widget: "updates", span: 3 },
+        { widget: "create" },
       ],
       editor: [
-        { widget: "band", width: "full" },
-        { widget: "review", width: "medium" },
-        { widget: "recent", width: "medium" },
-        { payloadWidget: "workflows-plugin", width: "full" },
+        { widget: "band" },
+        { widget: "review" },
+        { widget: "recent" },
+        { payloadWidget: "workflows-plugin" },
       ],
     },
   },
@@ -183,10 +184,13 @@ export const adminKitOptions: AdminKitOptions = {
 
 - `sections` replace Payload's groups: sections in order, each with an optional `title`, groups in order inside them, entries in order inside groups. The Dashboard link sits above them.
 - Entries: `{ collection, count? }` (`count: true` shows how many rows the collection's list shows; for a filtered count, use a [queue](#queues)), `{ global }` (opens the global's document), `{ queue }` and `{ view }` (below). Each takes an optional `label`, `icon` and `roles`.
-- `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile; an icon in `settings.entries` is not.
+- Give every group an icon: the collapsed sidebar shows each group as its icon alone. Without one it shows the first letter of the label, and the development startup log names the group.
+- `kitIcon("Files")` names one of the icons the kit ships, a set of [Lucide](https://lucide.dev) icons your editor completes as you type. For any other icon, pass the Payload component path of your own component; it is drawn 16 px wide. The kit adds both to the import map, so run `payload generate:importmap` after a change.
+- A collection entry's icon is also used on that collection's Quick create tile; an icon in `settings.entries` is not.
 - Groups collapse. The toggle carries `aria-expanded`, the open state is Payload's own per-user nav preference (kept by label), and the group holding the current page is always open. `collapsible: false` makes a group a plain heading.
 - The sidebar keeps its scroll position from page to page, per browser tab (`sessionStorage`).
-- From 1024 px the sidebar stays open and clickable, and Payload's hamburger is hidden. With `branding.tokens`, `fonts` or `radius`, it is 220 px wide (200 px up to 1280 px). Otherwise it keeps Payload's 275 px. Below 1024 px Payload's own toggle returns.
+- From 1024 px the sidebar is always on screen, and Payload's hamburger is hidden. A button at its top collapses it to a 64 px strip of icons and back. In the strip each group is a button that opens its entries as a menu, and the logo and the project's own `beforeNav`, `beforeNavLinks`, `afterNavLinks` and `afterNav` components are hidden. The choice is kept per user, in the `open` value of Payload's own nav preference. Open, with `branding.tokens`, `fonts` or `radius`, it is 220 px wide (200 px up to 1280 px). Otherwise it keeps Payload's 275 px. Below 1024 px Payload's own toggle returns, and the drawer it opens is always the full sidebar.
+- Dashboard comes first. When the project has folders with `browseByFolder`, Payload's Browse by Folder comes under it as an ordinary entry.
 - Section titles are set in the display font, sentence case; group labels stay in the mono font.
 - An entity listed in `settings.entries` is left out of the sidebar and counts as placed. See [Settings](#settings).
 - An entry the viewer cannot read never shows, whatever `roles` says. A `{ view }` entry shows to a viewer who holds the view's `openView:<key>` capability.
@@ -195,8 +199,8 @@ export const adminKitOptions: AdminKitOptions = {
 - With `sidebar` set, a collection or global that is neither placed nor in `hidden` is not in the nav. See [Drift check](#drift-check). In development the kit also warns about an entry that names a collection, global, queue or view that does not exist.
 - Only `sidebar` makes the kit set `admin.components.Nav`. It then replaces a Nav the project already has, and the development startup log names the replaced component. Without `sidebar` the kit leaves `admin.components.Nav` as it found it: the project's own Nav, or Payload's.
 - The nav renders at once and its entries stream in when their counts and queue lookups finish. A count that fails, or takes longer than 10 seconds, leaves its entry without a number; a queue whose lookup does is left out of that page. The server log names it.
-- The sidebar's colours come from `branding.tokens`; without tokens it falls back to Payload's theme. `branding.logo` sits on the dark sidebar, so give it a variant that reads on `sidebar`.
-- Without `branding.logo` the sidebar shows no logo. To show the project's own Logo component there, add it to Payload's `admin.components.beforeNavLinks`, which the kit renders above the entries. A logo that follows the page theme needs a light variant there, because the sidebar stays dark in both themes.
+- The sidebar takes its colours from `branding.tokens`: a tone between `canvas` and `surface`, with the current entry tinted with `accent`. The `sidebar*` tokens change any of them; without tokens it uses Payload's theme. `branding.logo` sits on it, so give the logo a `srcDark` that reads on the dark theme's sidebar.
+- Without `branding.logo` the sidebar shows no logo. To show the project's own Logo component there, add it to Payload's `admin.components.beforeNavLinks`, which the kit renders above the entries.
 
 ### Queues
 
@@ -265,13 +269,13 @@ Each view becomes an admin route at `path`, inside Payload's frame, with a nav e
 Each key sets one thing and leaves the rest of the host's config alone:
 
 - `titleSuffix` is appended to every admin page title after a space, as Payload's `meta.titleSuffix`; write the separator yourself (`"– Client"`).
-- `favicon`, `logo` (login and sidebar) and `icon` (the small mark in the step nav) take URLs. `logo` and `icon` replace a project's own `admin.components.graphics.Logo` and `Icon`, and the development startup log names the replaced component; leave them unset to keep a project component, for example one that reads a logo from the editors' settings. Setting `icon` also turns off the link-preview image Payload draws for admin pages (`admin.meta.defaultOGImageType: "off"`), which cannot draw a brand icon; set `defaultOGImageType` yourself to keep one.
+- `favicon`, `logo` (login and sidebar) and `icon` (the small mark in the step nav) take URLs. `logo` and `icon` also take a `srcDark`, shown in the dark theme in place of `src`. They replace a project's own `admin.components.graphics.Logo` and `Icon`, and the development startup log names the replaced component; leave them unset to keep a project component, for example one that reads a logo from the editors' settings. Setting `icon` also turns off the link-preview image Payload draws for admin pages (`admin.meta.defaultOGImageType: "off"`), which cannot draw a brand icon; set `defaultOGImageType` yourself to keep one.
 - `login` adds an image banner and a tagline above Payload's login form. The tagline takes a string or a `{ en, de }` object.
 - `tokens` is `{ light, dark }`, one `ThemeTokens` object per theme. [Colour tokens](#colour-tokens) says what each one colours. `elevation` takes optional anchors (`{ 50: "#…", 100: "#…" }`); Payload's 21 elevation steps are mixed in OKLab between them, from `surface` at 0 to `ink` at 1000.
   - The kit writes one `<style>` with `--ak-*` variables and maps them onto Payload's own: `--theme-bg`, `--theme-elevation-*`, `--theme-input-bg`, `--theme-text`, `--theme-border-color`, `--theme-overlay`, the `--theme-success-*`, `--theme-warning-*` and `--theme-error-*` ramps, primary buttons (a disabled button stays grey), the focus ring and the active nav mark. Lists and edit forms pick these up without any change to their views.
   - With `tokens`, `fonts` or `radius` set, on desktop (from 1025 px) the kit sets Payload's `--gutter-h` to the spec gutter, 32 px (25 px up to 1280 px), so lists, documents and drawers share the dashboard's edges. The document bar stays full width, with its content on that gutter. It also puts an 8 px gap between a list's preset bar and its search bar.
   - Colours must be `#rgb`, `#rrggbb` or `#rrggbbaa`; shadows `none` or up to four px lengths and a hex colour (`0 2px 3px #241b1308`). Anything else throws at startup, naming the option.
-  - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card or secondary text (`muted`) on canvas or surface falls below 4.5:1, or a chart line colour on the feature card below 3:1. Links on the feature card take `accent` when it reads there at 4.5:1, else the nearest mix of `accent` and `featureInk` that does. It also checks `positive`, `warning` and `negative` text (step 750 of their ramps) on `surface` at 4.5:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
+  - In development the kit warns when, in either theme, ink on canvas or surface, accent text, the sidebar's text or secondary text (`muted`) on canvas or surface falls below 4.5:1, or a chart line colour on `surface` below 3:1. It also checks `positive`, `warning` and `negative` text (step 750 of their ramps) on `surface` at 4.5:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
 - `fonts` takes CSS `font-family` lists for `display` (titles and figures), `body` and `mono`. Values may hold letters, digits, spaces, commas, quotes and hyphens only. The kit does not load fonts: self-host them with `@font-face` in the project's `(payload)/custom.scss`, for example from the `@fontsource` packages. Leave `(payload)/layout.tsx` alone: Payload generates it, and an edit there is lost on an upgrade.
 - `radius` is `{ s, m, l }` in px, integers 0–32, mapped to Payload's `--style-radius-*`.
 
@@ -286,17 +290,18 @@ Each key sets one thing and leaves the rest of the host's config alone:
 | `accent`, `accentHover`, `accentInk` | primary buttons, links and focus rings; their hover; the text on them |
 | `accentSoft` | the background of the current chip or step, accent badges and the change on a metric |
 | `tint` | the dot of an `accent` status |
-| `sidebar`, `sidebarHover`, `sidebarLine` (optional) | the sidebar, a hovered or current entry, its borders |
-| `sidebarInk`, `sidebarRow`, `sidebarMuted`, `sidebarRail` | section titles and the current entry, other entries, group labels, the bar beside the current entry |
-| `chip`, `chipHover`, `chipInk` | the count beside a sidebar entry, its hover, its text |
-| `feature`, `featureInk`, `featureMuted`, `featureGrid` | a card with `tone: "feature"`: background, text, secondary text, grid lines |
-| `chartCurrent`, `chartPrevious`, `chartInspect` | a line chart: this period, the previous one, the inspected point |
+| `sidebar`, `sidebarHover`, `sidebarCurrent`, `sidebarLine` (all optional) | the sidebar, a hovered entry, the current entry, its borders |
+| `sidebarInk`, `sidebarRow`, `sidebarMuted`, `sidebarAccent` (all optional) | section titles and the current entry, other entries, group labels, the current entry's icon and focus rings |
+| `chip`, `chipHover`, `chipInk` (all optional) | the count beside a sidebar entry, its hover, its text |
+| `chartCurrent`, `chartPrevious`, `chartInspect` (all optional) | a line chart: this period (default `accent`), the previous one (default `muted`), the inspected point (default `line`) |
 | `breakdown` | the list of colours for breakdown groups, up to eight |
 | `thumb` | the background behind a small picture |
 | `overlay` | the shade behind a dialog |
 | `photoOverlay`, `photoCaption` (optional), `photoLink` (optional) | text over a `photoCard`: the shade under it, the caption, the link |
 | `positive`, `warning`, `negative` | statuses and changes |
 | `shadowCard`, `shadowOverlay` | shadows of cards and dialogs |
+
+Leave the `sidebar*` and `chip*` tokens out at first. The kit mixes them from `canvas`, `surface`, `ink` and `accent`, so the sidebar is light in the light theme and dark in the dark one, and stays calm beside the page. To give the sidebar a colour of its own, set `sidebar` and `sidebarInk`; the rest is mixed from those two and `sidebarAccent`.
 
 ### Search
 
@@ -317,7 +322,7 @@ A gear in the top bar opens a settings dialog. It shows when `dashboard` is set,
 
 - **Administration** comes from `settings.entries`: `{ collection }` or `{ global }`, each with optional `label` (default: the plural or global label), `description` (default: the entity's `admin.description`), `icon` (a Payload component path, added to the import map) and `roles`. An entry shows by the same rule as a sidebar entry: `roles`, Payload's visible entities and read access. A link closes the dialog and opens the list or the global.
 - Put configuration there (accounts, API keys, redirects, site-wide settings) and keep what editors compose pages with in the sidebar. With `sidebar` set, these entries leave the sidebar; the development startup log warns about an entry that is also placed in `sidebar.sections`, or that names an unknown slug. Without `sidebar`, Payload's own nav still lists them: hide them there with `admin.group: false`.
-- **Dashboard** comes with `dashboard`. It lists the catalog widgets the viewer has the access for, plus the Payload widgets of the viewer's role layout, each with a switch. What is on the dashboard comes first, under "On your dashboard", then "Available"; the order is set when the dialog opens and its state arrives, so rows stay in place while the viewer switches. A metric that a band on the dashboard shows says so ("Shown in Sales metrics"): its own switch is for a separate card. A switch shows or hides that widget on the viewer's own dashboard at once; nobody else's dashboard changes. A widget turned on that is in the role layout returns to every place it has there, each after its nearest default neighbour, with the width and the `data` the layout gives it; any other is appended at its kind's width (`metrics` full; `timeSeries`, `heatmap`, `photoCard` large; the rest small, within `minWidth`/`maxWidth`).
+- **Dashboard** comes with `dashboard`. It lists the catalog widgets the viewer has the access for, plus the Payload widgets of the viewer's role layout, each with a switch. What is on the dashboard comes first, under "On your dashboard", then "Available"; the order is set when the dialog opens and its state arrives, so rows stay in place while the viewer switches. A metric that a band on the dashboard shows says so ("Shown in Sales metrics"): its own switch is for a separate card. A switch shows or hides that widget on the viewer's own dashboard at once; nobody else's dashboard changes. A widget turned on that is in the role layout returns to every place it has there, each after its nearest default neighbour, with the `span` and the `data` the layout gives it; any other is appended with its own `span`, or the default of its kind.
 - **Reset to default** brings the role layout back. It is enabled once the viewer has saved a layout.
 - The layout is Payload's own `dashboard-layout` preference, with one key Payload ignores: `{ layouts, adminKit: { defaults } }`, where `defaults` lists the role defaults the viewer has already seen. Reset writes `{ layouts: null, adminKit: { defaults } }`, which Payload reads as "use the default layout".
 - `/api/admin-kit/dashboard-settings` serves the state and writes it, for users with the [`customizeDashboard`](#access-and-capabilities) capability. Without `dashboard` it does not exist (404). `GET` answers `{ widgets, customized }`: each widget the viewer may switch as `{ key, label, description?, items?, on, isNew }`, where `items` are the metrics a band shows, and whether the viewer has saved a layout of their own. `POST` takes one intent, `{ intent: "show" | "hide", widget: "<key>" }` or `{ intent: "reset" }`, writes the caller's own `dashboard-layout` preference with the caller's access, and answers the new state; a malformed body or a widget the viewer's catalog does not offer gets 400. The dialog flips a switch at once, sends its intents one after another, and gives each request 15 seconds. When a write fails or runs out of time, it shows an error toast and reads the state again, so the switches show what the server has. When one user writes from two tabs, the last write wins.
@@ -360,7 +365,14 @@ Override a kit string in your own translations, for example `i18n.translations.e
 
 ### Dashboard
 
-The dashboard is Payload's modular dashboard. Every entry in `dashboard.widgets` is registered as a Payload widget with the slug `admin-kit-<key>`, and `layouts` give each role its default: the first of the viewer's roles with a key, else `default`. A layout item is `{ widget: "<key>", width }`, or `{ payloadWidget: "<slug>", width, data? }` for another plugin's widget (`workflows-plugin`) or Payload's own `collections`. The kit throws at startup when a catalog key equals a `payloadWidget` in the layouts. Widths are Payload's: `x-small` 25 %, `small` 33 %, `medium` 50 %, `large` 66 %, `x-large` 75 %, `full`.
+The dashboard is Payload's modular dashboard. Every entry in `dashboard.widgets` is registered as a Payload widget with the slug `admin-kit-<key>`, and `layouts` give each role its default: the first of the viewer's roles with a key, else `default`. A layout item is `{ widget: "<key>", span? }`, or `{ payloadWidget: "<slug>", span?, data? }` for another plugin's widget (`workflows-plugin`) or Payload's own `collections`. The kit throws at startup when a catalog key equals a `payloadWidget` in the layouts.
+
+Widgets sit on a grid of equal columns, so their edges line up from row to row. `columns` sets how many there are (default 4), and with it how many widgets fit side by side: any whole number from 1. A widget takes `span` columns, or `"full"` for the whole row:
+
+- The layout item's `span` wins, then the widget's own `span`, then the default of its kind. `metrics` and a `payloadWidget` take the full row, `timeSeries`, `heatmap`, `photoCard`, `recordList`, `queue`, `recent`, `scheduled` and `stale` half of it, and the other kinds a quarter.
+- A widget that does not fit in what is left of a row starts the next one. When a row ends early, its narrowest widgets grow until it ends at the last column, so hiding a widget never leaves a gap.
+- From 781 to 1100 px the grid has two columns, and a widget wider than half the row takes both. Up to 780 px it has one.
+- A `span` or `columns` that does not work stops the boot, naming the widget.
 
 The default layout and the settings dialog leave out widgets whose `roles` exclude the viewer and widgets the viewer lacks the access for. A widget needs read access to at least one collection it names; `quickActions` also needs create access there, and `scheduled` update access to a collection or global in its scope. A widget that names no collection is never left out for access. A widget that reaches a layout anyway shows a "You can't open …" frame. So does every widget, `custom` ones included, for a user who may not open the admin: Payload's own widget action asks only for a session.
 
@@ -372,13 +384,13 @@ In development the kit also warns about a widget that names a collection, global
 
 Days, weeks and hours are UTC: the start and end of the date range, the bars of a chart, the heatmap's hours and a row's date. The exceptions are the times of `scheduled` and `StatusSteps`, shown in the viewer's own time zone.
 
-Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `minWidth?` and `roles?`. `linkLabel?` names the list link of `timeSeries`, `rankedList`, `recordList` and `queue` (default "View all"). A `rankedList` and a `metric` have a link only when you set `link`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total for the period (whatever the previous period held), no rows, an empty heatmap. A metric at 0 still shows its figure.
+Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `span?` and `roles?`. `linkLabel?` names the list link of `timeSeries`, `rankedList`, `recordList` and `queue` (default "View all"). A `rankedList` and a `metric` have a link only when you set `link`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total for the period (whatever the previous period held), no rows, an empty heatmap. A metric at 0 still shows its figure.
 
 | Kind | Answers | Spec | Shows |
 | --- | --- | --- | --- |
 | `metric` | How many, and is it more or less than before? | `collection, date?, compare?: "previous-period", sum?, icon?, link?, spark?` | a figure with its change on the previous period |
 | `metrics` | The same, for several figures side by side | `items`: keys of `metric` entries | up to four metrics as one band of divided tiles |
-| `timeSeries` | When does it rise and fall? | `collection, date, bucket?, compare?, sum?, mark?: "line" \| "columns", tone?` | counts or sums per day (7 and 30 days) or week (90), the previous period dashed |
+| `timeSeries` | When does it rise and fall? | `collection, date, bucket?, compare?, sum?, mark?: "line" \| "columns"` | counts or sums per day (7 and 30 days) or week (90), the previous period dashed |
 | `breakdown` | How does the total split by status, type or country? | `collection, groupBy, date?, order?, top?, rest?, form?: "segmented" \| "bars", sum?` | shares per group, `segmented` for the parts of one whole and `bars` otherwise; `order` fixes the rows, so a status keeps its place and colour and shows 0 when nothing has it; `rest` adds the groups past `top` as an "Other" row, without a link |
 | `rankedList` | Which items come up most? | `collection, groupBy, date?, image?, top?, sum?, countBy?` | top groups as bars, with an optional thumbnail |
 | `recordList` | Which records are newest, or come next? | `collection, sort, row, date?, limit?` | rows with title, meta, status badge, date or age, image or glyph |
@@ -390,7 +402,7 @@ Widgets are built with factories from the package root. Every kind takes `label`
 | `recent` | What changed lately? | `collections, limit?, range?` | the latest change per document; who changed it with [`payload-plugin-audit-log`](../payload-plugin-audit-log), else from `updatedAt` |
 | `scheduled` | What publishes next? | `collections?, globals?, queue?` | upcoming scheduled publishes the viewer may update or publish, as Payload's Schedule drawer shows them, with the time in the viewer's own time zone. It checks at most 250 scheduled changes, and says so when that turned up none |
 | `stale` | What is out of date? | `collections, days` | documents not updated in `days`, oldest first |
-| `custom` | Anything else | `Component, maxWidth?` | your own server component (below) |
+| `custom` | Anything else | `Component` | your own server component (below) |
 
 A few options need more words:
 
@@ -509,7 +521,7 @@ There are two ways to add a client's own widget:
 - `findAsViewer(req, args)` is Payload's `find` with the viewer's access and nothing else: no base filter, no draft rule. Use it to read documents by id or from a collection that has no list.
 - `aggregate(req, args)` reads a viewer list. It buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles) and sums. `groups` holds the named groups; unreadable keys and documents with no value for the group fold into `result.other` (`{ label, value, previous? }`), and a bucket's share of them into `bucket.other`. Above `maxRows` a count falls back to one count per bucket or group, and `result.other` takes every counted document no named group holds, so for a field with one value per document the groups and Other add up to `total`. On a list that reads drafts with more than 10 000 matching rows, the groups of a field without options are its published values, and a document whose only values are draft-only is counted in Other. It throws Payload's `Forbidden` for a `sum` over a field the viewer may not read, and `AggregateLimitError` only for a sum, `countBy: "row"`, grouped buckets, or more than 25 values in a field without options.
 - `readRange(req)` gives the page's range `{ days, from, to, previous }`. `scheduledTargets(req, spec)` gives the scheduled publishes the `scheduled` kind shows as `items`, and `incomplete` when it stopped before the end of the list.
-- From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component, with an error frame if the promise rejects; `decorate(model)` adds frame props from the model, `shell(model)` renders the ready state without the frame, `fallback` replaces the loading frame), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts use only the `--ak-chart-*`, `--ak-feature*` and `--ak-breakdown-*` colours.
+- From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component, with an error frame if the promise rejects; `decorate(model)` adds frame props from the model, `shell(model)` renders the ready state without the frame, `fallback` replaces the loading frame), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts take their colours from the `--ak-chart-*` and `--ak-breakdown-*` variables, or from Payload's theme without `branding.tokens`.
 - The option types (`AdminKitOptions`, `WidgetSpec`, `ThemeTokens`, `SearchSource`, `LayoutItem`, …) are exported from the package root.
 - `widgetData` is whatever the browser sent: check it against your config before using it.
 
@@ -537,6 +549,28 @@ Steps:
 
 There is no database migration. Saved dashboard layouts keep working.
 
+## Upgrading to the grid and the light sidebar
+
+Builds packed before the dashboard had `columns` used Payload's widths, a dark sidebar and a dark chart card. The type check names each option that is gone:
+
+| Before | Now |
+| --- | --- |
+| `width` on a layout item | remove it, and look at the result before you add a `span`: `x-small` was about `span: 1`, `medium` 2, `x-large` 3 of 4 columns. `small` and `large` were thirds: use `columns: 3` or 6 |
+| `minWidth`, `maxWidth` on a widget | `span` |
+| `tone: "feature"` on `timeSeries` | nothing: every chart card looks like the other cards |
+| `feature`, `featureInk`, `featureMuted`, `featureGrid` tokens | nothing: remove them |
+| `sidebarRail` token | `sidebarAccent`, or nothing |
+
+Then, by hand:
+
+1. Remove the `sidebar*` and `chip*` tokens to get the light sidebar. A palette that keeps them keeps its dark sidebar.
+2. Remove `chartCurrent`, `chartPrevious` and `chartInspect`, or check them on `surface`: values picked for the dark card can be too pale. The development log names those below 3:1.
+3. Give `branding.logo` a `src` that reads on the light sidebar and a `srcDark` for the dark one.
+4. Give every sidebar group an icon, for example with `kitIcon`. The development log names the groups without one.
+5. Run `payload generate:importmap`.
+
+Saved dashboard layouts keep working and take the new spans. Someone who had closed Payload's nav starts with the collapsed sidebar.
+
 ## Known limits
 
 - The date range shows on every dashboard that has a header, even when none of that role's widgets has a date.
@@ -549,8 +583,9 @@ There is no database migration. Saved dashboard layouts keep working.
 - Every item in a stored `dashboard-layout` preference's `layouts` array needs a string `id`. Payload's own dashboard (3.90.1, `ModularDashboard`) returns 500 on anything else, before the kit runs. The kit never writes such items.
 - Payload's dashboard edit menu is hidden by its class name (`.dashboard-breadcrumb-select`); a Payload upgrade that renames it brings the menu back.
 - Drawers do not animate beyond Payload's own slide.
-- Widths are Payload's fixed percentages, so a wide screen gets a centred content column, not more columns.
-- `src/branding/views.css` (list and document titles, the table card, the document bar's band, the place of the locale picker in the top bar), `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) and `src/dashboard/dashboard.css` (`.dashboard`, `.modular-dashboard > .widget` and `.step-nav:has(.dashboard-breadcrumb-select)`) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
+- The number of columns is the same on every screen above 1100 px, and the content column stops at 1450 px, so a wide screen gets margins, not more columns.
+- Payload stores a width with every item of a saved dashboard layout. The kit writes `full` there and takes the real width from `span` when it renders, so a later change of `span` reaches saved layouts too.
+- `src/branding/views.css` (list and document titles, the table card, the document bar's band, the place of the locale picker in the top bar), `src/sidebar/Shell.css` (the sidebar on `.template-default` and the nav toggler) and `src/dashboard/dashboard.css` (`.dashboard`, `.modular-dashboard > .widget` and `.step-nav:has(.dashboard-breadcrumb-select)`) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
 - The kit copies two pieces of Payload's nav that 3.x does not export (`getNavPrefs`, the settings menu button); a Payload upgrade can need them updated.
 
 ## License

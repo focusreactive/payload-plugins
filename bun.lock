@@ -301,6 +301,7 @@
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "1.0.0",
         "@radix-ui/react-dropdown-menu": "^2.1.16",
+        "lucide-react": "^0.469.0",
       },
       "devDependencies": {
         "@focus-reactive/payload-plugin-workflows": "workspace:*",

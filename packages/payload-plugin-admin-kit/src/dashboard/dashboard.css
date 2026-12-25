@@ -6,13 +6,21 @@
   padding: 28px var(--ak-gutter, 32px) 60px;
 }
 
+/* Payload sets its flex row and each cell's width and padding inline (ModularDashboard index.client.js); only !important reaches them. */
 .dashboard:has(.admin-kit-head) .modular-dashboard {
-  margin: calc(var(--ak-gap, 16px) / -2);
+  display: grid !important;
+  grid-template-columns: repeat(var(--admin-kit-columns, 1), minmax(0, 1fr));
+  gap: var(--ak-gap, 16px);
 }
 
-/* Payload sets each cell's padding inline (ModularDashboard index.client.js); only !important reaches it. */
 .dashboard:has(.admin-kit-head) .modular-dashboard > .widget {
-  padding: calc(var(--ak-gap, 16px) / 2) !important;
+  grid-column: span var(--admin-kit-span, 1);
+  width: auto !important;
+  padding: 0 !important;
+}
+
+.dashboard:has(.admin-kit-head) .modular-dashboard__empty {
+  grid-column: 1 / -1;
 }
 
 .admin-kit-head {
@@ -360,7 +368,7 @@
   height: 100%;
   min-height: 176px;
   overflow: hidden;
-  background: var(--ak-feature, var(--theme-elevation-900));
+  background: var(--ak-photo-overlay, #141611d9);
   border: 1px solid var(--theme-elevation-100);
   border-radius: var(--style-radius-l);
   box-shadow: var(--ak-shadow-card, none);
@@ -489,6 +497,14 @@
 }
 
 @media (max-width: 780px) {
+  .dashboard:has(.admin-kit-head) .modular-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard:has(.admin-kit-head) .modular-dashboard > .widget {
+    grid-column: auto;
+  }
+
   .admin-kit-head {
     flex-direction: column;
     align-items: flex-start;

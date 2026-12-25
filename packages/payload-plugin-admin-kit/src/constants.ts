@@ -2,6 +2,8 @@ import type { ColorToken } from "./types";
 
 export const PLUGIN = "admin-kit";
 
+export const ICONS = "@focus-reactive/payload-plugin-admin-kit/icons";
+
 export const NAMESPACE = "adminKit";
 
 export const RSC = "@focus-reactive/payload-plugin-admin-kit/rsc";
@@ -52,18 +54,15 @@ export const TOKEN_VARS = {
   tint: "--ak-tint",
   sidebar: "--ak-sidebar",
   sidebarHover: "--ak-sidebar-hover",
+  sidebarCurrent: "--ak-sidebar-current",
   sidebarInk: "--ak-sidebar-ink",
   sidebarRow: "--ak-sidebar-row",
   sidebarMuted: "--ak-sidebar-muted",
-  sidebarRail: "--ak-sidebar-rail",
+  sidebarAccent: "--ak-sidebar-accent",
   sidebarLine: "--ak-sidebar-line",
   chip: "--ak-chip",
   chipHover: "--ak-chip-hover",
   chipInk: "--ak-chip-ink",
-  feature: "--ak-feature",
-  featureGrid: "--ak-feature-grid",
-  featureInk: "--ak-feature-ink",
-  featureMuted: "--ak-feature-muted",
   chartCurrent: "--ak-chart-current",
   chartPrevious: "--ak-chart-previous",
   chartInspect: "--ak-chart-inspect",
@@ -78,7 +77,6 @@ export const TOKEN_VARS = {
 } as const satisfies Record<ColorToken, `--ak-${string}`>;
 
 export const CSS_VARS = {
-  featureLink: "--ak-feature-link",
   shadowCard: "--ak-shadow-card",
   shadowOverlay: "--ak-shadow-overlay",
   fontDisplay: "--ak-font-display",

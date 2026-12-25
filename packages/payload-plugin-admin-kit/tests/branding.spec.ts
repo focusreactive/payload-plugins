@@ -1,8 +1,10 @@
 import type { I18nClient } from "@payloadcms/translations";
 import type { Config } from "payload";
 import { isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BrandImage } from "../src/branding/BrandImage";
 import { applyBranding } from "../src/branding/config";
 import { LoginBrand } from "../src/branding/LoginBrand";
 import { parseTokens, tokensCss } from "../src/branding/tokens";
@@ -148,6 +150,21 @@ describe("applyBranding", () => {
     expect(() => applyBranding(host(), { branding: { radius: { s: 4, m: 6, l: 99 } } })).toThrow(
       "branding.radius.l"
     );
+  });
+});
+
+describe("BrandImage", () => {
+  const markup = (graphic: { src: string; srcDark?: string }) =>
+    renderToStaticMarkup(BrandImage({ ...graphic, alt: "Brewline", variant: "logo" }));
+
+  it("renders one image without a dark version", () => {
+    expect(markup({ src: "/logo.svg" })).not.toContain("data-theme-only");
+  });
+
+  it("renders an image for each theme when there is a dark version", () => {
+    const html = markup({ src: "/logo.svg", srcDark: "/logo-dark.svg" });
+    expect(html).toMatch(/data-theme-only="light" src="\/logo.svg"/u);
+    expect(html).toMatch(/data-theme-only="dark" src="\/logo-dark.svg"/u);
   });
 });
 

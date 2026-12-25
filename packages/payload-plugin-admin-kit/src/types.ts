@@ -1,11 +1,4 @@
-import type {
-  PayloadComponent,
-  PayloadRequest,
-  StaticLabel,
-  TypedUser,
-  Where,
-  WidgetWidth,
-} from "payload";
+import type { PayloadComponent, PayloadRequest, StaticLabel, TypedUser, Where } from "payload";
 import type { ReactNode } from "react";
 
 import type { CSS_VARS, TOKEN_VARS } from "./constants";
@@ -14,6 +7,8 @@ type Label = StaticLabel;
 type Roles = string[];
 
 export type Image = { src: string; alt: string };
+
+export type BrandGraphic = Image & { srcDark?: string };
 
 export type SidebarEntry = (
   | { collection: string; count?: true }
@@ -83,23 +78,20 @@ export type ColorTokens = {
   accentInk: string;
   accentSoft: string;
   tint: string;
-  sidebar: string;
-  sidebarHover: string;
-  sidebarInk: string;
-  sidebarRow: string;
-  sidebarMuted: string;
-  sidebarRail: string;
+  sidebar?: string;
+  sidebarHover?: string;
+  sidebarCurrent?: string;
+  sidebarInk?: string;
+  sidebarRow?: string;
+  sidebarMuted?: string;
+  sidebarAccent?: string;
   sidebarLine?: string;
-  chip: string;
-  chipHover: string;
-  chipInk: string;
-  feature: string;
-  featureGrid: string;
-  featureInk: string;
-  featureMuted: string;
-  chartCurrent: string;
-  chartPrevious: string;
-  chartInspect: string;
+  chip?: string;
+  chipHover?: string;
+  chipInk?: string;
+  chartCurrent?: string;
+  chartPrevious?: string;
+  chartInspect?: string;
   thumb: string;
   overlay: string;
   photoOverlay: string;
@@ -131,8 +123,8 @@ export type CssVar =
 export type BrandingOptions = {
   titleSuffix?: string;
   favicon?: string;
-  logo?: Image;
-  icon?: Image;
+  logo?: BrandGraphic;
+  icon?: BrandGraphic;
   login?: { image?: Image; tagline?: Label };
   tokens?: { light: ThemeTokens; dark: ThemeTokens };
   fonts?: FontOptions;
@@ -334,12 +326,14 @@ export type RowSpec = {
   image?: string;
 };
 
+export type GridSpan = number | "full";
+
 type WidgetBase = {
   label: Label;
   description?: Label;
   linkLabel?: Label;
   empty?: Label;
-  minWidth?: WidgetWidth;
+  span?: GridSpan;
   roles?: Roles;
 };
 
@@ -363,7 +357,6 @@ export type TimeSeriesSpec = DataBase & {
   compare?: "previous-period";
   sum?: string;
   mark?: "line" | "columns";
-  tone?: "default" | "feature";
   link?: WidgetLink;
 } & Queried<{ collection: string; date: string }, SeriesModel>;
 
@@ -449,7 +442,6 @@ export type StaleSpec = WidgetBase & {
 export type CustomSpec = WidgetBase & {
   kind: "custom";
   Component: PayloadComponent;
-  maxWidth?: WidgetWidth;
 };
 
 export type WidgetSpec =
@@ -474,14 +466,15 @@ export type WidgetKind = WidgetSpec["kind"];
 export type WidgetSpecOf<K extends WidgetKind> = Extract<WidgetSpec, { kind: K }>;
 
 export type LayoutItem =
-  | { widget: string; width: WidgetWidth }
-  | { payloadWidget: string; width: WidgetWidth; data?: Record<string, unknown> };
+  | { widget: string; span?: GridSpan }
+  | { payloadWidget: string; span?: GridSpan; data?: Record<string, unknown> };
 
 export type DashboardLayouts = { default: LayoutItem[] } & Record<string, LayoutItem[]>;
 
 export type DashboardHeader = { eyebrow?: Label; title: Label; description?: Label };
 
 export type DashboardOptions = {
+  columns?: number;
   ranges?: number[];
   defaultRange?: number;
   header?: { default: DashboardHeader } & Record<string, DashboardHeader>;

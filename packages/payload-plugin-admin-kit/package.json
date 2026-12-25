@@ -24,6 +24,10 @@
     "./ui": {
       "import": "./dist/ui.js",
       "types": "./dist/ui.d.ts"
+    },
+    "./icons": {
+      "import": "./dist/icons.js",
+      "types": "./dist/icons.d.ts"
     }
   },
   "files": [
@@ -60,7 +64,8 @@
   },
   "dependencies": {
     "@focus-reactive/payload-plugin-guard": "1.0.0",
-    "@radix-ui/react-dropdown-menu": "^2.1.16"
+    "@radix-ui/react-dropdown-menu": "^2.1.16",
+    "lucide-react": "^0.469.0"
   },
   "peerDependencies": {
     "@payloadcms/next": "^3.90.0",

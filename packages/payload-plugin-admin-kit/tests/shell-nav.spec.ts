@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const nav = { hydrated: true, navOpen: false, navRef: { current: null }, shouldAnimate: true };
 
-vi.mock("@payloadcms/ui", () => ({ useNav: () => nav }));
+const setPreference = vi.fn(async () => undefined);
 
-const { ShellNav } = await import("../src/sidebar/ShellNav");
+vi.mock("@payloadcms/ui", () => ({
+  useNav: () => nav,
+  usePreferences: () => ({ setPreference }),
+  useTranslation: () => ({ i18n: {}, t: (key: string) => key }),
+}));
+
+let { ShellNav } = await import("../src/sidebar/ShellNav");
+let { SidebarToggle } = await import("../src/sidebar/SidebarToggle");
 
 const viewport = (wide: boolean) => {
   const listeners = new Set<() => void>();
@@ -90,5 +97,56 @@ describe("ShellNav", () => {
     const { container } = render(shell());
 
     expect(nav.navRef.current).toBe(container.querySelector(".nav__scroll"));
+  });
+
+  describe("collapsing", () => {
+    const collapsible = (startCollapsed = false) =>
+      createElement(ShellNav, { startCollapsed }, createElement(SidebarToggle));
+    const isCollapsed = (container: HTMLElement) => aside(container).hasAttribute("data-collapsed");
+    const button = (container: HTMLElement) => container.querySelector("button") as HTMLElement;
+
+    beforeEach(async () => {
+      vi.resetModules();
+      setPreference.mockClear();
+      ({ ShellNav } = await import("../src/sidebar/ShellNav"));
+      ({ SidebarToggle } = await import("../src/sidebar/SidebarToggle"));
+    });
+
+    it("renders collapsed on the server when the viewer left it so", () => {
+      expect(renderToString(collapsible(true))).toContain("data-collapsed");
+      expect(renderToString(collapsible())).not.toContain("data-collapsed");
+    });
+
+    it("toggles, says so, and writes Payload's own nav preference", () => {
+      viewport(true);
+      const { container } = render(collapsible());
+      expect(button(container).getAttribute("aria-expanded")).toBe("true");
+      expect(button(container).getAttribute("aria-label")).toBe("adminKit:navCollapse");
+
+      fireEvent.click(button(container));
+      expect(isCollapsed(container)).toBe(true);
+      expect(button(container).getAttribute("aria-expanded")).toBe("false");
+      expect(button(container).getAttribute("aria-label")).toBe("adminKit:navExpand");
+      expect(setPreference).toHaveBeenLastCalledWith("nav", { open: false }, true);
+
+      fireEvent.click(button(container));
+      expect(isCollapsed(container)).toBe(false);
+      expect(setPreference).toHaveBeenLastCalledWith("nav", { open: true }, true);
+    });
+
+    it("keeps the last choice on a page rendered before it was saved", () => {
+      viewport(true);
+      const first = render(collapsible());
+      fireEvent.click(button(first.container));
+      first.unmount();
+
+      expect(isCollapsed(render(collapsible(false)).container)).toBe(true);
+    });
+
+    it("opens in full as a drawer on a narrow screen", () => {
+      viewport(false);
+
+      expect(isCollapsed(render(collapsible(true)).container)).toBe(false);
+    });
   });
 });

@@ -59,28 +59,24 @@ const dashboard: DashboardOptions = {
       groupBy: "role",
       roles: ["admin"],
     }),
-    create: factories.quickActions({ label: "Quick create", minWidth: "small" }),
+    create: factories.quickActions({ label: "Quick create", span: 2 }),
     chart: factories.custom({
       label: "Sales chart",
       Component: "./Chart#Chart",
       roles: ["sales"],
-      maxWidth: "large",
     }),
   },
   layouts: {
-    default: [{ widget: "create", width: "small" }],
+    default: [{ widget: "create" }],
     editor: [
-      { widget: "band", width: "full" },
-      { widget: "pagesUpdated", width: "small" },
-      { widget: "quotes", width: "small" },
-      { widget: "team", width: "small" },
-      { widget: "chart", width: "medium" },
-      { payloadWidget: WORKFLOWS, width: "full", data: { scope: "mine" } },
+      { widget: "band" },
+      { widget: "pagesUpdated" },
+      { widget: "quotes" },
+      { widget: "team" },
+      { widget: "chart" },
+      { payloadWidget: WORKFLOWS, data: { scope: "mine" } },
     ],
-    admin: [
-      { payloadWidget: WORKFLOWS, width: "full" },
-      { widget: "team", width: "medium" },
-    ],
+    admin: [{ payloadWidget: WORKFLOWS }, { widget: "team" }],
   },
 };
 
@@ -181,8 +177,6 @@ describe("applyDashboard", () => {
     ]);
     expect(widgets.every((widget) => widget.Component === KIT_WIDGET)).toBe(true);
     expect(widgets[0]).toMatchObject({ label: "Quote requests" });
-    expect(widgets[4]).toMatchObject({ minWidth: "small" });
-    expect(widgets[5]).toMatchObject({ maxWidth: "large" });
   });
 
   it("puts the project's own widget component in the import map", () => {
@@ -207,11 +201,27 @@ describe("applyDashboard", () => {
         ...options,
         dashboard: {
           widgets,
-          layouts: { default: [], editor: [{ payloadWidget, width: "full" }] },
+          layouts: { default: [], editor: [{ payloadWidget }] },
         },
       });
     expect(withPayloadWidget("team")).toThrow(/"team".*Rename/u);
     expect(withPayloadWidget("collections")).not.toThrow();
+  });
+
+  it("throws on a grid that cannot hold a widget's span", () => {
+    const { widgets } = dashboard;
+    const grid = (extra: Partial<DashboardOptions>) => () =>
+      applyDashboard(baseConfig(), {
+        dashboard: { widgets, layouts: { default: [] }, ...extra },
+      });
+
+    expect(grid({ columns: 0 })).toThrow("dashboard.columns is 0");
+    expect(grid({ columns: 2.5 })).toThrow("dashboard.columns is 2.5");
+    expect(grid({ columns: 1 })).toThrow('dashboard widget "create" has span 2');
+    expect(grid({ layouts: { default: [], editor: [{ widget: "team", span: 5 }] } })).toThrow(
+      '"team" in dashboard layout "editor" has span 5. Use a whole number from 1 to 4'
+    );
+    expect(grid({ columns: 6, layouts: { default: [{ widget: "team", span: 6 }] } })).not.toThrow();
   });
 
   it("registers each widget once and adds the header once when applied twice", () => {
@@ -227,12 +237,12 @@ describe("applyDashboard", () => {
     const config = applyDashboard(baseConfig(), options);
     expect(await layoutOf(config, users.editor)).toEqual([
       { widgetSlug: "admin-kit-band", width: "full" },
-      { widgetSlug: "admin-kit-pagesUpdated", width: "small" },
-      { widgetSlug: "admin-kit-quotes", width: "small" },
+      { widgetSlug: "admin-kit-pagesUpdated", width: "full" },
+      { widgetSlug: "admin-kit-quotes", width: "full" },
       { widgetSlug: WORKFLOWS, width: "full", data: { scope: "mine" } },
     ]);
     expect(await layoutOf(config, users.anonymous)).toEqual([
-      { widgetSlug: "admin-kit-create", width: "small" },
+      { widgetSlug: "admin-kit-create", width: "full" },
     ]);
   });
 
@@ -430,10 +440,10 @@ describe("dashboardWarnings", () => {
         widgets: { create: factories.quickActions({ label: "Create" }) },
         layouts: {
           default: [
-            { widget: "create", width: "small" },
-            { widget: "typo", width: "small" },
-            { payloadWidget: "collections", width: "full" },
-            { payloadWidget: "missing", width: "full" },
+            { widget: "create" },
+            { widget: "typo" },
+            { payloadWidget: "collections" },
+            { payloadWidget: "missing" },
           ],
         },
       },

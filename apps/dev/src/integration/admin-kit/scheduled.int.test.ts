@@ -105,7 +105,7 @@ beforeAll(async () => {
     adminKit: {
       dashboard: {
         widgets: { upcoming: scheduled({ label: "Scheduled publishing" }) },
-        layouts: { default: [{ widget: "upcoming", width: "medium" }] },
+        layouts: { default: [{ widget: "upcoming" }] },
       },
     },
   });

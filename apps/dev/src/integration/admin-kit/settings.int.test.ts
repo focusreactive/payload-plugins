@@ -21,6 +21,7 @@ import { isValidElement } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsAction } from "../../../../../packages/payload-plugin-admin-kit/dist/topbar/SettingsAction.js";
+import { shownSpans } from "../../../../../packages/payload-plugin-admin-kit/dist/settings/personal-layout.js";
 import { type AdminKitBoot, bootAdminKit, withBody } from "./boot";
 
 // By path, not the rsc entry: both reach Payload's admin UI, whose CSS imports do not load in node.
@@ -60,32 +61,23 @@ const dashboard = {
     raised: metric({
       label: "Raised",
       collection: "notes",
-      minWidth: "medium",
+      span: 3,
       ...forRepeating,
     }),
-    capped: custom({
-      label: "Capped",
-      Component: "./Capped#Capped",
-      minWidth: "x-small",
-      maxWidth: "x-small",
-      ...forRepeating,
-    }),
+    plain: custom({ label: "Plain", Component: "./Plain#Plain", ...forRepeating }),
   },
   layouts: {
-    default: [
-      { widget: "quotes", width: "small" as const },
-      { widget: "pages", width: "medium" as const },
-    ],
+    default: [{ widget: "quotes" }, { widget: "pages" }],
     admin: [
-      { widget: "quotes", width: "small" as const },
-      { widget: "pages", width: "medium" as const },
-      { payloadWidget: "collections", width: "full" as const, data: { scope: "mine" } },
+      { widget: "quotes" },
+      { widget: "pages" },
+      { payloadWidget: "collections", data: { scope: "mine" } },
     ],
     [REPEATING]: [
-      { widget: "quotes", width: "small" as const },
-      { payloadWidget: "collections", width: "small" as const, data: { scope: "mine" } },
-      { widget: "quotes", width: "medium" as const },
-      { payloadWidget: "collections", width: "large" as const, data: { scope: "team" } },
+      { widget: "quotes" },
+      { payloadWidget: "collections", span: 1, data: { scope: "mine" } },
+      { widget: "quotes", span: 3 },
+      { payloadWidget: "collections", span: 2, data: { scope: "team" } },
     ],
   },
 };
@@ -159,6 +151,16 @@ const layoutOf = async (user: TypedUser) => (await storedValue(user)).layouts ??
 const idsOf = async (user: TypedUser) => (await layoutOf(user)).map(({ id }) => id);
 
 const slugOf = ({ id }: { id: string }) => id.replace(/-\d+$/u, "");
+
+const spansFor = async (user: TypedUser) => {
+  const req = await kit.asUser(user);
+  return shownSpans({
+    req,
+    user,
+    permissions: await getAccessResults({ req }),
+    options: payload.config.custom.adminKit,
+  });
+};
 
 const shownIn = ({ widgets }: State) => widgets.filter(({ on }) => on).map(({ key }) => key);
 
@@ -296,14 +298,12 @@ describe("POST dashboard settings", () => {
       key: KEY,
       user: { relationTo: "users" },
       value: {
-        layouts: [
-          { id: "admin-kit-pages-1", width: "medium", minWidth: "x-small", maxWidth: "full" },
-        ],
+        layouts: [{ id: "admin-kit-pages-1", width: "full" }],
         adminKit: { defaults: ["quotes", "pages"] },
       },
     });
     expect(await itemsFromPreferences(payload, editor)).toEqual([
-      { id: "admin-kit-pages-1", width: "medium", minWidth: "x-small", maxWidth: "full" },
+      { id: "admin-kit-pages-1", width: "full" },
     ]);
   });
 
@@ -315,7 +315,7 @@ describe("POST dashboard settings", () => {
     expect(await layoutOf(editor)).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^admin-kit-quotes-\d+$/u),
-        width: "small",
+        width: "full",
       }),
       expect.objectContaining({ id: "admin-kit-pages-1" }),
     ]);
@@ -335,7 +335,7 @@ describe("POST dashboard settings", () => {
   });
 
   it.each(["quotes", "collections"])(
-    "hides every place of %s, and shows it in all of them again, each with its own width and data",
+    "hides every place of %s, and shows it in all of them again, each with its own span and data",
     async (widget) => {
       const slug = widget === "quotes" ? "admin-kit-quotes" : widget;
       const hidden = await send(repeating, { intent: "hide", widget });
@@ -344,12 +344,13 @@ describe("POST dashboard settings", () => {
 
       await send(repeating, { intent: "show", widget });
       const layout = await layoutOf(repeating);
-      expect(layout.map((item) => [slugOf(item), item.width, item.data])).toEqual([
-        ["admin-kit-quotes", "small", undefined],
-        ["collections", "small", { scope: "mine" }],
-        ["admin-kit-quotes", "medium", undefined],
-        ["collections", "large", { scope: "team" }],
+      expect(layout.map((item) => [slugOf(item), item.data])).toEqual([
+        ["admin-kit-quotes", undefined],
+        ["collections", { scope: "mine" }],
+        ["admin-kit-quotes", undefined],
+        ["collections", { scope: "team" }],
       ]);
+      expect(await spansFor(repeating)).toEqual([1, 1, 3, 2]);
       expect(new Set(layout.map(({ id }) => id)).size).toBe(4);
     }
   );
@@ -369,24 +370,24 @@ describe("POST dashboard settings", () => {
     expect((await layoutOf(editor)).map(slugOf)).toEqual(["admin-kit-pages", "admin-kit-trend"]);
   });
 
-  it("gives a widget outside the role default the width of its kind, within its own limits", async () => {
-    const widths = {
-      band: "full",
-      trend: "large",
-      heat: "large",
-      photo: "large",
-      pages: "small",
-      raised: "medium",
-      capped: "x-small",
-    };
-    for (const widget of Object.keys(widths)) {
+  it("gives a widget outside the role default its own span, else the span of its kind", async () => {
+    const spans = { band: 4, trend: 2, heat: 2, photo: 2, pages: 1, raised: 3, plain: 1 };
+    for (const widget of Object.keys(spans)) {
       await send(repeating, { intent: "show", widget });
     }
 
-    const added = (await layoutOf(repeating)).slice(-Object.keys(widths).length);
-    expect(
-      Object.fromEntries(added.map((item) => [slugOf(item).replace("admin-kit-", ""), item.width]))
-    ).toEqual(widths);
+    expect(await spansFor(repeating)).toEqual([1, 1, 3, 2, ...Object.values(spans)]);
+  });
+
+  it("takes the spans of a layout saved with Payload's own widths from the config", async () => {
+    await store(repeating, {
+      layouts: [
+        { id: "admin-kit-raised-5", width: "small" },
+        { id: "collections-6", width: "x-large" },
+      ],
+    });
+
+    expect(await spansFor(repeating)).toEqual([3, 1]);
   });
 
   it("appends a widget outside the role default", async () => {

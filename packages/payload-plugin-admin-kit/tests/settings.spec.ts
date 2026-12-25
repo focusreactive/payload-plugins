@@ -73,11 +73,7 @@ const dashboard: DashboardOptions = {
     sales: factories.custom({ label: "Sales", Component: "./Sales#Sales", roles: ["sales"] }),
   },
   layouts: {
-    default: [
-      { widget: "quotes", width: "small" },
-      { widget: "pages", width: "medium" },
-      { payloadWidget: WORKFLOWS, width: "full" },
-    ],
+    default: [{ widget: "quotes" }, { widget: "pages" }, { payloadWidget: WORKFLOWS }],
   },
 };
 
