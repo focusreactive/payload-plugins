@@ -8,6 +8,11 @@
     "anErrorOccurredWhileLoadingTheBlog": "An error occurred while loading the blog: {errorMessage}",
     "anErrorOccurredWhileLoadingTheSite": "An error occurred while loading the site: {errorMessage}"
   },
+  "homePlaceholder": {
+    "title": "This site has no home page yet",
+    "description": "Open the admin panel, create a page with the slug “home” and publish it. It will appear here.",
+    "openAdmin": "Open the admin panel"
+  },
   "pageRange": {
     "docs": {
       "plural": "Docs",
