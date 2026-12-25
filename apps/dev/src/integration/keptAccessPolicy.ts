@@ -41,6 +41,7 @@ const PAYLOAD_DEFAULT = new Set([
   "payload-kv",
   "payload-locked-documents",
   "payload-preferences",
+  "payload-query-presets",
 ]);
 
 const gates = new WeakMap<Access, Gate>();

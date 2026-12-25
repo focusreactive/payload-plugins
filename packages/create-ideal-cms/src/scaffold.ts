@@ -30,6 +30,7 @@ const PRUNE_PATHS = [
   "apps/dev",
   "apps/multi-tenancy-demo",
   "apps/content-agent-demo",
+  "packages/payload-plugin-admin-kit",
   // Release machinery - not relevant downstream.
   ".releaserc.json",
   ".github",

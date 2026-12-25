@@ -18,7 +18,7 @@ import type {
   TranslatorAccess,
   TranslatorGate,
 } from "@focus-reactive/payload-plugin-translator";
-import type { PayloadRequest } from "payload";
+import type { Config as PayloadConfig, PayloadRequest } from "payload";
 
 import type { Config } from "./payload-types";
 
@@ -61,6 +61,15 @@ export const documentTranslationAccess: Parameters<typeof documentTranslation>[0
   manageJobs: fromThePanel(isAdmin),
 };
 
+// The admin kit finds queues and chips by title, so only roles trusted to change them may share a view.
+export const savedViewSharing: NonNullable<PayloadConfig["queryPresets"]>["filterConstraints"] = ({
+  options,
+  req,
+}) =>
+  rolesOf(req).some((role) => role === "admin" || role === "editor")
+    ? options
+    : options.filter((option) => typeof option !== "string" && option.value === "onlyMe");
+
 export const accessPolicy = defineAccessPolicy({
   collections: {
     users: {
@@ -76,7 +85,13 @@ export const accessPolicy = defineAccessPolicy({
     media: { ...staffContent, read: anyone },
     pages: { ...staffContent, read: or(isStaff, published), readVersions: isStaff },
     articles: { ...staffContent, readVersions: isStaff },
-    playground: { ...staffContent, readVersions: isStaff },
+    playground: {
+      create: isEditor,
+      read: isEditor,
+      update: isEditor,
+      delete: isEditor,
+      readVersions: isEditor,
+    },
     "blocks-lab": staffContent,
     members: {
       create: nobody,
@@ -118,6 +133,7 @@ export const accessPolicy = defineAccessPolicy({
     "payload-jobs": "payload-default",
     "payload-locked-documents": "payload-default",
     "payload-preferences": "payload-default",
+    "payload-query-presets": "payload-default",
     "payload-migrations": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
   },
   globals: {
@@ -161,6 +177,12 @@ export const accessPolicy = defineAccessPolicy({
     },
     "audit-log": { export: isAdmin, mcp: "all" },
     "scheduled-publish": { mcp: "all" },
+    "admin-kit": {
+      search: isStaff,
+      customizeDashboard: isStaff,
+      personalizeSidebar: isStaff,
+      "openView:team": isAdmin,
+    },
   },
   allowedEndpoints: [
     {

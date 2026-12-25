@@ -1,0 +1,16 @@
+export const en = {
+  searchButton: "Search admin",
+  searchLabel: "Search pages, records and actions",
+  searchPlaceholder: "Search pages, records and actions…",
+  searchGoTo: "Go to",
+  searchCreate: "Create",
+  searchEmpty: "Nothing matches “{{query}}”.",
+  searchFailed: "Search failed. Try again.",
+  searchMove: "Move",
+  searchOpen: "Open",
+  searchClose: "Close",
+  createButton: "Create",
+  createItem: "New {{label}}",
+  themeToDark: "Switch to dark theme",
+  themeToLight: "Switch to light theme",
+};

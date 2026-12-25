@@ -1,0 +1,284 @@
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest, SanitizedPermissions, TypedUser } from "payload";
+import { PREFERENCE_KEYS } from "payload/shared";
+
+import { widgetSlug } from "../constants";
+import { PAYLOAD_WIDTH, visibleLayout } from "../dashboard/config";
+import { bandMembers, refusal } from "../dashboard/context";
+import { itemSpan } from "../dashboard/grid";
+import { labelText } from "../dashboard/shared";
+import {
+  createPreference,
+  deletePreference,
+  ownPreferences,
+  updatePreference,
+} from "../preferences";
+import { viewerRoles } from "../roles";
+import type { AdminKitOptions, DashboardOptions, LayoutItem } from "../types";
+
+export type LayoutViewer = {
+  req: PayloadRequest;
+  user: TypedUser;
+  permissions: SanitizedPermissions;
+  options: AdminKitOptions & { dashboard: DashboardOptions };
+};
+
+export type LayoutIntent =
+  | { intent: "show"; widget: string }
+  | { intent: "hide"; widget: string }
+  | { intent: "reset" };
+
+export type PersonalWidget = {
+  key: string;
+  label: string;
+  description?: string;
+  items?: string[];
+  on: boolean;
+  isNew: boolean;
+};
+
+export type PersonalLayout = { widgets: PersonalWidget[]; customized: boolean };
+
+type LayoutPref = {
+  id: string;
+  width: typeof PAYLOAD_WIDTH;
+  data?: Record<string, unknown>;
+};
+
+type StoredLayout = { layouts?: LayoutPref[]; defaults: string[] };
+
+type StoredValue = { layouts: LayoutPref[] | null; adminKit: { defaults: string[] } };
+
+type CatalogWidget = Omit<PersonalWidget, "on" | "isNew"> & { slug: string; span: number };
+
+type Catalog = {
+  widgets: CatalogWidget[];
+  roleLayout: LayoutPref[];
+  roleSpans: number[];
+  roleDefaults: { key: string; slug: string }[];
+};
+
+// Payload's dashboard reads the newest row (Drizzle's -createdAt; on a tie, the first inserted).
+const LAYOUT_ORDER = ["-createdAt", "id"];
+
+const roleDefault = (item: LayoutItem) =>
+  "payloadWidget" in item
+    ? { key: item.payloadWidget, slug: item.payloadWidget }
+    : { key: item.widget, slug: widgetSlug(item.widget) };
+
+const uniqueByKey = <T extends { key: string }>(entries: T[]): T[] => [
+  ...new Map(entries.map((entry) => [entry.key, entry])).values(),
+];
+
+const catalogOf = ({ req, user, permissions, options }: LayoutViewer): Catalog => {
+  const { dashboard } = options;
+  const sees = { options, permissions, roles: viewerRoles(options, user) };
+  const roleItems = visibleLayout(dashboard, sees);
+  const registered = req.payload.config.admin.dashboard?.widgets ?? [];
+
+  const kitWidgets = Object.entries(dashboard.widgets)
+    .filter(([, spec]) => !refusal(spec, sees))
+    .map(([key, spec]): CatalogWidget => ({
+      key,
+      slug: widgetSlug(key),
+      label: labelText(req, spec.label, key),
+      ...(spec.description === undefined
+        ? {}
+        : { description: labelText(req, spec.description, "") }),
+      ...(spec.kind === "metrics"
+        ? { items: bandMembers(spec, sees).map((member) => member.key) }
+        : {}),
+      span: itemSpan(dashboard, { widget: key }),
+    }));
+  const payloadWidgets = roleItems
+    .filter((item) => "payloadWidget" in item)
+    .map((item): CatalogWidget => ({
+      key: item.payloadWidget,
+      slug: item.payloadWidget,
+      label: labelText(
+        req,
+        registered.find((entry) => entry.slug === item.payloadWidget)?.label,
+        item.payloadWidget
+      ),
+      span: itemSpan(dashboard, item),
+    }));
+
+  return {
+    widgets: [...kitWidgets, ...uniqueByKey(payloadWidgets)],
+    roleLayout: roleItems.map((item, index) => ({
+      id: `${roleDefault(item).slug}-${index}`,
+      width: PAYLOAD_WIDTH,
+      ...("payloadWidget" in item && item.data ? { data: item.data } : {}),
+    })),
+    roleSpans: roleItems.map((item) => itemSpan(dashboard, item)),
+    roleDefaults: uniqueByKey(roleItems.map(roleDefault)),
+  };
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const parseStored = (value: unknown): StoredLayout => {
+  const { layouts, adminKit } = isRecord(value) ? value : {};
+  const defaults = isRecord(adminKit) ? adminKit.defaults : undefined;
+  return {
+    layouts: Array.isArray(layouts)
+      ? layouts.filter((item): item is LayoutPref => isRecord(item) && typeof item.id === "string")
+      : undefined,
+    defaults:
+      Array.isArray(defaults) && defaults.every((key) => typeof key === "string") ? defaults : [],
+  };
+};
+
+const layoutRows = ({ req }: LayoutViewer, limit = 0) =>
+  ownPreferences(req, {
+    limit,
+    sort: LAYOUT_ORDER,
+    where: { key: { equals: PREFERENCE_KEYS.DASHBOARD_LAYOUT } },
+  });
+
+const readStored = async (viewer: LayoutViewer): Promise<StoredLayout> => {
+  const [newest] = await layoutRows(viewer, 1);
+  return parseStored(newest?.value);
+};
+
+const writeStored = async (viewer: LayoutViewer, value: StoredValue) => {
+  const { req } = viewer;
+  let rows = await layoutRows(viewer);
+  const created =
+    rows.length === 0
+      ? await createPreference(req, PREFERENCE_KEYS.DASHBOARD_LAYOUT, value)
+      : undefined;
+  if (created) {
+    rows = await layoutRows(viewer);
+  }
+
+  // Two first writes can both create; every writer keeps the first row in LAYOUT_ORDER, so they agree on one.
+  const [survivor, ...extra] = rows;
+  if (survivor && survivor.id !== created?.id) {
+    await updatePreference(req, survivor.id, value);
+  }
+  for (const { id } of extra) {
+    await deletePreference(req, id);
+  }
+};
+
+const slugOfId = (id: string): string => id.slice(0, id.lastIndexOf("-"));
+
+const slugsIn = (layout: LayoutPref[]) => new Set(layout.map(({ id }) => slugOfId(id)));
+
+const newDefaults = ({ roleDefaults }: Catalog, { layouts, defaults }: StoredLayout) => {
+  if (!layouts) {
+    return new Set<string>();
+  }
+  const shown = slugsIn(layouts);
+  return new Set(
+    roleDefaults
+      .filter(({ key, slug }) => !(defaults.includes(key) || shown.has(slug)))
+      .map(({ key }) => key)
+  );
+};
+
+const placesOf = (layout: LayoutPref[]): string[] => {
+  const seen = new Map<string, number>();
+  return layout.map(({ id }) => {
+    const slug = slugOfId(id);
+    const occurrence = (seen.get(slug) ?? 0) + 1;
+    seen.set(slug, occurrence);
+    return `${slug}#${occurrence}`;
+  });
+};
+
+const withWidget = (
+  layout: LayoutPref[],
+  { slug }: CatalogWidget,
+  roleLayout: LayoutPref[]
+): LayoutPref[] => {
+  if (slugsIn(layout).has(slug)) {
+    return layout;
+  }
+
+  const now = Date.now();
+  const inRole = roleLayout.flatMap((item, position) =>
+    slugOfId(item.id) === slug ? [{ item, position }] : []
+  );
+  if (inRole.length === 0) {
+    return [...layout, { id: `${slug}-${now}`, width: PAYLOAD_WIDTH }];
+  }
+
+  const rolePlaces = placesOf(roleLayout);
+  return inRole.reduce((restored, { item, position }, index) => {
+    const before = new Set(rolePlaces.slice(0, position));
+    const after = placesOf(restored).reduce(
+      (last, place, at) => (before.has(place) ? at + 1 : last),
+      0
+    );
+    const added = { ...item, id: `${slug}-${now + index}` };
+    return [...restored.slice(0, after), added, ...restored.slice(after)];
+  }, layout);
+};
+
+const changed = (catalog: Catalog, stored: StoredLayout, intent: LayoutIntent): StoredValue => {
+  const { widgets, roleLayout, roleDefaults } = catalog;
+  const defaultKeys = roleDefaults.map(({ key }) => key);
+  if (intent.intent === "reset") {
+    return { layouts: null, adminKit: { defaults: defaultKeys } };
+  }
+
+  const widget = widgets.find(({ key }) => key === intent.widget);
+  if (!widget) {
+    throw new GuardError(400, "Unknown widget");
+  }
+  const layout = stored.layouts ?? roleLayout;
+  const unseen = newDefaults(catalog, stored);
+  const seen = defaultKeys.filter((key) => !unseen.has(key));
+  return {
+    layouts:
+      intent.intent === "show"
+        ? withWidget(layout, widget, roleLayout)
+        : layout.filter(({ id }) => slugOfId(id) !== widget.slug),
+    adminKit: { defaults: [...new Set([...stored.defaults, ...seen, widget.key])] },
+  };
+};
+
+const summaryOf = (catalog: Catalog, stored: StoredLayout): PersonalLayout => {
+  const shown = slugsIn(stored.layouts ?? catalog.roleLayout);
+  const unseen = newDefaults(catalog, stored);
+  return {
+    widgets: catalog.widgets.map(({ key, slug, label, description, items }) => ({
+      key,
+      label,
+      description,
+      items,
+      on: shown.has(slug),
+      isNew: unseen.has(key),
+    })),
+    customized: stored.layouts !== undefined,
+  };
+};
+
+export const personalLayout = async (viewer: LayoutViewer): Promise<PersonalLayout> =>
+  summaryOf(catalogOf(viewer), await readStored(viewer));
+
+const spansIn = (layout: LayoutPref[], { widgets, roleLayout, roleSpans }: Catalog): number[] => {
+  const rolePlaces = new Map(placesOf(roleLayout).map((place, index) => [place, roleSpans[index]]));
+  return placesOf(layout).map((place, index) => {
+    const slug = slugOfId(layout[index]?.id ?? "");
+    return rolePlaces.get(place) ?? widgets.find((widget) => widget.slug === slug)?.span ?? 1;
+  });
+};
+
+export const shownSpans = async (viewer: LayoutViewer): Promise<number[]> => {
+  const catalog = catalogOf(viewer);
+  const { layouts } = await readStored(viewer);
+  return spansIn(layouts ?? catalog.roleLayout, catalog);
+};
+
+export const changePersonalLayout = async (
+  viewer: LayoutViewer,
+  intent: LayoutIntent
+): Promise<PersonalLayout> => {
+  const catalog = catalogOf(viewer);
+  await writeStored(viewer, changed(catalog, await readStored(viewer), intent));
+  return summaryOf(catalog, await readStored(viewer));
+};

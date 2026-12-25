@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
+import { adminKitPlugin } from "@focus-reactive/payload-plugin-admin-kit";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
@@ -23,7 +24,13 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import { accessPolicy, documentTranslationAccess, translatorAccess } from "./access.policy";
+import {
+  accessPolicy,
+  documentTranslationAccess,
+  savedViewSharing,
+  translatorAccess,
+} from "./access.policy";
+import { adminKitOptions } from "./adminKit";
 import { Articles } from "./collections/Articles";
 import { BlocksLab } from "./collections/BlocksLab";
 import { Media } from "./collections/Media";
@@ -72,6 +79,7 @@ export default withAccessPolicy(
     },
     editor: lexicalEditor(),
     globals: [Header, Footer],
+    queryPresets: { access: {}, constraints: {}, filterConstraints: savedViewSharing },
     localization: {
       defaultLocale: "en",
       fallback: true,
@@ -100,7 +108,7 @@ export default withAccessPolicy(
       }),
       presetsPlugin({ access: accessPolicy.plugins["presets-plugin"] }),
       schedulePublicationPlugin({
-        collections: ["pages", "users"],
+        collections: ["pages", "users", "playground"],
         secret: process.env.CRON_SECRET,
         access: accessPolicy.plugins["scheduled-publish"],
       }),
@@ -217,6 +225,7 @@ export default withAccessPolicy(
         mcp: { tools: workflowMcpTools() },
       }),
       auditLogPlugin({ access: accessPolicy.plugins["audit-log"] }),
+      adminKitPlugin({ ...adminKitOptions, access: accessPolicy.plugins["admin-kit"] }),
     ],
     secret: process.env.PAYLOAD_SECRET || "",
     serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",

@@ -1,0 +1,103 @@
+@layer payload {
+  .admin-kit-create {
+    position: relative;
+  }
+
+  .admin-kit-create__trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    border-radius: var(--style-radius-s);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 640;
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 0 14px;
+    border: 0;
+    background: var(--ak-accent, var(--theme-elevation-1000));
+    color: var(--ak-accent-ink, var(--theme-elevation-0));
+  }
+
+  .admin-kit-create__trigger:hover {
+    background: var(--ak-accent-hover, var(--theme-elevation-800));
+  }
+
+  .admin-kit-create__icon {
+    display: inline-flex;
+    width: 15px;
+    height: 15px;
+  }
+
+  .admin-kit-create__icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .admin-kit-create__icon .stroke {
+    stroke: currentColor;
+  }
+
+  .admin-kit-create__menu {
+    z-index: var(--z-popup);
+    min-width: 216px;
+    padding: 5px;
+    border: 1px solid var(--theme-border-color);
+    border-radius: var(--style-radius-m);
+    background: var(--theme-elevation-0);
+    box-shadow: var(--ak-shadow-overlay, 0 12px 35px #0002);
+  }
+
+  .admin-kit-create__option,
+  .admin-kit-create-tiles__tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 10px;
+    border-radius: var(--style-radius-s);
+    color: var(--theme-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .admin-kit-create__option {
+    border: 0;
+    background: none;
+    white-space: nowrap;
+  }
+
+  .admin-kit-create__option:focus-visible {
+    outline: 2px solid var(--ak-accent, var(--theme-text));
+    outline-offset: -2px;
+  }
+
+  .admin-kit-create__option .admin-kit-create__icon,
+  .admin-kit-create-tiles__tile .admin-kit-create__icon {
+    color: var(--ak-accent, var(--theme-elevation-800));
+  }
+
+  .admin-kit-create__option[data-highlighted],
+  .admin-kit-create-tiles__tile:hover {
+    background: var(--theme-elevation-50);
+  }
+
+  .admin-kit-create-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .admin-kit-create-tiles__tile {
+    min-height: 37px;
+    border: 1px solid var(--theme-elevation-100);
+    background: var(--theme-elevation-0);
+  }
+}

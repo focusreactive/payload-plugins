@@ -129,12 +129,14 @@ describe("a project scaffolded from this repository", () => {
     expect(sorted(documented)).toEqual(sorted(await envKeysReadBy(join(cms, "src"))));
   });
 
-  it("keeps private packages as source and takes published ones from npm", async () => {
+  it("keeps private packages as source, the admin kit aside, and takes published ones from npm", async () => {
     const { dependencies = {} } = JSON.parse(
       await readFile(join(project, "apps/cms/package.json"), "utf-8")
     ) as Manifest;
     for (const pkg of await readTemplatePackages(REPOSITORY)) {
-      expect(existsSync(join(project, pkg.dir)), pkg.name).toBe(Boolean(pkg.private));
+      expect(existsSync(join(project, pkg.dir)), pkg.name).toBe(
+        Boolean(pkg.private) && pkg.dir !== "packages/payload-plugin-admin-kit"
+      );
       if (!pkg.private && pkg.name in dependencies) {
         expect(dependencies[pkg.name], pkg.name).not.toMatch(/^workspace:/u);
       }

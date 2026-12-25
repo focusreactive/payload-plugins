@@ -1,6 +1,7 @@
 import { getPayload, type Payload } from "payload";
 
 import config from "./payload.config";
+import { seedAdminKit } from "./seed/adminKit";
 import { articles } from "./seed/articles";
 import { footerDe, footerEn, headerDe, headerEn } from "./seed/globals";
 import { IMAGES, LOGO, renderImage } from "./seed/media";
@@ -27,13 +28,14 @@ import {
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "dev@example.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
 
-type SeedUser = { email: string; title: string; roles: ("admin" | "editor")[] };
+type SeedUser = { email: string; title: string; roles: ("admin" | "editor" | "author")[] };
 
 const DEV_USER: SeedUser = { email: ADMIN_EMAIL, title: "Dev Admin", roles: [] };
 
-// With DEV_USER, one user per translator right in access.policy.ts. Seeded only with
+// With DEV_USER, one user per role and right in access.policy.ts. Seeded only with
 // SEED_SCENARIOS=1: the password is known, and a deployed apps/dev must not get an admin by it.
 const SCENARIO_USERS: SeedUser[] = [
+  { email: "author@example.com", title: "Author", roles: ["author"] },
   { email: "editor@example.com", title: "Editor", roles: ["editor"] },
   { email: "admin@example.com", title: "Admin", roles: ["admin"] },
 ];
@@ -209,6 +211,14 @@ const run = async () => {
   payload.logger.info("Seeded 2 playground documents");
 
   if (process.env.SEED_SCENARIOS === "1") await seedScenarios(payload);
+  if (process.env.SEED_ADMIN_KIT === "1") {
+    const emails = {
+      admin: "admin@example.com",
+      editor: "editor@example.com",
+      author: "author@example.com",
+    };
+    await seedAdminKit(payload, emails, QUIETLY);
+  }
 
   payload.logger.info(`Seed complete. Sign in as ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
 };

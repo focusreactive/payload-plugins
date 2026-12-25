@@ -42,7 +42,7 @@ Before you finish a code change, run the `work-right-fast` skill on it.
 
 Every package builds with `tsup` (`tsup.config.ts`), and relative imports omit the extension (`import { x } from './foo'`).
 
-- `payload-plugin-html-preview`, `payload-plugin-json-form-builder`, `payload-plugin-netlify-deploy`, `payload-plugin-presets`, `payload-plugin-stacked-editing`, `payload-plugin-translator`, `payload-plugin-visual-editing` and `payload-plugin-workflows` build file to file (`bundle: false`).
+- `payload-plugin-admin-kit`, `payload-plugin-html-preview`, `payload-plugin-json-form-builder`, `payload-plugin-netlify-deploy`, `payload-plugin-presets`, `payload-plugin-stacked-editing`, `payload-plugin-translator`, `payload-plugin-visual-editing` and `payload-plugin-workflows` build file to file (`bundle: false`).
   Types come from a separate `tsc --emitDeclarationOnly` step, and `tsc-alias --resolve-full-paths` writes `.js` back into the specifiers of `dist`, both `.js` and `.d.ts`, so the package still loads in plain Node and types resolve under `nodenext`.
   Their `dev` script keeps `dist` (`--no-clean`) and runs `tsc-alias` after each rebuild, so the types and copied styles of the last full build stay in place.
 - `payload-plugin-analytics`, `payload-plugin-comments` and `payload-plugin-seo` also build file to file, without `tsc-alias`: the specifiers in their `dist` have no extension, so a bundler resolves them and plain Node does not.
