@@ -8,8 +8,8 @@ import { refusal } from "../dashboard/context";
 import { kitOptions } from "../options";
 import { type ActionProps, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
-import { dashboardState } from "../settings/endpoint";
 import { settingsEntries } from "../settings/entries";
+import { personalLayout } from "../settings/personal-layout";
 import { SettingsLauncher } from "./SettingsLauncher";
 
 export const SettingsAction = async ({
@@ -48,17 +48,17 @@ export const SettingsAction = async ({
     return null;
   }
 
-  const { newDefaults: fresh } =
+  const { widgets } =
     customizable && viewType === "dashboard"
-      ? await dashboardState({ req, user, permissions, options: { ...options, dashboard } })
-      : { newDefaults: [] };
+      ? await personalLayout({ req, user, permissions, options: { ...options, dashboard } })
+      : { widgets: [] };
 
   return (
     <SettingsLauncher
       dashboard={customizable}
       endpoint={formatAdminURL({ apiRoute: payload.config.routes.api, path: SETTINGS_PATH })}
       entries={entries}
-      hasNew={fresh.length > 0}
+      hasNew={widgets.some(({ isNew }) => isNew)}
     />
   );
 };

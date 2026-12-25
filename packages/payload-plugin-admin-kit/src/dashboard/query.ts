@@ -31,8 +31,11 @@ export const widgetQuery = (
     list,
     totals: (args) => aggregateList(req, list, { ...args, date, range }),
     link: async () => {
-      if (!link || link === "list") {
-        return link && list.href;
+      if (!link) {
+        return undefined;
+      }
+      if (link === "list") {
+        return list.href;
       }
       if ("href" in link) {
         return link.href;

@@ -48,8 +48,7 @@ const viewerWith = async (name: string, roles: (typeof ROLES)[number][]): Promis
 
 const widgetsOf = async ({ headers }: Viewer) => {
   const { body } = await request("/admin-kit/dashboard-settings", { headers });
-  const { widgets, roleDefaults } = body as { widgets: { key: string }[]; roleDefaults: string[] };
-  return { catalog: widgets.map(({ key }) => key), roleDefaults };
+  return (body as { widgets: { key: string }[] }).widgets.map(({ key }) => key);
 };
 
 const panelOf = async ({ user, headers }: Viewer) => {
@@ -107,11 +106,10 @@ describe("apps/dev admin kit with its access policy", () => {
   ] as const)("gives a user with %s nothing reserved for admins", async (_label, roles) => {
     const viewer = await viewerWith(roles[0] ?? "no-role", [...roles]);
 
-    const { catalog, roleDefaults } = await widgetsOf(viewer);
+    const catalog = await widgetsOf(viewer);
     expect(catalog).toContain("band");
     for (const widget of ADMIN_ONLY) {
       expect(catalog).not.toContain(widget);
-      expect(roleDefaults).not.toContain(widget);
     }
 
     const panel = await panelOf(viewer);
@@ -130,7 +128,7 @@ describe("apps/dev admin kit with its access policy", () => {
   it("gives an editor the sandbox and the site globals, and still nothing reserved for admins", async () => {
     const viewer = await viewerWith("editor", ["editor"]);
 
-    const { catalog } = await widgetsOf(viewer);
+    const catalog = await widgetsOf(viewer);
     for (const widget of ADMIN_ONLY) {
       expect(catalog).not.toContain(widget);
     }
@@ -146,7 +144,7 @@ describe("apps/dev admin kit with its access policy", () => {
   it("gives an admin the reserved widgets, sections, settings and user search", async () => {
     const viewer = await viewerWith("admin", ["admin"]);
 
-    expect((await widgetsOf(viewer)).catalog).toEqual(expect.arrayContaining(ADMIN_ONLY));
+    expect(await widgetsOf(viewer)).toEqual(expect.arrayContaining(ADMIN_ONLY));
     expect(await panelOf(viewer)).toMatchObject({
       held: { search: true, customizeDashboard: true, "openView:team": true },
       sections: ["Content", "Administration"],

@@ -498,32 +498,6 @@ export type SettingsEntry = ({ collection: string } | { global: string }) & {
 
 export type SettingsOptions = { entries: SettingsEntry[] };
 
-export type LayoutPref = {
-  id: string;
-  width: WidgetWidth;
-  minWidth?: WidgetWidth;
-  maxWidth?: WidgetWidth;
-  data?: Record<string, unknown>;
-};
-
-export type DashboardSettings = {
-  widgets: {
-    key: string;
-    slug: string;
-    label: string;
-    description?: string;
-    items?: string[];
-    defaultWidth: WidgetWidth;
-    minWidth?: WidgetWidth;
-    maxWidth?: WidgetWidth;
-  }[];
-  layout: LayoutPref[];
-  roleDefaults: string[];
-  newDefaults: string[];
-  saved: boolean;
-  recorded: string[];
-};
-
 export type AdminKitOptions = {
   roles?: (user: TypedUser | null | undefined) => string[];
   sidebar?: SidebarOptions;

@@ -13,9 +13,8 @@ import {
 } from "react";
 
 import { SETTINGS_REQUEST_MS } from "../constants";
-import { type SettingsState, type SettingsWidget, slugOfId } from "../dashboard/layout";
-import type { LayoutIntent } from "../settings/endpoint";
 import type { ResolvedSettingsEntry } from "../settings/entries";
+import type { LayoutIntent, PersonalLayout, PersonalWidget } from "../settings/personal-layout";
 import { useKitText } from "../ui/KitText";
 
 type Status = "loading" | "error" | "ready";
@@ -91,7 +90,7 @@ const WidgetSwitch = ({
   shownIn,
   onToggle,
 }: {
-  widget: SettingsWidget;
+  widget: PersonalWidget;
   on: boolean;
   fresh: boolean;
   shownIn: string[];
@@ -156,7 +155,7 @@ const useRequestChain = (endpoint: string) => {
           throw new Error(String(response.status));
         }
         // The kit's own settings endpoint answers with this shape.
-        return (await response.json()) as SettingsState;
+        return (await response.json()) as PersonalLayout;
       };
       const previous = queue.current;
       const answer = (async () => {
@@ -181,8 +180,8 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
   const router = useRouter();
   const pathname = usePathname();
   const { config } = useConfig();
-  const [state, setState] = useState<SettingsState>();
-  const [loaded, setLoaded] = useState<SettingsState>();
+  const [state, setState] = useState<PersonalLayout>();
+  const [loaded, setLoaded] = useState<PersonalLayout>();
   const [status, setStatus] = useState<Status>("loading");
   const [pending, setPending] = useState<Pending>({});
   const tokens = useRef(0);
@@ -238,7 +237,7 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
     }
   };
 
-  const toggle = async (widget: SettingsWidget, on: boolean) => {
+  const toggle = async (widget: PersonalWidget, on: boolean) => {
     tokens.current += 1;
     const token = tokens.current;
     setPending((current) => ({ ...current, [widget.key]: { on, token } }));
@@ -251,10 +250,8 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
   return { state, loaded, status, pending, load, toggle, reset };
 };
 
-const freshKeys = (state: SettingsState, pending: Pending) => {
-  const labels = new Set(state.widgets.map((widget) => widget.key));
-  return state.newDefaults.filter((key) => labels.has(key) && !(key in pending));
-};
+const freshWidgets = ({ widgets }: PersonalLayout, pending: Pending) =>
+  widgets.filter(({ key, isNew }) => isNew && !(key in pending));
 
 const WidgetGroup = ({ label, children }: { label: string; children: ReactNode }) => {
   const headingId = useId();
@@ -277,17 +274,15 @@ const WidgetRows = ({
   onToggle,
   onReset,
 }: {
-  state: SettingsState;
-  loaded: SettingsState | undefined;
+  state: PersonalLayout;
+  loaded: PersonalLayout | undefined;
   pending: Pending;
-  onToggle: (widget: SettingsWidget, on: boolean) => void;
+  onToggle: (widget: PersonalWidget, on: boolean) => void;
   onReset: () => void;
 }) => {
   const text = useKitText();
-  const shown = new Set(state.layout.map((item) => slugOfId(item.id)));
-  const labels = new Map(state.widgets.map((widget) => [widget.key, widget.label]));
-  const fresh = freshKeys(state, pending);
-  const isOn = (widget: SettingsWidget) => pending[widget.key]?.on ?? shown.has(widget.slug);
+  const fresh = freshWidgets(state, pending);
+  const isOn = (widget: PersonalWidget) => pending[widget.key]?.on ?? widget.on;
   const groupNow = () => ({
     loaded,
     on: new Set(state.widgets.filter(isOn).map(({ key }) => key)),
@@ -313,14 +308,14 @@ const WidgetRows = ({
     <>
       {fresh.length > 0 ? (
         <p className="admin-kit-settings__new">
-          {text("settingsNew", { widgets: fresh.map((key) => labels.get(key)).join(", ") })}
+          {text("settingsNew", { widgets: fresh.map(({ label }) => label).join(", ") })}
         </p>
       ) : null}
       {groups.map(({ label, widgets }) => (
         <WidgetGroup key={label} label={label}>
           {widgets.map((widget) => (
             <WidgetSwitch
-              fresh={fresh.includes(widget.key)}
+              fresh={fresh.includes(widget)}
               key={widget.key}
               on={isOn(widget)}
               onToggle={() => onToggle(widget, !isOn(widget))}
@@ -334,7 +329,7 @@ const WidgetRows = ({
       ))}
       <button
         className="admin-kit-settings__reset"
-        disabled={!state.saved}
+        disabled={!state.customized}
         onClick={onReset}
         type="button"
       >
@@ -360,7 +355,7 @@ const DashboardSection = ({
     open
   );
   const busy = status === "loading" || Object.keys(pending).length > 0;
-  const freshCount = state ? freshKeys(state, pending).length : undefined;
+  const freshCount = state ? freshWidgets(state, pending).length : undefined;
 
   useEffect(() => {
     if (freshCount !== undefined) {

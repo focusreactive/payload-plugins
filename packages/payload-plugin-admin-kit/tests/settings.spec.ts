@@ -4,6 +4,7 @@ import type { SanitizedPermissions } from "payload";
 import { createElement, isValidElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { PersonalLayout, PersonalWidget } from "../src/settings/personal-layout";
 import type { AdminKitOptions, DashboardOptions } from "../src/types";
 
 const permissionsFor = (readable: string[]) =>
@@ -52,8 +53,8 @@ vi.mock("@focus-reactive/payload-plugin-guard", async (importOriginal) => ({
 }));
 
 const factories = await import("../src/dashboard/factories");
-const { dashboardState } = await import("../src/settings/endpoint");
 const { settingsEntries, settingsWarnings } = await import("../src/settings/entries");
+const { personalLayout } = await import("../src/settings/personal-layout");
 const { SettingsAction } = await import("../src/topbar/SettingsAction");
 const { SettingsLauncher } = await import("../src/topbar/SettingsLauncher");
 
@@ -140,7 +141,7 @@ const settingsState = ({
     i18n: language,
     payload: { config: { ...base, admin: { ...base.admin, dashboard: { widgets } } } },
   };
-  return dashboardState({
+  return personalLayout({
     req,
     user,
     permissions: permissionsFor(["quoteRequests", "page"]),
@@ -328,7 +329,7 @@ describe("the dashboard's widget list", () => {
       },
     });
     expect(widgets.find(({ key }) => key === "glance")?.items).toEqual(["quotes", "pages"]);
-    expect(widgets.find(({ key }) => key === "quotes")).not.toHaveProperty("items");
+    expect(widgets.find(({ key }) => key === "quotes")?.items).toBeUndefined();
   });
 });
 
@@ -347,23 +348,23 @@ describe("settingsWarnings", () => {
   });
 });
 
-const state = (overrides: Record<string, unknown> = {}) => ({
+const row = (key: string, label: string, extra: Partial<PersonalWidget> = {}): PersonalWidget => ({
+  key,
+  label,
+  on: false,
+  isNew: false,
+  ...extra,
+});
+
+const state = (
+  { quotes, trend }: Record<string, Partial<PersonalWidget>> = {},
+  customized = false
+): PersonalLayout => ({
   widgets: [
-    {
-      key: "quotes",
-      slug: "admin-kit-quotes",
-      label: "Quote requests",
-      description: "New this period",
-      defaultWidth: "small",
-    },
-    { key: "trend", slug: "admin-kit-trend", label: "Trend", defaultWidth: "large" },
+    row("quotes", "Quote requests", { description: "New this period", on: true, ...quotes }),
+    row("trend", "Trend", trend),
   ],
-  layout: [{ id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" }],
-  roleDefaults: ["quotes"],
-  newDefaults: [] as string[],
-  saved: false,
-  recorded: [] as string[],
-  ...overrides,
+  customized,
 });
 
 const deferred = <T>() => {
@@ -375,29 +376,21 @@ const deferred = <T>() => {
 };
 
 type Intent = { intent: "show" | "hide" | "reset"; widget?: string };
-type Settings = ReturnType<typeof state>;
 type Reply = { status: number } | Promise<{ status: number }>;
 
 const ENDPOINT = "/api/admin-kit/dashboard-settings";
 
-const applyIntent = (current: Settings, { intent, widget }: Intent): Settings => {
-  if (intent === "reset") {
-    return { ...state(), recorded: current.roleDefaults };
-  }
-  const slug = `admin-kit-${widget}`;
-  const kept = current.layout.filter((item) => !item.id.startsWith(`${slug}-`));
-  return {
-    ...current,
-    layout:
-      intent === "hide"
-        ? kept
-        : [...kept, { id: `${slug}-9`, width: "small", minWidth: "x-small", maxWidth: "full" }],
-    saved: true,
-    newDefaults: current.newDefaults.filter((key) => key !== widget),
-  };
-};
+const applyIntent = (current: PersonalLayout, { intent, widget }: Intent): PersonalLayout =>
+  intent === "reset"
+    ? state()
+    : {
+        widgets: current.widgets.map((entry) =>
+          entry.key === widget ? { ...entry, on: intent === "show", isNew: false } : entry
+        ),
+        customized: true,
+      };
 
-const serve = (initial: Settings, replies: Reply[] = [], loads: Promise<unknown>[] = []) => {
+const serve = (initial: PersonalLayout, replies: Reply[] = [], loads: Promise<unknown>[] = []) => {
   const server = { current: initial, posted: [] as Intent[], gets: 0 };
   globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
@@ -459,28 +452,14 @@ describe("SettingsLauncher", () => {
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     });
 
-  const band = {
-    key: "glance",
-    slug: "admin-kit-glance",
-    label: "At a glance",
-    defaultWidth: "full",
-    items: ["quotes", "pages"],
-  };
-  const pages = {
-    key: "pages",
-    slug: "admin-kit-pages",
-    label: "Pages updated",
-    defaultWidth: "small",
-  };
-  const onDashboard = (...slugs: string[]) =>
-    slugs.map((slug, index) => ({
-      id: `${slug}-${index}`,
-      width: "small",
-      minWidth: "x-small",
-      maxWidth: "full",
-    }));
-  const withBand = (...slugs: string[]) =>
-    state({ widgets: [pages, ...state().widgets, band], layout: onDashboard(...slugs) });
+  const withBand = (...on: string[]): PersonalLayout => ({
+    widgets: [
+      row("pages", "Pages updated"),
+      ...state().widgets,
+      row("glance", "At a glance", { items: ["quotes", "pages"] }),
+    ].map((entry) => ({ ...entry, on: on.includes(entry.key) })),
+    customized: true,
+  });
 
   const listed = (name: string) =>
     within(screen.getByRole("list", { name }))
@@ -512,7 +491,7 @@ describe("SettingsLauncher", () => {
   });
 
   it("lists what is on the dashboard first, under headings", async () => {
-    serve(withBand("admin-kit-trend", "admin-kit-glance"));
+    serve(withBand("trend", "glance"));
     await open();
 
     const headings = screen.getAllByRole("heading", { level: 4 });
@@ -525,7 +504,7 @@ describe("SettingsLauncher", () => {
   });
 
   it("leaves out a part with no widgets", async () => {
-    serve(state({ layout: [] }));
+    serve(state({ quotes: { on: false } }));
     await open();
     expect(screen.getAllByRole("heading", { level: 4 }).map((item) => item.textContent)).toEqual([
       "adminKit:settingsAvailable",
@@ -533,7 +512,7 @@ describe("SettingsLauncher", () => {
   });
 
   it("keeps the rows in place while the dialog is open, and sorts them on the next open", async () => {
-    serve(withBand("admin-kit-glance"));
+    serve(withBand("glance"));
     const gear = await open();
 
     await click("Trend");
@@ -555,7 +534,7 @@ describe("SettingsLauncher", () => {
   });
 
   it("says which band on the dashboard already shows a metric, as soon as the band is switched", async () => {
-    serve(withBand("admin-kit-glance"));
+    serve(withBand("glance"));
     await open();
 
     expect(describedBy("Pages updated")).toEqual(["adminKit:settingsShownIn:At a glance"]);
@@ -595,7 +574,7 @@ describe("SettingsLauncher", () => {
     );
     expect(ui.refresh).not.toHaveBeenCalled();
 
-    server.current = state({ layout: [] });
+    server.current = state({ quotes: { on: false } });
     await act(async () => {
       write.resolve({ status: 200 });
       await write.promise;
@@ -740,16 +719,7 @@ describe("SettingsLauncher", () => {
   });
 
   it("resets to the role default in one round trip", async () => {
-    const server = serve(
-      state({
-        saved: true,
-        recorded: ["quotes"],
-        layout: [
-          { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
-          { id: "admin-kit-trend-1", width: "large", minWidth: "x-small", maxWidth: "full" },
-        ],
-      })
-    );
+    const server = serve(state({ trend: { on: true } }, true));
     await open();
     expect(checked("Trend")).toBe("true");
 
@@ -767,15 +737,11 @@ describe("SettingsLauncher", () => {
   });
 
   it("loads the state again on every reopen", async () => {
-    const server = serve(state({ saved: true, recorded: ["quotes"] }));
+    const server = serve(state({}, true));
     const gear = await open();
     escape();
 
-    server.current = state({
-      saved: true,
-      recorded: ["quotes", "trend"],
-      layout: [{ id: "admin-kit-trend-9", width: "large", minWidth: "x-small", maxWidth: "full" }],
-    });
+    server.current = state({ quotes: { on: false }, trend: { on: true } }, true);
     act(() => {
       fireEvent.click(gear);
     });
@@ -821,7 +787,7 @@ describe("SettingsLauncher", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(server.gets).toBe(1);
 
-    server.current = state({ layout: [] });
+    server.current = state({ quotes: { on: false } });
     await act(async () => {
       first.resolve(undefined);
       await first.promise;
@@ -840,7 +806,7 @@ describe("SettingsLauncher", () => {
 
   it("names new role defaults, marks the gear, and clears both as soon as one is toggled", async () => {
     const write = deferred<{ status: number }>();
-    serve(state({ saved: true, layout: [], newDefaults: ["quotes"] }), [write.promise]);
+    serve(state({ quotes: { on: false, isNew: true } }, true), [write.promise]);
     await open({ hasNew: true });
 
     expect(screen.getByText("adminKit:settingsNew:Quote requests")).toBeTruthy();

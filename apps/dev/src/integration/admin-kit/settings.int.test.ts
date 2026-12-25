@@ -1,7 +1,14 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { metric, timeSeries } from "@focus-reactive/payload-plugin-admin-kit";
+import {
+  custom,
+  heatmap,
+  metric,
+  metrics,
+  photoCard,
+  timeSeries,
+} from "@focus-reactive/payload-plugin-admin-kit";
 import {
   type CollectionConfig,
   createLocalReq,
@@ -36,6 +43,10 @@ const collections: CollectionConfig[] = [
   },
 ];
 
+const REPEATING = "repeating";
+const REPEATING_EMAIL = "repeating@kit.test";
+const forRepeating = { roles: [REPEATING] };
+
 const dashboard = {
   widgets: {
     quotes: metric({ label: "Quotes", collection: "notes" }),
@@ -43,6 +54,22 @@ const dashboard = {
     trend: timeSeries({ label: "Trend", collection: "notes", date: "createdAt" }),
     secret: metric({ label: "Secret", collection: "secrets" }),
     staff: metric({ label: "Staff", collection: "notes", roles: ["admin"] }),
+    band: metrics({ label: "Band", items: ["quotes"], ...forRepeating }),
+    heat: heatmap({ label: "Heat", collection: "notes", date: "createdAt", ...forRepeating }),
+    photo: photoCard({ label: "Photo", collection: "notes", image: "title", ...forRepeating }),
+    raised: metric({
+      label: "Raised",
+      collection: "notes",
+      minWidth: "medium",
+      ...forRepeating,
+    }),
+    capped: custom({
+      label: "Capped",
+      Component: "./Capped#Capped",
+      minWidth: "x-small",
+      maxWidth: "x-small",
+      ...forRepeating,
+    }),
   },
   layouts: {
     default: [
@@ -54,22 +81,30 @@ const dashboard = {
       { widget: "pages", width: "medium" as const },
       { payloadWidget: "collections", width: "full" as const, data: { scope: "mine" } },
     ],
+    [REPEATING]: [
+      { widget: "quotes", width: "small" as const },
+      { payloadWidget: "collections", width: "small" as const, data: { scope: "mine" } },
+      { widget: "quotes", width: "medium" as const },
+      { payloadWidget: "collections", width: "large" as const, data: { scope: "team" } },
+    ],
   },
 };
 
 type State = {
-  widgets: { key: string; slug: string }[];
-  layout: { id: string; width: string }[];
-  roleDefaults: string[];
-  newDefaults: string[];
-  saved: boolean;
-  recorded: string[];
+  widgets: { key: string; on: boolean; isNew: boolean }[];
+  customized: boolean;
+};
+
+type StoredValue = {
+  layouts: { id: string; width: string; data?: unknown }[] | null;
+  adminKit?: { defaults: string[] };
 };
 
 let kit: AdminKitBoot;
 let payload: Payload;
 let editor: TypedUser;
 let admin: TypedUser;
+let repeating: TypedUser;
 let itemsFromPreferences: (payload: Payload, user: TypedUser) => Promise<unknown>;
 
 const endpoint = (method: "get" | "post") => {
@@ -117,12 +152,38 @@ const store = async (user: TypedUser, value: unknown) => {
     : payload.create({ collection: "payload-preferences", data, user }));
 };
 
-const ids = (state: State) => state.layout.map((item) => item.id);
+const storedValue = async (user: TypedUser) => (await stored(user))[0]?.value as StoredValue;
+
+const layoutOf = async (user: TypedUser) => (await storedValue(user)).layouts ?? [];
+
+const idsOf = async (user: TypedUser) => (await layoutOf(user)).map(({ id }) => id);
+
+const slugOf = ({ id }: { id: string }) => id.replace(/-\d+$/u, "");
+
+const shownIn = ({ widgets }: State) => widgets.filter(({ on }) => on).map(({ key }) => key);
+
+const newIn = ({ widgets }: State) => widgets.filter(({ isNew }) => isNew).map(({ key }) => key);
 
 beforeAll(async () => {
-  kit = await bootAdminKit({ collections, adminKit: { dashboard } });
+  kit = await bootAdminKit({
+    collections,
+    adminKit: {
+      dashboard,
+      roles: (user) => {
+        const { email, role } = user as unknown as { email: string; role: string };
+        return [email === REPEATING_EMAIL ? REPEATING : role];
+      },
+    },
+  });
   ({ payload } = kit);
   ({ editor, admin } = kit.users);
+  repeating = {
+    ...(await payload.create({
+      collection: "users",
+      data: { email: REPEATING_EMAIL, role: "editor", password: "password123" } as never,
+    })),
+    collection: "users",
+  } as TypedUser;
 
   const nextViews = fileURLToPath(import.meta.resolve("@payloadcms/next/views"));
   const loader = join(
@@ -163,16 +224,13 @@ describe("GET dashboard settings", () => {
     const { status, body } = await get(editor);
 
     expect(status).toBe(200);
-    expect(body.widgets.map((widget) => widget.key)).toEqual(["quotes", "pages", "trend"]);
-    expect(body).toMatchObject({
-      layout: [
-        { id: "admin-kit-quotes-0", width: "small" },
-        { id: "admin-kit-pages-1", width: "medium" },
+    expect(body).toEqual({
+      widgets: [
+        { key: "quotes", label: "Quotes", on: true, isNew: false },
+        { key: "pages", label: "Pages", on: true, isNew: false },
+        { key: "trend", label: "Trend", on: false, isNew: false },
       ],
-      roleDefaults: ["quotes", "pages"],
-      newDefaults: [],
-      saved: false,
-      recorded: [],
+      customized: false,
     });
     expect((await get(admin)).body.widgets.map((widget) => widget.key)).toEqual([
       "quotes",
@@ -184,18 +242,16 @@ describe("GET dashboard settings", () => {
     ]);
   });
 
-  it("returns the saved layout and the role defaults that are new to it", async () => {
+  it("tells what the saved layout shows and which role defaults are new to it", async () => {
     await store(editor, {
       layouts: [{ id: "admin-kit-trend-5", width: "large" }],
       adminKit: { defaults: ["quotes"] },
     });
 
-    expect((await get(editor)).body).toMatchObject({
-      layout: [{ id: "admin-kit-trend-5", width: "large" }],
-      saved: true,
-      recorded: ["quotes"],
-      newDefaults: ["pages"],
-    });
+    const { body } = await get(editor);
+    expect(body.customized).toBe(true);
+    expect(shownIn(body)).toEqual(["trend"]);
+    expect(newIn(body)).toEqual(["pages"]);
   });
 
   it("reads a malformed stored layout without failing", async () => {
@@ -206,23 +262,23 @@ describe("GET dashboard settings", () => {
     const { status, body } = await get(editor);
 
     expect(status).toBe(200);
-    expect(body).toMatchObject({
-      layout: [{ id: "admin-kit-trend-5", width: "large" }],
-      saved: true,
-      recorded: [],
-      newDefaults: ["quotes", "pages"],
-    });
+    expect(body.customized).toBe(true);
+    expect(shownIn(body)).toEqual(["trend"]);
+    expect(newIn(body)).toEqual(["quotes", "pages"]);
 
     await store(editor, "not a layout");
-    expect((await get(editor)).body).toMatchObject({ saved: false, layout: expect.any(Array) });
+    const unreadable = (await get(editor)).body;
+    expect(unreadable.customized).toBe(false);
+    expect(shownIn(unreadable)).toEqual(["quotes", "pages"]);
   });
 
   it("treats a reset layout as the role default", async () => {
     await store(editor, { layouts: null, adminKit: { defaults: ["quotes"] } });
     const { body } = await get(editor);
 
-    expect(body).toMatchObject({ saved: false, newDefaults: [] });
-    expect(ids(body)).toEqual(["admin-kit-quotes-0", "admin-kit-pages-1"]);
+    expect(body.customized).toBe(false);
+    expect(shownIn(body)).toEqual(["quotes", "pages"]);
+    expect(newIn(body)).toEqual([]);
   });
 });
 
@@ -231,8 +287,9 @@ describe("POST dashboard settings", () => {
     const { status, body } = await send(editor, { intent: "hide", widget: "quotes" });
 
     expect(status).toBe(200);
-    expect(body).toMatchObject({ saved: true, recorded: ["quotes", "pages"], newDefaults: [] });
-    expect(ids(body)).toEqual(["admin-kit-pages-1"]);
+    expect(body.customized).toBe(true);
+    expect(shownIn(body)).toEqual(["pages"]);
+    expect(newIn(body)).toEqual([]);
 
     const [doc] = await stored(editor);
     expect(doc).toMatchObject({
@@ -254,35 +311,94 @@ describe("POST dashboard settings", () => {
     await send(editor, { intent: "hide", widget: "quotes" });
     const { body } = await send(editor, { intent: "show", widget: "quotes" });
 
-    expect(ids(body)).toEqual([
-      expect.stringMatching(/^admin-kit-quotes-\d+$/u),
-      "admin-kit-pages-1",
+    expect(shownIn(body)).toEqual(["quotes", "pages"]);
+    expect(await layoutOf(editor)).toEqual([
+      expect.objectContaining({
+        id: expect.stringMatching(/^admin-kit-quotes-\d+$/u),
+        width: "small",
+      }),
+      expect.objectContaining({ id: "admin-kit-pages-1" }),
     ]);
-    expect(body.layout[0]).toMatchObject({ width: "small" });
   });
 
   it("gives a Payload widget back the data its role layout has", async () => {
-    const [workflows] = (await get(admin)).body.layout.slice(-1);
-    expect(workflows).toMatchObject({ id: "collections-2", data: { scope: "mine" } });
-
     await send(admin, { intent: "hide", widget: "collections" });
-    const { body } = await send(admin, { intent: "show", widget: "collections" });
-    expect(body.layout.at(-1)).toEqual({
-      ...workflows,
-      id: expect.stringMatching(/^collections-/u),
+    await send(admin, { intent: "show", widget: "collections" });
+
+    const layout = await layoutOf(admin);
+    expect(layout.at(-1)).toMatchObject({
+      id: expect.stringMatching(/^collections-\d+$/u),
+      width: "full",
+      data: { scope: "mine" },
     });
-    expect(await itemsFromPreferences(payload, admin)).toEqual(body.layout);
+    expect(await itemsFromPreferences(payload, admin)).toEqual(layout);
+  });
+
+  it.each(["quotes", "collections"])(
+    "hides every place of %s, and shows it in all of them again, each with its own width and data",
+    async (widget) => {
+      const slug = widget === "quotes" ? "admin-kit-quotes" : widget;
+      const hidden = await send(repeating, { intent: "hide", widget });
+      expect(shownIn(hidden.body)).not.toContain(widget);
+      expect((await layoutOf(repeating)).map(slugOf)).not.toContain(slug);
+
+      await send(repeating, { intent: "show", widget });
+      const layout = await layoutOf(repeating);
+      expect(layout.map((item) => [slugOf(item), item.width, item.data])).toEqual([
+        ["admin-kit-quotes", "small", undefined],
+        ["collections", "small", { scope: "mine" }],
+        ["admin-kit-quotes", "medium", undefined],
+        ["collections", "large", { scope: "team" }],
+      ]);
+      expect(new Set(layout.map(({ id }) => id)).size).toBe(4);
+    }
+  );
+
+  it("changes nothing on the dashboard when the widget is already shown", async () => {
+    await send(editor, { intent: "show", widget: "trend" });
+    const before = await layoutOf(editor);
+    await send(editor, { intent: "show", widget: "trend" });
+
+    expect(await layoutOf(editor)).toEqual(before);
+  });
+
+  it("puts a role default first when none of the defaults before it are left", async () => {
+    await store(editor, { layouts: [{ id: "admin-kit-trend-5", width: "large" }] });
+    await send(editor, { intent: "show", widget: "pages" });
+
+    expect((await layoutOf(editor)).map(slugOf)).toEqual(["admin-kit-pages", "admin-kit-trend"]);
+  });
+
+  it("gives a widget outside the role default the width of its kind, within its own limits", async () => {
+    const widths = {
+      band: "full",
+      trend: "large",
+      heat: "large",
+      photo: "large",
+      pages: "small",
+      raised: "medium",
+      capped: "x-small",
+    };
+    for (const widget of Object.keys(widths)) {
+      await send(repeating, { intent: "show", widget });
+    }
+
+    const added = (await layoutOf(repeating)).slice(-Object.keys(widths).length);
+    expect(
+      Object.fromEntries(added.map((item) => [slugOf(item).replace("admin-kit-", ""), item.width]))
+    ).toEqual(widths);
   });
 
   it("appends a widget outside the role default", async () => {
     const { body } = await send(editor, { intent: "show", widget: "trend" });
 
-    expect(ids(body)).toEqual([
+    expect(shownIn(body)).toEqual(["quotes", "pages", "trend"]);
+    expect(await idsOf(editor)).toEqual([
       "admin-kit-quotes-0",
       "admin-kit-pages-1",
       expect.stringMatching(/^admin-kit-trend-\d+$/u),
     ]);
-    expect(body.recorded).toEqual(["quotes", "pages", "trend"]);
+    expect((await storedValue(editor)).adminKit?.defaults).toEqual(["quotes", "pages", "trend"]);
   });
 
   it("resets to the role default and records the role defaults as seen", async () => {
@@ -290,9 +406,10 @@ describe("POST dashboard settings", () => {
     const { status, body } = await send(editor, { intent: "reset" });
 
     expect(status).toBe(200);
-    expect(body).toMatchObject({ saved: false, newDefaults: [] });
-    expect(ids(body)).toEqual(["admin-kit-quotes-0", "admin-kit-pages-1"]);
-    expect((await stored(editor))[0]?.value).toEqual({
+    expect(body.customized).toBe(false);
+    expect(shownIn(body)).toEqual(["quotes", "pages"]);
+    expect(newIn(body)).toEqual([]);
+    expect(await storedValue(editor)).toEqual({
       layouts: null,
       adminKit: { defaults: ["quotes", "pages"] },
     });
@@ -306,12 +423,12 @@ describe("POST dashboard settings", () => {
     });
 
     const shown = await send(editor, { intent: "show", widget: "trend" });
-    expect(shown.body.newDefaults).toEqual(["pages"]);
-    expect(shown.body.recorded).toEqual(["quotes", "trend"]);
+    expect(newIn(shown.body)).toEqual(["pages"]);
+    expect((await storedValue(editor)).adminKit?.defaults).toEqual(["quotes", "trend"]);
 
     const seen = await send(editor, { intent: "show", widget: "pages" });
-    expect(seen.body.newDefaults).toEqual([]);
-    expect(ids(seen.body)).toEqual([
+    expect(newIn(seen.body)).toEqual([]);
+    expect(await idsOf(editor)).toEqual([
       "admin-kit-quotes-3",
       expect.stringMatching(/^admin-kit-pages-\d+$/u),
       expect.stringMatching(/^admin-kit-trend-\d+$/u),
@@ -325,8 +442,7 @@ describe("POST dashboard settings", () => {
     });
     await send(editor, { intent: "show", widget: "pages" });
 
-    const value = (await stored(editor))[0]?.value as { layouts: { id: unknown }[] };
-    expect(value.layouts.map((item) => item.id)).toEqual([
+    expect(await idsOf(editor)).toEqual([
       expect.stringMatching(/^admin-kit-pages-\d+$/u),
       "admin-kit-trend-5",
     ]);
@@ -336,7 +452,7 @@ describe("POST dashboard settings", () => {
     await send(editor, { intent: "hide", widget: "quotes" });
     await send(editor, { intent: "show", widget: "trend" });
 
-    expect((await get(editor)).body.layout.map((item) => item.id)).toEqual([
+    expect(await idsOf(editor)).toEqual([
       "admin-kit-pages-1",
       expect.stringMatching(/^admin-kit-trend-\d+$/u),
     ]);
@@ -378,14 +494,12 @@ describe("POST dashboard settings", () => {
 
     const rows = await stored(editor);
     expect(rows).toHaveLength(1);
-    const layout = (rows[0]?.value as { layouts?: { id: string }[] } | undefined)?.layouts ?? [];
-    expect([["admin-kit-pages-1"], ["admin-kit-quotes-0"]]).toContainEqual(
-      layout.map((item) => item.id)
-    );
-    expect(ids((await get(editor)).body)).toEqual(layout.map((item) => item.id));
-    expect(
-      ((await itemsFromPreferences(payload, editor)) as { id: string }[]).map((item) => item.id)
-    ).toEqual(layout.map((item) => item.id));
+    const [left] = await idsOf(editor);
+    expect(["admin-kit-pages-1", "admin-kit-quotes-0"]).toContain(left);
+    expect(shownIn((await get(editor)).body)).toEqual([
+      left === "admin-kit-pages-1" ? "pages" : "quotes",
+    ]);
+    expect(await itemsFromPreferences(payload, editor)).toEqual(await layoutOf(editor));
   });
 
   describe("with duplicate rows already stored", () => {
@@ -417,16 +531,18 @@ describe("POST dashboard settings", () => {
     it("shows the row Payload's dashboard shows", async () => {
       expect(await stored(editor)).toHaveLength(3);
       expect(await dashboardIds()).toEqual(["admin-kit-pages-1"]);
-      expect(ids((await get(editor)).body)).toEqual(await dashboardIds());
+      expect(shownIn((await get(editor)).body)).toEqual(["pages"]);
     });
 
     it("repairs them on the next write, keeping the row the dashboard shows", async () => {
       await send(editor, { intent: "show", widget: "trend" });
 
       expect((await stored(editor)).map((row) => row.id)).toEqual([shown.id]);
-      const after = ["admin-kit-pages-1", expect.stringMatching(/^admin-kit-trend-\d+$/u)];
-      expect(await dashboardIds()).toEqual(after);
-      expect(ids((await get(editor)).body)).toEqual(after);
+      expect(await dashboardIds()).toEqual([
+        "admin-kit-pages-1",
+        expect.stringMatching(/^admin-kit-trend-\d+$/u),
+      ]);
+      expect(shownIn((await get(editor)).body)).toEqual(["pages", "trend"]);
     });
   });
 
@@ -434,13 +550,13 @@ describe("POST dashboard settings", () => {
     await send(admin, { intent: "show", widget: "secret" });
     await send(editor, { intent: "hide", widget: "pages" });
 
-    expect(ids((await get(admin)).body)).toEqual([
+    expect(await idsOf(admin)).toEqual([
       "admin-kit-quotes-0",
       "admin-kit-pages-1",
       "collections-2",
       expect.stringMatching(/^admin-kit-secret-\d+$/u),
     ]);
-    expect(ids((await get(editor)).body)).toEqual(["admin-kit-quotes-0"]);
+    expect(await idsOf(editor)).toEqual(["admin-kit-quotes-0"]);
   });
 
   it("refuses a widget outside the viewer's catalog", async () => {
