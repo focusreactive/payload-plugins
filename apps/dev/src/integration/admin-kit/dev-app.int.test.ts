@@ -181,6 +181,21 @@ describe("a saved view that takes a queue's title", () => {
     expect((await save(author, "onlyMe")).status).toBe(201);
   });
 
+  it("cannot be shared by an author who saved it privately first", async () => {
+    const author = await viewerWith("sharing-later", ["author"]);
+    const { body } = await save(author, "onlyMe");
+    const { id } = body.doc as { id: number | string };
+    const update = (data: Record<string, unknown>) =>
+      request(`/payload-query-presets/${id}`, {
+        method: "PATCH",
+        headers: { ...author.headers, "content-type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+    expect((await update({ access: { read: { constraint: "everyone" } } })).status).toBe(400);
+    expect((await update({ title: "My pages" })).status).toBe(200);
+  });
+
   it("can be shared by an editor", async () => {
     const editor = await viewerWith("sharing-editor", ["editor"]);
 
