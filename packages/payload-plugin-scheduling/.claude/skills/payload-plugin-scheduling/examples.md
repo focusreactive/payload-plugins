@@ -43,22 +43,38 @@ export const GET = scheduledPublishRoute({ config });
 
 ---
 
-## Vercel Cron
+## Vercel Schedules
 
-`vercel.json` at project root - triggers the route every hour (Pro plan; Hobby allows one run a day).
+A private function that only Vercel's scheduler can call, so it needs no secret. Replace the `GET` handler of the run route:
+
+```ts
+// app/(payload)/api/scheduled-publish/run/route.ts
+import config from "@payload-config";
+import { runScheduledPublish } from "@focus-reactive/payload-plugin-scheduling/next";
+
+export const POST = async () => {
+  await runScheduledPublish({ config });
+  return Response.json({ ok: true });
+};
+```
+
+`vercel.json` at project root - runs it every hour (Hobby allows a run every 15 minutes, Pro every minute).
 
 ```json
 {
-  "crons": [
-    {
-      "path": "/api/scheduled-publish/run",
+  "functions": {
+    "app/(payload)/api/scheduled-publish/run/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "scheduled-publish": {
+      "function": "api/scheduled-publish/run",
       "schedule": "0 * * * *"
     }
-  ]
+  }
 }
 ```
-
-Set `CRON_SECRET` in Vercel project environment variables. Vercel automatically passes it as `Authorization: Bearer $CRON_SECRET`.
 
 ---
 

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { schedulePublicationPlugin } from "../../src";
 import { DEFAULT_QUEUE } from "../../src/constants";
-import { scheduledPublishRoute } from "../../src/next";
+import { runScheduledPublish, scheduledPublishRoute } from "../../src/next";
 import { nextDueOf } from "../../src/nextDue";
 import { type RunSettings, runSettingsOf } from "../../src/runSettings";
 import type { SchedulingSystem } from "../../src/schedulingUser";
@@ -135,6 +135,7 @@ beforeEach(async () => {
   await runAfterTasks();
   clearCache();
   settings.nextDue = computeNextDue;
+  settings.secret = SECRET;
   timing.deadlineMs = 3000;
   timing.settleMs = 0;
   settle.gate = undefined;
@@ -300,6 +301,36 @@ describe("the run route", () => {
     await settling;
     expect(revalidations()).toBe(before + 1);
     expect(cachedKeys()).toEqual([]);
+  });
+});
+
+describe("a run from a scheduler that nobody else can reach", () => {
+  const run = () => runScheduledPublish({ config: booted.config });
+
+  it("publishes a due schedule without a secret", async () => {
+    settings.secret = "";
+    const { page } = await schedulePage(inDays(-1));
+    await runAfterTasks();
+    await run();
+    expect(await statusOf(page)).toBe("published");
+  });
+
+  it("does not start Payload while nothing is due", async () => {
+    await run();
+    expect(await bootsDuring(run)).toBe(0);
+  });
+
+  it("fails when running the queue fails, so the scheduler records a failed run", async () => {
+    await schedulePage(inDays(-1));
+    await runAfterTasks();
+    vi.spyOn(payload.jobs, "run").mockRejectedValueOnce(new Error("runner failed"));
+    await expect(run()).rejects.toThrow("runner failed");
+  });
+
+  it("fails when the config does not have the plugin", async () => {
+    await expect(runScheduledPublish({ config: {} as never })).rejects.toThrow(
+      "schedulePublicationPlugin"
+    );
   });
 });
 

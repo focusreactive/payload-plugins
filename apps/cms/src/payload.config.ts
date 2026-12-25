@@ -26,6 +26,7 @@ import { SiteSettings } from "@/globals/SiteSettings/config";
 import { plugins } from "@/lib/plugins";
 import { SITE_ICON_PATH } from "@/lib/constants/siteIcon";
 import { getServerSideURL } from "@/lib/utils/getURL";
+import { secretFromDatabase } from "@/lib/utils/secretFromDatabase";
 
 import { accessPolicy } from "./access.policy";
 
@@ -142,7 +143,7 @@ export default withAccessPolicy(
     },
     plugins,
     csrf: [serverURL, ...trustedOrigins],
-    secret: process.env.PAYLOAD_SECRET || "",
+    secret: process.env.PAYLOAD_SECRET || secretFromDatabase(process.env.DATABASE_URL),
     serverURL,
     sharp,
     upload: {

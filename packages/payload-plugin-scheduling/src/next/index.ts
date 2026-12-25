@@ -52,16 +52,21 @@ const isDueOrUnknown = async (config: ConfigInput, settings: RunSettings) => {
   }
 };
 
-const runQueue = async (config: ConfigInput, { queue }: RunSettings) => {
-  try {
-    const payload = await getPayload({ config });
-    await runDueSchedules(payload, queue);
-    invalidateNextDue(payload);
-    return Response.json({ ok: true });
-  } catch (error) {
-    console.error(`[${PLUGIN_NAME}] Running the scheduled publish queue failed:`, error);
-    return fail(500);
+const runWhenDue = async (config: ConfigInput, settings: RunSettings) => {
+  if (!(await isDueOrUnknown(config, settings))) {
+    return;
   }
+  const payload = await getPayload({ config });
+  await runDueSchedules(payload, settings.queue);
+  invalidateNextDue(payload);
+};
+
+export const runScheduledPublish = async ({ config }: { config: ConfigInput }): Promise<void> => {
+  const settings = runSettingsOf(await config);
+  if (!settings) {
+    throw new Error(`[${PLUGIN_NAME}] The Payload config does not have schedulePublicationPlugin`);
+  }
+  await runWhenDue(config, settings);
 };
 
 export const scheduledPublishRoute =
@@ -75,8 +80,11 @@ export const scheduledPublishRoute =
     if (!presentsSecret(authorization, settings.secret)) {
       return fail(401);
     }
-    if (await isDueOrUnknown(config, settings)) {
-      return await runQueue(config, settings);
+    try {
+      await runWhenDue(config, settings);
+      return Response.json({ ok: true });
+    } catch (error) {
+      console.error(`[${PLUGIN_NAME}] Running the scheduled publish queue failed:`, error);
+      return fail(500);
     }
-    return Response.json({ ok: true });
   };

@@ -93,10 +93,11 @@ import { scheduledPublishRoute } from '@focus-reactive/payload-plugin-scheduling
 export const GET = scheduledPublishRoute({ config })
 
 Ask me how often the cron may run and how late a publish may be. Add a cron at that step that calls
-`GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>` (on Vercel, a `crons` entry
-in `vercel.json`; Vercel sends `CRON_SECRET` itself; every minute needs the Pro plan, Hobby runs crons
-once a day). Set `schedulePublish: { timeIntervals: <the cron step in minutes> }` on the plugin so the
-date picker only offers times the cron reaches.
+`GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>` (on Vercel, a `schedules` entry
+in `vercel.json` with this `path` and `"requestMethod": "GET"`; Vercel sends `CRON_SECRET` itself; every
+minute needs the Pro plan, Hobby runs a schedule at most every 15 minutes). Set
+`schedulePublish: { timeIntervals: <the cron step in minutes> }` on the plugin so the date picker only
+offers times the cron reaches.
 Start the app. A missing or wrong policy entry stops the boot with a list of what to fix.
 Fix each item; never loosen a rule to make an error go away.
 

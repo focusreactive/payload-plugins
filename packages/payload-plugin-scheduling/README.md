@@ -140,21 +140,51 @@ Set `schedulePublish: { timeIntervals: <minutes> }` to the same step, so editors
 
 #### Vercel
 
+[Vercel Schedules](https://vercel.com/docs/schedules) (Beta) can run the route as a private function.
+It has no public URL and only Vercel's scheduler can call it, so it needs no secret.
+In the route file, replace the `GET` handler:
+
+```ts
+// app/(payload)/api/scheduled-publish/run/route.ts
+import config from "@payload-config";
+import { runScheduledPublish } from "@focus-reactive/payload-plugin-scheduling/next";
+
+export const POST = async () => {
+  await runScheduledPublish({ config });
+  return Response.json({ ok: true });
+};
+```
+
+In `vercel.json`, the trigger makes the function private, and the schedule names its path in the build output:
+
 ```json
 {
-  "crons": [
-    {
-      "path": "/api/scheduled-publish/run",
+  "functions": {
+    "app/(payload)/api/scheduled-publish/run/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "scheduled-publish": {
+      "function": "api/scheduled-publish/run",
       "schedule": "0 * * * *"
     }
-  ]
+  }
 }
 ```
 
-Vercel sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET` when it triggers a cron.
-Set `CRON_SECRET` in the Vercel project settings and pass it to the plugin's `secret` option.
-Cron jobs on the Hobby plan run at most once a day.
-An hourly or per-minute schedule needs the Pro plan.
+`runScheduledPublish` does steps 2 to 4 above and throws when running the queue fails.
+It checks no secret, so without that trigger, or on another host, anyone can call this route.
+If the project also runs outside Vercel, keep the `GET` handler for the cron there, and export `scheduledPublishRoute({ config })` as `POST` while `process.env.VERCEL_DEPLOYMENT_ID` is not set.
+
+The plugin's `secret` option may then stay empty on Vercel; the server logs a warning that you can ignore.
+
+To keep the secret on Vercel too, leave only the `GET` handler, remove the `functions` entry and replace `function` with `"path": "/api/scheduled-publish/run", "requestMethod": "GET"`.
+Set `CRON_SECRET` in the project settings and pass it to the plugin's `secret` option; Vercel sends it as `Authorization: Bearer $CRON_SECRET`.
+
+A schedule runs at most every 15 minutes on the Hobby plan and every minute on Pro.
+Vercel starts each run up to 15 minutes late on Hobby and up to one minute late on Pro.
+In preview deployments a new schedule stays off until you enable it.
 
 #### External cron or curl
 
@@ -321,7 +351,7 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
 | Import path                                      | Exports                                                        |
 | ------------------------------------------------ | -------------------------------------------------------------- |
 | `@focus-reactive/payload-plugin-scheduling`      | `schedulePublicationPlugin`, `SchedulePublicationPluginConfig` |
-| `@focus-reactive/payload-plugin-scheduling/next` | `scheduledPublishRoute`                                        |
+| `@focus-reactive/payload-plugin-scheduling/next` | `scheduledPublishRoute`, `runScheduledPublish`                 |
 
 ## FAQ
 
@@ -345,8 +375,7 @@ See [What a cron costs on a database that scales to zero](#what-a-cron-costs-on-
 ### Can I run scheduled publishing on Vercel?
 
 Yes.
-Add a cron for `/api/scheduled-publish/run` to `vercel.json` and pass `CRON_SECRET` to the plugin's `secret` option.
-The Hobby plan runs crons at most once a day.
+Vercel Schedules can run it as a private function, which needs no secret and works on the Hobby plan every 15 minutes.
 See [Vercel](#vercel).
 
 ### What happens if the editor who scheduled a publish loses access?

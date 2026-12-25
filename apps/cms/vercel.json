@@ -1,10 +1,14 @@
 {
   "installCommand": "rm -rf ../../packages/*/node_modules && bun install",
   "buildCommand": "cd ../.. && bunx turbo run build --filter='./packages/*' && cd apps/cms && bun run migrate && bun run build",
+  "functions": {
+    "src/app/(payload)/api/scheduled-publish/run/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
   "schedules": {
     "scheduled-publish": {
-      "path": "/api/scheduled-publish/run",
-      "requestMethod": "GET",
+      "function": "api/scheduled-publish/run",
       "schedule": "0 * * * *"
     }
   }
