@@ -1,5 +1,5 @@
 import type { PayloadRequest } from "payload";
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { kitOptions } from "../src/options";
@@ -7,24 +7,22 @@ import type { ResolvedSidebar } from "../src/types";
 import type { ViewerListArgs } from "../src/viewer-list";
 import { memoryLists } from "./viewer-list-memory";
 
+const own = { readAt: 1, pins: ["collection:pages"], recents: [] };
+
 vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
 vi.mock("@payloadcms/ui", () => ({}));
 vi.mock("../src/payload-compat", async (importOriginal) => ({
   viewerReq: (await importOriginal<typeof import("../src/payload-compat")>()).viewerReq,
   DefaultNav: () => null,
-  getNavPrefs: vi.fn(async () => ({ groups: { Site: { open: false } } })),
+  startsCollapsed: vi.fn(async () => true),
   listPreset: vi.fn(async () => undefined),
-  Logout: () => null,
-  NavHamburger: () => null,
-}));
-vi.mock("../src/sidebar/ShellNav", () => ({
-  ShellNav: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("../src/capabilities", () => ({
-  holds: async () => true,
+  holds: vi.fn(async () => true),
   openViewsOf: async () => new Set(),
 }));
+vi.mock("../src/sidebar/personal", () => ({ readPersonal: vi.fn(async () => own) }));
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
   createLocalReq: vi.fn(
@@ -39,8 +37,7 @@ vi.mock("payload", async (importOriginal) => ({
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "payload-tenant=tenant-2" }),
 }));
-vi.mock("../src/payload-compat.client", () => ({ SettingsMenuButton: () => null }));
-vi.mock("../src/sidebar/SidebarClient", () => ({ SidebarClient: () => null }));
+vi.mock("../src/sidebar/SidebarNav", () => ({ SidebarNav: () => null }));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: ({ Component }: { Component?: unknown }) =>
     Component ? `rendered:${String(Component)}` : null,
@@ -84,51 +81,54 @@ vi.mock("../src/saved-view", async (importOriginal) => ({
 }));
 
 const { DefaultNav } = await import("../src/payload-compat");
-const { ShellNav } = await import("../src/sidebar/ShellNav");
-const { SidebarClient } = await import("../src/sidebar/SidebarClient");
+const { SidebarNav } = await import("../src/sidebar/SidebarNav");
+const { holds } = await import("../src/capabilities");
+const { readPersonal } = await import("../src/sidebar/personal");
 const { viewerList } = await import("../src/viewer-list");
-const { getNavPrefs, listPreset } = await import("../src/payload-compat");
+const { listPreset, startsCollapsed } = await import("../src/payload-compat");
 const { createLocalReq } = await import("payload");
 const { AdminKitNav } = await import("../src/sidebar/AdminKitNav");
 
 type Props = Parameters<typeof AdminKitNav>[0];
 
-const findElement = (node: ReactNode, type: unknown): ReactElement | undefined => {
-  for (const child of Children.toArray(node)) {
-    if (!isValidElement(child)) {
-      continue;
-    }
-    if (child.type === type) {
-      return child;
-    }
-    const found = findElement((child.props as { children?: ReactNode }).children, type);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
+type ClientProps = Omit<ComponentProps<typeof SidebarNav>, "sidebar"> & {
+  sidebar: Promise<ResolvedSidebar>;
 };
 
-const props = (custom: Record<string, unknown>, open: Record<string, unknown> = {}) => {
+const clientOf = (element: unknown): ClientProps => {
+  const { type, props: given } = element as ReactElement<ClientProps>;
+  expect(type).toBe(SidebarNav);
+  return given;
+};
+
+const viewer = { id: 1, collection: "users", email: "ann@kit.test", role: "editor" };
+
+const props = (
+  custom: Record<string, unknown>,
+  open: Record<string, unknown> = {},
+  components: Record<string, unknown> = {}
+) => {
   const payload = {
     config: {
       custom,
-      routes: { admin: "/admin" },
-      admin: { components: {} },
+      routes: { admin: "/admin", api: "/api" },
+      admin: { components },
       collections: [{ slug: "pages", labels: { plural: "Pages" } }],
       globals: [],
     },
+    collections: { users: { config: { admin: { useAsTitle: "email" } } } },
     importMap: {},
     logger: { error: vi.fn() },
   };
   return {
-    ...open,
     i18n: { language: "en", fallbackLanguage: "en", t: (key: string) => key },
     payload,
     permissions: { collections: { pages: { read: true, fields: {} } }, globals: {} },
-    req: { user: { id: 1, role: "editor" }, payload },
+    req: { user: viewer, payload },
     visibleEntities: { collections: ["pages"], globals: [] },
     viewType: "list",
+    user: viewer,
+    ...open,
   } as unknown as Props;
 };
 
@@ -176,13 +176,11 @@ describe("AdminKitNav", () => {
       })
     );
 
-    const client = findElement(element, SidebarClient)?.props as unknown as {
-      navPreferences: unknown;
-      sidebar: Promise<unknown>;
-    };
-    expect(client.navPreferences).toEqual({ groups: { Site: { open: false } } });
+    const client = clientOf(element);
+    expect(client.startCollapsed).toBe(true);
     expect(client.sidebar).toBeInstanceOf(Promise);
     expect(await client.sidebar).toMatchObject({
+      personal: own,
       sections: [
         {
           groups: [
@@ -233,9 +231,7 @@ describe("AdminKitNav", () => {
       })
     );
 
-    const client = findElement(element, SidebarClient)?.props as unknown as {
-      sidebar: Promise<{ sections: { groups: { entries: { id: string; count?: number }[] }[] }[] }>;
-    };
+    const client = clientOf(element);
     const resolved = (await client.sidebar).sections[0]?.groups[0]?.entries;
     expect(resolved?.map((entry) => [entry.id, entry.count])).toEqual([
       ["nav-pages", 12],
@@ -285,10 +281,7 @@ describe("AdminKitNav", () => {
     const shown = async (nav: Props) => {
       const rendered = AdminKitNav(nav);
       await vi.advanceTimersByTimeAsync(60_000);
-      const client = findElement(await rendered, SidebarClient)?.props as unknown as {
-        navPreferences: unknown;
-        sidebar: Promise<ResolvedSidebar>;
-      };
+      const client = clientOf(await rendered);
       await vi.advanceTimersByTimeAsync(60_000);
       return { ...client, sidebar: await client.sidebar };
     };
@@ -340,13 +333,31 @@ describe("AdminKitNav", () => {
     it.each([
       ["fails", down],
       ["never answers", hangs],
+    ])(
+      "shows the sidebar without pins and recent documents when their read %s",
+      async (_, read) => {
+        vi.mocked(readPersonal).mockImplementationOnce(read);
+
+        const nav = given();
+        const { sidebar } = await shown(nav);
+        expect(sidebar.personal).toBeUndefined();
+        expect(sidebar.sections).toHaveLength(1);
+        expect(logged(nav)).toEqual([
+          "admin-kit: sidebar read failed for the viewer's pins and recent documents",
+        ]);
+      }
+    );
+
+    it.each([
+      ["fails", down],
+      ["never answers", hangs],
     ])("shows the sidebar when a preference read %s", async (_, read) => {
-      vi.mocked(getNavPrefs).mockImplementationOnce(read);
+      vi.mocked(startsCollapsed).mockImplementationOnce(read);
       vi.mocked(listPreset).mockImplementationOnce(read);
 
       const nav = given();
-      const { navPreferences, sidebar } = await shown(nav);
-      expect(navPreferences).toBeUndefined();
+      const { startCollapsed, sidebar } = await shown(nav);
+      expect(startCollapsed).toBeUndefined();
       expect(sidebar.sections).toHaveLength(1);
       expect(sidebar).toMatchObject({ current: { preset: "" } });
       expect(logged(nav)).toHaveLength(2);
@@ -366,17 +377,12 @@ describe("AdminKitNav", () => {
     const given = {
       ...props(options),
       req: undefined,
-      user: { id: 1, role: "editor" },
     } as unknown as Props;
 
-    const element = await AdminKitNav(given);
-
-    const client = findElement(element, SidebarClient)?.props as unknown as {
-      sidebar: Promise<unknown>;
-    };
+    const client = clientOf(await AdminKitNav(given));
     await client.sidebar;
     expect(createLocalReq).toHaveBeenCalledWith(
-      expect.objectContaining({ user: { id: 1, role: "editor" } }),
+      expect.objectContaining({ user: viewer }),
       given.payload
     );
     const [built, args] = vi.mocked(viewerList).mock.calls.at(-1) ?? [];
@@ -397,11 +403,8 @@ describe("AdminKitNav", () => {
       },
     };
     const currentOf = async (open: Record<string, unknown>) => {
-      const element = await AdminKitNav(props(queued, open));
-      const client = findElement(element, SidebarClient)?.props as unknown as {
-        sidebar: Promise<{ current?: unknown }>;
-      };
-      return (await client.sidebar).current;
+      const { sidebar } = clientOf(await AdminKitNav(props(queued, open)));
+      return (await sidebar).current;
     };
     const pagesList = { params: { segments: ["collections", "pages"] } };
 
@@ -443,31 +446,42 @@ describe("AdminKitNav", () => {
     });
   });
 
-  it("renders the sidebar inside the kit's ShellNav instead of Payload's NavWrapper", async () => {
-    const element = (await AdminKitNav(
-      props({
-        adminKit: {
-          sidebar: {
-            sections: [{ groups: [{ label: "Site", entries: [{ collection: "pages" }] }] }],
-          },
-        },
-      })
-    )) as ReactElement;
+  it("reads no pins or recent documents for a viewer without the capability", async () => {
+    vi.mocked(readPersonal).mockClear();
+    vi.mocked(holds).mockResolvedValueOnce(false);
 
-    expect(element.type).toBe(ShellNav);
-    expect(findElement(element, SidebarClient)).toBeDefined();
+    expect((await clientOf(await AdminKitNav(props(branded))).sidebar).personal).toBeUndefined();
+    expect(readPersonal).not.toHaveBeenCalled();
   });
 
-  it("shows the brand logo and hands the client no pinned links", async () => {
-    const element = (await AdminKitNav(props(branded))) as ReactElement;
+  it("hands the client the logo, the viewer and the project's own nav components", async () => {
+    const components = {
+      afterNav: ["./nav#After"],
+      afterNavLinks: ["./nav#AfterLinks"],
+      beforeNav: ["./nav#Before"],
+      beforeNavLinks: ["./nav#BeforeLinks"],
+      logout: { Button: "./nav#Bye" },
+      settingsMenu: ["./nav#Item"],
+    };
+    const given = props(branded, { locale: { code: "de" } }, components);
 
-    expect(Object.keys(findElement(element, SidebarClient)?.props ?? {}).sort()).toEqual([
-      "navPreferences",
-      "sidebar",
+    expect(clientOf(await AdminKitNav(given))).toMatchObject({
+      afterLinks: ["rendered:./nav#AfterLinks", "rendered:./nav#After"],
+      beforeLinks: ["rendered:./nav#Before", "rendered:./nav#BeforeLinks"],
+      endpoint: "/api/admin-kit/sidebar?locale=de",
+      logo: { src: "/logo.svg", alt: "Brewline" },
+      logoutButton: "rendered:./nav#Bye",
+      settingsMenu: ["rendered:./nav#Item"],
+      viewer: { key: "users:1", name: "ann@kit.test" },
+    });
+    expect(clientOf(await AdminKitNav(props(branded))).logoutButton).toBeNull();
+  });
+
+  it("hands over the links the viewer sees before their numbers are read", async () => {
+    const { outline } = clientOf(await AdminKitNav(props(branded)));
+
+    expect(outline[0]?.groups[0]?.entries).toMatchObject([
+      { id: "nav-pages", label: "Pages", count: undefined },
     ]);
-    const nav = findElement(element, "nav")?.props as { children: ReactNode[] };
-    const [top] = Children.toArray(nav.children) as ReactElement<{ children: ReactNode[] }>[];
-    const [brand] = Children.toArray(top?.props.children) as ReactElement<{ logo: unknown }>[];
-    expect(brand?.props.logo).toEqual({ src: "/logo.svg", alt: "Brewline" });
   });
 });

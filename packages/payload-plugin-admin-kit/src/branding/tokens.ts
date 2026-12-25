@@ -23,17 +23,6 @@ const RADIUS_MAX = 32;
 const OPTIONAL = new Set<ColorToken>([
   "muted",
   "line",
-  "sidebar",
-  "sidebarHover",
-  "sidebarCurrent",
-  "sidebarInk",
-  "sidebarRow",
-  "sidebarMuted",
-  "sidebarAccent",
-  "sidebarLine",
-  "chip",
-  "chipHover",
-  "chipInk",
   "chartCurrent",
   "chartPrevious",
   "chartInspect",
@@ -270,35 +259,11 @@ export const parseRadius = (input: RadiusOptions): RadiusOptions =>
     })
   ) as RadiusOptions;
 
-const sidebarColors = (theme: ThemeTokens) => {
-  const canvas = over(theme.canvas, theme.surface);
-  const sidebar = theme.sidebar ?? mix(canvas, theme.surface, 0.5);
-  const sidebarInk = theme.sidebarInk ?? theme.ink;
-  const sidebarAccent = theme.sidebarAccent ?? theme.accent;
-
-  const base = over(sidebar, canvas);
-  const tint = (color: string, amount: number) => mix(base, over(color, base), amount);
-  return {
-    sidebar,
-    sidebarInk,
-    sidebarAccent,
-    sidebarHover: tint(sidebarInk, 0.05),
-    sidebarCurrent: tint(sidebarAccent, 0.14),
-    sidebarRow: tint(sidebarInk, 0.85),
-    sidebarMuted: tint(sidebarInk, 0.65),
-    sidebarLine: tint(sidebarInk, 0.12),
-    chip: tint(sidebarInk, 0.08),
-    chipHover: tint(sidebarInk, 0.13),
-    chipInk: tint(sidebarInk, 0.85),
-  };
-};
-
 const resolved = (theme: ThemeTokens): Record<ColorToken, string> => {
   const elevation = elevationRamp(theme);
   const line = theme.line ?? elevation[100];
   const muted = elevation[MUTED_STEP];
   return {
-    ...sidebarColors(theme),
     chartCurrent: theme.accent,
     chartPrevious: muted,
     chartInspect: line,
@@ -348,6 +313,7 @@ const fontVariables = (fonts: FontOptions = {}): [string, string][] =>
       ["--font-serif", fonts.display],
       ["--font-body", fonts.body],
       ["--font-mono", fonts.mono],
+      [CSS_VARS.fontSidebar, fonts.sidebar],
     ] satisfies [string, string | undefined][]
   ).flatMap(([name, value]): [string, string][] => (value === undefined ? [] : [[name, value]]));
 
@@ -400,10 +366,9 @@ const PAIRS: Pair[] = [
   ["muted", "surface", TEXT_MIN],
   ["accentInk", "accent", TEXT_MIN],
   ["accentInk", "accentHover", TEXT_MIN],
-  ["sidebarInk", "sidebar", TEXT_MIN],
-  ["sidebarInk", "sidebarCurrent", TEXT_MIN],
-  ["sidebarRow", "sidebar", TEXT_MIN],
-  ["sidebarMuted", "sidebar", TEXT_MIN],
+  ["accent", "surface", TEXT_MIN],
+  ["accent", "canvas", TEXT_MIN],
+  ["accent", "accentSoft", TEXT_MIN],
   ["chartCurrent", "surface", GRAPHIC_MIN],
   ["chartPrevious", "surface", GRAPHIC_MIN],
 ];

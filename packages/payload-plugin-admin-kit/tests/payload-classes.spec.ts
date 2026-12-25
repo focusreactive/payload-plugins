@@ -21,7 +21,7 @@ const filesIn = (dir: string, ending: string) =>
     .map((file) => ({ file, text: readFileSync(join(dir, file), "utf-8") }));
 
 const classesIn = (css: string) =>
-  [...css.replaceAll(/\/\*[\s\S]*?\*\//gu, "").matchAll(/\.([a-z][\w-]*)/giu)].map(
+  [...css.replaceAll(/\/\*[\s\S]*?\*\/|url\([^)]*\)/gu, "").matchAll(/\.([a-z][\w-]*)/giu)].map(
     ([, name = ""]) => name
   );
 

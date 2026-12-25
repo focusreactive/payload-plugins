@@ -1,20 +1,22 @@
-.admin-kit-brand-image {
-  display: block;
-  max-width: 100%;
-}
+@layer payload {
+  .admin-kit-brand-image {
+    display: block;
+    max-width: 100%;
+  }
 
-.admin-kit-brand-image--logo {
-  height: auto;
-  max-height: calc(var(--base) * 4);
-}
+  .admin-kit-brand-image--logo {
+    height: auto;
+    max-height: calc(var(--base) * 4);
+  }
 
-.admin-kit-brand-image--icon {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
+  .admin-kit-brand-image--icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
 
-html[data-theme="dark"] .admin-kit-brand-image[data-theme-only="light"],
-html:not([data-theme="dark"]) .admin-kit-brand-image[data-theme-only="dark"] {
-  display: none;
+  html[data-theme="dark"] .admin-kit-brand-image[data-theme-only="light"],
+  html:not([data-theme="dark"]) .admin-kit-brand-image[data-theme-only="dark"] {
+    display: none;
+  }
 }

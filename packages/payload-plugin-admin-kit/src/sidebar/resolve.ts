@@ -14,7 +14,7 @@ import type {
   AdminKitOptions,
   ResolvedEntry,
   ResolvedGroup,
-  ResolvedSidebar,
+  ResolvedSection,
   SidebarEntry,
   SidebarSection,
 } from "../types";
@@ -94,6 +94,16 @@ export const visibleSidebar = (viewer: Viewer): SidebarSection[] => {
     .filter((section) => section.groups.length > 0);
 };
 
+export const pinOf = (entry: SidebarEntry): string | undefined => {
+  if ("collection" in entry) {
+    return `collection:${entry.collection}`;
+  }
+  if ("global" in entry) {
+    return `global:${entry.global}`;
+  }
+  return "view" in entry ? `view:${entry.view}` : undefined;
+};
+
 const entryResolver = (args: ResolveArgs) => {
   const { options, config, i18n, reads, renderIcon } = args;
   const adminRoute = config.routes.admin;
@@ -109,7 +119,7 @@ const entryResolver = (args: ResolveArgs) => {
   const resolveEntry = (entry: SidebarEntry): ResolvedEntry | undefined => {
     const read = reads.get(entry) ?? {};
     const count = "count" in entry && entry.count ? read.count : undefined;
-    const base = { count, icon: renderIcon(entry.icon) };
+    const base = { count, icon: renderIcon(entry.icon), pin: pinOf(entry) };
     const label = (fallback: StaticLabel | LabelFunction) => text(entry.label ?? fallback);
 
     if ("collection" in entry) {
@@ -120,6 +130,7 @@ const entryResolver = (args: ResolveArgs) => {
         href: read.href ?? collectionHref(config, options, entry.collection),
         label: label(collection?.labels.plural ?? entry.collection),
         active: "path",
+        collection: entry.collection,
       };
     }
     if ("global" in entry) {
@@ -163,29 +174,23 @@ const entryResolver = (args: ResolveArgs) => {
   return { resolveEntry, text };
 };
 
-export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
+export const resolveSections = (args: ResolveArgs): ResolvedSection[] => {
   const { resolveEntry, text } = entryResolver(args);
   const { renderIcon } = args;
 
-  return {
-    sections: visibleSidebar(args)
-      .map((section) => ({
-        title: section.title === undefined ? undefined : text(section.title),
-        groups: section.groups
-          .map((group): ResolvedGroup => {
-            const entries = group.entries
-              .map(resolveEntry)
-              .filter((entry): entry is ResolvedEntry => entry !== undefined);
-            return {
-              label: text(group.label),
-              icon: renderIcon(group.icon),
-              reserveIcon: entries.some((entry) => entry.icon),
-              collapsible: group.collapsible ?? true,
-              entries,
-            };
-          })
-          .filter((group) => group.entries.length > 0),
-      }))
-      .filter((section) => section.groups.length > 0),
-  };
+  return visibleSidebar(args)
+    .map((section, sectionIndex) => ({
+      title: section.title === undefined ? undefined : text(section.title),
+      groups: section.groups
+        .map((group, groupIndex): ResolvedGroup => ({
+          id: `${sectionIndex}-${groupIndex}`,
+          label: text(group.label),
+          icon: renderIcon(group.icon),
+          entries: group.entries
+            .map(resolveEntry)
+            .filter((entry): entry is ResolvedEntry => entry !== undefined),
+        }))
+        .filter((group) => group.entries.length > 0),
+    }))
+    .filter((section) => section.groups.length > 0);
 };

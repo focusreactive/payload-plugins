@@ -30,6 +30,8 @@ It declares these capabilities, which the project grants in its access policy:
 - `customizeDashboard`: show, hide and reset one's own widgets (GET and POST /api/admin-kit/dashboard-settings).
   It gates the kit's settings only. Payload lets every signed-in user write their own preferences, and the
   dashboard layout is one of them, so do not present this gate as a way to lock a dashboard.
+- `personalizeSidebar`: pin links in the sidebar and see one's own recent documents there (POST /api/admin-kit/sidebar).
+  A person without it gets the same sidebar with no pins and no recent documents.
 - `openView:<key>`: open the custom view with that key in the `views` option. One capability per view, none without views.
 The `roles` lists in the options only narrow what a capability grants. They never add to it.
 
@@ -50,7 +52,8 @@ React 19 is required.
 
 Look at the auth collection named in `admin.user`: which field holds the role (`role` or `roles`), and which
 values it has. Ask me:
-"Which roles may search? Which may change their own dashboard? Which may open each custom view?"
+"Which roles may search? Which may change their own dashboard? Which may pin links in the sidebar and see
+their recent documents there? Which may open each custom view?"
 If a collection has `enableQueryPresets: true`, or will need it for queues or list chips, also ask: "Which roles may share a saved view with others?"
 Tell me how many users have no role, because those users will get none of them. If any access rule treats them as
 admins today, name the rule and what they would lose, and don't change it before I agree. Wait for my answers.
@@ -67,7 +70,8 @@ plugins: {
   'admin-kit': {
     search: <the gate from my first answer>,
     customizeDashboard: <the gate from my second answer>,
-    'openView:<key>': <the gate from my third answer>, // one line per custom view, none without views
+    personalizeSidebar: <the gate from my third answer>,
+    'openView:<key>': <the gate from my fourth answer>, // one line per custom view, none without views
   },
 },
 
@@ -97,7 +101,7 @@ export default withAccessPolicy(
             { title: 'Content', groups: [{
               label: 'Pages',
               icon: kitIcon('Files'),
-              entries: [{ collection: 'pages', count: true }],
+              entries: [{ collection: 'pages', count: true, icon: kitIcon('FileText') }],
             }] },
           ],
         },
@@ -108,10 +112,11 @@ export default withAccessPolicy(
 )
 
 With `sidebar` set, every collection and global must be placed in a section, listed in `settings.entries`
-or named in `sidebar.hidden`. The dev server log names the ones that are not. Give every group an icon, because
-the collapsed sidebar shows only icons: `kitIcon` completes the names the kit ships. Leave the `sidebar*`,
-`chip*` and `chart*` colour tokens out, and widget `span`s too, unless I ask for something the defaults don't
-give. The plugin README lists every option.
+or named in `sidebar.hidden`. The dev server log names the ones that are not. Each group is an
+area on the sidebar's rail, an icon with a short caption: aim for four to eight, with one or two short words each,
+and give every group and link an icon. `kitIcon` completes the names the kit ships. The first area, Home, comes
+from the kit; don't add a group for it. `branding.logo` is optional. Leave the `chart*` colour tokens out, and
+widget `span`s too, unless I ask for something the defaults don't give. The plugin README lists every option.
 
 Run `payload generate:importmap` and `payload generate:types`, then start the app.
 A missing or wrong policy entry stops the boot with a list of what to fix.
@@ -123,7 +128,8 @@ Setting `enableQueryPresets` on a first collection adds a table: with migrations
 
 With the app running, send each request and show me the status code.
 Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
-Requests 1 to 3 need `search` in the options, request 4 needs `dashboard`; skip those you did not configure.
+Requests 1 to 3 need `search` in the options, request 4 needs `dashboard`
+and request 5 needs `sidebar`; skip those you did not configure.
 
 1. Anonymous search, expect 401:
    curl -i 'http://localhost:3000/api/admin-kit/search?q=test'
@@ -132,11 +138,14 @@ Requests 1 to 3 need `search` in the options, request 4 needs `dashboard`; skip 
 4. Anonymous write of a dashboard, expect 401:
    curl -i -X POST http://localhost:3000/api/admin-kit/dashboard-settings \
      -H 'Content-Type: application/json' -d '{"intent":"reset"}'
+5. Anonymous pin, expect 401:
+   curl -i -X POST http://localhost:3000/api/admin-kit/sidebar \
+     -H 'Content-Type: application/json' -d '{"intent":"pin","pin":"collection:pages"}'
 
 Send a session cookie together with an `Origin: http://localhost:3000` header, as a browser does.
 
 Then sign in once per role and once as a user without a role. Check that the sidebar, the search results,
-the Create menu, the dashboard and the settings dialog show only what that role may open, collapse and open
-the sidebar in the light and the dark theme, and that a custom
-view answers "not found" to a role you did not grant that view's `openView:<key>`.
+the Create menu, the dashboard and the settings dialog show only what that role may open. Go through every
+area of the sidebar, open and collapsed, in the light and the dark theme, pin a link and reload, and open a document
+and find it under "Recent documents". Check that a custom view answers "not found" to a role you did not grant that view's `openView:<key>`.
 ```

@@ -1,5 +1,5 @@
-import { caller, GuardError } from "@focus-reactive/payload-plugin-guard";
-import { NotFound, type PayloadRequest, type SanitizedPermissions, type TypedUser } from "payload";
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest, SanitizedPermissions, TypedUser } from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
 
 import { widgetSlug } from "../constants";
@@ -7,6 +7,12 @@ import { PAYLOAD_WIDTH, visibleLayout } from "../dashboard/config";
 import { bandMembers, refusal } from "../dashboard/context";
 import { itemSpan } from "../dashboard/grid";
 import { labelText } from "../dashboard/shared";
+import {
+  createPreference,
+  deletePreference,
+  ownPreferences,
+  updatePreference,
+} from "../preferences";
 import { viewerRoles } from "../roles";
 import type { AdminKitOptions, DashboardOptions, LayoutItem } from "../types";
 
@@ -51,8 +57,6 @@ type Catalog = {
   roleSpans: number[];
   roleDefaults: { key: string; slug: string }[];
 };
-
-const PREFERENCES = "payload-preferences";
 
 // Payload's dashboard reads the newest row (Drizzle's -createdAt; on a tie, the first inserted).
 const LAYOUT_ORDER = ["-createdAt", "id"];
@@ -126,53 +130,24 @@ const parseStored = (value: unknown): StoredLayout => {
   };
 };
 
-const layoutRows = async ({ req, user }: LayoutViewer, limit = 0) => {
-  const { docs } = await caller(req).find({
-    collection: PREFERENCES,
-    depth: 0,
+const layoutRows = ({ req }: LayoutViewer, limit = 0) =>
+  ownPreferences(req, {
     limit,
-    pagination: false,
     sort: LAYOUT_ORDER,
-    where: {
-      and: [
-        { key: { equals: PREFERENCE_KEYS.DASHBOARD_LAYOUT } },
-        { "user.relationTo": { equals: user.collection } },
-        { "user.value": { equals: user.id } },
-      ],
-    },
+    where: { key: { equals: PREFERENCE_KEYS.DASHBOARD_LAYOUT } },
   });
-  return docs;
-};
 
 const readStored = async (viewer: LayoutViewer): Promise<StoredLayout> => {
   const [newest] = await layoutRows(viewer, 1);
   return parseStored(newest?.value);
 };
 
-const deleteRow = async (req: PayloadRequest, id: string | number) => {
-  try {
-    await caller(req).delete({ collection: PREFERENCES, id });
-  } catch (error) {
-    // Another tab saving at the same time has already removed this duplicate.
-    if (!(error instanceof NotFound)) {
-      throw error;
-    }
-  }
-};
-
 const writeStored = async (viewer: LayoutViewer, value: StoredValue) => {
-  const { req, user } = viewer;
+  const { req } = viewer;
   let rows = await layoutRows(viewer);
   const created =
     rows.length === 0
-      ? await caller(req).create({
-          collection: PREFERENCES,
-          data: {
-            key: PREFERENCE_KEYS.DASHBOARD_LAYOUT,
-            user: { relationTo: user.collection, value: user.id },
-            value,
-          } as never,
-        })
+      ? await createPreference(req, PREFERENCE_KEYS.DASHBOARD_LAYOUT, value)
       : undefined;
   if (created) {
     rows = await layoutRows(viewer);
@@ -181,10 +156,10 @@ const writeStored = async (viewer: LayoutViewer, value: StoredValue) => {
   // Two first writes can both create; every writer keeps the first row in LAYOUT_ORDER, so they agree on one.
   const [survivor, ...extra] = rows;
   if (survivor && survivor.id !== created?.id) {
-    await caller(req).update({ collection: PREFERENCES, id: survivor.id, data: { value } });
+    await updatePreference(req, survivor.id, value);
   }
   for (const { id } of extra) {
-    await deleteRow(req, id);
+    await deletePreference(req, id);
   }
 };
 

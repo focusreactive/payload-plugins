@@ -2,26 +2,18 @@ import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerCompo
 import type { PayloadComponent, PayloadRequest, ServerProps } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import {
-  DefaultNav,
-  getNavPrefs,
-  listPreset,
-  Logout,
-  NavHamburger,
-  viewerReq,
-} from "../payload-compat";
-import { SettingsMenuButton } from "../payload-compat.client";
-import { openViewsOf } from "../capabilities";
+import { holds, openViewsOf } from "../capabilities";
+import { SIDEBAR_PATH } from "../constants";
+import { documentTitle } from "../dashboard/shared";
 import { kitOptions } from "../options";
-import { savedViews } from "../saved-view";
+import { DefaultNav, listPreset, startsCollapsed, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
-import { BrandImage } from "../branding/BrandImage";
-import type { BrandGraphic } from "../types";
+import { savedViews } from "../saved-view";
+import type { ResolvedSidebar } from "../types";
+import { readPersonal } from "./personal";
 import { readOrLog, readSidebar } from "./read";
-import { type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve";
-import { ShellNav } from "./ShellNav";
-import { SidebarClient } from "./SidebarClient";
-import { SidebarToggle } from "./SidebarToggle";
+import { type ResolveArgs, resolveSections, visibleSidebar } from "./resolve";
+import { SidebarNav } from "./SidebarNav";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
 
@@ -58,19 +50,18 @@ const readNav = async (
   req: PayloadRequest,
   args: Omit<ResolveArgs, "reads">,
   open: Pick<ServerProps, "params" | "searchParams">
-) => {
-  const [reads, current] = await Promise.all([
-    readSidebar(req, visibleSidebar(args), { counts: true }),
+): Promise<ResolvedSidebar> => {
+  const readAt = Date.now();
+  const placed = { options: args.options, sections: visibleSidebar(args) };
+  const readOwn = async () =>
+    (await holds(req, "personalizeSidebar")) ? readPersonal(req, placed) : undefined;
+  const [reads, current, personal] = await Promise.all([
+    readSidebar(req, placed.sections, { counts: true }),
     openList(req, open),
+    readOrLog(req, "the viewer's pins and recent documents", readOwn()),
   ]);
-  return { ...resolveSidebar({ ...args, reads }), current };
+  return { readAt, sections: resolveSections({ ...args, reads }), current, personal };
 };
-
-const BrandLink = ({ adminRoute, logo }: { adminRoute: string; logo: BrandGraphic }) => (
-  <a className="admin-kit-shell-nav__brand" href={formatAdminURL({ adminRoute, path: "" })}>
-    <BrandImage {...logo} variant="logo" />
-  </a>
-);
 
 export const AdminKitNav = async (props: NavProps) => {
   const {
@@ -90,30 +81,29 @@ export const AdminKitNav = async (props: NavProps) => {
   // Payload's not-found page renders the nav without `req`.
   const viewerRequest =
     user && payload ? await viewerReq({ req, payload, user, locale: locale?.code }) : req;
-  if (!(options.sidebar && viewerRequest && permissions && visibleEntities)) {
+  if (!(options.sidebar && viewerRequest?.user && permissions && visibleEntities)) {
     return <DefaultNav {...props} />;
   }
 
-  const viewer = {
+  const viewer = viewerRequest.user;
+  const { importMap } = payload;
+  const args = {
     options,
     permissions,
     visibleEntities,
-    roles: viewerRoles(options, viewerRequest.user),
+    roles: viewerRoles(options, viewer),
     openViews: await openViewsOf(viewerRequest, options),
+    config: payload.config,
+    i18n,
+    renderIcon: (icon: PayloadComponent | undefined) =>
+      icon ? RenderServerComponent({ Component: icon, importMap }) : null,
   };
-  const { importMap } = payload;
-  const renderIcon = (icon: PayloadComponent | undefined) =>
-    icon ? RenderServerComponent({ Component: icon, importMap }) : null;
   // Not awaited: a nav that suspends on these reads makes Next 16's dev debug channel fail the page.
-  const sidebar = readNav(
+  const sidebar = readNav(viewerRequest, args, { params, searchParams });
+  const startCollapsed = await readOrLog(
     viewerRequest,
-    { ...viewer, config: payload.config, i18n, renderIcon },
-    { params, searchParams }
-  );
-  const navPreferences = await readOrLog(
-    viewerRequest,
-    "the open groups",
-    getNavPrefs(viewerRequest)
+    "the collapsed state",
+    startsCollapsed(viewerRequest)
   );
 
   const clientProps = { documentSubViewType, viewType };
@@ -122,41 +112,25 @@ export const AdminKitNav = async (props: NavProps) => {
     RenderServerComponent({ clientProps, Component, importMap, key, serverProps });
   const { afterNav, afterNavLinks, beforeNav, beforeNavLinks, logout, settingsMenu } =
     payload.config.admin.components;
-  const adminRoute = payload.config.routes.admin;
-  const { logo } = options.branding ?? {};
+  const endpoint = formatAdminURL({ apiRoute: payload.config.routes.api, path: SIDEBAR_PATH });
 
   return (
-    <ShellNav startCollapsed={navPreferences?.open === false}>
-      <div className="admin-kit-shell-nav__slot">{slot(beforeNav)}</div>
-      <nav className="nav__wrap">
-        <div className="admin-kit-shell-nav__top">
-          {logo ? <BrandLink adminRoute={adminRoute} logo={logo} /> : null}
-          <SidebarToggle />
-        </div>
-        <div className="admin-kit-shell-nav__slot">{slot(beforeNavLinks)}</div>
-        <SidebarClient navPreferences={navPreferences} sidebar={sidebar} />
-        <div className="admin-kit-shell-nav__slot">{slot(afterNavLinks)}</div>
-        <div className="nav__controls">
-          <SettingsMenuButton
-            settingsMenu={(settingsMenu ?? []).map((item, index) =>
-              slot(item, `settings-menu-item-${index}`)
-            )}
-          />
-          {RenderServerComponent({
-            clientProps,
-            Component: logout?.Button,
-            Fallback: Logout,
-            importMap,
-            serverProps,
-          })}
-        </div>
-      </nav>
-      <div className="admin-kit-shell-nav__slot">{slot(afterNav)}</div>
-      <div className="nav__header">
-        <div className="nav__header-content">
-          <NavHamburger baseClass="nav" />
-        </div>
-      </div>
-    </ShellNav>
+    <SidebarNav
+      afterLinks={[slot(afterNavLinks, "links"), slot(afterNav, "nav")]}
+      beforeLinks={[slot(beforeNav, "nav"), slot(beforeNavLinks, "links")]}
+      endpoint={locale ? `${endpoint}?locale=${encodeURIComponent(locale.code)}` : endpoint}
+      logo={options.branding?.logo}
+      logoutButton={logout?.Button ? slot(logout.Button) : null}
+      outline={resolveSections({ ...args, reads: new Map() })}
+      settingsMenu={(settingsMenu ?? []).map((item, index) =>
+        slot(item, `settings-menu-item-${index}`)
+      )}
+      sidebar={sidebar}
+      startCollapsed={startCollapsed}
+      viewer={{
+        key: `${viewer.collection}:${viewer.id}`,
+        name: documentTitle(viewerRequest, viewer.collection, viewer),
+      }}
+    />
   );
 };

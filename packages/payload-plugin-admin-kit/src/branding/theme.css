@@ -1,6 +1,5 @@
 @layer payload {
   :root {
-    --nav-width: 220px;
     --ak-gutter: 32px;
     --ak-gap: 16px;
     --ak-control-gap: 8px;
@@ -22,15 +21,7 @@
 
   @media (max-width: 1280px) {
     :root {
-      --nav-width: 200px;
       --ak-gutter: 25px;
-    }
-  }
-
-  /* Payload's own 100vw phone nav is in a lower layer, so this layer must restate it. */
-  @media (max-width: 768px) {
-    :root {
-      --nav-width: 100vw;
     }
   }
 }

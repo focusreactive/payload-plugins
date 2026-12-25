@@ -32,7 +32,7 @@ export type AdminKitBoot = {
 type Policy = Parameters<typeof keptAccessPolicy>[1];
 
 const isUser = gate(({ req }) => req.user?.collection === "users");
-const access = { search: isUser, customizeDashboard: isUser };
+const everyUser = { search: isUser, customizeDashboard: isUser, personalizeSidebar: isUser };
 
 export const withBody = (req: PayloadRequest, text: string): PayloadRequest =>
   Object.assign(req, {
@@ -47,13 +47,16 @@ export const bootAdminKit = async ({
   adminKit = {},
   policy = { plugins: {} },
   localization,
+  capabilities = {},
 }: {
   collections?: CollectionConfig[];
   plugins?: Plugin[];
   adminKit?: AdminKitOptions;
   policy?: Policy;
   localization?: Config["localization"];
+  capabilities?: Partial<typeof everyUser>;
 } = {}): Promise<AdminKitBoot> => {
+  const access = { ...everyUser, ...capabilities };
   const dir = mkdtempSync(join(tmpdir(), "admin-kit-int-"));
   const { db, drop } = createTestDatabase(join(dir, "test.db"));
   const built = buildConfig({

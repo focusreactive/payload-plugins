@@ -30,6 +30,7 @@ const { KitWidget } = await import("../src/dashboard/KitWidget");
 const PASSWORD = "refusals-password-1";
 const SEARCH = "/admin-kit/search?q=meridian";
 const SETTINGS = "/admin-kit/dashboard-settings";
+const SIDEBAR = "/admin-kit/sidebar";
 
 const rolesOf = (req: PayloadRequest): readonly string[] =>
   req.user?.collection === "users" ? ((req.user as { roles?: string[] }).roles ?? []) : [];
@@ -45,6 +46,7 @@ const isPanelUser = gate(
 const access = {
   search: isEditor,
   customizeDashboard: isEditor,
+  personalizeSidebar: isEditor,
   "openView:drafts": isEditor,
   "openView:margins": isAdmin,
 };
@@ -91,8 +93,12 @@ const send = async (path: string, init: RequestInit = {}) => {
 
 const read = (who: string, path: string) => send(path, { headers: headers[who] });
 
-const write = (who: string, body: string, contentType = "application/json") =>
-  send(SETTINGS, {
+const write = (
+  who: string,
+  body: string,
+  { path = SETTINGS, contentType = "application/json" } = {}
+) =>
+  send(path, {
     method: "POST",
     headers: { ...headers[who], "content-type": contentType },
     body,
@@ -110,7 +116,7 @@ const widget = async (who: string, key: string) => {
   return element.props;
 };
 
-const storedLayouts = async () =>
+const storedPreferences = async () =>
   (await payload.count({ collection: "payload-preferences" as never })).totalDocs;
 
 const signIn = async (name: string, collection: string, data: Record<string, unknown> = {}) => {
@@ -147,7 +153,11 @@ beforeAll(async () => {
             ],
           },
           { slug: "customers", auth: true, fields: [] },
-          { slug: "notes", fields: [{ name: "title", type: "text" }] },
+          {
+            slug: "notes",
+            admin: { useAsTitle: "title" },
+            fields: [{ name: "title", type: "text" }],
+          },
           { slug: "margins", fields: [{ name: "title", type: "text" }] },
         ],
         plugins: [
@@ -156,6 +166,18 @@ beforeAll(async () => {
             views: {
               drafts: { path: "/drafts", Component: "./Drafts#Drafts", label: "Drafts" },
               margins: { path: "/margins", Component: "./Margins#Margins", label: "Margins" },
+            },
+            sidebar: {
+              sections: [
+                {
+                  groups: [
+                    {
+                      label: "Content",
+                      entries: [{ collection: "notes" }, { collection: "margins" }],
+                    },
+                  ],
+                },
+              ],
             },
             search: {
               sources: [
@@ -226,11 +248,15 @@ describe.each(REFUSED)("%s", (_label, who, status) => {
     expect(JSON.stringify(answer.body)).not.toMatch(/meridian|widgets/iu);
   });
 
-  it(`gets ${status} from a layout write, and nothing is stored`, async () => {
-    const before = await storedLayouts();
+  it.each([
+    ["layout", SETTINGS, '{ "intent": "reset" }'],
+    ["pin", SIDEBAR, '{ "intent": "pin", "pin": "collection:notes" }'],
+    ["recent document", SIDEBAR, '{ "intent": "opened", "collection": "notes", "id": "1" }'],
+  ])(`gets ${status} from a %s write, and nothing is stored`, async (_kind, path, body) => {
+    const before = await storedPreferences();
 
-    expect((await write(who, '{ "intent": "reset" }')).status).toBe(status);
-    expect(await storedLayouts()).toBe(before);
+    expect((await write(who, body, { path })).status).toBe(status);
+    expect(await storedPreferences()).toBe(before);
   });
 });
 
@@ -303,27 +329,49 @@ describe("an editor who holds the capabilities", () => {
     expect(editor).toEqual({ settings: ["notes"], tiles: ["notes"], loaded: ["notes"] });
   });
 
-  it("is refused a layout write that is not JSON, too large or not an intent", async () => {
-    const before = await storedLayouts();
+  it.each([
+    ["layout", SETTINGS],
+    ["sidebar", SIDEBAR],
+  ])("is refused a %s write that is not JSON, too large or not an intent", async (_kind, path) => {
+    const before = await storedPreferences();
+    const status = async (body: string, contentType?: string) =>
+      (await write("editor", body, { path, contentType })).status;
 
-    expect((await write("editor", "intent=reset", "text/plain")).status).toBe(415);
-    expect((await write("editor", "{ intent:")).status).toBe(400);
-    expect((await write("editor", '{ "intent": "flip" }')).status).toBe(400);
-    const huge = JSON.stringify({ intent: "reset", padding: "x".repeat(5_000_000) });
-    expect((await write("editor", huge)).status).toBe(413);
-    expect(await storedLayouts()).toBe(before);
+    expect(await status("intent=reset", "text/plain")).toBe(415);
+    expect(await status("{ intent:")).toBe(400);
+    expect(await status('{ "intent": "flip" }')).toBe(400);
+    expect(await status(JSON.stringify({ padding: "x".repeat(5_000_000) }))).toBe(413);
+    expect(await storedPreferences()).toBe(before);
+  });
+
+  it("may pin and record only what the policy lets them read", async () => {
+    const before = await storedPreferences();
+    const change = async (intent: object) =>
+      write("editor", JSON.stringify(intent), { path: SIDEBAR });
+
+    expect((await change({ intent: "pin", pin: "collection:margins" })).status).toBe(400);
+    expect((await change({ intent: "opened", collection: "margins", id: "1" })).status).toBe(404);
+    expect((await change({ intent: "opened", collection: "users", id: "1" })).status).toBe(404);
+    expect(await storedPreferences()).toBe(before);
+
+    expect((await change({ intent: "opened", collection: "notes", id: "1" })).body).toMatchObject({
+      pins: ["collection:notes"],
+      recents: [{ collection: "notes", id: "1", title: "Meridian notes" }],
+    });
   });
 
   it("is told which capabilities they hold", async () => {
     expect((await read("editor", "/admin-kit/capabilities")).body).toEqual({
       search: true,
       customizeDashboard: true,
+      personalizeSidebar: true,
       "openView:drafts": true,
       "openView:margins": false,
     });
     expect((await read("noRole", "/admin-kit/capabilities")).body).toEqual({
       search: false,
       customizeDashboard: false,
+      personalizeSidebar: false,
       "openView:drafts": false,
       "openView:margins": false,
     });
@@ -333,7 +381,11 @@ describe("an editor who holds the capabilities", () => {
 describe("a custom view with no gate in the policy", () => {
   it("stops the boot", async () => {
     const plugin = adminKitPlugin({
-      access: { search: isEditor, customizeDashboard: isEditor },
+      access: {
+        search: isEditor,
+        customizeDashboard: isEditor,
+        personalizeSidebar: isEditor,
+      },
       views: { drafts: { path: "/drafts", Component: "./Drafts#Drafts", label: "Drafts" } },
     });
 

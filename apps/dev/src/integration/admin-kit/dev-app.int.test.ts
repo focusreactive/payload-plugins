@@ -114,7 +114,12 @@ describe("apps/dev admin kit with its access policy", () => {
 
     const panel = await panelOf(viewer);
     expect(panel).toMatchObject({
-      held: { search: true, customizeDashboard: true, "openView:team": false },
+      held: {
+        search: true,
+        customizeDashboard: true,
+        personalizeSidebar: true,
+        "openView:team": false,
+      },
       sections: ["Content"],
       settings: [],
       create: ["pages", "articles", "media"],
@@ -146,7 +151,12 @@ describe("apps/dev admin kit with its access policy", () => {
 
     expect(await widgetsOf(viewer)).toEqual(expect.arrayContaining(ADMIN_ONLY));
     expect(await panelOf(viewer)).toMatchObject({
-      held: { search: true, customizeDashboard: true, "openView:team": true },
+      held: {
+        search: true,
+        customizeDashboard: true,
+        personalizeSidebar: true,
+        "openView:team": true,
+      },
       sections: ["Content", "Administration"],
       settings: ["settings-users", "settings-global-header", "settings-global-footer"],
       create: ["pages", "articles", "media", "users"],

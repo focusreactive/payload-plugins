@@ -1,14 +1,6 @@
 import type { ThemeTokens } from "../src/types";
 
 const shared = {
-  sidebarInk: "#e9e9df",
-  sidebarRow: "#d9e0d7",
-  sidebarMuted: "#b1bbaf",
-  sidebarAccent: "#e0915e",
-  sidebarLine: "#ffffff24",
-  chip: "#523d31",
-  chipHover: "#72503c",
-  chipInk: "#f8c5a6",
   breakdown: ["#b77857", "#d0a878", "#6e8d79", "#87948c", "#a1b297", "#9d7965", "#bfb18f"],
   thumb: "#efebe3",
   overlay: "#10161282",
@@ -39,8 +31,6 @@ export const brewlineTokens = (): { light: ThemeTokens; dark: ThemeTokens } => (
     accentInk: "#fff",
     accentSoft: "#f2e5db",
     tint: "#c2774b",
-    sidebar: "#202925",
-    sidebarHover: "#34413a",
     positive: "#356a50",
     warning: "#8f591e",
     negative: "#a33d2c",
@@ -68,8 +58,6 @@ export const brewlineTokens = (): { light: ThemeTokens; dark: ThemeTokens } => (
     accentInk: "#2d1d15",
     accentSoft: "#51392c",
     tint: "#f0a576",
-    sidebar: "#101612",
-    sidebarHover: "#29362e",
     positive: "#a9d1b3",
     warning: "#e4ba83",
     negative: "#ffc7a6",

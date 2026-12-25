@@ -33,9 +33,9 @@ const withPresets = (): Config => ({
 const apply = async (options: AdminKitOptions = {}, config = hostConfig()): Promise<Config> =>
   adminKitPlugin({ ...options, access: accessFor(options.views) })(config);
 
-const lowSidebarInk = () => {
+const lowInk = () => {
   const tokens = brewlineTokens();
-  tokens.dark.sidebarInk = "#3a4a40";
+  tokens.dark.ink = "#3a4a40";
   return tokens;
 };
 
@@ -148,6 +148,7 @@ describe("adminKitPlugin", () => {
     expect(config.endpoints?.map(({ method, path }) => `${method} ${path}`)).toEqual([
       "get /admin-kit/capabilities",
       "get /admin-kit/search",
+      "post /admin-kit/sidebar",
       "get /admin-kit/dashboard-settings",
       "post /admin-kit/dashboard-settings",
     ]);
@@ -222,17 +223,9 @@ describe("adminKitPlugin", () => {
     expect(translations.en?.adminKit.widgetViewAll).toBe("View all");
   });
 
-  it("throws on a duplicate group label", async () => {
-    await expect(
-      apply({
-        sidebar: {
-          sections: [
-            { groups: [{ label: "Content", entries: [{ collection: "pages" }] }] },
-            { groups: [{ label: "Content", entries: [] }] },
-          ],
-        },
-      })
-    ).rejects.toThrow(/Content/u);
+  it("takes the sidebar's own requests only when there is a sidebar", async () => {
+    const config = await apply({ search: { sources: [] } });
+    expect(config.endpoints?.map(({ path }) => path)).not.toContain("/admin-kit/sidebar");
   });
 
   it("puts icons and view components into admin.dependencies", async () => {
@@ -272,7 +265,7 @@ describe("adminKitPlugin", () => {
     const options: AdminKitOptions = {
       sidebar: { sections: [{ groups: [{ label: "Content", entries: [] }] }] },
       queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
-      branding: { tokens: lowSidebarInk() },
+      branding: { tokens: lowInk() },
       settings: { entries: [{ global: "missing" }] },
     };
     const config = await apply(options, { ...withPresets(), onInit: hostInit } as Config);
@@ -437,7 +430,7 @@ describe("adminKitPlugin", () => {
 
   it("logs nothing in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const config = await apply({ branding: { tokens: lowSidebarInk() } });
+    const config = await apply({ branding: { tokens: lowInk() } });
     const { payload, warn } = fakePayload(config, 0);
     await config.onInit?.(payload);
     expect(warn).not.toHaveBeenCalled();

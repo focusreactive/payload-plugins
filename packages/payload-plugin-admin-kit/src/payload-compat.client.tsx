@@ -1,9 +1,14 @@
 "use client";
 
 import { GearIcon, Popup, useTranslation } from "@payloadcms/ui";
-import { Fragment, type ReactNode } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 
 export { Link } from "@payloadcms/ui";
+
+// Payload leaves the base path out of admin URLs, because Next's own link adds it.
+export const PlainLink = ({ href, ...props }: ComponentProps<"a">) => (
+  <a {...props} href={`${process.env.NEXT_BASE_PATH ?? ""}${href}`} />
+);
 
 export const SettingsMenuButton = ({ settingsMenu }: { settingsMenu?: ReactNode[] }) => {
   const { t } = useTranslation();

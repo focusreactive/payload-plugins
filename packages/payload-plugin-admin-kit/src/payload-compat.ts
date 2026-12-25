@@ -1,4 +1,3 @@
-import { caller } from "@focus-reactive/payload-plugin-guard";
 import { headers } from "next/headers";
 import type { I18nClient } from "@payloadcms/translations";
 import {
@@ -11,11 +10,10 @@ import {
   type VisibleEntities,
 } from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
-import { cache } from "react";
+
+import { ownPreferences } from "./preferences";
 
 export { DefaultNav } from "@payloadcms/next/rsc";
-export { NavHamburger } from "@payloadcms/next/client";
-export { Logout } from "@payloadcms/ui";
 
 export type ActionProps = Pick<ServerProps, "locale"> & {
   i18n: I18nClient;
@@ -40,49 +38,22 @@ export const viewerReq = async ({
   req ??
   (await createLocalReq({ user, locale, req: { headers: new Headers(await headers()) } }, payload));
 
-type NavPreferences = { groups?: Record<string, { open?: boolean }>; open?: boolean };
+const preferenceValue = async (req: PayloadRequest, key: string): Promise<unknown> => {
+  const [row] = await ownPreferences(req, { limit: 1, where: { key: { equals: key } } });
+  return row?.value;
+};
 
-export const getNavPrefs = cache(
-  async (req: PayloadRequest | undefined): Promise<NavPreferences | null | undefined> => {
-    if (!req?.user?.collection) {
-      return null;
-    }
-    const result = await caller(req).find({
-      collection: "payload-preferences",
-      depth: 0,
-      limit: 1,
-      pagination: false,
-      where: {
-        and: [
-          { key: { equals: PREFERENCE_KEYS.NAV } },
-          { "user.relationTo": { equals: req.user.collection } },
-          { "user.value": { equals: req.user.id } },
-        ],
-      },
-    });
-    return result.docs[0]?.value as NavPreferences | undefined;
-  }
-);
+export const startsCollapsed = async (req: PayloadRequest): Promise<boolean> => {
+  const value = (await preferenceValue(req, PREFERENCE_KEYS.NAV)) as { open?: boolean } | undefined;
+  return value?.open === false;
+};
 
 export const listPreset = async (
   req: PayloadRequest,
   collection: string
 ): Promise<string | number | undefined> => {
-  if (!req.user?.collection) {
-    return undefined;
-  }
-  const result = await caller(req).find({
-    collection: "payload-preferences",
-    depth: 0,
-    limit: 1,
-    pagination: false,
-    where: {
-      and: [
-        { key: { equals: `collection-${collection}` } },
-        { "user.relationTo": { equals: req.user.collection } },
-        { "user.value": { equals: req.user.id } },
-      ],
-    },
-  });
-  return (result.docs[0]?.value as { preset?: string | number } | undefined)?.preset;
+  const value = (await preferenceValue(req, `collection-${collection}`)) as
+    | { preset?: string | number }
+    | undefined;
+  return value?.preset;
 };

@@ -21,7 +21,6 @@ export type SidebarGroup = {
   label: Label;
   icon?: PayloadComponent;
   roles?: Roles;
-  collapsible?: boolean;
   entries: SidebarEntry[];
 };
 
@@ -78,17 +77,6 @@ export type ColorTokens = {
   accentInk: string;
   accentSoft: string;
   tint: string;
-  sidebar?: string;
-  sidebarHover?: string;
-  sidebarCurrent?: string;
-  sidebarInk?: string;
-  sidebarRow?: string;
-  sidebarMuted?: string;
-  sidebarAccent?: string;
-  sidebarLine?: string;
-  chip?: string;
-  chipHover?: string;
-  chipInk?: string;
   chartCurrent?: string;
   chartPrevious?: string;
   chartInspect?: string;
@@ -111,7 +99,7 @@ export type ThemeTokens = ColorTokens & {
   elevation?: Partial<Record<ElevationStep, string>>;
 };
 
-export type FontOptions = { display?: string; body?: string; mono?: string };
+export type FontOptions = { display?: string; body?: string; mono?: string; sidebar?: string };
 
 export type RadiusOptions = { s: number; m: number; l: number };
 
@@ -511,19 +499,26 @@ export type ResolvedEntry = {
   count?: number;
   icon: ReactNode;
   active: "path" | { preset: string };
+  collection?: string;
+  pin?: string;
 };
 
 export type ResolvedGroup = {
+  id: string;
   label: string;
   icon: ReactNode;
-  reserveIcon: boolean;
-  collapsible?: boolean;
   entries: ResolvedEntry[];
 };
 
 export type ResolvedSection = { title?: string; groups: ResolvedGroup[] };
 
+export type RecentDocument = { collection: string; id: string; title: string; href: string };
+
+export type PersonalSidebar = { readAt: number; pins: string[]; recents: RecentDocument[] };
+
 export type ResolvedSidebar = {
+  readAt: number;
   sections: ResolvedSection[];
   current?: { path: string; preset: string };
+  personal?: PersonalSidebar;
 };

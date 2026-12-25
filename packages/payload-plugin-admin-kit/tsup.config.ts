@@ -3,7 +3,7 @@ import { reactCompilerForEsbuild } from "@repo/build-config/reactCompiler";
 
 export const COMPILED_BY_REACT_COMPILER = {
   include:
-    /\/src\/(create\/CreateLauncher|dashboard\/(RangeControl|views)|list\/StatusSteps|payload-compat\.client|sidebar\/(ShellNav|SidebarClient|SidebarToggle)|topbar\/(SearchDialog|SettingsDialog|SettingsLauncher|ThemeAction|useModalDialog|useRemoteResults)|ui\/(KitText|charts\/ChartInspector|frame\/(WidgetBody|WidgetBoundary|WidgetFrame)|useCurrentMinute))\.tsx?$/u,
+    /\/src\/(create\/CreateLauncher|dashboard\/(RangeControl|views)|list\/StatusSteps|payload-compat\.client|sidebar\/(Panel|Rail|SidebarNav|useKeptScroll|useLiveSidebar|usePlace)|topbar\/(SearchDialog|SettingsDialog|SettingsLauncher|ThemeAction|useModalDialog|useRemoteResults)|ui\/(KitText|charts\/ChartInspector|frame\/(WidgetBody|WidgetBoundary|WidgetFrame)|useCurrentMinute))\.tsx?$/u,
   target: "19",
 } as const;
 

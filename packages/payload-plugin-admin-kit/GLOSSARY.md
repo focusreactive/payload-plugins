@@ -20,6 +20,22 @@ _Avoid_: narrowing, widget filter
 A saved view given a key in the kit's options, so sidebar entries and the `queue` widget can name it.
 _Avoid_: work queue, saved queue
 
+**Area**:
+One group of the sidebar as a person meets it: an icon with a caption on the **rail**, and a panel with that group's links. Home is the area the kit adds.
+_Avoid_: section (a set of areas), tab, menu
+
+**Rail**:
+The narrow column of areas that stays on screen when the sidebar is collapsed.
+_Avoid_: icon strip, collapsed sidebar
+
+**Pin**:
+A sidebar link one user keeps on their Home panel.
+_Avoid_: favourite, bookmark, shortcut
+
+**Recent document**:
+A document one user opened or saved in the admin, shown in the sidebar while they may still read it.
+_Avoid_: recent activity (the widget, which shows everyone's edits), history
+
 **Personal layout**:
 The widgets one user has shown or hidden on their dashboard, on top of their role's default layout.
 _Avoid_: dashboard preferences, widget settings

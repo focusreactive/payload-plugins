@@ -24,6 +24,10 @@ export const DASHBOARD_SETTINGS_ROUTE = "/dashboard-settings";
 
 export const SETTINGS_PATH = `/${PLUGIN}${DASHBOARD_SETTINGS_ROUTE}` as const;
 
+export const SIDEBAR_ROUTE = "/sidebar";
+
+export const SIDEBAR_PATH = `/${PLUGIN}${SIDEBAR_ROUTE}` as const;
+
 export const RANGE_PARAM = "range";
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -52,17 +56,6 @@ export const TOKEN_VARS = {
   accentInk: "--ak-accent-ink",
   accentSoft: "--ak-accent-soft",
   tint: "--ak-tint",
-  sidebar: "--ak-sidebar",
-  sidebarHover: "--ak-sidebar-hover",
-  sidebarCurrent: "--ak-sidebar-current",
-  sidebarInk: "--ak-sidebar-ink",
-  sidebarRow: "--ak-sidebar-row",
-  sidebarMuted: "--ak-sidebar-muted",
-  sidebarAccent: "--ak-sidebar-accent",
-  sidebarLine: "--ak-sidebar-line",
-  chip: "--ak-chip",
-  chipHover: "--ak-chip-hover",
-  chipInk: "--ak-chip-ink",
   chartCurrent: "--ak-chart-current",
   chartPrevious: "--ak-chart-previous",
   chartInspect: "--ak-chart-inspect",
@@ -82,6 +75,7 @@ export const CSS_VARS = {
   fontDisplay: "--ak-font-display",
   fontBody: "--ak-font-body",
   fontMono: "--ak-font-mono",
+  fontSidebar: "--ak-font-sidebar",
   gutter: "--ak-gutter",
   gap: "--ak-gap",
   contentMax: "--ak-content-max",

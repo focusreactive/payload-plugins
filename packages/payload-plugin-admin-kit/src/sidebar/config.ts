@@ -1,28 +1,9 @@
-import type { Config, SanitizedConfig, StaticLabel } from "payload";
+import type { Config, SanitizedConfig } from "payload";
 
 import type { AdminKitOptions } from "../types";
 import { RSC } from "../constants";
 import { unknownNames } from "../names";
 import { withDependencies } from "./dependencies";
-
-const labelKeys = (label: StaticLabel): string[] =>
-  typeof label === "string"
-    ? [label]
-    : Object.entries(label).map(([locale, text]) => `${locale}:${text}`);
-
-const assertUniqueGroupLabels = (options: AdminKitOptions) => {
-  const seen = new Set<string>();
-  for (const group of (options.sidebar?.sections ?? []).flatMap((section) => section.groups)) {
-    for (const key of labelKeys(group.label)) {
-      if (seen.has(key)) {
-        throw new Error(
-          `admin-kit: two sidebar groups are labelled "${key}". Payload keeps a group's open state by its label, so each group label must be unique.`
-        );
-      }
-      seen.add(key);
-    }
-  }
-};
 
 const NAV = `${RSC}#AdminKitNav`;
 
@@ -36,7 +17,6 @@ export const applySidebar = (config: Config, options: AdminKitOptions): Config =
   if (!options.sidebar) {
     return config;
   }
-  assertUniqueGroupLabels(options);
   const groups = options.sidebar.sections.flatMap((section) => section.groups);
   const icons = [
     ...groups.flatMap((group) => [group.icon, ...group.entries.map((entry) => entry.icon)]),
@@ -82,7 +62,7 @@ export const sidebarWarnings = (
       .filter((group) => !group.icon)
       .map(
         (group) =>
-          `admin-kit: the sidebar group ${JSON.stringify(group.label)} has no icon, so the collapsed sidebar shows its first letter. Set one with icon: kitIcon("Folder").`
+          `admin-kit: the sidebar group ${JSON.stringify(group.label)} has no icon, so the sidebar shows it with a folder. Set one with icon: kitIcon("Files").`
       ),
   ];
 };

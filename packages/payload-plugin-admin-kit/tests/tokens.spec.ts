@@ -9,7 +9,6 @@ import {
   tokensCss,
   tokenWarnings,
 } from "../src/branding/tokens";
-import type { ThemeTokens } from "../src/types";
 import { brewlineTokens } from "./brewline-tokens";
 
 const block = (css: string, selector: string): string => {
@@ -46,7 +45,7 @@ describe("parseTokens", () => {
     ["light", "accent", "tomato"],
     ["light", "accent", "#12345"],
     ["dark", "ink", "#1a73e8; } body { display: none"],
-    ["dark", "sidebar", 42],
+    ["dark", "tint", 42],
   ])("throws naming branding.tokens.%s.%s for %j", (theme, key, value) => {
     const tokens = brewlineTokens();
     (tokens[theme as "light"] as Record<string, unknown>)[key] = value;
@@ -160,6 +159,7 @@ describe("tokensCss", () => {
     fonts: {
       display: '"Newsreader", serif',
       body: "Schibsted Grotesk, sans-serif",
+      sidebar: "Inter, sans-serif",
     },
     radius: { s: 8, m: 12, l: 18 },
   });
@@ -207,7 +207,6 @@ describe("tokensCss", () => {
     expect(variable(light, "--ak-line")).toBe("#e3ddd3");
     expect(variable(light, "--ak-muted")).toBe("#675e55");
     expect(variable(dark, "--ak-line")).toBe("#3e4941");
-    expect(variable(light, "--ak-sidebar-line")).toBe("#ffffff24");
     expect(variable(light, "--ak-shadow-card")).toBe("0 2px 3px #241b1308");
     expect(variable(dark, "--ak-shadow-card")).toBe("none");
   });
@@ -245,45 +244,20 @@ describe("tokensCss", () => {
   it("derives the optional colours when they are absent", () => {
     const tokens = parseTokens(brewlineTokens());
     for (const theme of [tokens.light, tokens.dark]) {
-      delete theme.sidebarLine;
       delete theme.photoCaption;
       delete theme.photoLink;
     }
     const derived = block(tokensCss({ tokens }), ":root");
-    expect(variable(derived, "--ak-sidebar-line")).toMatch(/^#[0-9a-f]{6}$/u);
     expect(variable(derived, "--ak-photo-caption")).toBe("#ffffff");
     expect(variable(derived, "--ak-photo-link")).toBe("#ffffff");
     expect(variable(derived, "--ak-chart-current")).toBe("#9a4a23");
     expect(variable(derived, "--ak-chart-previous")).toBe(tokens.light.elevation?.[500]);
   });
 
-  it("derives a readable sidebar from the page's own colours in each theme", () => {
-    const withoutSidebar = (theme: ThemeTokens) =>
-      Object.fromEntries(
-        Object.entries(theme).filter(([key]) => !/^(?:sidebar|chip)/u.test(key))
-      ) as ThemeTokens;
-    const { light: day, dark: night } = brewlineTokens();
-    const tokens = parseTokens({ light: withoutSidebar(day), dark: withoutSidebar(night) });
-    const derived = tokensCss({ tokens });
-
-    for (const [theme, selector] of [
-      ["light", ":root"],
-      ["dark", 'html[data-theme="dark"]'],
-    ] as const) {
-      const colour = (name: string) => variable(block(derived, selector), name) as string;
-      const { canvas, surface, ink, accent } = tokens[theme];
-      expect(contrastRatio(colour("--ak-sidebar"), canvas)).toBeLessThan(1.2);
-      expect([canvas, surface]).not.toContain(colour("--ak-sidebar"));
-      expect(colour("--ak-sidebar-ink")).toBe(ink);
-      expect(colour("--ak-sidebar-accent")).toBe(accent);
-      expect(colour("--ak-sidebar-current")).not.toBe(colour("--ak-sidebar-hover"));
-    }
-    expect(tokenWarnings(tokens)).toEqual([]);
-  });
-
   it("sets fonts and radii on Payload's variables", () => {
     expect(variable(light, "--font-serif")).toBe('"Newsreader", serif');
     expect(variable(light, "--font-body")).toBe("Schibsted Grotesk, sans-serif");
+    expect(variable(light, "--ak-font-sidebar")).toBe("Inter, sans-serif");
     expect(variable(light, "--font-mono")).toBeUndefined();
     expect(variable(light, "--style-radius-s")).toBe("8px");
     expect(variable(light, "--style-radius-l")).toBe("18px");
@@ -311,27 +285,27 @@ describe("tokenWarnings", () => {
     expect(tokenWarnings(parseTokens(brewlineTokens()))).toEqual([]);
   });
 
-  it("names the theme, the pair and the ratio for a failing sidebar ink", () => {
+  it("names the theme, the pair and the ratio for a failing accent", () => {
     const tokens = brewlineTokens();
-    tokens.dark.sidebarInk = "#3a4a40";
+    tokens.dark.accent = "#6b4a36";
     const warnings = tokenWarnings(parseTokens(tokens));
-    expect(warnings).toHaveLength(2);
-    expect(warnings[1]).toContain("sidebarInk on sidebarCurrent");
-    const ratio = contrastRatio("#3a4a40", "#101612").toFixed(2);
-    expect(warnings[0]).toContain("dark theme");
-    expect(warnings[0]).toContain("sidebarInk on sidebar");
-    expect(warnings[0]).toContain(`${ratio}:1`);
-    expect(warnings[0]).toContain("below 4.5:1");
+    const ratio = contrastRatio("#6b4a36", tokens.dark.canvas).toFixed(2);
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(`dark theme: accent on canvas is ${ratio}:1, below 4.5:1`),
+        expect.stringContaining("dark theme: accent on surface"),
+        expect.stringContaining("dark theme: accent on accentSoft"),
+      ])
+    );
   });
 
-  it("composites an alpha ink before measuring", () => {
+  it("composites an alpha accent before measuring", () => {
     const tokens = brewlineTokens();
-    tokens.light.sidebarInk = "#e9e9df20";
-    expect(contrastRatio("#e9e9df", "#202925")).toBeGreaterThan(4.5);
-    expect(tokenWarnings(parseTokens(tokens))).toEqual([
-      expect.stringContaining("light theme: sidebarInk on sidebar "),
-      expect.stringContaining("light theme: sidebarInk on sidebarCurrent"),
-    ]);
+    tokens.light.accent = `${tokens.light.accent}60`;
+    expect(contrastRatio("#9a4a23", tokens.light.canvas)).toBeGreaterThan(4.5);
+    expect(tokenWarnings(parseTokens(tokens))).toEqual(
+      expect.arrayContaining([expect.stringContaining("light theme: accent on canvas")])
+    );
   });
 
   it("checks text pairs at 4.5:1 and chart lines on surface at 3:1", () => {

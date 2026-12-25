@@ -7,8 +7,9 @@ import { SEARCH_PATH } from "../constants";
 import { kitOptions } from "../options";
 import { type ActionProps, viewerReq } from "../payload-compat";
 import { viewerRoles } from "../roles";
+import { entriesOf } from "../sidebar/live";
 import { readSidebar } from "../sidebar/read";
-import { collectionHref, resolveSidebar, type Viewer, visibleSidebar } from "../sidebar/resolve";
+import { collectionHref, resolveSections, type Viewer, visibleSidebar } from "../sidebar/resolve";
 import { createItems } from "../create/items";
 import { type GoToItem, SearchDialog } from "./SearchDialog";
 
@@ -24,17 +25,14 @@ const goToItems = async (
     label: i18n.t("general:dashboard"),
   };
   if (options.sidebar) {
-    const sidebar = resolveSidebar({
+    const sections = resolveSections({
       ...viewer,
       config,
       i18n,
       reads: await readSidebar(req, visibleSidebar(viewer), { counts: false }),
       renderIcon: () => null,
     });
-    const entries = sidebar.sections.flatMap((section) =>
-      section.groups.flatMap((group) => group.entries)
-    );
-    return [home, ...entries.map(({ href, label }) => ({ href, label }))];
+    return [home, ...entriesOf(sections).map(({ href, label }) => ({ href, label }))];
   }
   const collections = config.collections
     .filter(

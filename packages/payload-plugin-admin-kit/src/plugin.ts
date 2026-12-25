@@ -7,7 +7,7 @@ import type { Config, Plugin } from "payload";
 
 import { applyBranding, replacedGraphics } from "./branding/config";
 import { type AdminKitCapability, capabilitiesOf, SYSTEM_KEY } from "./capabilities";
-import { DASHBOARD_SETTINGS_ROUTE, PLUGIN, SEARCH_ROUTE } from "./constants";
+import { DASHBOARD_SETTINGS_ROUTE, PLUGIN, SEARCH_ROUTE, SIDEBAR_ROUTE } from "./constants";
 import { applyDashboard } from "./dashboard/config";
 import { PRESETS } from "./data";
 import { applyLists } from "./list/config";
@@ -15,6 +15,7 @@ import { assertSavedViews } from "./saved-view";
 import { parseSearchQuery, searchHandler } from "./search/endpoint";
 import { parseIntent, readSettings, writeSettings } from "./settings/endpoint";
 import { applySidebar, replacedNav } from "./sidebar/config";
+import { parsePersonalIntent, personalizeSidebar } from "./sidebar/endpoint";
 import { applyTopBar } from "./topbar/config";
 import { withTranslations } from "./translations";
 import type { AdminKitOptions } from "./types";
@@ -45,6 +46,16 @@ const registerEndpoints = (guard: Guard<AdminKitCapability>, options: AdminKitOp
       path: SEARCH_ROUTE,
       input: parseSearchQuery,
       handler: searchHandler(options),
+    });
+  }
+  if (options.sidebar) {
+    guard.endpoint({
+      kind: "panel",
+      capability: "personalizeSidebar",
+      method: "post",
+      path: SIDEBAR_ROUTE,
+      input: parsePersonalIntent,
+      handler: personalizeSidebar(options),
     });
   }
   const { dashboard } = options;

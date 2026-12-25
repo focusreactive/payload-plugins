@@ -6,13 +6,18 @@ import type { AdminKitOptions } from "./types";
 
 type ViewCapability = `openView:${string}`;
 
-export type AdminKitCapability = "search" | "customizeDashboard" | ViewCapability;
+export type AdminKitCapability =
+  | "search"
+  | "customizeDashboard"
+  | "personalizeSidebar"
+  | ViewCapability;
 
 const openView = (key: string): ViewCapability => `openView:${key}`;
 
 export const capabilitiesOf = ({ views }: Pick<AdminKitOptions, "views">): AdminKitCapability[] => [
   "search",
   "customizeDashboard",
+  "personalizeSidebar",
   ...Object.keys(views ?? {}).map(openView),
 ];
 

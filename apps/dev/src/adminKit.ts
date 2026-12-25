@@ -219,7 +219,6 @@ const options: AdminKitOptions = {
           {
             label: "System",
             icon: kitIcon("Settings"),
-            collapsible: false,
             entries: [
               { collection: "workflow-instances", icon: kitIcon("Workflow") },
               { collection: "audit-events", icon: kitIcon("Shield") },

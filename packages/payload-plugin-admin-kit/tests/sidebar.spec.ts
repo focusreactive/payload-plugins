@@ -1,45 +1,28 @@
-// @vitest-environment jsdom
 import type { I18nClient } from "@payloadcms/translations";
-import { act, cleanup, fireEvent, render, type RenderResult, screen } from "@testing-library/react";
 import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
-import { createElement } from "react";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { activeEntries, isCurrentPage, needsReload, openPreset } from "../src/sidebar/active";
 import { applySidebar, sidebarWarnings } from "../src/sidebar/config";
-import { type EntryRead, resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve";
-import type { AdminKitOptions, ResolvedSidebar, SidebarEntry } from "../src/types";
+import { parsePersonalIntent } from "../src/sidebar/endpoint";
+import {
+  entriesOf,
+  HOME,
+  type LiveSidebar,
+  pinsOf,
+  withPersonal,
+  withReading,
+} from "../src/sidebar/live";
+import { type EntryRead, resolveSections, type ResolveArgs } from "../src/sidebar/resolve";
+import type {
+  AdminKitOptions,
+  PersonalSidebar,
+  RecentDocument,
+  ResolvedSidebar,
+  SidebarEntry,
+} from "../src/types";
 
-const navigation = { pathname: "/admin", preset: "" };
-const ui = { folders: false };
-const setPreference = vi.fn(async () => undefined);
-const nav = { hydrated: true, navOpen: true, navRef: { current: null }, shouldAnimate: false };
-
-vi.mock("next/navigation.js", () => ({
-  usePathname: () => navigation.pathname,
-  useSearchParams: () =>
-    new URLSearchParams(navigation.preset ? { preset: navigation.preset } : {}),
-}));
-vi.mock("@payloadcms/ui", () => ({
-  ChevronIcon: () => null,
-  useConfig: () => ({
-    config: {
-      routes: { admin: "/admin" },
-      admin: { routes: { browseByFolder: "/browse-by-folder" } },
-      folders: { browseByFolder: ui.folders },
-    },
-  }),
-  useNav: () => nav,
-  usePreferences: () => ({ setPreference }),
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
-vi.mock("../src/payload-compat.client", () => ({
-  Link: ({ children, prefetch: _prefetch, ...props }: Record<string, unknown>) =>
-    createElement("a", props, children as never),
-}));
-
-const { SidebarClient } = await import("../src/sidebar/SidebarClient");
-const { ShellNav } = await import("../src/sidebar/ShellNav");
+vi.mock("@payloadcms/ui/shared", () => ({ getVisibleEntities: () => ({}) }));
 
 const config = {
   routes: { admin: "/admin" },
@@ -75,8 +58,9 @@ const resolve = (
   options: AdminKitOptions,
   overrides: Partial<ResolveArgs> = {},
   reads: (EntryRead | undefined)[] = []
-): ResolvedSidebar =>
-  resolveSidebar({
+): ResolvedSidebar => ({
+  readAt: 0,
+  sections: resolveSections({
     options,
     config,
     permissions: readAll,
@@ -92,22 +76,22 @@ const resolve = (
     ),
     renderIcon: (icon) => (icon ? `icon:${String(icon)}` : null),
     ...overrides,
-  });
+  }),
+});
 
 const queueRead = (id: number): EntryRead => ({
   href: `/admin/collections/pages?preset=${id}`,
   preset: String(id),
 });
 
-const entries = (sidebar: ResolvedSidebar) =>
-  sidebar.sections.flatMap((section) => section.groups.flatMap((group) => group.entries));
+const entries = ({ sections }: ResolvedSidebar) => entriesOf(sections);
 
 const queues = {
   review: { collection: "pages", preset: "Pages in review", label: "Pages in review" },
   drafts: { collection: "pages", preset: "Draft pages", label: "Draft pages" },
 };
 
-describe("resolveSidebar", () => {
+describe("resolveSections", () => {
   it("keeps the configured order of sections, groups and entries, with section titles", () => {
     const sidebar = resolve({
       sidebar: {
@@ -425,30 +409,33 @@ describe("resolveSidebar", () => {
     ]);
   });
 
-  it("reserves the icon slot in a group where some entry has an icon", () => {
-    const group = (icons: [string | undefined, string | undefined], groupIcon?: string) =>
-      resolve({
+  it("names what each entry pins and where its documents belong, a queue neither", () => {
+    const sidebar = resolve(
+      {
+        queues,
+        views: { team: { path: "/team", Component: "./Team#Team", label: "Team" } },
         sidebar: {
           sections: [
             {
               groups: [
-                {
-                  label: "Site",
-                  icon: groupIcon,
-                  entries: [
-                    { collection: "pages", icon: icons[0] },
-                    { collection: "posts", icon: icons[1] },
-                  ],
-                },
+                { label: "Work", entries: [{ queue: "review" }, { collection: "pages" }] },
+                { label: "Site", entries: [{ global: "header" }, { view: "team" }] },
               ],
             },
           ],
         },
-      }).sections[0]?.groups[0]?.reserveIcon;
+      },
+      {},
+      [queueRead(7)]
+    );
 
-    expect(group(["./icons#Page", undefined])).toBe(true);
-    expect(group([undefined, undefined])).toBe(false);
-    expect(group([undefined, undefined], "./icons#Site")).toBe(false);
+    expect(entries(sidebar).map(({ pin, collection }) => [pin, collection])).toEqual([
+      [undefined, undefined],
+      ["collection:pages", "pages"],
+      ["global:header", undefined],
+      ["view:team", undefined],
+    ]);
+    expect(sidebar.sections[0]?.groups.map(({ id }) => id)).toEqual(["0-0", "0-1"]);
   });
 
   it("leaves out the collections and globals listed in settings.entries", () => {
@@ -544,13 +531,13 @@ describe("openPreset", () => {
   const current = { path: "/admin/collections/pages", preset: "7" };
 
   it("takes the server's preset on the list it was worked out for, whatever the URL says", () => {
-    expect(openPreset(current, "/admin/collections/pages", null)).toBe("7");
+    expect(openPreset(current, "/admin/collections/pages", "")).toBe("7");
     expect(openPreset({ ...current, preset: "" }, "/admin/collections/pages", "9")).toBe("");
   });
 
   it("falls back to the URL preset on any other page", () => {
     expect(openPreset(current, "/admin/collections/posts", "5")).toBe("5");
-    expect(openPreset(undefined, "/admin/collections/pages", null)).toBe("");
+    expect(openPreset(undefined, "/admin/collections/pages", "")).toBe("");
   });
 });
 
@@ -661,19 +648,6 @@ describe("applySidebar", () => {
       "admin-kit:./icons#Review",
     ]);
   });
-
-  it("throws on two groups with one label", () => {
-    expect(() =>
-      applySidebar({} as Config, {
-        sidebar: {
-          sections: [
-            { groups: [{ label: "Site", entries: [] }] },
-            { groups: [{ label: "Site", entries: [] }] },
-          ],
-        },
-      })
-    ).toThrow(/two sidebar groups are labelled "Site"/u);
-  });
 });
 
 describe("sidebarWarnings", () => {
@@ -719,336 +693,104 @@ describe("sidebarWarnings", () => {
   });
 });
 
-describe("resolveSidebar groups", () => {
-  it("makes a group collapsible unless it says otherwise", () => {
-    const sidebar = resolve({
-      sidebar: {
-        sections: [
-          {
-            groups: [
-              { label: "Site", entries: [{ collection: "pages" }] },
-              { label: "Settings", collapsible: false, entries: [{ global: "header" }] },
-            ],
-          },
-        ],
-      },
-    });
-
-    expect(sidebar.sections[0]?.groups.map((group) => group.collapsible)).toEqual([true, false]);
-  });
-});
-
-describe("SidebarClient", () => {
-  const sidebar = resolve({
+describe("live sidebar", () => {
+  const { sections } = resolve({
+    queues,
     sidebar: {
       sections: [
         {
-          title: "Content",
           groups: [
-            { label: "Site", entries: [{ collection: "pages" }, { collection: "posts" }] },
-            { label: "Lab", entries: [{ collection: "playground" }] },
-            { label: "Settings", collapsible: false, entries: [{ global: "header" }] },
+            { label: "Pages", entries: [{ collection: "pages" }] },
+            { label: "Posts", entries: [{ collection: "posts" }, { global: "header" }] },
           ],
         },
       ],
     },
   });
+  const opened = (id: string, collection = "pages"): RecentDocument => ({
+    collection,
+    id,
+    title: `${collection} ${id}`,
+    href: `/admin/collections/${collection}/${id}`,
+  });
+  const personal = (readAt: number, recents: RecentDocument[] = [], pins: string[] = []) =>
+    ({ readAt, pins, recents }) satisfies PersonalSidebar;
+  const reading = (readAt: number, own?: PersonalSidebar) =>
+    withReading(undefined, { readAt, sections, personal: own });
+  const shown = ({ recents }: LiveSidebar, area = HOME) =>
+    recents[area]?.map(({ collection, id }) => `${collection}/${id}`);
 
-  const show = async (navPreferences: { groups?: Record<string, { open?: boolean }> } | null) => {
-    await act(async () => {
-      render(createElement(SidebarClient, { sidebar: Promise.resolve(sidebar), navPreferences }));
+  it("shows five documents, in Home of every area and in an area of its own", () => {
+    const documents = [
+      opened("9", "posts"),
+      ...["1", "2", "3", "4", "5", "6"].map((id) => opened(id)),
+    ];
+    const live = reading(1, personal(1, documents));
+
+    expect(shown(live)).toEqual(["posts/9", "pages/1", "pages/2", "pages/3", "pages/4"]);
+    expect(shown(live, "0-0")).toEqual(["pages/1", "pages/2", "pages/3", "pages/4", "pages/5"]);
+    expect(shown(live, "0-1")).toEqual(["posts/9"]);
+  });
+
+  it("puts a new document first and leaves the ones already shown in their places", () => {
+    const live = reading(1, personal(1, [opened("1"), opened("2"), opened("3")]));
+    const reopened = withPersonal(live, personal(2, [opened("3"), opened("1"), opened("2")]));
+    const added = withPersonal(reopened, personal(3, [opened("4"), opened("3"), opened("1")]));
+
+    expect(shown(reopened)).toEqual(["pages/1", "pages/2", "pages/3"]);
+    expect(shown(added)).toEqual(["pages/4", "pages/1", "pages/3"]);
+  });
+
+  it("takes the newer of two readings, whichever arrives last", () => {
+    const saved = withPersonal(reading(5, personal(5)), personal(7, [], ["global:header"]));
+    const late = withReading(saved, { readAt: 6, sections: [], personal: personal(6) });
+
+    expect(late.sections).toEqual([]);
+    expect(pinsOf(late)).toEqual(["global:header"]);
+    expect(withReading(late, { readAt: 4, sections, personal: personal(4) })).toMatchObject({
+      sections: [],
+      personal: { readAt: 7 },
     });
-  };
-
-  const toggle = (label: string) => screen.getByRole("button", { name: label });
-
-  afterEach(() => {
-    cleanup();
-    setPreference.mockClear();
-    navigation.pathname = "/admin";
   });
 
-  it("puts Dashboard first, as the current page on the dashboard", async () => {
-    await show(null);
+  it("applies the changes still on their way over the saved pins", () => {
+    const live = reading(1, personal(1, [], ["collection:pages", "collection:posts"]));
+    const changes = [
+      { pin: "collection:pages", pinned: false },
+      { pin: "global:header", pinned: true },
+    ];
 
-    const links = screen.getAllByRole("link");
-    expect(links[0]?.textContent).toContain("general:dashboard");
-    expect(links[0]?.getAttribute("href")).toBe("/admin");
-    expect(links[0]?.getAttribute("aria-current")).toBe("page");
-  });
-
-  it("opens groups by default and closes the ones the viewer's nav preference closed", async () => {
-    await show({ groups: { Lab: { open: false } } });
-
-    expect(toggle("Site").getAttribute("aria-expanded")).toBe("true");
-    expect(toggle("Lab").getAttribute("aria-expanded")).toBe("false");
-    const fold = document.querySelector(`[id="${toggle("Lab").getAttribute("aria-controls")}"]`);
-    expect(fold?.textContent).toContain("Playground");
-  });
-
-  it("opens the group that holds the current page even when the preference closed it", async () => {
-    navigation.pathname = "/admin/collections/playground/4";
-
-    await show({ groups: { Lab: { open: false } } });
-
-    expect(toggle("Lab").getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("marks the queue whose preset the open list applies from preferences", async () => {
-    const queued = resolve(
-      {
-        queues,
-        sidebar: {
-          sections: [
-            {
-              groups: [{ label: "Pages", entries: [{ collection: "pages" }, { queue: "review" }] }],
-            },
-          ],
-        },
-      },
-      {},
-      [undefined, queueRead(7)]
-    );
-    navigation.pathname = "/admin/collections/pages";
-
-    await act(async () => {
-      render(
-        createElement(SidebarClient, {
-          sidebar: Promise.resolve({
-            ...queued,
-            current: { path: "/admin/collections/pages", preset: "7" },
-          }),
-          navPreferences: null,
-        })
-      );
-    });
-
-    const marked = [...document.querySelectorAll("[data-active]")].map((element) => element.id);
-    expect(marked).toEqual(["nav-queue-review"]);
-  });
-
-  it("toggles a group and writes Payload's nav preference for its label", async () => {
-    await show(null);
-
-    await act(async () => {
-      fireEvent.click(toggle("Site"));
-    });
-
-    expect(toggle("Site").getAttribute("aria-expanded")).toBe("false");
-    expect(setPreference).toHaveBeenCalledWith("nav", { groups: { Site: { open: false } } }, true);
-  });
-
-  it("renders a non-collapsible group as a plain label with its entries", async () => {
-    await show({ groups: { Settings: { open: false } } });
-
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
-    expect(screen.getByText("Settings")).toBeTruthy();
-    expect(screen.getByText("Header")).toBeTruthy();
-  });
-
-  it("renders a section title as its own parent-level element, apart from the group labels", async () => {
-    await show(null);
-
-    const title = screen.getByText("Content");
-    expect(title.tagName).toBe("P");
-    expect(title.className).toBe("admin-kit-nav__section");
-    expect(title.closest(".admin-kit-nav__group-label")).toBeNull();
-  });
-
-  it("links only Dashboard and the sidebar entries, with no pinned link at the bottom", async () => {
-    await show(null);
-
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "general:dashboard",
-      "Pages",
-      "Posts",
-      "Playground",
-      "Header",
-    ]);
-    expect(document.querySelector(".admin-kit-nav__foot")).toBeNull();
-  });
-
-  it("puts Browse by Folder under Dashboard when the project has it", async () => {
-    ui.folders = true;
-    navigation.pathname = "/admin/browse-by-folder/3";
-    await show(null);
-    ui.folders = false;
-
-    const folders = screen.getAllByRole("link")[1] as HTMLElement;
-    expect(folders.id).toBe("browse-by-folder");
-    expect(folders.getAttribute("href")).toBe("/admin/browse-by-folder");
-    expect(folders.hasAttribute("data-active")).toBe(true);
-    expect(folders.hasAttribute("aria-current")).toBe(false);
-  });
-
-  describe("collapsed", () => {
-    const showCollapsed = async () => {
-      window.matchMedia = vi.fn(() => ({
-        matches: true,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      })) as unknown as typeof window.matchMedia;
-      await act(async () => {
-        render(
-          createElement(
-            ShellNav,
-            { startCollapsed: true },
-            createElement(SidebarClient, {
-              sidebar: Promise.resolve(sidebar),
-              navPreferences: null,
-            })
-          )
-        );
-      });
-    };
-
-    it("shows one button per group, named after it, and marks the one with the current page", async () => {
-      navigation.pathname = "/admin/collections/playground";
-      await showCollapsed();
-
-      const buttons = screen.getAllByRole("button");
-      expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
-        "Site",
-        "Lab",
-        "Settings",
-      ]);
-      expect(buttons.map((button) => button.textContent)).toEqual(["S", "L", "S"]);
-      expect(buttons.map((button) => button.hasAttribute("data-active"))).toEqual([
-        false,
-        true,
-        false,
-      ]);
-      expect(screen.queryByText("Pages")).toBeNull();
-    });
-
-    it("opens a group's entries as a menu, and closes it on Tab", async () => {
-      await showCollapsed();
-      await act(async () => {
-        fireEvent.keyDown(toggle("Site"), { key: "Enter" });
-      });
-
-      const items = screen.getAllByRole("menuitem");
-      expect(items.map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
-        ["Pages", "/admin/collections/pages"],
-        ["Posts", "/admin/collections/posts"],
-      ]);
-
-      await act(async () => {
-        fireEvent.keyDown(items[0] as HTMLElement, { key: "Tab" });
-      });
-      expect(screen.queryByRole("menu")).toBeNull();
-    });
+    expect(pinsOf({ ...live, changes })).toEqual(["collection:posts", "global:header"]);
+    expect(pinsOf(reading(1))).toEqual([]);
   });
 });
 
-const scroller = () => document.querySelector(".nav__scroll") as HTMLElement;
+describe("parsePersonalIntent", () => {
+  const long = "x".repeat(201);
 
-describe("sidebar scroll across navigation", () => {
-  const sidebar = resolve({
-    sidebar: {
-      sections: [
-        {
-          groups: [{ label: "Site", entries: [{ collection: "pages" }, { collection: "posts" }] }],
-        },
-        { groups: [{ label: "Lab", entries: [{ collection: "playground" }] }] },
-      ],
-    },
+  it.each([
+    { intent: "pin", pin: "collection:pages" },
+    { intent: "unpin", pin: "collection:pages" },
+    { intent: "opened", collection: "pages", id: "1" },
+  ])("takes $intent with nothing else of the body", (intent) => {
+    expect(parsePersonalIntent({ ...intent, user: 2 })).toEqual(intent);
   });
 
-  const offsets = new WeakMap<Element, number>();
-  const rowHeight = 40;
-  const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
-
-  // jsdom has no layout: let scrollTop clamp to the links rendered so far, as a browser does.
-  Object.defineProperty(Element.prototype, "scrollTop", {
-    configurable: true,
-    get() {
-      return offsets.get(this) ?? 0;
-    },
-    set(value: number) {
-      const max = this.querySelectorAll(".nav__link").length * rowHeight;
-      offsets.set(this, Math.min(value, max));
-    },
-  });
-
-  const shell = (pending: Promise<ResolvedSidebar>) =>
-    createElement(
-      ShellNav,
-      null,
-      createElement(SidebarClient, { sidebar: pending, navPreferences: null })
-    );
-
-  afterEach(() => {
-    cleanup();
-    sessionStorage.clear();
-    navigation.pathname = "/admin";
-  });
-
-  afterAll(() => {
-    if (scrollTop) {
-      Object.defineProperty(Element.prototype, "scrollTop", scrollTop);
-    }
-  });
-
-  const leaveScrolledTo = async (top: number) => {
-    let page: RenderResult | undefined;
-    await act(async () => {
-      page = render(shell(Promise.resolve(sidebar)));
-    });
-    scroller().scrollTop = top;
-    fireEvent.scroll(scroller());
-    expect(scroller().scrollTop).toBe(top);
-    page?.unmount();
-    navigation.pathname = "/admin/collections/playground";
-  };
-
-  beforeEach(() => {
-    window.matchMedia = vi.fn(() => ({
-      matches: true,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
-  });
-
-  it("comes back at the same scroll when the next page's nav renders with its list", async () => {
-    await leaveScrolledTo(120);
-
-    // React Flight hands over a promise that already settled in the payload as a fulfilled thenable.
-    const settled = Object.assign(Promise.resolve(sidebar), {
-      status: "fulfilled",
-      value: sidebar,
-    });
-    await act(async () => {
-      render(shell(settled));
-    });
-
-    expect(scroller().scrollTop).toBe(120);
-  });
-
-  it("comes back at the same scroll once a late list arrives, not clamped to the empty nav", async () => {
-    await leaveScrolledTo(120);
-
-    let arrive: ((value: ResolvedSidebar) => void) | undefined;
-    const pending = new Promise<ResolvedSidebar>((_resolve) => {
-      arrive = _resolve;
-    });
-    await act(async () => {
-      render(shell(pending));
-    });
-    expect(scroller().scrollTop).toBe(0);
-    await act(async () => {
-      arrive?.(sidebar);
-      await pending;
-    });
-
-    expect(scroller().scrollTop).toBe(120);
-  });
-
-  it("starts at the top in a tab that never scrolled the nav", async () => {
-    await act(async () => {
-      render(shell(Promise.resolve(sidebar)));
-    });
-
-    expect(scroller().scrollTop).toBe(0);
+  it.each([
+    undefined,
+    null,
+    "pin",
+    {},
+    { intent: "pin" },
+    { intent: "pin", pin: "" },
+    { intent: "pin", pin: long },
+    { intent: "unpin", pin: { equals: "x" } },
+    { intent: "opened", collection: "pages" },
+    { intent: "opened", collection: "pages", id: 1 },
+    { intent: "opened", collection: long, id: "1" },
+    { intent: "opened", collection: "pages", id: long },
+    { intent: "reset" },
+  ])("refuses %j", (body) => {
+    expect(() => parsePersonalIntent(body)).toThrow(expect.objectContaining({ status: 400 }));
   });
 });

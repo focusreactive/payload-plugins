@@ -12,10 +12,10 @@ import {
   useState,
 } from "react";
 
-import { SETTINGS_REQUEST_MS } from "../constants";
 import type { ResolvedSettingsEntry } from "../settings/entries";
 import type { LayoutIntent, PersonalLayout, PersonalWidget } from "../settings/personal-layout";
 import { useKitText } from "../ui/KitText";
+import { requestChain } from "../ui/request-chain";
 
 type Status = "loading" | "error" | "ready";
 
@@ -140,41 +140,6 @@ type Pending = Record<string, { on: boolean; token: number }>;
 
 const trim = (path: string) => path.replace(/\/+$/u, "");
 
-const useRequestChain = (endpoint: string) => {
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-
-  return useCallback(
-    (init?: RequestInit) => {
-      const send = async () => {
-        const response = await fetch(endpoint, {
-          credentials: "include",
-          signal: AbortSignal.timeout(SETTINGS_REQUEST_MS),
-          ...init,
-        });
-        if (!response.ok) {
-          throw new Error(String(response.status));
-        }
-        // The kit's own settings endpoint answers with this shape.
-        return (await response.json()) as PersonalLayout;
-      };
-      const previous = queue.current;
-      const answer = (async () => {
-        await previous;
-        return await send();
-      })();
-      queue.current = (async () => {
-        try {
-          await answer;
-        } catch {
-          return;
-        }
-      })();
-      return answer;
-    },
-    [endpoint]
-  );
-};
-
 const useDashboardSettings = (endpoint: string, open: boolean) => {
   const text = useKitText();
   const router = useRouter();
@@ -185,12 +150,12 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
   const [status, setStatus] = useState<Status>("loading");
   const [pending, setPending] = useState<Pending>({});
   const tokens = useRef(0);
-  const request = useRequestChain(endpoint);
+  const [request] = useState(requestChain);
 
   const read = useCallback(async () => {
     setStatus("loading");
     try {
-      const answer = await request();
+      const answer = await request<PersonalLayout>(endpoint);
       setState(answer);
       setStatus("ready");
       return answer;
@@ -198,7 +163,7 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
       setStatus("error");
       return undefined;
     }
-  }, [request]);
+  }, [request, endpoint]);
 
   const load = useCallback(async () => setLoaded(await read()), [read]);
 
@@ -219,13 +184,7 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
 
   const send = async (intent: LayoutIntent) => {
     try {
-      setState(
-        await request({
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(intent),
-        })
-      );
+      setState(await request<PersonalLayout>(endpoint, intent));
       setStatus("ready");
     } catch {
       toast.error(text("settingsSaveFailed"));

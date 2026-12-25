@@ -177,7 +177,12 @@ export const accessPolicy = defineAccessPolicy({
     },
     "audit-log": { export: isAdmin, mcp: "all" },
     "scheduled-publish": { mcp: "all" },
-    "admin-kit": { search: isStaff, customizeDashboard: isStaff, "openView:team": isAdmin },
+    "admin-kit": {
+      search: isStaff,
+      customizeDashboard: isStaff,
+      personalizeSidebar: isStaff,
+      "openView:team": isAdmin,
+    },
   },
   allowedEndpoints: [
     {
