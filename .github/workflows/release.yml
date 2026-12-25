@@ -21,6 +21,7 @@ concurrency:
 jobs:
   checks:
     name: Checks
+    if: github.repository == 'focusreactive/payload-plugins'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
