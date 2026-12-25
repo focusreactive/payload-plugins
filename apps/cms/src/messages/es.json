@@ -8,6 +8,11 @@
     "anErrorOccurredWhileLoadingTheBlog": "Ocurrió un error al cargar el blog: {errorMessage}",
     "anErrorOccurredWhileLoadingTheSite": "Ocurrió un error al cargar el sitio: {errorMessage}"
   },
+  "homePlaceholder": {
+    "title": "Este sitio aún no tiene página de inicio",
+    "description": "Abre el panel de administración, crea una página con el slug “home” y publícala. Aparecerá aquí.",
+    "openAdmin": "Abrir el panel de administración"
+  },
   "pageRange": {
     "docs": {
       "plural": "Documentos",
