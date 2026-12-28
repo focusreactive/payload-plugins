@@ -1,4 +1,4 @@
-// House rules: facts about the repo, each checked by code so a breaking change fails `npm run validate`.
+// House rules: facts about the package, each checked by code so a breaking change fails `bun run validate`.
 import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -151,7 +151,6 @@ describe("house rule: the lab, the evals and the repo docs name no module featur
       "lab",
       "evals",
       "scripts/lib",
-      ".github",
       "scripts/telemetryReport.mjs",
       "scripts/checkDist.mjs",
       "AGENTS.md",

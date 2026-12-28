@@ -37,6 +37,7 @@ To add an individual plugin to an existing Payload project, see the install comm
 | [`@focus-reactive/payload-plugin-stacked-editing`](./packages/payload-plugin-stacked-editing) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-stacked-editing)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-stacked-editing) | Stacked editing plugin - nested blocks and arrays open in layered panels with breadcrumbs, built on Payload drawers |
 | [`@focus-reactive/payload-plugin-audit-log`](./packages/payload-plugin-audit-log) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-audit-log)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-audit-log) | Audit log plugin — read-only log of who changed what and when, sign-ins, API keys and AI agents, CSV / NDJSON export |
 | [`@focus-reactive/payload-plugin-workflows`](./packages/payload-plugin-workflows) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows) | Workflows plugin — editorial stages, actions, guards and effects defined in code, run by editors and agents alike |
+| [`@focus-reactive/payload-plugin-content-agent`](./packages/payload-plugin-content-agent) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-content-agent)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-content-agent) | Content agent plugin — an AI chat in the admin that finds, writes, edits and translates content |
 
 
 ## A/B Testing Plugin for Payload CMS
@@ -134,6 +135,22 @@ bun add @focus-reactive/payload-plugin-translator
 
 - Package: [`@focus-reactive/payload-plugin-translator`](./packages/payload-plugin-translator)
 - [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-translator)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-translator)
+
+## AI Content Agent for Payload CMS
+
+![An editor asks the agent to shorten a meta description and reviews the change](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-content-agent/docs/assets/demo.gif)
+
+A chat panel in the Payload admin. Editors ask in plain language to find, write, edit and translate content. The agent reads your schema, works with the rights of the editor, and saves its changes as drafts that the editor reviews.
+
+```bash
+npm install @focus-reactive/payload-plugin-content-agent
+yarn add @focus-reactive/payload-plugin-content-agent
+pnpm add @focus-reactive/payload-plugin-content-agent
+bun add @focus-reactive/payload-plugin-content-agent
+```
+
+- Package: [`@focus-reactive/payload-plugin-content-agent`](./packages/payload-plugin-content-agent)
+- [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-content-agent)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-content-agent)
 
 ## Scheduled Publishing Plugin for Payload CMS
 

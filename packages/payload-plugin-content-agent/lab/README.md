@@ -1,6 +1,6 @@
 # Lab: a test host for the plugin
 
-A Next.js + Payload + Postgres app that runs the plugin from this repo. Use it to check a change in a real admin, to run the evals, and to check the interface without a model key.
+A Next.js + Payload + Postgres app that runs the plugin from this package. Use it to check a change in a real admin, to run the evals, and to check the interface without a model key.
 
 ## Start
 
@@ -79,7 +79,7 @@ node lab/scripts/generateCorpus.mjs --translate es --strings --check
 | `--effort <level>` | The reasoning effort of the model. |
 | `--concurrency <n>` | Requests at one time. Default: 4. |
 
-Run `npm run format` after a write: the formatter also formats these files, and the lint checks them.
+Run `bun run format` after a write: the formatter also formats these files, and the lint checks them.
 
 A translation holds a line `title:` and the same head lines as its source. The command checks each one against its source by code: the same link addresses, code blocks, marks, headings, table rows, list items, block parts and keys, and the same numbers, dates and options in the rows of a landing page.
 

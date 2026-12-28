@@ -596,7 +596,7 @@ Rules:
 - The public exports follow semantic versioning. A breaking change to one of them is a new major version of the package and a new `SDK_VERSION`.
 - A new major version of the `ai` package in the plugin is a new `SDK_VERSION` too, because the contract uses its `ToolSet` type.
 - An export marked beta can change in a minor release.
-- `api/sdk.api.md` is the exact public surface. `npm run validate` fails when the built SDK does not match it. After an intended change, run `npm run build` and `npm run api`, and commit the report with the change.
+- `api/sdk.api.md` is the exact public surface. `bun run validate` fails when the built SDK does not match it. After an intended change, run `bun run build` and `bun run api`, and commit the report with the change.
 
 ## Editable instructions
 

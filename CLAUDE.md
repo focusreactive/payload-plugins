@@ -47,8 +47,10 @@ Every package builds with `tsup` (`tsup.config.ts`), and relative imports omit t
   Their `dev` script keeps `dist` (`--no-clean`) and runs `tsc-alias` after each rebuild, so the types and copied styles of the last full build stay in place.
 - `payload-plugin-analytics`, `payload-plugin-comments` and `payload-plugin-seo` also build file to file, without `tsc-alias`: the specifiers in their `dist` have no extension, so a bundler resolves them and plain Node does not.
 - `payload-plugin-ab`, `payload-plugin-audit-log`, `payload-plugin-guard`, `payload-plugin-scheduling` and `create-ideal-cms` bundle their entries. `create-ideal-cms` is a CLI and keeps `.js` in its relative imports.
+- `payload-plugin-content-agent` builds file to file and keeps `.js` in its relative imports, so its `dist` needs no `tsc-alias`.
+  The build also writes `src/buildInfo.ts` and `src/ui/generatedStyles.ts`, which are in git: commit them with the source change.
 
-React Compiler runs at build time in every package that ships React components (all plugins except `payload-plugin-guard` and `payload-plugin-scheduling`, which have none), through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`.
+React Compiler runs at build time in every package that ships React components (all plugins except `payload-plugin-guard` and `payload-plugin-scheduling`, which have none, and `payload-plugin-content-agent`, which does not use it yet), through the esbuild plugin of the private `@repo/build-config` package (`packages/build-config`), set in each `tsup.config.ts`.
 
 - `include` names the client files of the package, `exclude` the files among them that the compiler must leave alone: server components, and a component whose memo depends on a value it does not read.
 - `target` is `"19"`, or `"18"` with the `react-compiler-runtime` dependency when the React peer range allows 18 (`payload-plugin-translator`, `payload-plugin-visual-editing`).

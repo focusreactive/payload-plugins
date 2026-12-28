@@ -1,12 +1,11 @@
 # @focus-reactive/payload-plugin-content-agent
 
 [![npm version](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-content-agent)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-content-agent)
-[![License: MIT](https://img.shields.io/npm/l/@focus-reactive/payload-plugin-content-agent)](LICENSE)
-[![validate](https://github.com/focusreactive/payload-plugin-content-agent/actions/workflows/validate.yml/badge.svg)](https://github.com/focusreactive/payload-plugin-content-agent/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/npm/l/@focus-reactive/payload-plugin-content-agent)](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/LICENSE)
 
 An AI content agent for Payload CMS 3. The plugin adds a chat panel to the Payload admin. Editors ask the agent in plain language to find, write, edit and translate content. The agent reads your Payload schema, so it works with your own collections, globals, blocks and rich text fields.
 
-![An editor opens the chat in the Payload admin, asks the agent to shorten the meta description of a post and reviews the change](https://raw.githubusercontent.com/focusreactive/payload-plugin-content-agent/main/.github/assets/demo.gif)
+![An editor opens the chat in the Payload admin, asks the agent to shorten the meta description of a post and reviews the change](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-content-agent/docs/assets/demo.gif)
 
 What the agent can do:
 
@@ -89,7 +88,7 @@ The chat panel is now available in the admin.
 1. Update `payload` and every `@payloadcms/*` package to 3.95 or newer. Before 3.94, Payload can erase a value that the person may not change, in a group or a row, when they edit another field.
 2. Check the access rules of your site. The chat now reads and writes as the person who chats, not as the user of the MCP key. The access rules of the user of the key do not limit the chat any more. The flags of the key still decide which MCP tools the chat gets. With `mcpOnly: true` they are the upper limit for everybody.
 3. Check your own MCP tools and hooks. When the chat calls them, `req.user` is the person and not the user of the key. The option `mcpToolAccess` decides who may call your own tools.
-4. If the chat answers with the status 503, read its text. The chat stops when the MCP endpoint does not run the calls as the person. The usual reasons are a proxy that drops the `x-content-agent-*` headers, an `mcpUrl` of another site, and an own `overrideAuth` that is not passed to `withContentAgent`. See [DOCS.md](DOCS.md#access-control-on-the-mcp-path).
+4. If the chat answers with the status 503, read its text. The chat stops when the MCP endpoint does not run the calls as the person. The usual reasons are a proxy that drops the `x-content-agent-*` headers, an `mcpUrl` of another site, and an own `overrideAuth` that is not passed to `withContentAgent`. See [DOCS.md](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/DOCS.md#access-control-on-the-mcp-path).
 
 ## Usage
 
@@ -97,7 +96,7 @@ The chat panel is now available in the admin.
 
 Every page of the admin has a round chat button in the bottom right corner. Click it to open the chat panel. When you open the chat in the edit view of a document, the agent knows which document you mean by "this post" or "this page".
 
-![The chat button in the bottom right corner of the Payload admin](https://raw.githubusercontent.com/focusreactive/payload-plugin-content-agent/main/.github/assets/chat-button.png)
+![The chat button in the bottom right corner of the Payload admin](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-content-agent/docs/assets/chat-button.png)
 
 ### Ask the agent
 
@@ -110,7 +109,7 @@ Write a request in plain language. For example:
 
 Before a change to many documents, the agent shows what it will do in each document and the list of documents. Click **Edit N documents** to start, or **Cancel**.
 
-![The agent asks for confirmation before it edits 40 documents](https://raw.githubusercontent.com/focusreactive/payload-plugin-content-agent/main/.github/assets/bulk-approval.png)
+![The agent asks for confirmation before it edits 40 documents](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-content-agent/docs/assets/bulk-approval.png)
 
 ### Review and publish
 
@@ -120,7 +119,7 @@ After the agent saves a change, the chat shows **Review N changes**. Click it to
 - Select the documents to publish and click **Publish**.
 - **Discard** returns each selected document to its state from before the conversation, as a draft.
 
-![The review panel shows the meta descriptions of two posts before and after the change](https://raw.githubusercontent.com/focusreactive/payload-plugin-content-agent/main/.github/assets/review-panel.png)
+![The review panel shows the meta descriptions of two posts before and after the change](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-content-agent/docs/assets/review-panel.png)
 
 ## Who may do what through the agent
 
@@ -234,7 +233,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 | `disabled` | `false` | Turns the plugin off without removing it from the config. |
 | `modules` | - | Extensions built on the module SDK, such as the [Pro modules](#pro-modules). |
 
-[DOCS.md](DOCS.md) describes every option and the internals of the plugin.
+[DOCS.md](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/DOCS.md) describes every option and the internals of the plugin.
 
 ## Content tools for other agents
 
@@ -277,7 +276,7 @@ withContentAgent(options, { defaultTools: 'read' })
 
 With `'read'` and `'none'`, every write through MCP is a checked draft, and a collection or global without drafts takes no write through MCP.
 
-`contentAgentPlugin` is not required for these tools. With it and with memory, a person sees the writes of an outside agent in the chat history, in a conversation named "MCP: <key name>", and reviews them there. See [DOCS.md](DOCS.md#content-tools-on-the-mcp-endpoint).
+`contentAgentPlugin` is not required for these tools. With it and with memory, a person sees the writes of an outside agent in the chat history, in a conversation named "MCP: <key name>", and reviews them there. See [DOCS.md](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/DOCS.md#content-tools-on-the-mcp-endpoint).
 
 ## Troubleshooting
 
@@ -308,7 +307,7 @@ To get access, [contact us](https://focusreactive.com/#contacts).
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) tells you how to set up the repository, run the checks and the test host, and send a pull request. To report a security problem, follow [SECURITY.md](SECURITY.md). [CHANGELOG.md](CHANGELOG.md) lists the changes of each release.
+[CONTRIBUTING.md](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/CONTRIBUTING.md) tells you how to set up the repository, run the checks and the test host, and send a pull request. To report a security problem, follow [SECURITY.md](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/SECURITY.md). [CHANGELOG.md](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-content-agent/CHANGELOG.md) lists the changes of each release.
 
 ## License
 
