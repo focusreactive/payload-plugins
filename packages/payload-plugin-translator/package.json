@@ -117,8 +117,8 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@payloadcms/richtext-lexical": "3.90.1",
-    "@payloadcms/ui": "3.90.1",
+    "@payloadcms/richtext-lexical": "3.97.0",
+    "@payloadcms/ui": "3.97.0",
     "@repo/build-config": "workspace:*",
     "@testing-library/dom": "10.4.1",
     "@testing-library/react": "16.3.0",
@@ -127,7 +127,7 @@
     "copyfiles": "2.4.1",
     "jsdom": "26.1.0",
     "openai": "^4.50.0",
-    "payload": "3.90.1",
+    "payload": "3.97.0",
     "react": "19.0.0",
     "tsc-alias": "1.9.12",
     "tsup": "8.0.0",

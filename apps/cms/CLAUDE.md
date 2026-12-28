@@ -24,7 +24,7 @@ Validate changes with: `bun run check-types && bun run lint`.
 
 ## Tech Stack
 
-Next.js 16 + React 19 with Payload CMS 3.90, PostgreSQL, Tailwind CSS 4, next-intl 4.
+Next.js 16 + React 19 with Payload CMS 3.97, PostgreSQL, Tailwind CSS 4, next-intl 4.
 
 ## Architecture
 

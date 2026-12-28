@@ -141,7 +141,8 @@ describe("caller", () => {
     expect(copy?.title).toBe("Own, copied");
     expect(copy?.secretNote).toBeUndefined();
     const stored = await booted.payload.findByID({ collection: "pages", id: copy?.id as number });
-    expect(stored.secretNote).toBe("own secret");
+    // Payload 3.97 and later leaves out of the copy what the caller cannot read in the source.
+    expect(stored.secretNote).toBeNull();
   });
 
   it("refuses to duplicate a document the caller cannot read, exactly like a missing one", async () => {

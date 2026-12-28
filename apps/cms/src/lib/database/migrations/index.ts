@@ -56,6 +56,7 @@ import * as migration_20261209_124439_mcp_plugin_skills from './20261209_124439_
 import * as migration_20261210_092205_add_workflows from './20261210_092205_add_workflows';
 import * as migration_20261223_143341_drop_translator_mcp_tools from './20261223_143341_drop_translator_mcp_tools';
 import * as migration_20261223_155735_page_templates from './20261223_155735_page_templates';
+import * as migration_20261228_124902_payload_3_97 from './20261228_124902_payload_3_97';
 
 export const migrations = [
   {
@@ -346,6 +347,11 @@ export const migrations = [
   {
     up: migration_20261223_155735_page_templates.up,
     down: migration_20261223_155735_page_templates.down,
-    name: '20261223_155735_page_templates'
+    name: '20261223_155735_page_templates',
+  },
+  {
+    up: migration_20261228_124902_payload_3_97.up,
+    down: migration_20261228_124902_payload_3_97.down,
+    name: '20261228_124902_payload_3_97'
   },
 ];
