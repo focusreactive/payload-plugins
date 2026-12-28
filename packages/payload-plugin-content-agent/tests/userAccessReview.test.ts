@@ -1,6 +1,6 @@
 // What a person with limits keeps, reads and copies, on a real Payload behind the real endpoints.
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ADMIN_URL, startSite } from "./realPayload/site.js";
 import type { Person, Site } from "./realPayload/site.js";
 import { richBody } from "./realPayload/schema.js";
@@ -230,6 +230,57 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
 
     // The change is over, so nothing keeps the hidden values any more.
     expect((await changesets.listStored(conversationId)).map(({ full }) => full)).toEqual([null]);
+  });
+
+  it("keeps the secret of a written group encrypted, and a discard after a publish brings it back", async () => {
+    const page = await site.add("pages", {
+      title: "P",
+      layout: [{ blockType: "card", label: "first", cost: "SECRET-7" }],
+    });
+    const target = { collection: "pages", id: page.id };
+    const editor = await site.person("editor");
+    const conversationId = randomUUID();
+    const path = `layout[${page.layout[0].id}]`;
+
+    await site.chat(editor, [["editContent", { ...target, instruction: "remove it" }]], {
+      conversationId,
+      inner: [
+        ["declareOutcome", { criteria: [{ type: "itemRemoved", path }] }],
+        ["removeItem", { path: "layout", id: page.layout[0].id }],
+        ["finishEdit", { summary: "done" }],
+      ],
+    });
+    const { changesets, db } = await site.memory();
+    const { rows } = await db.query(
+      "SELECT c::text AS stored FROM content_agent.ca_changesets c WHERE conversation_id = $1",
+      [conversationId]
+    );
+
+    expect(rows).toHaveLength(1);
+    expect((await changesets.listStored(conversationId))[0].full).toHaveProperty("layout");
+    expect(JSON.stringify(rows)).not.toContain("SECRET-7");
+
+    const discard = async () => {
+      const documents = [target];
+      const answer = await site.post(editor, "/content-agent/discard", {
+        conversationId,
+        documents,
+      });
+
+      return (await answer.json()).results[0];
+    };
+
+    await site.post(editor, "/content-agent/publish", { collection: "pages", ids: [page.id] });
+    // With another secret of Payload the stored text gives no JSON.
+    const decrypt = vi.spyOn(site.payload, "decrypt").mockReturnValue("\u0007x");
+    const refused = await discard();
+
+    decrypt.mockRestore();
+    expect(refused).toMatchObject({ status: "failed", error: expect.stringContaining("secret") });
+    expect((await discard()).status).toBe("restored");
+    expect((await site.stored("pages", page.id)).layout).toMatchObject([
+      { label: "first", cost: "SECRET-7" },
+    ]);
   });
 
   it("publishes with an id from the list of changes, which is a text", async () => {

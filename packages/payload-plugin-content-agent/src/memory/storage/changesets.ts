@@ -14,7 +14,7 @@ export interface ChangesetRef {
   after?: unknown;
   /** The written locale before the change, when `before` is not that state. */
   restore?: unknown;
-  /** The state before the change with the values that the person cannot see. */
+  /** The state before the change with the values that the person cannot see, encrypted. */
   full?: unknown;
   report?: unknown;
 }
@@ -29,8 +29,8 @@ export interface StoredChange {
   /** The state a discard brings back: the written locale before the first change. */
   restore: DocFields | null;
   /**
-   * The same state with the values that the person cannot see. Only a discard reads it, to put
-   * them back: no answer to a client and no model may hold it.
+   * The same state with the values that the person cannot see, each field encrypted
+   * (`sealValues`). Only a discard reads it: no answer to a client and no model may hold it.
    */
   full: DocFields | null;
   report: unknown;

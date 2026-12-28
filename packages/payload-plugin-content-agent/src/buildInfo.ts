@@ -1,2 +1,2 @@
 /** Written by scripts/buildInfo.mjs on every build. Do not edit. */
-export const BUILD_INFO = { version: "0.1.0", sourceHash: "20c5388f06d1" } as const;
+export const BUILD_INFO = { version: "0.1.0", sourceHash: "fb5653da24da" } as const;

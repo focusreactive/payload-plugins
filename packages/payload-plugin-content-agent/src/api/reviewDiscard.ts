@@ -6,6 +6,7 @@ import type { MemoryService } from "../memory/index.js";
 import { DISCARDED_OP } from "../memory/storage/changesets.js";
 import type { StoredChange } from "../memory/storage/changesets.js";
 import { localOptions, storedId } from "../agent/access/personRequest.js";
+import { openValues } from "../agent/access/sealedValues.js";
 import { holdsSessions, withoutSessions } from "../agent/access/loginSessions.js";
 import { duringWriteCall, newWriteCall } from "../agent/access/writeCall.js";
 import { loadUserAccess } from "../agent/access/userAccess.js";
@@ -44,6 +45,8 @@ interface DiscardTarget {
 }
 
 const MAX_DOCUMENTS = 100;
+const SECRET_CHANGED =
+  "The secret of Payload changed after this edit, so the hidden values cannot come back. Restore the document from its versions.";
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -91,7 +94,10 @@ async function writeRestored(
   change: StoredChange,
   patch: DocFields
 ): Promise<string[]> {
-  const { id, locale, full, restore } = change;
+  const { id, locale, restore } = change;
+  const full = openValues(req.payload, change.full);
+
+  if (!full) throw new Error(SECRET_CHANGED);
   const to = target.global ? { global: target.global } : { collection: change.collection };
   const write = { ...(target.global ? {} : { id }), locale, data: patch };
   const refused = await access.writeRefusal("update", to, write);

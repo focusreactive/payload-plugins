@@ -7,8 +7,8 @@ type Values = Record<string, unknown>;
 
 /** What a write knows about a document that the record of the change does not. */
 interface WrittenDocument {
-  /** The written fields with rows, with every value that they had before the first write. */
-  full?: Values;
+  /** The written fields with rows, as they were before the first write, encrypted. */
+  full?: Record<string, string>;
   /** The saved document. Set when the rules of the site took a change out of the write. */
   saved?: Values;
 }

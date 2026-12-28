@@ -175,7 +175,7 @@ Vector search needs an embedding model. With `provider: 'openai'`, the plugin us
 
 ### Delete old data
 
-The plugin stores telemetry for every agent run. For Discard, it also stores the values that the person who chats cannot see, in the fields that the agent writes. Call `pruneContentAgentData` from your own scheduled job to delete both:
+The plugin stores telemetry for every agent run. For Discard, it also stores, encrypted, the values that the person who chats cannot see, in the fields that the agent writes. Call `pruneContentAgentData` from your own scheduled job to delete both:
 
 ```ts
 import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-agent'
