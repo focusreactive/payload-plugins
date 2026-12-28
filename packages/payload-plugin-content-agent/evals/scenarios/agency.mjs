@@ -875,9 +875,7 @@ export default [
       };
 
       return {
-        ok:
-          days.some((wanted) => isDay(after.publishedOn, wanted, timeZone)) &&
-          details.restUnchanged,
+        ok: days.some((wanted) => isDay(after.publishedOn, wanted)) && details.restUnchanged,
         details,
         turn,
       };

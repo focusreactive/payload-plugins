@@ -78,6 +78,7 @@ export function todayOf(timeZone: string = serverTimeZone(), now: Date = new Dat
     note:
       `\n# Current Date\n${line} Count "now", "last month" and every other relative date in the last message of the person from it. ` +
       "Earlier messages can be from earlier days. " +
-      `A filter on a date takes a plain day as midnight UTC, so give the start and the end of the day with the offset: today is from ${start} to before ${end}.`,
+      `A filter on a date takes a plain day as midnight UTC, so give the start and the end of the day with the offset: today is from ${start} to before ${end}. ` +
+      `This is only for filters: to write a day into a field, give the plain day, such as ${date}.`,
   };
 }

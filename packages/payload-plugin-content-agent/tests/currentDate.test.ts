@@ -51,6 +51,18 @@ describe("the current date", () => {
       );
   });
 
+  it("takes the offset of the start itself where the clocks change before noon in UTC", () => {
+    expect(currentDateNote("Pacific/Auckland", new Date("2026-09-27T12:00:00+13:00"))).toContain(
+      "from 2026-09-27T00:00:00+12:00 to before 2026-09-28T00:00:00+13:00."
+    );
+  });
+
+  it("asks for the plain day in a field, not for the start of the day with the offset", () => {
+    expect(currentDateNote("Asia/Tokyo", lateEvening)).toContain(
+      "to write a day into a field, give the plain day, such as 2026-12-11."
+    );
+  });
+
   it("counts from today only in the last message of the person", () => {
     const note = currentDateNote("UTC", lateEvening);
 
@@ -130,7 +142,11 @@ describe("the model of a chat turn", () => {
         },
       ],
     };
-    const input = JSON.stringify({ collection: "pages", id: "1", instruction: "Add the date." });
+    const input = JSON.stringify({
+      collection: "pages",
+      id: "1",
+      instruction: "Add the date.",
+    });
     const model = chatModel(
       [
         { type: "tool-call", toolCallId: "c", toolName: "editContent", input },
@@ -171,7 +187,11 @@ describe("the model of a chat turn", () => {
     };
     const response = await runAgent({
       messages: [
-        { id: "m", role: "user", parts: [{ type: "text", text: "Put the date of today in it." }] },
+        {
+          id: "m",
+          role: "user",
+          parts: [{ type: "text", text: "Put the date of today in it." }],
+        },
       ],
       payload: payload as any,
       user: { id: 1, collection: "users" } as any,
@@ -192,7 +212,11 @@ describe("the model of a chat turn", () => {
     const model = chatModel(answer);
     const response = await runAgent({
       messages: [
-        { id: "m", role: "user", parts: [{ type: "text", text: "Which keywords rank now?" }] },
+        {
+          id: "m",
+          role: "user",
+          parts: [{ type: "text", text: "Which keywords rank now?" }],
+        },
       ],
       payload: openPayload(schema) as any,
       user: { id: 1, collection: "users" } as any,

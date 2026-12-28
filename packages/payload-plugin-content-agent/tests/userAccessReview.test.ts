@@ -327,7 +327,7 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
     "finds the documents of one day in %s",
     async (timeZone) => {
       const { note } = todayOf(timeZone, new Date("2020-06-10T12:00:00Z"));
-      const [, start, end] = /today is from (\S+) to before (\S+)\.$/u.exec(note)!;
+      const [, start, end] = /today is from (\S+) to before (\S+)\. /u.exec(note)!;
       const at = (moment: string, minutes: number) =>
         new Date(new Date(moment).getTime() + minutes * 60_000).toISOString();
       const made = async (title: string, createdAt: string) =>

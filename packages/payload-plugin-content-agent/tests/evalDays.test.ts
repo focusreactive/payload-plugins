@@ -18,13 +18,14 @@ describe("the days of an eval", () => {
     for (const now of HOURS) {
       const { timeZone, day } = zoneWithAnotherDay(now);
 
-      expect(isDay(`${day}T00:00:00.000Z`, day, timeZone)).toBe(true);
-      expect(isDay(`${day}T12:00:00.000Z`, day, timeZone)).toBe(true);
-      expect(isDay("2026-12-28T00:00:00.000Z", day, timeZone)).toBe(false);
-      expect(isDay("2026-12-28T12:00:00.000Z", day, timeZone)).toBe(false);
+      expect(isDay(`${day}T00:00:00.000Z`, day)).toBe(true);
+      expect(isDay(`${day}T12:00:00.000Z`, day)).toBe(true);
+      expect(isDay("2026-12-28T00:00:00.000Z", day)).toBe(false);
+      expect(isDay("2026-12-28T12:00:00.000Z", day)).toBe(false);
     }
 
-    expect(isDay("2026-12-28T10:00:00.000Z", "2026-12-29", "Pacific/Kiritimati")).toBe(true);
-    expect(isDay(null, "2026-12-29", "Pacific/Kiritimati")).toBe(false);
+    // The start of 2026-12-29 in Kiritimati: a site that shows days in UTC shows the day before.
+    expect(isDay("2026-12-28T10:00:00.000Z", "2026-12-29")).toBe(false);
+    expect(isDay(null, "2026-12-29")).toBe(false);
   });
 });
