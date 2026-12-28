@@ -13,9 +13,11 @@ export interface MemoryToolsOptions {
   userId: string;
   /** The person reads a part of the site only: the shared entries describe all of it. */
   hidesShared?: boolean;
+  /** The line with the current date. */
+  today?: string;
 }
 
-function createReflectTool({ memory, options, userId, hidesShared }: MemoryToolsOptions) {
+function createReflectTool({ memory, options, userId, hidesShared, today }: MemoryToolsOptions) {
   return tool({
     description:
       'Search your memory - past conversations and long-term knowledge. Use this when the user references something from a previous conversation, asks "do you remember", or when historical context would help. Memory holds what no document holds: what was discussed, who asked for a change and why something was decided. The CMS holds what exists now, so read the document for the current value of a field. A field that names a person is content; who made a change is found here.',
@@ -24,7 +26,7 @@ function createReflectTool({ memory, options, userId, hidesShared }: MemoryTools
     }),
     execute: withErrorHandling(async ({ question }) => {
       const model = options.backgroundModel ?? options.model;
-      const answer = await runReflection(question, { userId, hidesShared }, memory, model);
+      const answer = await runReflection(question, { userId, hidesShared, today }, memory, model);
 
       return { answer };
     }),

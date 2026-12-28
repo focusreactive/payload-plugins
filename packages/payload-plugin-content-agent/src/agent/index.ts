@@ -1,4 +1,5 @@
 import { pageTitleOf } from "./pageTitle.js";
+import { todayOf } from "./currentDate.js";
 import { createTurnBudget } from "./turnBudget.js";
 import { createUIMessageStreamResponse } from "ai";
 import type { UIMessage } from "ai";
@@ -111,6 +112,7 @@ export async function runAgent({
     ),
     conversationId,
     timeZone,
+    today: todayOf(timeZone),
     signal,
     userId,
     waitUntil,

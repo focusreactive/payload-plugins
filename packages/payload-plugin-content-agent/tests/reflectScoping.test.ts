@@ -9,6 +9,7 @@ vi.mock("ai", async (importOriginal) => {
   };
 });
 
+import { createTools } from "../src/agent/tools/index.js";
 import { runReflection } from "../src/memory/reflect.js";
 
 describe("runReflection: user scoping (IDOR)", () => {
@@ -79,6 +80,21 @@ describe("runReflection: user scoping (IDOR)", () => {
     expect(memory.temporal.searchAllMessages).toHaveBeenCalledWith("user-a", "what happened", 10);
     expect(memory.embeddings.searchSummaries).toHaveBeenCalledWith("user-a", "what happened", 5);
     expect(memory.embeddings.hybridSearchLtm).toHaveBeenCalledWith("user-a", "what happened", 5);
+  });
+
+  it("gives the date of the chat request to the model", async () => {
+    const today = "Today is Thursday, 2026-12-10 (time zone UTC).";
+    const ai = await import("ai");
+
+    const context: any = { memory: makeMemory(), conversationId: "c", userId: "user-a", today };
+    const tools: any = createTools({}, { globals: [], collections: [] }, {} as any, context);
+
+    await tools.reflect.execute({ question: "last week?" }, {});
+    const [{ messages }] = vi.mocked(ai.generateText as any).mock.calls[0];
+
+    expect(messages[0].content).toMatch(
+      /^Today is Thursday, 2026-12-10 .*\nQuestion: last week\?/u
+    );
   });
 
   it.each([

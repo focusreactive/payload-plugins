@@ -177,9 +177,10 @@ export function buildInstructionMessages(
   });
   const instructions: SystemModelMessage[] = [cachedInstructions(systemPromptParts.stable)];
 
-  if (systemPromptParts.volatile) {
-    instructions.push({ role: "system", content: systemPromptParts.volatile });
-  }
+  instructions.push({
+    role: "system",
+    content: [turn.today.note, systemPromptParts.volatile].filter(Boolean).join("\n"),
+  });
 
   return instructions;
 }
@@ -241,6 +242,7 @@ export function assembleTools(
     writeTracker: turn.writeTracker,
     recordEdits,
     personMessage: lastPersonMessage(turn.messages),
+    today: turn.today.line,
     foundUrls,
     approvals: turn.approvals,
     access: turn.access,

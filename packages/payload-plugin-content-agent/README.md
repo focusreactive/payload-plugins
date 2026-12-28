@@ -159,7 +159,7 @@ contentAgentPlugin({
 
 ## Where your data goes
 
-- **The model provider.** The chat messages, the schema and the content that the agent reads go to the provider that you configure (Anthropic or OpenAI). With vector search, the text of memory entries and of conversation summaries also goes to the embedding model.
+- **The model provider.** The chat messages, the time zone of the browser, the schema and the content that the agent reads go to the provider that you configure (Anthropic or OpenAI). With vector search, the text of memory entries and of conversation summaries also goes to the embedding model.
 - **Web search.** The search words of the agent go to DuckDuckGo. The search needs no API key.
 - **Web pages.** The server of your site loads a web page when the agent reads a page or imports an article from a URL. The plugin refuses addresses in private networks, except your own site.
 - **Your own site.** The agent calls the MCP endpoint of your site. It loads pictures of your upload collections with the login of the person who chats. Before it saves a new link to your site, the plugin asks your live site whether the linked page exists.

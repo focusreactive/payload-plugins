@@ -219,7 +219,7 @@ The chat endpoint allows 20 requests per minute per user, counted in the memory 
 5. The plugin connects to the MCP endpoint and runs the `turn` of each module in parallel.
 6. It loads the editable instructions and builds the system prompt in two parts:
    - a **stable** part (persona, rules, schema, rich text format, custom instructions, `always` instructions), sent with Anthropic prompt caching;
-   - a **volatile** part (memory, tool availability, the notes of the modules, the page that the editor has open).
+   - a **volatile** part (the current date in the time zone of the person, memory, tool availability, the notes of the modules, the page that the editor has open).
 7. It builds the tool set and starts a `ToolLoopAgent` with a limit of 30 steps and 16000 output tokens. The response is an AI SDK UI message stream.
 8. If the final answer claims a write but no write happened, the plugin adds a warning to the answer. If the model stops before it finishes (a finish reason other than `stop` or `tool-calls`, for example `length` or `other`), the plugin adds a note that nothing more was done, to the live answer and to the saved answer.
 9. At the end, the plugin writes telemetry, saves the answer, sets the conversation title from the first message and starts background memory tasks.
@@ -731,7 +731,7 @@ All endpoints need a logged-in user who passes the `access` option. Otherwise th
 
 | Method and path | Input | Response | Memory |
 |---|---|---|---|
-| `POST /content-agent/chat` (`apiRoute`) | `{ messages, conversationId?, pageContext? }` | AI SDK UI message stream | optional |
+| `POST /content-agent/chat` (`apiRoute`) | `{ messages, conversationId?, pageContext?, timeZone? }` | AI SDK UI message stream | optional |
 | `GET /content-agent/conversations` | `limit` (1-50, default 10), `cursor` | `{ conversations, nextCursor, memoryEnabled }` | optional |
 | `GET /content-agent/messages` | `conversationId` | `{ messages }` | optional |
 | `GET /content-agent/init` | none | `{ initialized, memoryEnabled, build: { version, sourceHash }, modules, migrations }`. `sourceHash` names the exact source of the running build, `migrations` lists the applied migrations in order. Read it after an upgrade to check what runs. | optional |
@@ -748,6 +748,7 @@ All endpoints need a logged-in user who passes the `access` option. Otherwise th
 - The whole request body is capped. Above the cap, the endpoint returns 413.
 - `conversationId`: the UI creates it and keeps it in session storage. A conversation of another user returns 404.
 - `pageContext`: `{ collection?, documentId?, global? }`, the document that the editor has open. Unknown slugs are ignored.
+- `timeZone`: the IANA name of the time zone of the person, for example `Europe/Berlin`. The agent takes the current date in it. The UI sends the zone of the browser. Without it, or with an unknown name, the agent takes the zone of the server, or UTC when the server has none.
 
 The plugin sets no `maxDuration`. On serverless platforms, set it on your route config if the platform default is too short, and keep `bulkTimeBudgetMs` below it.
 
