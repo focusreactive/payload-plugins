@@ -1,5 +1,6 @@
 import { createMCPClient } from "@ai-sdk/mcp";
 import { SITE_SCAN, asPerson, fetchAsPerson } from "../personSession.js";
+import type { CallPerson } from "../personSession.js";
 import { CHAT_REQUEST_HEADER } from "../requestOrigin.js";
 import { withCallTimeouts } from "./mcpCallTimeout.js";
 import { quiet } from "../promises.js";
@@ -180,13 +181,13 @@ export const getMcpToolsFrom = (
   timeoutMs: number = MCP_CONNECT_TIMEOUT_MS
 ): Promise<McpServerTools> => connect({ url, headers, authKey, timeoutMs });
 
-/** The tools of the site's MCP endpoint. Each call runs as the person of these headers. */
+/** The tools of the site's MCP endpoint. Each call runs as this person. */
 export async function getMcpTools(
   mcpUrl: string,
   mcpApiKey: string,
-  personHeaders: Record<string, string>
+  person: CallPerson
 ): Promise<McpServerTools> {
-  const tools = await asPerson(personHeaders, () =>
+  const tools = await asPerson(person, () =>
     connect({
       url: mcpUrl,
       headers: chatMcpHeaders(mcpApiKey),
@@ -202,7 +203,7 @@ export async function getMcpTools(
       {
         ...tool,
         execute: (...args: Parameters<typeof tool.execute>) =>
-          asPerson(personHeaders, () => tool.execute(...args)),
+          asPerson(person, () => tool.execute(...args)),
       },
     ])
   );

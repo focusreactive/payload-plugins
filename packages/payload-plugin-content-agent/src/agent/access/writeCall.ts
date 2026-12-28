@@ -7,7 +7,7 @@ type Values = Record<string, unknown>;
 
 /** What a write knows about a document that the record of the change does not. */
 interface WrittenDocument {
-  /** The state before the write with every field. Set when the person does not see all of it. */
+  /** The written fields with rows, with every value that they had before the first write. */
   full?: Values;
   /** The saved document. Set when the rules of the site took a change out of the write. */
   saved?: Values;
@@ -43,12 +43,15 @@ export const documentKey = (
 ): string =>
   JSON.stringify(global ? [`global:${global}`, global, locale] : [collection, String(id), locale]);
 
-/** Notes a fact about a written document: the oldest full state and the newest saved one stay. */
+/** Notes a fact about a written document: the oldest state of a field and the newest save stay. */
 export function noteDocument(key: string, { full, saved }: WrittenDocument): void {
   const documents = writeCall()?.documents;
   const known = documents?.get(key);
 
-  documents?.set(key, { full: known?.full ?? full, saved: saved ?? known?.saved });
+  documents?.set(key, {
+    full: full || known?.full ? { ...full, ...known?.full } : undefined,
+    saved: saved ?? known?.saved,
+  });
 }
 
 export const writtenDocument = (key: string): WrittenDocument =>

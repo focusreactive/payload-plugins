@@ -6,6 +6,7 @@ import type { MemoryService } from "../memory/index.js";
 import { DISCARDED_OP } from "../memory/storage/changesets.js";
 import type { StoredChange } from "../memory/storage/changesets.js";
 import { localOptions, storedId } from "../agent/access/personRequest.js";
+import { holdsSessions, withoutSessions } from "../agent/access/loginSessions.js";
 import { duringWriteCall, newWriteCall } from "../agent/access/writeCall.js";
 import { loadUserAccess } from "../agent/access/userAccess.js";
 import type { UserAccess } from "../agent/access/userAccess.js";
@@ -56,7 +57,7 @@ function targetOf(schema: SchemaContext, collection: string): DiscardTarget | nu
 }
 
 // Runs as the person, like a save in the admin: their access, and another person's lock holds.
-function readCurrent(
+async function readCurrent(
   req: PayloadRequest,
   target: DiscardTarget,
   change: StoredChange
@@ -68,14 +69,15 @@ function readCurrent(
     ...(change.locale ? { locale: change.locale, fallbackLocale: false as const } : {}),
   };
 
-  return target.global
-    ? req.payload.findGlobal({ slug: target.global, ...options })
-    : req.payload.findByID({
-        collection: change.collection,
-        id: storedId(req.payload, change.collection, change.id),
-        disableErrors: true,
-        ...options,
-      });
+  if (target.global) return req.payload.findGlobal({ slug: target.global, ...options });
+  const doc: DocFields | null = await req.payload.findByID({
+    collection: change.collection,
+    id: storedId(req.payload, change.collection, change.id),
+    disableErrors: true,
+    ...options,
+  });
+
+  return holdsSessions(req.payload, change.collection) ? withoutSessions(doc) : doc;
 }
 
 /**

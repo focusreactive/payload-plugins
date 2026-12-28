@@ -54,10 +54,7 @@ export function writeAccess({
   allows,
   refusals,
   defaultLocale,
-}: WriteAccessContext): Pick<
-  UserAccess,
-  "writeRefusal" | "fitWrite" | "needsRowIds" | "noteSaved"
-> {
+}: WriteAccessContext): Pick<UserAccess, "writeRefusal" | "fitWrite" | "noteSaved"> {
   const withStoredId = <Of extends { id?: DocId }>(target: AccessTarget, of: Of): Of => ({
     ...of,
     id: storedId(person.payload, target.collection, of.id),
@@ -93,7 +90,6 @@ export function writeAccess({
 
       return decide(operation, target, fit, refusals);
     },
-    needsRowIds: (target) => entityOf(target)?.updateRules ?? false,
     noteSaved: (target, write, saved) => noteDocument(keyOfWrite(target, write), { saved }),
   };
 }

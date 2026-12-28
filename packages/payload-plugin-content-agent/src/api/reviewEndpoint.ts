@@ -3,6 +3,7 @@ import type { SchemaContext } from "../types.js";
 import type { MemoryService } from "../memory/index.js";
 import { isDocId } from "../borders.js";
 import type { DocId } from "../borders.js";
+import { storedId } from "../agent/access/personRequest.js";
 import { principalOf } from "./principal.js";
 import { readJsonBody } from "./requestBody.js";
 import { createDiffHandler } from "./reviewDiff.js";
@@ -53,7 +54,7 @@ async function publishDocuments(
     try {
       await req.payload.update({
         collection,
-        id,
+        id: storedId(req.payload, collection, id),
         data: { _status: "published" },
         overrideAccess: false,
         // Without it Payload skips the lock check and deletes the lock of the person editing.

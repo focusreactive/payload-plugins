@@ -8,7 +8,6 @@ import type { WriteFindings } from "./fieldWrite.js";
 import { localOptions } from "./personRequest.js";
 import type { Requester } from "./personRequest.js";
 import { runRule } from "./rules.js";
-import { sameValue } from "./sameValue.js";
 
 type Values = Record<string, unknown>;
 
@@ -139,20 +138,22 @@ export async function closedByRule(
 export interface WriteFit extends WriteFindings {
   /** The data that the person may write. */
   data: Values;
-  /** The fields with rows before the write, whole, when the person does not see all of them. */
+  /** The written fields that have fields of their own, whole, as they were before the write. */
   full?: Values;
 }
 
-const LOGIN_ROWS = "sessions";
-
-function rowFieldsOf(fields: Field[], stored: Values): Values {
+/**
+ * The fields of the write that can hide a part of themselves. A field that the write does not name
+ * stays out: it can hold a secret of the site, and a discard does not need it.
+ */
+function writtenRowFields(fields: Field[], stored: Values, sent: Values): Values {
   return Object.assign(
     {},
     ...fields.map((field) => {
       const layout = layoutFields(field);
 
-      if (layout) return rowFieldsOf(layout, stored);
-      const keeps = isNamed(field) && holdsFields(field) && field.name !== LOGIN_ROWS;
+      if (layout) return writtenRowFields(layout, stored, sent);
+      const keeps = isNamed(field) && holdsFields(field) && field.name in sent;
 
       return keeps && field.name in stored ? { [field.name]: stored[field.name] } : {};
     })
@@ -189,9 +190,7 @@ export async function fitWrite(
     blocksBySlug: blocksOf(person.payload),
   });
 
-  // Kept for a discard, which needs the rows. A login has rows too: its sessions.
-  const full =
-    stored && !sameValue(view, stored) ? rowFieldsOf(entity.config.fields, stored) : undefined;
+  const full = stored ? writtenRowFields(entity.config.fields, stored, sent) : {};
 
-  return { ...findings, data, ...(full ? { full } : {}) };
+  return { ...findings, data, ...(Object.keys(full).length ? { full } : {}) };
 }

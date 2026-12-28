@@ -1,5 +1,6 @@
 // The content of the test site. Each collection has one kind of access rule, so a test names the
 // rule it is about. Two roles: an admin without limits and an editor with them.
+import { tmpdir } from "node:os";
 import type { CollectionConfig, Field, GlobalConfig, PayloadRequest } from "payload";
 import { APIError } from "payload";
 import { BlocksFeature, LinkFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
@@ -57,7 +58,31 @@ export const Users: CollectionConfig = {
     update: ({ req, id }) => isAdmin({ req }) || (!!req.user && req.user.id === id),
     create: isAdmin,
   },
-  fields: [text("name"), text("role", { update: isAdmin }), text("team")],
+  fields: [
+    text("name"),
+    text("role", { update: isAdmin }),
+    text("team"),
+    {
+      name: "twoFactor",
+      type: "group",
+      fields: [
+        // Encrypted in the database, as a site keeps a secret.
+        text("seed", undefined, {
+          hooks: {
+            beforeChange: [
+              ({ req, value }: { req: PayloadRequest; value?: string }) =>
+                value ? req.payload.encrypt(value) : value,
+            ],
+            afterRead: [
+              ({ req, value }: { req: PayloadRequest; value?: string }) =>
+                value ? req.payload.decrypt(value) : value,
+            ],
+          },
+        }),
+        text("backupCodes", undefined, { hidden: true }),
+      ],
+    },
+  ],
 };
 
 /** A rule that passes its request on to a query, as the Payload docs show it. */
@@ -270,6 +295,71 @@ export const collections: CollectionConfig[] = [
     ],
   },
   {
+    slug: "media",
+    access: { read: anyone },
+    upload: { staticDir: `${tmpdir()}/content-agent-tests` },
+    fields: [text("alt")],
+  },
+  {
+    slug: "own-notes",
+    versions,
+    access: {
+      read: anyone,
+      update: async ({ req, id }) => {
+        if (isAdmin({ req })) return true;
+        if (typeof id !== "number") return false;
+        const note = await req.payload.findByID({ collection: "own-notes", id, draft: true });
+
+        return (note as { owner?: unknown }).owner === req.user?.id;
+      },
+    },
+    fields: [text("title"), { name: "owner", type: "number" }],
+  },
+  {
+    // The editor reads all of it and may change only `meta`.
+    slug: "articles",
+    versions,
+    access: { read: anyone, create: anyone, update: anyone },
+    fields: [
+      text("title"),
+      { name: "meta", type: "group", fields: [text("description")] },
+      text("canonical", { create: isAdmin, update: isAdmin }),
+      { ...body, name: "content", access: { create: isAdmin, update: isAdmin } } as Field,
+      {
+        name: "layout",
+        type: "blocks",
+        access: { create: isAdmin, update: isAdmin },
+        blocks: [{ slug: "banner", fields: [text("words")] }],
+      },
+      { name: "data", type: "json" },
+    ],
+  },
+  {
+    slug: "dossiers",
+    versions,
+    access: { read: anyone, create: anyone, update: anyone },
+    fields: [
+      text("title"),
+      {
+        name: "seo",
+        type: "group",
+        fields: [
+          text("heading"),
+          { name: "deep", type: "group", fields: [text("flag", { update: isAdmin })] },
+        ],
+      },
+      {
+        name: "rows",
+        type: "array",
+        fields: [
+          text("label"),
+          { name: "meta", type: "group", fields: [text("sku", { update: isAdmin })] },
+          { name: "parts", type: "array", fields: [text("price", { update: isAdmin })] },
+        ],
+      },
+    ],
+  },
+  {
     slug: "tasks",
     versions,
     access: {
@@ -344,6 +434,47 @@ export const globals: GlobalConfig[] = [
   },
   { slug: "vault", versions, access: { read: isAdmin }, fields: [text("code")] },
 ];
+
+/** A rich text value with one paragraph and one image. */
+export const imageBody = (words: string, image: unknown) => ({
+  root: {
+    type: "root",
+    version: 1,
+    direction: null,
+    format: "",
+    indent: 0,
+    children: [
+      {
+        type: "paragraph",
+        version: 1,
+        direction: null,
+        format: "",
+        indent: 0,
+        textFormat: 0,
+        children: [
+          {
+            type: "text",
+            version: 1,
+            text: words,
+            format: 0,
+            detail: 0,
+            mode: "normal",
+            style: "",
+          },
+        ],
+      },
+      {
+        type: "upload",
+        version: 3,
+        format: "",
+        id: "65a1b2c3d4e5f60718293a4d",
+        relationTo: "media",
+        value: image,
+        fields: null,
+      },
+    ],
+  },
+});
 
 /** A rich text value with one paragraph with a link, and one block. */
 export const richBody = (

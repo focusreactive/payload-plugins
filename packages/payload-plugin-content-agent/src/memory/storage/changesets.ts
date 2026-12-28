@@ -101,11 +101,9 @@ export class ChangesetStorage {
              THEN COALESCE(${t("ca_changesets")}.restore_snapshot, EXCLUDED.restore_snapshot)
              ELSE ${t("ca_changesets")}.restore_snapshot
            END,
-           full_snapshot = CASE
-             WHEN ${t("ca_changesets")}.before_snapshot IS NULL
-             THEN COALESCE(${t("ca_changesets")}.full_snapshot, EXCLUDED.full_snapshot)
-             ELSE ${t("ca_changesets")}.full_snapshot
-           END`,
+           -- each write brings only its own fields: the earliest state of each field stays.
+           full_snapshot = NULLIF(
+             COALESCE(EXCLUDED.full_snapshot, '{}') || COALESCE(${t("ca_changesets")}.full_snapshot, '{}'), '{}')`,
         [
           conversationId,
           ref.collection,
