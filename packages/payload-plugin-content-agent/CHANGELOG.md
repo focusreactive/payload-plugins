@@ -1,3 +1,12 @@
+## [0.2.1](https://github.com/focusreactive/payload-plugin-content-agent/compare/v0.2.0...v0.2.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* keep one day per request and count days in the zone of the person ([9179a3e](https://github.com/focusreactive/payload-plugin-content-agent/commit/9179a3e31557df89d156cfeba134af7c26d1b060))
+* tell the agent which day it is ([7e8ea04](https://github.com/focusreactive/payload-plugin-content-agent/commit/7e8ea044b08345ead095816879166b2a09097249))
+* write a plain day into a field ([71b19b5](https://github.com/focusreactive/payload-plugin-content-agent/commit/71b19b5a04ed3d12e40a6a7ef167db2474bea0e4))
+
 # [0.2.0](https://github.com/focusreactive/payload-plugin-content-agent/compare/v0.1.0...v0.2.0) (2026-12-28)
 
 
