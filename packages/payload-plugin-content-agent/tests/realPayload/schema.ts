@@ -340,6 +340,7 @@ export const collections: CollectionConfig[] = [
     access: { read: anyone, create: anyone, update: anyone },
     fields: [
       text("title"),
+      { ...body, name: "story", localized: true } as Field,
       {
         name: "layout",
         type: "blocks",

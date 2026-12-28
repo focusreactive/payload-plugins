@@ -283,6 +283,45 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
     ]);
   });
 
+  it("translates a text into a locale that has none, and a discard empties it again", async () => {
+    const editor = await site.person("editor");
+
+    for (const who of [editor, await site.person("admin")]) {
+      const story = richBody("green tea");
+      const block = story.root.children[0].fields?.id;
+      const { id } = await site.add("dossiers", { title: "Tea", story });
+      const target = { collection: "dossiers", id };
+      const conversationId = randomUUID();
+      const translate = (words: string) =>
+        site.chat(who, [["translateContent", { ...target, to: "es" }]], {
+          conversationId,
+          inner: [
+            ["setValues", { edits: [{ ref: `story[${block}].words`, value: words }] }],
+            ["finishEdit", { summary: "done" }],
+          ],
+        });
+      const inSpanish = async () =>
+        JSON.stringify((await site.stored(target.collection, id, "es")).story);
+
+      for (const words of ["hoja verde", "hoja nueva"]) {
+        const { out } = await translate(words);
+
+        expect(await inSpanish(), out).toContain(words);
+      }
+
+      const answer = await site.post(who, "/content-agent/discard", {
+        conversationId,
+        documents: [target],
+      });
+
+      expect((await answer.json()).results[0]).toMatchObject({ status: "restored", locale: "es" });
+      expect(await inSpanish()).not.toContain("hoja");
+      expect(JSON.stringify((await site.stored(target.collection, id)).story)).toContain(
+        "green tea"
+      );
+    }
+  });
+
   it("publishes with an id from the list of changes, which is a text", async () => {
     const editor = await site.person("editor");
     const { id } = await site.payload.create({

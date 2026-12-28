@@ -1,9 +1,9 @@
 // The changeset SQL on a real Postgres. Needs CA_TEST_DATABASE_URL, like tests/migrationsPostgres.test.ts.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import pg from "pg";
-import { runMigrations } from "../src/memory/database.js";
+import { pruneContentAgentData } from "../src/index.js";
+import { getPool, runMigrations } from "../src/memory/database.js";
 import { ChangesetStorage } from "../src/memory/storage/changesets.js";
-import { pruneOldTelemetry } from "../src/memory/storage/telemetry.js";
 
 const ADMIN_URL = process.env.CA_TEST_DATABASE_URL;
 const NAME = `ca_test_changesets_${process.pid}_${Date.now()}`;
@@ -18,6 +18,7 @@ const admin = async (sql: string) => {
 
 describe.skipIf(!ADMIN_URL)("changesets on Postgres", () => {
   let pool: pg.Pool;
+  let databaseUrl: string;
   let changesets: ChangesetStorage;
   let conversationId: string;
 
@@ -27,7 +28,8 @@ describe.skipIf(!ADMIN_URL)("changesets on Postgres", () => {
     const url = new URL(ADMIN_URL!);
 
     url.pathname = `/${NAME}`;
-    pool = new pg.Pool({ connectionString: url.toString(), max: 2 });
+    databaseUrl = url.toString();
+    pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
     await runMigrations(pool, []);
     const { rows } = await pool.query(
       "INSERT INTO content_agent.ca_conversations (user_id) VALUES ('u1') RETURNING id"
@@ -162,7 +164,10 @@ describe.skipIf(!ADMIN_URL)("changesets on Postgres", () => {
          WHERE collection = 'hidden' AND doc_id = '2'`
       );
 
-      expect((await pruneOldTelemetry(pool, 30)).hiddenValues).toBe(1);
+      const pruned = await pruneContentAgentData(databaseUrl, { olderThanDays: 30 });
+
+      await getPool(databaseUrl).end();
+      expect(pruned.hiddenValues).toBe(1);
       expect(await stored(2)).toMatchObject({ full: null, before: { a: 1 }, after: { a: 2 } });
       expect((await stored(3)).full).toEqual({ seo: { code: "young" } });
     });
