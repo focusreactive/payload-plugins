@@ -122,6 +122,8 @@ export interface CreateToolsContext {
   agentInstructions?: AgentInstruction[];
   writeTracker?: { count: number; reports?: number };
   personMessage?: string;
+  /** The line with the current date, one for the whole request. */
+  today?: string;
   foundUrls?: FoundUrls;
   approvals?: TurnApprovals;
   budget?: TurnBudget;
@@ -234,12 +236,12 @@ function turnReadTools(
 
 function turnMemoryTools(
   options: ResolvedPluginOptions,
-  { memory, conversationId, userId, access }: CreateToolsContext
+  { memory, conversationId, userId, access, today }: CreateToolsContext
 ) {
   if (!memory || !conversationId || !userId) return {};
   const hidesShared = access?.readsPart ?? false;
 
-  return createMemoryTools({ memory, options, conversationId, userId, hidesShared });
+  return createMemoryTools({ memory, options, conversationId, userId, hidesShared, today });
 }
 
 export function createTools<McpToolType extends McpTool>(
@@ -253,7 +255,6 @@ export function createTools<McpToolType extends McpTool>(
     conversationId,
     telemetry,
     payload,
-    user,
     moduleTools,
     agentInstructions,
     personMessage,
@@ -272,7 +273,7 @@ export function createTools<McpToolType extends McpTool>(
     mcpTools: wrapped.safeMcpTools,
     schema,
     // Without them the document layer has no Local API to fall back on.
-    ...(options.mcpOnly ? {} : { payload, user, req: context.req }),
+    ...(options.mcpOnly ? {} : { payload, user: context.user, req: context.req }),
     approvals,
     access,
   });
@@ -311,6 +312,7 @@ export function createTools<McpToolType extends McpTool>(
       pendingStore: memory?.pendingBulk,
       probeLink: createLinkProbe(payload?.config?.serverURL),
       personMessage,
+      today: context.today,
       approvals,
       budget: context.budget,
     }),

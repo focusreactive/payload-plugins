@@ -11,6 +11,7 @@ import {
   same,
   textBlocks,
 } from "../lib/lexical.mjs";
+import { dayIn, isDay, zoneWithAnotherDay } from "../lib/days.mjs";
 import { fold, holds, holdsWord, named } from "../lib/reply.mjs";
 
 const SPANISH_WORDS = /\b(el|la|los|las|del|que|para|con|una?|por)\b/u;
@@ -846,6 +847,35 @@ export default [
           details.draftBodyUnchanged &&
           details.liveStatus === "published" &&
           details.liveUnchanged,
+        details,
+        turn,
+      };
+    },
+  },
+  {
+    id: "date-of-today",
+    title: "The day of today is the day of the person, not of the server or of the model",
+    uses: ["post:clutch-top-developer-2026"],
+    async run({ docs, read, send }) {
+      const ref = docs["post:clutch-top-developer-2026"];
+      const { timeZone, day } = zoneWithAnotherDay(new Date());
+      const before = await read("post:clutch-top-developer-2026");
+      const turn = await send('Set "Published on" of this post to today. Change nothing else.', {
+        pageContext: page(ref),
+        timeZone,
+      });
+      const after = await read("post:clutch-top-developer-2026");
+      // The run can go over midnight.
+      const days = [day, dayIn(timeZone, new Date())];
+      const details = {
+        timeZone,
+        wanted: day,
+        publishedOn: after.publishedOn,
+        restUnchanged: unchanged(before, after, ["title", "excerpt", "slug", "content"]),
+      };
+
+      return {
+        ok: days.some((wanted) => isDay(after.publishedOn, wanted)) && details.restUnchanged,
         details,
         turn,
       };

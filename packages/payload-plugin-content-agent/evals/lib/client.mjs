@@ -94,6 +94,8 @@ export function createClient(base) {
       prompt,
       {
         pageContext,
+        // The chat of the admin panel sends the zone of the browser.
+        timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
         conversationId = randomUUID(),
         timeoutMs = 600_000,
         history = [],
@@ -193,6 +195,7 @@ export function createClient(base) {
             messages: sent,
             conversationId,
             ...(pageContext ? { pageContext } : {}),
+            timeZone,
           }),
           signal: AbortSignal.timeout(timeoutMs),
         });

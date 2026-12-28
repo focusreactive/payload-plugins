@@ -1,3 +1,4 @@
+import type { Today } from "../currentDate.js";
 import type { TurnBudget } from "../turnBudget.js";
 import type { UIMessage } from "ai";
 import type { BasePayload, PayloadRequest, TypedUser } from "payload";
@@ -39,6 +40,8 @@ export interface TurnScope {
   pageTitle: string | undefined;
   conversationId: string | undefined;
   timeZone: string | undefined;
+  /** Made once, so a request that runs over midnight keeps one day. */
+  today: Today;
   signal: AbortSignal | undefined;
   userId: string;
   waitUntil: WaitUntil | undefined;

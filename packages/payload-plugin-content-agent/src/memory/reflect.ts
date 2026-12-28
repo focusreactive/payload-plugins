@@ -1,5 +1,6 @@
 import { generateText } from "ai";
 import type { LanguageModel } from "ai";
+import { todayOf } from "../agent/currentDate.js";
 import type { MemoryService } from "./index.js";
 import { entryOrigin } from "./contextAssembler.js";
 import { SHARED_USER_ID } from "./storage/ltm.js";
@@ -64,6 +65,8 @@ const LTM_CANDIDATES = 50;
 export interface ReflectionScope {
   /** Leaves out the shared entries. They describe the whole site. */
   hidesShared?: boolean;
+  /** The line with the current date: a question can hold "last week". */
+  today?: string;
 }
 
 async function ltmResults(
@@ -98,7 +101,7 @@ async function ltmResults(
 
 export async function runReflection(
   question: string,
-  { userId, ...scope }: ReflectionScope & { userId: string },
+  { userId, today = todayOf().line, ...scope }: ReflectionScope & { userId: string },
   memory: MemoryService,
   model: LanguageModel
 ): Promise<string> {
@@ -118,7 +121,7 @@ export async function runReflection(
       messages: [
         {
           role: "user",
-          content: `Question: ${question}\n\nSearch results:\n${searchResults.join("\n\n---\n\n")}\n\nSynthesize a concise answer.`,
+          content: `${today}\nQuestion: ${question}\n\nSearch results:\n${searchResults.join("\n\n---\n\n")}\n\nSynthesize a concise answer.`,
         },
       ],
       maxOutputTokens: 1000,
