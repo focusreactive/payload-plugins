@@ -138,7 +138,7 @@ What the plugin adds to the check of Payload:
 - **A refusal names what is open to the person.** A write that the rules exclude is refused before the chat asks for a confirmation. A person with limits also gets a short list of them in the system prompt. A target that is closed for everybody is not in this list.
 - **A field that the person cannot see.** The schema marks it, and a read says that it is hidden, not empty. A write keeps its stored value, also in groups, rows, blocks and rich text. Payload accepts a new value from a person who may update the field without seeing it. The agent refuses it when the field holds a value, because the person does not know what it would replace.
 - **A field that the person may not set.** Payload drops the value and saves the rest without a message. The agent refuses the write when the model sent the field. When a tool added it, for example a clone, the rest is saved and the answer names the field. The schema marks a field that this person may not set. A field that nobody may set, for example one that a hook fills, has no mark in it.
-- **Discard brings hidden values back.** For this the plugin keeps the array, blocks, group and rich text fields that the agent wrote, with every value from before the change, in `ca_changesets.full_snapshot`. A field that the agent did not write is not in it. Only the server reads it. When a group that the agent writes holds a secret, the column holds this secret as plain text. A field that the person may not set stays as it is, and the rest goes back.
+- **Discard brings hidden values back.** For this the plugin keeps the array, blocks, group and rich text fields that the agent wrote, with every value from before the change, in `ca_changesets.full_snapshot`. A field that the agent did not write is not in it. Only the server reads it. When a group that the agent writes holds a secret, the column holds this secret as plain text until the change is discarded or `pruneContentAgentData` empties the column. A publish does not empty it, because a person can still discard the change after it. A discard after the prune cannot bring back the hidden values of a row or a block that the agent removed. A field that the person may not set stays as it is, and the rest goes back.
 - **The login sessions of an account** (the field `sessions` of Payload) are taken out of every document that the agent reads.
 - **An update by `where`** is refused in a collection with access rules for fields. Send one `id`.
 
@@ -679,7 +679,7 @@ If memory fails to start, the agent runs without memory and tries again after 60
 | `ca_background_reports` | Notes from background tasks, shown at the next turn. | Deleted by `pruneContentAgentData`. |
 | `ca_workers` | Locks and status of background tasks. | Deleted by `pruneContentAgentData`. |
 | `ca_agent_telemetry` | Steps, tool calls, timings and tokens. | Deleted by `pruneContentAgentData`. |
-| `ca_changesets` | Documents changed per conversation, with before and after snapshots, the state a discard brings back (once more with the values that the person cannot see, for the server only), and the report of the editor (open issues, declared criteria). | One row per document and locale per conversation. |
+| `ca_changesets` | Documents changed per conversation, with before and after snapshots, the state a discard brings back (once more with the values that the person cannot see, for the server only), and the report of the editor (open issues, declared criteria). | One row per document and locale per conversation. A full discard and `pruneContentAgentData` empty the hidden values. |
 | `ca_pending_bulk` | Bulk edits that continue at the next turn. | Ignored after 24 hours. |
 | `ca_chat_ratings` | Chat ratings (`chatRating`). | One row per conversation. |
 
@@ -713,16 +713,17 @@ The plugin turns embeddings off when `pgvector` is missing or the embedding mode
 
 Distillation, the conversation summary and the curator run after the response. On Next.js and Vercel, the plugin passes this work to `waitUntil` from the request context, so the function stays alive until it ends. On a platform without `waitUntil`, the work can be cut off when the response ends. A background task that stays "running" for more than 10 minutes counts as expired.
 
-### Delete old telemetry
+### Delete old data
 
 ```ts
 import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-agent'
 
 const result = await pruneContentAgentData(process.env.DATABASE_URI!, { olderThanDays: 90 })
 // { telemetry, backgroundReports, workers }: counts of deleted rows
+// { hiddenValues }: count of changes that lost their copy of the hidden values
 ```
 
-The function deletes rows from `ca_agent_telemetry`, `ca_background_reports` and `ca_workers` that are older than `olderThanDays` (default 90, whole number of 1 or more). It keeps everything else. The plugin has no scheduler. Call the function from your own scheduled job.
+The function deletes rows from `ca_agent_telemetry`, `ca_background_reports` and `ca_workers` that are older than `olderThanDays` (default 90, whole number of 1 or more). It also empties `full_snapshot` in the rows of `ca_changesets` that nobody changed for that time. It keeps everything else. The plugin has no scheduler. Call the function from your own scheduled job.
 
 ## HTTP endpoints
 

@@ -226,6 +226,10 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
         { label: "second", cost: "8" },
       ],
     });
+    const { changesets } = await site.memory();
+
+    // The change is over, so nothing keeps the hidden values any more.
+    expect((await changesets.listStored(conversationId)).map(({ full }) => full)).toEqual([null]);
   });
 
   it("publishes with an id from the list of changes, which is a text", async () => {

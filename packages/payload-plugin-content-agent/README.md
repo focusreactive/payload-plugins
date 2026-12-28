@@ -173,9 +173,9 @@ Set `memoryDatabaseUrl` to a Postgres connection string to keep chat history and
 
 Vector search needs an embedding model. With `provider: 'openai'`, the plugin uses `text-embedding-3-small`. With `provider: 'anthropic'`, pass an embedding model in `embeddingModel`.
 
-### Delete old telemetry
+### Delete old data
 
-The plugin stores telemetry for every agent run. Call `pruneContentAgentData` from your own scheduled job to delete old rows:
+The plugin stores telemetry for every agent run. For Discard, it also stores the values that the person who chats cannot see, in the fields that the agent writes. Call `pruneContentAgentData` from your own scheduled job to delete both:
 
 ```ts
 import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-agent'
@@ -183,7 +183,7 @@ import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-ag
 await pruneContentAgentData(process.env.DATABASE_URI!, { olderThanDays: 90 })
 ```
 
-The function deletes telemetry, background reports and worker rows that are older than `olderThanDays` (default 90). It does not delete conversations or memory.
+The function deletes telemetry, background reports and worker rows that are older than `olderThanDays` (default 90). It also deletes the stored hidden values of older changes. A later Discard of such a change cannot bring them back. It does not delete conversations or memory.
 
 ## Deploy to Vercel
 

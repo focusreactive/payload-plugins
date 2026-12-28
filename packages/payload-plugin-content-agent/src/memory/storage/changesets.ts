@@ -171,7 +171,10 @@ export class ChangesetStorage {
     return res.rows.map(rowOf).map(storedChangeOf);
   }
 
-  /** After a discard: the document as it is now, and whether every change is gone. */
+  /**
+   * After a discard: the document as it is now, and whether every change is gone. Then nothing
+   * needs the hidden values any more, so they go. A next discard of a part still needs them.
+   */
   async settle(
     conversationId: string,
     change: Pick<StoredChange, "collection" | "id" | "locale">,
@@ -179,7 +182,8 @@ export class ChangesetStorage {
   ): Promise<void> {
     await this.db.query(
       `UPDATE ${t("ca_changesets")}
-       SET after_snapshot = $5, op = CASE WHEN $6 THEN '${DISCARDED_OP}' ELSE op END, updated_at = now()
+       SET after_snapshot = $5, op = CASE WHEN $6 THEN '${DISCARDED_OP}' ELSE op END,
+         full_snapshot = CASE WHEN $6 THEN NULL ELSE full_snapshot END, updated_at = now()
        WHERE conversation_id = $1 AND collection = $2 AND doc_id = $3 AND locale = $4`,
       [
         conversationId,

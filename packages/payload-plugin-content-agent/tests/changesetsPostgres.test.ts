@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import { runMigrations } from "../src/memory/database.js";
 import { ChangesetStorage } from "../src/memory/storage/changesets.js";
+import { pruneOldTelemetry } from "../src/memory/storage/telemetry.js";
 
 const ADMIN_URL = process.env.CA_TEST_DATABASE_URL;
 const NAME = `ca_test_changesets_${process.pid}_${Date.now()}`;
@@ -126,6 +127,44 @@ describe.skipIf(!ADMIN_URL)("changesets on Postgres", () => {
       op: "edit",
       restore: { text: "one" },
       after: { text: "four" },
+    });
+  });
+
+  describe("the hidden values of a change", () => {
+    const record = (id: number, code: string) =>
+      changesets.record(conversationId, [
+        { collection: "hidden", id, before: { a: 1 }, after: { a: 2 }, full: { seo: { code } } },
+      ]);
+    const stored = async (id: number) =>
+      (await changesets.listForDocument(conversationId, "hidden", id))[0];
+    const settle = (id: number, discarded: boolean) =>
+      changesets.settle(
+        conversationId,
+        { collection: "hidden", id: String(id) },
+        { after: { a: 1 }, discarded }
+      );
+
+    it("stay after a discard of a part and go after a discard of everything", async () => {
+      await record(1, "secret");
+      await settle(1, false);
+      expect((await stored(1)).full).toEqual({ seo: { code: "secret" } });
+      await settle(1, true);
+      expect(await stored(1)).toMatchObject({ full: null, restore: { a: 1 } });
+      await record(1, "newer");
+      expect((await stored(1)).full).toEqual({ seo: { code: "newer" } });
+    });
+
+    it("go from an old change with the prune, and the change stays", async () => {
+      await record(2, "old");
+      await record(3, "young");
+      await pool.query(
+        `UPDATE content_agent.ca_changesets SET updated_at = now() - interval '31 days'
+         WHERE collection = 'hidden' AND doc_id = '2'`
+      );
+
+      expect((await pruneOldTelemetry(pool, 30)).hiddenValues).toBe(1);
+      expect(await stored(2)).toMatchObject({ full: null, before: { a: 1 }, after: { a: 2 } });
+      expect((await stored(3)).full).toEqual({ seo: { code: "young" } });
     });
   });
 });
