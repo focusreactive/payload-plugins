@@ -89,7 +89,7 @@ describe("findTableIssuesOfEdit: the tables the edit wrote or changed", () => {
 
   it("reports the rows still malformed in a table the edit changed", () => {
     const before = { contentMarkdown: BROKEN };
-    const after = { contentMarkdown: BROKEN.replace("|", "| ") };
+    const after = { contentMarkdown: `| ${BROKEN.slice(1)}` };
 
     expect(findTableIssuesOfEdit(fields, {}, after).length).toBeGreaterThan(0);
     expect(refs(before, after)).toContain("contentMarkdown");

@@ -368,3 +368,20 @@ describe("the MCP layer: the default tools option, on the handler of the MCP plu
     for (const name of ofThePlugin(names)) expect(name).toMatch(/^find/u);
   });
 });
+
+describe("the check of the chat key", () => {
+  it.each([
+    ["key", true],
+    ["kex", false],
+    ["key2", false],
+    ["ke", false],
+    ["", false],
+    ["ké", false],
+  ])("answers for %j", (given, expected) => {
+    expect(chatKeyCheck("key")(given)).toBe(expected);
+  });
+
+  it("refuses everything when the site has no key", () => {
+    expect(chatKeyCheck("")("")).toBe(false);
+  });
+});

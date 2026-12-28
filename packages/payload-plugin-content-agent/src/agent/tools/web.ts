@@ -12,6 +12,13 @@ const turndown = new TurndownService({
   bulletListMarker: "-",
 });
 
+const NO_TEXT_TAGS = new Set(["script", "style", "noscript", "svg", "iframe"]);
+
+turndown.remove((node) => NO_TEXT_TAGS.has(node.nodeName.toLowerCase()));
+
+// The end is optional: a cut text can stop inside a tag.
+const TAG = /<[^>]*>?/u;
+
 const MAX_FETCH_BODY_BYTES = 5_000_000;
 
 const PRIVATE_V4 = new net.BlockList();
@@ -274,7 +281,7 @@ async function searchWeb(query: string | undefined) {
         results.push({
           title: titleMatch[1].trim(),
           url: href,
-          snippet: (snippetMatch?.[1] || "").replace(/<[^>]+>/gu, "").trim(),
+          snippet: (snippetMatch?.[1] ?? "").split(TAG).join("").trim(),
         });
       }
     }
@@ -311,15 +318,7 @@ async function fetchPage(url: string | undefined) {
         error: `The page answered HTTP ${res.status} ${res.statusText}. ${NOT_READ}`,
         url: finalUrl ?? url,
       };
-    let html = await readTextCapped(res, MAX_FETCH_BODY_BYTES);
-
-    html = html
-      .replace(/<script[\s\S]*?<\/script>/giu, "")
-      .replace(/<style[\s\S]*?<\/style>/giu, "")
-      .replace(/<noscript[\s\S]*?<\/noscript>/giu, "")
-      .replace(/<svg[\s\S]*?<\/svg>/giu, "")
-      .replace(/<iframe[\s\S]*?<\/iframe>/giu, "");
-    const whole = turndown.turndown(html);
+    const whole = turndown.turndown(await readTextCapped(res, MAX_FETCH_BODY_BYTES));
     const content = whole.slice(0, MAX_PAGE_CHARS);
 
     if (!content) return { error: `The page has no text to read. ${NOT_READ}`, url };

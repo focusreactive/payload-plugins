@@ -26,6 +26,15 @@ const only = opt("--only", null)?.split(",") ?? null;
 const effort = opt("--effort", null);
 const concurrency = Number(opt("--concurrency", "4"));
 
+function readJsonIfAny(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf-8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+}
+
 const brand = JSON.parse(readFileSync(path.join(CONTENT, "brand.json"), "utf-8"));
 const catalog = JSON.parse(readFileSync(path.join(CONTENT, "catalog.json"), "utf-8"));
 const { facts } = catalog;
@@ -576,7 +585,7 @@ if (has("--strings")) {
 
   const list = JSON.parse(readFileSync(path.join(CONTENT, "strings.json"), "utf-8"));
   const file = path.join(outDir, "strings.json");
-  const stored = existsSync(file) ? JSON.parse(readFileSync(file, "utf-8")) : {};
+  const stored = readJsonIfAny(file);
   const done = has("--force") ? {} : stored;
   const faultyOf = (map) => list.filter((key) => stringProblems(key, map[key]).length);
 
@@ -657,7 +666,7 @@ You get a JSON object of numbered texts of one website: titles, labels, sentence
   );
 
   const usageFile = path.join(outDir, "usage.json");
-  const usage = existsSync(usageFile) ? JSON.parse(readFileSync(usageFile, "utf-8")) : {};
+  const usage = readJsonIfAny(usageFile);
   const earlier = usage.strings ?? { inputTokens: 0, outputTokens: 0 };
 
   usage.strings = {
@@ -728,7 +737,7 @@ console.log(
 );
 
 const usageFile = path.join(outDir, "usage.json");
-const usage = existsSync(usageFile) ? JSON.parse(readFileSync(usageFile, "utf-8")) : {};
+const usage = readJsonIfAny(usageFile);
 
 const write = async (document) => {
   let inputTokens = 0;

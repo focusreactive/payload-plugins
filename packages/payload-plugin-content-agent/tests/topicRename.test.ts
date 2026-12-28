@@ -202,4 +202,17 @@ describe("scripts other than English", () => {
     after.blocks[0].text = "私たちはサニティを使います";
     expect(findIncompleteRename(ja("サニティ"), after)).toBeNull();
   });
+
+  it("reads a host label that holds signs of a regular expression", () => {
+    const linked = (label: string, product: string) => ({
+      blocks: Array.from({ length: 12 }, (_, i) => ({
+        id: `b${i}`,
+        text: `${product} runs at https://${label}.example.com/${i}`,
+      })),
+    });
+
+    expect(() =>
+      findIncompleteRename(linked("{Acme}", "Acme"), linked("x", "Globex"))
+    ).not.toThrow();
+  });
 });

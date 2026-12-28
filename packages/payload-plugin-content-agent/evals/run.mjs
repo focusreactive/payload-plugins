@@ -33,6 +33,15 @@ const stateDir = path.resolve(opt("--state-dir", path.join(HERE, "..", "lab", ".
 const scenariosOption = opt("--scenarios", null);
 const read = (file) => JSON.parse(readFileSync(path.join(stateDir, file), "utf-8"));
 
+function readJsonIfAny(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf-8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+}
+
 if (!existsSync(path.join(stateDir, "host.json"))) {
   console.error(
     `No host.json in ${stateDir}. Start the lab host: node lab/start.mjs --schema ${schema}, or pass --state-dir <folder with host.json and seed.json>.`
@@ -117,7 +126,7 @@ const allScenarios = [
   ...(limited ? (await import("./scenarios/limited.mjs")).default : []),
 ];
 const scenarios = only?.length ? allScenarios.filter((s) => only.includes(s.id)) : allScenarios;
-const snapshots = existsSync(snapshotFile) ? JSON.parse(readFileSync(snapshotFile, "utf-8")) : {};
+const snapshots = readJsonIfAny(snapshotFile);
 
 for (const name of new Set(allScenarios.flatMap((s) => s.uses))) {
   if (!snapshots[name]) snapshots[name] = await fetchNamed(name);

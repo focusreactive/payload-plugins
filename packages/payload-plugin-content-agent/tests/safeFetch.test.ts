@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { Agent } from "undici";
-import { pinnedAgent, safeFetch } from "../src/agent/tools/web.js";
+import { createWebTool, pinnedAgent, safeFetch } from "../src/agent/tools/web.js";
 
 const lookup = vi.hoisted(() => vi.fn());
 
@@ -225,5 +225,58 @@ describe("safeFetch: the checked address stays the one in use (DNS rebinding)", 
     } finally {
       server.close();
     }
+  });
+});
+
+describe("the text of a fetched page", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    lookup.mockReset();
+  });
+
+  const textOf = async (html: string) => {
+    lookup.mockResolvedValue(answers("93.184.216.34"));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(html, { headers: { "content-type": "text/html" } }))
+    );
+    const answer: any = await createWebTool().execute!(
+      { action: "fetch", url: "https://example.com/a" } as any,
+      {} as any
+    );
+
+    return answer.content;
+  };
+
+  it("keeps the text between two scripts when an end tag holds a space", async () => {
+    expect(
+      await textOf("<p>One</p><script>a()</script ><p>Two</p><script>b()</script><p>Three</p>")
+    ).toBe("One\n\nTwo\n\nThree");
+  });
+
+  it.each(["script", "style", "noscript", "svg", "iframe"])("leaves out <%s>", async (tag) => {
+    expect(await textOf(`<p>One</p><${tag}>hidden</${tag}\n><p>Two</p>`)).toBe("One\n\nTwo");
+  });
+});
+
+describe("the snippet of a search result", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("holds no tag, also when the text stops inside one", async () => {
+    const result = (snippet: string) =>
+      `<div class="result__body"><a class="result__a" href="https://example.com/a">Title</a><a class="result__snippet" href="#">${snippet}</a></div>`;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(result("One <b>two") + result("One <img src=x")))
+    );
+    const answer: any = await createWebTool().execute!(
+      { action: "search", query: "words" } as any,
+      {} as any
+    );
+
+    expect(answer.results.map((row: any) => row.snippet)).toEqual(["One two", "One"]);
   });
 });

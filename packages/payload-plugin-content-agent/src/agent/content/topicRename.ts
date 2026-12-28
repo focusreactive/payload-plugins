@@ -63,9 +63,12 @@ function countTerms(strings: { text: string }[]): Map<string, number> {
   return counts;
 }
 
-// A term is letters and digits with at most one dot, so the dot is the only character to escape.
+// The label of a host can hold any sign, for example "{Tenant}" of a URL template.
 const wholeWord = (term: string) =>
-  new RegExp(`(?<![\\p{L}\\p{N}])${term.replace(/\./gu, "\\.")}(?![\\p{L}\\p{N}])`, "gu");
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${term.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?![\\p{L}\\p{N}])`,
+    "gu"
+  );
 
 /** A name keeps its capital wherever it stands. A word of the language has one at the start of a
  * sentence only, and appears more often in lowercase. */

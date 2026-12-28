@@ -640,7 +640,7 @@ describe("text checks ignore curly quotes, dashes and whitespace", () => {
   it("append is idempotent across quote styles", async () => {
     const LOREM =
       "Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type.";
-    const doc = { id: 1, title: "T", contentMarkdown: `${body}\n\n${LOREM.replace("'", "’")}` };
+    const doc = { id: 1, title: "T", contentMarkdown: `${body}\n\n${LOREM.replaceAll("'", "’")}` };
     const t = createDocumentRewriteTools(
       { ref: { current: doc }, collection: "posts" } as any,
       schema

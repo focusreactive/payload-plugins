@@ -76,16 +76,14 @@ async function json(response) {
 
 const pidFile = path.join(stateDir, "server.pid");
 
-if (existsSync(pidFile)) {
-  try {
-    process.kill(Number(readFileSync(pidFile, "utf-8")), "SIGTERM");
-  } catch {
-    // The host of the last run is gone already.
-  }
-
-  rmSync(pidFile);
+try {
+  process.kill(Number(readFileSync(pidFile, "utf-8")), "SIGTERM");
   await new Promise((resolve) => setTimeout(resolve, 1500));
+} catch {
+  // No host of an earlier run is up.
 }
+
+rmSync(pidFile, { force: true });
 
 if (!existsSync(path.join(LAB, "node_modules", "next"))) {
   step("installing the host dependencies (first run)");
@@ -133,12 +131,13 @@ if (has("--setup-only")) process.exit(0);
 step("building the host");
 rmSync(path.join(LAB, ".next"), { recursive: true, force: true });
 const buildLog = path.join(stateDir, "build.log");
+const buildOut = openSync(buildLog, "w");
 
 try {
   execFileSync("npx", ["next", "build"], {
     cwd: LAB,
     env,
-    stdio: ["ignore", openSync(buildLog, "w"), openSync(buildLog, "a")],
+    stdio: ["ignore", buildOut, buildOut],
   });
 } catch {
   console.error(`[lab] the build failed, see ${buildLog}`);

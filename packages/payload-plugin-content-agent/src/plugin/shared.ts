@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import type { Config } from "payload";
 import { isRecord } from "../borders.js";
 import type { MemoryService } from "../memory/index.js";
@@ -14,12 +14,15 @@ export interface SharedRuntime {
   isChatKey: (key: string) => boolean;
 }
 
-const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
+export const chatKeyCheck = (mcpApiKey: string) => {
+  const expected = Buffer.from(mcpApiKey);
 
-export const chatKeyCheck =
-  (mcpApiKey: string) =>
-  (key: string): boolean =>
-    key.length > 0 && timingSafeEqual(digest(key), digest(mcpApiKey));
+  return (key: string): boolean => {
+    const given = Buffer.from(key);
+
+    return given.length > 0 && given.length === expected.length && timingSafeEqual(given, expected);
+  };
+};
 
 // `custom` at the root of the config never reaches the browser.
 export const shareRuntime = (config: Config, shared: SharedRuntime): Config => ({

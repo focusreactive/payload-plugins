@@ -27,7 +27,7 @@ const cta = (doc) => doc.layout.find((b) => b.blockType === "cta");
 const items = (doc) => doc.layout.find((b) => b.blockType === "faq")?.items ?? [];
 const strip = (rows) => rows.map(({ question, answer }) => ({ question, answer }));
 const swap = (t) => t.replaceAll("small team", "small editorial team");
-const own = (url) => typeof url === "string" && url.startsWith(SITE);
+const own = (url) => typeof url === "string" && (url === SITE || url.startsWith(`${SITE}/`));
 const slashed = (url) => (own(url) && !url.endsWith("/") ? `${url}/` : url);
 const plain = (text) => text.replaceAll(/(?<=[a-z0-9])\/(?=[\s.]|$)/gu, "");
 const isMarker = (text) => /^\s*\[image:/iu.test(text);
