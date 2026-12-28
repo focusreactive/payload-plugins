@@ -67,7 +67,8 @@ Users have a `roles` field:
 - A user with no role cannot sign in to the admin and reads like an anonymous visitor.
 - Anonymous visitors read published posts, pages and site settings, plus media, authors and categories.
 
-Only admins may use the content agent, because its MCP transport writes with the shared MCP API key's grants, whoever is chatting.
+Only admins may use the content agent, because each chat spends the model key.
+The chat reads and writes with the rights of the person who chats; the grants of the shared MCP API key only decide which MCP tools it gets.
 The agent's own routes under `/api/content-agent/*` and the MCP route `/api/mcp` are listed in the policy's `allowedEndpoints`.
 
 `/next/preview` turns on draft mode only for a signed-in admin user, and the frontend reads drafts with that user's access, so draft mode alone shows nothing new.
@@ -87,11 +88,6 @@ It needs no OpenAI key and sends no requests to OpenAI.
 
 ## Gotchas
 
-- **The agent dependency uses `www.github.com`, deliberately.**
-  bun 1.3.14 rewrites canonical `github:owner/repo` and `git+https://github.com/...` specs to the unauthenticated `api.github.com/.../tarball/...` endpoint, which 404s on private repos, and it ignores `GITHUB_TOKEN`, `GH_TOKEN` and `BUN_CONFIG_TOKEN`.
-  The non-canonical `www.github.com` host forces bun down the `git clone` path, which uses your local git credential helper.
-  Do not "fix" it back to `github:`; install will break.
-  The SHA is still pinned.
 - **`PAYLOAD_SECRET` is load-bearing.**
   The MCP plugin stores only `HMAC-SHA256(PAYLOAD_SECRET, key)` as `apiKeyIndex`, so changing the secret invalidates the seeded MCP key.
   Re-run `bun run seed`.
@@ -107,7 +103,5 @@ It needs no OpenAI key and sends no requests to OpenAI.
   Re-run `bun run seed` to restore content.
 - **Without pgvector** the agent still runs with temporal memory, LTM and present-state; only semantic recall is disabled.
   Installing the extension later self-heals on the next boot.
-- **Agent version is pinned** to `#6562e94fbbdf`.
-  Bump the SHA in `package.json` to pick up agent fixes.
 - **Migrations are explicit** (`push: false`).
   Edit config, then `bun run generate:types`, then `bun run payload migrate:create`, then `bun run payload migrate`.

@@ -23,7 +23,7 @@ const ownAccount = filter(({ req }) =>
 );
 const published = filter(() => ({ _status: { equals: "published" } }));
 
-// The agent's MCP transport acts with the shared MCP key's grants, whoever is chatting.
+// The agent acts with the rights of the person who chats, but every chat spends the model key.
 export const canUseContentAgent = isAdmin;
 export const canPreviewDrafts = isStaff;
 
