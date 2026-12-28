@@ -1,5 +1,6 @@
 import type { Config, Plugin } from "payload";
 import type { ContentAgentPluginOptions } from "./types.js";
+import { wrapMcpPlugin } from "./mcpLayer/personCalls.js";
 import { PROVIDERS } from "./models.js";
 import { buildPluginConfig, extendWithModules } from "./plugin/config.js";
 import {
@@ -65,7 +66,7 @@ export const contentAgentPlugin =
     const guardEndpoint = createEndpointGuard(pluginOptions);
     const moduleEndpoints = collectModuleEndpoints(runtime);
 
-    const config = buildPluginConfig(incomingConfig, {
+    const config = buildPluginConfig(wrapMcpPlugin(incomingConfig), {
       runtime,
       access,
       guardEndpoint,

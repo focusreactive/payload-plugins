@@ -1,4 +1,5 @@
-import type { PayloadDoc } from "../../../borders.js";
+import { localOptions } from "../../access/personRequest.js";
+import { fitNulls } from "../../mcpNulls.js";
 import { mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { CreateOptions, DocResult, DocTarget, IoTransport } from "../documentIo.js";
 import { noDraftsCreateRefusal } from "../draftsOnly.js";
@@ -12,6 +13,7 @@ import {
   undeclaredError,
 } from "./context.js";
 import type { IoContext } from "./context.js";
+import { writeLocal } from "./localAccess.js";
 
 /** Returns null when the write falls through to the Local API. */
 async function createThroughMcp(
@@ -57,24 +59,32 @@ async function createInCollection(
   const collection = target.collection ?? "";
   const createTool = mcpTool(io, "create", collection);
 
-  if (transport === "mcp" && createTool) {
-    const viaMcp = await createThroughMcp(io, createTool, opts);
+  // The Local API takes every `null`. In a new document it is an empty field, so without the Local
+  // API the tool gets the data without the ones it refuses.
+  const fit = createTool ? fitNulls(io.mcpTools[createTool], data) : null;
+
+  if (transport === "mcp" && createTool && fit && (!fit.refused || !io.local)) {
+    const isSent = ([, value]: [string, unknown]) => !fit.refused || value !== null;
+    const sent = Object.fromEntries(Object.entries(fit.input).filter(isSent));
+    const viaMcp = await createThroughMcp(io, createTool, { ...opts, data: sent });
 
     if (viaMcp) return viaMcp;
   }
 
   if (!io.local) return noAccess(io, target, "create");
-  const doc: PayloadDoc = await io.local.payload.create({
-    collection,
-    data: { ...data, _status: "draft" },
-    draft: true,
-    depth: 0,
-    overrideAccess: false,
-    user: io.local.user,
-    ...(locale ? { locale } : {}),
-  });
+  const { local } = io;
+  const draft = { ...data, _status: "draft" };
 
-  return { doc };
+  return writeLocal(io, { operation: "create", target }, { data: draft, locale }, (fields) =>
+    local.payload.create({
+      collection,
+      data: fields,
+      draft: true,
+      depth: 0,
+      ...localOptions(local),
+      ...(locale ? { locale } : {}),
+    })
+  );
 }
 
 export async function create(
@@ -88,6 +98,7 @@ export async function create(
     };
   }
 
+  if (io.access && !io.access.allows("create", target)) return noAccess(io, target, "create");
   const refusal = noDraftsCreateRefusal(io.schema, target);
 
   if (refusal) return { error: refusal };

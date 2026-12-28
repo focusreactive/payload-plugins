@@ -14,7 +14,7 @@ import { SDK_VERSION, defineModule, markUntrusted } from "../src/sdk/index.js";
 import type { ContentAgentModule, TurnContext } from "../src/sdk/index.js";
 import * as mcpClient from "../src/agent/mcpClient.js";
 import type { SchemaContext } from "../src/types.js";
-import { pluginOptions } from "./harness.js";
+import { openPayload, pluginOptions } from "./harness.js";
 
 const schema: SchemaContext = {
   globals: [],
@@ -676,7 +676,7 @@ const memory = (conversations: any): any => ({
 
 describe("module contract - runAgent wiring", () => {
   const user = { id: 1, collection: "users" };
-  const payload: any = { config: { serverURL: "http://localhost:3000", admin: { user: "users" } } };
+  const payload = openPayload(schema);
   const messages: any = [{ id: "m", role: "user", parts: [{ type: "text", text: "hi" }] }];
 
   async function runWith(mem: any, conversationId?: string) {

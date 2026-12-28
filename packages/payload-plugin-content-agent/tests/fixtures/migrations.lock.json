@@ -5,6 +5,10 @@
       {
         "name": "001-init",
         "sha256": "d442dd6bb22dfa00da30915aa256e2042d224b654a76a65f3cd89fbe69fda8fa"
+      },
+      {
+        "name": "002-full-snapshot",
+        "sha256": "b624894a246dd8aee5535e9cdbf2a50e6648d3b4f871b7a6218ed1c03d0ad515"
       }
     ]
   }

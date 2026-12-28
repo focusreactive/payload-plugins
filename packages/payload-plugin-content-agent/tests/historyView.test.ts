@@ -42,7 +42,12 @@ function ioWith(payload?: object) {
   return createDocumentIO({
     mcpTools: {},
     schema,
-    ...(payload ? { payload: payload as any, user: { id: 7 } as any } : {}),
+    ...(payload
+      ? {
+          payload: { findByID: async ({ id }: { id: unknown }) => ({ id }), ...payload } as any,
+          user: { id: 7 } as any,
+        }
+      : {}),
   });
 }
 

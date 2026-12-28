@@ -14,15 +14,19 @@ function firstText(result: unknown): string | undefined {
 
 export const isMcpError = (result: unknown): boolean => isRecord(result) && Boolean(result.isError);
 
+// A refusal names what the person can access, so it is longer than an error of the server.
+const MAX_ERROR_CHARS = 2000;
+
 export function mcpText(result: unknown): string {
   return firstText(result) ?? (typeof result === "string" ? result : JSON.stringify(result));
 }
 
 // plugin-mcp does not throw on a rejected write: it returns a normal result whose text is an error.
 export function mcpWriteError(result: unknown): string | null {
-  if (isMcpError(result)) return mcpText(result).slice(0, 400);
+  if (isMcpError(result)) return mcpText(result).slice(0, MAX_ERROR_CHARS);
   // The write gate refuses with a plain `{ error }`, not with a tool result.
-  if (isRecord(result) && typeof result.error === "string") return result.error.slice(0, 400);
+  if (isRecord(result) && typeof result.error === "string")
+    return result.error.slice(0, MAX_ERROR_CHARS);
   const text = mcpText(result);
   // Only the status prefix is matched:
   // the echoed document's own prose may contain words like "error".
@@ -32,7 +36,7 @@ export function mcpWriteError(result: unknown): string | null {
   if (
     /(^|\n)\s*(❌|Error\b|Error:)/u.test(prefix) ||
     /\bError (updating|creating|deleting)\b/iu.test(prefix) ||
-    /Invalid JSON|must be provided|validation/iu.test(prefix)
+    /Invalid JSON|must be provided|\bvalidation (error|failed)/iu.test(prefix)
   ) {
     return text.slice(0, 400);
   }
@@ -123,6 +127,36 @@ export async function executeMcpWrite(
       current = withoutRowIds(current, paths);
     }
   }
+}
+
+/** The same tool result with each document in its text changed by `change`. */
+export function mapDocsInResult(result: unknown, change: (doc: PayloadDoc) => PayloadDoc): unknown {
+  const text = firstText(result);
+
+  if (text === undefined || !isRecord(result) || !Array.isArray(result.content)) return result;
+  let mapped = "";
+  let from = 0;
+
+  for (;;) {
+    const found = firstBalancedObject(text, from, text.length);
+
+    if (!found) break;
+    const doc = parseJsonObject(found.json);
+
+    mapped += text.slice(from, found.end - found.json.length);
+    mapped += doc
+      ? JSON.stringify(
+          Array.isArray(doc.docs)
+            ? { ...doc, docs: doc.docs.map((entry) => (isRecord(entry) ? change(entry) : entry)) }
+            : change(doc)
+        )
+      : found.json;
+    from = found.end;
+  }
+
+  const [first, ...others] = result.content as Array<Record<string, unknown>>;
+
+  return { ...result, content: [{ ...first, text: mapped + text.slice(from) }, ...others] };
 }
 
 export interface McpFindResult {

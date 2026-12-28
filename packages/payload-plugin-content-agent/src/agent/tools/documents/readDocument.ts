@@ -14,6 +14,7 @@ import { documentOutline } from "../../content/outline.js";
 import { linkInventory } from "../listLinks.js";
 import { documentNotFoundError, unknownTargetError } from "../../toolErrors.js";
 import { capMcpToolOutput, stringifyCapped } from "../outputCap.js";
+import { HIDDEN_VALUE, hiddenNote, hiddenPaths } from "./hiddenFields.js";
 import { stripContent } from "./stripContent.js";
 import { historyView } from "./historyView.js";
 
@@ -69,7 +70,7 @@ function sectionView(
     ...(locale ? { locale } : {}),
     path: formatPath(parsed),
     ...(res.field?.type ? { fieldType: res.field.type } : {}),
-    value: res.value ?? null,
+    value: res.hidden ? HIDDEN_VALUE : (res.value ?? null),
   });
 }
 
@@ -174,7 +175,7 @@ export async function readDocument(
 
   if (render) return render({ fields, doc, where }, input);
 
-  return capMcpToolOutput({ doc: stripContent(doc) });
+  return capMcpToolOutput({ ...hiddenNote(hiddenPaths(fields)), doc: stripContent(doc) });
 }
 
 export const readDocumentInput = z.object({

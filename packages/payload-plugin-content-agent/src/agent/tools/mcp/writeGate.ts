@@ -9,6 +9,7 @@ import {
 import { isDocId, isRecord } from "../../../borders.js";
 import type { McpCallOptions, McpTool, PayloadDoc } from "../../../borders.js";
 import type { EditRecordRef, SchemaContext } from "../../../types.js";
+import type { UserAccess } from "../../access/userAccess.js";
 import type { DocumentIO } from "../../content/documentIo.js";
 import { fitNulls } from "../../mcpNulls.js";
 import { riskyUpdateReason } from "../../content/approvalDocuments.js";
@@ -64,6 +65,8 @@ export interface WriteGateContext {
   recordEdits: (refs: EditRecordRef[]) => void;
   /** The person's clicks of this request. Without it a destructive update is refused. */
   approvals?: TurnApprovals;
+  /** What the person of the chat may do. */
+  access?: UserAccess;
   /** Where the tools are offered. Without it: the chat. */
   surface?: ToolSurface;
 }
@@ -218,12 +221,16 @@ function unverifiedRefusal({ params, beforeReadError }: WriteCall): Refusal {
 }
 
 async function lockedRefusal(context: WriteGateContext, call: WriteCall): Promise<Refusal> {
-  const { isGlobalWrite, params } = call;
+  const { isGlobalWrite, params, locale } = call;
   const { writeSlug, writeGlobalSlug } = call.target;
   const id = isDocId(params?.id) ? params.id : undefined;
   const locked = await context
     .documentIo()
-    .lockRefusal(isGlobalWrite ? { global: writeGlobalSlug } : { collection: writeSlug }, id);
+    .lockRefusal(
+      isGlobalWrite ? { global: writeGlobalSlug } : { collection: writeSlug },
+      id,
+      locale
+    );
 
   return locked ? { error: locked } : null;
 }

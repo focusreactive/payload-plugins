@@ -186,6 +186,33 @@ function introspectBlock(
   }
 }
 
+function richTextBlocks(
+  featureMap: FeatureMap | undefined,
+  blocksBySlug: Map<string, Block>
+): { blocks: Block[]; inlineBlocks: Block[] } {
+  const blocksFeature = featureMap?.get("blocks");
+  const props = isRecord(blocksFeature) ? blocksFeature.sanitizedServerFeatureProps : undefined;
+
+  const resolve = (list: unknown): Block[] => {
+    const entries: unknown[] = Array.isArray(list) ? list : [];
+
+    return entries
+      .map((entry) => (typeof entry === "string" ? blocksBySlug.get(entry) : entry))
+      .filter(isBlock);
+  };
+
+  return isRecord(props)
+    ? { blocks: resolve(props.blocks), inlineBlocks: resolve(props.inlineBlocks) }
+    : { blocks: [], inlineBlocks: [] };
+}
+
+/** The block types that a rich text field can embed, as the config holds them. */
+export function embeddedBlocksOf(field: RichTextField, blocksBySlug: Map<string, Block>): Block[] {
+  const { blocks, inlineBlocks } = richTextBlocks(featureMapOf(field), blocksBySlug);
+
+  return [...blocks, ...inlineBlocks];
+}
+
 function extractRichTextBlocks(
   featureMap: FeatureMap | undefined,
   ctx: IntrospectCtx
@@ -194,21 +221,9 @@ function extractRichTextBlocks(
   inlineBlocks?: SchemaField["inlineBlocks"];
 } {
   try {
-    const blocksFeature = featureMap?.get("blocks");
-    const props = isRecord(blocksFeature) ? blocksFeature.sanitizedServerFeatureProps : undefined;
-
-    if (!isRecord(props)) return {};
-
-    const resolve = (list: unknown): Block[] => {
-      const entries: unknown[] = Array.isArray(list) ? list : [];
-
-      return entries
-        .map((entry) => (typeof entry === "string" ? ctx.blocksBySlug.get(entry) : entry))
-        .filter(isBlock);
-    };
-
-    const blocks = resolve(props.blocks).map((block) => introspectBlock(block, ctx));
-    const inlineBlocks = resolve(props.inlineBlocks).map((block) => introspectBlock(block, ctx));
+    const found = richTextBlocks(featureMap, ctx.blocksBySlug);
+    const blocks = found.blocks.map((block) => introspectBlock(block, ctx));
+    const inlineBlocks = found.inlineBlocks.map((block) => introspectBlock(block, ctx));
 
     return {
       ...(blocks.length ? { blocks } : {}),

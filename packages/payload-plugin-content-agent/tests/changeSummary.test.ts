@@ -119,6 +119,7 @@ const row = (locale: string, op: string, summary: string) => ({
   before: { summary: "old", owner: 1, rows: [] },
   after: { summary, owner: 1, rows: [] },
   restore: null,
+  full: null,
   report: null,
 });
 

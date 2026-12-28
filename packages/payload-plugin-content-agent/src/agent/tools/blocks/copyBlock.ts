@@ -17,6 +17,7 @@ import { documentOutline } from "../../content/outline.js";
 import { healEmptyRichTextDeep } from "../../content/schemaValues.js";
 import { documentNotFoundError, itemNotFoundError, unknownTargetError } from "../../toolErrors.js";
 import { cloneFieldValue } from "../cloneDocument.js";
+import { notCopiedNote } from "../documents/hiddenFields.js";
 import { capMcpToolOutput } from "../outputCap.js";
 import { COPY_BLOCK_WRITE_ID } from "../writeIds.js";
 import { asArray, blocksFields, pickBlocksField } from "./shared.js";
@@ -76,6 +77,8 @@ type BlockPick = z.infer<typeof blockPick>;
 interface CopyContext {
   io: DocumentIO;
   schema: SchemaContext;
+  /** The schema for reading: the person can copy from a field that they may not change. */
+  readSchema: SchemaContext;
   recordEdits?: RecordEdits;
 }
 
@@ -112,16 +115,16 @@ async function readSource(io: DocumentIO, col: string, fromId: string | number) 
 }
 
 async function copyPick(
-  { io, schema }: CopyContext,
+  { io, readSchema }: CopyContext,
   { toCollection, path, fromPath }: CopyInput,
   picked: BlockPick,
   run: CopyRun
 ) {
   const { target, sources, copies, skipped } = run;
   const col = picked.fromCollection ?? toCollection;
-  const src = schema.collections.find((collection) => collection.slug === col);
+  const src = readSchema.collections.find((collection) => collection.slug === col);
 
-  if (!src) return { error: unknownTargetError(schema, { collection: col }) };
+  if (!src) return { error: unknownTargetError(readSchema, { collection: col }) };
   const samePath = blocksFields(src.fields).some((candidate) => candidate.path === path);
   const srcPick = pickBlocksField(src.fields, col, {
     param: "fromPath",
@@ -200,6 +203,14 @@ interface Landing {
 const SETTINGS_NOT_APPLIED =
   "`inheritSettings` was not applied: the first block comes from another collection than the target, and settings are copied only between documents of one collection. The blocks were copied.";
 
+const copiedFieldsOf = ({ target, copies }: CopyRun): SchemaField[] => {
+  const copied = new Set(copies.map(({ blockType }) => blockType));
+
+  return (target.field.blocks ?? [])
+    .filter(({ slug }) => copied.has(slug))
+    .flatMap(({ fields }) => fields);
+};
+
 function copyReport(run: CopyRun, landing: Landing) {
   const { result, after, at, settings, settingsRefused } = landing;
   const { dst, target, copies, skipped } = run;
@@ -221,6 +232,7 @@ function copyReport(run: CopyRun, landing: Landing) {
     ...(settingsRefused ? { settingsNote: SETTINGS_NOT_APPLIED } : {}),
     ...(skipped.length ? { skipped } : {}),
     structure: documentOutline(dst.fields, result),
+    ...notCopiedNote(copiedFieldsOf(run)),
     next: skipped.length
       ? `${copies.length} block(s) written, ${skipped.length} SKIPPED (see skipped). For each skipped block type, call getBlockLibrary again, pick another exemplar, and copy it with afterBlockId to keep the reading order - never ask editContent to build the block from nothing. Then editContent the page ONCE to rewrite the copied text.`
       : "The draft is written - nothing to save. If blocks are still missing, copy them in one more call; then editContent the page ONCE to rewrite the copied text for its new topic.",
@@ -335,7 +347,8 @@ async function copyBlock(context: CopyContext, input: CopyInput) {
 export function createCopyBlockTool(
   io: DocumentIO,
   schema: SchemaContext,
-  recordEdits?: RecordEdits
+  recordEdits?: RecordEdits,
+  readSchema: SchemaContext = schema
 ) {
   return tool({
     description:
@@ -388,6 +401,6 @@ export function createCopyBlockTool(
           "Also copy the top-level checkbox, select and radio fields of the document of the FIRST block onto the target, each only where the target has no value. It works only when that document is in the same collection as the target; across collections nothing is copied and the result says so. Default: true when the target has no blocks yet (a fresh shell), false otherwise."
         ),
     }),
-    execute: (input: CopyInput) => copyBlock({ io, schema, recordEdits }, input),
+    execute: (input: CopyInput) => copyBlock({ io, schema, readSchema, recordEdits }, input),
   });
 }

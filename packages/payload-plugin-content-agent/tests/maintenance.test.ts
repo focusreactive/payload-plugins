@@ -15,14 +15,15 @@ describe("pruneContentAgentData", () => {
 });
 
 describe("pruneOldTelemetry", () => {
-  it("deletes from the three tables with the given age and reports the counts", async () => {
-    const counts = [4, 2, 1];
+  it("cleans the four tables with the given age and reports the counts", async () => {
+    const counts = [4, 2, 1, 3];
     const db = { query: vi.fn(async () => ({ rowCount: counts.shift() })) } as any;
 
     expect(await pruneOldTelemetry(db, 30)).toEqual({
       telemetry: 4,
       backgroundReports: 2,
       workers: 1,
+      hiddenValues: 3,
     });
     const sql = db.query.mock.calls.map((c: any[]) => c[0]).join("\n");
 

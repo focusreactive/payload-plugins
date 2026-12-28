@@ -39,7 +39,7 @@ describe("a reply that stopped at a confirmation the person did not answer", () 
         userId: "u",
         messages,
         attachmentOutcomes: [],
-        schema: { collections: [], globals: [] },
+        access: { schema: { collections: [], globals: [] }, readsPart: false } as any,
       },
       {} as any
     );

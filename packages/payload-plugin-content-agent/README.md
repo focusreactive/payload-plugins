@@ -24,13 +24,13 @@ How a change reaches your site:
 
 ## Requirements
 
-- Payload 3.61 or newer, with the Lexical rich text editor.
-- Node.js 22 or newer.
-- [`@payloadcms/plugin-mcp`](https://www.npmjs.com/package/@payloadcms/plugin-mcp). The agent reads and writes content through the MCP tools of this plugin.
+- Payload 3.95 or newer, with the Lexical rich text editor.
+- Node.js 22.23.5 or newer, 24.22.3 or newer, or 26.13.1 or newer, as Payload asks.
+- [`@payloadcms/plugin-mcp`](https://www.npmjs.com/package/@payloadcms/plugin-mcp) of the same version as Payload. The agent reads and writes content through the MCP tools of this plugin.
 - An API key for Anthropic or OpenAI.
 - Optional: PostgreSQL for memory and chat history. The `pgvector` extension adds vector search. Without `pgvector`, memory uses full text search.
 
-We test the plugin with Payload 3.91 and 3.93, AI SDK 7, Next.js 16, and Node.js 22 and 24.
+We test the plugin with Payload 3.97, AI SDK 7, Next.js 16, and Node.js 22 and 24.
 
 ## Installation
 
@@ -79,10 +79,17 @@ npx payload generate:importmap
 
 1. Start Payload and open the admin.
 2. Go to **MCP API Keys** and create a key.
-3. Give the key access to the collections and globals that the agent may use (see [The MCP API key is the permission boundary](#the-mcp-api-key-is-the-permission-boundary)).
+3. Give the key access to the collections and globals that the agent may use (see [Who may do what through the agent](#who-may-do-what-through-the-agent)).
 4. Put the key in the `MCP_API_KEY` environment variable and restart Payload.
 
 The chat panel is now available in the admin.
+
+## Upgrade from 0.1
+
+1. Update `payload` and every `@payloadcms/*` package to 3.95 or newer. Before 3.94, Payload can erase a value that the person may not change, in a group or a row, when they edit another field.
+2. Check the access rules of your site. The chat now reads and writes as the person who chats, not as the user of the MCP key. The access rules of the user of the key do not limit the chat any more. The flags of the key still decide which MCP tools the chat gets. With `mcpOnly: true` they are the upper limit for everybody.
+3. Check your own MCP tools and hooks. When the chat calls them, `req.user` is the person and not the user of the key. The option `mcpToolAccess` decides who may call your own tools.
+4. If the chat answers with the status 503, read its text. The chat stops when the MCP endpoint does not run the calls as the person. The usual reasons are a proxy that drops the `x-content-agent-*` headers, an `mcpUrl` of another site, and an own `overrideAuth` that is not passed to `withContentAgent`. See [DOCS.md](DOCS.md#access-control-on-the-mcp-path).
 
 ## Usage
 
@@ -115,14 +122,24 @@ After the agent saves a change, the chat shows **Review N changes**. Click it to
 
 ![The review panel shows the meta descriptions of two posts before and after the change](https://raw.githubusercontent.com/focusreactive/payload-plugin-content-agent/main/.github/assets/review-panel.png)
 
-## The MCP API key is the permission boundary
+## Who may do what through the agent
 
 Read this section before you give the agent to editors.
 
-- **Every chat user acts with the scope of the one MCP API key.** The scope does not depend on the Payload role of the person who chats. If the key can update `pages`, every person who can open the chat can update `pages` through the agent.
-- **The agent receives every tool that the MCP server gives for the key.** The plugin does not filter tools by name. This includes the collection and config tools of `@payloadcms/plugin-mcp`.
+- **The agent acts as the person who chats.** Payload runs each read and write of the chat with their user, so the access rules, hooks and default values of your site work as in the admin. An editor who cannot update `pages` in the admin cannot update `pages` through the agent.
+- **The MCP API key is a second limit only with `mcpOnly: true`.** Then a person gets what both the key and their own access allow. Without this option the agent uses the Local API for an operation that the key does not allow, also as the person who chats.
+- **The agent does not see what the person cannot read.** A collection or global with no read access is not in the schema that the model gets, and its tools are not there. When the agent refuses an action, it says what the person can access.
+- **Other tools of the MCP server get the person too.** `req.user` in the handler is the person who chats, when the options of the MCP plugin go through `withContentAgent`. A tool that does not check it is open to every person who can open the chat. This includes the collection and config tools of `@payloadcms/plugin-mcp`. Set `mcpToolAccess` to decide who may call each tool.
 - **The agent never deletes documents.** The agent does not get a `delete*` tool of the key. A person deletes a document in the admin.
 - **The plugin adds safety checks only to `find`, `create` and `update` tools.** These tools always use drafts, and the plugin refuses an update that removes content the agent did not review. Other tools run without these checks.
+
+```ts
+contentAgentPlugin({
+  // ...
+  mcpToolAccess: ({ req, toolName }) =>
+    toolName !== 'purgeCache' || req.user?.role === 'admin',
+})
+```
 
 Recommended scope for the key:
 
@@ -156,9 +173,9 @@ Set `memoryDatabaseUrl` to a Postgres connection string to keep chat history and
 
 Vector search needs an embedding model. With `provider: 'openai'`, the plugin uses `text-embedding-3-small`. With `provider: 'anthropic'`, pass an embedding model in `embeddingModel`.
 
-### Delete old telemetry
+### Delete old data
 
-The plugin stores telemetry for every agent run. Call `pruneContentAgentData` from your own scheduled job to delete old rows:
+The plugin stores telemetry for every agent run. For Discard, it also stores, encrypted, the values that the person who chats cannot see, in the fields that the agent writes. Call `pruneContentAgentData` from your own scheduled job to delete both:
 
 ```ts
 import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-agent'
@@ -166,7 +183,7 @@ import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-ag
 await pruneContentAgentData(process.env.DATABASE_URI!, { olderThanDays: 90 })
 ```
 
-The function deletes telemetry, background reports and worker rows that are older than `olderThanDays` (default 90). It does not delete conversations or memory.
+The function deletes telemetry, background reports and worker rows that are older than `olderThanDays` (default 90). It also deletes the stored hidden values of older changes. A later Discard of such a change cannot bring them back. It does not delete conversations or memory.
 
 ## Deploy to Vercel
 
@@ -192,7 +209,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 
 | Option | Default | Description |
 |---|---|---|
-| `mcpApiKey` | required | MCP API key. See [The MCP API key is the permission boundary](#the-mcp-api-key-is-the-permission-boundary). |
+| `mcpApiKey` | required | MCP API key. With `mcpOnly: true` it is the most that the agent can do for anyone. See [Who may do what through the agent](#who-may-do-what-through-the-agent). |
 | `provider` | - | `'anthropic'` or `'openai'`. Selects default models. You must set `provider` or `model`. |
 | `model` | per provider | Main model. A model id (needs `provider`) or an AI SDK `LanguageModel`. |
 | `backgroundModel`, `subagentModel` | per provider | Models for memory tasks and sub-agents. |
@@ -205,6 +222,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 | `embeddingModel` | per provider | AI SDK embedding model for vector search. |
 | `collections`, `globals` | all | Limit the collections and globals that the agent sees. |
 | `access` | admin users | Function that decides who can use the agent. |
+| `mcpToolAccess` | all chat users | Function that decides who can call the tools of the MCP server that are no `find`, `create` or `update` tool of a collection or global. |
 | `customInstructions` | - | Text that the plugin adds to the system prompt. |
 | `instructions` | off | Editable instructions in the admin. Adds a global. |
 | `chatRating` | `false` | Shows a 1-5 star rating under the chat. |

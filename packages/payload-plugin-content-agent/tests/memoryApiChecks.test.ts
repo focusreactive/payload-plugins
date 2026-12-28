@@ -93,7 +93,7 @@ const curate = async (action: Record<string, unknown>) => {
     embeddings: { embedLtmEntry },
   };
 
-  await runLtmCuration("c", "user-1", memory, {} as any);
+  await runLtmCuration("c", "user-1", memory, { model: {} as any });
 
   return embedLtmEntry;
 };

@@ -20,6 +20,8 @@ import type { Operation } from "./host.js";
 import { isRecord } from "../borders.js";
 import { createSiteLinkProbe } from "../agent/tools/linkProbe.js";
 import { requestOrigin } from "../requestOrigin.js";
+import { settingsOfPerson } from "./chatPerson.js";
+import { markPersonCalls } from "./personCalls.js";
 
 const LAYER_NAMES = LAYER_TOOLS.map((tool) => tool.name);
 
@@ -141,7 +143,7 @@ export function withContentAgent<Options extends McpHostOptions>(
       const open = (operation: Operation) => {
         const schema = schemaFor(req, settings, operation);
 
-        return { schema, io: createDocumentIO({ mcpTools: {}, schema, payload, user }) };
+        return { schema, io: createDocumentIO({ mcpTools: {}, schema, payload, user, req }) };
       };
 
       const histories: Array<ReturnType<typeof createLayerHistory>> = [];
@@ -169,7 +171,7 @@ export function withContentAgent<Options extends McpHostOptions>(
     },
   });
 
-  return {
+  return markPersonCalls({
     ...options,
     mcp: layerMcp(
       options.mcp,
@@ -189,9 +191,10 @@ export function withContentAgent<Options extends McpHostOptions>(
 
       // The chat has the content tools in its own form, tied to its conversation, and it writes
       // through the default tools: the option limits only the other clients of the endpoint.
-      if (requestOrigin(req) === "chat") return withoutTools(settings, LAYER_NAMES);
+      if (requestOrigin(req) === "chat")
+        return withoutTools(await settingsOfPerson(req, settings), LAYER_NAMES);
 
       return pluginSettings(options, settings, defaultTools);
     },
-  };
+  });
 }

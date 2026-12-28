@@ -19,6 +19,7 @@ The host runs the plugin with `telemetry: 'full'`: every tool call row in `conte
 | `--model openai\|anthropic\|scripted` | The provider, or the scripted model. Default: `openai`. |
 | `--env-file <path>` | A file with the provider key. Only this process reads it. |
 | `--api-key-var <NAME>` | The variable that holds the key, when it is not `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. |
+| `--limited` | A site with roles: a second user `editor@example.com` (the same password), a collection that this user cannot read, a read-only collection, a hidden field and a field that nobody may set. Use it with `--fresh`. |
 | `--fresh` | Drop the lab database first. |
 | `--skip-pack` | Use the plugin build that is already installed in `lab/`. |
 | `--setup-only` | Prepare the database and stop. |

@@ -8,7 +8,7 @@ import type { SchemaContext } from "../src/types.js";
 import { asSchema } from "ai";
 import { checkModules, moduleMigrations } from "../src/moduleHost.js";
 import { PAID_TERMS } from "./paidTerms.js";
-import { pluginOptions } from "./harness.js";
+import { openPayload, pluginOptions } from "./harness.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -52,7 +52,7 @@ const memory = (): any => ({
 
 describe("free build - chat turn", () => {
   const user = { id: 1, collection: "users" };
-  const payload: any = { config: { serverURL: "http://localhost:3000", admin: { user: "users" } } };
+  const payload = openPayload(schema);
   const messages: any = [
     { id: "m", role: "user", parts: [{ type: "text", text: "what did I work on last month?" }] },
   ];

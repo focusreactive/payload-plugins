@@ -1,7 +1,7 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 import type { MemoryService } from "../memory/index.js";
 import type { ResolvedPluginOptions, SchemaContext } from "../types.js";
-import { getMcpTools } from "../agent/mcpClient.js";
+import { getSiteScanTools } from "../agent/mcpClient.js";
 import type { McpServerTools } from "../agent/mcpClient.js";
 import { createDocumentIO } from "../agent/content/documentIo.js";
 import { resolveMcpUrl } from "../agent/mcpUrl.js";
@@ -70,7 +70,7 @@ export function createInitHandlers(
       let mcpTools: McpServerTools = {};
 
       try {
-        mcpTools = await getMcpTools(mcpUrl, opts.mcpApiKey);
+        mcpTools = await getSiteScanTools(mcpUrl, opts.mcpApiKey);
       } catch (error) {
         console.warn(
           "[Content Agent] Init: MCP unavailable, scanning via Local API only:",
@@ -78,10 +78,13 @@ export function createInitHandlers(
         );
       }
 
+      // The map is one for the whole site, so it does not depend on the person who starts the
+      // scan. It holds names, fields and counts. A chat user who reads a part of the site never
+      // gets it.
       const io = createDocumentIO({
         mcpTools,
         schema,
-        ...(opts.mcpOnly ? {} : { payload: req.payload, user: req.user }),
+        ...(opts.mcpOnly ? {} : { payload: req.payload, user: req.user, siteRights: true }),
       });
       const result = await runInitScanner(io, schema, memory, mcpUrl);
 

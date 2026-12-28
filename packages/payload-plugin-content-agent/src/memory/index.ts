@@ -164,9 +164,12 @@ export class MemoryService {
 
     if (this.ltmCurator) {
       tasks.push(
-        caught(runLtmCuration(conversationId, userId, this, model), (err) => {
-          console.error("[Content Agent] Background LTM curation error:", err);
-        })
+        caught(
+          runLtmCuration(conversationId, userId, this, { model, hidesShared: ctx.hidesShared }),
+          (err) => {
+            console.error("[Content Agent] Background LTM curation error:", err);
+          }
+        )
       );
     }
 

@@ -8,6 +8,7 @@ import { asksForPublished, readWhere, sortError, WHERE_FORMAT } from "../../cont
 import { unknownTargetError } from "../../toolErrors.js";
 import { isRecord } from "../../../borders.js";
 import { capMcpToolOutput, MAX_STRIPPED_JSON_CHARS, stringifyCapped } from "../outputCap.js";
+import { HIDDEN_VALUE, hiddenNote, hiddenPaths, isHidden } from "./hiddenFields.js";
 import { stripContent } from "./stripContent.js";
 
 export interface ListInput {
@@ -28,13 +29,14 @@ function valueAt(doc: unknown, path: string): unknown {
 }
 
 /** A row with the id and the named fields only, each under its path. */
-function pickFields(doc: unknown, fields: string[]): Record<string, unknown> {
+function pickFields(doc: unknown, fields: string[], hidden: string[]): Record<string, unknown> {
   const row: Record<string, unknown> = { id: valueAt(doc, "id") };
   const published = valueAt(doc, "hasPublishedVersion");
 
   if (published !== undefined) row.hasPublishedVersion = published;
 
-  for (const path of fields) row[path] = valueAt(doc, path) ?? null;
+  for (const path of fields)
+    row[path] = isHidden(hidden, path) ? HIDDEN_VALUE : (valueAt(doc, path) ?? null);
 
   return row;
 }
@@ -126,12 +128,13 @@ async function markPublished(
 const ROWS_NOTE =
   "The whole rows of this page are too large to return, so some of them are cut off below. When you need a few fields of every document, call listDocuments again with `fields` set to those field paths: the rows then fit and the page is complete.";
 
-function pageRows(docs: unknown[], fields: string[] | undefined) {
+function pageRows(docs: unknown[], fields: string[] | undefined, hidden: string[]) {
   const rows = docs.map((doc) => stripContent(doc));
 
-  if (fields?.length) return { docs: rows.map((row) => pickFields(row, fields)) };
+  if (fields?.length) return { docs: rows.map((row) => pickFields(row, fields, hidden)) };
 
   return {
+    ...hiddenNote(hidden),
     ...(JSON.stringify(rows).length > MAX_STRIPPED_JSON_CHARS ? { rowsNote: ROWS_NOTE } : {}),
     docs: rows,
   };
@@ -203,7 +206,7 @@ export async function listDocuments(
         }
       : {}),
     returned: docs.length,
-    ...pageRows(docs, fields),
+    ...pageRows(docs, fields, hiddenPaths(target.fields)),
     ids: docs.map((doc) => doc.id),
   });
 }

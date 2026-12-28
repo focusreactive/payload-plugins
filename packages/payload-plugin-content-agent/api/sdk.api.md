@@ -259,6 +259,7 @@ export interface SchemaField {
         group?: string;
         fields: SchemaField[];
     }>;
+    closedFor?: "create" | "update";
     conditional?: boolean;
     defaultValue?: string | number | boolean;
     description?: string;
@@ -267,6 +268,7 @@ export interface SchemaField {
     fields?: SchemaField[];
     // (undocumented)
     hasMany?: boolean;
+    hidden?: boolean;
     inlineBlocks?: SchemaField["blocks"];
     // (undocumented)
     label?: string;

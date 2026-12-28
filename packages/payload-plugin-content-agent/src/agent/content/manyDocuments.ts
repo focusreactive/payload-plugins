@@ -1,3 +1,5 @@
+import { callRefusal } from "../access/toolCalls.js";
+import type { UserAccess } from "../access/userAccess.js";
 import { approvalReason } from "../../approvalRequest.js";
 import type { LiveTarget } from "../../approvalRequest.js";
 import { getToolName, isToolUIPart } from "ai";
@@ -112,6 +114,7 @@ interface AskDeps {
   approvals: TurnApprovals;
   schema: SchemaContext;
   io: DocumentIO;
+  access?: UserAccess;
 }
 
 /** The question to the person before a tool call changes one more document than the limit. */
@@ -136,6 +139,11 @@ const nextDocumentQuestion =
 export function askBeforeWrites(deps: AskDeps): void {
   deps.approvals.liveTarget = liveTargetOf(deps.schema);
   deps.approvals.nextDocument = nextDocumentQuestion(deps);
+  const { access } = deps;
+
+  if (access)
+    deps.approvals.isClosed = async (toolName, input) =>
+      (await callRefusal(access, toolName, input)) !== null;
 }
 
 const WRITE_TOOLS = new Set<string>([...ONE_DOCUMENT_TOOLS, "findReplaceContent"]);

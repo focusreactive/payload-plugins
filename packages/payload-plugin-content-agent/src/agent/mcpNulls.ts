@@ -108,11 +108,26 @@ export interface NullFit {
   refused: boolean;
 }
 
-export function fitNulls(tool: McpTool | undefined, input: Record<string, unknown>): NullFit {
+const declaredInput = (tool: McpTool | undefined): Schema | null => {
   const inputSchema: unknown = tool?.inputSchema;
   const declared = isRecord(inputSchema) ? (inputSchema.jsonSchema ?? inputSchema) : undefined;
 
-  if (!isRecord(declared) || !propertiesOf(declared)) return { input, refused: false };
+  return isRecord(declared) && propertiesOf(declared) ? declared : null;
+};
+
+const takesNumber = (schema: unknown): boolean =>
+  variantsOf(schema).some((variant) =>
+    typesOf(variant).some((type) => type === "number" || type === "integer")
+  );
+
+/** Whether the tool takes a number as the `id` of a document. */
+export const takesNumberId = (tool: McpTool | undefined): boolean =>
+  takesNumber(propertiesOf(declaredInput(tool) ?? {})?.id);
+
+export function fitNulls(tool: McpTool | undefined, input: Record<string, unknown>): NullFit {
+  const declared = declaredInput(tool);
+
+  if (!declared) return { input, refused: false };
   const fit = fitObject(declared, input, true);
 
   return {
@@ -120,3 +135,7 @@ export function fitNulls(tool: McpTool | undefined, input: Record<string, unknow
     refused: fit.refused || fit.dropped > 0,
   };
 }
+
+/** The refusal of a write that empties a field for which the tool takes no `null`. */
+export const emptyFieldRefusal = (toolName: string): string =>
+  `Nothing was written: ${toolName} takes no empty value for a field of this write, and with \`mcpOnly\` there is no other way to save it. Tell the person to empty the field in the admin panel, and send the other changes without it.`;

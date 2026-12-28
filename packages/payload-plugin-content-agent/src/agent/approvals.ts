@@ -29,6 +29,8 @@ export interface TurnApprovals {
   written: Set<string>;
   /** The documents and globals of the tool calls the person confirmed in this request. */
   confirmed: Set<string>;
+  /** The role of the person excludes the call: the tool refuses it, so there is no question. */
+  isClosed?: (toolName: string, input: unknown) => Promise<boolean>;
   /** Asks before a tool call that changes one more document than a request may by itself. */
   nextDocument?: (toolName: string, input: unknown) => Promise<PersonApproval | undefined>;
 }
@@ -65,6 +67,7 @@ export async function decideApproval(
   const policy = approvals.policies.get(toolName);
 
   try {
+    if (await approvals.isClosed?.(toolName, input)) return undefined;
     const live = approvals.liveTarget?.(toolName, input) ?? null;
     const asked =
       (await policy?.(input, toolCallId, signal)) ??

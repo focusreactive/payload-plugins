@@ -12,6 +12,7 @@ import { documentNotFoundError } from "../toolErrors.js";
 import { containsBlocksArray } from "./blockWriteGuard.js";
 import { assessUpdateRisk } from "./review.js";
 import { CLONE_CREATE_WRITE_ID } from "./writeIds.js";
+import { notCopiedNote } from "./documents/hiddenFields.js";
 import { capMcpToolOutput, stringifyCapped } from "./outputCap.js";
 import { unknownFieldsError } from "../toolErrors.js";
 
@@ -23,7 +24,12 @@ const MAX_CLONE_DEPTH = 20;
 // richText is copied as is: the ids inside it are part of the node shape.
 export function cloneFieldValue(value: unknown, field?: SchemaField, depth = 0): unknown {
   if (!isObjectLike(value) || depth > MAX_CLONE_DEPTH) return value;
-  if (field?.type === "richText" || (isObjectLike(value.root) && value.root.children))
+  // The same goes for JSON: an `id` in it is content.
+  if (
+    field?.type === "richText" ||
+    field?.type === "json" ||
+    (isObjectLike(value.root) && value.root.children)
+  )
     return structuredClone(value);
 
   if (Array.isArray(value)) {
@@ -83,6 +89,11 @@ type RecordEdits = (refs: EditRecordRef[]) => void;
 interface CloneContext {
   io: DocumentIO;
   schema: SchemaContext;
+  /**
+   * The schema for reading: the copy takes every value that the person can read. The access check
+   * of the write takes out the ones that they may not set, and names them.
+   */
+  readSchema?: SchemaContext;
   recordEdits?: RecordEdits;
 }
 
@@ -189,7 +200,7 @@ async function cloneFailure(
 }
 
 async function cloneDocument(
-  { io, schema, recordEdits }: CloneContext,
+  { io, schema, readSchema = schema, recordEdits }: CloneContext,
   { collection, sourceId, data, locale }: CloneInput
 ) {
   const target = schema.collections.find((candidate) => candidate.slug === collection);
@@ -214,7 +225,9 @@ async function cloneDocument(
 
   if (keyError) return keyError;
 
-  const payload = { ...buildClonePayload(target.fields, source), ...data };
+  const readFields =
+    readSchema.collections.find(({ slug }) => slug === collection)?.fields ?? target.fields;
+  const payload = { ...buildClonePayload(readFields, source), ...data };
 
   healEmptyRichTextDeep(payload);
 
@@ -252,18 +265,15 @@ async function cloneDocument(
     clonedFrom: sourceId,
     ...(locale ? { locale } : {}),
     structure: outline,
+    ...notCopiedNote(target.fields),
     next:
-      `The clone is a verbatim copy - same sections, same referenced documents and media. Now call ` +
+      `The clone has the same sections, referenced documents and media as the source, without the fields that this answer names as left out. Now call ` +
       `editContent({ collection: "${collection}", id: "${doc.id}", instruction }) to rewrite its copy for the new topic. ` +
       `Tell the editor to REWRITE TEXT IN PLACE and keep every section: it must not remove or re-create blocks unless the user asked for a structural change.`,
   });
 }
 
-export function createCloneDocumentTool(
-  io: DocumentIO,
-  schema: SchemaContext,
-  recordEdits?: RecordEdits
-) {
+export function createCloneDocumentTool(context: CloneContext) {
   return tool({
     description:
       "Clone an EXISTING document into a NEW draft, copying its content verbatim - the whole layout/blocks structure, every nested array row, and every relationship and upload id. " +
@@ -290,7 +300,7 @@ export function createCloneDocumentTool(
           "Locale to read the source in AND write the clone to. Localized fields of OTHER locales are not copied - clone the default locale, then translateContent."
         ),
     }),
-    execute: (input: CloneInput) => cloneDocument({ io, schema, recordEdits }, input),
+    execute: (input: CloneInput) => cloneDocument(context, input),
     toModelOutput: ({ output }) => ({
       type: "text" as const,
       value: typeof output === "string" ? output : stringifyCapped(output),

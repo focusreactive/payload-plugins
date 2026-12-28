@@ -24,8 +24,8 @@ export interface NamedModuleEndpoint {
   endpoint: ModuleEndpoint;
 }
 
-// Default: users of the admin auth collection only. MCP reads and writes run under the shared
-// plugin API key, not the caller's own permissions.
+// Default: users of the admin auth collection only. A tool of the site outside the content tools
+// runs with the rights of the MCP key, whoever calls it.
 export const createEndpointGuard =
   (pluginOptions: ContentAgentPluginOptions): EndpointGuard =>
   (handler) =>

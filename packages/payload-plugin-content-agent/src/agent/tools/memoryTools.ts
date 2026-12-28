@@ -11,9 +11,11 @@ export interface MemoryToolsOptions {
   options: ResolvedPluginOptions;
   conversationId: string;
   userId: string;
+  /** The person reads a part of the site only: the shared entries describe all of it. */
+  hidesShared?: boolean;
 }
 
-function createReflectTool(memory: MemoryService, options: ResolvedPluginOptions, userId: string) {
+function createReflectTool({ memory, options, userId, hidesShared }: MemoryToolsOptions) {
   return tool({
     description:
       'Search your memory - past conversations and long-term knowledge. Use this when the user references something from a previous conversation, asks "do you remember", or when historical context would help. Memory holds what no document holds: what was discussed, who asked for a change and why something was decided. The CMS holds what exists now, so read the document for the current value of a field. A field that names a person is content; who made a change is found here.',
@@ -22,7 +24,7 @@ function createReflectTool(memory: MemoryService, options: ResolvedPluginOptions
     }),
     execute: withErrorHandling(async ({ question }) => {
       const model = options.backgroundModel ?? options.model;
-      const answer = await runReflection(question, userId, memory, model);
+      const answer = await runReflection(question, { userId, hidesShared }, memory, model);
 
       return { answer };
     }),
@@ -91,9 +93,9 @@ function createProgressTool(memory: MemoryService, conversationId: string) {
   });
 }
 
-export function createMemoryTools({ memory, options, conversationId, userId }: MemoryToolsOptions) {
+export function createMemoryTools(context: MemoryToolsOptions) {
   return {
-    reflect: createReflectTool(memory, options, userId),
-    present_progress: createProgressTool(memory, conversationId),
+    reflect: createReflectTool(context),
+    present_progress: createProgressTool(context.memory, context.conversationId),
   };
 }
