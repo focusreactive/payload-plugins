@@ -46,6 +46,7 @@
     "clean": "rm -rf dist",
     "test": "vitest run",
     "test:watch": "vitest",
+    "version": "node scripts/buildInfo.mjs",
     "prepublishOnly": "npm run clean && npm run build",
     "build:css": "tailwindcss -i src/ui/theme.css -o .tailwind/theme.css --minify && node scripts/cssToTs.mjs",
     "typecheck": "tsc -p tsconfig.test.json",

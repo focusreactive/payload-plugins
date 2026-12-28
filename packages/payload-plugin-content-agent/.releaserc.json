@@ -17,7 +17,7 @@
     [
       "@semantic-release/git",
       {
-        "assets": ["package.json", "package-lock.json", "CHANGELOG.md"],
+        "assets": ["package.json", "package-lock.json", "CHANGELOG.md", "src/buildInfo.ts"],
         "message": "chore(release): ${nextRelease.gitTag} [skip ci]"
       }
     ],
