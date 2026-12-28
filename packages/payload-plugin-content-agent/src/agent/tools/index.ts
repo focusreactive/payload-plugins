@@ -262,7 +262,7 @@ export function createTools<McpToolType extends McpTool>(
     access,
   } = context;
   const recordEdits = editRecorderFor(schema, options, context);
-  const updateSchema = access?.updateSchema ?? schema;
+  const { updateSchema, readSchema } = access ?? { updateSchema: schema, readSchema: schema };
 
   const documents: { io?: DocumentIO } = {};
   const writeGate = { schema, documentIo: () => documents.io!, recordEdits, approvals, access };
@@ -286,17 +286,17 @@ export function createTools<McpToolType extends McpTool>(
 
   const tools: Record<string, McpToolType | ToolSet[string]> = {
     ...guardBlockWrites(modelFacingMcpTools(wrapped)),
-    ...turnReadTools(io, schema, options, context),
+    ...turnReadTools(io, readSchema, options, context),
     ...createDocumentWriteTools(io, writeGate, wrapped.updateTargets),
-    cloneDocument: createCloneDocumentTool(io, schema, recordEdits),
+    cloneDocument: createCloneDocumentTool({ io, schema, readSchema, recordEdits }),
     findDocuments: createFindDocumentsTool(io, schema),
-    getBlockLibrary: createBlockLibraryTool(io, schema),
-    copyBlock: createCopyBlockTool(io, schema, recordEdits),
+    getBlockLibrary: createBlockLibraryTool(io, readSchema),
+    copyBlock: createCopyBlockTool(io, schema, recordEdits, readSchema),
     ...createPresentVizTools(),
     getSchemaInfo: createSchemaInfoTool(schema),
     web: marksUntrusted(createWebTool(foundUrls?.refusal)),
     importArticle: marksUntrusted(createImportArticleTool(io, schema, recordEdits)),
-    searchContent: createSearchContentTool(io, schema),
+    searchContent: createSearchContentTool(io, readSchema),
     ...createContentEditorTools({
       io,
       schema: updateSchema,

@@ -1,12 +1,13 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { EditRecordRef, SchemaContext } from "../../../types.js";
+import type { EditRecordRef, SchemaContext, SchemaField } from "../../../types.js";
 import type { DocumentIO } from "../../content/documentIo.js";
 import { healEmptyRichTextDeep } from "../../content/schemaValues.js";
 import { containsBlocksArray } from "../blockWriteGuard.js";
 import { assessUpdateRisk } from "../review.js";
 import { createFailure, fillRequiredRichText, missingRequired } from "./requiredFields.js";
 import { stripContent } from "./stripContent.js";
+import { cloneFieldValue } from "../cloneDocument.js";
 import { CREATE_DOCUMENT_WRITE_ID } from "../writeIds.js";
 import { CHAT_SURFACE } from "../../toolSurface.js";
 import type { ToolSurface } from "../../toolSurface.js";
@@ -26,9 +27,21 @@ export interface CreateInput {
   locale?: string;
 }
 
+/** The model often takes rows from another document. The CMS refuses a row id that exists. */
+const withoutRowIds = (fields: SchemaField[], data: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(data).map(([name, value]) => [
+      name,
+      cloneFieldValue(
+        value,
+        fields.find((field) => field.name === name)
+      ),
+    ])
+  );
+
 export async function createDocument(
   { io, schema, recordEdits, surface = CHAT_SURFACE }: CreateContext,
-  { collection, data, locale }: CreateInput
+  { collection, data: given, locale }: CreateInput
 ) {
   const fields = schema.collections.find((candidate) => candidate.slug === collection)?.fields;
 
@@ -36,10 +49,11 @@ export async function createDocument(
     return {
       error: `Unknown collection "${collection}". Available: ${schema.collections.map((candidate) => candidate.slug).join(", ")}`,
     };
-  if (!data || typeof data !== "object" || Array.isArray(data))
+  if (!given || typeof given !== "object" || Array.isArray(given))
     return {
       error: "`data` must be an object that maps field names of the collection to their values.",
     };
+  const data = withoutRowIds(fields, given);
 
   for (const [key, value] of Object.entries(data)) {
     if (containsBlocksArray(value)) {

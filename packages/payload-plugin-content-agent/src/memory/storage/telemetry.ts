@@ -59,6 +59,8 @@ export interface PruneResult {
   telemetry: number;
   backgroundReports: number;
   workers: number;
+  /** Changes that lost their copy of the hidden values. The changes themselves stay. */
+  hiddenValues: number;
 }
 
 export async function pruneOldTelemetry(
@@ -78,9 +80,16 @@ export async function pruneOldTelemetry(
     [olderThanDays]
   );
 
+  const { rowCount: hiddenValues } = await db.query(
+    `UPDATE ${t("ca_changesets")} SET full_snapshot = NULL
+     WHERE full_snapshot IS NOT NULL AND updated_at < now() - make_interval(days => $1)`,
+    [olderThanDays]
+  );
+
   return {
     telemetry: telemetry ?? 0,
     backgroundReports: backgroundReports ?? 0,
     workers: workers ?? 0,
+    hiddenValues: hiddenValues ?? 0,
   };
 }

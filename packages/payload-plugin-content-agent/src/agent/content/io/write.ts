@@ -5,7 +5,7 @@ import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, WriteOptions } from "../documentIo.js";
 import { hasNoDrafts, noDraftsRefusal } from "../draftsOnly.js";
 import { manyDocumentsRefusal } from "../manyDocuments.js";
-import { dropsRowIds, emptyFieldRefusal, fitNulls, rowIdsRefusal } from "../../mcpNulls.js";
+import { emptyFieldRefusal, fitNulls } from "../../mcpNulls.js";
 import { CHAT_SURFACE } from "../../toolSurface.js";
 import {
   MCP_RESERVED_UPDATE_PARAMS,
@@ -63,23 +63,6 @@ function writesNoDraft(io: IoContext, target: DocTarget, updateTool: string): bo
   return (
     !hasNoDrafts(io.schema, target) && Object.keys(declared).length > 0 && !("draft" in declared)
   );
-}
-
-/**
- * What the tool cannot save and only the Local API can. The write gate sends such a write to this
- * layer, so without the Local API the tool would only send it back.
- */
-function unsavableRefusal(
-  io: IoContext,
-  target: DocTarget,
-  updateTool: string,
-  patch: Record<string, unknown>
-): string | null {
-  const tool = io.mcpTools[updateTool];
-
-  if (io.access?.needsRowIds(target) && dropsRowIds(tool, patch)) return rowIdsRefusal(updateTool);
-
-  return fitNulls(tool, patch).refused ? emptyFieldRefusal(updateTool) : null;
 }
 
 async function writeThroughMcp(
@@ -146,13 +129,11 @@ async function writeCollectionDoc(
     // it refuses.
     const fit = fitNulls(io.mcpTools[updateTool], patch);
 
-    const losesValues =
-      io.access?.needsRowIds(target) && dropsRowIds(io.mcpTools[updateTool], patch);
-
-    const unsavable = io.local ? null : unsavableRefusal(io, target, updateTool, fit.input);
-
-    if (unsavable) return { error: unsavable };
-    if ((!noDraft && !fit.refused && !losesValues) || !io.local)
+    // The write gate sends a write that the tool refuses to this layer, so without the Local API
+    // the tool would only send it back.
+    if (!io.local && fitNulls(io.mcpTools[updateTool], fit.input).refused)
+      return { error: emptyFieldRefusal(updateTool) };
+    if ((!noDraft && !fit.refused) || !io.local)
       return writeThroughMcp(io, target, updateTool, { ...opts, id, patch: fit.input });
   }
 

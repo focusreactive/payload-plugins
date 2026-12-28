@@ -194,12 +194,12 @@ describe("cloneFieldValue / buildClonePayload", () => {
   });
 });
 
-const tool = () => createCloneDocumentTool(fakeIo(), schema);
+const tool = () => createCloneDocumentTool({ io: fakeIo(), schema });
 
 describe("cloneDocument tool", () => {
   it("creates the clone with the source layout and the caller's overrides", async () => {
     const io = fakeIo();
-    const res: any = await createCloneDocumentTool(io, schema).execute!(
+    const res: any = await createCloneDocumentTool({ io, schema }).execute!(
       {
         collection: "pages",
         sourceId: "src-1",
@@ -277,7 +277,7 @@ describe("cloneDocument tool", () => {
       ).error
     ).toMatch(/Unknown collection/u);
     const io = fakeIo({ read: vi.fn(async () => ({ doc: null })) as any });
-    const res: any = await createCloneDocumentTool(io, schema).execute!(
+    const res: any = await createCloneDocumentTool({ io, schema }).execute!(
       { collection: "pages", sourceId: "gone", data: { slug: "x" } },
       ctx
     );
@@ -289,7 +289,7 @@ describe("cloneDocument tool", () => {
     const io = fakeIo({
       create: vi.fn(async () => ({ error: "the record could not be written" })) as any,
     });
-    const res: any = await createCloneDocumentTool(io, schema).execute!(
+    const res: any = await createCloneDocumentTool({ io, schema }).execute!(
       { collection: "pages", sourceId: "src-1", data: { slug: "free" } },
       ctx
     );
@@ -307,7 +307,7 @@ describe("cloneDocument tool", () => {
         totalPages: 1,
       })) as any,
     });
-    const res: any = await createCloneDocumentTool(io, schema).execute!(
+    const res: any = await createCloneDocumentTool({ io, schema }).execute!(
       { collection: "pages", sourceId: "src-1", data: { slug: "taken" } },
       ctx
     );
@@ -322,7 +322,7 @@ describe("cloneDocument tool", () => {
   it("records the clone as a changeset so the review panel can diff it", async () => {
     const recordEdits = vi.fn();
 
-    await createCloneDocumentTool(fakeIo(), schema, recordEdits).execute!(
+    await createCloneDocumentTool({ io: fakeIo(), schema, recordEdits }).execute!(
       { collection: "pages", sourceId: "src-1", data: { slug: "fresh" }, locale: "es" },
       ctx
     );

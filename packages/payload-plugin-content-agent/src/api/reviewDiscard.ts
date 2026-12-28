@@ -6,6 +6,8 @@ import type { MemoryService } from "../memory/index.js";
 import { DISCARDED_OP } from "../memory/storage/changesets.js";
 import type { StoredChange } from "../memory/storage/changesets.js";
 import { localOptions, storedId } from "../agent/access/personRequest.js";
+import { openValues } from "../agent/access/sealedValues.js";
+import { holdsSessions, withoutSessions } from "../agent/access/loginSessions.js";
 import { duringWriteCall, newWriteCall } from "../agent/access/writeCall.js";
 import { loadUserAccess } from "../agent/access/userAccess.js";
 import type { UserAccess } from "../agent/access/userAccess.js";
@@ -43,6 +45,8 @@ interface DiscardTarget {
 }
 
 const MAX_DOCUMENTS = 100;
+const SECRET_CHANGED =
+  "The secret of Payload changed after this edit, so the hidden values cannot come back. Restore the document from its versions.";
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -56,7 +60,7 @@ function targetOf(schema: SchemaContext, collection: string): DiscardTarget | nu
 }
 
 // Runs as the person, like a save in the admin: their access, and another person's lock holds.
-function readCurrent(
+async function readCurrent(
   req: PayloadRequest,
   target: DiscardTarget,
   change: StoredChange
@@ -68,14 +72,15 @@ function readCurrent(
     ...(change.locale ? { locale: change.locale, fallbackLocale: false as const } : {}),
   };
 
-  return target.global
-    ? req.payload.findGlobal({ slug: target.global, ...options })
-    : req.payload.findByID({
-        collection: change.collection,
-        id: storedId(req.payload, change.collection, change.id),
-        disableErrors: true,
-        ...options,
-      });
+  if (target.global) return req.payload.findGlobal({ slug: target.global, ...options });
+  const doc: DocFields | null = await req.payload.findByID({
+    collection: change.collection,
+    id: storedId(req.payload, change.collection, change.id),
+    disableErrors: true,
+    ...options,
+  });
+
+  return holdsSessions(req.payload, change.collection) ? withoutSessions(doc) : doc;
 }
 
 /**
@@ -89,7 +94,10 @@ async function writeRestored(
   change: StoredChange,
   patch: DocFields
 ): Promise<string[]> {
-  const { id, locale, full, restore } = change;
+  const { id, locale, restore } = change;
+  const full = openValues(req.payload, change.full);
+
+  if (!full) throw new Error(SECRET_CHANGED);
   const to = target.global ? { global: target.global } : { collection: change.collection };
   const write = { ...(target.global ? {} : { id }), locale, data: patch };
   const refused = await access.writeRefusal("update", to, write);

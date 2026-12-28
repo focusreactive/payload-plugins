@@ -6,6 +6,7 @@ export type { PruneResult };
 
 /**
  * Deletes telemetry, background reports and worker rows older than `olderThanDays` (default 90).
+ * It also empties `full_snapshot` of older changes: the hidden values that a discard brings back.
  * The plugin runs no scheduler: call this from your own cron job
  * with the plugin's `memoryDatabaseUrl`.
  *

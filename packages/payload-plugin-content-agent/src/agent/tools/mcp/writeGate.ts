@@ -11,7 +11,7 @@ import type { McpCallOptions, McpTool, PayloadDoc } from "../../../borders.js";
 import type { EditRecordRef, SchemaContext } from "../../../types.js";
 import type { UserAccess } from "../../access/userAccess.js";
 import type { DocumentIO } from "../../content/documentIo.js";
-import { dropsRowIds, fitNulls } from "../../mcpNulls.js";
+import { fitNulls } from "../../mcpNulls.js";
 import { riskyUpdateReason } from "../../content/approvalDocuments.js";
 import { hasNoDrafts } from "../../content/draftsOnly.js";
 import { localeStateBeforeWrite, ownLocaleValues } from "../../content/localeState.js";
@@ -317,16 +317,7 @@ async function writeThroughTool(
   const { target, params } = call;
   const { mcpTool } = target;
 
-  const { writeSlug, writeGlobalSlug } = target;
-  const written = writeGlobalSlug ? { global: writeGlobalSlug } : { collection: writeSlug };
-
-  if (
-    !mcpTool ||
-    fitNulls(mcpTool, params).refused ||
-    dropsWriteParam(mcpTool, params) ||
-    // A new document has no stored rows to find.
-    (call.verb === "update" && context.access?.needsRowIds(written) && dropsRowIds(mcpTool, params))
-  )
+  if (!mcpTool || fitNulls(mcpTool, params).refused || dropsWriteParam(mcpTool, params))
     return writeThroughIo(context, call);
   const result = await executeMcpWrite(
     (input, callOptions) => runMcpTool(target.name, mcpTool, input, callOptions),

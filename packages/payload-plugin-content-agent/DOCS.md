@@ -124,9 +124,11 @@ The agent reads and writes collections through the MCP endpoint of the same site
 
 How a call gets its person:
 
-- The chat sends the headers of its own request (the cookie or the `authorization` of the login) with each call to the endpoint, under names that start with `x-content-agent-person-`. The endpoint logs the person in from them with the auth strategies of the site. It refuses a call of the chat without a valid login. So `mcpUrl` must be an endpoint of the same site.
-- The host of the chat request goes with them. A redirect of the endpoint to another origin is refused, so the login never leaves the site. A log that hides headers by name must also hide `x-content-agent-person-cookie` and `x-content-agent-person-authorization`.
-- `withContentAgent` adds this to the options of the MCP plugin. Give your own `overrideAuth` to `withContentAgent` inside the options. One that you set on its result replaces the person. On a site that does not use it, `contentAgentPlugin` adds it by itself, when the version of Payload shows the plugins to each other. This API of Payload is experimental. When it is not there, the server log says so, and the agent uses the Local API in place of the content tools of the endpoint. With `mcpOnly: true` there is no such way, and the chat answers with the status 503 and the fix.
+- The chat sends the headers of its own request with each call to the endpoint. The cookie keeps its name. Every other header, such as the `authorization` of the login, gets a name that starts with `x-content-agent-person-`, because `authorization` holds the MCP key. The endpoint logs the person in from them with the auth strategies of the site. It refuses a call of the chat without a valid login. So `mcpUrl` must be an endpoint of the same site.
+- A login strategy can read the cookie from its `headers` argument, from `req`, or from the current request of the framework, such as `headers()` of Next.js. A strategy that reads `authorization` from the current request of the framework finds the MCP key there, so the chat does not work with it. Read it from the `headers` argument.
+- **The endpoint proves that it runs the call as the person.** Its answer has the header `x-content-agent-as-person: 1`. The chat checks it in every answer. Without it at the start of a chat request, the chat stops with the status 503 and the reason, before the agent reads or writes. When a later answer has no proof, the tool reports an error, but the endpoint may have saved that one write with the rights of the key. This can happen while servers with an old and a new build run behind one address. A proxy or a CDN in front of the site must pass the cookie and every header that starts with `x-content-agent-`, in the request and in the answer.
+- The host of the chat request goes with the call. A redirect of the endpoint to another origin is refused, so the login never leaves the site. A log that hides headers by name must also hide `x-content-agent-person-authorization`.
+- `withContentAgent` adds this to the options of the MCP plugin. Give your own `overrideAuth` to `withContentAgent` inside the options. One that you set on its result can replace the person, and the chat then stops with the status 503. On a site that does not use it, `contentAgentPlugin` adds it by itself, when the version of Payload shows the plugins to each other. This API of Payload is experimental. When it is not there, the server log says so, and the agent uses the Local API in place of the content tools of the endpoint. With `mcpOnly: true` there is no such way, and the chat answers with the status 503 and the fix.
 - The access rules that apply to the user of the key do not limit the chat. Only the flags of the key do.
 - Your own MCP tools also get the person as `req.user` when the chat calls them. On a site where the server log says that the endpoint does not run the calls as the person, they still get the user of the key: add `withContentAgent`, or close them with `mcpToolAccess`. For other clients of the endpoint nothing changes.
 
@@ -136,14 +138,13 @@ What the plugin adds to the check of Payload:
 - **A refusal names what is open to the person.** A write that the rules exclude is refused before the chat asks for a confirmation. A person with limits also gets a short list of them in the system prompt. A target that is closed for everybody is not in this list.
 - **A field that the person cannot see.** The schema marks it, and a read says that it is hidden, not empty. A write keeps its stored value, also in groups, rows, blocks and rich text. Payload accepts a new value from a person who may update the field without seeing it. The agent refuses it when the field holds a value, because the person does not know what it would replace.
 - **A field that the person may not set.** Payload drops the value and saves the rest without a message. The agent refuses the write when the model sent the field. When a tool added it, for example a clone, the rest is saved and the answer names the field. The schema marks a field that this person may not set. A field that nobody may set, for example one that a hook fills, has no mark in it.
-- **Discard brings hidden values back.** For this the plugin keeps the array, blocks, group and rich text fields of the document with every value in `ca_changesets.full_snapshot`. Only the server reads it. A field that the person may not set stays as it is, and the rest goes back.
+- **Discard brings hidden values back.** For this the plugin keeps the array, blocks, group and rich text fields that the agent wrote, with every value from before the change, in `ca_changesets.full_snapshot`. A field that the agent did not write is not in it. Only the server reads it. Each field in it is encrypted with the `secret` of Payload, so this column holds no secret of the site as plain text. The columns `before_snapshot` and `after_snapshot` are not encrypted: they keep the document as the person who chats can read it. If the `secret` changes, a discard of an older change with such fields stops with the reason. A full discard and `pruneContentAgentData` empty the column. A publish does not empty it, because a person can still discard the change after it. A discard after the prune cannot bring back the hidden values of a row or a block that the agent removed. A field that the person may not set stays as it is, and the rest goes back.
+- **The login sessions of an account** (the field `sessions` of Payload) are taken out of every document that the agent reads.
 - **An update by `where`** is refused in a collection with access rules for fields. Send one `id`.
 
 The plugin runs the read, create and update rule of each collection and global at the start of each chat request, also when the model calls no tool. It gives the rule the request of the person (user, headers, cookies, locale) and no document, as the admin does for its navigation. A rule that uses `req.locale` runs once for each locale. A rule that uses the `id` or the `data` is asked again at the write. If your rules query the database, keep the result in `req.context` or in a cache: a site with 20 collections and 5 globals runs about 70 rules.
 
 An update in a collection with rules for fields costs two more reads of the document.
-
-`@payloadcms/plugin-mcp` before 3.95 takes no `id` in the rows of an array, so each row that it writes is a new one. In a collection with update rules for fields the agent then writes rows through the Local API. With `mcpOnly: true` it refuses such a write and names the version.
 
 Other points:
 
@@ -678,7 +679,7 @@ If memory fails to start, the agent runs without memory and tries again after 60
 | `ca_background_reports` | Notes from background tasks, shown at the next turn. | Deleted by `pruneContentAgentData`. |
 | `ca_workers` | Locks and status of background tasks. | Deleted by `pruneContentAgentData`. |
 | `ca_agent_telemetry` | Steps, tool calls, timings and tokens. | Deleted by `pruneContentAgentData`. |
-| `ca_changesets` | Documents changed per conversation, with before and after snapshots, the state a discard brings back (once more with the values that the person cannot see, for the server only), and the report of the editor (open issues, declared criteria). | One row per document and locale per conversation. |
+| `ca_changesets` | Documents changed per conversation, with before and after snapshots, the state a discard brings back (once more with the values that the person cannot see, encrypted, for the server only), and the report of the editor (open issues, declared criteria). | One row per document and locale per conversation. A full discard and `pruneContentAgentData` empty the hidden values. |
 | `ca_pending_bulk` | Bulk edits that continue at the next turn. | Ignored after 24 hours. |
 | `ca_chat_ratings` | Chat ratings (`chatRating`). | One row per conversation. |
 
@@ -712,16 +713,17 @@ The plugin turns embeddings off when `pgvector` is missing or the embedding mode
 
 Distillation, the conversation summary and the curator run after the response. On Next.js and Vercel, the plugin passes this work to `waitUntil` from the request context, so the function stays alive until it ends. On a platform without `waitUntil`, the work can be cut off when the response ends. A background task that stays "running" for more than 10 minutes counts as expired.
 
-### Delete old telemetry
+### Delete old data
 
 ```ts
 import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-agent'
 
 const result = await pruneContentAgentData(process.env.DATABASE_URI!, { olderThanDays: 90 })
 // { telemetry, backgroundReports, workers }: counts of deleted rows
+// { hiddenValues }: count of changes that lost their copy of the hidden values
 ```
 
-The function deletes rows from `ca_agent_telemetry`, `ca_background_reports` and `ca_workers` that are older than `olderThanDays` (default 90, whole number of 1 or more). It keeps everything else. The plugin has no scheduler. Call the function from your own scheduled job.
+The function deletes rows from `ca_agent_telemetry`, `ca_background_reports` and `ca_workers` that are older than `olderThanDays` (default 90, whole number of 1 or more). It also empties `full_snapshot` in the rows of `ca_changesets` that nobody changed for that time. It keeps everything else. The plugin has no scheduler. Call the function from your own scheduled job.
 
 ## HTTP endpoints
 

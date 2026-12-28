@@ -6,15 +6,19 @@ import type { Closed } from "./rules.js";
 import { blockTypesOf, fieldRule, isNamed, layoutFields } from "./entities.js";
 import type { AccessEntity, BlocksBySlug, FieldRule } from "./entities.js";
 
+export type SchemaPurpose = "all" | "updates" | "reads";
+
 interface MarkContext {
   blocksBySlug: BlocksBySlug;
   /** Whether a rule closes its field to the person in every document. */
   closes: (rule: FieldRule) => Promise<Closed>;
   /**
-   * The tools that change a stored document get a field as read-only when it is closed for updates
-   * or hidden: a new value there would replace one that the person does not see.
+   * What the schema is for. The model gets the one for "all". The tools that change a stored
+   * document get a field as read-only when it is closed for updates or hidden: a new value there
+   * would replace one that the person does not see. The tools that only read skip a read-only
+   * field, so for them a field that the person may read but not set has no mark.
    */
-  forUpdates: boolean;
+  purpose: SchemaPurpose;
 }
 
 type SchemaBlocks = NonNullable<SchemaField["blocks"]>;
@@ -78,8 +82,10 @@ async function innerMarks(
 
 async function ownMarks(
   source: Field,
-  { closes, forUpdates }: MarkContext
+  { closes, purpose }: MarkContext
 ): Promise<Partial<SchemaField>> {
+  const forUpdates = purpose === "updates";
+
   const closed = async (operation: "read" | "create" | "update") => {
     const rule = fieldRule(source, operation);
     const forWhom = rule ? await closes(rule) : null;
@@ -91,11 +97,10 @@ async function ownMarks(
     );
   };
 
-  const [read, create, update] = await Promise.all([
-    closed("read"),
-    closed("create"),
-    closed("update"),
-  ]);
+  const read = await closed("read");
+
+  if (purpose === "reads") return read ? { hidden: true } : {};
+  const [create, update] = await Promise.all([closed("create"), closed("update")]);
 
   return {
     ...(read ? { hidden: true } : {}),

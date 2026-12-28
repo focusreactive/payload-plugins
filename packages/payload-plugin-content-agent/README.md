@@ -24,13 +24,13 @@ How a change reaches your site:
 
 ## Requirements
 
-- Payload 3.61 or newer, with the Lexical rich text editor.
-- Node.js 22 or newer.
-- [`@payloadcms/plugin-mcp`](https://www.npmjs.com/package/@payloadcms/plugin-mcp). The agent reads and writes content through the MCP tools of this plugin.
+- Payload 3.95 or newer, with the Lexical rich text editor.
+- Node.js 22.23.5 or newer, 24.22.3 or newer, or 26.13.1 or newer, as Payload asks.
+- [`@payloadcms/plugin-mcp`](https://www.npmjs.com/package/@payloadcms/plugin-mcp) of the same version as Payload. The agent reads and writes content through the MCP tools of this plugin.
 - An API key for Anthropic or OpenAI.
 - Optional: PostgreSQL for memory and chat history. The `pgvector` extension adds vector search. Without `pgvector`, memory uses full text search.
 
-We test the plugin with Payload 3.91 and 3.93, AI SDK 7, Next.js 16, and Node.js 22 and 24.
+We test the plugin with Payload 3.97, AI SDK 7, Next.js 16, and Node.js 22 and 24.
 
 ## Installation
 
@@ -83,6 +83,13 @@ npx payload generate:importmap
 4. Put the key in the `MCP_API_KEY` environment variable and restart Payload.
 
 The chat panel is now available in the admin.
+
+## Upgrade from 0.1
+
+1. Update `payload` and every `@payloadcms/*` package to 3.95 or newer. Before 3.94, Payload can erase a value that the person may not change, in a group or a row, when they edit another field.
+2. Check the access rules of your site. The chat now reads and writes as the person who chats, not as the user of the MCP key. The access rules of the user of the key do not limit the chat any more. The flags of the key still decide which MCP tools the chat gets. With `mcpOnly: true` they are the upper limit for everybody.
+3. Check your own MCP tools and hooks. When the chat calls them, `req.user` is the person and not the user of the key. The option `mcpToolAccess` decides who may call your own tools.
+4. If the chat answers with the status 503, read its text. The chat stops when the MCP endpoint does not run the calls as the person. The usual reasons are a proxy that drops the `x-content-agent-*` headers, an `mcpUrl` of another site, and an own `overrideAuth` that is not passed to `withContentAgent`. See [DOCS.md](DOCS.md#access-control-on-the-mcp-path).
 
 ## Usage
 
@@ -166,9 +173,9 @@ Set `memoryDatabaseUrl` to a Postgres connection string to keep chat history and
 
 Vector search needs an embedding model. With `provider: 'openai'`, the plugin uses `text-embedding-3-small`. With `provider: 'anthropic'`, pass an embedding model in `embeddingModel`.
 
-### Delete old telemetry
+### Delete old data
 
-The plugin stores telemetry for every agent run. Call `pruneContentAgentData` from your own scheduled job to delete old rows:
+The plugin stores telemetry for every agent run. For Discard, it also stores, encrypted, the values that the person who chats cannot see, in the fields that the agent writes. Call `pruneContentAgentData` from your own scheduled job to delete both:
 
 ```ts
 import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-agent'
@@ -176,7 +183,7 @@ import { pruneContentAgentData } from '@focus-reactive/payload-plugin-content-ag
 await pruneContentAgentData(process.env.DATABASE_URI!, { olderThanDays: 90 })
 ```
 
-The function deletes telemetry, background reports and worker rows that are older than `olderThanDays` (default 90). It does not delete conversations or memory.
+The function deletes telemetry, background reports and worker rows that are older than `olderThanDays` (default 90). It also deletes the stored hidden values of older changes. A later Discard of such a change cannot bring them back. It does not delete conversations or memory.
 
 ## Deploy to Vercel
 

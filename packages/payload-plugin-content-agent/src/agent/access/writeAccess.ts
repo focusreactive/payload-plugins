@@ -2,6 +2,7 @@ import type { DocId } from "../../borders.js";
 import type { AccessEntity, AccessTarget } from "./entities.js";
 import { requestFor, storedId } from "./personRequest.js";
 import type { Requester } from "./personRequest.js";
+import { sealValues } from "./sealedValues.js";
 import type { Refusals } from "./texts.js";
 import type { FittedWrite, UserAccess } from "./userAccess.js";
 import { documentKey, holdsPath, noteDocument, writeCall } from "./writeCall.js";
@@ -54,10 +55,7 @@ export function writeAccess({
   allows,
   refusals,
   defaultLocale,
-}: WriteAccessContext): Pick<
-  UserAccess,
-  "writeRefusal" | "fitWrite" | "needsRowIds" | "noteSaved"
-> {
+}: WriteAccessContext): Pick<UserAccess, "writeRefusal" | "fitWrite" | "noteSaved"> {
   const withStoredId = <Of extends { id?: DocId }>(target: AccessTarget, of: Of): Of => ({
     ...of,
     id: storedId(person.payload, target.collection, of.id),
@@ -89,11 +87,11 @@ export function writeAccess({
       const req = await requestFor(person, write.locale);
       const fit = await fitWrite(person, { entity, operation, req }, write);
 
-      if (fit.full) noteDocument(keyOfWrite(target, write), { full: fit.full });
+      if (fit.full)
+        noteDocument(keyOfWrite(target, write), { full: sealValues(person.payload, fit.full) });
 
       return decide(operation, target, fit, refusals);
     },
-    needsRowIds: (target) => entityOf(target)?.updateRules ?? false,
     noteSaved: (target, write, saved) => noteDocument(keyOfWrite(target, write), { saved }),
   };
 }

@@ -1,11 +1,12 @@
 // A real Payload on a real Postgres, behind a real HTTP server: the chat endpoint, the MCP endpoint
 // and the access rules are the ones of a site. Only the model is scripted.
+import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { buildConfig, getPayload, handleEndpoints } from "payload";
-import type { Payload } from "payload";
+import type { AuthStrategy, Payload } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
@@ -38,23 +39,36 @@ export interface Turn {
   results: any[];
 }
 
-const resultsOf = (stream: string): any[] =>
+const eventsOf = (stream: string): any[] =>
   stream
     .split("\n")
     .filter((line) => line.startsWith("data: {"))
-    .map((line) => JSON.parse(line.slice("data: ".length)))
+    .map((line) => JSON.parse(line.slice("data: ".length)));
+
+const resultsOf = (stream: string): any[] =>
+  eventsOf(stream)
     .filter(({ type }) => type === "tool-output-available" || type === "tool-output-error")
     .map(({ output, errorText }) => output ?? { errorText });
 
 export interface SiteOptions {
   /**
    * How the site adds the MCP plugin. The default "wrapped" passes the options through
-   * `withContentAgent`, "plain" does not, and "old" is a version that shows no options.
+   * `withContentAgent`, "plain" does not, and "old" is a version that shows no options. "replaced"
+   * is such a version, with an own `overrideAuth` on the result of `withContentAgent`.
    */
-  setup?: "wrapped" | "plain" | "old";
+  setup?: "wrapped" | "plain" | "old" | "replaced";
+  /** What a proxy in front of the site does with the headers of a request. */
+  proxy?: (headers: http.IncomingHttpHeaders) => void;
+  /** A login strategy of the site, next to the one of Payload. */
+  strategy?: AuthStrategy;
   plugin?: Partial<ContentAgentPluginOptions>;
   mcpTools?: unknown[];
 }
+
+const currentRequest = new AsyncLocalStorage<Headers>();
+
+/** The headers of the current request, as a framework gives them to a login library. */
+export const frameworkHeaders = (): Headers => currentRequest.getStore() ?? new Headers();
 
 // Payload pushes one schema to one database per process, and each test site has its own database.
 process.env.PAYLOAD_FORCE_DRIZZLE_PUSH = "true";
@@ -180,8 +194,12 @@ async function listen(handler: http.RequestListener) {
   return { server, url: `http://localhost:${(server.address() as AddressInfo).port}` };
 }
 
+let sites = 0;
+
 export async function startSite({
   setup = "wrapped",
+  proxy,
+  strategy,
   plugin = {},
   mcpTools = [],
 }: SiteOptions = {}) {
@@ -192,15 +210,19 @@ export async function startSite({
     const parts: Buffer[] = [];
 
     for await (const part of incoming) parts.push(part as Buffer);
-    const response = await handleEndpoints({
-      config: built.config!,
-      payloadInstanceCacheKey: url,
-      request: new Request(`${url}${incoming.url}`, {
-        method: incoming.method,
-        headers: incoming.headers as Record<string, string>,
-        ...(parts.length ? { body: Buffer.concat(parts) } : {}),
-      }),
-    });
+    proxy?.(incoming.headers);
+    const headers = new Headers(incoming.headers as Record<string, string>);
+    const response = await currentRequest.run(headers, () =>
+      handleEndpoints({
+        config: built.config!,
+        payloadInstanceCacheKey: url,
+        request: new Request(`${url}${incoming.url}`, {
+          method: incoming.method,
+          headers,
+          ...(parts.length ? { body: Buffer.concat(parts) } : {}),
+        }),
+      })
+    );
 
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     if (response.body)
@@ -216,7 +238,13 @@ export async function startSite({
     mcp: { tools: mcpTools },
   } as Parameters<typeof mcpPlugin>[0];
 
-  const ownPlugin = mcpPlugin(setup === "wrapped" ? withContentAgent(mcpOptions) : mcpOptions);
+  const wrappedOptions = {
+    ...withContentAgent(mcpOptions),
+    ...(setup === "replaced" ? { overrideAuth: (_req: unknown, own: () => unknown) => own() } : {}),
+  } as typeof mcpOptions;
+  const ownPlugin = mcpPlugin(
+    setup === "wrapped" || setup === "replaced" ? wrappedOptions : mcpOptions
+  );
 
   const config = buildConfig({
     secret: "test-secret",
@@ -224,14 +252,17 @@ export async function startSite({
     editor: lexicalEditor(),
     db: postgresAdapter({ pool: { connectionString: database.url }, push: true }),
     admin: { user: Users.slug },
-    collections: [Users, ...collections],
+    collections: [
+      strategy ? { ...Users, auth: { strategies: [strategy] } } : Users,
+      ...collections,
+    ],
     globals,
     localization: { locales: ["en", "es"], defaultLocale: "en", fallback: true },
     logger: { options: { level: "silent" } },
     typescript: { autoGenerate: false },
     telemetry: false,
     plugins: [
-      setup === "old" ? (site) => ownPlugin(site) : ownPlugin,
+      setup === "old" || setup === "replaced" ? (site) => ownPlugin(site) : ownPlugin,
       contentAgentPlugin({
         model,
         mcpApiKey: KEY,
@@ -246,6 +277,11 @@ export async function startSite({
   // The slugs of the test site are not in the generated types.
   const local = payload as any;
   let people = 0;
+
+  // The chat counts requests by the id of the person, also across the sites of one test file.
+  await payload.db.drizzle.execute(
+    `ALTER SEQUENCE users_id_seq RESTART WITH ${(sites += 1) * 100}`
+  );
 
   /** A new user each time: the chat limits the requests of one person per minute. */
   async function person(role: "admin" | "editor", team = "north"): Promise<Person> {
@@ -289,6 +325,38 @@ export async function startSite({
     },
   });
 
+  const ask = (words: string) => ({
+    id: "m1",
+    role: "user",
+    parts: [{ type: "text", text: words }],
+  });
+
+  /** One call that the chat asks about first. The person confirms the card. */
+  async function confirm(who: Person, call: ToolCall, conversationId?: string) {
+    const words = `go ${addScript({ turn: [call], inner: [], prompts: [] })}`;
+    const send = async (messages: unknown[]) =>
+      (await post(who, "/content-agent/chat", { conversationId, messages })).text();
+    const asked = await send([ask(words)]);
+    const request = eventsOf(asked).find(({ type }) => type === "tool-approval-request");
+
+    if (!request) throw new Error(`The chat did not ask: ${asked}`);
+    const { approvalId, signature, toolCallId } = request;
+    const [toolName, input] = call;
+    const confirmed = {
+      type: `tool-${toolName}`,
+      toolCallId,
+      state: "approval-responded",
+      input,
+      approval: { id: approvalId, signature, approved: true },
+    };
+    const out = await send([
+      ask(words),
+      { id: "a1", role: "assistant", parts: [{ type: "step-start" }, confirmed] },
+    ]);
+
+    return { out, results: resultsOf(out) };
+  }
+
   /** One chat request of the person. The model makes these tool calls, one after another. */
   async function chat(
     who: Person,
@@ -302,7 +370,7 @@ export async function startSite({
       "/content-agent/chat",
       {
         conversationId,
-        messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: words }] }],
+        messages: [ask(words)],
       }
     );
     const out = await response.text();
@@ -324,6 +392,7 @@ export async function startSite({
     person,
     post,
     chat,
+    confirm,
     get: async (who: Person, path: string) =>
       (await fetch(`${url}/api${path}`, { headers: who.headers })).text(),
     /** An edit through the content editor, which sends whole groups and block lists. */

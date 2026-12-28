@@ -30,6 +30,8 @@ export interface UserAccess {
   schema: SchemaContext;
   /** The same schema for the tools that change a stored document. */
   updateSchema: SchemaContext;
+  /** The same schema for the tools that only read: see `SchemaPurpose`. */
+  readSchema: SchemaContext;
   /** The person cannot read a collection or global of the schema, or reads a part of it. */
   readsPart: boolean;
   /** False when the rules of the site close the operation for the whole target. */
@@ -55,8 +57,6 @@ export interface UserAccess {
     target: AccessTarget,
     write: WriteOf & { data: Record<string, unknown> }
   ) => Promise<FittedWrite | { refused: string }>;
-  /** Payload has to find each row of a write by its id, or it loses a value in the row. */
-  needsRowIds: (target: AccessTarget) => boolean;
   /** What the model is told about the limits. Empty for a person without limits. */
   note: string;
   /** Notes the document as it was saved, when the rules took a change out of the write. */
@@ -93,9 +93,9 @@ export async function loadUserAccess(
     globals: siteSchema.globals.filter(({ slug }) => allows("read", { global: slug })),
   };
   const marks = { blocksBySlug: blocksOf(payload), closes: closedFieldRules(context) };
-  const [schema, updateSchema] = await Promise.all(
-    [false, true].map((forUpdates) =>
-      markClosedFields(readable, entityOf, { ...marks, forUpdates })
+  const [schema, updateSchema, readSchema] = await Promise.all(
+    (["all", "updates", "reads"] as const).map((purpose) =>
+      markClosedFields(readable, entityOf, { ...marks, purpose })
     )
   );
   const siteTargets = targetsOf(siteSchema);
@@ -107,6 +107,7 @@ export async function loadUserAccess(
     entities,
     schema,
     updateSchema,
+    readSchema,
     readsPart: siteTargets.some((target) => {
       const { verdict, forNobody } = rulingOf("read", target);
 

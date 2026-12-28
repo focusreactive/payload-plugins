@@ -14,7 +14,7 @@ export interface ChangesetRef {
   after?: unknown;
   /** The written locale before the change, when `before` is not that state. */
   restore?: unknown;
-  /** The state before the change with the values that the person cannot see. */
+  /** The state before the change with the values that the person cannot see, encrypted. */
   full?: unknown;
   report?: unknown;
 }
@@ -29,8 +29,8 @@ export interface StoredChange {
   /** The state a discard brings back: the written locale before the first change. */
   restore: DocFields | null;
   /**
-   * The same state with the values that the person cannot see. Only a discard reads it, to put
-   * them back: no answer to a client and no model may hold it.
+   * The same state with the values that the person cannot see, each field encrypted
+   * (`sealValues`). Only a discard reads it: no answer to a client and no model may hold it.
    */
   full: DocFields | null;
   report: unknown;
@@ -101,11 +101,9 @@ export class ChangesetStorage {
              THEN COALESCE(${t("ca_changesets")}.restore_snapshot, EXCLUDED.restore_snapshot)
              ELSE ${t("ca_changesets")}.restore_snapshot
            END,
-           full_snapshot = CASE
-             WHEN ${t("ca_changesets")}.before_snapshot IS NULL
-             THEN COALESCE(${t("ca_changesets")}.full_snapshot, EXCLUDED.full_snapshot)
-             ELSE ${t("ca_changesets")}.full_snapshot
-           END`,
+           -- each write brings only its own fields: the earliest state of each field stays.
+           full_snapshot = NULLIF(
+             COALESCE(EXCLUDED.full_snapshot, '{}') || COALESCE(${t("ca_changesets")}.full_snapshot, '{}'), '{}')`,
         [
           conversationId,
           ref.collection,
@@ -173,7 +171,10 @@ export class ChangesetStorage {
     return res.rows.map(rowOf).map(storedChangeOf);
   }
 
-  /** After a discard: the document as it is now, and whether every change is gone. */
+  /**
+   * After a discard: the document as it is now, and whether every change is gone. Then nothing
+   * needs the hidden values any more, so they go. A next discard of a part still needs them.
+   */
   async settle(
     conversationId: string,
     change: Pick<StoredChange, "collection" | "id" | "locale">,
@@ -181,7 +182,8 @@ export class ChangesetStorage {
   ): Promise<void> {
     await this.db.query(
       `UPDATE ${t("ca_changesets")}
-       SET after_snapshot = $5, op = CASE WHEN $6 THEN '${DISCARDED_OP}' ELSE op END, updated_at = now()
+       SET after_snapshot = $5, op = CASE WHEN $6 THEN '${DISCARDED_OP}' ELSE op END,
+         full_snapshot = CASE WHEN $6 THEN NULL ELSE full_snapshot END, updated_at = now()
        WHERE conversation_id = $1 AND collection = $2 AND doc_id = $3 AND locale = $4`,
       [
         conversationId,

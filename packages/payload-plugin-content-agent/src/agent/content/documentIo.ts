@@ -20,6 +20,7 @@ import type { HistoryOptions, HistoryResult } from "./io/history.js";
 import { list } from "./io/list.js";
 import { read } from "./io/read.js";
 import { write } from "./io/write.js";
+import { holdsSessions, withoutSessions } from "../access/loginSessions.js";
 
 export interface DocTarget {
   collection?: string;
@@ -134,13 +135,32 @@ export function createDocumentIO(deps: DocumentIODeps): DocumentIO {
     access: deps.access,
   };
 
+  const isAccount = ({ collection }: DocTarget) =>
+    holdsSessions(deps.payload ?? deps.access?.payload, collection);
+
+  const oneDoc = async (target: DocTarget, result: Promise<DocResult>): Promise<DocResult> => {
+    const { doc, ...rest } = await result;
+
+    return doc && isAccount(target) ? { ...rest, doc: withoutSessions(doc) } : { ...rest, doc };
+  };
+
   return {
     transports: (target) => transports(io, target),
-    read: (target, opts) => read(io, target, opts),
-    write: (target, opts) => write(io, target, opts),
-    create: (target, opts) => create(io, target, opts),
-    list: (collection, opts) => list(io, collection, opts),
-    history: (target, opts) => history(io, target, opts ?? {}),
+    read: (target, opts) => oneDoc(target, read(io, target, opts)),
+    write: (target, opts) => oneDoc(target, write(io, target, opts)),
+    create: (target, opts) => oneDoc(target, create(io, target, opts)),
+    list: async (collection, opts) => {
+      const page = await list(io, collection, opts);
+
+      return isAccount({ collection }) ? { ...page, docs: page.docs.map(withoutSessions) } : page;
+    },
+    history: async (target, opts) => {
+      const found = await history(io, target, opts ?? {});
+
+      return isAccount(target)
+        ? { ...found, versions: found.versions?.map(withoutSessions) }
+        : found;
+    },
     lockRefusal: async (target, id, locale) =>
       (await io.access?.writeRefusal("update", target, { id, locale })) ??
       lockRefusal(io, target, id),

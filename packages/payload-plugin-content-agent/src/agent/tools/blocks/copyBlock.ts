@@ -77,6 +77,8 @@ type BlockPick = z.infer<typeof blockPick>;
 interface CopyContext {
   io: DocumentIO;
   schema: SchemaContext;
+  /** The schema for reading: the person can copy from a field that they may not change. */
+  readSchema: SchemaContext;
   recordEdits?: RecordEdits;
 }
 
@@ -113,16 +115,16 @@ async function readSource(io: DocumentIO, col: string, fromId: string | number) 
 }
 
 async function copyPick(
-  { io, schema }: CopyContext,
+  { io, readSchema }: CopyContext,
   { toCollection, path, fromPath }: CopyInput,
   picked: BlockPick,
   run: CopyRun
 ) {
   const { target, sources, copies, skipped } = run;
   const col = picked.fromCollection ?? toCollection;
-  const src = schema.collections.find((collection) => collection.slug === col);
+  const src = readSchema.collections.find((collection) => collection.slug === col);
 
-  if (!src) return { error: unknownTargetError(schema, { collection: col }) };
+  if (!src) return { error: unknownTargetError(readSchema, { collection: col }) };
   const samePath = blocksFields(src.fields).some((candidate) => candidate.path === path);
   const srcPick = pickBlocksField(src.fields, col, {
     param: "fromPath",
@@ -345,7 +347,8 @@ async function copyBlock(context: CopyContext, input: CopyInput) {
 export function createCopyBlockTool(
   io: DocumentIO,
   schema: SchemaContext,
-  recordEdits?: RecordEdits
+  recordEdits?: RecordEdits,
+  readSchema: SchemaContext = schema
 ) {
   return tool({
     description:
@@ -398,6 +401,6 @@ export function createCopyBlockTool(
           "Also copy the top-level checkbox, select and radio fields of the document of the FIRST block onto the target, each only where the target has no value. It works only when that document is in the same collection as the target; across collections nothing is copied and the result says so. Default: true when the target has no blocks yet (a fresh shell), false otherwise."
         ),
     }),
-    execute: (input: CopyInput) => copyBlock({ io, schema, recordEdits }, input),
+    execute: (input: CopyInput) => copyBlock({ io, schema, readSchema, recordEdits }, input),
   });
 }

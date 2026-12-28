@@ -48,10 +48,16 @@ export function createTurnRecorder(turn: TurnScope) {
   });
 }
 
-async function siteMcpTools({ options, req }: TurnScope, url: string): Promise<McpTools> {
+async function siteMcpTools({ options, req, payload }: TurnScope, url: string): Promise<McpTools> {
   try {
-    return await getMcpTools(url, options.mcpApiKey, personHeadersOf(req?.headers));
+    return await getMcpTools(url, options.mcpApiKey, {
+      headers: personHeadersOf(req?.headers),
+      // Without the wrapper the agent does not use the content tools of the endpoint at all.
+      needsProof: runsPersonCalls(payload.config),
+    });
   } catch (error) {
+    // It names its own fix.
+    if (error instanceof McpSetupError) throw error;
     throw new McpUnreachableError(url, error);
   }
 }

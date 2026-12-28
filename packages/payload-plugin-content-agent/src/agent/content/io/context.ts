@@ -2,6 +2,7 @@ import { isRecord } from "../../../borders.js";
 import type { DocId, McpCallOptions, McpTools } from "../../../borders.js";
 import type { SchemaContext } from "../../../types.js";
 import { storedId } from "../../access/personRequest.js";
+import { takesNumberId } from "../../mcpNulls.js";
 import type { Requester } from "../../access/personRequest.js";
 import type { UserAccess } from "../../access/userAccess.js";
 import type { TurnApprovals } from "../../approvals.js";
@@ -53,24 +54,12 @@ export function declaredParams({ mcpTools }: IoContext, toolName: string): Recor
   return isRecord(properties) ? properties : {};
 }
 
-const takesNumber = (declared: unknown): boolean => {
-  if (!isRecord(declared)) return false;
-  const { type, anyOf } = declared;
-
-  return (
-    type === "number" ||
-    type === "integer" ||
-    (Array.isArray(type) && type.includes("number")) ||
-    (Array.isArray(anyOf) && anyOf.some(takesNumber))
-  );
-};
-
 /** The id for a call of a site tool: a number where the database has one and the tool takes it. */
 export function idForTool(io: IoContext, toolName: string, slug: string, id: DocId): DocId {
   const payload = io.access?.payload ?? io.local?.payload;
   const stored = payload ? storedId(payload, slug, id) : id;
 
-  return takesNumber(declaredParams(io, toolName).id) ? stored : String(id);
+  return takesNumberId(io.mcpTools[toolName]) ? stored : String(id);
 }
 
 /**

@@ -115,10 +115,10 @@ describe("client registry: one client per URL and credential", () => {
 
       return c;
     });
-    await getMcpTools(url, "key", { "x-content-agent-person-cookie": "a" });
-    await expect(getMcpTools(url, "key", { "x-content-agent-person-cookie": "b" })).rejects.toThrow(
-      "431"
-    );
+    const personOf = (cookie: string) => ({ headers: { cookie }, needsProof: true });
+
+    await getMcpTools(url, "key", personOf("a"));
+    await expect(getMcpTools(url, "key", personOf("b"))).rejects.toThrow("431");
     await new Promise((resolve) => {
       setTimeout(resolve, 20);
     });

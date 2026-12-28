@@ -1,9 +1,11 @@
 import { isDocId } from "../../borders.js";
 import type { McpCallOptions, McpTool } from "../../borders.js";
 import { mcpToolName } from "../mcpNames.js";
-import { dropsRowIds, fitNulls, rowIdsRefusal } from "../mcpNulls.js";
+import { fitNulls, takesNumberId } from "../mcpNulls.js";
 import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../mcpParse.js";
 import type { AccessEntity, AccessOperation } from "./entities.js";
+import { holdsSessions, resultWithoutSessions } from "./loginSessions.js";
+import { storedId } from "./personRequest.js";
 import type { UserAccess } from "./userAccess.js";
 import type { WriteOperation } from "./writeRules.js";
 
@@ -49,10 +51,18 @@ const hasFieldRules = ({ readRules, createRules, updateRules }: AccessEntity): b
 async function write(guarded: GuardedWrite, params: Params, options: McpCallOptions) {
   const { access, entity, operation, name, tool, execute } = guarded;
   const { target, slug } = entity;
-  const id = isDocId(params.id) ? params.id : undefined;
+  // A model often sends a number as a text, and the rules of a site compare the id by its type.
+  const id = storedId(
+    access.payload,
+    target.collection,
+    isDocId(params.id) ? params.id : undefined
+  );
   const locale = typeof params.locale === "string" ? params.locale : undefined;
   const fields = Object.fromEntries(Object.entries(params).filter(isField));
-  const call = Object.fromEntries(Object.entries(params).filter((entry) => !isField(entry)));
+  const call = {
+    ...Object.fromEntries(Object.entries(params).filter((entry) => !isField(entry))),
+    ...(typeof id === "number" && takesNumberId(tool) ? { id } : {}),
+  };
 
   // The values that the person cannot see are kept document by document.
   if (operation === "update" && id === undefined && target.collection && hasFieldRules(entity))
@@ -65,8 +75,6 @@ async function write(guarded: GuardedWrite, params: Params, options: McpCallOpti
   // A value that went back to its place can be a `null` that the tool does not take in a row.
   const { input } = fitNulls(tool, fitted.data);
 
-  if (operation === "update" && access.needsRowIds(target) && dropsRowIds(tool, input))
-    return errorResult(`Error: ${rowIdsRefusal(name)}`);
   const result = await executeMcpWrite(execute, { ...call, ...input }, options);
   const failure = mcpWriteError(result);
 
@@ -81,6 +89,19 @@ async function write(guarded: GuardedWrite, params: Params, options: McpCallOpti
   if (saved) access.noteSaved(target, { id: saved.id, locale }, saved);
 
   return result;
+}
+
+/** The same tool, whose answers hold no login session of an account. */
+function withoutLogins<Tool extends McpTool>(tool: Tool): Tool {
+  const { execute } = tool;
+
+  return typeof execute === "function"
+    ? {
+        ...tool,
+        execute: async (...args: Parameters<typeof execute>) =>
+          resultWithoutSessions(await execute(...args)),
+      }
+    : tool;
 }
 
 interface Match {
@@ -151,17 +172,20 @@ export async function guardMcpTools<Tool extends McpTool>(
   { mayCall, runsAsPerson }: GuardOptions
 ): Promise<Record<string, Tool>> {
   const offered = await Promise.all(
-    Object.entries(mcpTools).map(async ([name, tool]): Promise<Array<[string, Tool]>> => {
+    Object.entries(mcpTools).map(async ([name, siteTool]): Promise<Array<[string, Tool]>> => {
       // The agent offers no delete tool; `wrapMcpTools` reports the ones the key has.
-      if (name.toLowerCase().startsWith("delete")) return [[name, tool]];
+      if (name.toLowerCase().startsWith("delete")) return [[name, siteTool]];
       if (isMisnamed(access, name)) return [];
       const match = matchOf(access, name);
 
-      if (!match) return (await mayCall(name)) ? [[name, tool]] : [];
+      if (!match) return (await mayCall(name)) ? [[name, siteTool]] : [];
       const entity = runsAsPerson ? offeredEntity(access, match) : null;
 
       if (!entity) return [];
       const { operation } = match;
+      const tool = holdsSessions(access.payload, entity.target.collection)
+        ? withoutLogins(siteTool)
+        : siteTool;
       const { execute } = tool;
 
       if (operation === "read" || typeof execute !== "function") return [[name, tool]];

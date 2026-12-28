@@ -129,6 +129,36 @@ export async function executeMcpWrite(
   }
 }
 
+/** The same tool result with each document in its text changed by `change`. */
+export function mapDocsInResult(result: unknown, change: (doc: PayloadDoc) => PayloadDoc): unknown {
+  const text = firstText(result);
+
+  if (text === undefined || !isRecord(result) || !Array.isArray(result.content)) return result;
+  let mapped = "";
+  let from = 0;
+
+  for (;;) {
+    const found = firstBalancedObject(text, from, text.length);
+
+    if (!found) break;
+    const doc = parseJsonObject(found.json);
+
+    mapped += text.slice(from, found.end - found.json.length);
+    mapped += doc
+      ? JSON.stringify(
+          Array.isArray(doc.docs)
+            ? { ...doc, docs: doc.docs.map((entry) => (isRecord(entry) ? change(entry) : entry)) }
+            : change(doc)
+        )
+      : found.json;
+    from = found.end;
+  }
+
+  const [first, ...others] = result.content as Array<Record<string, unknown>>;
+
+  return { ...result, content: [{ ...first, text: mapped + text.slice(from) }, ...others] };
+}
+
 export interface McpFindResult {
   docs: PayloadDoc[];
   totalDocs: number;
