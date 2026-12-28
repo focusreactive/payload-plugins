@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -127,6 +127,66 @@ describe("rules", () => {
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
+  });
+
+  describe("a file that only tests import", () => {
+    const SINK =
+      "export const show = (el: Element, html: string) => {\n  el.innerHTML = html;\n};\n";
+
+    const filesReported = (files: Record<string, string>) => {
+      const workspace = mkdtempSync(join(tmpdir(), "security-check-"));
+      try {
+        copyFileSync(join(dir, "tsconfig.json"), join(workspace, "tsconfig.json"));
+        for (const [file, text] of Object.entries(files)) {
+          mkdirSync(dirname(join(workspace, file)), { recursive: true });
+          writeFileSync(join(workspace, file), text);
+        }
+        return createScanner()({
+          key: "published",
+          dir: workspace,
+          scope: { localApi: true, rawEndpoint: true },
+        }).map(({ file }) => file);
+      } finally {
+        rmSync(workspace, { recursive: true, force: true });
+      }
+    };
+    const plugin = {
+      "src/index.ts": 'export * from "./show";\n',
+      "src/show.ts": SINK,
+      "src/helper.ts": SINK,
+      "tests/show.test.ts": 'import "../src/index";\nimport "../src/helper";\n',
+    };
+
+    it("is reported with all it imports when the package publishes it", () => {
+      const exports = { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } };
+      expect(filesReported({ ...plugin, "package.json": JSON.stringify({ exports }) })).toEqual([
+        "src/show.ts",
+      ]);
+    });
+
+    it("is reported when a bundled entry has another folder in dist than in src", () => {
+      const exports = { "./show": "./dist/admin/show.js" };
+      expect(filesReported({ ...plugin, "package.json": JSON.stringify({ exports }) })).toEqual([
+        "src/show.ts",
+      ]);
+    });
+
+    it("is reported when Payload or Next loads it", () => {
+      expect(
+        filesReported({
+          "src/payload.config.ts": 'export * from "./show";\n',
+          "src/show.ts": SINK,
+          "tests/show.test.ts": 'import "../src/payload.config";\n',
+        })
+      ).toEqual(["src/show.ts"]);
+    });
+
+    it("fails for a published file without a source, instead of passing over it", () => {
+      const exports = { "./gone": "./dist/gone.js" };
+      expect(() =>
+        filesReported({ ...plugin, "package.json": JSON.stringify({ exports }) })
+      ).toThrow("dist/gone");
+    });
   });
 
   it("catches server fetch with a computed URL, not with a constant one or in client code", () => {

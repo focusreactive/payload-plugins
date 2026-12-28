@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
 
 import ts from "typescript";
 
@@ -123,8 +123,63 @@ const reachableFrom = (roots: Iterable<string>, edges: Edges) => {
   return reached;
 };
 
-// A file that only tests import is test support, whatever its name.
-const testSupport = (edges: Edges, tests: string[]) => {
+interface Manifest {
+  main?: string;
+  bin?: string | Record<string, string>;
+  exports?: unknown;
+}
+
+const targetsOf = (value: unknown): string[] => {
+  if (typeof value === "string") {
+    return [value];
+  }
+  return value && typeof value === "object" ? Object.values(value).flatMap(targetsOf) : [];
+};
+
+const BUILT_MODULE = /^(?:\.\/)?dist\/(.+)\.[cm]?js$/u;
+const FRAMEWORK_ENTRY =
+  /^src\/(?:app\/|pages\/|(?:payload\.config|middleware|proxy|instrumentation)\.[cm]?[jt]sx?$)/u;
+
+const publishedModules = (dir: string) => {
+  const path = join(dir, "package.json");
+  if (!existsSync(path)) {
+    return [];
+  }
+  const { main, bin, exports } = JSON.parse(readFileSync(path, "utf-8")) as Manifest;
+  return [
+    ...new Set(
+      targetsOf([main, bin, exports]).flatMap((target) => BUILT_MODULE.exec(target)?.[1] ?? [])
+    ),
+  ];
+};
+
+const sourceOf = (dir: string, module: string, sources: string[]) => {
+  const named = sources.map((file) => ({
+    file,
+    name: relative(join(dir, "src"), file).split(sep).join("/").replace(SOURCE, ""),
+  }));
+  const exact = named.filter(({ name }) => name === module);
+  // A bundled entry can have another folder in dist than in src.
+  const matches =
+    exact.length > 0
+      ? exact
+      : named.filter(({ name }) => basename(name) === basename(module) && module !== "index");
+  if (matches.length === 0) {
+    throw new Error(`${dir}/package.json publishes dist/${module}, which has no source in src`);
+  }
+  return matches.map(({ file }) => file);
+};
+
+// Nothing inside the workspace has to import these files: other projects or the framework load them.
+const entryPoints = (dir: string, edges: Edges, sources: string[]) => [
+  ...publishedModules(dir).flatMap((module) => sourceOf(dir, module, sources)),
+  ...[...edges.keys()].filter((file) =>
+    FRAMEWORK_ENTRY.test(relative(dir, file).split(sep).join("/"))
+  ),
+];
+
+// A file that only tests import is test support, whatever its name, unless it is an entry point.
+const testSupport = (edges: Edges, tests: string[], entries: string[]) => {
   const importers = new Map<string, string[]>();
   for (const [file, targets] of edges) {
     for (const target of targets) {
@@ -132,6 +187,9 @@ const testSupport = (edges: Edges, tests: string[]) => {
     }
   }
   const testOnly = new Set(importers.keys());
+  for (const entry of entries) {
+    testOnly.delete(entry);
+  }
   const known = new Set(tests);
   for (let changed = true; changed;) {
     changed = false;
@@ -220,7 +278,8 @@ export const createScanner = () => {
     const program = ts.createProgram({ rootNames: [...sources, ...tests], options, host });
     const checker = program.getTypeChecker();
     const client = clientCode(program, options, host, new Set(tests));
-    const support = testSupport(importEdges(program, options, host, true), tests);
+    const allEdges = importEdges(program, options, host, true);
+    const support = testSupport(allEdges, tests, entryPoints(workspace.dir, allEdges, sources));
     return sources.flatMap((file) => {
       const sourceFile = program.getSourceFile(file);
       return sourceFile && !support.has(sourceFile.fileName)
