@@ -470,6 +470,7 @@ export function createFaults(toLexical: ToLexical) {
     ) {
       const named: Record<string, { collection: string; id: Id }> = {};
       const find = (collection: string, id: Id): Promise<Data> =>
+        // security-allow local-api: seed of the local test site, it runs before any user exists
         payload.findByID({ collection: collection as never, id, depth: 0 });
       const id = (map: Map<string, Id>, slug: string) => map.get(slug) ?? fail(`no "${slug}"`);
 
@@ -481,6 +482,7 @@ export function createFaults(toLexical: ToLexical) {
         return `page:${data.slug}`;
       };
 
+      // security-allow local-api: seed of the local test site, it runs before any user exists
       await payload.update({
         collection: "pages" as never,
         id: id(ids.pages, SLUG_PAGE),
@@ -495,6 +497,7 @@ export function createFaults(toLexical: ToLexical) {
       const published = await find("posts", id(ids.posts, DRAFT_POST));
       const draft = `${published.excerpt} ${DRAFT_TAIL}`;
 
+      // security-allow local-api: seed of the local test site, it runs before any user exists
       await payload.update({
         collection: "posts" as never,
         id: published.id,

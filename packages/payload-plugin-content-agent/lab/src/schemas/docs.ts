@@ -136,6 +136,7 @@ export const docs: LabSchema = {
       definition: "The shared space of one company. It holds members, projects and billing.",
     });
 
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.updateGlobal({
       slug: "navigation" as never,
       data: {
@@ -146,6 +147,7 @@ export const docs: LabSchema = {
         _status: "published",
       } as never,
     });
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.updateGlobal({ slug: "footer" as never, data: { note: "Help center" } as never });
 
     return {

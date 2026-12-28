@@ -14,6 +14,7 @@ type Args = {
 };
 
 const serverFunction: ServerFunctionClient = async function (args) {
+  // security-allow use-server: the server function of the Payload admin, Payload checks the user inside handleServerFunctions
   "use server";
 
   return handleServerFunctions({

@@ -207,6 +207,7 @@ export const shop: LabSchema = {
       ],
     });
 
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.updateGlobal({
       slug: "header" as never,
       data: { announcement: "Free delivery over 100", _status: "published" } as never,

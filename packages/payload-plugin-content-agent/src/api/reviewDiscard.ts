@@ -69,7 +69,9 @@ async function readCurrent(
     ...(change.locale ? { locale: change.locale, fallbackLocale: false as const } : {}),
   };
 
+  // security-allow local-api: localOptions sets overrideAccess: false and the user
   if (target.global) return req.payload.findGlobal({ slug: target.global, ...options });
+  // security-allow local-api: localOptions sets overrideAccess: false and the user
   const doc: DocFields | null = await req.payload.findByID({
     collection: change.collection,
     id: storedId(req.payload, change.collection, change.id),
@@ -118,13 +120,17 @@ async function writeRestored(
     ...(locale ? { locale } : {}),
   };
 
-  await (target.global
-    ? req.payload.updateGlobal({ slug: target.global, ...options })
-    : req.payload.update({
-        collection: change.collection,
-        id: storedId(req.payload, change.collection, id),
-        ...options,
-      }));
+  if (target.global) {
+    // security-allow local-api: writeRefusal and fitWrite checked the rights above
+    await req.payload.updateGlobal({ slug: target.global, ...options });
+  } else {
+    // security-allow local-api: writeRefusal and fitWrite checked the rights above
+    await req.payload.update({
+      collection: change.collection,
+      id: storedId(req.payload, change.collection, id),
+      ...options,
+    });
+  }
 
   return leftOut;
 }

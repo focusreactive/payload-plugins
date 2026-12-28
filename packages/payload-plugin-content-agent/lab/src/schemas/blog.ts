@@ -398,6 +398,7 @@ export const blog: LabSchema = {
       ],
     });
 
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.updateGlobal({
       slug: "site-settings" as never,
       data: {

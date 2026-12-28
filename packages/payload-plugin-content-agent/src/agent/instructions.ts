@@ -136,6 +136,7 @@ export async function loadInstructions(
 
     const slug =
       option === true ? INSTRUCTIONS_GLOBAL_SLUG : (option.slug ?? INSTRUCTIONS_GLOBAL_SLUG);
+    // security-allow local-api: these instructions guide the agent for every person
     const global = await payload.findGlobal({ slug, depth: 0, overrideAccess: true });
 
     return sanitize(global?.instructions ?? []);

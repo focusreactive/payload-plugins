@@ -66,6 +66,7 @@ export function coreEndpoints(
   const rating = createRatingHandlers(getMemory);
 
   return [
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: pluginOptions.apiRoute ?? DEFAULTS.apiRoute,
       method: "post",
@@ -77,41 +78,49 @@ export function coreEndpoints(
         return createChatHandler(resolvedSchema, opts, memory)(req);
       }),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/conversations",
       method: "get",
       handler: guardEndpoint(createConversationsHandler(getMemory)),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/messages",
       method: "get",
       handler: guardEndpoint(createMessagesHandler(getMemory)),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/init",
       method: "get",
       handler: guardEndpoint(init.status),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/init",
       method: "post",
       handler: guardEndpoint(init.run),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/diff",
       method: "get",
       handler: guardEndpoint(review.diff),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/publish",
       method: "post",
       handler: guardEndpoint(review.publish),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/changes",
       method: "get",
       handler: guardEndpoint(review.changes),
     },
+    // security-allow raw-endpoint: guardEndpoint checks the login and the access option first
     {
       path: "/content-agent/discard",
       method: "post",

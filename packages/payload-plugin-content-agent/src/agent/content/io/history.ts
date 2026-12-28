@@ -53,13 +53,21 @@ export async function history(
   };
 
   try {
-    const found = target.global
-      ? await io.local.payload.findGlobalVersions({ slug: target.global, ...shared })
-      : await io.local.payload.findVersions({
-          collection: target.collection ?? "",
-          where: { parent: { equals: storedId(io.local.payload, target.collection, id) } },
-          ...shared,
-        });
+    const { payload } = io.local;
+    const readVersions = () => {
+      if (target.global) {
+        // security-allow local-api: the person can read it, localOptions keeps their rights
+        return payload.findGlobalVersions({ slug: target.global, ...shared });
+      }
+
+      // security-allow local-api: the person can read it, localOptions keeps their rights
+      return payload.findVersions({
+        collection: target.collection ?? "",
+        where: { parent: { equals: storedId(payload, target.collection, id) } },
+        ...shared,
+      });
+    };
+    const found = await readVersions();
 
     return { versions: found.docs as PayloadDoc[], total: found.totalDocs };
   } catch (err) {

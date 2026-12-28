@@ -14,6 +14,7 @@ const CREATED: Record<string, string> = {
 // A seed writes the current time into every row. The dates of a document come from its id here,
 // so two seeds give the same history and no date is later than the day the texts were written.
 export async function freezeDates(payload: Payload, collections: string[], globals: string[]) {
+  // security-allow payload-db: seed of the local test site: the Local API cannot set the dates of a stored version
   const { pool } = payload.db as unknown as {
     pool: { query: (text: string) => Promise<{ rows: Record<string, string>[] }> };
   };

@@ -110,6 +110,7 @@ export const fetchAsPerson: typeof fetch = async (input, init) => {
   let url = new URL(input instanceof Request ? input.url : input);
 
   for (let hops = 0; ; hops += 1) {
+    // security-allow server-fetch: only the mcpUrl of the developer, never another origin
     const response = await fetch(url, { ...init, headers, redirect: "manual" });
     const location = response.headers.get("location");
 

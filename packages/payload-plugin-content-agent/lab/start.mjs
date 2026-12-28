@@ -162,6 +162,7 @@ let ready = false;
 
 for (let i = 0; i < 90 && !ready; i++) {
   await new Promise((resolve) => setTimeout(resolve, 1000));
+  // security-allow server-fetch: calls the local test site that this script started
   ready = await fetch(`${base}/admin/login`)
     .then((r) => r.status === 200)
     .catch(() => false);
@@ -175,6 +176,7 @@ if (!ready) {
 // The same scan as the Initialize button of the chat: a person starts with a knowledge base.
 if (!has("--no-init")) {
   step("building the knowledge base");
+  // security-allow server-fetch: calls the local test site that this script started
   const post = (route, init) => fetch(`${base}/api${route}`, { method: "POST", ...init });
   const login = await post("/users/login", {
     headers: { "Content-Type": "application/json" },
@@ -184,6 +186,7 @@ if (!has("--no-init")) {
     }),
   }).then(json);
   const headers = { Authorization: `JWT ${login?.token}` };
+  // security-allow server-fetch: calls the local test site that this script started
   const status = await fetch(`${base}/api/content-agent/init`, { headers }).then(json);
   const scan = status?.initialized
     ? { ok: true }

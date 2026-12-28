@@ -65,6 +65,7 @@ export type Created = { id: string | number };
 export const creator =
   (payload: Payload) =>
   (collection: string, data: object): Promise<Created> =>
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     payload.create({
       collection: collection as never,
       data: { ...data, _status: "published" } as never,

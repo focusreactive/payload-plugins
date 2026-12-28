@@ -63,6 +63,7 @@ export async function lockRefusal(
       : DEFAULT_LOCK_SECONDS;
 
   try {
+    // security-allow local-api: finds who holds the lock, the answer names no user
     const { docs } = await local.payload.find({
       collection: LOCKS_COLLECTION,
       where: lockQuery(target, id),

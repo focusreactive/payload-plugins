@@ -59,6 +59,7 @@ export function mediaLibrary(payload: Payload, locale: string, t: (text: string)
     photo?: string
   ): Promise<number | string> => {
     const data = await (photo ? photograph(photo, shape) : draw(name, shape));
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     const created = await payload.create({
       collection: "media" as never,
       data: { alt, ...extra } as never,
@@ -67,6 +68,7 @@ export function mediaLibrary(payload: Payload, locale: string, t: (text: string)
 
     const { id } = created as { id: number | string };
 
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.update({
       collection: "media" as never,
       id,

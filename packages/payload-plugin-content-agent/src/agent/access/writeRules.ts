@@ -33,8 +33,10 @@ async function readTarget(
   id: DocId | undefined,
   options: object
 ): Promise<Values | undefined> {
+  // security-allow local-api: the caller sets the rights: the person, or a rule check
   if (global) return { ...(await payload.findGlobal({ slug: global, ...options })) };
   if (id === undefined) return undefined;
+  // security-allow local-api: the caller sets the rights: the person, or a rule check
   const doc: object | null = await payload.findByID({
     collection,
     id,
@@ -85,8 +87,10 @@ async function matchesRule(
     overrideAccess: true,
     ...(locale ? { locale } : {}),
   };
+  // security-allow local-api: asks the access rule of the site, the answer is yes or no
   const drafts = await payload.find({ ...query, draft: true, depth: 0, limit: 1 });
 
+  // security-allow local-api: asks the access rule of the site, the answer is yes or no
   return drafts.docs.length > 0 || (await payload.count(query)).totalDocs > 0;
 }
 

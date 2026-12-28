@@ -217,6 +217,7 @@ export async function safeFetch(
 
     if ("error" in checked) return { error: checked.error };
     // Redirects are followed by hand so every hop is validated again.
+    // security-allow server-fetch: checkUrl refuses private addresses on every hop
     const res = await fetch(current, {
       ...request,
       ...(firstHostHeaders && firstOrigin && originOfUrl(current) === firstOrigin
@@ -246,6 +247,7 @@ async function searchWeb(query: string | undefined) {
 
   try {
     const searchUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
+    // security-allow server-fetch: the host is fixed, only the search words vary
     const res = await fetch(searchUrl, {
       headers: { "User-Agent": "PayloadContentAgent/1.0" },
       signal: AbortSignal.timeout(10_000),

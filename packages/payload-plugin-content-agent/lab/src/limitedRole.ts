@@ -48,6 +48,7 @@ export const limitedSchema = (schema: LabSchema): LabSchema => ({
   ...schema,
   collections: [...schema.collections.map(withLimits), Contracts],
   async seed(payload) {
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.create({
       collection: "contracts",
       data: { title: "Contract with Zephyr Freight", price: 48_000 },

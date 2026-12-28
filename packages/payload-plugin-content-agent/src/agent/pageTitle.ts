@@ -22,6 +22,7 @@ export async function pageTitleOf(
   if (!collection || !titleField || !documentId) return undefined;
 
   try {
+    // security-allow local-api: localOptions sets overrideAccess: false and the user
     const doc: Record<string, unknown> = await payload.findByID({
       collection: collection.slug,
       id: documentId,

@@ -41,6 +41,7 @@ async function writeGlobal(
   const { data: fields, draft } = draftSave(io, target, patch);
 
   return writeLocal(io, { operation: "update", target }, { data: fields, locale }, (data) =>
+    // security-allow local-api: localOptions sets overrideAccess: false outside the init scan
     local.payload.updateGlobal({
       slug,
       data,
@@ -141,6 +142,7 @@ async function writeCollectionDoc(
   const { data: fields, draft } = draftSave(io, target, patch);
 
   return writeLocal(io, { operation: "update", target }, { id, data: fields, locale }, (data) =>
+    // security-allow local-api: localOptions sets overrideAccess: false outside the init scan
     local.payload.update({
       collection,
       id: storedId(local.payload, collection, id),

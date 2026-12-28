@@ -59,6 +59,7 @@ export async function seedAgency(payload: Payload) {
             second ?? {}
           );
     const status = (data as { _status?: string })._status ?? "published";
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     const created = (await payload
       .create({
         collection: collection as never,
@@ -71,6 +72,7 @@ export async function seedAgency(payload: Payload) {
       })) as unknown as Created;
 
     if (Object.keys(translation).length)
+      // security-allow local-api: seed of the local test site, it runs before any user exists
       await payload.update({
         collection: collection as never,
         id: created.id,
@@ -82,6 +84,7 @@ export async function seedAgency(payload: Payload) {
   };
 
   const update = (collection: string) => (id: Id, data: object) =>
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     payload.update({
       collection: collection as never,
       id,
@@ -284,7 +287,9 @@ export async function seedAgency(payload: Payload) {
     const fields = payload.globals.config.find((global) => global.slug === slug)?.fields ?? [];
     const first = withIds({ _status: "published", ...data }, `globals/${slug}`);
 
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.updateGlobal({ slug: slug as never, data: first as never });
+    // security-allow local-api: seed of the local test site, it runs before any user exists
     await payload.updateGlobal({
       slug: slug as never,
       locale: SECOND_LOCALE as never,

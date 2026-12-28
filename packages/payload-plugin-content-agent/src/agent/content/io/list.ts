@@ -101,6 +101,7 @@ async function listLocal(
 ): Promise<ListResult> {
   const { page = 1, limit = 100, locale, where, sort, draft = true, select } = opts;
   const hasWhere = isWhereClause(where);
+  // security-allow local-api: localOptions sets overrideAccess: false outside the init scan
   const res = await local.payload.find({
     collection,
     page,

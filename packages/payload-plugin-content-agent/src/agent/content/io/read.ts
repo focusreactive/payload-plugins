@@ -25,6 +25,7 @@ async function readGlobal(
   const fallbackOpt = fallbackLocale === false ? { fallbackLocale: false as const } : {};
 
   if (!io.local) return noAccess(io, target, "read");
+  // security-allow local-api: localOptions sets overrideAccess: false outside the init scan
   const doc: PayloadDoc | null = await io.local.payload.findGlobal({
     slug,
     depth: 0,
@@ -125,6 +126,7 @@ async function readCollectionDoc(
   }
 
   if (!io.local) return noAccess(io, target, "read");
+  // security-allow local-api: localOptions sets overrideAccess: false outside the init scan
   const doc: PayloadDoc | null = await io.local.payload.findByID({
     collection,
     id: storedId(io.local.payload, collection, id),

@@ -64,12 +64,12 @@ async function resolveDiffTarget(
 /** The stored state keeps the status the document was read with, so the row asks the CMS. */
 async function statusNow(req: PayloadRequest, target: DiffTarget): Promise<unknown> {
   const { collection, id, globalSlug } = target;
-  const asPerson = { draft: true, depth: 0, overrideAccess: false, user: req.user };
+  const newest = { draft: true, depth: 0, user: req.user };
 
   try {
     const doc: DocFields = globalSlug
-      ? await req.payload.findGlobal({ slug: globalSlug, ...asPerson })
-      : await req.payload.findByID({ collection, id, ...asPerson });
+      ? await req.payload.findGlobal({ slug: globalSlug, ...newest, overrideAccess: false })
+      : await req.payload.findByID({ collection, id, ...newest, overrideAccess: false });
 
     return doc._status;
   } catch {
@@ -119,9 +119,9 @@ async function globalDiff(globalSlug: string, request: DiffRequest): Promise<Res
     slug: globalSlug,
     draft: true,
     depth: 0,
+    ...localeOpts,
     overrideAccess: false,
     user: req.user,
-    ...localeOpts,
   });
   let published: DocFields | null = null;
 
@@ -130,9 +130,9 @@ async function globalDiff(globalSlug: string, request: DiffRequest): Promise<Res
       slug: globalSlug,
       draft: false,
       depth: 0,
+      ...localeOpts,
       overrideAccess: false,
       user: req.user,
-      ...localeOpts,
     });
   } catch {
     published = null;
@@ -152,9 +152,9 @@ async function documentDiff(request: DiffRequest): Promise<Response> {
     id,
     draft: true,
     depth: 0,
+    ...localeOpts,
     overrideAccess: false,
     user: req.user,
-    ...localeOpts,
   });
   let published: DocFields | null = null;
 
@@ -164,9 +164,9 @@ async function documentDiff(request: DiffRequest): Promise<Response> {
       id,
       draft: false,
       depth: 0,
+      ...localeOpts,
       overrideAccess: false,
       user: req.user,
-      ...localeOpts,
     });
   } catch {
     published = null;

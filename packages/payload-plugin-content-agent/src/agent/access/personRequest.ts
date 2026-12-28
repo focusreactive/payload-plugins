@@ -35,6 +35,7 @@ export function storedId<Id extends DocId | undefined>(
   collection: string | undefined,
   id: Id
 ): Id | number {
+  // security-allow payload-db: reads only the id type of the adapter, it runs no query
   if (typeof id !== "string" || payload.db?.defaultIDType !== "number") return id;
   if (!collection || payload.collections?.[collection]?.customIDType === "text") return id;
 

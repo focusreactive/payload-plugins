@@ -76,6 +76,7 @@ async function createInCollection(
   const draft = { ...data, _status: "draft" };
 
   return writeLocal(io, { operation: "create", target }, { data: draft, locale }, (fields) =>
+    // security-allow local-api: localOptions sets overrideAccess: false outside the init scan
     local.payload.create({
       collection,
       data: fields,

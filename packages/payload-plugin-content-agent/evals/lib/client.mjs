@@ -23,6 +23,7 @@ export function createClient(base) {
   let chatToken = null;
 
   async function req(method, path, body, as = token) {
+    // security-allow server-fetch: the eval runner calls the local test site that it started
     const res = await fetch(base + path, {
       method,
       headers: {
@@ -188,6 +189,7 @@ export function createClient(base) {
       };
 
       const request = async (sent) => {
+        // security-allow server-fetch: the eval runner calls the local test site that it started
         const res = await fetch(`${base}/api/content-agent/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `JWT ${chatToken}` },
