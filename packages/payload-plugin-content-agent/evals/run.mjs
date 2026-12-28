@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { createClient } from "./lib/client.mjs";
 import { conversationMetrics, waitForRun } from "../scripts/lib/telemetryQueries.mjs";
 import { createOutsideAgent } from "./lib/outsideAgent.mjs";
+import { readSnapshots, saveSnapshots } from "./lib/snapshots.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,16 +32,8 @@ const apiKeyVar = opt(
 );
 const stateDir = path.resolve(opt("--state-dir", path.join(HERE, "..", "lab", ".state", schema)));
 const scenariosOption = opt("--scenarios", null);
-const read = (file) => JSON.parse(readFileSync(path.join(stateDir, file), "utf-8"));
-
-function readJsonIfAny(file) {
-  try {
-    return JSON.parse(readFileSync(file, "utf-8"));
-  } catch (error) {
-    if (error.code === "ENOENT") return {};
-    throw error;
-  }
-}
+const read = async (file) =>
+  (await import(pathToFileURL(path.join(stateDir, file)), { with: { type: "json" } })).default;
 
 if (!existsSync(path.join(stateDir, "host.json"))) {
   console.error(
@@ -49,8 +42,8 @@ if (!existsSync(path.join(stateDir, "host.json"))) {
   process.exit(1);
 }
 
-const host = read("host.json");
-const seed = read("seed.json");
+const host = await read("host.json");
+const seed = await read("seed.json");
 const runModel = agentKind === "outside" ? outsideModel : host.model;
 const label = opt(
   "--label",
@@ -98,7 +91,6 @@ const db = new Client({ connectionString: host.databaseUrl });
 
 await db.connect();
 
-const snapshotFile = path.join(stateDir, "snapshots.json");
 const isGlobal = (name) => name.startsWith("global:");
 const fetchNamed = (name, locale, options) =>
   isGlobal(name)
@@ -126,7 +118,7 @@ const allScenarios = [
   ...(limited ? (await import("./scenarios/limited.mjs")).default : []),
 ];
 const scenarios = only?.length ? allScenarios.filter((s) => only.includes(s.id)) : allScenarios;
-const snapshots = readJsonIfAny(snapshotFile);
+const snapshots = await readSnapshots(db);
 
 for (const name of new Set(allScenarios.flatMap((s) => s.uses))) {
   if (!snapshots[name]) snapshots[name] = await fetchNamed(name);
@@ -144,7 +136,7 @@ for (const name of new Set(allScenarios.flatMap((s) => s.uses))) {
   }
 }
 
-writeFileSync(snapshotFile, JSON.stringify(snapshots, null, 1));
+await saveSnapshots(db, snapshots);
 
 const content = ({
   id: _id,

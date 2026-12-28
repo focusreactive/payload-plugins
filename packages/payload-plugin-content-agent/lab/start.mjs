@@ -114,7 +114,6 @@ if (has("--fresh")) {
   step(`dropping ${dbName}`);
   await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   rmSync(path.join(stateDir, "seed.json"), { force: true });
-  rmSync(path.join(stateDir, "snapshots.json"), { force: true });
 }
 
 const { rows } = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);

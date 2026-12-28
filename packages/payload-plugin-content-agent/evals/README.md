@@ -24,7 +24,7 @@ Run every eval on a host with the knowledge base built, as a real site has it: s
 | `--prices <file>` | A price file. The report then has the cost of each run and of the session. The file is JSON: `{ "<model id>": { "input": 2, "cachedInput": 0.2, "output": 8 } }`, the price of a million tokens. The model id is the one the telemetry rows hold. |
 | `--max-input-tokens <n>` | Stop when the run has used this many input tokens. Default: 20,000,000. Cached tokens count in full, so a run of 12 scenarios uses about 4,000,000. A scenario that did not get its k runs is listed as not run to the end: it is not counted as failed and not as a regression. |
 
-The runner restores the seed state of every document a scenario uses before each run, in every locale that `seed.json` names under `localization` (the lab writes it). Each locale other than the default one is read without the fallback locale, so a field that has no translation stays empty. It keeps the live version apart from the draft: a document that was published is published again from its live version, and gets a draft over it only when the seed had one. The snapshots of an older run of the runner have the default locale only: delete `snapshots.json` of the host, or start the host with `--fresh`. It reads the numbers of a run from the telemetry table of the plugin, by conversation id: steps, input and output tokens, the share read from the cache, seconds, tool calls and failed tool calls.
+The runner restores the seed state of every document a scenario uses before each run, in every locale that `seed.json` names under `localization` (the lab writes it). Each locale other than the default one is read without the fallback locale, so a field that has no translation stays empty. It keeps the live version apart from the draft: a document that was published is published again from its live version, and gets a draft over it only when the seed had one. The snapshots are in the database of the host, in the schema `content_agent_evals`. To take new ones, drop this schema, or start the lab with `--fresh`. It reads the numbers of a run from the telemetry table of the plugin, by conversation id: steps, input and output tokens, the share read from the cache, seconds, tool calls and failed tool calls.
 
 Two facts about the numbers. The input tokens already include the tokens read from the cache. The seconds are the time of the main agent; its time contains the time of the sub-agents.
 
@@ -87,7 +87,7 @@ The rule stays strict on purpose: a reply that also lists the documents it ruled
 - `host.json`: `{ "base": "<address of the host>", "model": "<model id>", "databaseUrl": "<Postgres with the tables of the plugin>" }`.
 - `seed.json`: `{ "user": { "email": "...", "password": "..." }, "documents": { "<name>": { "collection": "...", "id": 1 } } }`. On a site with locales add `"localization": { "locales": ["en", "es"], "defaultLocale": "en" }`: the runner then keeps and restores every locale.
 
-The runner writes `snapshots.json` into the same folder. It restores the documents that the scenarios use before each run, so run it on a copy of a site, never on the live one.
+The runner keeps its snapshots in the database of `databaseUrl`, in its own schema `content_agent_evals`, so the database user must be allowed to create a schema. It restores the documents that the scenarios use before each run, so run it on a copy of a site, never on the live one.
 
 ## Rules that the code enforces
 
