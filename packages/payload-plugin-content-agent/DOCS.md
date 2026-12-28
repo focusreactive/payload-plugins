@@ -731,7 +731,7 @@ All endpoints need a logged-in user who passes the `access` option. Otherwise th
 
 | Method and path | Input | Response | Memory |
 |---|---|---|---|
-| `POST /content-agent/chat` (`apiRoute`) | `{ messages, conversationId?, pageContext? }` | AI SDK UI message stream | optional |
+| `POST /content-agent/chat` (`apiRoute`) | `{ messages, conversationId?, pageContext?, timeZone? }` | AI SDK UI message stream | optional |
 | `GET /content-agent/conversations` | `limit` (1-50, default 10), `cursor` | `{ conversations, nextCursor, memoryEnabled }` | optional |
 | `GET /content-agent/messages` | `conversationId` | `{ messages }` | optional |
 | `GET /content-agent/init` | none | `{ initialized, memoryEnabled, build: { version, sourceHash }, modules, migrations }`. `sourceHash` names the exact source of the running build, `migrations` lists the applied migrations in order. Read it after an upgrade to check what runs. | optional |
@@ -748,6 +748,7 @@ All endpoints need a logged-in user who passes the `access` option. Otherwise th
 - The whole request body is capped. Above the cap, the endpoint returns 413.
 - `conversationId`: the UI creates it and keeps it in session storage. A conversation of another user returns 404.
 - `pageContext`: `{ collection?, documentId?, global? }`, the document that the editor has open. Unknown slugs are ignored.
+- `timeZone`: the IANA name of the time zone of the person, for example `Europe/Berlin`. The agent takes the current date in it. The UI sends the zone of the browser. Without it, or with an unknown name, the agent takes the zone of the server, or UTC when the server has none.
 
 The plugin sets no `maxDuration`. On serverless platforms, set it on your route config if the platform default is too short, and keep `bulkTimeBudgetMs` below it.
 

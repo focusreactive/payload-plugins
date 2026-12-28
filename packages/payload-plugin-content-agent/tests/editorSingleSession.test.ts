@@ -154,7 +154,7 @@ describe("editContent: one session, checks inside it", () => {
       schema,
       model: {} as any,
       concurrency: 1,
-      timeZone: "Asia/Tokyo",
+      today: "Today is Friday, 2026-12-11 (time zone Asia/Tokyo).",
       telemetry: null,
     });
     const result: any = await tools.editContent.execute!(

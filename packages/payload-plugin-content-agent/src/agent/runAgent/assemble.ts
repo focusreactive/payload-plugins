@@ -4,7 +4,6 @@ import type { EditRecordRef } from "../../types.js";
 import { trimCoveredUiMessages } from "../../memory/contextAssembler.js";
 import { runModuleTurns } from "../../moduleHost.js";
 import { prepareEarlierTurns } from "../earlierTurns.js";
-import { currentDateNote } from "../currentDate.js";
 import { buildSystemPrompt } from "../systemPrompt.js";
 import { createEditRecorder, createTools } from "../tools/index.js";
 import { getMcpTools } from "../mcpClient.js";
@@ -180,9 +179,7 @@ export function buildInstructionMessages(
 
   instructions.push({
     role: "system",
-    content: [currentDateNote(turn.timeZone), systemPromptParts.volatile]
-      .filter(Boolean)
-      .join("\n"),
+    content: [turn.today.note, systemPromptParts.volatile].filter(Boolean).join("\n"),
   });
 
   return instructions;
@@ -245,7 +242,7 @@ export function assembleTools(
     writeTracker: turn.writeTracker,
     recordEdits,
     personMessage: lastPersonMessage(turn.messages),
-    timeZone: turn.timeZone,
+    today: turn.today.line,
     foundUrls,
     approvals: turn.approvals,
     access: turn.access,

@@ -29,8 +29,8 @@ export interface ContentEditorDeps {
   budget?: TurnBudget;
   /** The text of the person's last message in the chat, as they wrote it. */
   personMessage?: string;
-  /** The time zone of the person: the editor and the reviewer get the current date in it. */
-  timeZone?: string;
+  /** The line with the current date, one for the whole request (see `todayOf`). */
+  today?: string;
 }
 
 export const LLM_MAX_RETRIES = 5;

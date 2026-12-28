@@ -1,4 +1,4 @@
-import { todayLine } from "../../currentDate.js";
+import { todayOf } from "../../currentDate.js";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { isRecord } from "../../../borders.js";
@@ -125,7 +125,7 @@ function reviewQuestion(session: SessionContext, facts: ReviewFacts): string {
   const { before, after, changes, issues } = facts;
 
   return (
-    `${todayLine(deps.timeZone)}\nTask: ${instruction}\n\nBefore:\n${before}\n\nAfter:\n${after}` +
+    `${deps.today ?? todayOf().line}\nTask: ${instruction}\n\nBefore:\n${before}\n\nAfter:\n${after}` +
     `\n\nWhat changed in the document (facts from the diff - judge these):\n${changes.length ? changes.map((change) => `- ${change}`).join("\n") : "- nothing"}` +
     `\n\nEditor summary (the editor's own account - it can be wrong about what it did; where it disagrees with the facts above, the facts win): ${summary}` +
     (retargeted.length > 0

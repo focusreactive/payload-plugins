@@ -1,4 +1,5 @@
 // What a person with limits keeps, reads and copies, on a real Payload behind the real endpoints.
+import { todayOf } from "../src/agent/currentDate.js";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ADMIN_URL, startSite } from "./realPayload/site.js";
@@ -321,6 +322,40 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
       );
     }
   });
+
+  it.each(["Asia/Tokyo", "America/New_York"])(
+    "finds the documents of one day in %s",
+    async (timeZone) => {
+      const { note } = todayOf(timeZone, new Date("2020-06-10T12:00:00Z"));
+      const [, start, end] = /today is from (\S+) to before (\S+)\.$/u.exec(note)!;
+      const at = (moment: string, minutes: number) =>
+        new Date(new Date(moment).getTime() + minutes * 60_000).toISOString();
+      const made = async (title: string, createdAt: string) =>
+        site.add("reports", { title: `${timeZone} ${title}`, createdAt });
+
+      await made("day before", at(start, -1));
+      await made("first", at(start, 1));
+      await made("last", at(end, -1));
+      await made("day after", at(end, 1));
+      const where = {
+        and: [
+          { title: { contains: timeZone } },
+          { createdAt: { greater_than_equal: start } },
+          { createdAt: { less_than: end } },
+        ],
+      };
+      const { results } = await site.chat(await site.person("editor"), [
+        [
+          "listDocuments",
+          { collection: "reports", where: JSON.stringify(where), fields: ["title"] },
+        ],
+      ]);
+
+      expect(JSON.stringify(results[0])).toContain(`${timeZone} first`);
+      expect(JSON.stringify(results[0])).toContain(`${timeZone} last`);
+      expect(JSON.stringify(results[0])).not.toMatch(/day (before|after)/u);
+    }
+  );
 
   it("publishes with an id from the list of changes, which is a text", async () => {
     const editor = await site.person("editor");
