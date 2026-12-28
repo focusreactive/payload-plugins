@@ -1,9 +1,6 @@
-import { isRecord } from "../../borders.js";
-import type { DocFields } from "../../borders.js";
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
-import { rowOf, stringOf } from "./rows.js";
-import type { Row } from "./rows.js";
+import { isRecord, type DocFields } from "../../borders.js";
+import { t, type DatabasePool } from "../database.js";
+import { rowOf, stringOf, type Row } from "./rows.js";
 
 export interface ChangesetRef {
   collection: string;

@@ -1,8 +1,7 @@
 import { asSchema } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { createOutcomeTools } from "../src/agent/content/outcomeCriteria.js";
-import type { OutcomeState } from "../src/agent/content/outcomeCriteria.js";
+import { createOutcomeTools, type OutcomeState } from "../src/agent/content/outcomeCriteria.js";
 import { declareOutcomeInput, readCriteria } from "../src/agent/content/outcomeInput.js";
 
 const opts = { toolCallId: "t", messages: [] } as any;

@@ -1,5 +1,4 @@
-import { isRecord } from "../../borders.js";
-import type { Payload } from "../../borders.js";
+import { isRecord, type Payload } from "../../borders.js";
 import { mapDocsInResult } from "../mcpParse.js";
 
 // Payload keeps the open logins of an account in this field, and shows a person their own ones.

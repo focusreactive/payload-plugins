@@ -1,7 +1,6 @@
 import { isRecord } from "../../../borders.js";
 import { extractText } from "../../subAgents/programmaticOps.js";
-import { isInlineChild, rootOf } from "../lexicalEngine.js";
-import type { collectTextNodes } from "../lexicalEngine.js";
+import { isInlineChild, rootOf, type collectTextNodes } from "../lexicalEngine.js";
 
 /** Takes one node out of the tree under `parent`. False when it is not there. */
 function removeChild(parent: unknown, node: unknown): boolean {

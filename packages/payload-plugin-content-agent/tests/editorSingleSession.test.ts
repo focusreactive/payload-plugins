@@ -1,4 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
+import { generateText } from "ai";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { singleResult } from "../src/agent/content/editor/shared.js";
+import { writeStatusOf } from "../src/agent/writeStatus.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
 
 let agentScript: (t: any, ctx: any) => Promise<string> = async () => "noop";
 let runs = 0;
@@ -32,12 +37,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { generateText } from "ai";
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { singleResult } from "../src/agent/content/editor/shared.js";
-import { writeStatusOf } from "../src/agent/writeStatus.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const schema: SchemaContext = {
   globals: [],

@@ -1,6 +1,5 @@
 import type { Block, CollectionConfig, GlobalConfig } from "payload";
-import { bold, creator, h2, link, p, richText, ul } from "../seedHelpers";
-import type { Created } from "../seedHelpers";
+import { bold, creator, h2, link, p, richText, ul, type Created } from "../seedHelpers";
 import type { LabSchema } from "./types";
 
 const drafts = { versions: { drafts: true } };

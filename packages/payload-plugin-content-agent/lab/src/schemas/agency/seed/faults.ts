@@ -4,8 +4,7 @@ import type { Payload } from "payload";
 import { link, p } from "../../../seedHelpers";
 import { brand, catalog, fill, read, splitFaq, splitHead, stableId } from "./corpus";
 import type { Id } from "./layout";
-import { textNode } from "./markdown";
-import type { ToLexical } from "./markdown";
+import { textNode, type ToLexical } from "./markdown";
 import type { AddMedia } from "./media";
 import type { Create } from "./records";
 

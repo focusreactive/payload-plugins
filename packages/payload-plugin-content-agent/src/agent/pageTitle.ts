@@ -1,5 +1,4 @@
-import { localOptions } from "./access/personRequest.js";
-import type { Requester } from "./access/personRequest.js";
+import { localOptions, type Requester } from "./access/personRequest.js";
 import { titleFieldOf } from "../schema/titleField.js";
 import type { SchemaContext } from "../types.js";
 import type { PageContext } from "./index.js";

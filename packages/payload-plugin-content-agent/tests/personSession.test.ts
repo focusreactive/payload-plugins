@@ -1,5 +1,4 @@
-import { createServer } from "node:http";
-import type { IncomingMessage, Server } from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
@@ -48,10 +47,10 @@ describe("the login of the person in a call to the MCP endpoint", () => {
     const { seen, url } = await serve();
 
     await call(url);
-    const headers = carriedHeaders(new Headers(seen[0].headers as Record<string, string>));
+    const carried = carriedHeaders(new Headers(seen[0].headers as Record<string, string>));
 
-    expect(headers.get("cookie")).toBe("token=t");
-    expect(headers.get("host")).toBe("north.example");
+    expect(carried.get("cookie")).toBe("token=t");
+    expect(carried.get("host")).toBe("north.example");
   });
 
   it("follows a redirect of the same site", async () => {

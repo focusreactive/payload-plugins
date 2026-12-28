@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { createLinkProbe } from "../src/agent/tools/linkProbe.js";
 
 const lookup = vi.hoisted(() => vi.fn());
 
 vi.mock("node:dns/promises", () => ({ default: { lookup } }));
-
-import { createLinkProbe } from "../src/agent/tools/linkProbe.js";
 
 const PUBLIC = [{ address: "93.184.216.34", family: 4 }];
 const PRIVATE = [{ address: "10.0.0.5", family: 4 }];

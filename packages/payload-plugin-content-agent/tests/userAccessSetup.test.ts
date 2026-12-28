@@ -2,8 +2,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuthStrategy } from "payload";
 import { imageBody } from "./realPayload/schema.js";
-import { ADMIN_URL, frameworkHeaders, startSite } from "./realPayload/site.js";
-import type { Person, Site, SiteOptions } from "./realPayload/site.js";
+import {
+  ADMIN_URL,
+  frameworkHeaders,
+  startSite,
+  type Person,
+  type Site,
+  type SiteOptions,
+} from "./realPayload/site.js";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -109,7 +115,7 @@ describe.skipIf(!ADMIN_URL)("the setup of the MCP plugin", { timeout: 60_000 }, 
   describe("an endpoint that does not run the call as the person", () => {
     const dropsMark = (headers: Record<string, unknown>) => {
       for (const name of Object.keys(headers))
-        if (name.startsWith("x-content-agent-")) delete headers[name];
+        if (name.startsWith("x-content-agent-")) Reflect.deleteProperty(headers, name);
     };
 
     it.each([

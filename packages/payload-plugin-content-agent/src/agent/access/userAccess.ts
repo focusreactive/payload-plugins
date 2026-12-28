@@ -1,12 +1,15 @@
 import type { Payload, PayloadUser } from "../../borders.js";
 import type { SchemaContext } from "../../types.js";
-import { accessEntities, blocksOf } from "./entities.js";
-import type { AccessEntity, AccessOperation, AccessTarget } from "./entities.js";
-import { requestFor } from "./personRequest.js";
-import type { Requester } from "./personRequest.js";
+import {
+  accessEntities,
+  blocksOf,
+  type AccessEntity,
+  type AccessOperation,
+  type AccessTarget,
+} from "./entities.js";
+import { requestFor, type Requester } from "./personRequest.js";
 import { markClosedFields } from "./personSchema.js";
-import { closedFieldRules, rulingsOf } from "./rules.js";
-import type { Ruling } from "./rules.js";
+import { closedFieldRules, rulingsOf, type Ruling } from "./rules.js";
 import { keyOf, limitsNote, refusalTexts, targetsOf } from "./texts.js";
 import { writeAccess } from "./writeAccess.js";
 import type { WriteOf, WriteOperation } from "./writeRules.js";

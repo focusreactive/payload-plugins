@@ -1,9 +1,7 @@
-import { isDocId } from "../../../borders.js";
-import type { DocId, PayloadDoc } from "../../../borders.js";
+import { isDocId, type DocId, type PayloadDoc } from "../../../borders.js";
 import { localOptions, storedId } from "../../access/personRequest.js";
 import type { DocTarget } from "../documentIo.js";
-import { collectionOf, globalOf, targetLabel } from "./context.js";
-import type { IoContext } from "./context.js";
+import { collectionOf, globalOf, targetLabel, type IoContext } from "./context.js";
 import { read } from "./read.js";
 import { documentNotFoundError, unknownTargetError } from "../../toolErrors.js";
 

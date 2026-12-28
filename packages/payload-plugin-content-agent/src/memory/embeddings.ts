@@ -1,8 +1,6 @@
-import { embed, embedMany } from "ai";
-import type { EmbeddingModel } from "ai";
+import { embed, embedMany, type EmbeddingModel } from "ai";
 import { embeddingTimeLimit } from "../modelCallTimeout.js";
-import { t } from "./database.js";
-import type { DatabasePool } from "./database.js";
+import { t, type DatabasePool } from "./database.js";
 import { rowOf, stringOf } from "./storage/rows.js";
 import { textMatch, textRank } from "./storage/textMatch.js";
 import { SHARED_USER_ID } from "./storage/ltm.js";

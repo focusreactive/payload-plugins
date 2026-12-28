@@ -1,15 +1,13 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 import type { SchemaContext } from "../types.js";
 import type { MemoryService } from "../memory/index.js";
-import { isDocId } from "../borders.js";
-import type { DocId } from "../borders.js";
+import { isDocId, type DocId } from "../borders.js";
 import { storedId } from "../agent/access/personRequest.js";
 import { principalOf } from "./principal.js";
 import { readJsonBody } from "./requestBody.js";
 import { createDiffHandler } from "./reviewDiff.js";
 import { createDiscardHandler } from "./reviewDiscard.js";
-import { DISCARDED_OP } from "../memory/storage/changesets.js";
-import type { StoredChange } from "../memory/storage/changesets.js";
+import { DISCARDED_OP, type StoredChange } from "../memory/storage/changesets.js";
 import { summarizeChanges } from "../agent/content/changeSummary.js";
 
 interface PublishResult {

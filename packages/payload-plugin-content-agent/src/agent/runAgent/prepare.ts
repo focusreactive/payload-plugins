@@ -1,9 +1,12 @@
-import { isToolUIPart } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import { SHARED_USER_ID } from "../../memory/storage/ltm.js";
-import type { UIMessage } from "ai";
 import type { MemoryService } from "../../memory/index.js";
-import { describeAttachments, normalizeAttachments } from "../attachments.js";
-import type { AttachmentOutcome, NormalizedAttachments } from "../attachments.js";
+import {
+  describeAttachments,
+  normalizeAttachments,
+  type AttachmentOutcome,
+  type NormalizedAttachments,
+} from "../attachments.js";
 import { changedDocumentsNote, titleFieldsOf } from "../changedDocuments.js";
 import type { UserAccess } from "../access/userAccess.js";
 import type { TurnMemory } from "./scope.js";

@@ -1,13 +1,11 @@
-import { isRecord } from "../../../borders.js";
-import type { McpCallOptions, McpTool } from "../../../borders.js";
+import { isRecord, type McpCallOptions, type McpTool } from "../../../borders.js";
 import { writeStatusOf } from "../../writeStatus.js";
 import type { SchemaContext } from "../../../types.js";
 import { normalizeSlug } from "../../mcpNames.js";
 import { capMcpToolOutput } from "../outputCap.js";
 import { advertisedParams, descriptionOf, isDocumentReader, runMcpTool } from "./shared.js";
 import type { UpdateTarget } from "../documents/updateDocument.js";
-import { gatedMcpWrite } from "./writeGate.js";
-import type { WriteGateContext } from "./writeGate.js";
+import { gatedMcpWrite, type WriteGateContext } from "./writeGate.js";
 
 const globalSlugFor = (schema: SchemaContext, name: string): string | undefined => {
   const lower = name.toLowerCase();

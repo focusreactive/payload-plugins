@@ -2,8 +2,7 @@ import { z } from "zod";
 import { tool } from "ai";
 import { parsePath, rowId } from "../discovery.js";
 import { itemNotFoundError } from "../../toolErrors.js";
-import { resolveContainer } from "./containers.js";
-import type { BlockToolsContext } from "./containers.js";
+import { resolveContainer, type BlockToolsContext } from "./containers.js";
 
 async function moveItem(
   context: BlockToolsContext,

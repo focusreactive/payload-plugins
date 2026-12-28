@@ -1,8 +1,13 @@
 import type { Field, PayloadRequest } from "payload";
-import { isRecord } from "../../borders.js";
-import type { DocId } from "../../borders.js";
-import { blockTypesOf, fieldRule, isNamed, layoutFields } from "./entities.js";
-import type { AccessOperation, BlocksBySlug } from "./entities.js";
+import { isRecord, type DocId } from "../../borders.js";
+import {
+  blockTypesOf,
+  fieldRule,
+  isNamed,
+  layoutFields,
+  type AccessOperation,
+  type BlocksBySlug,
+} from "./entities.js";
 import { nodeRows } from "./richTextFields.js";
 import { isEmpty, sameValue } from "./sameValue.js";
 
@@ -139,7 +144,7 @@ function earlierRows(sent: Row[], before: Row[]): Map<Row, Row> {
   const hasSameValues = (row: Row, { values }: Row) =>
     sameValue(withoutId(row.values), withoutId(values));
 
-  match((row, before) => hasSameId(row, before) && hasSameValues(row, before));
+  match((row, other) => hasSameId(row, other) && hasSameValues(row, other));
   match(hasSameId);
   match(hasSameValues);
 
@@ -235,7 +240,7 @@ export const holdsFields = ({ type }: Field): boolean =>
 /** Gives a field its stored value back. */
 function keepStored({ name }: NamedField, { sent, stored, inRow }: Place): void {
   if (inRow && stored && name in stored) sent[name] = stored[name];
-  else delete sent[name];
+  else Reflect.deleteProperty(sent, name);
 }
 
 /** Takes a refused change out of the data. */

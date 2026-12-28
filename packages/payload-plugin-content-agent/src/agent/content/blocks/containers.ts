@@ -1,7 +1,6 @@
 import type { PayloadDoc } from "../../../borders.js";
 import type { SchemaContext, SchemaField } from "../../../types.js";
-import { formatPath, getByPath, resolveFieldAtPath, setByPath } from "../discovery.js";
-import type { Path } from "../discovery.js";
+import { formatPath, getByPath, resolveFieldAtPath, setByPath, type Path } from "../discovery.js";
 import { NO_OPEN_DOCUMENT } from "../noOpenDocument.js";
 import { sharedFieldRefusal } from "../sharedField.js";
 import type { EditAdvice } from "../editAdvice.js";

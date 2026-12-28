@@ -1,8 +1,7 @@
 import { budgetNote } from "../turnBudget.js";
 import type { MemoryService } from "../../memory/index.js";
 import type { AssembledContext } from "../../memory/contextAssembler.js";
-import { collectVizParts } from "../vizParts.js";
-import type { StoredToolPart } from "../vizParts.js";
+import { collectVizParts, type StoredToolPart } from "../vizParts.js";
 import { awaitsPerson } from "../approvals.js";
 import { cutOffNote, stepLimitNote } from "../turnEnd.js";
 import type { createAgentCallbacks } from "../telemetry.js";

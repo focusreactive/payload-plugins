@@ -1,5 +1,4 @@
-import { isRecord } from "../borders.js";
-import type { McpCallOptions, PayloadDoc } from "../borders.js";
+import { isRecord, type McpCallOptions, type PayloadDoc } from "../borders.js";
 
 // A plugin-mcp find returns text with one fenced ```json block per document.
 // findById, create and update return one bare object after a text prefix.
@@ -72,7 +71,9 @@ export function refusedRowIdPaths(errorText: string): (string | number)[][] {
 
     try {
       paths.push(JSON.parse(`[${match[2]}]`));
-    } catch {}
+    } catch {
+      // Not a path that this text can give.
+    }
   }
 
   return paths;

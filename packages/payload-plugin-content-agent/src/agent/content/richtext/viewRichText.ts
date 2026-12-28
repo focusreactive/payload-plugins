@@ -4,10 +4,13 @@ import { TEXT_TYPES, parsePath, getByPath } from "../discovery.js";
 import { editorSummary } from "../editorFit.js";
 import { keyedMarkdownView } from "../../subAgents/lexicalMarkdown.js";
 import { gluedBoundaries } from "../gluedSpaces.js";
-import { collectTextNodes, inlineContext, isEmptyRichText } from "../lexicalEngine.js";
-import type { TextNodeRef } from "../lexicalEngine.js";
-import { resolveRichText } from "./context.js";
-import type { RichTextToolsContext } from "./context.js";
+import {
+  collectTextNodes,
+  inlineContext,
+  isEmptyRichText,
+  type TextNodeRef,
+} from "../lexicalEngine.js";
+import { resolveRichText, type RichTextToolsContext } from "./context.js";
 
 function plainFieldView(
   { workspace }: RichTextToolsContext,

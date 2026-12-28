@@ -126,13 +126,13 @@ export async function waitForRun(db, conversationId, timeoutMs = 8000) {
     );
 
     if (rows.length) {
-      await new Promise((r) => setTimeout(r, 300)); // let the last tool rows land
+      await new Promise((resolve) => setTimeout(resolve, 300)); // let the last tool rows land
 
       return true;
     }
 
     if (Date.now() > until) return false;
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
 

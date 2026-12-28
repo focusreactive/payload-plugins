@@ -5,8 +5,7 @@ import { Button } from "./components/primitives.js";
 import { cn } from "./lib/cn.js";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useApiRoute } from "./routes.js";
-import { fetchConversationPage } from "./conversationPage.js";
-import type { ConversationItem } from "./conversationPage.js";
+import { fetchConversationPage, type ConversationItem } from "./conversationPage.js";
 
 interface ChatHistoryProps {
   onSelect: (conversationId: string) => void;
@@ -106,6 +105,7 @@ function useConversationList() {
       setConversations((prev) => [...prev, ...(data.conversations ?? [])]);
       setNextCursor(data.nextCursor ?? null);
     } catch {
+      // The list keeps the pages it has. The button stays for another try.
     } finally {
       loadingRef.current = false;
       if (mountedRef.current) setLoadingMore(false);

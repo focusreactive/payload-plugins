@@ -4,8 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadUserAccess } from "../src/agent/access/userAccess.js";
 import { duringWriteCall, newWriteCall } from "../src/agent/access/writeCall.js";
 import { introspectSchema } from "../src/schema/introspector.js";
-import { ADMIN_URL, KEY, startSite } from "./realPayload/site.js";
-import type { Person, Site } from "./realPayload/site.js";
+import { ADMIN_URL, KEY, startSite, type Person, type Site } from "./realPayload/site.js";
 import { richBody } from "./realPayload/schema.js";
 
 const block = (doc: any) => doc.root.children.find(({ type }: any) => type === "block").fields;

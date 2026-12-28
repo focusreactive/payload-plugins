@@ -1,5 +1,4 @@
-import { wrapLanguageModel } from "ai";
-import type { LanguageModel, LanguageModelMiddleware } from "ai";
+import { wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware } from "ai";
 
 export const MODEL_CALL_TIMEOUT_MS = 180_000;
 /** An embedding call has its own limit: the probe at startup holds every endpoint that waits for

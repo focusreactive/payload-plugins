@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-
-const lookup = vi.hoisted(() => vi.fn());
-
-vi.mock("node:dns/promises", () => ({ default: { lookup } }));
-
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { Agent } from "undici";
 import { pinnedAgent, safeFetch } from "../src/agent/tools/web.js";
+
+const lookup = vi.hoisted(() => vi.fn());
+
+vi.mock("node:dns/promises", () => ({ default: { lookup } }));
 
 const res = (status: number, location?: string) =>
   ({

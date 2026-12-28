@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { EmbeddingService } from "../src/memory/embeddings.js";
 
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
   embed: vi.fn(async () => ({ embedding: [0.1, 0.2] })),
 }));
-
-import { EmbeddingService } from "../src/memory/embeddings.js";
 
 const UNSPACED = "価格ページの書き換え";
 

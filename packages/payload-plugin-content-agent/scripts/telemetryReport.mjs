@@ -5,7 +5,7 @@
 // CONTENT_AGENT_DATABASE_URL). The script only reads. The price file gives the price of a
 // million tokens per model id: { "<model id>": { "input": 2, "cachedInput": 0.2, "output": 8 } }.
 import { readFileSync } from "node:fs";
-import pg from "pg";
+import { Client } from "pg";
 import { report } from "./lib/telemetryQueries.mjs";
 
 const args = process.argv.slice(2);
@@ -22,7 +22,7 @@ if (!url) {
 
 const pricesFile = flag("--prices");
 const prices = pricesFile ? JSON.parse(readFileSync(pricesFile, "utf-8")) : null;
-const db = new pg.Client({ connectionString: url });
+const db = new Client({ connectionString: url });
 
 await db.connect();
 

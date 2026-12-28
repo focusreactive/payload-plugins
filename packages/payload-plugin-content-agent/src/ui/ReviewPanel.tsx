@@ -3,18 +3,15 @@
 import { Loader2, X } from "lucide-react";
 import { Button } from "./components/primitives.js";
 import { ReviewRow } from "./components/reviewRow.js";
-import { ReviewSummary } from "./components/reviewSummary.js";
-import type { ReviewSummaryData } from "./components/reviewSummary.js";
-import type { EditedRef } from "./ReviewContext.js";
+import { ReviewSummary, type ReviewSummaryData } from "./components/reviewSummary.js";
 import { cn } from "./lib/cn.js";
 import { isRecord } from "./lib/narrow.js";
 import React from "react";
-import { useReview } from "./ReviewContext.js";
+import { type EditedRef, useReview } from "./ReviewContext.js";
 import { useFloatingWindow, ResizeHandles } from "./useFloatingWindow.js";
 import { useAdminRoute, useApiRoute } from "./routes.js";
-import { chosenRefs, useReviewPanelState } from "./useReviewPanel.js";
+import { chosenRefs, useReviewPanelState, type DiscardState } from "./useReviewPanel.js";
 import { keyOf } from "./reviewUtils.js";
-import type { DiscardState } from "./useReviewPanel.js";
 
 function placeBesideChat(width: number, height: number) {
   if (typeof window === "undefined") return { x: 24, y: 24 };
@@ -28,7 +25,9 @@ function placeBesideChat(width: number, height: number) {
 
       if (isRecord(chat) && typeof chat.x === "number") chatX = chat.x;
     }
-  } catch {}
+  } catch {
+    // The browser can block the storage. The chat works without it.
+  }
 
   const leftEdge = chatX ?? window.innerWidth - 440 - 24;
 

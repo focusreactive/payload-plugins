@@ -1,7 +1,6 @@
 import { getByPath, isObjectLike, parsePath, resolveFieldAtPath } from "../discovery.js";
-import { writeTextNode } from "../lexicalEngine.js";
+import { writeTextNode, type TextNode } from "../lexicalEngine.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
-import type { TextNode } from "../lexicalEngine.js";
 import { htmlMarkupError, plainHtmlError } from "../richtext/surgical.js";
 import { validateFieldValue } from "../schemaValues.js";
 import {
@@ -12,8 +11,16 @@ import {
   shrinkError,
   SHRINK_RATIO,
 } from "../guards.js";
-import { isStale, joinParts, rootFields, sharedRefusal, staleError } from "./slots.js";
-import type { ApplyRun, RewriteContext, Slot } from "./slots.js";
+import {
+  isStale,
+  joinParts,
+  rootFields,
+  sharedRefusal,
+  staleError,
+  type ApplyRun,
+  type RewriteContext,
+  type Slot,
+} from "./slots.js";
 
 function inlinePlainText(value: string): string {
   return value
@@ -30,8 +37,8 @@ function plainEntryHint(
   const match = /\[([^\]]+)\]\(\s*(<[^>]*>|[^\s)]+)/u.exec(value);
 
   if (!match) return "";
-  const word = match[1].trim(),
-    url = match[2].replace(/^<|>$/gu, "");
+  const word = match[1].trim();
+  const url = match[2].replace(/^<|>$/gu, "");
 
   if (!word) return "";
   const wordRe = new RegExp(

@@ -1,10 +1,8 @@
-import { isRecord } from "../../../borders.js";
-import type { DocId, Where } from "../../../borders.js";
+import { isRecord, type DocId, type Where } from "../../../borders.js";
 import type { Requester } from "../../access/personRequest.js";
 import type { DocTarget } from "../documentIo.js";
 import { unknownTargetError } from "../../toolErrors.js";
-import { collectionOf, globalOf, targetLabel } from "./context.js";
-import type { IoContext } from "./context.js";
+import { collectionOf, globalOf, targetLabel, type IoContext } from "./context.js";
 
 const LOCKS_COLLECTION = "payload-locked-documents";
 const DEFAULT_LOCK_SECONDS = 300;

@@ -1,6 +1,5 @@
 import { isDocId, isRecord } from "../../borders.js";
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
+import { t, type DatabasePool } from "../database.js";
 
 export interface PendingBulk {
   ids: (string | number)[];

@@ -1,6 +1,5 @@
 import type { LanguageModel } from "ai";
-import type { AgentStepEvent } from "../borders.js";
-import { isRecord } from "../borders.js";
+import { type AgentStepEvent, isRecord } from "../borders.js";
 import type { TelemetryStorage } from "../memory/storage/telemetry.js";
 import type { TurnBudget } from "./turnBudget.js";
 import { ulid } from "ulid";

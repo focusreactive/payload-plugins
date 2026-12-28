@@ -1,14 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
+import { generateText } from "ai";
+import { entryOrigin, formatLtmForPrompt } from "../src/memory/contextAssembler.js";
+import { runReflection } from "../src/memory/reflect.js";
 
 vi.mock("ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ai")>();
 
   return { ...actual, generateText: vi.fn().mockResolvedValue({ text: "answer" }) };
 });
-
-import { generateText } from "ai";
-import { entryOrigin, formatLtmForPrompt } from "../src/memory/contextAssembler.js";
-import { runReflection } from "../src/memory/reflect.js";
 
 const entry = (over: Record<string, unknown>) =>
   ({

@@ -1,5 +1,4 @@
-import { jsonSchema } from "ai";
-import type { JSONSchema7 } from "ai";
+import { jsonSchema, type JSONSchema7 } from "ai";
 import { z } from "zod";
 
 import { isRecord } from "../../borders.js";

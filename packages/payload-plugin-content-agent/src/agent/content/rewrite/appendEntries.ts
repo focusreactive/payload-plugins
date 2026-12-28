@@ -1,7 +1,6 @@
 import type { SchemaField } from "../../../types.js";
 import { bodyHint } from "../bodyHint.js";
-import { getByPath, isObjectLike, parsePath, resolveFieldAtPath } from "../discovery.js";
-import type { Path } from "../discovery.js";
+import { getByPath, isObjectLike, parsePath, resolveFieldAtPath, type Path } from "../discovery.js";
 import { inlineMarkupError } from "../editorFit.js";
 import { inlineNodesFromMarkdown, startsWithBlockMarkdown } from "../lexicalEngine.js";
 import { htmlMarkupError, plainHtmlError } from "../richtext/surgical.js";
@@ -9,8 +8,13 @@ import { validateFieldValue } from "../schemaValues.js";
 import { normalizeForMatch } from "../guards.js";
 import { documentText } from "../documentText.js";
 import { unusableLinkError } from "../linkUrl.js";
-import { PROSE_TYPES, rootFields, sharedRefusal } from "./slots.js";
-import type { ApplyRun, RewriteContext } from "./slots.js";
+import {
+  PROSE_TYPES,
+  rootFields,
+  sharedRefusal,
+  type ApplyRun,
+  type RewriteContext,
+} from "./slots.js";
 
 interface AppendEntry {
   ref: string;

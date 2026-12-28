@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { isRecord } from "../../borders.js";
-import type { DocId } from "../../borders.js";
+import { isRecord, type DocId } from "../../borders.js";
 import type { AccessTarget } from "./entities.js";
 
 type Values = Record<string, unknown>;

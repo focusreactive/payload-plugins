@@ -1,6 +1,6 @@
 // The memory text search on a real Postgres. Needs CA_TEST_DATABASE_URL, like tests/migrationsPostgres.test.ts.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import pg from "pg";
+import { Client, Pool } from "pg";
 import { runMigrations } from "../src/memory/database.js";
 import { TemporalStorage } from "../src/memory/storage/temporal.js";
 
@@ -8,7 +8,7 @@ const ADMIN_URL = process.env.CA_TEST_DATABASE_URL;
 const NAME = `ca_test_memory_search_${process.pid}_${Date.now()}`;
 
 const admin = async (sql: string) => {
-  const client = new pg.Client({ connectionString: ADMIN_URL });
+  const client = new Client({ connectionString: ADMIN_URL });
 
   await client.connect();
   await client.query(sql);
@@ -16,7 +16,7 @@ const admin = async (sql: string) => {
 };
 
 describe.skipIf(!ADMIN_URL)("memory text search on Postgres", () => {
-  let pool: pg.Pool;
+  let pool: Pool;
   let temporal: TemporalStorage;
 
   beforeAll(async () => {
@@ -25,7 +25,7 @@ describe.skipIf(!ADMIN_URL)("memory text search on Postgres", () => {
     const url = new URL(ADMIN_URL!);
 
     url.pathname = `/${NAME}`;
-    pool = new pg.Pool({ connectionString: url.toString(), max: 2 });
+    pool = new Pool({ connectionString: url.toString(), max: 2 });
     await runMigrations(pool, []);
     temporal = new TemporalStorage(pool);
 

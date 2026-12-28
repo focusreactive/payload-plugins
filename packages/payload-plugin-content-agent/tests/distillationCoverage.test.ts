@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
+import { runDistillation } from "../src/memory/distillation.js";
+import { DEFAULT_CONTEXT_BUDGET } from "../src/memory/contextAssembler.js";
 
 vi.mock("ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ai")>();
@@ -10,9 +12,6 @@ vi.mock("ai", async (importOriginal) => {
     }),
   };
 });
-
-import { runDistillation } from "../src/memory/distillation.js";
-import { DEFAULT_CONTEXT_BUDGET } from "../src/memory/contextAssembler.js";
 
 const msg = (id: string, tokenEstimate = 100) => ({
   id,

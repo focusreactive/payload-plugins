@@ -102,7 +102,9 @@ function ContentAgentInner() {
 
     try {
       sessionStorage.removeItem(storageKey);
-    } catch {}
+    } catch {
+      // The browser can block the storage. The chat works without it.
+    }
 
     setChatKey((key) => key + 1);
   }, [storageKey]);

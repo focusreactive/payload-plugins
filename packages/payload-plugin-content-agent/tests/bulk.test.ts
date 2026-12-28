@@ -3,8 +3,8 @@ import {
   runBulk,
   unapprovedBulkRefusal,
   BULK_CONFIRM_THRESHOLD,
+  type BulkDocResult,
 } from "../src/agent/content/bulk.js";
-import type { BulkDocResult } from "../src/agent/content/bulk.js";
 import { bulkResult } from "../src/agent/content/editor/shared.js";
 
 describe("runBulk: shared bulk layer", () => {
@@ -81,7 +81,7 @@ describe("runBulk: shared bulk layer", () => {
       async (id): Promise<BulkDocResult> => {
         inFlight++;
         peak = Math.max(peak, inFlight);
-        await new Promise((r) => setTimeout(r, 5));
+        await new Promise((resolve) => setTimeout(resolve, 5));
         inFlight--;
 
         return { id, status: "done" };

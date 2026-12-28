@@ -1,6 +1,5 @@
 import { ulid } from "ulid";
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
+import { t, type DatabasePool } from "../database.js";
 
 export interface TelemetryEvent {
   id?: string;

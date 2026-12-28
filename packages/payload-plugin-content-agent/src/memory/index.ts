@@ -1,7 +1,5 @@
-import { embed } from "ai";
-import type { LanguageModel, EmbeddingModel } from "ai";
-import { getPool, runMigrations, resolveVectorSchema } from "./database.js";
-import type { DatabasePool } from "./database.js";
+import { embed, type LanguageModel, type EmbeddingModel } from "ai";
+import { getPool, runMigrations, resolveVectorSchema, type DatabasePool } from "./database.js";
 import { fitVectorColumns } from "./vectorColumns.js";
 import { EmbeddingService } from "./embeddings.js";
 import { ConversationStorage } from "./storage/conversations.js";
@@ -20,8 +18,9 @@ import {
   formatPresentState,
   formatLtmForPrompt,
   formatBackgroundReports,
+  type ContextBudget,
+  type AssembledContext,
 } from "./contextAssembler.js";
-import type { ContextBudget, AssembledContext } from "./contextAssembler.js";
 import { runDistillation, runConversationSummary } from "./distillation.js";
 import { runLtmCuration } from "./ltmCurator.js";
 import { caught } from "../promises.js";

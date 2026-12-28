@@ -1,11 +1,9 @@
-import pg from "pg";
+import { Pool, type PoolClient } from "pg";
 import { EMBEDDING_VECTOR_DIM, MIGRATION_LOCK_KEY, MIGRATIONS, PG_SCHEMA } from "./migrations.js";
 
 export { EMBEDDING_VECTOR_DIM, MIGRATIONS } from "./migrations.js";
 
-const { Pool } = pg;
-
-export type DatabasePool = pg.Pool;
+export type DatabasePool = Pool;
 
 // Lives on globalThis so a dev module reload reuses the pool instead of leaking a new one.
 const POOLS_KEY = Symbol.for("payload-content-agent.pg-pools");
@@ -125,15 +123,54 @@ DO $$ BEGIN
 END $$;
 `;
 
+interface Migration {
+  name: string;
+  sql: string;
+}
+
+interface ModuleMigrations {
+  module: string;
+  migrations: Migration[];
+}
+
+async function applyMigration(client: PoolClient, name: string, sql: string): Promise<void> {
+  const { rows } = await client.query("SELECT 1 FROM ca_migrations WHERE name = $1", [name]);
+
+  if (rows.length > 0) return;
+  await client.query(sql);
+  await client.query("INSERT INTO ca_migrations (name) VALUES ($1)", [name]);
+  console.log(`[Content Agent] Migration applied: ${name}`);
+}
+
+async function applyModuleMigrations(
+  client: PoolClient,
+  groups: ModuleMigrations[]
+): Promise<void> {
+  for (const group of groups) {
+    await client.query("SAVEPOINT ca_module_migrations");
+
+    try {
+      for (const migration of group.migrations) {
+        await applyMigration(client, `${group.module}:${migration.name}`, migration.sql);
+      }
+
+      await client.query("RELEASE SAVEPOINT ca_module_migrations");
+    } catch (err) {
+      await client.query("ROLLBACK TO SAVEPOINT ca_module_migrations");
+      console.error(
+        `[Content Agent] module "${group.module}": migration failed, its tables are not ready (retried on the next start):`,
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+}
+
 // One transaction, `SET LOCAL` and a transaction-scoped advisory lock: session-level state
 // does not hold through a transaction-mode pooler.
 export async function runMigrations(
   db: DatabasePool,
-  moduleMigrations: Array<{
-    module: string;
-    migrations: Array<{ name: string; sql: string }>;
-  }> = [],
-  core: Array<{ name: string; sql: string }> = MIGRATIONS
+  moduleMigrations: ModuleMigrations[] = [],
+  core: Migration[] = MIGRATIONS
 ): Promise<void> {
   const client = await db.connect();
 
@@ -160,44 +197,12 @@ export async function runMigrations(
       `);
 
       for (const migration of core) {
-        const { rows } = await client.query("SELECT 1 FROM ca_migrations WHERE name = $1", [
-          migration.name,
-        ]);
-
-        if (rows.length > 0) continue;
-
-        await client.query(migration.sql);
-        await client.query("INSERT INTO ca_migrations (name) VALUES ($1)", [migration.name]);
-        console.log(`[Content Agent] Migration applied: ${migration.name}`);
+        await applyMigration(client, migration.name, migration.sql);
       }
 
       await client.query(ENSURE_VECTOR_COLUMNS_SQL);
 
-      for (const group of moduleMigrations) {
-        await client.query("SAVEPOINT ca_module_migrations");
-
-        try {
-          for (const migration of group.migrations) {
-            const name = `${group.module}:${migration.name}`;
-            const { rows } = await client.query("SELECT 1 FROM ca_migrations WHERE name = $1", [
-              name,
-            ]);
-
-            if (rows.length > 0) continue;
-            await client.query(migration.sql);
-            await client.query("INSERT INTO ca_migrations (name) VALUES ($1)", [name]);
-            console.log(`[Content Agent] Migration applied: ${name}`);
-          }
-
-          await client.query("RELEASE SAVEPOINT ca_module_migrations");
-        } catch (err) {
-          await client.query("ROLLBACK TO SAVEPOINT ca_module_migrations");
-          console.error(
-            `[Content Agent] module "${group.module}": migration failed, its tables are not ready (retried on the next start):`,
-            err instanceof Error ? err.message : err
-          );
-        }
-      }
+      await applyModuleMigrations(client, moduleMigrations);
 
       await client.query("COMMIT");
     } catch (err) {

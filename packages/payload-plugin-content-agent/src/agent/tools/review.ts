@@ -1,12 +1,10 @@
 import type { SchemaContext, SchemaField } from "../../types.js";
-import { isRecord } from "../../borders.js";
-import type { PayloadDoc } from "../../borders.js";
+import { isRecord, type PayloadDoc } from "../../borders.js";
 import type { DocumentIO } from "../content/documentIo.js";
 import { isObjectLike, rowId } from "../content/discovery.js";
 import { countNodes } from "../content/lexicalEngine.js";
 import { documentNotFoundError } from "../toolErrors.js";
-import { CHAT_SURFACE } from "../toolSurface.js";
-import type { ToolSurface } from "../toolSurface.js";
+import { CHAT_SURFACE, type ToolSurface } from "../toolSurface.js";
 import { UPDATE_CONTROL_KEYS } from "./mcp/controlKeys.js";
 
 export interface RiskFinding {

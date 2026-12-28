@@ -1,6 +1,11 @@
 import { budgetNote } from "../turnBudget.js";
-import { ToolLoopAgent, isStepCount, createUIMessageStream } from "ai";
-import type { ModelMessage, SystemModelMessage } from "ai";
+import {
+  ToolLoopAgent,
+  isStepCount,
+  createUIMessageStream,
+  type ModelMessage,
+  type SystemModelMessage,
+} from "ai";
 import type { TurnContext } from "../../borders.js";
 import { approvalSecret, awaitsPerson, decideApproval } from "../approvals.js";
 import { MAX_TURN_STEPS, cutOffNote, stepLimitNote } from "../turnEnd.js";
@@ -8,8 +13,7 @@ import { describeTurnError } from "../turnErrors.js";
 import type { createTools } from "../tools/index.js";
 import type { McpServerTools } from "../mcpClient.js";
 import type { createAgentCallbacks } from "../telemetry.js";
-import { writeCheck } from "./finish.js";
-import type { createOnFinish } from "./finish.js";
+import { writeCheck, type createOnFinish } from "./finish.js";
 import type { TurnScope } from "./scope.js";
 import { lowerNumbersToMaximum } from "../repairToolCall.js";
 

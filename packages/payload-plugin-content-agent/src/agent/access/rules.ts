@@ -1,9 +1,7 @@
 import type { PayloadRequest } from "payload";
-import { isRecord } from "../../borders.js";
-import type { DocId } from "../../borders.js";
+import { isRecord, type DocId } from "../../borders.js";
 import type { AccessEntity, AccessOperation, FieldRule } from "./entities.js";
-import { requestFor } from "./personRequest.js";
-import type { Requester } from "./personRequest.js";
+import { requestFor, type Requester } from "./personRequest.js";
 
 /** "some": the rule limits the operation to some documents, or needs the document to decide. */
 export type Verdict = "all" | "some" | "none";
@@ -178,6 +176,8 @@ export async function rulingsOf(entity: AccessEntity, context: RuleContext): Pro
 /** For whom a rule closes a field: a rule that never looks at the request does it for everybody. */
 export type Closed = "person" | "everybody" | null;
 
+const isClosed = ({ result, needsMore }: Asked): boolean => !result && !needsMore;
+
 /** Whether a field rule closes its field to the person in every document and every locale. */
 export function closedFieldRules({
   person,
@@ -190,7 +190,6 @@ export function closedFieldRules({
 
     if (known) return known;
     const answer = (async (): Promise<Closed> => {
-      const isClosed = ({ result, needsMore }: Asked) => !result && !needsMore;
       const first = await ask(rule, req);
 
       if (!isClosed(first)) return null;

@@ -1,13 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
+import { safeFetch } from "../src/agent/tools/web.js";
+import { createImportArticleTool } from "../src/agent/tools/importArticle.js";
+import type { SchemaCollection, SchemaField } from "../src/types.js";
 
 vi.mock("../src/agent/tools/web.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/agent/tools/web.js")>()),
   safeFetch: vi.fn(),
 }));
-
-import { safeFetch } from "../src/agent/tools/web.js";
-import { createImportArticleTool } from "../src/agent/tools/importArticle.js";
-import type { SchemaCollection, SchemaField } from "../src/types.js";
 
 const PAGE =
   "<html><head><title>Night trains</title></head><body><article><h1>Night trains</h1><p>They are back.</p></article></body></html>";

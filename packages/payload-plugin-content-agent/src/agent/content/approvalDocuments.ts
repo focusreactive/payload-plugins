@@ -1,5 +1,8 @@
-import { APPROVAL_DOCUMENTS_SHOWN, approvalReason } from "../../approvalRequest.js";
-import type { ApprovalDocument } from "../../approvalRequest.js";
+import {
+  APPROVAL_DOCUMENTS_SHOWN,
+  approvalReason,
+  type ApprovalDocument,
+} from "../../approvalRequest.js";
 import { titleFieldOf } from "../../schema/titleField.js";
 import type { SchemaContext } from "../../types.js";
 import type { DocumentIO } from "./documentIo.js";

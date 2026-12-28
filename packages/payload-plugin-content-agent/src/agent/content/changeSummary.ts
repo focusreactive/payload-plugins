@@ -1,7 +1,6 @@
 import { isRecord } from "../../borders.js";
 import type { SchemaContext, SchemaField } from "../../types.js";
-import { classifyChange } from "./changeClass.js";
-import type { ChangeClass } from "./changeClass.js";
+import { classifyChange, type ChangeClass } from "./changeClass.js";
 
 export interface ChangedDocument {
   collection: string;

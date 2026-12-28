@@ -4,8 +4,7 @@ import { parsePath, setByPath } from "../discovery.js";
 import { topLevelHeadings, trimAfterHeading } from "../../subAgents/programmaticOps.js";
 import { ensureNonEmptyRichText } from "../schemaValues.js";
 import { sharedFieldRefusal } from "../sharedField.js";
-import { notWrittenError, resolveRichText } from "./context.js";
-import type { RichTextToolsContext } from "./context.js";
+import { notWrittenError, resolveRichText, type RichTextToolsContext } from "./context.js";
 
 const BY_INDEX = (ref: string) =>
   `call viewRichText({ ref: "${ref}", mode: "surgical" }) and remove the nodes with "remove" edits of applyRichText, each by its index`;

@@ -1,20 +1,18 @@
 import { z } from "zod";
 import { tool } from "ai";
-import { isRecord } from "../../borders.js";
-import type { PayloadDoc } from "../../borders.js";
+import { isRecord, type PayloadDoc } from "../../borders.js";
 import type { EditRecordRef, SchemaCollection, SchemaContext, SchemaField } from "../../types.js";
 import { keyFields } from "../../schema/docLabel.js";
 import type { DocumentIO } from "../content/documentIo.js";
 import { isObjectLike } from "../content/discovery.js";
 import { documentOutline } from "../content/outline.js";
 import { healEmptyRichTextDeep } from "../content/schemaValues.js";
-import { documentNotFoundError } from "../toolErrors.js";
+import { documentNotFoundError, unknownFieldsError } from "../toolErrors.js";
 import { containsBlocksArray } from "./blockWriteGuard.js";
 import { assessUpdateRisk } from "./review.js";
 import { CLONE_CREATE_WRITE_ID } from "./writeIds.js";
 import { notCopiedNote } from "./documents/hiddenFields.js";
 import { capMcpToolOutput, stringifyCapped } from "./outputCap.js";
-import { unknownFieldsError } from "../toolErrors.js";
 
 const MANAGED_KEYS = new Set(["id", "createdAt", "updatedAt", "_status"]);
 

@@ -1,10 +1,13 @@
 import type { CollectionConfig, Config, GlobalConfig } from "payload";
 import { buildInstructionsGlobal } from "../agent/instructions.js";
 import { isRecord } from "../borders.js";
-import { coreEndpoints } from "./endpoints.js";
-import type { EndpointGuard, NamedModuleEndpoint, RuntimeAccess } from "./endpoints.js";
-import { DEFAULTS } from "./runtime.js";
-import type { PluginRuntime } from "./runtime.js";
+import {
+  coreEndpoints,
+  type EndpointGuard,
+  type NamedModuleEndpoint,
+  type RuntimeAccess,
+} from "./endpoints.js";
+import { DEFAULTS, type PluginRuntime } from "./runtime.js";
 
 interface PluginConfigParts {
   runtime: PluginRuntime;

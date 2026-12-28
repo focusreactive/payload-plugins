@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { decideApproval, createTurnApprovals } from "../src/agent/approvals.js";
 import { shownDocuments } from "../src/agent/content/approvalDocuments.js";
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import type { DocumentIO, ListOptions } from "../src/agent/content/documentIo.js";
+import {
+  createDocumentIO,
+  type DocumentIO,
+  type ListOptions,
+} from "../src/agent/content/documentIo.js";
 import { emptySelectionNote, resolveBulkWhere } from "../src/agent/content/editorBulk.js";
 import { createLookupTools } from "../src/agent/content/lookupTools.js";
 import { resolveLinkTargets } from "../src/agent/content/linkTargets.js";

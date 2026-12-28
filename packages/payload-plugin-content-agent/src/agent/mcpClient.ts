@@ -1,6 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { SITE_SCAN, asPerson, fetchAsPerson } from "../personSession.js";
-import type { CallPerson } from "../personSession.js";
+import { SITE_SCAN, asPerson, fetchAsPerson, type CallPerson } from "../personSession.js";
 import { CHAT_REQUEST_HEADER } from "../requestOrigin.js";
 import { withCallTimeouts } from "./mcpCallTimeout.js";
 import { quiet } from "../promises.js";

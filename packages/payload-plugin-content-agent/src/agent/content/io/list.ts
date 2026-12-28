@@ -1,7 +1,5 @@
-import { isRecord } from "../../../borders.js";
-import type { Where } from "../../../borders.js";
-import { localOptions } from "../../access/personRequest.js";
-import type { Requester } from "../../access/personRequest.js";
+import { isRecord, type Where } from "../../../borders.js";
+import { localOptions, type Requester } from "../../access/personRequest.js";
 import { mcpWriteError, parseMcpFind } from "../../mcpParse.js";
 import type { DocTarget, ListOptions, ListResult } from "../documentIo.js";
 import {
@@ -12,8 +10,8 @@ import {
   targetLabel,
   transports,
   undeclaredError,
+  type IoContext,
 } from "./context.js";
-import type { IoContext } from "./context.js";
 
 const isWhereClause = (where: Where | undefined) =>
   where && typeof where === "object" && Object.keys(where).length > 0;

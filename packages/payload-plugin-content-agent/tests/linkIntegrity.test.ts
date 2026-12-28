@@ -1,4 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { createDocumentIO } from "../src/agent/content/documentIo.js";
+import {
+  collectDocumentLinks,
+  collectLinksInRichText,
+  findLinkIssues,
+  describeLink,
+} from "../src/agent/content/links.js";
+import { checkCriteria, linkIntent, type Criterion } from "../src/agent/content/outcomeCriteria.js";
+import { collectTextNodes } from "../src/agent/content/lexicalEngine.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
 
 let agentScript: (t: any, ctx: any) => Promise<string> = async () => "noop";
 const agentPrompts: string[] = [];
@@ -34,19 +45,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import {
-  collectDocumentLinks,
-  collectLinksInRichText,
-  findLinkIssues,
-  describeLink,
-} from "../src/agent/content/links.js";
-import { checkCriteria, linkIntent } from "../src/agent/content/outcomeCriteria.js";
-import type { Criterion } from "../src/agent/content/outcomeCriteria.js";
-import { collectTextNodes } from "../src/agent/content/lexicalEngine.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
 
 function paraWithLink(before: string, anchor: string, url: string, after = "") {
   return {

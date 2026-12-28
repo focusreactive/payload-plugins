@@ -1,5 +1,4 @@
-import { InvalidToolInputError } from "ai";
-import type { ToolCallRepairFunction, ToolSet } from "ai";
+import { InvalidToolInputError, type ToolCallRepairFunction, type ToolSet } from "ai";
 import { isRecord } from "../borders.js";
 
 interface TooBigIssue {

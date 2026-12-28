@@ -1,5 +1,4 @@
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
+import { t, type DatabasePool } from "../database.js";
 import { dateOf, rowOf, numberOf, stringOf } from "./rows.js";
 
 export interface ChatRating {

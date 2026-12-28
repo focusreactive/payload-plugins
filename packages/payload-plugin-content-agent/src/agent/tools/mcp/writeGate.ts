@@ -6,8 +6,13 @@ import {
   IMPORT_ARTICLE_WRITE_ID,
   WORKSPACE_SAVE_ID,
 } from "../writeIds.js";
-import { isDocId, isRecord } from "../../../borders.js";
-import type { McpCallOptions, McpTool, PayloadDoc } from "../../../borders.js";
+import {
+  isDocId,
+  isRecord,
+  type McpCallOptions,
+  type McpTool,
+  type PayloadDoc,
+} from "../../../borders.js";
 import type { EditRecordRef, SchemaContext } from "../../../types.js";
 import type { UserAccess } from "../../access/userAccess.js";
 import type { DocumentIO } from "../../content/documentIo.js";
@@ -17,16 +22,18 @@ import { hasNoDrafts } from "../../content/draftsOnly.js";
 import { localeStateBeforeWrite, ownLocaleValues } from "../../content/localeState.js";
 import { healEmptyRichTextDeep } from "../../content/schemaValues.js";
 import { executeMcpWrite, mcpDocResult, mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
-import { assessUpdateRisk } from "../review.js";
-import type { RiskFinding } from "../review.js";
+import { assessUpdateRisk, type RiskFinding } from "../review.js";
 import type { WriteStatus } from "../../writeStatus.js";
 import { UPDATE_CONTROL_KEYS } from "./controlKeys.js";
-import { askPerson, personApproved } from "../../approvals.js";
-import type { ApprovalPolicy, TurnApprovals } from "../../approvals.js";
+import {
+  askPerson,
+  personApproved,
+  type ApprovalPolicy,
+  type TurnApprovals,
+} from "../../approvals.js";
 import { dropsWriteParam, runMcpTool } from "./shared.js";
 import { consentRefusal } from "./writeConsent.js";
-import { CHAT_SURFACE } from "../../toolSurface.js";
-import type { ToolSurface } from "../../toolSurface.js";
+import { CHAT_SURFACE, type ToolSurface } from "../../toolSurface.js";
 
 // Internal saves record their own before/after and are already reviewed:
 // the wrapper must not record or gate them.

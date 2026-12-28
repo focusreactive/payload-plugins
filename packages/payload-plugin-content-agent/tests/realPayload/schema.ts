@@ -1,8 +1,13 @@
 // The content of the test site. Each collection has one kind of access rule, so a test names the
 // rule it is about. Two roles: an admin without limits and an editor with them.
 import { tmpdir } from "node:os";
-import type { CollectionConfig, Field, GlobalConfig, PayloadRequest } from "payload";
-import { APIError } from "payload";
+import {
+  type CollectionConfig,
+  type Field,
+  type GlobalConfig,
+  type PayloadRequest,
+  APIError,
+} from "payload";
 import { BlocksFeature, LinkFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
 
 type RuleArgs = { req: PayloadRequest };

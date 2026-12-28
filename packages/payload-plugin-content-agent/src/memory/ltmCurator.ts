@@ -1,6 +1,5 @@
 import { SHARED_USER_ID } from "./storage/ltm.js";
-import { generateText, Output } from "ai";
-import type { LanguageModel } from "ai";
+import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { MemoryService } from "./index.js";
 import type { TemporalMessage } from "./storage/temporal.js";

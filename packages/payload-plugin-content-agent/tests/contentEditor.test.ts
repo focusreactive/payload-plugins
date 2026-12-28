@@ -1,4 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { createTurnApprovals, decideApproval } from "../src/agent/approvals.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
+import { createDocumentIO } from "../src/agent/content/documentIo.js";
+import { parseApprovalRequest } from "../src/approvalRequest.js";
 
 vi.mock("ai", () => {
   class MockToolLoopAgent {
@@ -31,13 +36,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { createTurnApprovals, decideApproval } from "../src/agent/approvals.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
-
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import { parseApprovalRequest } from "../src/approvalRequest.js";
 
 const asIo = (tools: any, s: SchemaContext) => createDocumentIO({ mcpTools: tools, schema: s });
 

@@ -1,8 +1,7 @@
 import { tool } from "ai";
 import type { SharpDependency } from "payload";
 import { z } from "zod";
-import { isRecord } from "../../borders.js";
-import type { PayloadDoc } from "../../borders.js";
+import { isRecord, type PayloadDoc } from "../../borders.js";
 import type { SchemaContext } from "../../types.js";
 import type { DocumentIO } from "../content/documentIo.js";
 import { documentNotFoundError } from "../toolErrors.js";

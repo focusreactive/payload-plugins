@@ -2,13 +2,11 @@ import { z } from "zod";
 import { tool } from "ai";
 import type { SchemaField } from "../../../types.js";
 import { parsePath, resolveFieldAtPath, setByPath } from "../discovery.js";
-import { changedList } from "../listEdit.js";
-import type { ListEdit } from "../listEdit.js";
+import { changedList, type ListEdit } from "../listEdit.js";
 import { duplicatePassage, shrinkError, SHRINK_RATIO, withAdvice } from "../guards.js";
 import { validateFieldValue } from "../schemaValues.js";
 import { sharedFieldRefusal } from "../sharedField.js";
-import { isOpen, rootFields } from "./containers.js";
-import type { BlockToolsContext } from "./containers.js";
+import { isOpen, rootFields, type BlockToolsContext } from "./containers.js";
 import { NO_OPEN_DOCUMENT } from "../noOpenDocument.js";
 
 const STRUCTURAL_FIELD_TYPES = new Set(["richText", "array", "blocks", "group"]);

@@ -8,12 +8,15 @@ import { describeLeftover, findIncompleteRename } from "../topicRename.js";
 import { checkCriteria, describeDropped, describeFailures } from "../outcomeCriteria.js";
 import type { ContentEditorDeps } from "../editorDeps.js";
 import { docKeys, docLabel, keyFields } from "../../../schema/docLabel.js";
-import { findRelabelledLinks, lostTargetWords } from "../linkLabels.js";
-import type { LinkTarget, RelabelledLink } from "../linkLabels.js";
+import {
+  findRelabelledLinks,
+  lostTargetWords,
+  type LinkTarget,
+  type RelabelledLink,
+} from "../linkLabels.js";
 import { findEmptyNewSections } from "../structureChecks.js";
 import { NAMED_TEXT_AS_READ } from "../../namedText.js";
-import { docChanged } from "./state.js";
-import type { SessionContext } from "./state.js";
+import { docChanged, type SessionContext } from "./state.js";
 
 interface ChecksRun {
   session: SessionContext;

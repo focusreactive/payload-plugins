@@ -4,14 +4,13 @@ import { tool } from "ai";
 import { z } from "zod";
 import { htmlToLexical } from "../subAgents/htmlToLexical.js";
 import type { DocumentIO } from "../content/documentIo.js";
-import type { SchemaCollection, SchemaContext, SchemaField } from "../../types.js";
+import type { SchemaCollection, SchemaContext, SchemaField, EditRecordRef } from "../../types.js";
 import { titleFieldOf } from "../../schema/titleField.js";
 import { containsBlocksArray } from "./blockWriteGuard.js";
 import { assessUpdateRisk } from "./review.js";
 import { simplifyForEditor } from "../content/editorFit.js";
 import { countNodes, isEmptyRichText } from "../content/lexicalEngine.js";
 import { safeFetch, readTextCapped } from "./web.js";
-import type { EditRecordRef } from "../../types.js";
 
 const MAX_IMPORT_BODY_BYTES = 5_000_000;
 

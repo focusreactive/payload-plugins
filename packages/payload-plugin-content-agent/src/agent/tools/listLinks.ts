@@ -1,7 +1,6 @@
 import type { PayloadDoc } from "../../borders.js";
 import type { SchemaField } from "../../types.js";
-import { collectDocumentLinks } from "../content/links.js";
-import type { LinkRef } from "../content/links.js";
+import { collectDocumentLinks, type LinkRef } from "../content/links.js";
 
 function kindOf(link: LinkRef): "internal-doc" | "relative" | "absolute" | "other" {
   if (link.linkType === "internal" || link.doc != null) return "internal-doc";

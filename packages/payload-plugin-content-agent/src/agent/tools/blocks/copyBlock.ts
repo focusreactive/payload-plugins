@@ -1,16 +1,14 @@
 import { z } from "zod";
 import { tool } from "ai";
 import { withDocumentLock } from "../../content/documentLock.js";
-import { isRecord } from "../../../borders.js";
-import type { DocFields, PayloadDoc } from "../../../borders.js";
+import { isRecord, type DocFields, type PayloadDoc } from "../../../borders.js";
 import type {
   EditRecordRef,
   SchemaCollection,
   SchemaContext,
   SchemaField,
 } from "../../../types.js";
-import { patchAtPath, valueAtPath } from "../../../schema/fieldPaths.js";
-import type { FieldAtPath } from "../../../schema/fieldPaths.js";
+import { patchAtPath, valueAtPath, type FieldAtPath } from "../../../schema/fieldPaths.js";
 import type { DocumentIO } from "../../content/documentIo.js";
 import { isObjectLike, rowId } from "../../content/discovery.js";
 import { documentOutline } from "../../content/outline.js";

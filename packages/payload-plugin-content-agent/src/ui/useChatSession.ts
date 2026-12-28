@@ -1,14 +1,15 @@
 "use client";
 
 import { useRef, useEffect, useCallback, useMemo } from "react";
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
-import type { ToolUIPart } from "ai";
-import { useChat } from "@ai-sdk/react";
-import type { UIMessage } from "@ai-sdk/react";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+  type ToolUIPart,
+} from "ai";
+import { useChat, type UIMessage } from "@ai-sdk/react";
 import { isRecord, listOf, recordsOf, stringOf } from "./lib/narrow.js";
 import { fetchWithHostRefusal, withinFileBudget } from "./lib/attachmentFit.js";
-import { extractEditedRefs } from "./ReviewContext.js";
-import type { EditedRef } from "./ReviewContext.js";
+import { extractEditedRefs, type EditedRef } from "./ReviewContext.js";
 
 export interface PageContext {
   collection?: string;

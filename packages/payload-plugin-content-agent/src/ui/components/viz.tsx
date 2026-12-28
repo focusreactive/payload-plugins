@@ -18,8 +18,7 @@ import {
 } from "recharts";
 import { ArrowDown, ArrowRight, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/cn.js";
-import { isRecord, isText, listOf, textOf } from "../lib/narrow.js";
-import type { Text } from "../lib/narrow.js";
+import { isRecord, isText, listOf, textOf, type Text } from "../lib/narrow.js";
 
 const SERIES_COLORS = [
   "var(--color-ca-accent)",

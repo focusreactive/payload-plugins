@@ -1,13 +1,17 @@
 import type { DocId } from "../../borders.js";
 import type { AccessEntity, AccessTarget } from "./entities.js";
-import { requestFor, storedId } from "./personRequest.js";
-import type { Requester } from "./personRequest.js";
+import { requestFor, storedId, type Requester } from "./personRequest.js";
 import { sealValues } from "./sealedValues.js";
 import type { Refusals } from "./texts.js";
 import type { FittedWrite, UserAccess } from "./userAccess.js";
 import { documentKey, holdsPath, noteDocument, writeCall } from "./writeCall.js";
-import { closedByRule, fitWrite } from "./writeRules.js";
-import type { WriteFit, WriteOf, WriteOperation } from "./writeRules.js";
+import {
+  closedByRule,
+  fitWrite,
+  type WriteFit,
+  type WriteOf,
+  type WriteOperation,
+} from "./writeRules.js";
 
 interface WriteAccessContext {
   person: Requester;

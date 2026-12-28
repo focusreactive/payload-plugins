@@ -1,18 +1,20 @@
 import { callRefusal } from "../access/toolCalls.js";
 import type { UserAccess } from "../access/userAccess.js";
-import { approvalReason } from "../../approvalRequest.js";
-import type { LiveTarget } from "../../approvalRequest.js";
-import { getToolName, isToolUIPart } from "ai";
-import type { UIMessage } from "ai";
+import { approvalReason, type LiveTarget } from "../../approvalRequest.js";
+import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { isDocId, isRecord } from "../../borders.js";
-import { askPerson, createTurnApprovals, liveKey } from "../approvals.js";
-import type { PersonApproval, TurnApprovals } from "../approvals.js";
+import {
+  askPerson,
+  createTurnApprovals,
+  liveKey,
+  type PersonApproval,
+  type TurnApprovals,
+} from "../approvals.js";
 import { CHAT_SURFACE } from "../toolSurface.js";
 import { shownDocuments } from "./approvalDocuments.js";
 import { BULK_CONFIRM_THRESHOLD } from "./bulk.js";
 import type { DocumentIO } from "./documentIo.js";
-import { liveTargetOf } from "./draftsOnly.js";
-import type { DraftsTarget } from "./draftsOnly.js";
+import { liveTargetOf, type DraftsTarget } from "./draftsOnly.js";
 import type { SchemaContext } from "../../types.js";
 
 type Ids = (string | number)[];

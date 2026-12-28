@@ -1,13 +1,9 @@
 import { brand, catalog, fill, read, splitFaq, splitHead, translated, words } from "./corpus";
-import { COUNTRY_FACTS, LABELS } from "./data";
-import type { Labels } from "./data";
-import { cycle, internal } from "./layout";
-import type { Id, Refs } from "./layout";
-import { blockNode, inlineBlockNode, textNode, withTonesOf } from "./markdown";
-import type { ToLexical } from "./markdown";
+import { COUNTRY_FACTS, LABELS, type Labels } from "./data";
+import { cycle, internal, type Id, type Refs } from "./layout";
+import { blockNode, inlineBlockNode, textNode, withTonesOf, type ToLexical } from "./markdown";
 import type { AddMedia } from "./media";
-import { day, slugOf } from "./records";
-import type { Create } from "./records";
+import { day, slugOf, type Create } from "./records";
 
 interface Taxonomy {
   authors: Map<string, Id>;

@@ -1,4 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { generateText } from "ai";
+import { runAgent } from "../src/agent/index.js";
+import { safeFetch } from "../src/agent/tools/web.js";
+import { createImportArticleTool } from "../src/agent/tools/importArticle.js";
+import { createChatHandler } from "../src/api/chatEndpoint.js";
+import { createReviewHandlers } from "../src/api/reviewEndpoint.js";
+import { DEFAULT_CONTEXT_BUDGET } from "../src/memory/contextAssembler.js";
+import { runDistillation } from "../src/memory/distillation.js";
+import { runLtmCuration } from "../src/memory/ltmCurator.js";
+import { PendingBulkStorage } from "../src/memory/storage/pendingBulk.js";
+import { introspectSchema } from "../src/schema/introspector.js";
+import type { ResolvedPluginOptions, SchemaContext } from "../src/types.js";
 
 vi.mock("ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ai")>();
@@ -15,19 +27,6 @@ vi.mock("../src/agent/tools/web.js", async (importOriginal) => {
 
   return { ...actual, safeFetch: vi.fn() };
 });
-
-import { generateText } from "ai";
-import { runAgent } from "../src/agent/index.js";
-import { safeFetch } from "../src/agent/tools/web.js";
-import { createImportArticleTool } from "../src/agent/tools/importArticle.js";
-import { createChatHandler } from "../src/api/chatEndpoint.js";
-import { createReviewHandlers } from "../src/api/reviewEndpoint.js";
-import { DEFAULT_CONTEXT_BUDGET } from "../src/memory/contextAssembler.js";
-import { runDistillation } from "../src/memory/distillation.js";
-import { runLtmCuration } from "../src/memory/ltmCurator.js";
-import { PendingBulkStorage } from "../src/memory/storage/pendingBulk.js";
-import { introspectSchema } from "../src/schema/introspector.js";
-import type { ResolvedPluginOptions, SchemaContext } from "../src/types.js";
 
 const workers = () => ({
   startWorkerIfNotRunning: vi.fn(async () => ({ id: "w1" })),

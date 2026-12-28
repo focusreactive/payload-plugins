@@ -1,6 +1,5 @@
 import { isDocId } from "../../../borders.js";
-import { writeRefusalWithoutDrafts } from "../../content/draftsOnly.js";
-import type { DraftsTarget } from "../../content/draftsOnly.js";
+import { writeRefusalWithoutDrafts, type DraftsTarget } from "../../content/draftsOnly.js";
 import { manyDocumentsRefusal } from "../../content/manyDocuments.js";
 import type { WriteGateContext } from "./writeGate.js";
 

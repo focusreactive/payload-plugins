@@ -8,8 +8,8 @@ import {
   createViewImageTool,
   renditionToShow,
   viewImage,
+  type ImageLoader,
 } from "../src/agent/tools/viewImage.js";
-import type { ImageLoader } from "../src/agent/tools/viewImage.js";
 import type { SchemaContext } from "../src/types.js";
 import { pluginOptions } from "./harness.js";
 

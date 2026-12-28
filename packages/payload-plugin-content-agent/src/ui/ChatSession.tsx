@@ -8,8 +8,7 @@ import { ChatInput } from "./ChatInput.js";
 import { Button } from "./components/primitives.js";
 import { useReview } from "./ReviewContext.js";
 import { standingRefs } from "./reviewUtils.js";
-import { useAdminRoute, useApiRoute, useChatPath } from "./routes.js";
-import { useChatRatingEnabled } from "./routes.js";
+import { useAdminRoute, useApiRoute, useChatPath, useChatRatingEnabled } from "./routes.js";
 import { ChatRating } from "./ChatRating.js";
 import { ApprovalProvider } from "./components/approvalCard.js";
 import { useOpenDocumentRefresh } from "./openForm.js";
@@ -19,8 +18,8 @@ import {
   useReviewSync,
   useSessionChat,
   useStickToBottom,
+  type SessionProps,
 } from "./useChatSession.js";
-import type { SessionProps } from "./useChatSession.js";
 
 const PENDING_REPLY: UIMessage = { id: "pending-reply", role: "assistant", parts: [] };
 
@@ -29,7 +28,9 @@ function friendlyErrorMessage(message: string): string {
     const parsed = JSON.parse(message);
 
     if (parsed && typeof parsed.error === "string") return parsed.error;
-  } catch {}
+  } catch {
+    // Not JSON: the message is the text itself.
+  }
 
   return message;
 }

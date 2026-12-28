@@ -1,9 +1,7 @@
-import { isRecord } from "../../../borders.js";
-import type { DocId, McpCallOptions, McpTools } from "../../../borders.js";
+import { isRecord, type DocId, type McpCallOptions, type McpTools } from "../../../borders.js";
 import type { SchemaContext } from "../../../types.js";
-import { storedId } from "../../access/personRequest.js";
+import { storedId, type Requester } from "../../access/personRequest.js";
 import { takesNumberId } from "../../mcpNulls.js";
-import type { Requester } from "../../access/personRequest.js";
 import type { UserAccess } from "../../access/userAccess.js";
 import type { TurnApprovals } from "../../approvals.js";
 import { findMcpToolName } from "../../mcpNames.js";

@@ -1,6 +1,5 @@
 import type { GlobalConfig } from "payload";
-import { isRecord } from "../borders.js";
-import type { Payload } from "../borders.js";
+import { isRecord, type Payload } from "../borders.js";
 import type { AgentInstruction, InstructionScope, InstructionsOption } from "../types.js";
 
 export const INSTRUCTION_SCOPES = ["always", "writing", "review", "translation"] as const;

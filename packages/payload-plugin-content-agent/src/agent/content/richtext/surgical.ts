@@ -7,18 +7,24 @@ import {
 import { collectLinksInRichText } from "../links.js";
 import { isObjectLike } from "../discovery.js";
 import { isRecord } from "../../../borders.js";
-import { applySurgicalEdits, viewedAsText } from "../../subAgents/lexicalMarkdown.js";
-import type { SurgicalEdit } from "../../subAgents/lexicalMarkdown.js";
+import {
+  applySurgicalEdits,
+  viewedAsText,
+  type SurgicalEdit,
+} from "../../subAgents/lexicalMarkdown.js";
 import { extractText } from "../../subAgents/programmaticOps.js";
-import { censusTypes, collectTextNodes, isInlineChild, writeTextNode } from "../lexicalEngine.js";
+import {
+  censusTypes,
+  collectTextNodes,
+  isInlineChild,
+  writeTextNode,
+  type TextNode,
+} from "../lexicalEngine.js";
 import { blankSegment } from "./blankSegment.js";
-import type { TextNode } from "../lexicalEngine.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
 import { unusableLinkError, unusableMarkdownLink } from "../linkUrl.js";
-import { topLevelNodes } from "./context.js";
-import type { RichTextToolsContext } from "./context.js";
-import { EDITOR_ADVICE } from "../editAdvice.js";
-import type { EditAdvice } from "../editAdvice.js";
+import { topLevelNodes, type RichTextToolsContext } from "./context.js";
+import { EDITOR_ADVICE, type EditAdvice } from "../editAdvice.js";
 
 // One edit per node: applySurgicalEdits applies by original index in reverse order, and two edits
 // on one index would clobber the neighbouring node.

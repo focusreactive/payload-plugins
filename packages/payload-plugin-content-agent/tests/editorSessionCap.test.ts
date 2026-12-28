@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ToolLoopAgent, isStepCount } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
-import { turnContextSchema } from "../src/borders.js";
-import type { TurnContext } from "../src/borders.js";
+import { turnContextSchema, type TurnContext } from "../src/borders.js";
 import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
 import type { SchemaContext } from "../src/types.js";
 

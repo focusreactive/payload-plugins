@@ -1,5 +1,4 @@
-import { generateText } from "ai";
-import type { LanguageModel } from "ai";
+import { generateText, type LanguageModel } from "ai";
 import { todayOf } from "../agent/currentDate.js";
 import type { MemoryService } from "./index.js";
 import { entryOrigin } from "./contextAssembler.js";

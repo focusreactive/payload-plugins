@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTurnApprovals } from "../src/agent/approvals.js";
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import type { DocumentIO } from "../src/agent/content/documentIo.js";
+import { createDocumentIO, type DocumentIO } from "../src/agent/content/documentIo.js";
 import { createCopyBlockTool } from "../src/agent/tools/blocks/copyBlock.js";
 import { wrapMcpTools } from "../src/agent/tools/mcp/wrapTools.js";
 import type { EditRecordRef, SchemaContext, SchemaField } from "../src/types.js";

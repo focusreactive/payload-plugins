@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { collectContentFields } from "../src/agent/content/discovery.js";
 import { validateFieldValue } from "../src/agent/content/schemaValues.js";
-import { createBlockTools } from "../src/agent/content/blockTools.js";
-import type { DocumentWorkspace } from "../src/agent/content/blockTools.js";
+import { createBlockTools, type DocumentWorkspace } from "../src/agent/content/blockTools.js";
 import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const heroBlock = {

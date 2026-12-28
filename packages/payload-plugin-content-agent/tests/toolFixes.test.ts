@@ -211,7 +211,7 @@ describe("two writes to one document in one step", () => {
       withDocumentLock(documentLockKey({ collection: "posts" }, 1), async () => {
         const read = stored;
 
-        await new Promise((r) => setTimeout(r, 5));
+        await new Promise((resolve) => setTimeout(resolve, 5));
         stored = read.replaceAll(find, to);
       });
 
@@ -228,7 +228,7 @@ describe("two writes to one document in one step", () => {
 
     await Promise.all([
       withDocumentLock("posts#1", async () => {
-        await new Promise((r) => setTimeout(r, 10));
+        await new Promise((resolve) => setTimeout(resolve, 10));
         order.push("1");
       }),
       withDocumentLock("posts#2", async () => {

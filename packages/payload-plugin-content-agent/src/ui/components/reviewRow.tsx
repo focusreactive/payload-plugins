@@ -8,8 +8,7 @@ import type { EditedRef } from "../ReviewContext.js";
 import { adminDocHref } from "../routes.js";
 import type { DiffState } from "../useReviewPanel.js";
 import { FieldDiffRow } from "./reviewDiff.js";
-import { RowBadges, RowIssues } from "./reviewSummary.js";
-import type { DocumentSummary } from "./reviewSummary.js";
+import { RowBadges, RowIssues, type DocumentSummary } from "./reviewSummary.js";
 
 // Spelled out, never computed: Tailwind finds classes by scanning the source.
 const STATUS_CLASS: Record<string, string> = {

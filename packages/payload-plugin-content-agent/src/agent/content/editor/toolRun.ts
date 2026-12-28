@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { TurnContext } from "../../../borders.js";
 import type { PendingBulk } from "../../../memory/storage/pendingBulk.js";
-import { approvalReason } from "../../../approvalRequest.js";
-import type { ApprovalDocument, ApprovalRequest } from "../../../approvalRequest.js";
-import { askPerson, personApproved } from "../../approvals.js";
-import type { ApprovalPolicy } from "../../approvals.js";
+import {
+  approvalReason,
+  type ApprovalDocument,
+  type ApprovalRequest,
+} from "../../../approvalRequest.js";
+import { askPerson, personApproved, type ApprovalPolicy } from "../../approvals.js";
 import { CHAT_SURFACE } from "../../toolSurface.js";
 import { shownDocuments } from "../approvalDocuments.js";
 import { runBulk, needsPerson, unapprovedBulkRefusal } from "../bulk.js";
@@ -23,8 +25,7 @@ import {
 } from "../editorBulk.js";
 import type { EditorRunOptions } from "./state.js";
 import { runWithTimeout } from "./timedRun.js";
-import { BULK_LLM_JITTER_MS, emitProgress, resolveMany } from "./shared.js";
-import type { Target } from "./shared.js";
+import { BULK_LLM_JITTER_MS, emitProgress, resolveMany, type Target } from "./shared.js";
 
 // The plan, the write gate, the run of many documents and the approval of editContent and
 // translateContent. One copy: a change to a gate reaches both tools.

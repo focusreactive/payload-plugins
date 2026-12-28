@@ -2,8 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { gluedBoundaries } from "../gluedSpaces.js";
 import { inlineContext } from "../lexicalEngine.js";
-import { collectSlots, isOpen, rootFields } from "./slots.js";
-import type { RewriteContext, Slot } from "./slots.js";
+import { collectSlots, isOpen, rootFields, type RewriteContext, type Slot } from "./slots.js";
 import { NO_OPEN_DOCUMENT } from "../noOpenDocument.js";
 
 /** The glued boundaries of a read, named by entry number, and the entries that fix them. */

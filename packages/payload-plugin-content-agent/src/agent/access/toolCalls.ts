@@ -2,8 +2,7 @@ import { isDocId, isRecord } from "../../borders.js";
 import type { AccessTarget } from "./entities.js";
 import { leftOutNote, targetsOf } from "./texts.js";
 import type { UserAccess } from "./userAccess.js";
-import { duringWriteCall, newWriteCall } from "./writeCall.js";
-import type { WriteCall } from "./writeCall.js";
+import { duringWriteCall, newWriteCall, type WriteCall } from "./writeCall.js";
 
 const UPDATE_TOOLS = new Set([
   "updateDocument",

@@ -1,5 +1,4 @@
-import { gluedSides, inlineContext } from "./lexicalEngine.js";
-import type { LexicalNode, TextNode } from "./lexicalEngine.js";
+import { gluedSides, inlineContext, type LexicalNode, type TextNode } from "./lexicalEngine.js";
 
 /** One text of a rich text paragraph, in document order. */
 export interface GluedUnit {

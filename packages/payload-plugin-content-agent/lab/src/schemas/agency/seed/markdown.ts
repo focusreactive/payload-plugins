@@ -1,5 +1,8 @@
-import { convertMarkdownToLexical, editorConfigFactory } from "@payloadcms/richtext-lexical";
-import type { SanitizedServerEditorConfig } from "@payloadcms/richtext-lexical";
+import {
+  convertMarkdownToLexical,
+  editorConfigFactory,
+  type SanitizedServerEditorConfig,
+} from "@payloadcms/richtext-lexical";
 import type { Payload } from "payload";
 import { stableId } from "./corpus";
 

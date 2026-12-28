@@ -1,5 +1,4 @@
-import { isRecord } from "../../../borders.js";
-import type { TurnContext } from "../../../borders.js";
+import { isRecord, type TurnContext } from "../../../borders.js";
 import type { ContentEditorDeps } from "../editorDeps.js";
 import { resolveBulkWhere } from "../editorBulk.js";
 import { writeStatusOf } from "../../writeStatus.js";
@@ -27,7 +26,9 @@ export function emitProgress(
 ) {
   try {
     ctx?.writer?.write?.({ type: "data-content-ops", ...(id ? { id } : {}), data });
-  } catch {}
+  } catch {
+    // The reader closed the stream. The edit goes on.
+  }
 }
 
 const MAX_SHOWN_FACTS = 20;

@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import pg from "pg";
+import { Client } from "pg";
 import { createClient } from "./lib/client.mjs";
 import { conversationMetrics, waitForRun } from "../scripts/lib/telemetryQueries.mjs";
 import { createOutsideAgent } from "./lib/outsideAgent.mjs";
@@ -85,7 +85,7 @@ if (limited) {
   await api.loginToChat(seed.limitedUser.email, seed.limitedUser.password);
 }
 
-const db = new pg.Client({ connectionString: host.databaseUrl });
+const db = new Client({ connectionString: host.databaseUrl });
 
 await db.connect();
 

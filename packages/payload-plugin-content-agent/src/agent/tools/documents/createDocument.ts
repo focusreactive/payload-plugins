@@ -9,8 +9,7 @@ import { createFailure, fillRequiredRichText, missingRequired } from "./required
 import { stripContent } from "./stripContent.js";
 import { cloneFieldValue } from "../cloneDocument.js";
 import { CREATE_DOCUMENT_WRITE_ID } from "../writeIds.js";
-import { CHAT_SURFACE } from "../../toolSurface.js";
-import type { ToolSurface } from "../../toolSurface.js";
+import { CHAT_SURFACE, type ToolSurface } from "../../toolSurface.js";
 import { unknownFieldsError } from "../../toolErrors.js";
 import { hasNoDrafts } from "../../content/draftsOnly.js";
 

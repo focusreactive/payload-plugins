@@ -1,5 +1,4 @@
-import { isRecord } from "../../borders.js";
-import type { DocFields } from "../../borders.js";
+import { isRecord, type DocFields } from "../../borders.js";
 import type { SchemaField } from "../../types.js";
 
 export interface RestoreVersions {

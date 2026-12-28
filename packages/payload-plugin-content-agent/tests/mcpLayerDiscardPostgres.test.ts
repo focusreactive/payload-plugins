@@ -1,6 +1,6 @@
 // A write of the MCP layer, then Discard in the admin, on a real Postgres. Needs CA_TEST_DATABASE_URL.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import pg from "pg";
+import { Client, Pool } from "pg";
 import { runMigrations } from "../src/memory/database.js";
 import { MemoryService } from "../src/memory/index.js";
 import { withContentAgent } from "../src/mcpLayer/index.js";
@@ -26,7 +26,7 @@ const all = { find: true, create: true, update: true };
 const settings = { id: 3, label: "Outside agent", user: { id: 7 }, posts: all, notes: all };
 
 const admin = async (sql: string) => {
-  const client = new pg.Client({ connectionString: ADMIN_URL });
+  const client = new Client({ connectionString: ADMIN_URL });
 
   await client.connect();
   await client.query(sql);
@@ -34,7 +34,7 @@ const admin = async (sql: string) => {
 };
 
 describe.skipIf(!ADMIN_URL)("Discard of an MCP layer write on Postgres", () => {
-  let pool: pg.Pool;
+  let pool: Pool;
   let memory: MemoryService;
 
   beforeAll(async () => {
@@ -43,7 +43,7 @@ describe.skipIf(!ADMIN_URL)("Discard of an MCP layer write on Postgres", () => {
     const url = new URL(ADMIN_URL!);
 
     url.pathname = `/${NAME}`;
-    pool = new pg.Pool({ connectionString: url.toString(), max: 2 });
+    pool = new Pool({ connectionString: url.toString(), max: 2 });
     await runMigrations(pool, []);
     memory = new MemoryService(pool);
   });

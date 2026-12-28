@@ -1,6 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { buildConfig } from "payload";
-import type { CollectionConfig } from "payload";
+import { buildConfig, type CollectionConfig } from "payload";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";

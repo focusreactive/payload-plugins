@@ -294,7 +294,7 @@ describe("copyBlock", () => {
       list: vi.fn(),
       read: vi.fn(async (_t: any, opts: any) => {
         // The slow read makes every call read the target before any of them writes.
-        await new Promise((r) => setTimeout(r, 5));
+        await new Promise((resolve) => setTimeout(resolve, 5));
 
         return { doc: docs.find((d) => String(d.id) === String(opts.id)) ?? null };
       }),

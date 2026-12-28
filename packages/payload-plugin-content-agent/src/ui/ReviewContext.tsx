@@ -3,10 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useApiRoute } from "./routes.js";
 import { isRecord, isText, recordsOf, stringOf } from "./lib/narrow.js";
-import { keyOf, dedupMerge, extractEditedRefs } from "./reviewUtils.js";
-import type { EditedRef } from "./reviewUtils.js";
-import { summaryOf } from "./components/reviewSummary.js";
-import type { ReviewSummaryData } from "./components/reviewSummary.js";
+import { keyOf, dedupMerge, extractEditedRefs, type EditedRef } from "./reviewUtils.js";
+import { summaryOf, type ReviewSummaryData } from "./components/reviewSummary.js";
 
 export { type EditedRef, extractEditedRefs };
 
@@ -170,7 +168,9 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
           if (ref.collection && ref.updatedAt)
             lastSeenUpdatedAt.current[keyOf(ref)] = ref.updatedAt;
         }
-      } catch {}
+      } catch {
+        // The panel keeps what it shows until the next load.
+      }
     };
 
     void load();
@@ -195,7 +195,9 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
         setServerView(serverViewOf(data, serverRefs));
         setRefs((prev) => dedupMerge(prev, serverRefs.map(withoutUpdatedAt)));
         bumpFromServer(serverRefs);
-      } catch {}
+      } catch {
+        // The panel keeps what it shows until the next load.
+      }
     };
 
     void load();

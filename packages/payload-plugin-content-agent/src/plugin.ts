@@ -7,8 +7,8 @@ import {
   assertFreeRoutes,
   collectModuleEndpoints,
   createEndpointGuard,
+  type RuntimeAccess,
 } from "./plugin/endpoints.js";
-import type { RuntimeAccess } from "./plugin/endpoints.js";
 import { createRuntime, ensureSchema, getMemory, getOptions } from "./plugin/runtime.js";
 import { chatKeyCheck, shareRuntime } from "./plugin/shared.js";
 

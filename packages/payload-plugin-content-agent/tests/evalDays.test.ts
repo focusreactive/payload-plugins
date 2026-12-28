@@ -16,7 +16,7 @@ describe("the days of an eval", () => {
 
   it("takes the day of the person and refuses the day of the server", () => {
     for (const now of HOURS) {
-      const { timeZone, day } = zoneWithAnotherDay(now);
+      const { day } = zoneWithAnotherDay(now);
 
       expect(isDay(`${day}T00:00:00.000Z`, day)).toBe(true);
       expect(isDay(`${day}T12:00:00.000Z`, day)).toBe(true);

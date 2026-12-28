@@ -1,10 +1,9 @@
 import type { TurnBudget } from "../turnBudget.js";
 import type { LanguageModel } from "ai";
-import type { AgentInstruction, SchemaContext } from "../../types.js";
+import type { AgentInstruction, SchemaContext, EditRecordRef } from "../../types.js";
 import type { TelemetryStorage } from "../../memory/storage/telemetry.js";
 import type { DocumentIO } from "./documentIo.js";
 import type { LinkProbe } from "./links.js";
-import type { EditRecordRef } from "../../types.js";
 import type { PendingBulkStore } from "./editorBulk.js";
 import type { TurnApprovals } from "../approvals.js";
 

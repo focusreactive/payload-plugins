@@ -8,8 +8,7 @@ import { ChatSession } from "./ChatSession.js";
 import { InitBanner } from "./InitBanner.js";
 import { useReview } from "./ReviewContext.js";
 import { useConversationStorageKey } from "./routes.js";
-import { backgroundRunning, mountedSessions } from "./sessionRegistry.js";
-import type { MountedSession } from "./sessionRegistry.js";
+import { backgroundRunning, mountedSessions, type MountedSession } from "./sessionRegistry.js";
 import type { PageContext } from "./useChatSession.js";
 import { randomUuid } from "./randomUuid.js";
 
@@ -18,13 +17,17 @@ function getPersistedConversationId(storageKey: string): { id: string; isExistin
     const saved = sessionStorage.getItem(storageKey);
 
     if (saved) return { id: saved, isExisting: true };
-  } catch {}
+  } catch {
+    // The browser can block the storage. The chat works without it.
+  }
 
   const id = randomUuid();
 
   try {
     sessionStorage.setItem(storageKey, id);
-  } catch {}
+  } catch {
+    // The browser can block the storage. The chat works without it.
+  }
 
   return { id, isExisting: false };
 }
@@ -32,7 +35,9 @@ function getPersistedConversationId(storageKey: string): { id: string; isExistin
 function persistConversationId(storageKey: string, id: string) {
   try {
     sessionStorage.setItem(storageKey, id);
-  } catch {}
+  } catch {
+    // The browser can block the storage. The chat works without it.
+  }
 }
 
 function useConversations() {

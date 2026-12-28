@@ -2,8 +2,7 @@
 import { todayOf } from "../src/agent/currentDate.js";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ADMIN_URL, startSite } from "./realPayload/site.js";
-import type { Person, Site } from "./realPayload/site.js";
+import { ADMIN_URL, startSite, type Person, type Site } from "./realPayload/site.js";
 import { richBody } from "./realPayload/schema.js";
 
 describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_000 }, () => {

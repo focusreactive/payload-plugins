@@ -118,8 +118,8 @@ export function findLostProtectedValues(
   instruction: string,
   { isTranslation = false }: { isTranslation?: boolean } = {}
 ): string[] {
-  const beforeText = allText(before).join("\n"),
-    afterText = allText(after).join("\n");
+  const beforeText = allText(before).join("\n");
+  const afterText = allText(after).join("\n");
   const lost: string[] = [];
 
   for (const pattern of PROTECTED) {
@@ -283,9 +283,9 @@ export function duplicateAfterInsert(
   fieldAfter: unknown,
   inserted: string[]
 ): string | null {
-  const whole = passageCounts(doc),
-    before = passageCounts(fieldBefore),
-    after = passageCounts(fieldAfter);
+  const whole = passageCounts(doc);
+  const before = passageCounts(fieldBefore);
+  const after = passageCounts(fieldAfter);
 
   for (const text of inserted) {
     for (const line of text.split(/\n+/u)) {
@@ -310,8 +310,8 @@ const extra = (counts: Map<string, number>) =>
   [...counts.values()].reduce((sum, count) => sum + Math.max(0, count - 1), 0);
 
 export function findNewDuplicates(before: unknown, after: unknown): string[] {
-  const beforeCounts = passageCounts(before),
-    afterCounts = passageCounts(after);
+  const beforeCounts = passageCounts(before);
+  const afterCounts = passageCounts(after);
 
   if (extra(afterCounts) <= extra(beforeCounts)) return [];
   const out: string[] = [];

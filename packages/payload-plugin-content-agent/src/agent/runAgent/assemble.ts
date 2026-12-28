@@ -1,5 +1,9 @@
-import { convertToModelMessages } from "ai";
-import type { ModelMessage, SystemModelMessage, UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  type ModelMessage,
+  type SystemModelMessage,
+  type UIMessage,
+} from "ai";
 import type { EditRecordRef } from "../../types.js";
 import { trimCoveredUiMessages } from "../../memory/contextAssembler.js";
 import { runModuleTurns } from "../../moduleHost.js";
@@ -23,8 +27,7 @@ import {
 } from "../toolCoverage.js";
 import type { TurnScope } from "./scope.js";
 import { reportOnce } from "../tools/mcp/wrapTools.js";
-import { createFoundUrls, noteToolResults } from "../tools/foundUrls.js";
-import type { FoundUrls } from "../tools/foundUrls.js";
+import { createFoundUrls, noteToolResults, type FoundUrls } from "../tools/foundUrls.js";
 import { countFailedWrites } from "./failedWrites.js";
 import { McpSetupError } from "../mcpSetupError.js";
 import { McpUnreachableError } from "../mcpUrl.js";

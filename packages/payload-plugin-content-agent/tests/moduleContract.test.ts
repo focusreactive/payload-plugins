@@ -10,8 +10,13 @@ import { moduleMigrations, runModuleTurns } from "../src/moduleHost.js";
 import { runAgent } from "../src/agent/index.js";
 import * as toolsIndex from "../src/agent/tools/index.js";
 import { isMarkedUntrusted } from "../src/sdk/untrusted.js";
-import { SDK_VERSION, defineModule, markUntrusted } from "../src/sdk/index.js";
-import type { ContentAgentModule, TurnContext } from "../src/sdk/index.js";
+import {
+  SDK_VERSION,
+  defineModule,
+  markUntrusted,
+  type ContentAgentModule,
+  type TurnContext,
+} from "../src/sdk/index.js";
 import * as mcpClient from "../src/agent/mcpClient.js";
 import type { SchemaContext } from "../src/types.js";
 import { openPayload, pluginOptions } from "./harness.js";
@@ -651,7 +656,7 @@ describe("module contract - writes", () => {
     const record = createEditRecorder({ schema, modules: [throws, rejects] });
 
     expect(() => record([{ collection: "posts", id: 1 }])).not.toThrow();
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('module "example": onEdits failed'),
       "sync failure"

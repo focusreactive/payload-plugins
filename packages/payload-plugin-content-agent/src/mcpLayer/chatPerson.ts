@@ -1,5 +1,4 @@
-import { UnauthorizedError, executeAuthStrategies } from "payload";
-import type { PayloadRequest } from "payload";
+import { UnauthorizedError, executeAuthStrategies, type PayloadRequest } from "payload";
 import { PERSON_PROOF, PERSON_PROOF_HEADER, SITE_SCAN, carriedHeaders } from "../personSession.js";
 import { CHAT_REQUEST_HEADER } from "../requestOrigin.js";
 import type { McpAccessSettings } from "./host.js";

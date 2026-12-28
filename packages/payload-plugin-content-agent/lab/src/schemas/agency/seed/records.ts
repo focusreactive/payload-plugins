@@ -20,8 +20,7 @@ import {
   TAGS,
   TECH_FACTS,
 } from "./data";
-import { para, ref } from "./layout";
-import type { Id } from "./layout";
+import { para, ref, type Id } from "./layout";
 import type { AddMedia } from "./media";
 
 // `second` holds the fields of the second locale that come from a file; `false` leaves the second

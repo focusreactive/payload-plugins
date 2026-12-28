@@ -1,6 +1,5 @@
 import { isRecord } from "../../borders.js";
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
+import { t, type DatabasePool } from "../database.js";
 import { rowOf, stringOf } from "./rows.js";
 
 export interface Task {

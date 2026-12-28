@@ -1,5 +1,8 @@
-import { getMcpServerInstructions as instructionsOf, getMcpToolsFrom } from "../agent/mcpClient.js";
-import type { McpServerTools } from "../agent/mcpClient.js";
+import {
+  getMcpServerInstructions as instructionsOf,
+  getMcpToolsFrom,
+  type McpServerTools,
+} from "../agent/mcpClient.js";
 
 function authFingerprint(headers: Record<string, string> | undefined): string {
   if (!headers) return "";

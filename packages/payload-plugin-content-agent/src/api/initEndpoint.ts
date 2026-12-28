@@ -1,8 +1,7 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 import type { MemoryService } from "../memory/index.js";
 import type { ResolvedPluginOptions, SchemaContext } from "../types.js";
-import { getSiteScanTools } from "../agent/mcpClient.js";
-import type { McpServerTools } from "../agent/mcpClient.js";
+import { getSiteScanTools, type McpServerTools } from "../agent/mcpClient.js";
 import { createDocumentIO } from "../agent/content/documentIo.js";
 import { resolveMcpUrl } from "../agent/mcpUrl.js";
 import { BUILD_INFO } from "../buildInfo.js";

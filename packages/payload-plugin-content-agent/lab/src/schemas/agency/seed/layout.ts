@@ -1,8 +1,6 @@
 import { p, richText } from "../../../seedHelpers";
-import { brand, stableId } from "./corpus";
-import type { Part } from "./corpus";
-import { TECH_FACTS } from "./data";
-import type { Labels } from "./data";
+import { brand, stableId, type Part } from "./corpus";
+import { TECH_FACTS, type Labels } from "./data";
 import type { ToLexical } from "./markdown";
 
 export type Id = number | string;

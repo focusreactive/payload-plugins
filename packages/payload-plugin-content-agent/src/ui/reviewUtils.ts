@@ -1,5 +1,4 @@
-import { isRecord, isText, recordsOf } from "./lib/narrow.js";
-import type { Text } from "./lib/narrow.js";
+import { isRecord, isText, recordsOf, type Text } from "./lib/narrow.js";
 
 export interface EditedRef {
   collection: string;

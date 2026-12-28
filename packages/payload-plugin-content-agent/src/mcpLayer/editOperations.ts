@@ -2,8 +2,7 @@ import { z } from "zod";
 import type { ToolExecutionOptions } from "ai";
 import type { SanitizedConfig } from "payload";
 import type { SchemaContext, SchemaField } from "../types.js";
-import { createBlockTools } from "../agent/content/blockTools.js";
-import type { DocumentWorkspace } from "../agent/content/blockTools.js";
+import { createBlockTools, type DocumentWorkspace } from "../agent/content/blockTools.js";
 import { createRichTextTools } from "../agent/content/richtextTools.js";
 import {
   TEXT_TYPES,

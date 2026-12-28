@@ -5,8 +5,7 @@ import { parsePath, resolveFieldAtPath } from "../src/agent/content/discovery.js
 import { createDocumentRewriteTools } from "../src/agent/content/documentRewrite.js";
 import type { DocumentIO } from "../src/agent/content/documentIo.js";
 import { createLookupTools } from "../src/agent/content/lookupTools.js";
-import { createOutcomeTools } from "../src/agent/content/outcomeCriteria.js";
-import type { OutcomeState } from "../src/agent/content/outcomeCriteria.js";
+import { createOutcomeTools, type OutcomeState } from "../src/agent/content/outcomeCriteria.js";
 import { createRichTextTools } from "../src/agent/content/richtextTools.js";
 import type { SchemaContext, SchemaField } from "../src/types.js";
 

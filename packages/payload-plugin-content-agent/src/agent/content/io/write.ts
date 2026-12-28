@@ -1,5 +1,4 @@
-import { isDocId } from "../../../borders.js";
-import type { DocId } from "../../../borders.js";
+import { isDocId, type DocId } from "../../../borders.js";
 import { localOptions, storedId } from "../../access/personRequest.js";
 import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, WriteOptions } from "../documentIo.js";
@@ -18,8 +17,8 @@ import {
   targetLabel,
   transports,
   undeclaredError,
+  type IoContext,
 } from "./context.js";
-import type { IoContext } from "./context.js";
 import { lockRefusal } from "./editLock.js";
 import { writeLocal } from "./localAccess.js";
 

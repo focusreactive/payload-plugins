@@ -4,8 +4,11 @@ import {
   findShrunkFields,
   findLostProtectedValues,
 } from "../src/agent/content/guards.js";
-import { checkCriteria, removalRefusal } from "../src/agent/content/outcomeCriteria.js";
-import type { OutcomeState } from "../src/agent/content/outcomeCriteria.js";
+import {
+  checkCriteria,
+  removalRefusal,
+  type OutcomeState,
+} from "../src/agent/content/outcomeCriteria.js";
 import { createDocumentRewriteTools } from "../src/agent/content/documentRewrite.js";
 import { createBlockTools } from "../src/agent/content/blockTools.js";
 import type { SchemaContext, SchemaField } from "../src/types.js";

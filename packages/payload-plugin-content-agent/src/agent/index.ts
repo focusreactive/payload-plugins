@@ -1,8 +1,7 @@
 import { pageTitleOf } from "./pageTitle.js";
 import { todayOf } from "./currentDate.js";
 import { createTurnBudget } from "./turnBudget.js";
-import { createUIMessageStreamResponse } from "ai";
-import type { UIMessage } from "ai";
+import { createUIMessageStreamResponse, type UIMessage } from "ai";
 import type { BasePayload, PayloadRequest, TypedUser } from "payload";
 import type { SchemaContext, ResolvedPluginOptions } from "../types.js";
 import type { MemoryService } from "../memory/index.js";

@@ -1,13 +1,12 @@
-import type {
-  ContentAgentModule,
-  EditsContext,
-  ModuleMigration,
-  TurnContext,
+import {
+  type ContentAgentModule,
+  type EditsContext,
+  type ModuleMigration,
+  type TurnContext,
+  SDK_VERSION,
 } from "./sdk/contract.js";
-import { SDK_VERSION } from "./sdk/contract.js";
 import { isMarkedUntrusted } from "./sdk/untrusted.js";
-import { asSchema } from "ai";
-import type { ToolSet } from "ai";
+import { asSchema, type ToolSet } from "ai";
 import type { EditRecordRef } from "./types.js";
 import { caught } from "./promises.js";
 
@@ -175,7 +174,7 @@ export async function runModuleTurns(
       try {
         const contribution = await Promise.race([
           Promise.resolve().then(() => module.turn!(ctx)),
-          new Promise<never>((_, reject) => {
+          new Promise<never>((_resolve, reject) => {
             timer = setTimeout(() => reject(new ModuleTurnTimeout()), timeoutMs);
           }),
         ]);

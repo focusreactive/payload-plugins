@@ -1,6 +1,5 @@
 import type { SchemaField } from "../../../types.js";
-import { fieldsThroughGroups } from "../../../schema/fieldPaths.js";
-import type { FieldAtPath } from "../../../schema/fieldPaths.js";
+import { fieldsThroughGroups, type FieldAtPath } from "../../../schema/fieldPaths.js";
 
 export const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 

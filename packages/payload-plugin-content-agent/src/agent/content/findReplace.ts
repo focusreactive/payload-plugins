@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import { withDocumentLock, documentLockKey } from "./documentLock.js";
 import { z } from "zod";
 import { tool } from "ai";
-import { turnContextSchema } from "../../borders.js";
-import type { PayloadDoc, TurnContext } from "../../borders.js";
+import { turnContextSchema, type PayloadDoc, type TurnContext } from "../../borders.js";
 import type { EditRecordRef, SchemaContext, SchemaField } from "../../types.js";
 import type { DocumentIO } from "./documentIo.js";
 import {
@@ -16,13 +15,16 @@ import {
 } from "./discovery.js";
 import { replaceTextInLexical } from "../subAgents/programmaticOps.js";
 import { buildChangedFields } from "./schemaValues.js";
-import { askPerson, personApproved } from "../approvals.js";
-import type { ApprovalPolicy, TurnApprovals } from "../approvals.js";
+import {
+  askPerson,
+  personApproved,
+  type ApprovalPolicy,
+  type TurnApprovals,
+} from "../approvals.js";
 import { approvalReason } from "../../approvalRequest.js";
 import { shownDocuments } from "./approvalDocuments.js";
-import { runBulk, needsPerson, unapprovedBulkRefusal } from "./bulk.js";
+import { runBulk, needsPerson, unapprovedBulkRefusal, type BulkDocResult } from "./bulk.js";
 import { bulkCount, confirmDocuments } from "./manyDocuments.js";
-import type { BulkDocResult } from "./bulk.js";
 import { hasNoDrafts, noDraftsRefusal } from "./draftsOnly.js";
 import { CHAT_SURFACE } from "../toolSurface.js";
 import { unknownTargetError } from "../toolErrors.js";
@@ -258,7 +260,9 @@ export async function findReplaceContent(
     emit: (data) => {
       try {
         turnContext?.writer?.write?.({ type: "data-content-ops", id: opId, data });
-      } catch {}
+      } catch {
+        // The reader closed the stream. The run goes on.
+      }
     },
     meta: { find, replace },
     signal: abortSignal,

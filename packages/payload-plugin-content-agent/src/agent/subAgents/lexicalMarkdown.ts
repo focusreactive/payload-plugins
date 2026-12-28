@@ -1,7 +1,6 @@
 import type { TextMatchTransformer } from "@lexical/markdown";
 import type { SerializedLexicalNode } from "lexical";
-import { isRecord, isRichTextState } from "../../borders.js";
-import type { RichTextNode } from "../../borders.js";
+import { isRecord, isRichTextState, type RichTextNode } from "../../borders.js";
 import { opensInNewTab } from "../content/linkUrl.js";
 
 // Lexical is imported lazily: a static import breaks the host bundler.

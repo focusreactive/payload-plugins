@@ -4,8 +4,7 @@ import React from "react";
 import Markdown from "react-markdown";
 import { REMOTE_ELEMENTS } from "../lib/markdownSafety.js";
 import remarkGfm from "remark-gfm";
-import { getToolName, isToolUIPart } from "ai";
-import type { UIMessage } from "ai";
+import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { ChartCard, parseXyChart, renderViz } from "./viz.js";
 import { visualKindOf } from "../../sdk/visual.js";
 import { Reasoning } from "./reasoning.js";
@@ -19,8 +18,8 @@ import {
   ToolCallDisplay,
   hasFailed,
   outputFieldsOf,
+  type ToolPart,
 } from "./toolCall.js";
-import type { ToolPart } from "./toolCall.js";
 
 type MessagePart = UIMessage["parts"][number];
 

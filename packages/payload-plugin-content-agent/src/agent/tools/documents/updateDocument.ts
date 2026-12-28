@@ -1,7 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { isRecord } from "../../../borders.js";
-import type { McpCallOptions, McpTool } from "../../../borders.js";
+import { isRecord, type McpCallOptions, type McpTool } from "../../../borders.js";
 import type { SchemaContext } from "../../../types.js";
 import { containsBlocksArray } from "../blockWriteGuard.js";
 import { UPDATE_CONTROL_KEYS } from "../mcp/controlKeys.js";
@@ -9,17 +8,18 @@ import { parseMcpDoc } from "../../mcpParse.js";
 import { capMcpToolOutput } from "../outputCap.js";
 import { isUpdatePreview, previewUpdate } from "../review.js";
 import { summarizeMcpOutput } from "../mcp/shared.js";
-import { CHAT_SURFACE } from "../../toolSurface.js";
-import type { ToolSurface } from "../../toolSurface.js";
-import { destructiveUpdateApproval, gatedMcpWrite } from "../mcp/writeGate.js";
-import type { WriteGateContext, WriteTarget } from "../mcp/writeGate.js";
-import { unknownFieldsError } from "../../toolErrors.js";
+import { CHAT_SURFACE, type ToolSurface } from "../../toolSurface.js";
+import {
+  destructiveUpdateApproval,
+  gatedMcpWrite,
+  type WriteGateContext,
+  type WriteTarget,
+} from "../mcp/writeGate.js";
+import { unknownFieldsError, documentNotFoundError } from "../../toolErrors.js";
 import { BULK_CONFIRM_THRESHOLD } from "../../content/bulk.js";
 import type { DocumentIO } from "../../content/documentIo.js";
-import { changedList } from "../../content/listEdit.js";
-import type { ListEdit } from "../../content/listEdit.js";
+import { changedList, type ListEdit } from "../../content/listEdit.js";
 import { ownLocaleValues } from "../../content/localeState.js";
-import { documentNotFoundError } from "../../toolErrors.js";
 
 export const UPDATE_DOCUMENT_TOOL = "updateDocument";
 

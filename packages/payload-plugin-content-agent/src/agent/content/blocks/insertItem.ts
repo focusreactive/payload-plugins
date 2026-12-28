@@ -5,10 +5,8 @@ import type { SchemaField } from "../../../types.js";
 import { isObjectLike, parsePath, rowId } from "../discovery.js";
 import { buildBlockSkeleton, buildRowSkeleton, validateFieldValue } from "../schemaValues.js";
 import { itemNotFoundError } from "../../toolErrors.js";
-import { resolveContainer } from "./containers.js";
-import type { BlockToolsContext } from "./containers.js";
-import { EDITOR_ADVICE } from "../editAdvice.js";
-import type { EditAdvice } from "../editAdvice.js";
+import { resolveContainer, type BlockToolsContext } from "./containers.js";
+import { EDITOR_ADVICE, type EditAdvice } from "../editAdvice.js";
 
 function headlineOf(item: unknown, fields: SchemaField[]): string {
   const first = fields.find((field) => field.type === "text" && !field.hasMany);

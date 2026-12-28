@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { summarizeChanges } from "../src/agent/content/changeSummary.js";
+import { summarizeChanges, type ChangeInput } from "../src/agent/content/changeSummary.js";
 import { standingChanges } from "../src/api/reviewEndpoint.js";
-import type { ChangeInput } from "../src/agent/content/changeSummary.js";
 import { reportCriteria } from "../src/agent/content/outcomeCriteria.js";
 import type { SchemaContext, SchemaField } from "../src/types.js";
 

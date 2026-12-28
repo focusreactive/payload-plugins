@@ -1,5 +1,4 @@
-import { isDocId } from "../../../borders.js";
-import type { PayloadDoc } from "../../../borders.js";
+import { isDocId, type PayloadDoc } from "../../../borders.js";
 import { localOptions, storedId } from "../../access/personRequest.js";
 import { mcpWriteError, parseMcpDoc } from "../../mcpParse.js";
 import type { DocResult, DocTarget, IoTransport, ReadOptions } from "../documentIo.js";
@@ -13,8 +12,8 @@ import {
   targetLabel,
   transports,
   undeclaredError,
+  type IoContext,
 } from "./context.js";
-import type { IoContext } from "./context.js";
 
 async function readGlobal(
   io: IoContext,

@@ -1,7 +1,9 @@
 export async function quiet(promise: unknown): Promise<void> {
   try {
     await promise;
-  } catch {}
+  } catch {
+    // The caller asked for silence.
+  }
 }
 
 export async function caught<Value>(

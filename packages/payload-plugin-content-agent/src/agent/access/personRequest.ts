@@ -1,5 +1,4 @@
-import { createLocalReq } from "payload";
-import type { PayloadRequest } from "payload";
+import { createLocalReq, type PayloadRequest } from "payload";
 import type { DocId, Payload, PayloadUser } from "../../borders.js";
 
 /** The person who chats, with the request that they sent. */

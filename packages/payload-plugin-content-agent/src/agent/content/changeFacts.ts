@@ -92,8 +92,8 @@ function focus(a: string, b: string): [string, string] {
   let start = 0;
 
   while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let endA = a.length,
-    endB = b.length;
+  let endA = a.length;
+  let endB = b.length;
 
   while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
     endA--;
@@ -138,14 +138,14 @@ function linkLines(ref: string, goneLinks: LinkText[], cameLinks: LinkText[]): s
 function textLines(ref: string, gone: Seg[], came: Seg[], lengths: [number, number]): string[] {
   const lines: string[] = [];
   const [beforeLength, afterLength] = lengths;
-  const goneText = gone.filter((segment) => segment.kind === "text"),
-    cameText = came.filter((segment) => segment.kind === "text");
+  const goneText = gone.filter((segment) => segment.kind === "text");
+  const cameText = came.filter((segment) => segment.kind === "text");
   const total = Math.max(goneText.length, cameText.length);
   const pairs = Math.min(total, 3);
 
   for (let i = 0; i < pairs; i++) {
-    const removedText = goneText[i]?.text,
-      addedText = cameText[i]?.text;
+    const removedText = goneText[i]?.text;
+    const addedText = cameText[i]?.text;
 
     if (removedText !== undefined && addedText !== undefined) {
       const [focusBefore, focusAfter] = focus(removedText, addedText);
@@ -186,14 +186,14 @@ function surplus(list: Seg[], other: Seg[]): Seg[] {
 }
 
 function describeRichText(ref: string, before: unknown, after: unknown): string[] {
-  const beforeSegments = segments(before),
-    afterSegments = segments(after);
+  const beforeSegments = segments(before);
+  const afterSegments = segments(after);
 
   if (beforeSegments.map(segKey).join("\n") === afterSegments.map(segKey).join("\n")) return [];
   const gone = surplus(beforeSegments, afterSegments);
   const came = surplus(afterSegments, beforeSegments);
-  const bText = beforeSegments.map((segment) => segment.text).join(""),
-    aText = afterSegments.map((segment) => segment.text).join("");
+  const bText = beforeSegments.map((segment) => segment.text).join("");
+  const aText = afterSegments.map((segment) => segment.text).join("");
   const textSame = bText === aText;
   const goneLinks = gone.filter((segment) => segment.kind === "link") as Extract<
     Seg,
@@ -265,13 +265,13 @@ function describeValueChange(ref: string, beforeValue: unknown, afterValue: unkn
 }
 
 export function describeChanges(fields: SchemaField[], before: unknown, after: unknown): string[] {
-  const bLeaves = collectContentFields(fields, before, { blockNames: true }),
-    aLeaves = collectContentFields(fields, after, { blockNames: true });
-  const bByRef = new Map(bLeaves.map((leaf) => [leaf.ref, leaf])),
-    aByRef = new Map(aLeaves.map((leaf) => [leaf.ref, leaf]));
+  const bLeaves = collectContentFields(fields, before, { blockNames: true });
+  const aLeaves = collectContentFields(fields, after, { blockNames: true });
+  const bByRef = new Map(bLeaves.map((leaf) => [leaf.ref, leaf]));
+  const aByRef = new Map(aLeaves.map((leaf) => [leaf.ref, leaf]));
   const lines: string[] = [];
-  const rowsGone = new Map<string, string>(),
-    rowsCame = new Map<string, string>();
+  const rowsGone = new Map<string, string>();
+  const rowsCame = new Map<string, string>();
 
   for (const leaf of bLeaves) {
     if (leaf.embeddedInRichText) continue;
@@ -297,8 +297,8 @@ export function describeChanges(fields: SchemaField[], before: unknown, after: u
       continue;
     }
 
-    const beforeValue = leaf.value,
-      afterValue = other.value;
+    const beforeValue = leaf.value;
+    const afterValue = other.value;
 
     if (JSON.stringify(beforeValue) === JSON.stringify(afterValue)) continue;
     lines.push(describeValueChange(leaf.ref, beforeValue, afterValue));

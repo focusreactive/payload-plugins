@@ -15,8 +15,8 @@ import {
   parsePath,
   resolveFieldAtPath,
   collectContentFields,
+  type ContentLeaf,
 } from "./discovery.js";
-import type { ContentLeaf } from "./discovery.js";
 import { buildChangedFields, ensureNonEmptyRichText } from "./schemaValues.js";
 import { NO_OPEN_DOCUMENT } from "./noOpenDocument.js";
 import { WORKSPACE_SAVE_ID } from "../tools/writeIds.js";

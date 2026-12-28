@@ -1,5 +1,4 @@
-import { isRecord } from "../borders.js";
-import type { McpTool } from "../borders.js";
+import { isRecord, type McpTool } from "../borders.js";
 
 // A document that Payload reads holds `null` for an empty optional field. The input schema of
 // an MCP update tool may take no `null` there (a select is a string of its options), and then

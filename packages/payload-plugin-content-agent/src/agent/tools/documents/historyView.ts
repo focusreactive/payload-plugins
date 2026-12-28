@@ -1,5 +1,4 @@
-import { isRecord } from "../../../borders.js";
-import type { DocId, PayloadDoc } from "../../../borders.js";
+import { isRecord, type DocId, type PayloadDoc } from "../../../borders.js";
 import type { DocumentIO } from "../../content/documentIo.js";
 
 interface HistoryInput {

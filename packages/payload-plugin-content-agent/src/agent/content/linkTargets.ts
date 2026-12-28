@@ -1,5 +1,4 @@
-import { isDocId, isRecord } from "../../borders.js";
-import type { DocId, PayloadDoc, Where } from "../../borders.js";
+import { isDocId, isRecord, type DocId, type PayloadDoc, type Where } from "../../borders.js";
 import type { SchemaCollection, SchemaContext } from "../../types.js";
 import { docLabel, keyFields, labelSelect } from "../../schema/docLabel.js";
 import type { DocumentIO } from "./documentIo.js";
@@ -218,6 +217,17 @@ async function describe(
 const readable = ({ io, schema }: TargetResolverDeps) =>
   schema.collections.filter((collection) => io.transports({ collection: collection.slug }).read);
 
+const wantedValues = (
+  doc: Record<string, unknown>,
+  keys: string[],
+  wanted: Set<string>
+): [value: string, field: string][] =>
+  keys.flatMap((field): [string, string][] => {
+    const value = doc[field];
+
+    return typeof value === "string" && wanted.has(value) ? [[value, field]] : [];
+  });
+
 /** The documents whose key field holds one of the values, by that value. */
 async function documentsByKey(
   deps: TargetResolverDeps,
@@ -252,12 +262,8 @@ async function documentsByKey(
 
         if (!target) continue;
 
-        for (const field of keys) {
-          const value = doc[field];
-
-          if (typeof value !== "string" || !wanted.has(value)) continue;
+        for (const [value, field] of wantedValues(doc, keys, wanted))
           found.set(value, [...(found.get(value) ?? []), { ...target, field }]);
-        }
       }
     }
   }

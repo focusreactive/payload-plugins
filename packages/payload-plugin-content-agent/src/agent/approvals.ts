@@ -1,7 +1,6 @@
 import { createHmac } from "node:crypto";
 import { isRecord } from "../borders.js";
-import { approvalReason, withLiveNotice } from "../approvalRequest.js";
-import type { LiveTarget } from "../approvalRequest.js";
+import { approvalReason, withLiveNotice, type LiveTarget } from "../approvalRequest.js";
 
 export interface PersonApproval {
   type: "user-approval";

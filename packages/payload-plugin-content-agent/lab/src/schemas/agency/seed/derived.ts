@@ -1,7 +1,5 @@
-import { brand, catalog } from "./corpus";
-import type { Part } from "./corpus";
-import { COUNTRY_FACTS, FAQS, INDUSTRY_NAMES, TECH_FACTS } from "./data";
-import type { Country } from "./data";
+import { brand, catalog, type Part } from "./corpus";
+import { COUNTRY_FACTS, FAQS, INDUSTRY_NAMES, TECH_FACTS, type Country } from "./data";
 import {
   articlesBlock,
   blockFrom,
@@ -11,8 +9,8 @@ import {
   para,
   statsBlock,
   tableBlock,
+  type Refs,
 } from "./layout";
-import type { Refs } from "./layout";
 
 const { facts } = catalog;
 const GENERIC = "headless-cms-development";

@@ -3,11 +3,15 @@
 import React from "react";
 import { getToolName } from "ai";
 import { Ban, CircleHelp, TriangleAlert } from "lucide-react";
-import { parseApprovalRequest } from "../../approvalRequest.js";
-import type { ApprovalRequest } from "../../approvalRequest.js";
+import { parseApprovalRequest, type ApprovalRequest } from "../../approvalRequest.js";
 import { cn } from "../lib/cn.js";
-import { ApprovalRequestBody, Promises, isLive, useApprovalCopy } from "./approvalRequestView.js";
-import type { ApprovalCopy } from "./approvalRequestView.js";
+import {
+  ApprovalRequestBody,
+  Promises,
+  isLive,
+  useApprovalCopy,
+  type ApprovalCopy,
+} from "./approvalRequestView.js";
 import { RunningStep } from "./stepStatus.js";
 import type { ToolPart } from "./toolCall.js";
 

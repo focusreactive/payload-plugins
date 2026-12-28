@@ -8,8 +8,8 @@ let curationWaits = true;
 
 vi.mock("../src/memory/distillation.js", () => ({
   runDistillation: () =>
-    new Promise<void>((r) => {
-      finishDistillation = r;
+    new Promise<void>((resolve) => {
+      finishDistillation = resolve;
     }),
   runConversationSummary: async () => {},
 }));
@@ -19,8 +19,8 @@ vi.mock("../src/memory/ltmCurator.js", () => ({
     curations += 1;
     if (!curationWaits) return Promise.resolve();
 
-    return new Promise<void>((r) => {
-      finishCuration = r;
+    return new Promise<void>((resolve) => {
+      finishCuration = resolve;
     });
   },
 }));
@@ -44,10 +44,10 @@ describe("MemoryService.runBackgroundTasks", () => {
       settled = true;
     })();
 
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(settled).toBe(false);
     finishDistillation();
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(settled).toBe(false);
     finishCuration();
     await run;
@@ -72,7 +72,7 @@ describe("MemoryService.runBackgroundTasks", () => {
     const ctx: any = { backgroundReports: [], needsCompaction: true };
     const run = memory.runBackgroundTasks("c1", "u1", {} as any, ctx);
 
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
     finishDistillation();
     await run;
     expect(curations).toBe(0);

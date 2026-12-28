@@ -13,9 +13,9 @@ import {
   checkCriteria,
   createOutcomeTools,
   declaresShorter,
+  type OutcomeState,
 } from "../src/agent/content/outcomeCriteria.js";
 import { isTypographicNeedle } from "../src/agent/content/outcomeText.js";
-import type { OutcomeState } from "../src/agent/content/outcomeCriteria.js";
 import { createDocumentRewriteTools } from "../src/agent/content/documentRewrite.js";
 import { createBlockTools } from "../src/agent/content/blockTools.js";
 import { createRichTextTools } from "../src/agent/content/richtextTools.js";

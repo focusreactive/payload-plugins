@@ -1,6 +1,5 @@
 import { monotonicFactory } from "ulid";
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
+import { t, type DatabasePool } from "../database.js";
 import { estimateTokens } from "../tokenUtils.js";
 import { dateOf, numberOf, rowOf, stringOf } from "./rows.js";
 import { textMatch, textRank } from "./textMatch.js";

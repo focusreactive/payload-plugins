@@ -1,5 +1,4 @@
-import { isDocId } from "../../borders.js";
-import type { McpCallOptions, McpTool } from "../../borders.js";
+import { isDocId, type McpCallOptions, type McpTool } from "../../borders.js";
 import { mcpToolName } from "../mcpNames.js";
 import { fitNulls, takesNumberId } from "../mcpNulls.js";
 import { executeMcpWrite, mcpWriteError, parseMcpDoc } from "../mcpParse.js";

@@ -19,8 +19,17 @@ import {
   singleResult,
   targetError,
 } from "./shared.js";
-import { manyApproval, planScope, refusedResult, runMany, runPlan, storedRun } from "./toolRun.js";
-import type { ManyPlan, Plan, ToolCallOptions } from "./toolRun.js";
+import {
+  manyApproval,
+  planScope,
+  refusedResult,
+  runMany,
+  runPlan,
+  storedRun,
+  type ManyPlan,
+  type Plan,
+  type ToolCallOptions,
+} from "./toolRun.js";
 import { BULK_CONFIRM_THRESHOLD } from "../bulk.js";
 
 const editContentInputSchema = z.object({

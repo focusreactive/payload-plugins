@@ -14,8 +14,7 @@ import {
   isTempId,
   emptyRichText,
 } from "../src/agent/content/schemaValues.js";
-import { createBlockTools } from "../src/agent/content/blockTools.js";
-import type { DocumentWorkspace } from "../src/agent/content/blockTools.js";
+import { createBlockTools, type DocumentWorkspace } from "../src/agent/content/blockTools.js";
 import { createWorkspaceTools } from "../src/agent/content/workspaceTools.js";
 import type { SchemaContext, SchemaField } from "../src/types.js";
 

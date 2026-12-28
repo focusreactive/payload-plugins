@@ -1,5 +1,4 @@
-import { isRecord } from "../../borders.js";
-import type { Where } from "../../borders.js";
+import { isRecord, type Where } from "../../borders.js";
 import type { SchemaCollection } from "../../types.js";
 
 const BUILT_IN_FIELDS = ["id", "createdAt", "updatedAt", "_status"];

@@ -1,4 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { findEmptyNewSections } from "../src/agent/content/structureChecks.js";
+import { createDocumentIO } from "../src/agent/content/documentIo.js";
+import { createRichTextTools } from "../src/agent/content/richtextTools.js";
+import { htmlMarkupError } from "../src/agent/content/richtext/surgical.js";
+import type { DocumentWorkspace } from "../src/agent/content/blockTools.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
 
 let agentScript: (t: any, ctx: any) => Promise<string> = async () => "noop";
 
@@ -30,14 +37,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { findEmptyNewSections } from "../src/agent/content/structureChecks.js";
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import { createRichTextTools } from "../src/agent/content/richtextTools.js";
-import { htmlMarkupError } from "../src/agent/content/richtext/surgical.js";
-import type { DocumentWorkspace } from "../src/agent/content/blockTools.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const faqBlock = {
   slug: "faq",

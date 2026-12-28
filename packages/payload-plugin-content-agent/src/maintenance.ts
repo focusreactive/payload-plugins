@@ -1,6 +1,5 @@
 import { getPool } from "./memory/database.js";
-import { pruneOldTelemetry } from "./memory/storage/telemetry.js";
-import type { PruneResult } from "./memory/storage/telemetry.js";
+import { pruneOldTelemetry, type PruneResult } from "./memory/storage/telemetry.js";
 
 export type { PruneResult };
 

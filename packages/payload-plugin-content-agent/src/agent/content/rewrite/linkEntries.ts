@@ -1,7 +1,6 @@
 import { isObjectLike } from "../discovery.js";
 import { USABLE_LINK_FORMS, isUsableLinkUrl } from "../linkUrl.js";
-import { isStale, sharedRefusal, staleError } from "./slots.js";
-import type { ApplyRun, RewriteContext } from "./slots.js";
+import { isStale, sharedRefusal, staleError, type ApplyRun, type RewriteContext } from "./slots.js";
 
 function applyLinkEntry(
   rewrite: RewriteContext,

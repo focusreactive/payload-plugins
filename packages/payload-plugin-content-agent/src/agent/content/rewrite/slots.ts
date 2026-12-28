@@ -1,8 +1,7 @@
 import type { SchemaContext, SchemaField } from "../../../types.js";
 import type { DocumentWorkspace } from "../blockTools.js";
 import { collectContentFields, getByPath, parsePath, resolveFieldAtPath } from "../discovery.js";
-import { collectTextNodes } from "../lexicalEngine.js";
-import type { LexicalNode, TextNode } from "../lexicalEngine.js";
+import { collectTextNodes, type LexicalNode, type TextNode } from "../lexicalEngine.js";
 import { sharedFieldRefusal } from "../sharedField.js";
 
 /** `code` and `email` are left out on purpose. */

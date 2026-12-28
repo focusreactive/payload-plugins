@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SerializedParagraphNode, SerializedTextNode } from "@payloadcms/richtext-lexical";
-import { isRecord } from "../../borders.js";
-import type { DocFields, RichTextState } from "../../borders.js";
+import { isRecord, type DocFields, type RichTextState } from "../../borders.js";
 import type { SchemaField } from "../../types.js";
 import { editorFitError } from "./editorFit.js";
 

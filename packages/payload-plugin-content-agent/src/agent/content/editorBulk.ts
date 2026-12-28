@@ -1,5 +1,4 @@
-import { PENDING_BULK_TTL_MS } from "../../memory/storage/pendingBulk.js";
-import type { PendingBulk } from "../../memory/storage/pendingBulk.js";
+import { PENDING_BULK_TTL_MS, type PendingBulk } from "../../memory/storage/pendingBulk.js";
 import type { TurnContext, Where } from "../../borders.js";
 import { asksForPublished, readWhere, WHERE_FORMAT } from "./whereClause.js";
 import type { ContentEditorDeps } from "./editorDeps.js";

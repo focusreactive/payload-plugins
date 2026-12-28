@@ -1,6 +1,6 @@
 // The changeset SQL on a real Postgres. Needs CA_TEST_DATABASE_URL, like tests/migrationsPostgres.test.ts.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import pg from "pg";
+import { Client, Pool } from "pg";
 import { pruneContentAgentData } from "../src/index.js";
 import { getPool, runMigrations } from "../src/memory/database.js";
 import { ChangesetStorage } from "../src/memory/storage/changesets.js";
@@ -9,7 +9,7 @@ const ADMIN_URL = process.env.CA_TEST_DATABASE_URL;
 const NAME = `ca_test_changesets_${process.pid}_${Date.now()}`;
 
 const admin = async (sql: string) => {
-  const client = new pg.Client({ connectionString: ADMIN_URL });
+  const client = new Client({ connectionString: ADMIN_URL });
 
   await client.connect();
   await client.query(sql);
@@ -17,7 +17,7 @@ const admin = async (sql: string) => {
 };
 
 describe.skipIf(!ADMIN_URL)("changesets on Postgres", () => {
-  let pool: pg.Pool;
+  let pool: Pool;
   let databaseUrl: string;
   let changesets: ChangesetStorage;
   let conversationId: string;
@@ -29,7 +29,7 @@ describe.skipIf(!ADMIN_URL)("changesets on Postgres", () => {
 
     url.pathname = `/${NAME}`;
     databaseUrl = url.toString();
-    pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+    pool = new Pool({ connectionString: databaseUrl, max: 2 });
     await runMigrations(pool, []);
     const { rows } = await pool.query(
       "INSERT INTO content_agent.ca_conversations (user_id) VALUES ('u1') RETURNING id"

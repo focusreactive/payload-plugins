@@ -1,11 +1,8 @@
 import { localeStateBeforeWrite } from "../localeState.js";
-import { ToolLoopAgent, isStepCount } from "ai";
-import type { ToolExecutionOptions } from "ai";
+import { ToolLoopAgent, isStepCount, type ToolExecutionOptions } from "ai";
 import { createWorkspaceTools, fieldsForTarget, refResolves } from "../workspaceTools.js";
-import { createBlockTools } from "../blockTools.js";
-import type { DocumentWorkspace } from "../blockTools.js";
-import { createDocumentRewriteTools } from "../documentRewrite.js";
-import type { EditorSession } from "../documentRewrite.js";
+import { createBlockTools, type DocumentWorkspace } from "../blockTools.js";
+import { createDocumentRewriteTools, type EditorSession } from "../documentRewrite.js";
 import { shrinkRatioFor } from "../guards.js";
 import { createLookupTools } from "../lookupTools.js";
 import { bodyHint } from "../bodyHint.js";
@@ -19,8 +16,8 @@ import {
   linkIntent,
   removalRefusal,
   reportCriteria,
+  type OutcomeState,
 } from "../outcomeCriteria.js";
-import type { OutcomeState } from "../outcomeCriteria.js";
 import { contentEditorInstructions } from "../editorPrompts.js";
 import { editorSchemaText } from "./schemaText.js";
 import { firstMessages } from "./firstRead.js";
@@ -36,13 +33,17 @@ import {
   needsReviewer,
   recordReviewSkipped,
   reviewEdit,
+  type ReviewFacts,
 } from "./review.js";
-import type { ReviewFacts } from "./review.js";
-import { classifyChange } from "../changeClass.js";
-import type { ChangeClass } from "../changeClass.js";
-import { docChanged, savedNothing } from "./state.js";
+import { classifyChange, type ChangeClass } from "../changeClass.js";
+import {
+  docChanged,
+  savedNothing,
+  type EditorRunOptions,
+  type EditorRunResult,
+  type SessionContext,
+} from "./state.js";
 import { editorCallbacks } from "./shared.js";
-import type { EditorRunOptions, EditorRunResult, SessionContext } from "./state.js";
 import { lowerNumbersToMaximum } from "../../repairToolCall.js";
 
 const SINGLE_DOC_MAX_STEPS = 80;
@@ -197,7 +198,9 @@ async function runEditorAgent(setup: EditorSetup): Promise<EditorRunResult | nul
     onStepEnd: (event) => {
       try {
         onStep?.({ step: (stepNo += 1), lastTool: event?.toolCalls?.at?.(-1)?.toolName });
-      } catch {}
+      } catch {
+        // A progress callback never stops the edit.
+      }
 
       return callbacks.onStepFinish(event);
     },

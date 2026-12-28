@@ -11,8 +11,8 @@ import {
   targetLabel,
   transports,
   undeclaredError,
+  type IoContext,
 } from "./context.js";
-import type { IoContext } from "./context.js";
 import { writeLocal } from "./localAccess.js";
 
 /** Returns null when the write falls through to the Local API. */

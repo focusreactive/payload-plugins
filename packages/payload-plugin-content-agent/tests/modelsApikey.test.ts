@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
+import { resolveModels } from "../src/models.js";
 
 vi.mock("@ai-sdk/openai", () => {
-  const createOpenAI = vi.fn((opts?: any) => {
+  const createClient = vi.fn((opts?: any) => {
     const client: any = (id: string) => ({ id, opts });
 
     client.embedding = (id: string) => ({ embeddingId: id, opts });
@@ -9,17 +12,13 @@ vi.mock("@ai-sdk/openai", () => {
     return client;
   });
 
-  return { createOpenAI };
+  return { createOpenAI: createClient };
 });
 vi.mock("@ai-sdk/anthropic", () => {
-  const createAnthropic = vi.fn((opts?: any) => (id: string) => ({ id, opts }));
+  const createClient = vi.fn((opts?: any) => (id: string) => ({ id, opts }));
 
-  return { createAnthropic };
+  return { createAnthropic: createClient };
 });
-
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createOpenAI } from "@ai-sdk/openai";
-import { resolveModels } from "../src/models.js";
 
 describe("resolveModels: explicit apiKey injection", () => {
   beforeEach(() => vi.clearAllMocks());

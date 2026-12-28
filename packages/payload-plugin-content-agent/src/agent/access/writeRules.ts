@@ -1,12 +1,15 @@
 import type { Field, PayloadRequest } from "payload";
-import { isRecord } from "../../borders.js";
-import type { DocId, Payload, Where } from "../../borders.js";
-import { blocksOf, isNamed, layoutFields } from "./entities.js";
-import type { AccessEntity, AccessOperation, AccessTarget } from "./entities.js";
-import { fitFields, holdsFields } from "./fieldWrite.js";
-import type { WriteFindings } from "./fieldWrite.js";
-import { localOptions } from "./personRequest.js";
-import type { Requester } from "./personRequest.js";
+import { isRecord, type DocId, type Payload, type Where } from "../../borders.js";
+import {
+  blocksOf,
+  isNamed,
+  layoutFields,
+  type AccessEntity,
+  type AccessOperation,
+  type AccessTarget,
+} from "./entities.js";
+import { fitFields, holdsFields, type WriteFindings } from "./fieldWrite.js";
+import { localOptions, type Requester } from "./personRequest.js";
 import { runRule } from "./rules.js";
 
 type Values = Record<string, unknown>;

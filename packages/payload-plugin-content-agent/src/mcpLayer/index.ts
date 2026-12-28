@@ -3,20 +3,23 @@ import type { SchemaContext } from "../types.js";
 import { introspectSchema } from "../schema/introspector.js";
 import { createDocumentIO } from "../agent/content/documentIo.js";
 import { stringifyCapped } from "../agent/tools/outputCap.js";
-import { allowedSlugs, enabledSlugs, pluginSettings, withoutTools, DEFAULT_TOOLS } from "./host.js";
-import type {
-  HostTool,
-  HostToolResult,
-  McpAccessSettings,
-  McpHostOptions,
-  DefaultTools,
+import {
+  allowedSlugs,
+  enabledSlugs,
+  pluginSettings,
+  withoutTools,
+  DEFAULT_TOOLS,
+  type HostTool,
+  type HostToolResult,
+  type McpAccessSettings,
+  type McpHostOptions,
+  type DefaultTools,
+  type Operation,
 } from "./host.js";
 import { describeParameters } from "./parameters.js";
-import { LAYER_TOOLS } from "./tools.js";
+import { LAYER_TOOLS, type LayerContext, type LayerTool, type WriteOperation } from "./tools.js";
 import { withLayerInstructions } from "./instructions.js";
-import type { LayerContext, LayerTool, WriteOperation } from "./tools.js";
 import { createLayerHistory } from "./history.js";
-import type { Operation } from "./host.js";
 import { isRecord } from "../borders.js";
 import { createSiteLinkProbe } from "../agent/tools/linkProbe.js";
 import { requestOrigin } from "../requestOrigin.js";

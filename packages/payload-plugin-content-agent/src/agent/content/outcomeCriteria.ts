@@ -3,16 +3,15 @@ import { tool } from "ai";
 
 import { isRecord } from "../../borders.js";
 import { linksIn } from "./links.js";
-import { declareOutcomeInput, readCriteria } from "./outcomeInput.js";
-import type { Criterion } from "./outcomeInput.js";
+import { declareOutcomeInput, readCriteria, type Criterion } from "./outcomeInput.js";
 import {
   checkItemRemoved,
   checkItemsAdded,
   containerProblems,
   pathProblems,
   scopeOf,
+  type CriterionResult,
 } from "./outcomeItems.js";
-import type { CriterionResult } from "./outcomeItems.js";
 import {
   checkAbsent,
   checkCountAtMost,

@@ -1,10 +1,8 @@
 import type { LiveTarget } from "../../approvalRequest.js";
 import { isRecord } from "../../borders.js";
 import type { SchemaContext } from "../../types.js";
-import { liveKey, personApproved } from "../approvals.js";
-import type { TurnApprovals } from "../approvals.js";
-import { CHAT_SURFACE } from "../toolSurface.js";
-import type { ToolSurface } from "../toolSurface.js";
+import { liveKey, personApproved, type TurnApprovals } from "../approvals.js";
+import { CHAT_SURFACE, type ToolSurface } from "../toolSurface.js";
 
 export interface DraftsTarget {
   collection?: string;

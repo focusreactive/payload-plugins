@@ -8,8 +8,7 @@ import {
   findNewDuplicates,
   findShrunkFields,
 } from "../agent/content/guards.js";
-import { describeLink, findUnresolvedNewLinks } from "../agent/content/links.js";
-import type { LinkProbe } from "../agent/content/links.js";
+import { describeLink, findUnresolvedNewLinks, type LinkProbe } from "../agent/content/links.js";
 import { findEmptyNewSections } from "../agent/content/structureChecks.js";
 import { describeTableIssue, findTableIssuesOfEdit } from "../agent/content/tables.js";
 import { describeLeftover, findIncompleteRename } from "../agent/content/topicRename.js";

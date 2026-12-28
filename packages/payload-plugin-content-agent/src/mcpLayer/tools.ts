@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SchemaContext } from "../types.js";
+import type { SchemaContext, EditRecordRef } from "../types.js";
 import type { DocumentIO } from "../agent/content/documentIo.js";
 import { collectBlockDefs, renderSchemaForPrompt } from "../schema/introspector.js";
 import { schemaInfo } from "../agent/tools/schemaInfo.js";
@@ -12,7 +12,6 @@ import {
 } from "../agent/tools/findDocuments.js";
 import { searchContent, searchContentInput } from "../agent/tools/searchContent.js";
 import { CHECK_LINKS_DESCRIPTION, checkLinks, checkLinksInput } from "../agent/tools/checkLinks.js";
-import type { EditRecordRef } from "../types.js";
 import type { McpCallOptions } from "../borders.js";
 import type { ToolSurface } from "../agent/toolSurface.js";
 import { parseMcpDoc } from "../agent/mcpParse.js";

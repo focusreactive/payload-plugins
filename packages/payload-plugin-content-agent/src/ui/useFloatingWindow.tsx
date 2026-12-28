@@ -68,7 +68,9 @@ function loadState(opts: FloatingOptions): FloatingState {
         return saved;
       }
     }
-  } catch {}
+  } catch {
+    // The browser can block the storage. The chat works without it.
+  }
 
   return { x: -1, y: -1, width: opts.width, height: opts.height };
 }
@@ -116,7 +118,9 @@ function useSavedPanel(panel: FloatingState, storageKey: string) {
     const id = setTimeout(() => {
       try {
         localStorage.setItem(storageKey, JSON.stringify(panel));
-      } catch {}
+      } catch {
+        // The browser can block the storage. The chat works without it.
+      }
     }, 200);
 
     return () => clearTimeout(id);

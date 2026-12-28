@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTurnApprovals } from "../src/agent/approvals.js";
 import type { DocumentIO } from "../src/agent/content/documentIo.js";
 import { parseMcpDoc } from "../src/agent/mcpParse.js";
-import { gatedMcpWrite } from "../src/agent/tools/mcp/writeGate.js";
-import type { WriteTarget } from "../src/agent/tools/mcp/writeGate.js";
+import { gatedMcpWrite, type WriteTarget } from "../src/agent/tools/mcp/writeGate.js";
 import { writeStatusOf } from "../src/agent/writeStatus.js";
 import type { EditRecordRef, SchemaContext } from "../src/types.js";
 

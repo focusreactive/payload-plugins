@@ -1,4 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
+import {
+  createBlockTools,
+  previewRefValue,
+  type DocumentWorkspace,
+} from "../src/agent/content/blockTools.js";
+import { documentOutline } from "../src/agent/content/outline.js";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { createDocumentIO, type DocumentIO } from "../src/agent/content/documentIo.js";
+import { createIoReadTools } from "../src/agent/tools/index.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
 
 let agentScript: (t: any, ctx: any) => Promise<string> = async () => "noop";
 
@@ -30,15 +40,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { createBlockTools, previewRefValue } from "../src/agent/content/blockTools.js";
-import type { DocumentWorkspace } from "../src/agent/content/blockTools.js";
-import { documentOutline } from "../src/agent/content/outline.js";
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import { createIoReadTools } from "../src/agent/tools/index.js";
-import type { DocumentIO } from "../src/agent/content/documentIo.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const projectSlider = {
   slug: "projectSlider",

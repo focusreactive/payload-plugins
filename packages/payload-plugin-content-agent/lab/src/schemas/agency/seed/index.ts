@@ -12,15 +12,14 @@ import {
   splitHead,
   splitParts,
   translated,
+  type Part,
 } from "./corpus";
-import type { Part } from "./corpus";
 import { LABELS } from "./data";
 import { dictionary, merged, secondOf, without } from "./second";
 import { freezeDates } from "./dates";
 import { createFaults } from "./faults";
 import { derivedLayout, derivedPages } from "./derived";
-import { blockFrom, custom, cycle, internal, para, withIds } from "./layout";
-import type { Id, Refs } from "./layout";
+import { blockFrom, custom, cycle, internal, para, withIds, type Id, type Refs } from "./layout";
 import { markdownConverter } from "./markdown";
 import { mediaLibrary } from "./media";
 import {
@@ -30,8 +29,8 @@ import {
   seedRedirects,
   seedReviews,
   seedTaxonomy,
+  type Create,
 } from "./records";
-import type { Create } from "./records";
 
 const GENERIC = "headless-cms-development";
 

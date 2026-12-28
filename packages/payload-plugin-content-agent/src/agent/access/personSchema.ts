@@ -3,8 +3,15 @@ import { editorConfigOf, rememberEditorConfig } from "../../schema/editorNodes.j
 import { embeddedBlocksOf } from "../../schema/introspectFields.js";
 import type { SchemaContext, SchemaField } from "../../types.js";
 import type { Closed } from "./rules.js";
-import { blockTypesOf, fieldRule, isNamed, layoutFields } from "./entities.js";
-import type { AccessEntity, BlocksBySlug, FieldRule } from "./entities.js";
+import {
+  blockTypesOf,
+  fieldRule,
+  isNamed,
+  layoutFields,
+  type AccessEntity,
+  type BlocksBySlug,
+  type FieldRule,
+} from "./entities.js";
 
 export type SchemaPurpose = "all" | "updates" | "reads";
 

@@ -1,12 +1,11 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { PayloadDoc, Where } from "../../../borders.js";
 import type { SchemaCollection, SchemaContext, SchemaField } from "../../../types.js";
 import { titleFieldOf } from "../../../schema/titleField.js";
 import type { DocumentIO } from "../../content/documentIo.js";
 import { asksForPublished, readWhere, sortError, WHERE_FORMAT } from "../../content/whereClause.js";
 import { unknownTargetError } from "../../toolErrors.js";
-import { isRecord } from "../../../borders.js";
+import { type PayloadDoc, type Where, isRecord } from "../../../borders.js";
 import { capMcpToolOutput, MAX_STRIPPED_JSON_CHARS, stringifyCapped } from "../outputCap.js";
 import { HIDDEN_VALUE, hiddenNote, hiddenPaths, isHidden } from "./hiddenFields.js";
 import { stripContent } from "./stripContent.js";

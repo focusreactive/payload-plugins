@@ -6,8 +6,9 @@ import {
   describeDropped,
   describeFailures,
   judgementQuestions,
+  type Criterion,
+  type OutcomeState,
 } from "../src/agent/content/outcomeCriteria.js";
-import type { Criterion, OutcomeState } from "../src/agent/content/outcomeCriteria.js";
 
 const opts = { toolCallId: "t", messages: [] } as any;
 

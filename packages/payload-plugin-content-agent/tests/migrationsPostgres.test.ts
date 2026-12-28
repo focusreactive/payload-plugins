@@ -2,7 +2,7 @@
 // may create databases, for example postgres://localhost:5432/postgres.
 // Without the variable the tests are skipped locally; in CI a missing variable is a failure.
 import { afterAll, describe, expect, it, vi } from "vitest";
-import pg from "pg";
+import { Client, Pool } from "pg";
 import { MIGRATIONS, runMigrations } from "../src/memory/database.js";
 
 const ADMIN_URL = process.env.CA_TEST_DATABASE_URL;
@@ -11,9 +11,9 @@ const ALL_NAMES = MIGRATIONS.map((m) => m.name);
 const created: string[] = [];
 let counter = 0;
 
-async function freshDatabase(): Promise<pg.Pool> {
+async function freshDatabase(): Promise<Pool> {
   const name = `ca_test_${process.pid}_${Date.now()}_${counter++}`;
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
+  const admin = new Client({ connectionString: ADMIN_URL });
 
   await admin.connect();
   await admin.query(`CREATE DATABASE ${name}`);
@@ -23,10 +23,10 @@ async function freshDatabase(): Promise<pg.Pool> {
 
   url.pathname = `/${name}`;
 
-  return new pg.Pool({ connectionString: url.toString(), max: 2 });
+  return new Pool({ connectionString: url.toString(), max: 2 });
 }
 
-const pools: pg.Pool[] = [];
+const pools: Pool[] = [];
 
 async function database() {
   const pool = await freshDatabase();
@@ -36,7 +36,7 @@ async function database() {
   return pool;
 }
 
-const applied = async (db: pg.Pool) =>
+const applied = async (db: Pool) =>
   (await db.query("SELECT name FROM content_agent.ca_migrations ORDER BY id")).rows.map(
     (r) => r.name as string
   );
@@ -44,7 +44,7 @@ const applied = async (db: pg.Pool) =>
 afterAll(async () => {
   await Promise.all(pools.map((p) => p.end().catch(() => {})));
   if (!ADMIN_URL || !created.length) return;
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
+  const admin = new Client({ connectionString: ADMIN_URL });
 
   await admin.connect();
   for (const name of created) await admin.query(`DROP DATABASE IF EXISTS ${name}`).catch(() => {});

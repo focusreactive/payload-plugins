@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { createDocumentIO } from "../src/agent/content/documentIo.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const LONG_SUMMARY = "Changed the following fields: " + "x".repeat(2000);
 
@@ -23,10 +26,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { createDocumentIO } from "../src/agent/content/documentIo.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const schema: SchemaContext = {
   globals: [],

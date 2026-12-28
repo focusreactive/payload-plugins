@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { tool } from "ai";
 import { parsePath, getByPath, setByPath } from "../discovery.js";
-import { keyedMarkdownView } from "../../subAgents/lexicalMarkdown.js";
-import type { SurgicalEdit } from "../../subAgents/lexicalMarkdown.js";
+import { keyedMarkdownView, type SurgicalEdit } from "../../subAgents/lexicalMarkdown.js";
 import { editorFitError } from "../editorFit.js";
-import { collectTextNodes, validateLexical } from "../lexicalEngine.js";
-import type { TextNode } from "../lexicalEngine.js";
+import { collectTextNodes, validateLexical, type TextNode } from "../lexicalEngine.js";
 import { ensureNonEmptyRichText } from "../schemaValues.js";
 import { sharedFieldRefusal } from "../sharedField.js";
-import { notWrittenError, resolveRichText, topLevelNodes } from "./context.js";
-import type { AppliedMode, RichTextToolsContext } from "./context.js";
+import {
+  notWrittenError,
+  resolveRichText,
+  topLevelNodes,
+  type AppliedMode,
+  type RichTextToolsContext,
+} from "./context.js";
 import { applySurgical, applyTransform } from "./surgical.js";
 import { gluedSegments } from "./viewRichText.js";
 

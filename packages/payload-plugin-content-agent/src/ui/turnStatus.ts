@@ -1,5 +1,4 @@
-import { isToolUIPart } from "ai";
-import type { UIMessage } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import { isRecord } from "./lib/narrow.js";
 
 export type StepPhase = "pending" | "running" | "done" | "error" | "interrupted";

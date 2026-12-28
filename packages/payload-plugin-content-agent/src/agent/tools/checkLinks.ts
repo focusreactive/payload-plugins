@@ -1,15 +1,18 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { isDocId, isRecord } from "../../borders.js";
-import type { DocId, Where } from "../../borders.js";
+import { isDocId, isRecord, type DocId, type Where } from "../../borders.js";
 import type { SchemaContext } from "../../types.js";
 import { docLabel } from "../../schema/docLabel.js";
 import { readWhere, WHERE_FORMAT } from "../content/whereClause.js";
 import type { DocumentIO } from "../content/documentIo.js";
-import { collectDocumentLinks } from "../content/links.js";
-import type { LinkProbe, LinkRef } from "../content/links.js";
-import { LINK_STATES, resolveLinkTargets, targetKey } from "../content/linkTargets.js";
-import type { LinkState, LinkTarget } from "../content/linkTargets.js";
+import { collectDocumentLinks, type LinkProbe, type LinkRef } from "../content/links.js";
+import {
+  LINK_STATES,
+  resolveLinkTargets,
+  targetKey,
+  type LinkState,
+  type LinkTarget,
+} from "../content/linkTargets.js";
 import { capMcpToolOutput, stringifyCapped } from "./outputCap.js";
 
 // The MCP find tool refuses a `limit` above 100.

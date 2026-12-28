@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { embed, embedMany } from "ai";
+import { EmbeddingService } from "../src/memory/embeddings.js";
 
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
@@ -7,9 +9,6 @@ vi.mock("ai", async (importOriginal) => ({
     embeddings: values.map(() => [0.1, 0.2]),
   })),
 }));
-
-import { embed, embedMany } from "ai";
-import { EmbeddingService } from "../src/memory/embeddings.js";
 
 describe("an embedding call", () => {
   it("has a time limit, so a stalled provider cannot hold the chat", async () => {

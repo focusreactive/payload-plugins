@@ -8,8 +8,7 @@ import { createReviewHandlers } from "../api/reviewEndpoint.js";
 import { createRatingHandlers } from "../api/ratingEndpoint.js";
 import type { MemoryService } from "../memory/index.js";
 import type { ModuleEndpoint } from "../sdk/contract.js";
-import { DEFAULTS } from "./runtime.js";
-import type { PluginRuntime } from "./runtime.js";
+import { DEFAULTS, type PluginRuntime } from "./runtime.js";
 
 export type EndpointGuard = (handler: PayloadHandler) => PayloadHandler;
 

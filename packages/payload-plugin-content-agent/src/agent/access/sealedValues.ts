@@ -1,6 +1,5 @@
 import type { Payload } from "payload";
-import type { DocFields } from "../../borders.js";
-import { isRecord } from "../../borders.js";
+import { type DocFields, isRecord } from "../../borders.js";
 
 /**
  * The state of a document with the values that the person cannot see can hold secrets of the site.

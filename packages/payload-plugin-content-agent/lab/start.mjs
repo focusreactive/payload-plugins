@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
+import { Client } from "pg";
 
 const LAB = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.dirname(LAB);
@@ -79,10 +79,12 @@ const pidFile = path.join(stateDir, "server.pid");
 if (existsSync(pidFile)) {
   try {
     process.kill(Number(readFileSync(pidFile, "utf-8")), "SIGTERM");
-  } catch {}
+  } catch {
+    // The host of the last run is gone already.
+  }
 
   rmSync(pidFile);
-  await new Promise((r) => setTimeout(r, 1500));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
 }
 
 if (!existsSync(path.join(LAB, "node_modules", "next"))) {
@@ -106,7 +108,7 @@ if (
   run("npm", ["install", "--no-save", "--no-audit", "--no-fund", `./${tgz}`]);
 }
 
-const admin = new pg.Client({ connectionString: adminUrl.toString() });
+const admin = new Client({ connectionString: adminUrl.toString() });
 
 await admin.connect();
 
@@ -159,7 +161,7 @@ const base = `http://localhost:${port}`;
 let ready = false;
 
 for (let i = 0; i < 90 && !ready; i++) {
-  await new Promise((r) => setTimeout(r, 1000));
+  await new Promise((resolve) => setTimeout(resolve, 1000));
   ready = await fetch(`${base}/admin/login`)
     .then((r) => r.status === 200)
     .catch(() => false);

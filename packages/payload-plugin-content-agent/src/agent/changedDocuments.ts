@@ -1,5 +1,4 @@
-import type { ChangedDocumentRow } from "../memory/storage/changesets.js";
-import { DISCARDED_OP } from "../memory/storage/changesets.js";
+import { type ChangedDocumentRow, DISCARDED_OP } from "../memory/storage/changesets.js";
 import { titleFieldOf } from "../schema/titleField.js";
 import type { SchemaContext } from "../types.js";
 

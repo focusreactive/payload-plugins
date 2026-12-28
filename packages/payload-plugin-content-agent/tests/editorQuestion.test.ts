@@ -1,4 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { singleResult } from "../src/agent/content/editor/shared.js";
+import { reportsFailedWrite } from "../src/agent/runAgent/failedWrites.js";
+import type { SchemaContext, SchemaField } from "../src/types.js";
 
 let agentScript: (tools: any, ctx: any) => Promise<string> = async () => "noop";
 let stopConditions: unknown[] = [];
@@ -36,11 +40,6 @@ vi.mock("ai", () => {
     Output: { object: ({ schema }: any) => schema },
   };
 });
-
-import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
-import { singleResult } from "../src/agent/content/editor/shared.js";
-import { reportsFailedWrite } from "../src/agent/runAgent/failedWrites.js";
-import type { SchemaContext, SchemaField } from "../src/types.js";
 
 const schema: SchemaContext = {
   globals: [],

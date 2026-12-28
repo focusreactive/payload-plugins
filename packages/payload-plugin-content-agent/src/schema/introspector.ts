@@ -1,8 +1,7 @@
 import type { SanitizedConfig } from "payload";
 import { isRecord } from "../borders.js";
 import type { SchemaContext, SchemaCollection, SchemaGlobal } from "../types.js";
-import { introspectFields } from "./introspectFields.js";
-import type { IntrospectCtx } from "./introspectFields.js";
+import { introspectFields, type IntrospectCtx } from "./introspectFields.js";
 import { plainText } from "./plainText.js";
 
 export { collectBlockDefs, renderSchemaForPrompt, schemaContextToString } from "./renderSchema.js";

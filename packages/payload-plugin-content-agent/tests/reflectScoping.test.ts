@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createTools } from "../src/agent/tools/index.js";
+import { runReflection } from "../src/memory/reflect.js";
 
 vi.mock("ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("ai")>();
@@ -8,9 +10,6 @@ vi.mock("ai", async (importOriginal) => {
     generateText: vi.fn().mockResolvedValue({ text: "synthesized answer" }),
   };
 });
-
-import { createTools } from "../src/agent/tools/index.js";
-import { runReflection } from "../src/memory/reflect.js";
 
 describe("runReflection: user scoping (IDOR)", () => {
   const CONTENT_A = "user A secret: quarterly budget numbers";

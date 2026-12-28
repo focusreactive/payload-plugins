@@ -1,7 +1,6 @@
 import { ulid } from "ulid";
 import { isRecord } from "../../borders.js";
-import { t } from "../database.js";
-import type { DatabasePool } from "../database.js";
+import { t, type DatabasePool } from "../database.js";
 import { dateOf, nullableDateOf, rowOf, stringOf } from "./rows.js";
 
 const isWorkerStatus = (value: unknown): value is Worker["status"] =>

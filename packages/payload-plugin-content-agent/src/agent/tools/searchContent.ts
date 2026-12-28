@@ -1,9 +1,10 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { convertLexicalToPlaintext } from "@payloadcms/richtext-lexical/plaintext";
-import type { PlaintextConverters } from "@payloadcms/richtext-lexical/plaintext";
-import { isDocId, isRichTextState } from "../../borders.js";
-import type { DocId, PayloadDoc } from "../../borders.js";
+import {
+  convertLexicalToPlaintext,
+  type PlaintextConverters,
+} from "@payloadcms/richtext-lexical/plaintext";
+import { isDocId, isRichTextState, type DocId, type PayloadDoc } from "../../borders.js";
 import type { DocumentIO } from "../content/documentIo.js";
 import type { SchemaCollection, SchemaContext } from "../../types.js";
 import { collectContentFields, getByPath, parsePath } from "../content/discovery.js";

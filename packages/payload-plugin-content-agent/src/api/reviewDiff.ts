@@ -2,8 +2,7 @@ import type { PayloadHandler, PayloadRequest } from "payload";
 import type { DocFields } from "../borders.js";
 import type { SchemaContext, SchemaField } from "../types.js";
 import type { MemoryService } from "../memory/index.js";
-import { computeDocDiff } from "../agent/content/diff.js";
-import type { DocDiffOptions } from "../agent/content/diff.js";
+import { computeDocDiff, type DocDiffOptions } from "../agent/content/diff.js";
 import { titleFieldOf } from "../schema/titleField.js";
 import { principalOf } from "./principal.js";
 

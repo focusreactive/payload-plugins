@@ -4,9 +4,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AddressInfo } from "node:net";
-import pg from "pg";
-import { buildConfig, getPayload, handleEndpoints } from "payload";
-import type { AuthStrategy, Payload } from "payload";
+import { Client } from "pg";
+import { buildConfig, getPayload, handleEndpoints, type AuthStrategy, type Payload } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
@@ -158,7 +157,7 @@ const camel = (slug: string) => slug.replace(/-(.)/gu, (_all, char: string) => c
 
 async function freshDatabase() {
   const name = `ca_site_${process.pid}_${Date.now()}`;
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
+  const admin = new Client({ connectionString: ADMIN_URL });
 
   await admin.connect();
   await admin.query(`CREATE DATABASE ${name}`);
@@ -416,7 +415,7 @@ export async function startSite({
       server.close();
       await (await sharedRuntimeOf(payload.config)?.getMemory())?.db.end();
       // The adapter keeps one client for itself, so the end of the pool would wait for it.
-      await Promise.all(local.db.pool._clients.map((client: pg.Client) => client.end()));
+      await Promise.all(local.db.pool._clients.map((client: Client) => client.end()));
       await payload.destroy();
       await database.drop();
     },
