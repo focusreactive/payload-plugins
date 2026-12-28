@@ -97,7 +97,7 @@ if (
   !existsSync(path.join(LAB, "node_modules", "@focus-reactive", "payload-plugin-content-agent"))
 ) {
   step("building and packing the plugin");
-  execFileSync("npm", ["run", "build"], { cwd: REPO, stdio: ["ignore", "ignore", "inherit"] });
+  execFileSync("bun", ["run", "build"], { cwd: REPO, stdio: ["ignore", "ignore", "inherit"] });
   for (const f of readdirSync(LAB)) if (f.endsWith(".tgz")) rmSync(path.join(LAB, f));
   execFileSync("npm", ["pack", "--pack-destination", LAB], {
     cwd: REPO,
