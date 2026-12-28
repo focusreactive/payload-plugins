@@ -341,6 +341,11 @@ export const collections: CollectionConfig[] = [
     fields: [
       text("title"),
       {
+        name: "layout",
+        type: "blocks",
+        blocks: [{ slug: "banner", fields: [text("words")] }],
+      },
+      {
         name: "seo",
         type: "group",
         fields: [

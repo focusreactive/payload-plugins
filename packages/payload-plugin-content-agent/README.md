@@ -25,7 +25,7 @@ How a change reaches your site:
 ## Requirements
 
 - Payload 3.95 or newer, with the Lexical rich text editor.
-- Node.js 22 or newer.
+- Node.js 22.23.5 or newer, 24.22.3 or newer, or 26.13.1 or newer, as Payload asks.
 - [`@payloadcms/plugin-mcp`](https://www.npmjs.com/package/@payloadcms/plugin-mcp) of the same version as Payload. The agent reads and writes content through the MCP tools of this plugin.
 - An API key for Anthropic or OpenAI.
 - Optional: PostgreSQL for memory and chat history. The `pgvector` extension adds vector search. Without `pgvector`, memory uses full text search.

@@ -68,7 +68,8 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
 
       expect(text).toContain("Fresh harvest");
       expect(links).toContain("example.com");
-      expect(found).toContain("harvest");
+      // The answer repeats the query, so only the count shows a match.
+      expect(JSON.parse(found).totalMatches).toBeGreaterThan(0);
       expect(JSON.parse(checked).links).toBeGreaterThan(0);
       expect(library).toContain("banner");
       expect(JSON.stringify(forEditor)).not.toMatch(/secret|spring/u);
@@ -76,6 +77,28 @@ describe.skipIf(!ADMIN_URL)("the limits of a person in one chat", { timeout: 60_
 
       expect(forAdmin[0].complete).toBe(forEditor[0].complete);
       expect(JSON.stringify(forAdmin[0])).toContain("Fresh harvest");
+    });
+
+    it("is a source for a copy of a block", async () => {
+      const source = await article();
+      const target = await site.add("dossiers", { title: "Plan" });
+      const { results } = await site.chat(await site.person("editor"), [
+        [
+          "copyBlock",
+          {
+            fromCollection: "articles",
+            fromId: source.id,
+            blockId: source.layout[0].id,
+            toCollection: "dossiers",
+            toId: target.id,
+          },
+        ],
+      ]);
+
+      expect(results[0].error).toBeUndefined();
+      expect(await site.stored("dossiers", target.id)).toMatchObject({
+        layout: [{ words: "Fresh harvest" }],
+      });
     });
 
     it("is left out of a clone, which names it", async () => {
