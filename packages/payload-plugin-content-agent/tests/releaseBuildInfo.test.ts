@@ -1,10 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import releaseConfig from "../.releaserc.json" with { type: "json" };
 
+const releaseConfig = createRequire(import.meta.url)("../.releaserc.cjs") as {
+  plugins: (string | [string, Record<string, unknown>])[];
+};
 const root = path.resolve(import.meta.dirname, "..");
 const folders: string[] = [];
 
@@ -37,6 +40,8 @@ describe("a release keeps src/buildInfo.ts at its version", () => {
   it("commits the build info with the release", () => {
     const git = releaseConfig.plugins.find((plugin) => plugin[0] === "@semantic-release/git");
 
-    expect(git?.[1]).toMatchObject({ assets: expect.arrayContaining(["src/buildInfo.ts"]) });
+    expect(git?.[1]).toMatchObject({
+      assets: expect.arrayContaining(["package.json", "CHANGELOG.md", "src/buildInfo.ts"]),
+    });
   });
 });

@@ -7,8 +7,8 @@ import { execSync } from "node:child_process";
 const run = (cmd) => execSync(cmd, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf-8" });
 const PATHS = "dist src/ui/generatedStyles.ts src/buildInfo.ts";
 
-run("npm run clean");
-run("npm run build");
+run("bun run clean");
+run("bun run build");
 
 const changed = run(`git diff --name-status -- ${PATHS}`).trim();
 const unknown = run(`git ls-files --others --exclude-standard -- ${PATHS}`).trim();
