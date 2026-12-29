@@ -24,7 +24,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.118",
     "@ai-sdk/openai": "4.0.132",
-    "@focus-reactive/payload-plugin-content-agent": "0.1.0",
+    "@focus-reactive/payload-plugin-content-agent": "workspace:*",
     "@focus-reactive/payload-plugin-guard": "workspace:*",
     "@lexical/headless": "0.54.0",
     "@lexical/list": "0.54.0",
