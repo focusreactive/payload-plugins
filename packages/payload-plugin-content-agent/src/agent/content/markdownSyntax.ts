@@ -112,12 +112,21 @@ const DEFINITION =
 
 const definitionId = (label: string): string => label.trim().replace(/\s+/gu, " ").toLowerCase();
 
+/** A sentence mark after an address ends the sentence, not the address. */
+function withoutEndMarks(address: string): string {
+  let end = address.length;
+
+  while (end > 0 && ".,;:!?".includes(address[end - 1])) end -= 1;
+
+  return address.slice(0, end);
+}
+
 function definitionsIn(masked: string): LinkDefinition[] {
   if (!masked.includes("]:")) return [];
 
   return [...masked.matchAll(DEFINITION)].flatMap((match) => {
     const [source, label, angled, bare] = match;
-    const url = unescapeMarks(angled ?? bare).trim();
+    const url = unescapeMarks(angled ?? withoutEndMarks(bare)).trim();
 
     return isUsableLinkUrl(url)
       ? [{ id: definitionId(label), url, start: match.index, end: match.index + source.length }]

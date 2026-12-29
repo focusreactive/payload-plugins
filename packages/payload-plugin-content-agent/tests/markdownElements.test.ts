@@ -560,6 +560,72 @@ describe("links typed as Markdown", () => {
     expect(lost.error).toContain("/doc");
   });
 
+  it.each([".", ",", "?", ""])("takes the address without the %j after it", async (mark) => {
+    const report = "https://w.test/report";
+    const cases = [
+      [p(text("See [it][1] now.")), p(text("[1]: "), autolink(report), text(mark))],
+      [p(text("See [it][1] now.")), p(text(`[1]: ${report}${mark}`))],
+      [p(text("[Source]: "), autolink(report), text(mark)), p(text("[Source]: internal."))],
+      [p(text("See [it]("), autolink(report), text(")."))],
+    ];
+
+    for (const content of cases) {
+      const field = open("plain", ...content);
+      const urls = () => linksIn(field.workspace.ref.current.plain).map(({ url }) => url);
+
+      expect(urls()).toEqual([report]);
+      await field.apply({ mode: "transform", convertLinks: true });
+      expect(urls()).toEqual([report]);
+      expect(JSON.stringify(field.nodes())).not.toContain("autolink");
+    }
+  });
+
+  it("keeps the exact address of a link node, and the words that touch it", async () => {
+    const exact = element("autolink", [text("https://w.test/a")], {
+      fields: { url: "https://w.test/a/", linkType: "custom", newTab: false },
+    });
+    const field = open("plain", p(text("See [it][1].")), p(text("[1]: "), exact));
+
+    await field.apply({ mode: "transform", convertLinks: true });
+    expect(field.nodes()[0].children[1].fields.url).toBe("https://w.test/a/");
+    const words = open("plain", p(text("See [it][1].")), p(text("[1]: "), exact, text("-remark")));
+
+    expect((await words.apply({ mode: "transform", convertLinks: true })).error).toBeDefined();
+    expect(plain(words.nodes()[1])).toContain("-remark");
+  });
+
+  it("lets new text define an id again, and a definition stay in its paragraph", async () => {
+    const field = open("plain", p(text("See [it][n].")), p(text("[n]: "), autolink("/old")));
+    const kept = await field.apply({
+      edits: [
+        {
+          key: "1",
+          action: "replace",
+          expectedType: "paragraph",
+          expectedText: "[n]:",
+          markdown: "[n]: /old",
+        },
+        { key: "0", action: "insertAfter", markdown: "Then [that][n].\n\n[n]: /new" },
+      ],
+    });
+
+    expect(kept).toMatchObject({ ok: true });
+    expect(field.nodes()[1].children[1].fields.url).toBe("/new");
+    const other = await field.apply({
+      edits: [
+        {
+          key: "2",
+          action: "replace",
+          expectedType: "paragraph",
+          expectedText: "[n]:",
+          markdown: "[n]: /x",
+        },
+      ],
+    });
+
+    expect(other.error).toContain("/old");
+  });
+
   it("counts the link node that stands in or against typed Markdown", () => {
     const real = (url: string, words = url) =>
       element("link", [text(words)], { fields: { url, linkType: "custom", newTab: false } });

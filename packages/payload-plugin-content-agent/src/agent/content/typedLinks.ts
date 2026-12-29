@@ -44,12 +44,18 @@ const isLink = (node: unknown): boolean =>
 const bareAddress = (url: string): string =>
   url.replace(/^(?:https?:\/\/|mailto:)?(?:www\.)?/iu, "").replace(/\/$/u, "");
 
+const urlOf = (node: LexicalNode): string => {
+  const url = isRecord(node.fields) ? node.fields.url : node.url;
+
+  return typeof url === "string" ? url : "";
+};
+
 // An editor can turn an address in typed Markdown into a link of its own while the person types.
 function isOwnAddress(node: LexicalNode): boolean {
-  const url = isRecord(node.fields) ? node.fields.url : node.url;
+  const url = urlOf(node);
   const text = textOf(node);
 
-  return typeof url === "string" && text !== "" && bareAddress(url) === bareAddress(text);
+  return url !== "" && text !== "" && bareAddress(url) === bareAddress(text);
 }
 
 function readInline(children: unknown[]) {
@@ -110,6 +116,25 @@ function labelNodes(label: LexicalNode[], text: string): LexicalNode[] {
   return inlineNodesFromMarkdown(textOf(only), only)?.nodes ?? [{ ...only, text }];
 }
 
+type InlineRun = ReturnType<typeof readInline>;
+
+/** The link node that the editor made of an address in this part of the text. */
+const addressNode = ({ pieces }: InlineRun, from: number, to: number): Piece | undefined =>
+  pieces.find(({ node, start, end }) => start >= from && end <= to && isLink(node));
+
+/** The definitions of a run. A link node in one gives the exact address; words that touch the node
+ * make the line a text. */
+function definitionsOfRun(run: InlineRun): LinkDefinition[] {
+  return linkDefinitions(run.text).flatMap((definition) => {
+    const found = addressNode(run, definition.start, definition.end);
+
+    if (!found || !isRecord(found.node)) return [definition];
+    const touching = /^\S*/u.exec(run.text.slice(found.end, definition.end))?.[0] ?? "";
+
+    return /[\p{L}\p{N}]/u.test(touching) ? [] : [{ ...definition, url: urlOf(found.node) }];
+  });
+}
+
 /** The children of every paragraph, heading and list item, at any depth. */
 function inlineRuns(node: unknown): unknown[][] {
   if (!isRecord(node) || !Array.isArray(node.children) || node.type === "code") return [];
@@ -117,26 +142,30 @@ function inlineRuns(node: unknown): unknown[][] {
   return holdsLinks(node) ? [node.children] : node.children.flatMap(inlineRuns);
 }
 
-const textsOf = (root: unknown): string[] =>
-  inlineRuns(root).map((children) => readInline(children).text);
-
 /** The addresses of all typed definitions of a rich text: new text can use each of them. */
 export const definedAddresses = (root: unknown): LinkAddresses =>
-  addressesOf(textsOf(root).flatMap(linkDefinitions));
+  addressesOf(inlineRuns(root).flatMap((children) => definitionsOfRun(readInline(children))));
 
 /** Markdown has no link inside a link: a link node in the brackets is the one that counts. */
-const linksOfRun = (
-  { pieces, shown, text }: ReturnType<typeof readInline>,
-  addresses: LinkAddresses
-): MarkdownLink[] =>
-  findMarkdownLinks(text, { shown, addresses }).filter(({ labelStart, labelEnd, url }) =>
-    slice(pieces, labelStart, labelEnd).every(
-      (node) =>
-        !isLink(node) ||
-        (isOwnAddress(node) &&
-          (node.type === "autolink" || bareAddress(textOf(node)) === bareAddress(url)))
-    )
-  );
+function linksOfRun(run: InlineRun, addresses: LinkAddresses): MarkdownLink[] {
+  const { pieces, shown, text } = run;
+
+  return findMarkdownLinks(text, { shown, addresses })
+    .map((link) => {
+      const target =
+        link.definition === undefined ? addressNode(run, link.labelEnd, link.end) : undefined;
+
+      return target && isRecord(target.node) ? { ...link, url: urlOf(target.node) } : link;
+    })
+    .filter(({ labelStart, labelEnd, url }) =>
+      slice(pieces, labelStart, labelEnd).every(
+        (node) =>
+          !isLink(node) ||
+          (isOwnAddress(node) &&
+            (node.type === "autolink" || bareAddress(textOf(node)) === bareAddress(url)))
+      )
+    );
+}
 
 /** The addresses that the reference links of a rich text use. A definition that no link uses is
  * left out: it is text, and the address in it a link of its own. */
@@ -191,14 +220,15 @@ export function inlineSegments(
 
 /** The address of a used definition counts once, as the link that uses it. */
 function withoutDefinitions(children: unknown[], addresses: LinkAddresses): InlineSegment[] {
-  const { pieces, text } = readInline(children);
+  const run = readInline(children);
+  const { pieces, text } = run;
   const segments: InlineSegment[] = [];
   let last = 0;
 
   const pushNodes = (from: number, to: number) =>
     segments.push(...slice(pieces, from, to).map((node) => ({ kind: "node" as const, node })));
 
-  for (const { id, url, start, end } of linkDefinitions(text)) {
+  for (const { id, url, start, end } of definitionsOfRun(run)) {
     if (addresses.get(id) !== url) continue;
     pushNodes(last, start);
     segments.push({ kind: "definition", text: text.slice(start, end) });
@@ -253,7 +283,10 @@ export function linkFromTyped({ label, text, url }: TypedLink): LexicalNode[] | 
 
 /** The root without the typed definitions of `gone` that no text points to any more. */
 export function dropTypedDefinitions(root: unknown, gone: LinkAddresses): unknown {
-  const drops = unusedDefinitions(textsOf(root), gone);
+  const drops = unusedDefinitions(
+    inlineRuns(root).map((children) => readInline(children).text),
+    gone
+  );
 
   const walk = (node: unknown): unknown[] => {
     const isFixed = isRecord(node) && (node.type === "code" || node.type === "tablecell");
@@ -266,8 +299,9 @@ export function dropTypedDefinitions(root: unknown, gone: LinkAddresses): unknow
       return children.length || !node.children.length ? [{ ...node, children }] : [];
     }
 
-    const { pieces, text } = readInline(node.children);
-    const dropped = linkDefinitions(text).filter(drops);
+    const run = readInline(node.children);
+    const { pieces, text } = run;
+    const dropped = definitionsOfRun(run).filter(drops);
 
     if (!dropped.length) return [{ ...node, children: node.children.flatMap(walk) }];
     const children = keptAround(pieces, text, dropped);
