@@ -1,0 +1,699 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { MockLanguageModelV3 } from "ai/test";
+import { sanitizeConfig } from "payload";
+import {
+  BlocksFeature,
+  CodeBlock,
+  EXPERIMENTAL_TableFeature,
+  lexicalEditor,
+} from "@payloadcms/richtext-lexical";
+import { introspectSchema } from "../src/schema/introspector.js";
+import { createContentEditorTools } from "../src/agent/content/contentEditor.js";
+import { describeChanges } from "../src/agent/content/changeFacts.js";
+import {
+  collectDocumentLinks,
+  collectLinksInText,
+  findLinkIssues,
+  linksIn,
+  unlinkByUrl,
+} from "../src/agent/content/links.js";
+import { validateLexical } from "../src/agent/content/lexicalEngine.js";
+import { keptNotes } from "../src/agent/content/richElements.js";
+import { createRichTextTools } from "../src/agent/content/richtextTools.js";
+import { createDocumentRewriteTools } from "../src/agent/content/documentRewrite.js";
+import { linkInventory } from "../src/agent/tools/listLinks.js";
+import { createImportArticleTool } from "../src/agent/tools/importArticle.js";
+import { safeFetch } from "../src/agent/tools/web.js";
+import { withContentAgent } from "../src/mcpLayer/index.js";
+import type { SchemaContext } from "../src/types.js";
+
+vi.mock("../src/agent/tools/web.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/agent/tools/web.js")>()),
+  safeFetch: vi.fn(),
+}));
+
+const text = (value: string, format = 0) => ({
+  type: "text",
+  version: 1,
+  text: value,
+  format,
+  detail: 0,
+  mode: "normal",
+  style: "",
+});
+const element = (type: string, children: unknown[], extra: Record<string, unknown> = {}) => ({
+  type,
+  version: 1,
+  direction: null,
+  format: "",
+  indent: 0,
+  ...extra,
+  children,
+});
+const p = (...children: unknown[]) => element("paragraph", children);
+const body = (...children: unknown[]) => ({ root: element("root", children) });
+const autolink = (url: string) =>
+  element("autolink", [text(url)], { fields: { url, linkType: "custom", newTab: false } });
+const cell = (value: string, extra: Record<string, unknown> = {}) =>
+  element("tablecell", [p(text(value))], {
+    headerState: 0,
+    colSpan: 1,
+    rowSpan: 1,
+    backgroundColor: null,
+    ...extra,
+  });
+const row = (...cells: unknown[]) => element("tablerow", cells);
+const table = (...rows: unknown[]) => element("table", rows, { colWidths: [120, 240] });
+
+const embed = { slug: "embed", fields: [{ name: "markup", type: "code", required: true }] };
+const sample = {
+  slug: "sample",
+  fields: [
+    { name: "syntax", type: "select", options: ["typescript", "bash", "plaintext"] },
+    { name: "file", type: "text" },
+    { name: "source", type: "code", required: true },
+  ],
+};
+
+type FieldName = "rich" | "premade" | "plain" | "embeds";
+
+let config: any;
+let schema: SchemaContext;
+
+beforeAll(async () => {
+  const withBlocks = (blocks: unknown[], tables: boolean) =>
+    lexicalEditor({
+      features: ({ defaultFeatures }) => [
+        ...defaultFeatures,
+        ...(tables ? [EXPERIMENTAL_TableFeature()] : []),
+        BlocksFeature({ blocks: blocks as any }),
+      ],
+    });
+
+  config = await sanitizeConfig({
+    secret: "x",
+    db: { defaultIDType: "number", init: () => ({}) },
+    editor: lexicalEditor({}),
+    collections: [
+      {
+        slug: "entries",
+        versions: { drafts: true },
+        fields: [
+          { name: "name", type: "text" },
+          { name: "rich", type: "richText", editor: withBlocks([embed, sample], true) },
+          { name: "premade", type: "richText", editor: withBlocks([CodeBlock()], false) },
+          { name: "plain", type: "richText" },
+          { name: "embeds", type: "richText", editor: withBlocks([embed], false) },
+          {
+            name: "buttons",
+            type: "array",
+            fields: [
+              { name: "label", type: "text" },
+              { name: "href", type: "text" },
+            ],
+          },
+        ],
+      },
+    ],
+  } as any);
+  schema = introspectSchema(config);
+});
+
+const fields = () => schema.collections.find(({ slug }) => slug === "entries")!.fields;
+const opts = { toolCallId: "t", messages: [] } as any;
+
+function open(field: FieldName, ...children: unknown[]) {
+  const doc: any = { id: 1, [field]: body(...children) };
+  const workspace: any = {
+    ref: { current: doc },
+    collection: "entries",
+    original: structuredClone(doc),
+  };
+  const tools = createRichTextTools(workspace, schema, { config });
+
+  return {
+    workspace,
+    nodes: () => workspace.ref.current[field].root.children as any[],
+    view: async (mode = "surgical"): Promise<any> =>
+      tools.viewRichText.execute!({ ref: field, mode } as any, opts),
+    apply: async (input: Record<string, unknown>): Promise<any> =>
+      tools.applyRichText.execute!({ ref: field, mode: "surgical", ...input } as any, opts),
+    valid: async () =>
+      validateLexical(
+        workspace.ref.current[field],
+        config,
+        fields().find(({ name }) => name === field)
+      ),
+  };
+}
+
+const plain = (node: any): string =>
+  node.type === "linebreak" ? "\n" : (node.text ?? (node.children ?? []).map(plain).join(""));
+const cellTexts = (node: any): string[][] =>
+  node.children.map((line: any) => line.children.map((entry: any) => plain(entry)));
+
+const OMNI = "https://site.test/omni";
+const TABLE =
+  "| Plan | Price |\n| --- | ---: |\n| Basic | [10](https://site.test/p) |\n| Pro \\| Max | **20** |";
+const CODE =
+  'const a = [1](2);\n\n  if (a) {\n    // "<b>" stays\n  }\n# not a heading\n| no | table |';
+
+describe("links typed as Markdown", () => {
+  it.each([
+    ["[a word](/x)", "a word", "/x"],
+    ["[**bold** word](/x)", "bold word", "/x"],
+    ["[a [b] c](/x)", "a [b] c", "/x"],
+    ["[a\\]b](/x)", "a]b", "/x"],
+    ["[snake_case_name](/x)", "snake_case_name", "/x"],
+    ["[wiki](https://w.test/Foo_(bar))", "wiki", "https://w.test/Foo_(bar)"],
+    ["[t](/x 'a title')", "t", "/x"],
+    ['[t](</x y> "a title")', "t", "/x y"],
+    ["[![alt text](/i.png)](/x)", "alt text", "/x"],
+    ["[two\nlines](/x)", "two\nlines", "/x"],
+  ])("reads the anchor and the address of %s", (markdown, anchor, url) => {
+    const found = collectLinksInText(`See ${markdown} now`, "f");
+
+    expect(found.map((link) => [link.text, link.url])).toEqual([[anchor, url]]);
+    const inRichText = collectDocumentLinks(fields(), { plain: body(p(text(`See ${markdown}`))) });
+
+    expect(inRichText).toEqual([
+      { fieldRef: "plain", linkType: "custom", url, text: anchor, source: "markdown" },
+    ]);
+  });
+
+  it("takes no link from code or from an image", () => {
+    const value = "`[a](/x)` and ![b](/y)\n\n```\n[c](/z)\n```";
+
+    expect(collectLinksInText(value, "f")).toEqual([]);
+    expect(linksIn(body(p(text("[a](/x)", 16)), element("code", [text("[b](/y)")])))).toEqual([]);
+  });
+
+  it("finds one that is split over text nodes, and one whose address the editor linked", () => {
+    const doc = {
+      plain: body(
+        p(text("See ["), text("bold", 1), text(` words](${OMNI}) here`)),
+        p(text("And [omni]("), autolink(OMNI), text(") there"))
+      ),
+    };
+
+    expect(linkInventory(fields(), doc as any, "d").links).toMatchObject([
+      { text: "bold words", url: OMNI, source: "markdown", field: "plain" },
+      { text: "omni", url: OMNI, source: "markdown", field: "plain" },
+    ]);
+  });
+
+  it("gives a URL field the label next to it", () => {
+    const doc = { buttons: [{ id: "a", label: "Read more", href: OMNI }] };
+
+    expect(collectDocumentLinks(fields(), doc)).toMatchObject([
+      { text: "Read more", url: OMNI, source: "urlField" },
+    ]);
+  });
+
+  it("reports no damage when a new link is written next to a typed one", async () => {
+    const field = open("plain", p(text(`Don't over-architect for [omnichannel](${OMNI}) yet.`)));
+    const result = await field.apply({
+      mode: "transform",
+      segments: { 0: `Don't [over-architect](/new) for [omnichannel](${OMNI}) yet.` },
+    });
+
+    expect(result).toMatchObject({ ok: true, linksCreated: 2 });
+    const { original, ref } = field.workspace;
+
+    expect(describeChanges(fields(), original, ref.current)).toEqual([
+      'plain: link added on "over-architect" -> /new',
+      "plain: 1 link(s) typed as text became real links",
+    ]);
+    expect(findLinkIssues(fields(), original, ref.current).retargeted).toEqual([]);
+  });
+
+  it("reports no damage to that paragraph when the same edit adds other text", async () => {
+    const field = open("plain", p(text(`Don't over-architect for [omnichannel](${OMNI}) yet.`)));
+
+    await field.apply({
+      edits: [
+        {
+          key: "0",
+          action: "replace",
+          expectedText: "over-architect",
+          markdown: `Don't [over-architect](/new) for [omnichannel](${OMNI}) yet.\n\nA new line.`,
+        },
+      ],
+    });
+    const { original, ref } = field.workspace;
+    const changes = describeChanges(fields(), original, ref.current);
+
+    expect(changes).toContain('plain: text added "A new line."');
+    expect(changes.join("\n")).not.toContain("Don't");
+  });
+
+  it("makes every typed link of a field real in one call, and keeps the formats", async () => {
+    const field = open(
+      "plain",
+      p(text("See ["), text("bold", 1), text(` words](${OMNI}) here`)),
+      element("heading", [text("And [omni]("), autolink(OMNI), text(")")], { tag: "h2" }),
+      p(text("[**strong** one](/x) and [bad](javascript:x)"))
+    );
+    const result = await field.apply({ mode: "transform", convertLinks: true });
+
+    expect(result).toMatchObject({ ok: true, linksCreated: 3 });
+    const [first, second, third] = field.nodes();
+
+    expect(first.children.map((node: any) => node.type)).toEqual(["text", "link", "text"]);
+    expect(first.children[1].children.map((node: any) => [node.text, node.format])).toEqual([
+      ["bold", 1],
+      [" words", 0],
+    ]);
+    expect(second.children.map((node: any) => node.type)).toEqual(["text", "link"]);
+    expect(third.children[0].children[0]).toMatchObject({ text: "strong", format: 1 });
+    expect(plain(third)).toBe("strong one and [bad](javascript:x)");
+    expect(await field.valid()).toMatchObject({ ok: true, validated: true });
+    expect(
+      describeChanges(fields(), field.workspace.original, field.workspace.ref.current)
+    ).toEqual(["plain: 3 link(s) typed as text became real links"]);
+    const again = await field.apply({ mode: "transform", convertLinks: true });
+
+    expect(again.error).toContain("Nothing was written");
+  });
+
+  it("refuses a replace that drops a typed link, and unlinks one that is dead", async () => {
+    const field = open("plain", p(text(`Read [omnichannel](${OMNI}) first.`)));
+    const dropped = await field.apply({
+      edits: [{ key: "0", action: "replace", markdown: "Read it first.", expectedText: "Read" }],
+    });
+
+    expect(dropped.error).toContain(OMNI);
+    expect(unlinkByUrl(fields(), field.workspace.ref.current, new Set([OMNI]))).toBe(1);
+    expect(plain(field.nodes()[0])).toBe("Read omnichannel first.");
+  });
+
+  it("writes links with brackets, formats and balanced parentheses as link nodes", async () => {
+    const field = open("plain", p(text("Start")));
+
+    await field.apply({
+      edits: [
+        {
+          key: "0",
+          action: "insertAfter",
+          markdown:
+            "A [**b** c](https://w.test/Foo_(bar)) and [![pic](/i.png)](/x) and ![i](/i_a_.png)",
+        },
+      ],
+    });
+    const [, added] = field.nodes();
+    const links = added.children.filter((node: any) => node.type === "link");
+
+    expect(links.map((node: any) => [plain(node), node.fields.url])).toEqual([
+      ["b c", "https://w.test/Foo_(bar)"],
+      ["pic", "/x"],
+    ]);
+    expect(links[0].children[0]).toMatchObject({ text: "b", format: 1 });
+    expect(plain(added)).toBe("A b c and pic and ![i](/i_a_.png)");
+  });
+});
+
+describe("a Markdown table", () => {
+  const insert = {
+    edits: [{ key: "0", action: "insertAfter", markdown: `Before\n\n${TABLE}\n\nAfter` }],
+  };
+
+  it("becomes the table of an editor that has one, with every cell", async () => {
+    const field = open("rich", p(text("Start")));
+
+    expect(await field.apply(insert)).toMatchObject({ ok: true });
+    const [, before, added, after] = field.nodes();
+
+    expect([plain(before), plain(after)]).toEqual(["Before", "After"]);
+    expect(cellTexts(added)).toEqual([
+      ["Plan", "Price"],
+      ["Basic", "10"],
+      ["Pro | Max", "20"],
+    ]);
+    expect(added.children[0].children[0].headerState).toBe(1);
+    expect(added.children[1].children[1].children[0].format).toBe("right");
+    expect(added.children[1].children[1].children[0].children[0].type).toBe("link");
+    expect(added.children[2].children[1].children[0].children[0].format).toBe(1);
+    expect(await field.valid()).toMatchObject({ ok: true, validated: true });
+    expect((await field.view()).content).toContain(TABLE);
+  });
+
+  it("stays in full as text where the editor has none, and the person is told", async () => {
+    const field = open("plain", p(text("Start")));
+    const result = await field.apply(insert);
+
+    expect(result.keptAsText).toEqual([expect.stringContaining('"plain" has no table')]);
+    expect(field.nodes().some((node) => node.type === "table")).toBe(false);
+    const kept = field.nodes()[2];
+
+    expect(plain(kept).split("\n")).toEqual([
+      "| Plan | Price |",
+      "| --- | ---: |",
+      "| Basic | 10 |",
+      "| Pro \\| Max | 20 |",
+    ]);
+    expect(kept.children.find((node: any) => node.type === "link").fields.url).toBe(
+      "https://site.test/p"
+    );
+    const { workspace } = field;
+
+    expect(keptNotes(workspace.keptAsText, workspace.ref.current)).toHaveLength(1);
+    expect(keptNotes(workspace.keptAsText, { plain: body(p(text("Start"))) })).toEqual([]);
+  });
+
+  it("keeps the cells and settings an edit does not touch", async () => {
+    const field = open(
+      "rich",
+      table(
+        row(cell("Plan", { headerState: 1 }), cell("Price", { headerState: 1 })),
+        row(cell("Basic", { backgroundColor: "#eee" }), element("tablecell", [p(text("10", 8))])),
+        row(cell("Pro"), cell("20", { backgroundColor: "#ddd" }))
+      )
+    );
+    const { content } = await field.view();
+
+    expect(content).toContain("| Plan | Price |\n| --- | --- |\n| Basic | 10 |\n| Pro | 20 |");
+    const result = await field.apply({
+      edits: [
+        {
+          key: "0",
+          action: "replace",
+          expectedType: "table",
+          markdown: "| Plan | Price |\n|---|---|\n| Basic | 10 |\n| Team | 15 |\n| Pro | 25 |",
+        },
+      ],
+    });
+
+    expect(result.error).toBeUndefined();
+    const [edited] = field.nodes();
+
+    expect(cellTexts(edited)).toEqual([
+      ["Plan", "Price"],
+      ["Basic", "10"],
+      ["Team", "15"],
+      ["Pro", "25"],
+    ]);
+    expect(edited.colWidths).toEqual([120, 240]);
+    expect(edited.children[1].children[0].backgroundColor).toBe("#eee");
+    expect(edited.children[1].children[1].children[0].children[0].format).toBe(8);
+    expect(await field.valid()).toMatchObject({ ok: true, validated: true });
+  });
+
+  it("loses no cell without a clear order, and goes when the order is clear", async () => {
+    const field = open(
+      "rich",
+      table(row(cell("A"), cell("B")), row(cell("C"), cell("D"))),
+      p(text("End"))
+    );
+    const shorter = { key: "0", action: "replace", markdown: "| A | B |\n|---|---|" };
+    const refused = await field.apply({ edits: [{ ...shorter, expectedType: "table" }] });
+
+    expect(refused.error).toContain('"C", "D"');
+    const meant = await field.apply({
+      edits: [{ ...shorter, expectedType: "table", expectedText: "C" }],
+    });
+
+    expect(meant.error).toBeUndefined();
+    expect(cellTexts(field.nodes()[0])).toEqual([["A", "B"]]);
+    const removed = await field.apply({
+      edits: [{ key: "0", action: "remove", expectedType: "table" }],
+    });
+
+    expect(removed.error).toBeUndefined();
+    expect(field.nodes()).toHaveLength(1);
+  });
+
+  it("refuses to rewrite a table Markdown cannot carry, and shows its text", async () => {
+    const field = open("rich", table(row(cell("Wide", { colSpan: 2 })), row(cell("C"), cell("D"))));
+
+    expect((await field.view()).content).toContain("Wide");
+    const result = await field.apply({
+      edits: [
+        {
+          key: "0",
+          action: "replace",
+          expectedType: "table",
+          markdown: "| Wide | |\n|---|---|\n| C | E |",
+        },
+      ],
+    });
+
+    expect(result.error).toContain('mode:"transform"');
+    expect(cellTexts(field.nodes()[0])).toEqual([["Wide"], ["C", "D"]]);
+  });
+});
+
+describe("a Markdown code block", () => {
+  const insert = {
+    edits: [
+      { key: "0", action: "insertAfter", markdown: `Before\n\n\`\`\`ts\n${CODE}\n\`\`\`\n\nAfter` },
+    ],
+  };
+
+  it("becomes the code block of the editor, and never an embed", async () => {
+    const field = open("rich", p(text("Start")));
+
+    expect((await field.apply(insert)).keptAsText).toBeUndefined();
+    const added = field.nodes()[2];
+
+    expect(added.fields).toMatchObject({ blockType: "sample", syntax: "typescript", source: CODE });
+    expect(added.fields.id).toMatch(/^[0-9a-f]{24}$/u);
+    expect(field.nodes()).toHaveLength(4);
+    expect(await field.valid()).toMatchObject({ ok: true, validated: true });
+    expect((await field.view()).content).toContain(`\`\`\`typescript\n${CODE}\n\`\`\``);
+  });
+
+  it("becomes the code block that Payload ships", async () => {
+    const field = open("premade", p(text("Start")));
+
+    await field.apply(insert);
+    expect(field.nodes()[2].fields).toMatchObject({
+      blockType: "Code",
+      language: "typescript",
+      code: CODE,
+    });
+  });
+
+  it.each(["plain", "embeds"] as const)(
+    "stays in full as text in the field %s, and the person is told",
+    async (name) => {
+      const field = open(name, p(text("Start")));
+      const result = await field.apply(insert);
+
+      expect(result.keptAsText).toEqual([expect.stringContaining("no code block")]);
+      const kept = field.nodes()[2];
+
+      expect(kept.type).toBe("paragraph");
+      expect(plain(kept)).toBe(CODE);
+      expect(kept.children[0].format).toBe(16);
+    }
+  );
+
+  it("keeps the other fields of the block when its code is replaced", async () => {
+    const field = open("rich", {
+      type: "block",
+      version: 2,
+      format: "",
+      fields: { id: "b1", blockType: "sample", syntax: "bash", file: "run.sh", source: "ls" },
+    });
+    const edit = { key: "0", action: "replace", expectedType: "block" };
+
+    expect(
+      (await field.apply({ edits: [{ ...edit, markdown: "```\nls -la\n\npwd\n```" }] })).error
+    ).toBeUndefined();
+    expect(field.nodes()[0].fields).toEqual({
+      id: "b1",
+      blockType: "sample",
+      syntax: "bash",
+      file: "run.sh",
+      source: "ls -la\n\npwd",
+    });
+    const prose = await field.apply({ edits: [{ ...edit, markdown: "No code." }] });
+
+    expect(prose.error).toContain('"block"');
+  });
+
+  it("says when the block has no such language", async () => {
+    const field = open("rich", p(text("Start")));
+    const result = await field.apply({
+      edits: [{ key: "0", action: "insertAfter", markdown: "~~~cobol\nMOVE A TO B.\n~~~" }],
+    });
+
+    expect(result.keptAsText[0]).toContain('"cobol"');
+    expect(field.nodes()[1].fields).toMatchObject({ syntax: "plaintext", source: "MOVE A TO B." });
+  });
+});
+
+describe("the content editor of the chat", () => {
+  it("reports content that stayed text to the person, with the saved draft", async () => {
+    let doc: any = { id: 1, name: "n", plain: body(p(text("Start"))), _status: "draft" };
+    const io: any = {
+      transports: () => ({ read: "local", write: "local", create: "local" }),
+      lockRefusal: async () => null,
+      read: async () => ({ doc: structuredClone(doc) }),
+      write: async (_target: unknown, { patch }: any) => {
+        doc = { ...doc, ...patch };
+
+        return { doc: structuredClone(doc) };
+      },
+      list: async () => ({ docs: [], totalDocs: 0, totalPages: 1 }),
+    };
+    const call = (toolName: string, input: unknown) => ({
+      type: "tool-call",
+      toolCallId: toolName,
+      toolName,
+      input: JSON.stringify(input),
+    });
+    const steps = [
+      call("applyRichText", {
+        ref: "plain",
+        mode: "surgical",
+        edits: [{ key: "0", action: "insertAfter", markdown: TABLE }],
+      }),
+      call("finishEdit", { summary: "Added." }),
+    ];
+    const count = (total: number) => ({ total, noCache: total, cacheRead: 0, cacheWrite: 0 });
+    const model = new MockLanguageModelV3({
+      doGenerate: async ({ responseFormat }: any) =>
+        ({
+          content:
+            responseFormat?.type === "json"
+              ? [{ type: "text", text: '{"approved":true,"reason":"ok"}' }]
+              : [steps.shift() ?? { type: "text", text: "done" }],
+          finishReason: { unified: "tool-calls", raw: undefined },
+          usage: { inputTokens: count(1), outputTokens: { total: 1, text: 1, reasoning: 0 } },
+          warnings: [],
+        }) as any,
+    });
+    const tools: any = createContentEditorTools({ io, schema, config, model } as any);
+    const result = await tools.editContent.execute(
+      { collection: "entries", id: "1", instruction: "Add the plans." },
+      opts
+    );
+
+    expect(result.issues).toContainEqual(expect.stringContaining('"plain" has no table'));
+    expect(result.summary).toContain("no table");
+    expect(plain(doc.plain.root.children[1])).toContain("| Plan | Price |");
+  });
+});
+
+describe("the other ways to write Markdown", () => {
+  it("append sends a table and code to the mode that can write them", async () => {
+    const workspace: any = {
+      ref: { current: { id: 1, name: "n", rich: body(p(text("Start"))) } },
+      collection: "entries",
+    };
+
+    workspace.original = structuredClone(workspace.ref.current);
+    const tools: any = createDocumentRewriteTools(workspace, schema);
+
+    for (const markdown of [TABLE, `Text\n\n\`\`\`ts\na\n\nb\n\`\`\``]) {
+      const { token } = await tools.readDocumentText.execute({}, opts);
+      const result = await tools.applyDocumentText.execute(
+        { token, append: { rich: markdown } },
+        opts
+      );
+
+      expect(JSON.stringify(result)).toContain("insertAfter");
+      expect(workspace.ref.current.rich.root.children).toHaveLength(1);
+    }
+  });
+
+  it.each(["rich", "plain"] as const)("import keeps tables and code in %s", async (name) => {
+    vi.mocked(safeFetch).mockResolvedValue({
+      res: new Response(
+        `<html><head><title>T</title></head><body><article><p>Intro</p>
+        <table><thead><tr><th>Plan</th><th>Price</th></tr></thead>
+        <tbody><tr><td> Basic
+          plan</td><td><a href="/p">10</a></td></tr></tbody></table>
+        <pre><code class="language-ts">if (a) {
+
+  b();
+}
+</code></pre></article></body></html>`,
+        { status: 200 }
+      ),
+      finalUrl: "https://site.test/a",
+    });
+    const create = vi.fn(async (_target: unknown, { data }: any) => ({ doc: { id: 5, ...data } }));
+    const tool = createImportArticleTool(
+      { create, transports: () => ({ create: "local" }) } as any,
+      schema
+    );
+    const result: any = await tool.execute!(
+      { url: "https://site.test/a", collection: "entries", bodyField: name },
+      opts
+    );
+    const [, grid, code] = (create.mock.calls[0][1].data as any)[name].root.children;
+
+    if (name === "rich") {
+      expect(cellTexts(grid)).toEqual([
+        ["Plan", "Price"],
+        ["Basic plan", "10"],
+      ]);
+      expect(grid.children[0].children[0].headerState).toBe(1);
+      expect(code.fields).toMatchObject({ syntax: "typescript", source: "if (a) {\n\n  b();\n}" });
+      expect(result.warnings ?? []).toEqual([]);
+    } else {
+      expect(plain(grid)).toBe("| Plan | Price |\n| --- | --- |\n| Basic plan | 10 |");
+      expect(plain(code)).toBe("if (a) {\n\n  b();\n}");
+      expect(result.warnings).toEqual([
+        expect.stringContaining("no table"),
+        expect.stringContaining("no code block"),
+      ]);
+    }
+  });
+
+  it("the MCP layer writes them and names what stayed text", async () => {
+    const stored = {
+      id: 1,
+      rich: body(p(text("Start"))),
+      plain: body(p(text("Start"))),
+      _status: "draft",
+    };
+    const update = vi.fn(async ({ data }: any) => ({ ...stored, ...data }));
+    const req: any = {
+      user: { id: 7 },
+      payload: {
+        config,
+        update,
+        find: async () => ({ docs: [], totalPages: 1, totalDocs: 0 }),
+        findByID: async () => structuredClone(stored),
+      },
+    };
+    const wrapped: any = withContentAgent({ collections: { entries: { enabled: true } } });
+
+    await wrapped.overrideAuth(req, async () => ({
+      id: 3,
+      user: { id: 7 },
+      entries: { find: true, create: true, update: true },
+    }));
+    const tool = wrapped.mcp.tools.find(({ name }: any) => name === "editDocument");
+    const markdown = `${TABLE}\n\n\`\`\`ts\nlet a;\n\`\`\``;
+    const answer = await tool.handler(
+      {
+        collection: "entries",
+        id: 1,
+        operations: [
+          { type: "insertText", ref: "rich", markdown },
+          { type: "insertText", ref: "plain", markdown },
+        ],
+      },
+      req,
+      {}
+    );
+    const out = JSON.parse(answer.content[0].text);
+
+    expect(out.status).toBe("savedWithIssues");
+    expect(out.issues).toEqual([
+      expect.stringContaining('"plain" has no table'),
+      expect.stringContaining('"plain" has no code block'),
+    ]);
+    const { data } = update.mock.calls[0][0];
+
+    expect(data.rich.root.children.map((node: any) => node.type)).toEqual([
+      "paragraph",
+      "table",
+      "block",
+    ]);
+  });
+});

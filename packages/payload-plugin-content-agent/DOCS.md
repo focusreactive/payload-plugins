@@ -277,7 +277,7 @@ The orchestrator receives these tools:
 
 | Tool | What it does | Present |
 |---|---|---|
-| `readDocument` | Reads one document or global: a summary of fields, the section structure without rich text bodies (`view: "outline"`), the full text in pages (`view: "text"`), every link (`view: "links"`), the saved versions with their dates and what each changed (`view: "history"`, through the Local API), or one raw field (`path`). | always |
+| `readDocument` | Reads one document or global: a summary of fields, the section structure without rich text bodies (`view: "outline"`), the full text in pages (`view: "text"`), every link, also one typed as `[text](address)` (`view: "links"`), the saved versions with their dates and what each changed (`view: "history"`, through the Local API), or one raw field (`path`). | always |
 | `listDocuments` | Lists documents with a `where` filter and the exact total. | always |
 | `findDocuments` | Finds documents by name across all collections. | always |
 | `searchContent` | Searches text inside content fields on the server. It also finds an address that a field stores percent-encoded (`a%2Db` for `a-b`). | always |
@@ -317,7 +317,7 @@ For one document, the edit card in the chat shows the status, the list of change
 | Tool | What it does | Present |
 |---|---|---|
 | `web` | `search` (DuckDuckGo) or `fetch` (a page as Markdown, up to 12000 characters). `fetch` takes only an address the agent found: in the conversation, in a search result or in a tool result. Any page of the site itself and of a site the person named is also allowed. | always |
-| `importArticle` | Imports an article from a URL as a draft with Lexical content. | always |
+| `importArticle` | Imports an article from a URL as a draft with Lexical content. Tables and code blocks become the elements of the editor of the field. Without one they stay in full as text, with a warning in the result. | always |
 
 ### Memory and history
 
@@ -350,7 +350,7 @@ Results of Payload MCP tools, `readDocument` and `listDocuments` are capped at 4
 How one edit works:
 
 1. The editor declares the expected outcome as criteria (`declareOutcome`), before it changes anything. Criteria types: `absent`, `present`, `nonEmpty`, `unchanged`, `changed`, `countAtMost`, `judgement`.
-2. It makes the changes. For prose in rich text it works on a keyed Markdown view of the Lexical tree and changes only the parts it must change. A named phrase, sentence or list item is removed by its text (`removeText`): a whole list item goes when its list keeps another item, and the list is numbered again. A surgical `remove` takes a whole node, so it is refused when its anchor is in only some entries of the node, for example one item of a list. A field with many values (`hasMany`) takes `add` and `remove` in `setValues`: they name only the entries that change, and every other entry stays, so the editor never types the list again.
+2. It makes the changes. For prose in rich text it works on a keyed Markdown view of the Lexical tree and changes only the parts it must change. A named phrase, sentence or list item is removed by its text (`removeText`): a whole list item goes when its list keeps another item, and the list is numbered again. A surgical `remove` takes a whole node, so it is refused when its anchor is in only some entries of the node, for example one item of a list. A field with many values (`hasMany`) takes `add` and `remove` in `setValues`: they name only the entries that change, and every other entry stays, so the editor never types the list again. A Markdown table and a fenced code block become the elements of the editor of the field (see [Known limits](#limits-and-known-limitations) for a field without them). A replaced table or code block keeps the settings of every part that did not change.
 3. It calls `finishEdit` with its summary of the work. The plugin checks the criteria against the document and runs the write checks below. For up to three rounds, a failed check sends the editor back to fix it. When the checks accept a changed document, the session ends with this call: the editor writes no separate final text.
 4. The code reads the kind of change from the two versions of the document. A change is `text` when only values inside existing fields changed and every rich text kept its nodes, links and embedded items. Every other change is `structure`: a reference, the set or order of rows or blocks, a node, a link.
 5. The Reviewer (one model call) reads the task, the diff and the open questions and gives a verdict. It runs for a `structure` change, for a translation, for a question the editor left to a reader, and for an edit with no declared outcome that the code checked. A `text` change with a checked outcome gets no Reviewer: the checks and the list of changes are the evidence. A rejection does not stop the save, so the Reviewer reads while the draft is written. The rejection is shown to the person with the draft. The telemetry has a `review_skipped` row for each edit without the Reviewer.
@@ -373,6 +373,7 @@ When one document is edited and the task needs a fact that only the person has, 
 | Links | Links that remain when the task asked to remove them. |
 | New internal links | A new link that matches no document. If the site returns 404 for it, the link is removed and its text is kept. If the plugin cannot check it, the link stays and is reported. Links that the person wrote in the task are never checked. |
 | Link labels | A label next to a link that loses the words naming the page the link opens, while the target stays. A link that is repointed at the document it is in. What the editor does not fix is put back as it was before the save and reported. A label that the person names with its old and new text is left alone. |
+| Table cells | A replaced table with fewer filled cells than before, unless the edit names the table by its text and its type. |
 | Unchanged with work left | A session that ends with an unchanged document while a declared `absent`, `countAtMost` or `itemRemoved` criterion fails. The editor is sent back two times at most. |
 | Empty sections | A section that ends with no content. Always blocks the save. |
 
@@ -791,6 +792,8 @@ Telemetry writes never delay the answer. Use `pruneContentAgentData` to delete o
 - **The rate limit is per process.** On serverless platforms, each instance counts separately.
 - **Schema introspection runs once per process.** Restart the server after you change the Payload config.
 - **New collections need a new MCP key scope.** Existing MCP API keys do not get access to new collections automatically.
+- **Tables and code blocks depend on the editor of the field.** Markdown becomes a table when the editor has the table feature. Code becomes a code node, or a block with one `code` field and a `select` of languages. A block with a `code` field and no choice of languages can be an embed that the page runs, so the agent does not use it. Without a matching element the content stays in full as text, and the edit is reported with an issue for a person.
+- **A table with merged cells, lists, media or document links** is not rewritten from Markdown. The agent changes its words cell by cell.
 - **Only Lexical rich text is supported.** Slate fields are visible to the agent but read only.
 - **`getMcpServerTools` connects to streamable HTTP MCP servers only.**
 

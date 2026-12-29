@@ -9,6 +9,7 @@ import { documentLockKey, withDocumentLock } from "../agent/content/documentLock
 import { noDraftsRefusal } from "../agent/content/draftsOnly.js";
 import { savedNothing } from "../agent/content/editor/state.js";
 import { localeStateBeforeWrite } from "../agent/content/localeState.js";
+import { keptNotes } from "../agent/content/richElements.js";
 import { buildChangedFields } from "../agent/content/schemaValues.js";
 import { createWorkspaceTools, fieldsForTarget } from "../agent/content/workspaceTools.js";
 import { assessUpdateRisk } from "../agent/tools/review.js";
@@ -31,8 +32,8 @@ The operations, each an object with \`type\` (${OPERATION_TYPES.join(", ")}):
 - { type: "insertItem", path, blockType?, fields?, afterId?, index?, sameTitle? }: adds a block to a blocks field (\`blockType\` is its slug) or a row to an array (no \`blockType\`). \`fields\` holds the content of the new item: plain values, the rows of its nested arrays, and a rich text field as Markdown text. It goes to the end, or after the item \`afterId\`, or to the 0-based \`index\` (\`afterId\` wins when both are sent; an index past the end puts the item last). An item added in this call has no id you can use in a later operation of the same call: read the outline again first. An item with the same title as an existing one is refused unless \`sameTitle\` is true.
 - { type: "moveItem", path, id, toIndex }: moves one block or row to the 0-based position \`toIndex\`.
 - { type: "replaceText", ref, find, replace, all? }: replaces the exact string \`find\` inside one text or rich text field; the structure stays. \`find\` must occur once in the field; with \`all: true\` every occurrence is replaced. In rich text the string must lie inside one run of the same formatting: a string that crosses bold, italic or a link is not found, so use replacePart for it. A link address that holds \`find\` is replaced and counted too.
-- { type: "insertText", ref, markdown, after? | before? | at? }: adds Markdown (paragraphs, headings, lists, links) to a rich text field: after or before the part that holds the plain text fragment \`after\` or \`before\`, or \`at\` "start" or "end". Without a place it goes to the end.
-- { type: "replacePart", ref, match, markdown }: replaces one whole part of a rich text field (a paragraph, a heading, a list), the one that holds the plain text fragment \`match\`, with \`markdown\`. The Markdown must keep the links the part has.
+- { type: "insertText", ref, markdown, after? | before? | at? }: adds Markdown (paragraphs, headings, lists, links, tables, fenced code blocks) to a rich text field: after or before the part that holds the plain text fragment \`after\` or \`before\`, or \`at\` "start" or "end". Without a place it goes to the end.
+- { type: "replacePart", ref, match, markdown }: replaces one whole part of a rich text field (a paragraph, a heading, a list), the one that holds the plain text fragment \`match\`, with \`markdown\`. The Markdown must keep the links the part has, and every cell of a table. Where the editor of the field has no table or code block, that content stays in full as text and \`issues\` says so.
 
 A fragment must be in exactly one part of the field. With \`preview: true\` nothing is written: the call returns the changes and the issues the same operations would give. The result has \`status\`: "saved", "savedWithIssues" when the draft is saved and \`issues\` lists what a person should check (tell the person about them), or "unchanged" when the operations left the document as it was and nothing was saved. \`changes\` lists what changed. When the site keeps a history of the content agent, a person can review and discard the change in the admin.`;
 
@@ -200,6 +201,8 @@ async function editOpenDocument(session: Session): Promise<unknown> {
 
   if (destructive) return { error: destructive };
   const { blocking, issues } = await checkEdit({ schema, io, fields, before, after, probeLink });
+
+  issues.push(...keptNotes(workspace.keptAsText, after));
 
   if (blocking.length) return { error: `Nothing was written. ${blocking.join(" ")}` };
   const changes = describeChanges(fields, before, after);

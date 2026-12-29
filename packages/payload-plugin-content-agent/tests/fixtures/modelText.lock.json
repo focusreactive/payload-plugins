@@ -9,7 +9,7 @@
   },
   "prompts": {
     "current date note": "6b005a24e9de3492349146becaeb9006ee6d27f5534c6b955984e5d9d8c6986e",
-    "contentEditor": "92347e4f2396b827956802d75f029e078b5ab787497217bfceb0b2720c774433",
+    "contentEditor": "34f57e9572d5a306b07d9ab1931f44cc0e978ed2b751034d48e0f9b4dfca9a4a",
     "reviewer": "b18d3ade5314c907167826df9120cc2241264bb19566a99168d628e56fb5643c",
     "curator": "39cb1c5cb40d405da94528c47fe2417baba2955440c9c3e73c3e2658868329cb",
     "distillation": "9bf8b82acade51ac39c6e465ccd0530c1a26dc68d7ae9cd62811da999555a40f",
@@ -113,7 +113,7 @@
   },
   "editor tools": {
     "applyDocumentText": "262d717acaccd18f046f9570b41ce7e1caee04b03a7817eb652539fac541b09c",
-    "applyRichText": "86eca394cc0e155952dc0bfc2c87b9d83910ea87dcb74bc16da364a2b0bb7276",
+    "applyRichText": "6eaf115a497ff79345459df5093510f8608adcc828b8e1b36fc2e0cb08a8a09c",
     "askPerson": "41baa3d7a7384fc1e32abd97cdf5c6f898f9346826f25b4cee69f29d39eb78b7",
     "declareOutcome": "fea39af457bacc45544e59b0c49e799508edd18911f4bf95612ba3d1d4cf614b",
     "getEditableContent": "589c61433cc2684db7db33e87794448be78ab467ae46acf59a6218dc8bf8d7af",
@@ -129,7 +129,7 @@
   },
   "editor tools, single locale": {
     "applyDocumentText": "262d717acaccd18f046f9570b41ce7e1caee04b03a7817eb652539fac541b09c",
-    "applyRichText": "86eca394cc0e155952dc0bfc2c87b9d83910ea87dcb74bc16da364a2b0bb7276",
+    "applyRichText": "6eaf115a497ff79345459df5093510f8608adcc828b8e1b36fc2e0cb08a8a09c",
     "askPerson": "41baa3d7a7384fc1e32abd97cdf5c6f898f9346826f25b4cee69f29d39eb78b7",
     "declareOutcome": "fea39af457bacc45544e59b0c49e799508edd18911f4bf95612ba3d1d4cf614b",
     "getEditableContent": "589c61433cc2684db7db33e87794448be78ab467ae46acf59a6218dc8bf8d7af",
@@ -152,7 +152,7 @@
   "MCP layer tools": {
     "addDocument": "95bb92a24ffd7f5548dfcac130241bc8f17785745ecc47af99f4aa942eed1dd6",
     "checkLinks": "98b9c8b5bffda985440cd6ff5e39dfc2d1cf868f8df047a9b31ea168776997a6",
-    "editDocument": "e4842b5049d711c01a5862b8d973c4ad20855ddfc986fa58a813d88650b9ce98",
+    "editDocument": "d26def19ae34a939b8f3e550c0810d2284e59c10c30de66f81ddb5775a6027b7",
     "getSchemaInfo": "038e2e1b7d2ad5516f4b1b0b4bf78d5e2ad1a7e3564dff097f0a2a8fd3ac070b",
     "listDocuments": "a027e4d9c3eeafe8324a4eb290310617ae7adba566510725aabf7d40df119bf3",
     "lookupDocuments": "225431da48d83fb9f5b2bee5983fe6d97ee4ca44dbc9e2788188fefcfdf5fc21",
@@ -166,7 +166,7 @@
     "saveDocument": "8613ed6fbad7c5f275451c6a20db9ce9dccea8bba9e01a4ec4f956b6c4479198"
   },
   "rich text tools": {
-    "applyRichText": "86eca394cc0e155952dc0bfc2c87b9d83910ea87dcb74bc16da364a2b0bb7276",
+    "applyRichText": "6eaf115a497ff79345459df5093510f8608adcc828b8e1b36fc2e0cb08a8a09c",
     "trimRichText": "074992759d5b24a2eaa4453bd39edb50e5b1a1ccb4bc74c822f2f6793bba4496",
     "viewRichText": "834327509bbcdc3fb88a2ab8ca2c516af2d63b6851f9ea636be0f7f12cf7bd30"
   }

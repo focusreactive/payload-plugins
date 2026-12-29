@@ -5,9 +5,12 @@ import {
   getByPath,
   isObjectLike,
   parsePath,
+  resolveFieldAtPath,
   setByPath,
 } from "./discovery.js";
 import { eachNestedRoot, rootOf } from "./lexicalEngine.js";
+import { findMarkdownLinks, replaceMarkdownLinks } from "./markdownSyntax.js";
+import { inlineSegments, replaceTypedLinks } from "./typedLinks.js";
 
 export interface LinkRef {
   fieldRef: string;
@@ -20,7 +23,7 @@ export interface LinkRef {
 
 function anchorText(node: unknown): string {
   if (!isObjectLike(node)) return "";
-  if (node.type === "text" && typeof node.text === "string") return node.text;
+  if (typeof node.text === "string") return node.text;
   const children: unknown[] = Array.isArray(node.children) ? node.children : [];
 
   return children.map(anchorText).join("");
@@ -59,7 +62,18 @@ export function collectLinksInRichText(value: unknown, fieldRef: string): LinkRe
       return;
     }
 
-    if (Array.isArray(node.children)) node.children.forEach(walk);
+    const segments = inlineSegments(node);
+
+    if (segments)
+      for (const segment of segments) {
+        if (segment.kind === "node") walk(segment.node);
+        else {
+          const { text, url } = segment;
+
+          out.push({ fieldRef, linkType: "custom", url, text, source: "markdown" });
+        }
+      }
+    else if (Array.isArray(node.children)) node.children.forEach(walk);
     if (node.fields && typeof node.fields === "object") eachNestedRoot(node.fields, walk);
   };
 
@@ -68,7 +82,6 @@ export function collectLinksInRichText(value: unknown, fieldRef: string): LinkRe
   return out;
 }
 
-const MD_LINK = /\[([^\]]*)\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/gu;
 const BARE_URL = /https?:\/\/[^\s<>"'()\]]+[^\s<>"'()\].,;:!?]/gu;
 const WHOLE_URL = /^\s*(https?:\/\/\S+|\/[^\s]*)\s*$/u;
 
@@ -78,21 +91,40 @@ export function collectLinksInText(value: unknown, fieldRef: string): LinkRef[] 
   const whole = WHOLE_URL.exec(value);
 
   if (whole) return [{ fieldRef, linkType: "custom", url: whole[1], text: "", source: "urlField" }];
-  const taken = new Set<string>();
 
-  for (const match of value.matchAll(MD_LINK)) {
-    const url = match[2].replace(/^<|>$/gu, "");
+  for (const { url, text } of findMarkdownLinks(value))
+    out.push({ fieldRef, linkType: "custom", url, text, source: "markdown" });
+  const outside = replaceMarkdownLinks(value, () => " ");
+  const taken = new Set(out.map((link) => link.url));
 
-    taken.add(url);
-    out.push({ fieldRef, linkType: "custom", url, text: match[1], source: "markdown" });
-  }
-
-  for (const match of value.matchAll(BARE_URL)) {
+  for (const match of outside.matchAll(BARE_URL)) {
     if (taken.has(match[0])) continue;
     out.push({ fieldRef, linkType: "custom", url: match[0], text: match[0], source: "bareUrl" });
   }
 
   return out;
+}
+
+const PAYLOAD_ROW_FIELDS = new Set(["id", "blockName"]);
+
+/** The label that stands next to a URL in its row or group, when exactly one text can be it. */
+function labelOf(fields: SchemaField[], doc: unknown, ref: string): string {
+  const path = parsePath(ref);
+  const parent = getByPath(doc, path.slice(0, -1));
+
+  if (path.length < 2 || !isObjectLike(parent)) return "";
+  const texts = Object.entries(parent).flatMap(([name, value]) => {
+    const isText =
+      !PAYLOAD_ROW_FIELDS.has(name) &&
+      typeof value === "string" &&
+      value.trim() !== "" &&
+      !WHOLE_URL.test(value) &&
+      resolveFieldAtPath(fields, doc, [...path.slice(0, -1), name])?.field?.type === "text";
+
+    return isText ? [value] : [];
+  });
+
+  return texts.length === 1 ? texts[0] : "";
 }
 
 // Leaves marked `embeddedInRichText` are skipped: walking the parent rich text already reaches
@@ -110,11 +142,15 @@ export function collectDocumentLinks(fields: SchemaField[], doc: unknown): LinkR
       out.push(
         ...collectLinksInRichText(value, leaf.ref).map((link) => ({
           ...link,
-          source: "richText" as const,
+          source: link.source ?? ("richText" as const),
         }))
       );
     } else if (typeof leaf.value === "string") {
-      out.push(...collectLinksInText(leaf.value, leaf.ref));
+      out.push(
+        ...collectLinksInText(leaf.value, leaf.ref).map((link) =>
+          link.source === "urlField" ? { ...link, text: labelOf(fields, doc, leaf.ref) } : link
+        )
+      );
     }
   }
 
@@ -160,6 +196,7 @@ export function findLinkIssues(
     }
 
     for (const link of afterLinks) {
+      if (link.source === "urlField") continue;
       const texts = beforeByKey.get(linkKey(link));
 
       if (!texts?.length) continue;
@@ -357,9 +394,16 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
       return Array.isArray(node.children) ? node.children.flatMap(walkRichText) : [];
     }
 
-    const out: Record<string, unknown> = { ...node };
+    const out: Record<string, unknown> = {
+      ...replaceTypedLinks(node, (link) => {
+        if (!urls.has(link.url)) return null;
+        unlinked++;
 
-    if (Array.isArray(node.children)) out.children = node.children.flatMap(walkRichText);
+        return link.label;
+      }),
+    };
+
+    if (Array.isArray(out.children)) out.children = out.children.flatMap(walkRichText);
 
     if (
       node.fields &&
@@ -391,13 +435,12 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
 
       if (unlinked > before) setByPath(doc, path, next);
     } else if (typeof leaf.value === "string" && leaf.value.includes("](")) {
-      const replaced = leaf.value.replace(MD_LINK, (match: string, text: string, url: string) => {
-        const clean = url.replace(/^<|>$/gu, "");
-
-        if (!urls.has(clean)) return match;
+      const { value } = leaf;
+      const replaced = replaceMarkdownLinks(value, ({ url, labelStart, labelEnd }) => {
+        if (!urls.has(url)) return null;
         unlinked++;
 
-        return text;
+        return value.slice(labelStart, labelEnd);
       });
 
       if (replaced !== leaf.value) setByPath(doc, path, replaced);

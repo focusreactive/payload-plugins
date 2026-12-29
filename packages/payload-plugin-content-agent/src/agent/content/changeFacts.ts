@@ -2,6 +2,7 @@ import type { SchemaField } from "../../types.js";
 import { isRecord } from "../../borders.js";
 import { collectContentFields, getByPath, isObjectLike, parsePath, rowId } from "./discovery.js";
 import { rootOf } from "./lexicalEngine.js";
+import { inlineSegments } from "./typedLinks.js";
 
 const MAX_LINES = 12;
 const EXCERPT = 60;
@@ -9,7 +10,7 @@ const EXCERPT = 60;
 /** `block` numbers the paragraph, heading or list item that holds the segment. */
 type Seg =
   | { kind: "text"; text: string; block: number }
-  | { kind: "link"; url: string; text: string; block: number };
+  | { kind: "link"; url: string; text: string; block: number; typed?: boolean };
 
 const isInline = (node: unknown): boolean =>
   isRecord(node) && (node.type === "text" || node.type === "link" || node.type === "autolink");
@@ -72,7 +73,14 @@ function segments(value: unknown): Seg[] {
 
     if (Array.isArray(node.children)) {
       if (node.children.some(isInline)) block += 1;
-      node.children.forEach(walk);
+      const typed = inlineSegments(node);
+
+      if (typed)
+        for (const segment of typed) {
+          if (segment.kind === "node") walk(segment.node);
+          else out.push({ kind: "link", url: segment.url, text: segment.text, block, typed: true });
+        }
+      else node.children.forEach(walk);
     }
 
     if (node.fields && typeof node.fields === "object")
@@ -185,11 +193,50 @@ function surplus(list: Seg[], other: Seg[]): Seg[] {
   });
 }
 
+function blockTexts(list: Seg[]): Map<number, string> {
+  const texts = new Map<number, string>();
+
+  for (const { block, text } of list) texts.set(block, (texts.get(block) ?? "") + text);
+
+  return texts;
+}
+
+/** A new link cuts the text of its paragraph into pieces: the words are the same, so the pieces
+ * are no change of the text. */
+function inChangedBlocks(changed: Seg[], own: Seg[], other: Seg[]): Seg[] {
+  const left = [...blockTexts(other).values()];
+  const same = new Set<number>();
+
+  for (const [block, text] of blockTexts(own)) {
+    const at = left.indexOf(text);
+
+    if (at < 0) continue;
+    same.add(block);
+    left.splice(at, 1);
+  }
+
+  return changed.filter(({ block }) => !same.has(block));
+}
+
+const typedLinks = (list: Seg[]): number =>
+  list.filter((segment) => segment.kind === "link" && segment.typed).length;
+
+function madeRealLine(ref: string, before: Seg[], after: Seg[]): string[] {
+  const keys = countKeys(after.filter((segment) => segment.kind === "link" && !segment.typed));
+  const made = before.filter(
+    (segment) => segment.kind === "link" && segment.typed && keys.has(segKey(segment))
+  );
+  const count = Math.min(made.length, typedLinks(before) - typedLinks(after));
+
+  return count > 0 ? [`${ref}: ${count} link(s) typed as text became real links`] : [];
+}
+
 function describeRichText(ref: string, before: unknown, after: unknown): string[] {
   const beforeSegments = segments(before);
   const afterSegments = segments(after);
 
-  if (beforeSegments.map(segKey).join("\n") === afterSegments.map(segKey).join("\n")) return [];
+  if (beforeSegments.map(segKey).join("\n") === afterSegments.map(segKey).join("\n"))
+    return madeRealLine(ref, beforeSegments, afterSegments);
   const gone = surplus(beforeSegments, afterSegments);
   const came = surplus(afterSegments, beforeSegments);
   const bText = beforeSegments.map((segment) => segment.text).join("");
@@ -203,10 +250,20 @@ function describeRichText(ref: string, before: unknown, after: unknown): string[
     Seg,
     { kind: "link" }
   >[];
-  const lines = linkLines(ref, goneLinks, cameLinks);
+  const lines = [
+    ...linkLines(ref, goneLinks, cameLinks),
+    ...madeRealLine(ref, beforeSegments, afterSegments),
+  ];
 
   if (!textSame) {
-    lines.push(...textLines(ref, gone, came, [bText.length, aText.length]));
+    lines.push(
+      ...textLines(
+        ref,
+        inChangedBlocks(gone, beforeSegments, afterSegments),
+        inChangedBlocks(came, afterSegments, beforeSegments),
+        [bText.length, aText.length]
+      )
+    );
   } else if (!lines.length) {
     lines.push(`${ref}: formatting or node boundaries changed, text identical`);
   }

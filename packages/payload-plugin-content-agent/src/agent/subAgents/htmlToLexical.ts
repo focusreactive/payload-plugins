@@ -1,5 +1,12 @@
 import { parseHTML } from "linkedom";
 import { isUsableLinkUrl, opensInNewTab } from "../content/linkUrl.js";
+import {
+  HEADER_COLUMN,
+  HEADER_ROW,
+  cellElement,
+  codeElement,
+  tableElement,
+} from "../content/richElements.js";
 
 interface ImportedTextNode {
   type: "text";
@@ -20,7 +27,9 @@ interface ImportedElementNode {
     | "listitem"
     | "link"
     | "linebreak"
-    | "horizontalrule";
+    | "horizontalrule"
+    | "table"
+    | "code";
   [key: string]: unknown;
 }
 
@@ -310,17 +319,83 @@ function quoteNodes(element: Element): ImportedNode[] {
   return nodes;
 }
 
+const LANGUAGE_CLASS = /(?:^|\s)(?:language|lang|highlight-source)-([\w+#-]+)/u;
+
+function codeLanguage(element: Element): string {
+  const code = element.querySelector("code");
+
+  return (
+    [code, element, element.parentElement]
+      .map((node) => LANGUAGE_CLASS.exec(node?.getAttribute("class") ?? "")?.[1])
+      .find(Boolean) ?? ""
+  );
+}
+
 function preNodes(element: Element): ImportedNode[] {
-  const nodes: ImportedNode[] = [];
-  const text = element.textContent?.trim();
+  element.querySelectorAll("br").forEach((lineBreak) => lineBreak.replaceWith("\n"));
+  const code = (element.textContent ?? "").replace(/^[ \t]*\n/u, "").trimEnd();
 
-  if (text) {
-    for (const line of text.split("\n")) {
-      if (line.trim()) nodes.push(makeParagraph([textNode(line, 16)]));
-    }
-  }
+  return code.trim() ? [codeElement(code, codeLanguage(element)) as ImportedElementNode] : [];
+}
 
-  return nodes;
+const BLOCK_CONTENT = "h1,h2,h3,h4,h5,h6,p,ul,ol,blockquote,pre,div,article,section,hr";
+
+function cellNodes(cell: Element): ImportedNode[] {
+  const nodes = cell.querySelector(BLOCK_CONTENT) ? childBlockNodes(cell) : paragraphNodes(cell);
+
+  return nodes.map((node) => (node.type === "paragraph" ? tidyParagraph(node) : node));
+}
+
+/** The source of a cell is indented and broken into lines, which a reader never sees. */
+function tidyParagraph(node: ImportedElementNode): ImportedElementNode {
+  const children = (node.children as ImportedNode[]).map((child) =>
+    child.type === "text" ? { ...child, text: child.text.replace(/\s+/gu, " ") } : child
+  );
+  const first = children[0];
+  const last = children[children.length - 1];
+
+  if (first?.type === "text") first.text = first.text.trimStart();
+  if (last?.type === "text") last.text = last.text.trimEnd();
+
+  return {
+    ...node,
+    children: children.filter((child) => child.type !== "text" || child.text !== ""),
+  };
+}
+
+const spanOf = (cell: Element, name: string): number => {
+  const span = Number(cell.getAttribute(name));
+
+  return Number.isInteger(span) && span > 1 && span <= 1000 ? span : 1;
+};
+
+function headerStateOf(cell: Element, row: Element): number {
+  if (cell.tagName.toLowerCase() !== "th") return 0;
+
+  return row.querySelector("td") ? HEADER_COLUMN : HEADER_ROW;
+}
+
+/** A table that only places parts of a page is not data: its cells are read one after another. */
+const isLayoutTable = (table: Element): boolean =>
+  table.getAttribute("role") === "presentation" ||
+  table.querySelector("table") !== null ||
+  table.querySelectorAll("td,th").length < 2;
+
+function tableNodes(table: Element): ImportedNode[] {
+  if (isLayoutTable(table)) return childBlockNodes(table);
+  const caption = table.querySelector("caption");
+
+  const rows = Array.from(table.querySelectorAll("tr"), (row) =>
+    Array.from(row.querySelectorAll("td,th"), (cell) =>
+      cellElement(cellNodes(cell) as unknown as Record<string, unknown>[], {
+        headerState: headerStateOf(cell, row),
+        colSpan: spanOf(cell, "colspan"),
+        rowSpan: spanOf(cell, "rowspan"),
+      })
+    )
+  ).filter((cells) => cells.length > 0);
+
+  return [...(caption ? paragraphNodes(caption) : []), tableElement(rows) as ImportedElementNode];
 }
 
 function processNode(element: Element): ImportedNode[] {
@@ -334,6 +409,7 @@ function processNode(element: Element): ImportedNode[] {
   if (tag === "ul" || tag === "ol") return listNodes(element);
   if (tag === "blockquote") return quoteNodes(element);
   if (tag === "pre") return preNodes(element);
+  if (tag === "table") return tableNodes(element);
   if (tag === "hr") return [{ type: "horizontalrule", version: 1 }];
 
   return childBlockNodes(element);

@@ -5,6 +5,7 @@ import type { SchemaField } from "../../types.js";
 import { UNSPACED_SCRIPT } from "../../words.js";
 import { inlineMarkupError } from "./editorFit.js";
 import { isUsableLinkUrl, opensInNewTab, unusableLinkError } from "./linkUrl.js";
+import { findMarkdownLinks, holdsBlockElement, maskCode, plainLabel } from "./markdownSyntax.js";
 
 /** A Lexical node read from a document. Projects add node types, so only the shape is known. */
 export type LexicalNode = Record<string, unknown>;
@@ -206,10 +207,11 @@ export function collectTextNodes(content: unknown): TextNodeRef[] {
   return refs;
 }
 
-const INLINE_MARKDOWN_RE = /\[([^\]\n]+)\]\(([^\s)]+)\)|\*\*([^*\n]+?)\*\*/gu;
+const BOLD_RE = /\*\*(?=\S)([^\n]*?[^\s*])\*\*(?!\*)/gu;
 const BLOCK_MARKDOWN_RE = /^\s*(#{1,6}\s|[-*+]\s|\d+\.\s|>\s|```)/u;
 
 const TEXT_FORMAT_BOLD = 1;
+const TEXT_FORMAT_CODE = 16;
 
 function textNodeLike(template: LexicalNode | undefined, text: string, extraFormat = 0): TextNode {
   return {
@@ -223,45 +225,90 @@ function textNodeLike(template: LexicalNode | undefined, text: string, extraForm
   };
 }
 
-function linkNodeFor(url: string, child: TextNode): InlineLinkNode {
+function linkNodeFor(url: string, children: TextNode[]): InlineLinkNode {
   return {
     type: "link",
     fields: { url, newTab: opensInNewTab(url), linkType: "custom" },
     format: "",
     indent: 0,
     version: 3,
-    children: [child],
+    children,
   };
+}
+
+interface InlineMark {
+  start: number;
+  end: number;
+  innerStart: number;
+  innerEnd: number;
+  url?: string;
+}
+
+/** The outermost links and bold runs of a text, in order. What stands in code is text. */
+function inlineMarks(value: string): InlineMark[] {
+  const links = findMarkdownLinks(value).filter(({ text }) => text.trim() !== "");
+  const bold = [...maskCode(value).matchAll(BOLD_RE)]
+    .map((match) => ({ start: match.index, end: match.index + match[0].length }))
+    .filter(({ start, end }) =>
+      links.every(
+        (link) => end <= link.start || start >= link.end || (start < link.start && end > link.end)
+      )
+    )
+    .map(({ start, end }) => ({ start, end, innerStart: start + 2, innerEnd: end - 2 }));
+  const outerLinks = links
+    .filter((link) => !bold.some(({ start, end }) => start < link.start && end > link.end))
+    .map(({ start, end, labelStart, labelEnd, url }) => ({
+      start,
+      end,
+      innerStart: labelStart,
+      innerEnd: labelEnd,
+      url,
+    }));
+
+  return [...bold, ...outerLinks].sort((x, y) => x.start - y.start);
 }
 
 export function inlineNodesFromMarkdown(
   value: string,
   template: LexicalNode | undefined
 ): { nodes: InlineNode[]; links: number; bold: number; unusableUrl?: string } | null {
-  INLINE_MARKDOWN_RE.lastIndex = 0;
-  if (!INLINE_MARKDOWN_RE.test(value)) return null;
-  INLINE_MARKDOWN_RE.lastIndex = 0;
+  const marks = inlineMarks(value);
+
+  if (!marks.length) return null;
   const nodes: InlineNode[] = [];
   let links = 0;
   let bold = 0;
   let last = 0;
   let unusableUrl: string | undefined;
 
-  for (const match of value.matchAll(INLINE_MARKDOWN_RE)) {
-    const start = match.index ?? 0;
+  for (const { start, end, innerStart, innerEnd, url } of marks) {
+    const inner = value.slice(innerStart, innerEnd);
 
     if (start > last) nodes.push(textNodeLike(template, value.slice(last, start)));
 
-    if (match[1] !== undefined) {
-      if (!isUsableLinkUrl(match[2])) unusableUrl ??= match[2];
-      nodes.push(linkNodeFor(match[2], textNodeLike(template, match[1])));
-      links += 1;
-    } else {
-      nodes.push(textNodeLike(template, match[3], TEXT_FORMAT_BOLD));
+    if (url === undefined) {
+      const strong = textNodeLike(template, inner, TEXT_FORMAT_BOLD);
+      const nested = inlineNodesFromMarkdown(inner, strong);
+
+      nodes.push(...(nested?.nodes ?? [strong]));
+      links += nested?.links ?? 0;
+      unusableUrl ??= nested?.unusableUrl;
       bold += 1;
+    } else {
+      if (!isUsableLinkUrl(url)) unusableUrl ??= url;
+      const label = inlineNodesFromMarkdown(inner, template);
+
+      nodes.push(
+        linkNodeFor(
+          url,
+          label?.nodes.filter(isTextNode) ?? [textNodeLike(template, plainLabel(inner))]
+        )
+      );
+      bold += label?.bold ?? 0;
+      links += 1;
     }
 
-    last = start + match[0].length;
+    last = end;
   }
 
   if (last < value.length) nodes.push(textNodeLike(template, value.slice(last)));
@@ -269,7 +316,14 @@ export function inlineNodesFromMarkdown(
   return { nodes, links, bold, ...(unusableUrl ? { unusableUrl } : {}) };
 }
 
-export const startsWithBlockMarkdown = (value: string): boolean => BLOCK_MARKDOWN_RE.test(value);
+/** Markdown that needs a node of its own: a heading, a list, a quote, a table or a code block. */
+export const holdsBlockMarkdown = (value: string): boolean =>
+  BLOCK_MARKDOWN_RE.test(value) || holdsBlockElement(value);
+
+/** Text that shows code: Markdown and tags in it are its own characters. */
+export const isCodeText = (block: unknown, node: TextNode): boolean =>
+  (isRecord(block) && block.type === "code") ||
+  (typeof node.format === "number" && (node.format & TEXT_FORMAT_CODE) > 0);
 
 export function writeTextNode(
   block: unknown,
@@ -277,9 +331,15 @@ export function writeTextNode(
   value: string,
   { label, field }: { label: string; field?: SchemaField }
 ): { error: string } | { node: TextNode; links: number; bold: number } {
-  if (BLOCK_MARKDOWN_RE.test(value)) {
+  if (isCodeText(block, node)) {
+    node.text = value;
+
+    return { node, links: 0, bold: 0 };
+  }
+
+  if (holdsBlockMarkdown(value)) {
     return {
-      error: `${label} starts with block markdown ("${value.trim().slice(0, 12)}…") - a heading, list item, quote or code fence cannot be created from inside a text segment; it would be stored as literal characters. Use the surgical mode of this field (viewRichText mode:"surgical") and insert or replace the node with that markdown.`,
+      error: `${label} holds block markdown ("${value.trim().slice(0, 12)}…") - a heading, list item, quote, table or code fence cannot be created from inside a text segment; it would be stored as literal characters. Use the surgical mode of this field (viewRichText mode:"surgical") and insert or replace the node with that markdown.`,
     };
   }
 

@@ -4,6 +4,9 @@ import { parsePath, getByPath, setByPath } from "../discovery.js";
 import { keyedMarkdownView, type SurgicalEdit } from "../../subAgents/lexicalMarkdown.js";
 import { editorFitError } from "../editorFit.js";
 import { collectTextNodes, validateLexical, type TextNode } from "../lexicalEngine.js";
+import type { KeptAsText } from "../richElements.js";
+import { convertTypedLinks } from "../typedLinks.js";
+import type { SchemaField } from "../../../types.js";
 import { ensureNonEmptyRichText } from "../schemaValues.js";
 import { sharedFieldRefusal } from "../sharedField.js";
 import {
@@ -24,6 +27,7 @@ export interface ApplyRichTextInput {
   nodeCount?: number;
   fixGlued?: boolean;
   removeText?: string;
+  convertLinks?: boolean;
 }
 
 function droppedNodesError(
@@ -235,6 +239,39 @@ const expectedNodeCount = (
   nodeCount ??
   (Object.keys(segments ?? {}).length ? transformCoverage.get(ref)?.nodeCount : undefined);
 
+/** Links typed as `[text](url)` become link nodes, and nothing else changes. */
+function convertLinks(
+  { workspace, transformCoverage, onApplied }: RichTextToolsContext,
+  { ref, mode, edits, segments, removeText, fixGlued }: ApplyRichTextInput,
+  { content, field }: { content: Record<string, unknown>; field: SchemaField }
+) {
+  if (mode !== "transform" || edits?.length || segments || removeText !== undefined || fixGlued)
+    return {
+      error: `Nothing was written: \`convertLinks\` is a call of its own. Send applyRichText({ ref: "${ref}", mode: "transform", convertLinks: true }), and the other changes in a second call.`,
+    };
+  const { content: updated, converted } = convertTypedLinks(content);
+
+  if (!converted)
+    return {
+      error: `Nothing was written: "${ref}" holds no link typed as [text](url) with a usable address.`,
+    };
+  const fitError = editorFitError(field, content, updated);
+
+  if (fitError) return { error: fitError };
+  if (!setByPath(workspace.ref.current, parsePath(ref), updated))
+    return { error: notWrittenError(ref) };
+  transformCoverage.delete(ref);
+  onApplied?.({ ref, mode });
+
+  return {
+    ok: true,
+    ref,
+    mode,
+    linksCreated: converted,
+    linksNote: `${converted} link(s) typed as text are real links now, with the same words and addresses. The segment indices have moved: view the field again before another transform edit.`,
+  };
+}
+
 async function applyRichText(context: RichTextToolsContext, input: ApplyRichTextInput) {
   const { workspace, config, onApplied } = context;
   const { ref, mode, edits, fixGlued } = input;
@@ -244,6 +281,7 @@ async function applyRichText(context: RichTextToolsContext, input: ApplyRichText
   const shared = sharedFieldRefusal(workspace, ref, resolved.localized);
 
   if (shared) return { error: shared };
+  if (input.convertLinks) return convertLinks(context, input, resolved);
   const before = gluedSegments(collectTextNodes(resolved.content));
 
   const plan = transformPlan(input, resolved.content, before.fix);
@@ -259,12 +297,13 @@ async function applyRichText(context: RichTextToolsContext, input: ApplyRichText
     let transformRefs: TextNode[] = [];
     let transformApplied = 0;
     let linksCreated = 0;
+    let kept: KeptAsText[] = [];
 
     if (mode === "surgical") {
-      const result = await applySurgical(context, resolved.content, edits);
+      const result = await applySurgical(context, resolved, edits);
 
       if ("error" in result) return { error: result.error };
-      updated = result.updated;
+      ({ updated, kept } = result);
     } else {
       const result = applyTransform(resolved.content, segments, expectedNodeCount(context, input));
 
@@ -311,13 +350,18 @@ async function applyRichText(context: RichTextToolsContext, input: ApplyRichText
       };
     }
 
+    workspace.keptAsText = [...(workspace.keptAsText ?? []), ...kept];
     onApplied?.({ ref, mode });
 
     return {
       ok: true,
       ref,
       mode,
-      view: await keyedMarkdownView(getByPath(workspace.ref.current, parsePath(ref))),
+      ...(kept.length ? { keptAsText: [...new Set(kept.map(({ note }) => note))] } : {}),
+      view: await keyedMarkdownView(
+        getByPath(workspace.ref.current, parsePath(ref)),
+        resolved.field
+      ),
       hint: "This is the field AFTER your edit, with fresh node indices - use it directly for the next surgical edit instead of calling viewRichText again.",
     };
   } catch (err) {
@@ -355,7 +399,7 @@ export function createApplyRichTextTool(context: RichTextToolsContext) {
               .string()
               .optional()
               .describe(
-                "The new content as markdown, not HTML. Required and not empty for replace, insertAfter and insertBefore. Omit it for remove."
+                "The new content as markdown, not HTML. A table (| a | b | with a |---|---| line) and a fenced code block (```) become the table and the code element of this editor; where it has none they stay as text and the result says so in `keptAsText`: name it in your summary. Required and not empty for replace, insertAfter and insertBefore. Omit it for remove."
               ),
             expectedText: z
               .string()
@@ -367,7 +411,7 @@ export function createApplyRichTextTool(context: RichTextToolsContext) {
               .string()
               .optional()
               .describe(
-                'Use instead of expectedText for text-less structural nodes (e.g. "upload", "block"): the target node\'s type.'
+                'Use instead of expectedText for structural nodes (e.g. "upload", "block", "table"): the target node\'s type.'
               ),
           })
         )
@@ -390,6 +434,12 @@ export function createApplyRichTextTool(context: RichTextToolsContext) {
         .optional()
         .describe(
           'mode:"transform" only. The exact text to remove from the field, as the task names it. The tool finds it (letter case and spacing aside) and removes it and nothing else; the result says how many occurrences it removed. Use it for every removal of a phrase, a sentence or a note: an index is not needed and an empty segment is refused.'
+        ),
+      convertLinks: z
+        .boolean()
+        .optional()
+        .describe(
+          'mode:"transform" only, in a call of its own. true: every link of the field that is typed as text, [words](address), becomes a real link with the same words and address. Nothing else changes.'
         ),
       fixGlued: z
         .boolean()
