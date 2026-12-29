@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-content-agent [0.2.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-content-agent@0.2.1...@focus-reactive/payload-plugin-content-agent@0.2.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **content-agent:** close the CodeQL findings ([3b92f19](https://github.com/focusreactive/payload-plugins/commit/3b92f19f4073f2e09c6fdf69b15e693181be5204))
+
 ## [0.2.1](https://github.com/focusreactive/payload-plugin-content-agent/compare/v0.2.0...v0.2.1) (2026-12-28)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-content-agent",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": false,
   "description": "AI content agent plugin for Payload CMS: a schema-aware assistant that reads and edits your content",
   "type": "module",
