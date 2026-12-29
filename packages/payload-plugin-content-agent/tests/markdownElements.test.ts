@@ -586,12 +586,97 @@ describe("links typed as Markdown", () => {
     });
     const field = open("plain", p(text("See [it][1].")), p(text("[1]: "), exact));
 
+    expect(linksIn(field.workspace.ref.current.plain)).toMatchObject([
+      { text: "it", url: "https://w.test/a/" },
+    ]);
     await field.apply({ mode: "transform", convertLinks: true });
+    expect(field.nodes()).toHaveLength(1);
     expect(field.nodes()[0].children[1].fields.url).toBe("https://w.test/a/");
     const words = open("plain", p(text("See [it][1].")), p(text("[1]: "), exact, text("-remark")));
 
     expect((await words.apply({ mode: "transform", convertLinks: true })).error).toBeDefined();
     expect(plain(words.nodes()[1])).toContain("-remark");
+  });
+
+  it("takes the address of a link from its own place, not from the title or the label", async () => {
+    const old = () => autolink("https://old.test");
+    const docs = "https://w.test/docs";
+    const cases = [
+      [p(text(`Read [it](${docs} "Moved from `), old(), text(' last year") now.'))],
+      [
+        p(
+          text("Read ["),
+          text("it"),
+          text("]("),
+          autolink(docs),
+          text(' "From '),
+          old(),
+          text('").')
+        ),
+      ],
+      [p(text("Read [it][1].")), p(text(`[1]: ${docs} "From `), old(), text('"'))],
+      [
+        p(text("Read [it][1].")),
+        p(text("[1]: "), autolink(docs), text(' "From '), old(), text('"')),
+      ],
+    ];
+
+    for (const content of cases) {
+      const field = open("plain", ...content);
+      const links = () =>
+        linksIn(field.workspace.ref.current.plain).map((link) => [link.text, link.url]);
+
+      expect(links()).toEqual([
+        ["it", docs],
+        ["https://old.test", "https://old.test"],
+      ]);
+      await field.apply({ mode: "transform", convertLinks: true });
+      expect(links()).toEqual([["it", docs]]);
+      const { original, ref } = field.workspace;
+
+      expect(describeChanges(fields(), original, ref.current).join("\n")).toContain("old.test");
+    }
+  });
+
+  it("unlinks an address and keeps the other link of its title", () => {
+    const other = autolink("https://other.test");
+    const doc: any = { plain: body(p(text('See [it](/dead "or '), other, text('") now.'))) };
+
+    unlinkByUrl(fields(), doc, new Set(["/dead"]));
+    expect(plain(doc.plain.root.children[0])).toBe("See it https://other.test now.");
+    expect(linksIn(doc.plain)).toMatchObject([{ url: "https://other.test" }]);
+  });
+
+  it("reads an address that goes on after the link the editor made of it", async () => {
+    const [half, rest] = ["https://w.test/@48.85", ",2.35,15z"];
+    const reference = open(
+      "plain",
+      p(text("See [the map][1].")),
+      p(text("[1]: "), autolink(half), text(rest))
+    );
+    const inline = open("plain", p(text("See [the map]("), autolink(half), text(`${rest}).`)));
+
+    for (const field of [reference, inline]) {
+      expect(linksIn(field.workspace.ref.current.plain)).toMatchObject([
+        { text: "the map", url: half + rest },
+      ]);
+      await field.apply({ mode: "transform", convertLinks: true });
+      expect(field.nodes()[0].children[1].fields.url).toBe(half + rest);
+    }
+  });
+
+  it("takes the exact address of a link node in an inline link", async () => {
+    const node = element("autolink", [text("www.w.test/a")], {
+      fields: { url: "https://www.w.test/a", linkType: "custom", newTab: false },
+    });
+    const field = open("plain", p(text("See [it]("), node, text(").")));
+
+    await field.apply({ mode: "transform", convertLinks: true });
+    expect(field.nodes()[0].children[1]).toMatchObject({
+      type: "link",
+      fields: { url: "https://www.w.test/a" },
+      children: [{ text: "it" }],
+    });
   });
 
   it("lets new text define an id again, and a definition stay in its paragraph", async () => {
@@ -636,6 +721,7 @@ describe("links typed as Markdown", () => {
     ]);
     expect(listed(text("[a](https://w.test/"), autolink(OMNI), text(")"))).toEqual([OMNI]);
     expect(listed(text("["), real(OMNI), text("](/x)"))).toEqual([OMNI]);
+    expect(listed(text('[a](/x "see '), real("/y", "words"), text('")'))).toEqual(["/y"]);
     const unused = [text("["), real(OMNI), text("][n]"), { type: "linebreak", version: 1 }];
 
     expect(listed(...unused, text("[n]: "), autolink("https://w.test/n"))).toEqual([

@@ -113,7 +113,7 @@
   },
   "editor tools": {
     "applyDocumentText": "262d717acaccd18f046f9570b41ce7e1caee04b03a7817eb652539fac541b09c",
-    "applyRichText": "b8d3d82040778d3ad5b9efb6006c394142c5bbdbf98cf91f2ab5660fc9206dfa",
+    "applyRichText": "f26c991748e575532163811d72970e161eb7a58a4c18b9836d94735ce4a24a0f",
     "askPerson": "41baa3d7a7384fc1e32abd97cdf5c6f898f9346826f25b4cee69f29d39eb78b7",
     "declareOutcome": "fea39af457bacc45544e59b0c49e799508edd18911f4bf95612ba3d1d4cf614b",
     "getEditableContent": "589c61433cc2684db7db33e87794448be78ab467ae46acf59a6218dc8bf8d7af",
@@ -129,7 +129,7 @@
   },
   "editor tools, single locale": {
     "applyDocumentText": "262d717acaccd18f046f9570b41ce7e1caee04b03a7817eb652539fac541b09c",
-    "applyRichText": "b8d3d82040778d3ad5b9efb6006c394142c5bbdbf98cf91f2ab5660fc9206dfa",
+    "applyRichText": "f26c991748e575532163811d72970e161eb7a58a4c18b9836d94735ce4a24a0f",
     "askPerson": "41baa3d7a7384fc1e32abd97cdf5c6f898f9346826f25b4cee69f29d39eb78b7",
     "declareOutcome": "fea39af457bacc45544e59b0c49e799508edd18911f4bf95612ba3d1d4cf614b",
     "getEditableContent": "589c61433cc2684db7db33e87794448be78ab467ae46acf59a6218dc8bf8d7af",
@@ -166,7 +166,7 @@
     "saveDocument": "8613ed6fbad7c5f275451c6a20db9ce9dccea8bba9e01a4ec4f956b6c4479198"
   },
   "rich text tools": {
-    "applyRichText": "b8d3d82040778d3ad5b9efb6006c394142c5bbdbf98cf91f2ab5660fc9206dfa",
+    "applyRichText": "f26c991748e575532163811d72970e161eb7a58a4c18b9836d94735ce4a24a0f",
     "trimRichText": "074992759d5b24a2eaa4453bd39edb50e5b1a1ccb4bc74c822f2f6793bba4496",
     "viewRichText": "834327509bbcdc3fb88a2ab8ca2c516af2d63b6851f9ea636be0f7f12cf7bd30"
   }

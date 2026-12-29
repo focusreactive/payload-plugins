@@ -457,7 +457,7 @@ export function createApplyRichTextTool(context: RichTextToolsContext) {
         .boolean()
         .optional()
         .describe(
-          'mode:"transform" only, in a call of its own. true: every link of the field that is typed as text, [words](address) or [words][id], becomes a real link with the same words and address. A definition line, [id]: address, goes when no text needs it any more. Nothing else changes.'
+          'mode:"transform" only, in a call of its own. true: every link of the field that is typed as text, [words](address) or [words][id], becomes a real link with the same words and address, without its "title". A definition line, [id]: address, goes when no text needs it any more. Nothing else changes.'
         ),
       fixGlued: z
         .boolean()

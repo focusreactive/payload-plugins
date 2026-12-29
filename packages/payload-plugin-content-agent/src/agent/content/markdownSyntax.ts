@@ -1,5 +1,11 @@
 import { isUsableLinkUrl } from "./linkUrl.js";
 
+/** Where an address stands in its text. */
+export interface AddressSpan {
+  from: number;
+  to: number;
+}
+
 export interface MarkdownLink {
   start: number;
   end: number;
@@ -10,6 +16,8 @@ export interface MarkdownLink {
   url: string;
   /** The id of the definition, `[id]: url`, that holds the address. */
   definition?: string;
+  /** Not set when a definition holds the address. */
+  address?: AddressSpan;
 }
 
 /** `[id]: url`: the address of every `[text][id]` in the same text. */
@@ -18,6 +26,7 @@ export interface LinkDefinition {
   url: string;
   start: number;
   end: number;
+  address: AddressSpan;
 }
 
 /** Addresses by definition id. */
@@ -94,7 +103,10 @@ function bareTarget(text: string): string {
 
 const TITLE_AND_END = /^(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?\s*\)/u;
 
-function targetAt(text: string, start: number): { url: string; end: number } | null {
+function targetAt(
+  text: string,
+  start: number
+): Pick<MarkdownLink, "url" | "end" | "address"> | null {
   const rest = text.slice(start, start + MAX_TARGET);
   const lead = /^\(\s*/u.exec(rest)?.[0].length ?? 0;
 
@@ -104,11 +116,18 @@ function targetAt(text: string, start: number): { url: string; end: number } | n
   const url = unescapeMarks(angled ? angled[1] : target).trim();
   const close = TITLE_AND_END.exec(rest.slice(lead + target.length));
 
-  return url && close ? { url, end: start + lead + target.length + close[0].length } : null;
+  if (!url || !close || close[0].includes(OBJECT_MARK)) return null;
+  const from = start + lead + (angled ? 1 : 0);
+
+  return {
+    url,
+    end: start + lead + target.length + close[0].length,
+    address: { from, to: from + (angled ? angled[1] : target).length },
+  };
 }
 
 const DEFINITION =
-  /^[ \t]*\[(?!\^)((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?(?:<([^<>\n]*)>|([^\s\uFFFC]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$/gmu;
+  /^([ \t]*\[(?!\^)((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?)(?:<([^<>\n]*)>|([^\s\uFFFC]+))(?:[ \t]+(?:"[^"\n\uFFFC]*"|'[^'\n\uFFFC]*'|\([^)\n\uFFFC]*\)))?[ \t]*\r?$/gmu;
 
 const definitionId = (label: string): string => label.trim().replace(/\s+/gu, " ").toLowerCase();
 
@@ -125,11 +144,14 @@ function definitionsIn(masked: string): LinkDefinition[] {
   if (!masked.includes("]:")) return [];
 
   return [...masked.matchAll(DEFINITION)].flatMap((match) => {
-    const [source, label, angled, bare] = match;
+    const [source, lead, label, angled, bare] = match;
     const url = unescapeMarks(angled ?? withoutEndMarks(bare)).trim();
+    const start = match.index;
+    const from = start + lead.length + (angled === undefined ? 0 : 1);
+    const address = { from, to: from + (angled ?? bare).length };
 
     return isUsableLinkUrl(url)
-      ? [{ id: definitionId(label), url, start: match.index, end: match.index + source.length }]
+      ? [{ id: definitionId(label), url, start, end: start + source.length, address }]
       : [];
   });
 }

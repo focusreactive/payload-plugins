@@ -21,6 +21,7 @@ import {
   definedAddresses,
   dropTypedDefinitions,
   inlineSegments,
+  linksOfTitle,
   replaceTypedLinks,
   typedAddresses,
 } from "./typedLinks.js";
@@ -395,6 +396,8 @@ export async function findUnresolvedNewLinks(
   return out;
 }
 
+const UNLINK_PASSES = 3;
+
 export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<string>): number {
   let unlinked = 0;
 
@@ -406,13 +409,11 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
     return true;
   };
 
-  const unlinkRoot = (root: unknown): unknown => {
+  const unlinkRoot = (root: unknown, passes = UNLINK_PASSES): unknown => {
+    const before = unlinked;
     const addresses = definedAddresses(root);
     // The definitions whose links lose their address.
     const released = new Map<string, string>();
-
-    const unlinkTyped = (node: Record<string, unknown>): Record<string, unknown> =>
-      replaceTypedLinks(node, (link) => (release(link, released) ? link.label : null), addresses);
 
     const walk = (node: unknown): unknown => {
       if (Array.isArray(node)) return node.flatMap(walk);
@@ -429,11 +430,15 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
         return Array.isArray(node.children) ? node.children.flatMap(walk) : [];
       }
 
-      let out = { ...unlinkTyped(node) };
+      const out = {
+        ...replaceTypedLinks(
+          node,
+          (link) => (release(link, released) ? [...link.label, ...linksOfTitle(link)] : null),
+          addresses
+        ),
+      };
 
-      // Typed brackets around a link node count as a link once the node is gone.
-      if (Array.isArray(out.children))
-        out = { ...unlinkTyped({ ...out, children: out.children.flatMap(walk) }) };
+      if (Array.isArray(out.children)) out.children = out.children.flatMap(walk);
 
       if (
         node.fields &&
@@ -452,7 +457,10 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
       return out;
     };
 
-    return dropTypedDefinitions(walk(root), released);
+    const next = dropTypedDefinitions(walk(root), released);
+
+    // Typed brackets around a link node count as a link once the node is gone.
+    return unlinked > before && passes > 1 ? unlinkRoot(next, passes - 1) : next;
   };
 
   for (const leaf of collectContentFields(fields, doc)) {
