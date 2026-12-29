@@ -28,6 +28,7 @@ jobs:
   release:
     name: Release
     needs: checks
+    # npm trusted publishing requires a GitHub-hosted runner.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

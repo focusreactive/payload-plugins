@@ -20,7 +20,7 @@ env:
 jobs:
   static:
     name: Build, types, lint, security
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -50,7 +50,7 @@ jobs:
 
   audit:
     name: Dependency audit
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -68,7 +68,7 @@ jobs:
 
   test-packages:
     name: Package tests
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -87,7 +87,7 @@ jobs:
 
   test-content-agent:
     name: Content agent tests (Node ${{ matrix.node }}, ${{ matrix.database }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -148,7 +148,7 @@ jobs:
 
   test-apps-sqlite:
     name: App tests (sqlite)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -176,7 +176,7 @@ jobs:
 
   test-cms:
     name: cms tests (Postgres)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     services:
       postgres:
