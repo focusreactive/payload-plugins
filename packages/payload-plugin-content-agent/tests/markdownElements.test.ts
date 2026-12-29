@@ -470,6 +470,70 @@ describe("links typed as Markdown", () => {
       linksCreated: 1,
     });
   });
+
+  it("takes only the first definition of an id, and keeps the link in a later one", async () => {
+    const [first, second] = ["https://w.test/first", "https://w.test/second"];
+    const doc = () => [
+      p(text("[Source]: "), autolink(first)),
+      p(text("[Source]: "), autolink(second)),
+      p(text("[Source]: internal interview")),
+    ];
+    const field = open("plain", ...doc());
+
+    expect(linksIn(field.workspace.ref.current.plain).map(({ url }) => url)).toEqual([
+      second,
+      first,
+    ]);
+    await field.apply({ mode: "transform", convertLinks: true });
+    expect(field.nodes().map(plain)).toEqual([`[Source]: ${second}`, "Source: internal interview"]);
+    expect(field.nodes()[0].children[1]).toMatchObject({ type: "autolink" });
+    const dead: any = {
+      name: `[Source]: ${first}\n[Source]: ${second}\n\nSee [source].`,
+      plain: body(...doc()),
+    };
+
+    unlinkByUrl(fields(), dead, new Set([first]));
+    expect(dead.name).toBe(`[Source]: ${second}\n\nSee source.`);
+    expect(linksIn(dead.plain).map(({ url }) => url)).toEqual([second]);
+  });
+
+  it("uses a definition that stands in the field already, and keeps it in a replace", async () => {
+    const field = open("plain", p(text("See [it][ref].")), p(text("[ref]: "), autolink(OMNI)));
+
+    await field.apply({
+      edits: [{ key: "0", action: "insertAfter", markdown: "Also [here][ref]." }],
+    });
+    expect(field.nodes()[1].children[1]).toMatchObject({ type: "link", fields: { url: OMNI } });
+    const replaced = await field.apply({
+      edits: [
+        {
+          key: "2",
+          action: "replace",
+          expectedText: "[ref]:",
+          markdown: `[ref]: ${OMNI}\n\nA new line.`,
+        },
+      ],
+    });
+
+    expect(replaced).toMatchObject({ ok: true });
+  });
+
+  it("lets no address run over a link node that touches it", async () => {
+    const link = element("link", [text("words")], {
+      fields: { url: "/real", linkType: "custom", newTab: false },
+    });
+    const field = open("plain", p(text("See [a][n].")), p(text(`[n]: ${OMNI}`), link));
+
+    expect(linksIn(field.workspace.ref.current.plain)).toMatchObject([{ url: "/real" }]);
+    const result = await field.apply({ mode: "transform", convertLinks: true });
+
+    expect(result.error).toContain("Nothing was written");
+  });
+
+  it("ends a label at a blank line, and takes no link out of the label of an image", () => {
+    expect(collectLinksInText("[a\n\nb](/x)", "f")).toEqual([]);
+    expect(collectLinksInText("![a [b](/x) c](/i.png)", "f")).toEqual([]);
+  });
 });
 
 describe("a Markdown table", () => {
@@ -804,7 +868,7 @@ describe("the other ways to write Markdown", () => {
       {
         token,
         text: { 1: "Start with [this][old]" },
-        append: { plain: "And [that][new] too.\n\n[new]: /new" },
+        append: { plain: "And [that][new] or [this][old] too.\n\n[new]: /new" },
       },
       opts
     );
@@ -813,8 +877,8 @@ describe("the other ways to write Markdown", () => {
       node.children.flatMap((child: any) => (child.type === "link" ? [child.fields.url] : []))
     );
 
-    expect(targets).toEqual(["/old", "/new"]);
-    expect(plain(nodes.at(-1))).toBe("And that too.");
+    expect(targets).toEqual(["/old", "/new", "/old"]);
+    expect(plain(nodes.at(-1))).toBe("And that or this too.");
   });
 
   it("append sends a table and code to the mode that can write them", async () => {

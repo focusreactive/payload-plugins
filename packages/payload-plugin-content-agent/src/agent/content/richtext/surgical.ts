@@ -319,7 +319,7 @@ function droppedLinksError(
     const kept = new Set([
       ...findMarkdownLinks(edit.markdown).map((link) => link.url),
       ...linkDefinitions(edit.markdown)
-        .filter(({ id }) => addresses.has(id))
+        .filter(({ id, url }) => addresses.get(id) === url)
         .map(({ url }) => url),
     ]);
     const dropped = [...new Set(had)].filter((url) => !kept.has(url));

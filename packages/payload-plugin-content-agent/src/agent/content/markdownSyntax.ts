@@ -24,6 +24,8 @@ export interface LinkDefinition {
 export type LinkAddresses = ReadonlyMap<string, string>;
 
 const MASK = "\u0000";
+/** Stands for a node that is no text, such as a real link: no address runs over it. */
+export const OBJECT_MARK = "\uFFFC";
 const MAX_LABEL = 1000;
 const MAX_TARGET = 2000;
 const ESCAPABLE = /\\([!-/:-@[-`{-~])/gu;
@@ -78,7 +80,7 @@ function bareTarget(text: string): string {
   let depth = 0;
   let i = 0;
 
-  for (; i < text.length && text[i] > " "; i += 1) {
+  for (; i < text.length && text[i] > " " && text[i] !== OBJECT_MARK; i += 1) {
     if (text[i] === "\\") i += 1;
     else if (text[i] === "(") depth += 1;
     else if (text[i] === ")") {
@@ -106,7 +108,7 @@ function targetAt(text: string, start: number): { url: string; end: number } | n
 }
 
 const DEFINITION =
-  /^[ \t]*\[(?!\^)((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?(?:<([^<>\n]*)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$/gmu;
+  /^[ \t]*\[(?!\^)((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?(?:<([^<>\n]*)>|([^\s\uFFFC]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$/gmu;
 
 const definitionId = (label: string): string => label.trim().replace(/\s+/gu, " ").toLowerCase();
 
@@ -141,10 +143,11 @@ function maskDefinitions(masked: string, definitions: LinkDefinition[]): string 
   return out + masked.slice(last);
 }
 
-/** Of the definitions with these ids, those that no part of the texts still points to. */
+/** Of the definitions with these addresses, those that no part of the texts still points to. A
+ * second definition of an id gives no address: it is text. */
 export function unusedDefinitions(
   texts: string[],
-  ids: ReadonlySet<string>
+  gone: LinkAddresses
 ): (definition: LinkDefinition) => boolean {
   const named = new Set(
     texts.flatMap((text) => {
@@ -157,7 +160,7 @@ export function unusedDefinitions(
     })
   );
 
-  return (definition) => ids.has(definition.id) && !named.has(definition.id);
+  return (definition) => gone.get(definition.id) === definition.url && !named.has(definition.id);
 }
 
 /** The first target of a Markdown link in the text that is not a usable URL. */
@@ -334,12 +337,12 @@ const inlineTarget = (url: string): string =>
  */
 export function plainFormMarkdown(markdown: string, addresses?: LinkAddresses): string {
   const text = markdown.replace(/\r\n?/gu, "\n");
-  const used = new Set<string>();
+  const used = new Map<string, string>();
   const inlined = replaceMarkdownLinks(
     text,
     ({ definition, labelStart, labelEnd: close, url }) => {
       if (definition === undefined) return null;
-      used.add(definition);
+      used.set(definition, url);
 
       return `[${text.slice(labelStart, close)}](${inlineTarget(url)})`;
     },

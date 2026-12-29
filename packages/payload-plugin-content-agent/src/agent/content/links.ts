@@ -397,10 +397,10 @@ export async function findUnresolvedNewLinks(
 export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<string>): number {
   let unlinked = 0;
 
-  const release = (link: MarkdownLink, released: Set<string>): boolean => {
+  const release = (link: MarkdownLink, released: Map<string, string>): boolean => {
     if (!urls.has(link.url)) return false;
     unlinked++;
-    if (link.definition !== undefined) released.add(link.definition);
+    if (link.definition !== undefined) released.set(link.definition, link.url);
 
     return true;
   };
@@ -408,7 +408,7 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
   const unlinkRoot = (root: unknown): unknown => {
     const addresses = typedAddresses(root);
     // The definitions whose links lose their address.
-    const released = new Set<string>();
+    const released = new Map<string, string>();
 
     const walk = (node: unknown): unknown => {
       if (Array.isArray(node)) return node.flatMap(walk);
@@ -473,7 +473,7 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
     } else if (typeof leaf.value === "string") {
       const { value } = leaf;
 
-      const released = new Set<string>();
+      const released = new Map<string, string>();
       const replaced = replaceMarkdownLinks(value, (link) =>
         release(link, released) ? value.slice(link.labelStart, link.labelEnd) : null
       );

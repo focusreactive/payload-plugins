@@ -5,6 +5,7 @@ import {
   addressesOf,
   findMarkdownLinks,
   linkDefinitions,
+  OBJECT_MARK,
   unusedDefinitions,
   type LinkAddresses,
   type LinkDefinition,
@@ -13,7 +14,6 @@ import {
 
 const INLINE_CODE = 16;
 const CODE_MARK = "\u0000";
-const OBJECT_MARK = "\uFFFC";
 
 interface Piece {
   node: unknown;
@@ -67,7 +67,10 @@ function readInline(children: unknown[]) {
         if (typeof node.format === "number" && node.format & INLINE_CODE)
           mask = CODE_MARK.repeat(part.length);
       } else if (node.type === "linebreak") part = "\n";
-      else if (isLink(node) && isOwnAddress(node)) part = textOf(node);
+      else if (isLink(node) && isOwnAddress(node)) {
+        part = textOf(node);
+        if (!/^$|[\s(<[]/u.test(shown.slice(-1))) mask = OBJECT_MARK.repeat(part.length);
+      }
     }
 
     pieces.push({ node, start: shown.length, end: shown.length + part.length });
@@ -135,8 +138,14 @@ export function typedAddresses(root: unknown): LinkAddresses {
 function parts(children: unknown[], addresses?: LinkAddresses): Array<unknown[] | TypedLink> {
   const { pieces, shown, text } = readInline(children);
   // Markdown has no link inside a link: a link node in the brackets is the one that counts.
-  const links = findMarkdownLinks(text, { shown, addresses }).filter(({ labelStart, labelEnd }) =>
-    slice(pieces, labelStart, labelEnd).every((node) => !isLink(node) || isOwnAddress(node))
+  const links = findMarkdownLinks(text, { shown, addresses }).filter(
+    ({ labelStart, labelEnd, url }) =>
+      slice(pieces, labelStart, labelEnd).every(
+        (node) =>
+          !isLink(node) ||
+          (isOwnAddress(node) &&
+            (node.type === "autolink" || bareAddress(textOf(node)) === bareAddress(url)))
+      )
   );
 
   if (!links.length) return [children];
@@ -182,8 +191,8 @@ function withoutDefinitions(
   const pushNodes = (from: number, to: number) =>
     segments.push(...slice(pieces, from, to).map((node) => ({ kind: "node" as const, node })));
 
-  for (const { id, start, end } of linkDefinitions(text)) {
-    if (!addresses?.has(id)) continue;
+  for (const { id, url, start, end } of linkDefinitions(text)) {
+    if (addresses?.get(id) !== url) continue;
     pushNodes(last, start);
     segments.push({ kind: "definition", text: text.slice(start, end) });
     last = end;
@@ -235,9 +244,9 @@ export function linkFromTyped({ label, text, url }: TypedLink): LexicalNode[] | 
   ];
 }
 
-/** The root without the typed definitions of these ids that no text points to any more. */
-export function dropTypedDefinitions(root: unknown, ids: ReadonlySet<string>): unknown {
-  const drops = unusedDefinitions(textsOf(root), ids);
+/** The root without the typed definitions of `gone` that no text points to any more. */
+export function dropTypedDefinitions(root: unknown, gone: LinkAddresses): unknown {
+  const drops = unusedDefinitions(textsOf(root), gone);
 
   const walk = (node: unknown): unknown[] => {
     const isFixed = isRecord(node) && (node.type === "code" || node.type === "tablecell");
@@ -283,7 +292,7 @@ export function convertTypedLinks(content: unknown): { content: unknown; convert
 
   if (!isRecord(content)) return { content, converted };
   const addresses = typedAddresses(content.root);
-  const references = new Set<string>();
+  const references = new Map<string, string>();
 
   const walk = (node: unknown): unknown => {
     if (!isRecord(node)) return node;
@@ -295,7 +304,7 @@ export function convertTypedLinks(content: unknown): { content: unknown; convert
         const nodes = linkFromTyped(link);
 
         if (nodes) converted += 1;
-        if (nodes && link.definition !== undefined) references.add(link.definition);
+        if (nodes && link.definition !== undefined) references.set(link.definition, link.url);
 
         return nodes;
       },
