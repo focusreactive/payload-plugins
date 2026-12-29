@@ -45,5 +45,11 @@
     ],
     "reason": "payload-plugin-seo > yoastseo 3.7.0 (latest) > htmlparser2 3, which pins domutils ^1.5.1; the fix is domutils 4.1.0. yoastseo only uses the htmlparser2 Parser with its own callbacks, and htmlparser2 3 loads domutils lazily from the DomUtils and FeedHandler getters, so domutils is never loaded.",
     "expires": "2027-03-03"
+  },
+  {
+    "package": "domutils",
+    "advisories": ["GHSA-qx47-vpjg-465w", "GHSA-67qx-9g9r-35qr"],
+    "reason": "payload-plugin-content-agent > linkedom 0.18.15 (latest) > htmlparser2 10, which pins domutils ^3.2.2; the fix is domutils 4.1.0. linkedom only uses the htmlparser2 Parser with its own callbacks, so find(), findAll() and getFeed() of this domutils are never called.",
+    "expires": "2027-03-03"
   }
 ]

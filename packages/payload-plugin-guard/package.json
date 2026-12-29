@@ -65,10 +65,10 @@
     "payload": "^3.90.0"
   },
   "devDependencies": {
-    "@payloadcms/db-sqlite": "3.90.1",
-    "@payloadcms/next": "3.90.1",
+    "@payloadcms/db-sqlite": "3.97.0",
+    "@payloadcms/next": "3.97.0",
     "@types/node": "22.19.9",
-    "payload": "3.90.1",
+    "payload": "3.97.0",
     "tsup": "8.0.0",
     "typescript": "5.9.2",
     "vitest": "^5.1.2"

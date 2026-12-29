@@ -1,0 +1,155 @@
+{
+  "name": "@focus-reactive/payload-plugin-content-agent",
+  "version": "0.2.1",
+  "private": true,
+  "description": "AI content agent plugin for Payload CMS: a schema-aware assistant that reads and edits your content",
+  "type": "module",
+  "license": "MIT",
+  "author": "FocusReactive <ship@focusreactive.com>",
+  "homepage": "https://focusreactive.com/ideal-cms/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/focusreactive/payload-plugins",
+    "directory": "packages/payload-plugin-content-agent"
+  },
+  "bugs": {
+    "url": "https://github.com/focusreactive/payload-plugins/issues"
+  },
+  "keywords": [
+    "payload",
+    "payload-plugin",
+    "payload-cms",
+    "ai",
+    "ai-agent",
+    "content-agent",
+    "cms",
+    "headless-cms"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts"
+    },
+    "./sdk": {
+      "types": "./dist/sdk/index.d.ts",
+      "import": "./dist/sdk/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "bun run build:css && node scripts/buildInfo.mjs && tsup && tsc --emitDeclarationOnly",
+    "build:css": "tailwindcss -i src/ui/theme.css -o .tailwind/theme.css --minify && node scripts/cssToTs.mjs",
+    "dev": "tsup --watch --no-clean",
+    "clean": "rm -rf dist",
+    "lint": "ultracite check",
+    "lint:fix": "ultracite fix",
+    "format": "ultracite fix",
+    "format:check": "ultracite check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check-types": "tsgo --noEmit -p tsconfig.test.json",
+    "check-dist": "node scripts/checkDist.mjs",
+    "api": "api-extractor run --local",
+    "check-api": "api-extractor run",
+    "validate": "bun run lint && bun run check-types && bun run test && bun run check-dist && bun run check-api",
+    "version": "node scripts/buildInfo.mjs",
+    "prepublishOnly": "bun run clean && bun run build"
+  },
+  "peerDependencies": {
+    "@ai-sdk/anthropic": "^4.0.0",
+    "@ai-sdk/openai": "^4.0.0",
+    "@lexical/headless": ">=0.41.0",
+    "@lexical/list": ">=0.41.0",
+    "@lexical/markdown": ">=0.41.0",
+    "@lexical/overflow": ">=0.41.0",
+    "@lexical/rich-text": ">=0.41.0",
+    "@payloadcms/plugin-mcp": "^3.95.0",
+    "@payloadcms/richtext-lexical": "^3.95.0",
+    "@payloadcms/ui": "^3.95.0",
+    "ai": "^7.0.170",
+    "lexical": ">=0.41.0",
+    "mammoth": "^1.8.0",
+    "payload": "^3.95.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "xlsx": ">=0.20.2"
+  },
+  "peerDependenciesMeta": {
+    "@ai-sdk/anthropic": {
+      "optional": true
+    },
+    "@ai-sdk/openai": {
+      "optional": true
+    },
+    "mammoth": {
+      "optional": true
+    },
+    "xlsx": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@ai-sdk/mcp": "^2.0.97",
+    "@ai-sdk/react": "^4.0.174",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@radix-ui/react-tooltip": "^1.4.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "ldrs": "^1.1.9",
+    "linkedom": "^0.18.15",
+    "lucide-react": "^1.72.0",
+    "pg": "^8.23.1",
+    "react-markdown": "^10.1.0",
+    "recharts": "^3.10.1",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.7.0",
+    "turndown": "^7.2.5",
+    "ulid": "^3.0.2",
+    "undici": "^7.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-sdk/anthropic": "4.0.118",
+    "@ai-sdk/openai": "4.0.132",
+    "@microsoft/api-extractor": "7.61.2",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@payloadcms/db-postgres": "3.97.0",
+    "@payloadcms/plugin-mcp": "3.97.0",
+    "@payloadcms/richtext-lexical": "3.97.0",
+    "@payloadcms/ui": "3.97.0",
+    "@tailwindcss/cli": "4.3.5",
+    "@types/node": "22.19.9",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.2.9",
+    "@types/react-dom": "19.2.3",
+    "@types/turndown": "^5.0.6",
+    "ai": "7.1.3",
+    "payload": "3.97.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "sharp": "0.35.6",
+    "tailwindcss": "4.3.5",
+    "tsup": "8.0.0",
+    "typescript": "5.9.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  }
+}

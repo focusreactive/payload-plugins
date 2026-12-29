@@ -23,6 +23,10 @@ export default defineConfig({
     "packages/security-check/baseline/**",
     "apps/cms/scripts/**",
     "upload-data-scripta/**",
+    "packages/payload-plugin-content-agent/src/ui/generatedStyles.ts",
+    "packages/payload-plugin-content-agent/evals/{results,baselines}/**",
+    "packages/payload-plugin-content-agent/lab/.state/**",
+    "packages/payload-plugin-content-agent/tests/fixtures/**",
     // Markdown is excluded from formatting: oxfmt's markdown reflow is
     // non-idempotent on nested list/code blocks (it re-flips wrapped lines on
     // each run). READMEs / CHANGELOGs / docs stay hand-authored.

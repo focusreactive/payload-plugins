@@ -231,6 +231,12 @@ const PAGE_CORE = {
     "The protocol, the page core and the DOM adapter of visual editing run on a site without React, Next and @payloadcms packages; only src/client/react imports them.",
 };
 
+const CONTENT_AGENT = "packages/payload-plugin-content-agent";
+const CONTENT_AGENT_MODULES = {
+  group: ["**/modules/**"],
+  message: "The core of the content agent does not import a module.",
+};
+
 const CMS_SCOPED_CACHE = {
   name: "next/cache",
   importNames: ["unstable_cache", "revalidateTag", "unstable_cacheTag", "cacheTag"],
@@ -265,6 +271,9 @@ export default defineConfig({
     "**/importMap.js",
     "upload-data-scripta/**",
     "apps/cms/scripts/**",
+    `${CONTENT_AGENT}/src/ui/generatedStyles.ts`,
+    `${CONTENT_AGENT}/evals/{results,baselines}/**`,
+    `${CONTENT_AGENT}/lab/.state/**`,
   ],
   rules: {
     // Style/preference rules ────────────────────────────────────────────
@@ -718,6 +727,70 @@ export default defineConfig({
       rules: { "max-params": "off" },
     },
     {
+      files: [`${CONTENT_AGENT}/src/**`],
+      rules: { "no-restricted-imports": ["error", { patterns: [CONTENT_AGENT_MODULES] }] },
+    },
+    {
+      // Many walkers of the agent call each other, so no order of these functions satisfies the rule.
+      files: [`${CONTENT_AGENT}/**`],
+      rules: { "no-use-before-define": ["error", { functions: false }] },
+    },
+    {
+      // The code moved here as it was. An assertion marks a value that a check before it guarantees.
+      files: [`${CONTENT_AGENT}/src/**`],
+      rules: {
+        "typescript/no-non-null-assertion": "off",
+        "jsdoc/check-tag-names": ["error", { definedTags: ["beta"] }],
+      },
+    },
+    {
+      // The start of the memory and its migrations are news for the server log, not warnings.
+      files: [`${CONTENT_AGENT}/src/{agent,memory,plugin}/**`],
+      rules: { "no-console": ["error", { allow: ["warn", "error", "log"] }] },
+    },
+    {
+      // Seeds, a scripted model and graders for the test host. None of it ships.
+      files: [`${CONTENT_AGENT}/lab/**`, `${CONTENT_AGENT}/evals/**`],
+      rules: {
+        "max-lines-per-function": "off",
+        "max-params": "off",
+        "max-depth": "off",
+        "typescript/no-explicit-any": "off",
+        "typescript/no-non-null-assertion": "off",
+      },
+    },
+    {
+      files: [`${CONTENT_AGENT}/tests/**`],
+      rules: { "no-empty-function": "off", "max-params": "off" },
+    },
+    {
+      // Command line tools: their output is the result.
+      files: [
+        `${CONTENT_AGENT}/scripts/**`,
+        `${CONTENT_AGENT}/evals/**`,
+        `${CONTENT_AGENT}/lab/**`,
+      ],
+      rules: { "no-console": "off" },
+    },
+    {
+      files: [`${CONTENT_AGENT}/src/ui/**`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [{ name: "zod", message: "The browser bundle stays free of zod." }],
+            patterns: [
+              {
+                group: ["**/borders.js"],
+                message: "src/borders.ts loads zod. In the browser use src/ui/lib/narrow.ts.",
+              },
+              CONTENT_AGENT_MODULES,
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ["apps/cms/src/lib/dal/searchPosts.ts"],
       rules: { "max-params": "off" },
     },
@@ -761,7 +834,7 @@ export default defineConfig({
     },
     {
       files: ["packages/**", "apps/dev/**"],
-      rules: { "nextjs/no-img-element": "off" },
+      rules: { "nextjs/no-img-element": "off", "nextjs/no-assign-module-variable": "off" },
     },
     {
       files: [

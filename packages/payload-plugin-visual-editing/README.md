@@ -59,7 +59,7 @@ bun add @focus-reactive/payload-plugin-visual-editing @focus-reactive/payload-pl
 ```
 
 The plugin does not import `next`; the setup below uses Next.js because the Payload admin runs on it.
-It is built and tested against Payload `3.90.1`.
+It is built and tested against Payload `3.97.0`.
 
 The plugin has a server part and a client part.
 The server part is the Payload hooks that mark draft reads and strip markers from writes, and an admin component.

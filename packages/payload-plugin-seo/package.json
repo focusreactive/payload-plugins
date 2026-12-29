@@ -108,10 +108,10 @@
     "zod": "^3.25.0 || ^4.0.0"
   },
   "devDependencies": {
-    "@payloadcms/db-sqlite": "3.90.1",
-    "@payloadcms/next": "3.90.1",
-    "@payloadcms/richtext-lexical": "3.90.1",
-    "@payloadcms/ui": "3.90.1",
+    "@payloadcms/db-sqlite": "3.97.0",
+    "@payloadcms/next": "3.97.0",
+    "@payloadcms/richtext-lexical": "3.97.0",
+    "@payloadcms/ui": "3.97.0",
     "@repo/build-config": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.1.0",
@@ -119,7 +119,7 @@
     "@types/react-dom": "19.2.3",
     "lucide-react": "^0.469.0",
     "next": "15.4.10",
-    "payload": "3.90.1",
+    "payload": "3.97.0",
     "postcss": "^8.5.34",
     "postcss-cli": "^11.0.0",
     "react": "^19.0.0",

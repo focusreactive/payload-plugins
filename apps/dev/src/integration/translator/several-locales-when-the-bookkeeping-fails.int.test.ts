@@ -55,17 +55,6 @@ const drain = async (passes: number) => {
   }
 };
 
-/*
- * A host that makes the queue validate its own rows breaks its failure record as well as its
- * success record, and that second refusal is thrown out of `jobs.run` itself. The plugin's own
- * records are written before it escapes, which is what this spec reads.
- */
-const drainPastTheQueuesOwnThrow = async (passes: number) => {
-  for (let pass = 0; pass < passes; pass++) {
-    await ctx.payload.jobs.run({ queue: "translations" }).catch(() => undefined);
-  }
-};
-
 beforeAll(async () => {
   ctx = await bootTestPayload({
     runHooks: true,
@@ -96,18 +85,16 @@ describe("several locales when the queue cannot record a finished step", () => {
   });
 
   /*
-   * The two failures travel together here: the first locale's text is written and only its record
-   * fails, the second's translation never happens at all. The first is delivered; the second is
-   * not, and under this host it gets no ending at all — the queue cannot record a task failure
-   * either, so its own row wedges and never gives the plugin a last attempt to report on. The
-   * panel reads that open record as having no news, with its cancel beside it.
+   * The first locale's text is written; the second's translation never happens at all. From Payload
+   * 3.97 on the queue also records a task failure on a host that runs the hooks of its own rows, so
+   * the second locale ends as failed. Before that its record stayed open for good.
    */
-  it("delivers the locale whose text landed, and does not deliver the one that failed", async () => {
+  it("delivers the locale whose text landed, and ends the other one as failed", async () => {
     const id = await create("One lands, one fails");
 
     await enqueue(id, ["de", "fr"]);
-    await drainPastTheQueuesOwnThrow(DRAIN);
+    await drain(DRAIN);
 
-    expect(await outcomesByLocale(id)).toStrictEqual({ de: "delivered", fr: null });
+    expect(await outcomesByLocale(id)).toStrictEqual({ de: "delivered", fr: "failed" });
   });
 });
