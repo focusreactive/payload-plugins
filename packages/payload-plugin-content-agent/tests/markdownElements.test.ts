@@ -75,6 +75,8 @@ const sample = {
   ],
 };
 
+const note = { slug: "note", fields: [{ name: "words", type: "richText" }] };
+
 type FieldName = "rich" | "premade" | "plain" | "embeds";
 
 let config: any;
@@ -100,7 +102,7 @@ beforeAll(async () => {
         versions: { drafts: true },
         fields: [
           { name: "name", type: "text" },
-          { name: "rich", type: "richText", editor: withBlocks([embed, sample], true) },
+          { name: "rich", type: "richText", editor: withBlocks([embed, sample, note], true) },
           { name: "premade", type: "richText", editor: withBlocks([CodeBlock()], false) },
           { name: "plain", type: "richText" },
           { name: "embeds", type: "richText", editor: withBlocks([embed], false) },
@@ -401,6 +403,73 @@ describe("links typed as Markdown", () => {
     expect(doc.name).toBe("Read this first.\n\nEnd.");
     expect(doc.plain.root.children.map(plain)).toEqual(["Read this first."]);
   });
+
+  it("keeps a real link that stands after a label in brackets", async () => {
+    const source = () => p(text("[Source]: "), autolink(OMNI));
+    const field = open("plain", p(text("Intro")), source());
+
+    expect(linkInventory(fields(), field.workspace.ref.current, "d").links).toMatchObject([
+      { text: OMNI, url: OMNI },
+    ]);
+    const dropped = await field.apply({
+      edits: [
+        { key: "1", action: "replace", expectedText: "Source", markdown: "Source was a report" },
+      ],
+    });
+
+    expect(dropped.error).toContain(OMNI);
+    unlinkByUrl(fields(), field.workspace.ref.current, new Set([OMNI]));
+    expect(field.nodes().map(plain)).toEqual(["Intro", `[Source]: ${OMNI}`]);
+    const used = open("plain", p(text("See [it][source].")), source());
+    const lost = await used.apply({
+      edits: [
+        { key: "1", action: "replace", expectedText: "Source", markdown: "Source: a report" },
+      ],
+    });
+
+    expect(lost.error).toContain(OMNI);
+  });
+
+  it("reads deeply nested brackets in no time, and a footnote as text", () => {
+    const depth = 400;
+    const started = performance.now();
+
+    for (const target of ["](/x)", "][1]"]) {
+      const nested = `${"[".repeat(depth)}a${target.repeat(depth)}\n\n[1]: /x`;
+
+      expect(collectLinksInText(nested, "f")[0]).toMatchObject({ text: "a", url: "/x" });
+      expect(linksIn(body(p(text(nested))))[0]).toMatchObject({ text: "a", url: "/x" });
+    }
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(collectLinksInText("Claim[^1].\n\n[^1]: /note", "f")).toEqual([]);
+  });
+
+  it("keeps a definition that other text still names, also when agent text uses it", async () => {
+    const field = open("plain", p(text("Start")));
+    const markdown = "See [the docs][1] and ![pic][1].\n\n[1]: /doc";
+
+    await field.apply({ edits: [{ key: "0", action: "insertAfter", markdown }] });
+    expect(field.nodes().map(plain)).toEqual(["Start", "See the docs and ![pic][1].", "[1]: /doc"]);
+  });
+
+  it("names the inner field whose typed links convertLinks does not reach", async () => {
+    const inner = { root: element("root", [p(text("A [word](/x)."))]) };
+    const block = {
+      type: "block",
+      version: 2,
+      format: "",
+      fields: { id: "b1", blockType: "note", blockName: "", words: inner },
+    };
+    const field = open("rich", p(text("Start")), block);
+    const outer = await field.apply({ mode: "transform", convertLinks: true });
+    const [, ref] = /"(rich[^"]*words)"/u.exec(outer.error) ?? [];
+
+    expect(ref).toBeDefined();
+    expect(await field.apply({ ref, mode: "transform", convertLinks: true })).toMatchObject({
+      linksCreated: 1,
+    });
+  });
 });
 
 describe("a Markdown table", () => {
@@ -655,6 +724,16 @@ describe("a Markdown code block", () => {
     expect(JSON.stringify(kept)).toContain("no code block");
     expect(plain(plainField.nodes()[1])).toBe("let a;");
   });
+
+  it("says nothing about an empty code block", async () => {
+    const field = open("plain", p(text("Start")));
+    const result = await field.apply({
+      edits: [{ key: "0", action: "insertAfter", markdown: "Text\n\n```js\n```" }],
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(JSON.stringify(result)).not.toContain("no code block");
+  });
 });
 
 describe("the content editor of the chat", () => {
@@ -711,6 +790,33 @@ describe("the content editor of the chat", () => {
 });
 
 describe("the other ways to write Markdown", () => {
+  it("append and a changed entry write reference links as links", async () => {
+    const workspace: any = {
+      ref: { current: { id: 1, plain: body(p(text("Start")), p(text("[old]: /old"))) } },
+      collection: "entries",
+    };
+
+    workspace.original = structuredClone(workspace.ref.current);
+    const tools: any = createDocumentRewriteTools(workspace, schema);
+    const { token } = await tools.readDocumentText.execute({}, opts);
+
+    await tools.applyDocumentText.execute(
+      {
+        token,
+        text: { 1: "Start with [this][old]" },
+        append: { plain: "And [that][new] too.\n\n[new]: /new" },
+      },
+      opts
+    );
+    const nodes = workspace.ref.current.plain.root.children;
+    const targets = nodes.flatMap((node: any) =>
+      node.children.flatMap((child: any) => (child.type === "link" ? [child.fields.url] : []))
+    );
+
+    expect(targets).toEqual(["/old", "/new"]);
+    expect(plain(nodes.at(-1))).toBe("And that too.");
+  });
+
   it("append sends a table and code to the mode that can write them", async () => {
     const workspace: any = {
       ref: { current: { id: 1, name: "n", rich: body(p(text("Start"))) } },

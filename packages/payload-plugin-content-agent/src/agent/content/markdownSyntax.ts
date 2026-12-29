@@ -8,8 +8,8 @@ export interface MarkdownLink {
   /** The anchor as a reader sees it, without Markdown marks. */
   text: string;
   url: string;
-  /** The address stands in a definition, `[id]: url`, and not in the link. */
-  isReference?: boolean;
+  /** The id of the definition, `[id]: url`, that holds the address. */
+  definition?: string;
 }
 
 /** `[id]: url`: the address of every `[text][id]` in the same text. */
@@ -106,7 +106,7 @@ function targetAt(text: string, start: number): { url: string; end: number } | n
 }
 
 const DEFINITION =
-  /^[ \t]*\[((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?(?:<([^<>\n]*)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$/gmu;
+  /^[ \t]*\[(?!\^)((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?(?:<([^<>\n]*)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$/gmu;
 
 const definitionId = (label: string): string => label.trim().replace(/\s+/gu, " ").toLowerCase();
 
@@ -141,10 +141,10 @@ function maskDefinitions(masked: string, definitions: LinkDefinition[]): string 
   return out + masked.slice(last);
 }
 
-/** The definitions that `chosen` names and no other part of the text still points to. */
+/** Of the definitions with these ids, those that no part of the texts still points to. */
 export function unusedDefinitions(
   texts: string[],
-  chosen: (definition: LinkDefinition) => boolean
+  ids: ReadonlySet<string>
 ): (definition: LinkDefinition) => boolean {
   const named = new Set(
     texts.flatMap((text) => {
@@ -157,7 +157,7 @@ export function unusedDefinitions(
     })
   );
 
-  return (definition) => chosen(definition) && !named.has(definition.id);
+  return (definition) => ids.has(definition.id) && !named.has(definition.id);
 }
 
 /** The first target of a Markdown link in the text that is not a usable URL. */
@@ -177,21 +177,10 @@ function referenceAt(
   if (!addresses.size) return null;
   const idEnd = text[close + 1] === "[" ? labelEnd(text, close + 1) : -1;
   const id = idEnd < 0 ? "" : text.slice(close + 2, idEnd);
-  const url = addresses.get(definitionId(id.trim() ? id : text.slice(start + 1, close)));
+  const definition = definitionId(id.trim() ? id : text.slice(start + 1, close));
+  const url = addresses.get(definition);
 
-  return url === undefined
-    ? null
-    : { url, end: idEnd < 0 ? close + 1 : idEnd + 1, isReference: true };
-}
-
-function linkAt(text: string, start: number, addresses: LinkAddresses) {
-  const close = labelEnd(text, start);
-  const target =
-    close < 0
-      ? null
-      : (targetAt(text, close + 1) ?? referenceAt(text, { start, close }, addresses));
-
-  return target ? { ...target, labelStart: start + 1, labelEnd: close } : null;
+  return url === undefined ? null : { url, end: idEnd < 0 ? close + 1 : idEnd + 1, definition };
 }
 
 export function plainLabel(label: string): string {
@@ -205,27 +194,59 @@ export function plainLabel(label: string): string {
 type Span = Omit<MarkdownLink, "text">;
 
 const NO_ADDRESSES: LinkAddresses = new Map();
+const BLANK_LINE = /\n[ \t\r]*\n/uy;
 
-function scanLinks(text: string, images: boolean, addresses = NO_ADDRESSES): Span[] {
-  const found: Span[] = [];
+function dropFrom(spans: Span[], at: number): void {
+  while (spans.length && spans[spans.length - 1].start > at) spans.pop();
+}
 
-  for (let i = text.indexOf("["); i >= 0; i = text.indexOf("[", i)) {
-    const link = isEscaped(text, i) ? null : linkAt(text, i, addresses);
-    const image = text[i - 1] === "!" && !isEscaped(text, i - 1);
-    // Markdown has no link inside a link: the inner one counts.
-    const holdsLink =
-      link !== null &&
-      !image &&
-      scanLinks(text.slice(link.labelStart, link.labelEnd), false, addresses).length > 0;
+/**
+ * The links and the images of a text in one pass over its brackets. Markdown has no link inside a
+ * link: the inner one counts. What stands in the label of an image is a part of the image.
+ */
+function scanSpans(text: string, addresses = NO_ADDRESSES): { links: Span[]; images: Span[] } {
+  const links: Span[] = [];
+  const images: Span[] = [];
+  let open: Array<{ at: number; isImage: boolean }> = [];
+  // The brackets below this depth hold a link already.
+  let closedDepth = 0;
 
-    if (link && image === images && !holdsLink) {
-      found.push({ ...link, start: image ? i - 1 : i });
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+
+    if (char === "\\") i += 1;
+    else if (char === "[")
+      open.push({ at: i, isImage: text[i - 1] === "!" && !isEscaped(text, i - 1) });
+    else if (char === "\n") {
+      BLANK_LINE.lastIndex = i;
+
+      if (BLANK_LINE.test(text)) {
+        open = [];
+        closedDepth = 0;
+      }
+    } else if (char === "]") {
+      const bracket = open.pop();
+      const holdsLink = open.length < closedDepth;
+
+      closedDepth = Math.min(closedDepth, open.length);
+      if (!bracket || i - bracket.at > MAX_LABEL || (holdsLink && !bracket.isImage)) continue;
+      const { at, isImage } = bracket;
+      const target = targetAt(text, i + 1) ?? referenceAt(text, { start: at, close: i }, addresses);
+
+      if (!target) continue;
+      if (isImage) for (const inner of [links, images]) dropFrom(inner, at);
+      else closedDepth = open.length;
+      (isImage ? images : links).push({
+        ...target,
+        start: isImage ? at - 1 : at,
+        labelStart: at + 1,
+        labelEnd: i,
+      });
+      i = target.end - 1;
     }
-
-    i = link && !holdsLink && (image || !images) ? link.end : i + 1;
   }
 
-  return found;
+  return { links, images };
 }
 
 /** The Markdown links of a text, not its images and not what stands in code. */
@@ -238,7 +259,7 @@ export function findMarkdownLinks(
   const definitions = definitionsIn(masked);
   const known = new Map([...(addresses ?? []), ...addressesOf(definitions)]);
 
-  return scanLinks(maskDefinitions(masked, definitions), false, known).map((link) => ({
+  return scanSpans(maskDefinitions(masked, definitions), known).links.map((link) => ({
     ...link,
     text: plainLabel(shown.slice(link.labelStart, link.labelEnd)),
   }));
@@ -248,9 +269,9 @@ export function findMarkdownLinks(
 export function findMarkdownImages(text: string): Array<{ start: number; end: number }> {
   if (!text.includes("](")) return [];
   const masked = maskCode(text);
-  const links = scanLinks(masked, false);
+  const { links, images } = scanSpans(masked);
 
-  return scanLinks(masked, true).filter(({ start }) =>
+  return images.filter(({ start }) =>
     links.every((link) => start < link.start || start >= link.end)
   );
 }
@@ -259,7 +280,7 @@ export function findMarkdownImages(text: string): Array<{ start: number; end: nu
 export function labelWithoutImages(label: string): string {
   let text = label;
 
-  for (const image of scanLinks(label, true).reverse())
+  for (const image of scanSpans(label).images.reverse())
     text =
       text.slice(0, image.start) +
       label.slice(image.labelStart, image.labelEnd) +
@@ -316,21 +337,16 @@ export function plainFormMarkdown(markdown: string, addresses?: LinkAddresses): 
   const used = new Set<string>();
   const inlined = replaceMarkdownLinks(
     text,
-    ({ isReference, labelStart, labelEnd: close, url }) => {
-      if (!isReference) return null;
-      used.add(url);
+    ({ definition, labelStart, labelEnd: close, url }) => {
+      if (definition === undefined) return null;
+      used.add(definition);
 
       return `[${text.slice(labelStart, close)}](${inlineTarget(url)})`;
     },
     addresses
   );
 
-  return used.size
-    ? dropDefinitions(
-        inlined,
-        unusedDefinitions([inlined], ({ url }) => used.has(url))
-      )
-    : text;
+  return used.size ? dropDefinitions(inlined, unusedDefinitions([inlined], used)) : text;
 }
 
 export type CellAlign = "left" | "center" | "right" | "";

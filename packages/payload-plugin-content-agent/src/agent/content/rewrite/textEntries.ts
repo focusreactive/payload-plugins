@@ -2,7 +2,7 @@ import { getByPath, isObjectLike, parsePath, resolveFieldAtPath } from "../disco
 import { writeTextNode, type TextNode } from "../lexicalEngine.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
 import { findMarkdownLinks, replaceMarkdownLinks } from "../markdownSyntax.js";
-import { typedAddresses } from "../typedLinks.js";
+import { definedAddresses } from "../typedLinks.js";
 import { htmlMarkupError, plainHtmlError } from "../richtext/surgical.js";
 import { validateFieldValue } from "../schemaValues.js";
 import {
@@ -173,7 +173,7 @@ function writeNodeEntry(
   const written = writeTextNode(slot.block, node, value, {
     label: `Entry ${key}`,
     field: target?.field ?? undefined,
-    addresses: typedAddresses(isObjectLike(content) ? content.root : undefined),
+    addresses: definedAddresses(isObjectLike(content) ? content.root : undefined),
   });
 
   if ("error" in written)

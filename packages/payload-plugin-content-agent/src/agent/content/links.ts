@@ -15,6 +15,7 @@ import {
   replaceMarkdownLinks,
   unusedDefinitions,
   type LinkAddresses,
+  type MarkdownLink,
 } from "./markdownSyntax.js";
 import {
   dropTypedDefinitions,
@@ -396,62 +397,62 @@ export async function findUnresolvedNewLinks(
 export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<string>): number {
   let unlinked = 0;
 
-  const walkRichText = (node: unknown, addresses: LinkAddresses): unknown => {
-    if (Array.isArray(node)) return node.flatMap((child) => walkRichText(child, addresses));
-    if (!isRecord(node)) return node;
-    const url = isObjectLike(node.fields) ? node.fields.url : undefined;
+  const release = (link: MarkdownLink, released: Set<string>): boolean => {
+    if (!urls.has(link.url)) return false;
+    unlinked++;
+    if (link.definition !== undefined) released.add(link.definition);
 
-    if (
-      (node.type === "link" || node.type === "autolink") &&
-      typeof url === "string" &&
-      urls.has(url)
-    ) {
-      unlinked++;
+    return true;
+  };
 
-      return Array.isArray(node.children)
-        ? node.children.flatMap((child) => walkRichText(child, addresses))
-        : [];
-    }
+  const unlinkRoot = (root: unknown): unknown => {
+    const addresses = typedAddresses(root);
+    // The definitions whose links lose their address.
+    const released = new Set<string>();
 
-    const out: Record<string, unknown> = {
-      ...replaceTypedLinks(
-        node,
-        (link) => {
-          if (!urls.has(link.url)) return null;
-          unlinked++;
+    const walk = (node: unknown): unknown => {
+      if (Array.isArray(node)) return node.flatMap(walk);
+      if (!isRecord(node)) return node;
+      const url = isObjectLike(node.fields) ? node.fields.url : undefined;
 
-          return link.label;
-        },
-        addresses
-      ),
+      if (
+        (node.type === "link" || node.type === "autolink") &&
+        typeof url === "string" &&
+        urls.has(url)
+      ) {
+        unlinked++;
+
+        return Array.isArray(node.children) ? node.children.flatMap(walk) : [];
+      }
+
+      const out: Record<string, unknown> = {
+        ...replaceTypedLinks(
+          node,
+          (link) => (release(link, released) ? link.label : null),
+          addresses
+        ),
+      };
+
+      if (Array.isArray(out.children)) out.children = out.children.flatMap(walk);
+
+      if (
+        node.fields &&
+        typeof node.fields === "object" &&
+        node.type !== "link" &&
+        node.type !== "autolink"
+      ) {
+        out.fields = Object.fromEntries(
+          Object.entries(node.fields).map(([key, value]: [string, unknown]) => [
+            key,
+            isObjectLike(value) && value.root ? { ...value, root: unlinkRoot(value.root) } : value,
+          ])
+        );
+      }
+
+      return out;
     };
 
-    if (Array.isArray(out.children))
-      out.children = out.children.flatMap((child) => walkRichText(child, addresses));
-
-    if (
-      node.fields &&
-      typeof node.fields === "object" &&
-      node.type !== "link" &&
-      node.type !== "autolink"
-    ) {
-      out.fields = Object.fromEntries(
-        Object.entries(node.fields).map(([key, value]: [string, unknown]) => [
-          key,
-          isObjectLike(value) && value.root
-            ? {
-                ...value,
-                root: dropTypedDefinitions(
-                  walkRichText(value.root, typedAddresses(value.root)),
-                  urls
-                ),
-              }
-            : value,
-        ])
-      );
-    }
-
-    return out;
+    return dropTypedDefinitions(walk(root), released);
   };
 
   for (const leaf of collectContentFields(fields, doc)) {
@@ -465,28 +466,20 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
       const before = unlinked;
       const next = {
         ...value,
-        root: dropTypedDefinitions(walkRichText(value.root, typedAddresses(value.root)), urls),
+        root: unlinkRoot(value.root),
       };
 
       if (unlinked > before) setByPath(doc, path, next);
     } else if (typeof leaf.value === "string") {
       const { value } = leaf;
-      const replaced = replaceMarkdownLinks(value, ({ url, labelStart, labelEnd }) => {
-        if (!urls.has(url)) return null;
-        unlinked++;
 
-        return value.slice(labelStart, labelEnd);
-      });
+      const released = new Set<string>();
+      const replaced = replaceMarkdownLinks(value, (link) =>
+        release(link, released) ? value.slice(link.labelStart, link.labelEnd) : null
+      );
 
       if (replaced !== value)
-        setByPath(
-          doc,
-          path,
-          dropDefinitions(
-            replaced,
-            unusedDefinitions([replaced], ({ url }) => urls.has(url))
-          )
-        );
+        setByPath(doc, path, dropDefinitions(replaced, unusedDefinitions([replaced], released)));
     }
   }
 

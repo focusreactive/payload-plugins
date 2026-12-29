@@ -114,9 +114,23 @@ function textsOf(node: unknown): string[] {
   return holdsLinks(node) ? [readInline(node.children).text] : node.children.flatMap(textsOf);
 }
 
-/** The addresses that the typed definitions of a rich text give to its reference links. */
-export const typedAddresses = (root: unknown): LinkAddresses =>
+/** The addresses of all typed definitions of a rich text: new text can use each of them. */
+export const definedAddresses = (root: unknown): LinkAddresses =>
   addressesOf(textsOf(root).flatMap(linkDefinitions));
+
+/** The addresses that the reference links of a rich text use. A definition that no link uses is
+ * left out: it is text, and the address in it a link of its own. */
+export function typedAddresses(root: unknown): LinkAddresses {
+  const texts = textsOf(root);
+  const addresses = definedAddresses(root);
+
+  if (!addresses.size) return addresses;
+  const used = new Set(
+    texts.flatMap((text) => findMarkdownLinks(text, { addresses }).map((link) => link.definition))
+  );
+
+  return new Map([...addresses].filter(([id]) => used.has(id)));
+}
 
 function parts(children: unknown[], addresses?: LinkAddresses): Array<unknown[] | TypedLink> {
   const { pieces, shown, text } = readInline(children);
@@ -151,13 +165,16 @@ export function inlineSegments(
 
   return parts(node.children as unknown[], addresses).flatMap((part): InlineSegment[] =>
     Array.isArray(part)
-      ? withoutDefinitions(part)
+      ? withoutDefinitions(part, addresses)
       : [{ kind: "typed", text: part.text, url: part.url }]
   );
 }
 
-/** The address of a definition can be a link node of the editor: it is no link for a reader. */
-function withoutDefinitions(children: unknown[]): InlineSegment[] {
+/** The address of a used definition counts once, as the link that uses it. */
+function withoutDefinitions(
+  children: unknown[],
+  addresses: LinkAddresses | undefined
+): InlineSegment[] {
   const { pieces, text } = readInline(children);
   const segments: InlineSegment[] = [];
   let last = 0;
@@ -165,7 +182,8 @@ function withoutDefinitions(children: unknown[]): InlineSegment[] {
   const pushNodes = (from: number, to: number) =>
     segments.push(...slice(pieces, from, to).map((node) => ({ kind: "node" as const, node })));
 
-  for (const { start, end } of linkDefinitions(text)) {
+  for (const { id, start, end } of linkDefinitions(text)) {
+    if (!addresses?.has(id)) continue;
     pushNodes(last, start);
     segments.push({ kind: "definition", text: text.slice(start, end) });
     last = end;
@@ -217,9 +235,9 @@ export function linkFromTyped({ label, text, url }: TypedLink): LexicalNode[] | 
   ];
 }
 
-/** The root without the typed definitions of `urls` that no text points to any more. */
-export function dropTypedDefinitions(root: unknown, urls: ReadonlySet<string>): unknown {
-  const drops = unusedDefinitions(textsOf(root), ({ url }) => urls.has(url));
+/** The root without the typed definitions of these ids that no text points to any more. */
+export function dropTypedDefinitions(root: unknown, ids: ReadonlySet<string>): unknown {
+  const drops = unusedDefinitions(textsOf(root), ids);
 
   const walk = (node: unknown): unknown[] => {
     const isFixed = isRecord(node) && (node.type === "code" || node.type === "tablecell");
@@ -277,7 +295,7 @@ export function convertTypedLinks(content: unknown): { content: unknown; convert
         const nodes = linkFromTyped(link);
 
         if (nodes) converted += 1;
-        if (nodes && link.isReference) references.add(link.url);
+        if (nodes && link.definition !== undefined) references.add(link.definition);
 
         return nodes;
       },

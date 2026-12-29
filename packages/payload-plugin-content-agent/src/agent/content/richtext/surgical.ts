@@ -37,7 +37,7 @@ import {
 } from "../markdownSyntax.js";
 import { filledCells, isMarkdownTable, type KeptAsText } from "../richElements.js";
 import { unusableLinkError } from "../linkUrl.js";
-import { typedAddresses } from "../typedLinks.js";
+import { definedAddresses, typedAddresses } from "../typedLinks.js";
 import { topLevelNodes, type RichTextToolsContext } from "./context.js";
 import { EDITOR_ADVICE, type EditAdvice } from "../editAdvice.js";
 
@@ -307,13 +307,22 @@ function droppedLinksError(
   for (const edit of edits) {
     if (edit.action !== "replace" || typeof edit.markdown !== "string") continue;
     const node = topLevelNodes(content)[parseInt(edit.key, 10)];
-    const had = collectLinksInRichText(node, "node", addresses)
+    // Read alone, the node shows the link in a definition that another node uses.
+    const had = [
+      ...collectLinksInRichText(node, "node", addresses),
+      ...collectLinksInRichText(node, "node"),
+    ]
       .map((link) => link.url)
       .filter((url): url is string => !!url);
 
     if (!had.length) continue;
-    const kept = new Set(findMarkdownLinks(edit.markdown).map((link) => link.url));
-    const dropped = had.filter((url) => !kept.has(url));
+    const kept = new Set([
+      ...findMarkdownLinks(edit.markdown).map((link) => link.url),
+      ...linkDefinitions(edit.markdown)
+        .filter(({ id }) => addresses.has(id))
+        .map(({ url }) => url),
+    ]);
+    const dropped = [...new Set(had)].filter((url) => !kept.has(url));
 
     if (dropped.length) {
       return (
@@ -416,7 +425,7 @@ function plainFormEdits(content: Record<string, unknown>, edits: SurgicalEdit[])
     typeof markdown === "string" ? linkDefinitions(markdown) : []
   );
   const addresses: LinkAddresses = new Map([
-    ...typedAddresses(content.root),
+    ...definedAddresses(content.root),
     ...addressesOf(written),
   ]);
 
@@ -510,7 +519,7 @@ export function applyTransform(
   }
 
   const updated = structuredClone(content);
-  const addresses = typedAddresses(content.root);
+  const addresses = definedAddresses(content.root);
   let linksCreated = 0;
   let applied = 0;
   const nodes = collectTextNodes(updated);

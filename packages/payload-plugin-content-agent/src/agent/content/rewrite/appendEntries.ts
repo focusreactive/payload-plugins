@@ -9,7 +9,7 @@ import { normalizeForMatch } from "../guards.js";
 import { documentText } from "../documentText.js";
 import { unusableLinkError } from "../linkUrl.js";
 import { plainFormMarkdown } from "../markdownSyntax.js";
-import { typedAddresses } from "../typedLinks.js";
+import { definedAddresses } from "../typedLinks.js";
 import {
   PROSE_TYPES,
   rootFields,
@@ -75,7 +75,7 @@ function appendRichParagraph(
   const html = htmlMarkupError(`append["${ref}"]`, para);
 
   if (html) return html;
-  const paragraphs = plainFormMarkdown(para, typedAddresses(value.root))
+  const paragraphs = plainFormMarkdown(para, definedAddresses(value.root))
     .split(/\n\s*\n/u)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
