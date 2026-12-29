@@ -9,8 +9,19 @@ import {
   setByPath,
 } from "./discovery.js";
 import { eachNestedRoot, rootOf } from "./lexicalEngine.js";
-import { findMarkdownLinks, replaceMarkdownLinks } from "./markdownSyntax.js";
-import { inlineSegments, replaceTypedLinks } from "./typedLinks.js";
+import {
+  dropDefinitions,
+  findMarkdownLinks,
+  replaceMarkdownLinks,
+  unusedDefinitions,
+  type LinkAddresses,
+} from "./markdownSyntax.js";
+import {
+  dropTypedDefinitions,
+  inlineSegments,
+  replaceTypedLinks,
+  typedAddresses,
+} from "./typedLinks.js";
 
 export interface LinkRef {
   fieldRef: string;
@@ -29,11 +40,16 @@ function anchorText(node: unknown): string {
   return children.map(anchorText).join("");
 }
 
-export function collectLinksInRichText(value: unknown, fieldRef: string): LinkRef[] {
+export function collectLinksInRichText(
+  value: unknown,
+  fieldRef: string,
+  known?: LinkAddresses
+): LinkRef[] {
   const out: LinkRef[] = [];
+  const root = rootOf(value);
 
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
+  const walk = (node: unknown, addresses: LinkAddresses): void => {
+    if (Array.isArray(node)) return node.forEach((child) => walk(child, addresses));
     if (!isRecord(node)) return;
 
     if (node.type === "link" || node.type === "autolink") {
@@ -57,27 +73,28 @@ export function collectLinksInRichText(value: unknown, fieldRef: string): LinkRe
         ...(linkFields.doc != null ? { doc: linkFields.doc } : {}),
         text: anchorText(node),
       });
-      if (Array.isArray(node.children)) node.children.forEach(walk);
+      if (Array.isArray(node.children)) node.children.forEach((child) => walk(child, addresses));
 
       return;
     }
 
-    const segments = inlineSegments(node);
+    const segments = inlineSegments(node, addresses);
 
     if (segments)
       for (const segment of segments) {
-        if (segment.kind === "node") walk(segment.node);
-        else {
+        if (segment.kind === "node") walk(segment.node, addresses);
+        else if (segment.kind === "typed") {
           const { text, url } = segment;
 
           out.push({ fieldRef, linkType: "custom", url, text, source: "markdown" });
         }
       }
-    else if (Array.isArray(node.children)) node.children.forEach(walk);
-    if (node.fields && typeof node.fields === "object") eachNestedRoot(node.fields, walk);
+    else if (Array.isArray(node.children)) node.children.forEach((child) => walk(child, addresses));
+    if (node.fields && typeof node.fields === "object")
+      eachNestedRoot(node.fields, (inner) => walk(inner, typedAddresses(inner)));
   };
 
-  walk(rootOf(value));
+  walk(root, known ?? typedAddresses(root));
 
   return out;
 }
@@ -379,8 +396,8 @@ export async function findUnresolvedNewLinks(
 export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<string>): number {
   let unlinked = 0;
 
-  const walkRichText = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.flatMap(walkRichText);
+  const walkRichText = (node: unknown, addresses: LinkAddresses): unknown => {
+    if (Array.isArray(node)) return node.flatMap((child) => walkRichText(child, addresses));
     if (!isRecord(node)) return node;
     const url = isObjectLike(node.fields) ? node.fields.url : undefined;
 
@@ -391,19 +408,26 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
     ) {
       unlinked++;
 
-      return Array.isArray(node.children) ? node.children.flatMap(walkRichText) : [];
+      return Array.isArray(node.children)
+        ? node.children.flatMap((child) => walkRichText(child, addresses))
+        : [];
     }
 
     const out: Record<string, unknown> = {
-      ...replaceTypedLinks(node, (link) => {
-        if (!urls.has(link.url)) return null;
-        unlinked++;
+      ...replaceTypedLinks(
+        node,
+        (link) => {
+          if (!urls.has(link.url)) return null;
+          unlinked++;
 
-        return link.label;
-      }),
+          return link.label;
+        },
+        addresses
+      ),
     };
 
-    if (Array.isArray(out.children)) out.children = out.children.flatMap(walkRichText);
+    if (Array.isArray(out.children))
+      out.children = out.children.flatMap((child) => walkRichText(child, addresses));
 
     if (
       node.fields &&
@@ -414,7 +438,15 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
       out.fields = Object.fromEntries(
         Object.entries(node.fields).map(([key, value]: [string, unknown]) => [
           key,
-          isObjectLike(value) && value.root ? { ...value, root: walkRichText(value.root) } : value,
+          isObjectLike(value) && value.root
+            ? {
+                ...value,
+                root: dropTypedDefinitions(
+                  walkRichText(value.root, typedAddresses(value.root)),
+                  urls
+                ),
+              }
+            : value,
         ])
       );
     }
@@ -431,10 +463,13 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
 
       if (!isObjectLike(value) || !value.root) continue;
       const before = unlinked;
-      const next = { ...value, root: walkRichText(value.root) };
+      const next = {
+        ...value,
+        root: dropTypedDefinitions(walkRichText(value.root, typedAddresses(value.root)), urls),
+      };
 
       if (unlinked > before) setByPath(doc, path, next);
-    } else if (typeof leaf.value === "string" && leaf.value.includes("](")) {
+    } else if (typeof leaf.value === "string") {
       const { value } = leaf;
       const replaced = replaceMarkdownLinks(value, ({ url, labelStart, labelEnd }) => {
         if (!urls.has(url)) return null;
@@ -443,7 +478,15 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
         return value.slice(labelStart, labelEnd);
       });
 
-      if (replaced !== leaf.value) setByPath(doc, path, replaced);
+      if (replaced !== value)
+        setByPath(
+          doc,
+          path,
+          dropDefinitions(
+            replaced,
+            unusedDefinitions([replaced], ({ url }) => urls.has(url))
+          )
+        );
     }
   }
 

@@ -5,7 +5,14 @@ import type { SchemaField } from "../../types.js";
 import { UNSPACED_SCRIPT } from "../../words.js";
 import { inlineMarkupError } from "./editorFit.js";
 import { isUsableLinkUrl, opensInNewTab, unusableLinkError } from "./linkUrl.js";
-import { findMarkdownLinks, holdsBlockElement, maskCode, plainLabel } from "./markdownSyntax.js";
+import {
+  findMarkdownLinks,
+  holdsBlockElement,
+  maskCode,
+  plainFormMarkdown,
+  plainLabel,
+  type LinkAddresses,
+} from "./markdownSyntax.js";
 
 /** A Lexical node read from a document. Projects add node types, so only the shape is known. */
 export type LexicalNode = Record<string, unknown>;
@@ -328,14 +335,16 @@ export const isCodeText = (block: unknown, node: TextNode): boolean =>
 export function writeTextNode(
   block: unknown,
   node: TextNode,
-  value: string,
-  { label, field }: { label: string; field?: SchemaField }
+  sent: string,
+  { label, field, addresses }: { label: string; field?: SchemaField; addresses?: LinkAddresses }
 ): { error: string } | { node: TextNode; links: number; bold: number } {
   if (isCodeText(block, node)) {
-    node.text = value;
+    node.text = sent;
 
     return { node, links: 0, bold: 0 };
   }
+
+  const value = plainFormMarkdown(sent, addresses);
 
   if (holdsBlockMarkdown(value)) {
     return {

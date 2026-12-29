@@ -26,12 +26,18 @@ import { blankSegment } from "./blankSegment.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
 import {
   findMarkdownLinks,
+  addressesOf,
+  linkDefinitions,
   maskCode,
+  plainFormMarkdown,
   replaceMarkdownLinks,
   splitMarkdownBlocks,
+  unusableMarkdownLink,
+  type LinkAddresses,
 } from "../markdownSyntax.js";
 import { filledCells, isMarkdownTable, type KeptAsText } from "../richElements.js";
-import { unusableLinkError, unusableMarkdownLink } from "../linkUrl.js";
+import { unusableLinkError } from "../linkUrl.js";
+import { typedAddresses } from "../typedLinks.js";
 import { topLevelNodes, type RichTextToolsContext } from "./context.js";
 import { EDITOR_ADVICE, type EditAdvice } from "../editAdvice.js";
 
@@ -296,10 +302,12 @@ function droppedLinksError(
   edits: SurgicalEdit[],
   advice: EditAdvice
 ): string | null {
+  const addresses = typedAddresses(content.root);
+
   for (const edit of edits) {
     if (edit.action !== "replace" || typeof edit.markdown !== "string") continue;
     const node = topLevelNodes(content)[parseInt(edit.key, 10)];
-    const had = collectLinksInRichText(node, "node")
+    const had = collectLinksInRichText(node, "node", addresses)
       .map((link) => link.url)
       .filter((url): url is string => !!url);
 
@@ -402,16 +410,34 @@ function guardError(
   return guards?.linkIntent?.() === "fewer" ? null : droppedLinksError(content, edits, advice);
 }
 
+/** The edits with every link and line end in the one form the checks and the writer read. */
+function plainFormEdits(content: Record<string, unknown>, edits: SurgicalEdit[]): SurgicalEdit[] {
+  const written = edits.flatMap(({ markdown }) =>
+    typeof markdown === "string" ? linkDefinitions(markdown) : []
+  );
+  const addresses: LinkAddresses = new Map([
+    ...typedAddresses(content.root),
+    ...addressesOf(written),
+  ]);
+
+  return edits.map((edit) =>
+    typeof edit.markdown === "string"
+      ? { ...edit, markdown: plainFormMarkdown(edit.markdown, addresses) }
+      : edit
+  );
+}
+
 export async function applySurgical(
   { workspace, guards }: RichTextToolsContext,
   { content, field }: { content: Record<string, unknown>; field: SchemaField },
-  edits: SurgicalEdit[] | undefined
+  sent: SurgicalEdit[] | undefined
 ): Promise<{ updated: unknown; kept: KeptAsText[] } | { error: string }> {
-  if (!edits?.length)
+  if (!sent?.length)
     return {
       error:
         'Surgical mode needs `edits`: at least one { key, action, markdown } with `key` a node index from viewRichText(mode:"surgical").',
     };
+  const edits = plainFormEdits(content, sent);
   const refused = guardError(content, edits, guards);
 
   if (refused) return { error: refused };
@@ -484,6 +510,7 @@ export function applyTransform(
   }
 
   const updated = structuredClone(content);
+  const addresses = typedAddresses(content.root);
   let linksCreated = 0;
   let applied = 0;
   const nodes = collectTextNodes(updated);
@@ -546,7 +573,10 @@ export function applyTransform(
     const misplaced = misplacedSegmentError(nodes, originals, i, value);
 
     if (misplaced) return { error: misplaced };
-    const written = writeTextNode(nodes[i].block, refs[i], value, { label: `Segment ${i}` });
+    const written = writeTextNode(nodes[i].block, refs[i], value, {
+      label: `Segment ${i}`,
+      addresses,
+    });
 
     if ("error" in written) return { error: written.error };
     linksCreated += written.links;

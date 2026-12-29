@@ -1,3 +1,5 @@
+import { isUsableLinkUrl } from "./linkUrl.js";
+
 export interface MarkdownLink {
   start: number;
   end: number;
@@ -6,7 +8,20 @@ export interface MarkdownLink {
   /** The anchor as a reader sees it, without Markdown marks. */
   text: string;
   url: string;
+  /** The address stands in a definition, `[id]: url`, and not in the link. */
+  isReference?: boolean;
 }
+
+/** `[id]: url`: the address of every `[text][id]` in the same text. */
+export interface LinkDefinition {
+  id: string;
+  url: string;
+  start: number;
+  end: number;
+}
+
+/** Addresses by definition id. */
+export type LinkAddresses = ReadonlyMap<string, string>;
 
 const MASK = "\u0000";
 const MAX_LABEL = 1000;
@@ -48,7 +63,7 @@ function labelEnd(text: string, start: number): number {
     const char = text[i];
 
     if (char === "\\") i += 1;
-    else if (char === "\n" && /^\n[ \t]*\n/u.test(text.slice(i, i + 80))) return -1;
+    else if (char === "\n" && /^\n[ \t\r]*\n/u.test(text.slice(i, i + 80))) return -1;
     else if (char === "[") depth += 1;
     else if (char === "]") {
       depth -= 1;
@@ -90,9 +105,91 @@ function targetAt(text: string, start: number): { url: string; end: number } | n
   return url && close ? { url, end: start + lead + target.length + close[0].length } : null;
 }
 
-function linkAt(text: string, start: number) {
+const DEFINITION =
+  /^[ \t]*\[((?:\\.|[^[\]\\]){1,1000})\]:[ \t]*(?:\r?\n[ \t]*)?(?:<([^<>\n]*)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*\r?$/gmu;
+
+const definitionId = (label: string): string => label.trim().replace(/\s+/gu, " ").toLowerCase();
+
+function definitionsIn(masked: string): LinkDefinition[] {
+  if (!masked.includes("]:")) return [];
+
+  return [...masked.matchAll(DEFINITION)].flatMap((match) => {
+    const [source, label, angled, bare] = match;
+    const url = unescapeMarks(angled ?? bare).trim();
+
+    return isUsableLinkUrl(url)
+      ? [{ id: definitionId(label), url, start: match.index, end: match.index + source.length }]
+      : [];
+  });
+}
+
+export const linkDefinitions = (text: string): LinkDefinition[] => definitionsIn(maskCode(text));
+
+/** The first definition of an id counts. */
+export const addressesOf = (definitions: LinkDefinition[]): LinkAddresses =>
+  new Map(definitions.map(({ id, url }): [string, string] => [id, url]).reverse());
+
+function maskDefinitions(masked: string, definitions: LinkDefinition[]): string {
+  let out = "";
+  let last = 0;
+
+  for (const { start, end } of definitions) {
+    out += masked.slice(last, start) + MASK.repeat(end - start);
+    last = end;
+  }
+
+  return out + masked.slice(last);
+}
+
+/** The definitions that `chosen` names and no other part of the text still points to. */
+export function unusedDefinitions(
+  texts: string[],
+  chosen: (definition: LinkDefinition) => boolean
+): (definition: LinkDefinition) => boolean {
+  const named = new Set(
+    texts.flatMap((text) => {
+      const masked = maskCode(text);
+      const rest = maskDefinitions(masked, definitionsIn(masked));
+
+      return [...rest.matchAll(/\[((?:\\.|[^[\]\\]){1,1000})\]/gu)].map(([, id]) =>
+        definitionId(id)
+      );
+    })
+  );
+
+  return (definition) => chosen(definition) && !named.has(definition.id);
+}
+
+/** The first target of a Markdown link in the text that is not a usable URL. */
+export function unusableMarkdownLink(markdown: string): string | null {
+  for (const match of maskCode(markdown).matchAll(/\]\(\s*<?([^\s>)]+)/gu))
+    if (!isUsableLinkUrl(match[1])) return match[1];
+
+  return null;
+}
+
+/** `[text][id]`, `[text][]` or `[text]`, when a definition gives the address. */
+function referenceAt(
+  text: string,
+  { start, close }: { start: number; close: number },
+  addresses: LinkAddresses
+) {
+  if (!addresses.size) return null;
+  const idEnd = text[close + 1] === "[" ? labelEnd(text, close + 1) : -1;
+  const id = idEnd < 0 ? "" : text.slice(close + 2, idEnd);
+  const url = addresses.get(definitionId(id.trim() ? id : text.slice(start + 1, close)));
+
+  return url === undefined
+    ? null
+    : { url, end: idEnd < 0 ? close + 1 : idEnd + 1, isReference: true };
+}
+
+function linkAt(text: string, start: number, addresses: LinkAddresses) {
   const close = labelEnd(text, start);
-  const target = close < 0 ? null : targetAt(text, close + 1);
+  const target =
+    close < 0
+      ? null
+      : (targetAt(text, close + 1) ?? referenceAt(text, { start, close }, addresses));
 
   return target ? { ...target, labelStart: start + 1, labelEnd: close } : null;
 }
@@ -107,22 +204,22 @@ export function plainLabel(label: string): string {
 
 type Span = Omit<MarkdownLink, "text">;
 
-function scanLinks(text: string, images: boolean): Span[] {
+const NO_ADDRESSES: LinkAddresses = new Map();
+
+function scanLinks(text: string, images: boolean, addresses = NO_ADDRESSES): Span[] {
   const found: Span[] = [];
 
   for (let i = text.indexOf("["); i >= 0; i = text.indexOf("[", i)) {
-    const link = isEscaped(text, i) ? null : linkAt(text, i);
+    const link = isEscaped(text, i) ? null : linkAt(text, i, addresses);
     const image = text[i - 1] === "!" && !isEscaped(text, i - 1);
     // Markdown has no link inside a link: the inner one counts.
     const holdsLink =
       link !== null &&
       !image &&
-      scanLinks(text.slice(link.labelStart, link.labelEnd), false).length > 0;
+      scanLinks(text.slice(link.labelStart, link.labelEnd), false, addresses).length > 0;
 
     if (link && image === images && !holdsLink) {
-      const { end, labelStart, labelEnd: close, url } = link;
-
-      found.push({ start: image ? i - 1 : i, end, labelStart, labelEnd: close, url });
+      found.push({ ...link, start: image ? i - 1 : i });
     }
 
     i = link && !holdsLink && (image || !images) ? link.end : i + 1;
@@ -132,10 +229,16 @@ function scanLinks(text: string, images: boolean): Span[] {
 }
 
 /** The Markdown links of a text, not its images and not what stands in code. */
-export function findMarkdownLinks(text: string, shown = text): MarkdownLink[] {
-  if (!text.includes("](")) return [];
+export function findMarkdownLinks(
+  text: string,
+  { shown = text, addresses }: { shown?: string; addresses?: LinkAddresses } = {}
+): MarkdownLink[] {
+  if (!text.includes("](") && !addresses?.size && !text.includes("]:")) return [];
+  const masked = maskCode(text);
+  const definitions = definitionsIn(masked);
+  const known = new Map([...(addresses ?? []), ...addressesOf(definitions)]);
 
-  return scanLinks(maskCode(text), false).map((link) => ({
+  return scanLinks(maskDefinitions(masked, definitions), false, known).map((link) => ({
     ...link,
     text: plainLabel(shown.slice(link.labelStart, link.labelEnd)),
   }));
@@ -168,17 +271,66 @@ export function labelWithoutImages(label: string): string {
 /** The text with each Markdown link replaced by what `replace` returns, or left as it is. */
 export function replaceMarkdownLinks(
   text: string,
-  replace: (link: MarkdownLink) => string | null
+  replace: (link: MarkdownLink) => string | null,
+  addresses?: LinkAddresses
 ): string {
   let out = "";
   let last = 0;
 
-  for (const link of findMarkdownLinks(text)) {
+  for (const link of findMarkdownLinks(text, { addresses })) {
     out += text.slice(last, link.start) + (replace(link) ?? text.slice(link.start, link.end));
     last = link.end;
   }
 
   return out + text.slice(last);
+}
+
+/** The text without the definitions that `drops` names. */
+export function dropDefinitions(
+  text: string,
+  drops: (definition: LinkDefinition) => boolean
+): string {
+  let out = text;
+
+  for (const { start, end } of linkDefinitions(text).filter(drops).reverse())
+    out = joinAround(out.slice(0, start), out.slice(end).replace(/^\r?\n/u, ""));
+
+  return out;
+}
+
+function joinAround(before: string, after: string): string {
+  if (!after.trim()) return before.trimEnd();
+
+  return /(?:^|\n\r?\n)$/u.test(before) ? before + after.replace(/^[\r\n]+/u, "") : before + after;
+}
+
+const inlineTarget = (url: string): string =>
+  /[\s()<>]/u.test(url) ? `<${url.replace(/[<>]/gu, encodeURIComponent)}>` : url;
+
+/**
+ * Markdown in one form for every writer: line ends as `\n`, and each reference link with its
+ * address in it. `addresses` holds the definitions that stand elsewhere in the field.
+ */
+export function plainFormMarkdown(markdown: string, addresses?: LinkAddresses): string {
+  const text = markdown.replace(/\r\n?/gu, "\n");
+  const used = new Set<string>();
+  const inlined = replaceMarkdownLinks(
+    text,
+    ({ isReference, labelStart, labelEnd: close, url }) => {
+      if (!isReference) return null;
+      used.add(url);
+
+      return `[${text.slice(labelStart, close)}](${inlineTarget(url)})`;
+    },
+    addresses
+  );
+
+  return used.size
+    ? dropDefinitions(
+        inlined,
+        unusedDefinitions([inlined], ({ url }) => used.has(url))
+      )
+    : text;
 }
 
 export type CellAlign = "left" | "center" | "right" | "";
@@ -243,14 +395,19 @@ const alignOf = (cell: string): CellAlign => {
   return cell.endsWith(":") ? "right" : "";
 };
 
-type Found = { block: MarkdownBlock; next: number };
+type Unsourced = MarkdownBlock extends infer Block
+  ? Block extends unknown
+    ? Omit<Block, "source">
+    : never
+  : never;
+type Found = { block: Unsourced; next: number };
 
 function codeAt(lines: string[], start: number): Found | null {
   const whole = ONE_LINE_FENCE.exec(lines[start]);
 
   if (whole)
     return {
-      block: { kind: "code", source: lines[start], language: "", code: whole[1].trim() },
+      block: { kind: "code", language: "", code: whole[1].trim() },
       next: start + 1,
     };
   const open = FENCE.exec(lines[start]);
@@ -274,7 +431,6 @@ function codeAt(lines: string[], start: number): Found | null {
   return {
     block: {
       kind: "code",
-      source: lines.slice(start, end + 1).join("\n"),
       language: /^[\p{L}\p{N}+#._-]+/u.exec(info)?.[0] ?? "",
       code,
     },
@@ -305,7 +461,6 @@ function tableAt(lines: string[], start: number): Found | null {
   return {
     block: {
       kind: "table",
-      source: lines.slice(start, next).join("\n"),
       hasHeader,
       rows: rows.map((cells) => [...cells, ...new Array<string>(width - cells.length).fill("")]),
       aligns: hasHeader ? delimiter.map(alignOf) : [],
@@ -317,31 +472,29 @@ function tableAt(lines: string[], start: number): Found | null {
 /** Cuts Markdown into tables, code blocks and the text between them. The sources, joined, are
  * the input. */
 export function splitMarkdownBlocks(markdown: string): MarkdownBlock[] {
-  const lines = markdown.split("\n");
+  const sources = markdown.split("\n");
+  const lines = sources.map((line) => line.replace(/\r$/u, ""));
   const blocks: MarkdownBlock[] = [];
-  let text: string[] = [];
+  let textStart = 0;
 
-  const push = (block: MarkdownBlock, next: number) =>
-    blocks.push({ ...block, source: block.source + (next < lines.length ? "\n" : "") });
-  const flush = (next: number) => {
-    if (text.length) push({ kind: "text", source: text.join("\n") }, next);
-    text = [];
+  const push = (block: Unsourced, from: number, next: number) => {
+    const source = sources.slice(from, next).join("\n") + (next < lines.length ? "\n" : "");
+
+    blocks.push({ ...block, source });
   };
 
   for (let i = 0; i < lines.length;) {
     const found = codeAt(lines, i) ?? tableAt(lines, i);
 
     if (found) {
-      flush(i);
-      push(found.block, found.next);
+      if (i > textStart) push({ kind: "text" }, textStart, i);
+      push(found.block, i, found.next);
       i = found.next;
-    } else {
-      text.push(lines[i]);
-      i += 1;
-    }
+      textStart = i;
+    } else i += 1;
   }
 
-  flush(lines.length);
+  if (lines.length > textStart) push({ kind: "text" }, textStart, lines.length);
 
   return blocks;
 }

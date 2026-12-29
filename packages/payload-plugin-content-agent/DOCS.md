@@ -793,6 +793,7 @@ Telemetry writes never delay the answer. Use `pruneContentAgentData` to delete o
 - **Schema introspection runs once per process.** Restart the server after you change the Payload config.
 - **New collections need a new MCP key scope.** Existing MCP API keys do not get access to new collections automatically.
 - **Tables and code blocks depend on the editor of the field.** Markdown becomes a table when the editor has the table feature. Code becomes a code node, or a block with one `code` field and a `select` of languages. A block with a `code` field and no choice of languages can be an embed that the page runs, so the agent does not use it. Without a matching element the content stays in full as text, and the edit is reported with an issue for a person.
+- **A definition of a reference link, `[id]: address`, counts only when its address starts with `http://`, `https://`, `/`, `#`, `mailto:` or `tel:`.** It must stand in the same field as the link.
 - **A table with merged cells, lists, media or document links** is not rewritten from Markdown. The agent changes its words cell by cell.
 - **Only Lexical rich text is supported.** Slate fields are visible to the agent but read only.
 - **`getMcpServerTools` connects to streamable HTTP MCP servers only.**

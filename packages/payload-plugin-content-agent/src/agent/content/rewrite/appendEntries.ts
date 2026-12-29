@@ -8,6 +8,8 @@ import { validateFieldValue } from "../schemaValues.js";
 import { normalizeForMatch } from "../guards.js";
 import { documentText } from "../documentText.js";
 import { unusableLinkError } from "../linkUrl.js";
+import { plainFormMarkdown } from "../markdownSyntax.js";
+import { typedAddresses } from "../typedLinks.js";
 import {
   PROSE_TYPES,
   rootFields,
@@ -73,7 +75,7 @@ function appendRichParagraph(
   const html = htmlMarkupError(`append["${ref}"]`, para);
 
   if (html) return html;
-  const paragraphs = para
+  const paragraphs = plainFormMarkdown(para, typedAddresses(value.root))
     .split(/\n\s*\n/u)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);

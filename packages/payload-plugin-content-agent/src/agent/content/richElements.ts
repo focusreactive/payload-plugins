@@ -340,6 +340,7 @@ export function fitElements(
         return built.node;
       }
 
+      if (!code.trim()) return codeAsText(field, code);
       kept.push({
         probe: longest(code.split("\n")),
         note: missing(

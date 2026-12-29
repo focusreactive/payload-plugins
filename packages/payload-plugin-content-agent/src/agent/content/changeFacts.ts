@@ -2,7 +2,8 @@ import type { SchemaField } from "../../types.js";
 import { isRecord } from "../../borders.js";
 import { collectContentFields, getByPath, isObjectLike, parsePath, rowId } from "./discovery.js";
 import { rootOf } from "./lexicalEngine.js";
-import { inlineSegments } from "./typedLinks.js";
+import type { LinkAddresses } from "./markdownSyntax.js";
+import { inlineSegments, typedAddresses } from "./typedLinks.js";
 
 const MAX_LINES = 12;
 const EXCERPT = 60;
@@ -46,9 +47,10 @@ function anchor(node: unknown): string {
 function segments(value: unknown): Seg[] {
   const out: Seg[] = [];
   let block = 0;
+  const root = rootOf(value);
 
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
+  const walk = (node: unknown, addresses: LinkAddresses): void => {
+    if (Array.isArray(node)) return node.forEach((child) => walk(child, addresses));
     if (!isRecord(node)) return;
 
     if (node.type === "link" || node.type === "autolink") {
@@ -73,22 +75,25 @@ function segments(value: unknown): Seg[] {
 
     if (Array.isArray(node.children)) {
       if (node.children.some(isInline)) block += 1;
-      const typed = inlineSegments(node);
+      const typed = inlineSegments(node, addresses);
 
       if (typed)
         for (const segment of typed) {
-          if (segment.kind === "node") walk(segment.node);
+          if (segment.kind === "node") walk(segment.node, addresses);
+          else if (segment.kind === "definition")
+            out.push({ kind: "text", text: segment.text, block });
           else out.push({ kind: "link", url: segment.url, text: segment.text, block, typed: true });
         }
-      else node.children.forEach(walk);
+      else node.children.forEach((child) => walk(child, addresses));
     }
 
     if (node.fields && typeof node.fields === "object")
       for (const fieldValue of Object.values(node.fields))
-        if (isObjectLike(fieldValue) && fieldValue.root) walk(fieldValue.root);
+        if (isObjectLike(fieldValue) && fieldValue.root)
+          walk(fieldValue.root, typedAddresses(fieldValue.root));
   };
 
-  walk(rootOf(value));
+  walk(root, typedAddresses(root));
 
   return out;
 }

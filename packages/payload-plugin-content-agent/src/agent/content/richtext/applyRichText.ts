@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { tool } from "ai";
-import { parsePath, getByPath, setByPath } from "../discovery.js";
+import { collectContentFields, parsePath, getByPath, setByPath } from "../discovery.js";
 import { keyedMarkdownView, type SurgicalEdit } from "../../subAgents/lexicalMarkdown.js";
 import { editorFitError } from "../editorFit.js";
 import { collectTextNodes, validateLexical, type TextNode } from "../lexicalEngine.js";
@@ -12,6 +12,7 @@ import { sharedFieldRefusal } from "../sharedField.js";
 import {
   notWrittenError,
   resolveRichText,
+  rootFields,
   topLevelNodes,
   type AppliedMode,
   type RichTextToolsContext,
@@ -239,9 +240,21 @@ const expectedNodeCount = (
   nodeCount ??
   (Object.keys(segments ?? {}).length ? transformCoverage.get(ref)?.nodeCount : undefined);
 
-/** Links typed as `[text](url)` become link nodes, and nothing else changes. */
+const holdsTypedLink = (value: unknown): boolean => convertTypedLinks(value).converted > 0;
+
+/** The rich text fields inside the blocks of a rich text: each is written by its own ref. */
+function innerRefsWithTypedLinks(context: RichTextToolsContext, ref: string): string[] {
+  const { current } = context.workspace.ref;
+
+  return collectContentFields(rootFields(context), current)
+    .filter((leaf) => leaf.richText && leaf.ref !== ref && leaf.ref.startsWith(ref))
+    .filter((leaf) => holdsTypedLink(getByPath(current, parsePath(leaf.ref))))
+    .map((leaf) => leaf.ref);
+}
+
+/** Links typed as Markdown become link nodes, and nothing else changes. */
 function convertLinks(
-  { workspace, transformCoverage, onApplied }: RichTextToolsContext,
+  context: RichTextToolsContext,
   { ref, mode, edits, segments, removeText, fixGlued }: ApplyRichTextInput,
   { content, field }: { content: Record<string, unknown>; field: SchemaField }
 ) {
@@ -249,11 +262,16 @@ function convertLinks(
     return {
       error: `Nothing was written: \`convertLinks\` is a call of its own. Send applyRichText({ ref: "${ref}", mode: "transform", convertLinks: true }), and the other changes in a second call.`,
     };
+  const { workspace, transformCoverage, onApplied } = context;
   const { content: updated, converted } = convertTypedLinks(content);
+  const inner = innerRefsWithTypedLinks(context, ref);
+  const innerNote = inner.length
+    ? ` The blocks in this field have rich text of their own with typed links: call it again with each of these refs: ${inner.map((innerRef) => `"${innerRef}"`).join(", ")}.`
+    : "";
 
   if (!converted)
     return {
-      error: `Nothing was written: "${ref}" holds no link typed as [text](url) with a usable address.`,
+      error: `Nothing was written: "${ref}" itself holds no link typed as [text](url) or [text][id] with a usable address.${innerNote}`,
     };
   const fitError = editorFitError(field, content, updated);
 
@@ -268,7 +286,7 @@ function convertLinks(
     ref,
     mode,
     linksCreated: converted,
-    linksNote: `${converted} link(s) typed as text are real links now, with the same words and addresses. The segment indices have moved: view the field again before another transform edit.`,
+    linksNote: `${converted} link(s) typed as text are real links now, with the same words and addresses. The segment indices have moved: view the field again before another transform edit.${innerNote}`,
   };
 }
 
@@ -439,7 +457,7 @@ export function createApplyRichTextTool(context: RichTextToolsContext) {
         .boolean()
         .optional()
         .describe(
-          'mode:"transform" only, in a call of its own. true: every link of the field that is typed as text, [words](address), becomes a real link with the same words and address. Nothing else changes.'
+          'mode:"transform" only, in a call of its own. true: every link of the field that is typed as text, [words](address) or [words][id], becomes a real link with the same words and address. A definition line, [id]: address, goes when no text needs it any more. Nothing else changes.'
         ),
       fixGlued: z
         .boolean()

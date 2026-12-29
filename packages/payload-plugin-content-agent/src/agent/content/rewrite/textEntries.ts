@@ -2,6 +2,7 @@ import { getByPath, isObjectLike, parsePath, resolveFieldAtPath } from "../disco
 import { writeTextNode, type TextNode } from "../lexicalEngine.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
 import { findMarkdownLinks, replaceMarkdownLinks } from "../markdownSyntax.js";
+import { typedAddresses } from "../typedLinks.js";
 import { htmlMarkupError, plainHtmlError } from "../richtext/surgical.js";
 import { validateFieldValue } from "../schemaValues.js";
 import {
@@ -163,10 +164,17 @@ function writeNodeEntry(
   });
 
   if (overlap) return overlap;
-  const field =
-    resolveFieldAtPath(rootFields(rewrite), rewrite.workspace.ref.current, parsePath(slot.ref))
-      ?.field ?? undefined;
-  const written = writeTextNode(slot.block, node, value, { label: `Entry ${key}`, field });
+  const target = resolveFieldAtPath(
+    rootFields(rewrite),
+    rewrite.workspace.ref.current,
+    parsePath(slot.ref)
+  );
+  const content = target?.value;
+  const written = writeTextNode(slot.block, node, value, {
+    label: `Entry ${key}`,
+    field: target?.field ?? undefined,
+    addresses: typedAddresses(isObjectLike(content) ? content.root : undefined),
+  });
 
   if ("error" in written)
     return (

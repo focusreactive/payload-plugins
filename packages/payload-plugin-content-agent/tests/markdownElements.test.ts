@@ -310,6 +310,97 @@ describe("links typed as Markdown", () => {
     expect(links[0].children[0]).toMatchObject({ text: "b", format: 1 });
     expect(plain(added)).toBe("A b c and pic and ![i](/i_a_.png)");
   });
+
+  it("makes one link of a typed link whose words hold an address", async () => {
+    const field = open(
+      "plain",
+      p(text("Go to [Visit "), autolink("https://w.test/q"), text(" today](https://w.test/q) now"))
+    );
+
+    expect(linksIn(field.workspace.ref.current.plain)).toMatchObject([
+      { text: "Visit https://w.test/q today", url: "https://w.test/q" },
+    ]);
+    expect((await field.view()).content ?? JSON.stringify(await field.view())).not.toContain("[[");
+    await field.apply({ mode: "transform", convertLinks: true });
+    const [, link] = field.nodes()[0].children;
+
+    expect(link.children.map((node: any) => node.type)).toEqual(["text", "text", "text"]);
+    expect(plain(field.nodes()[0])).toBe("Go to Visit https://w.test/q today now");
+  });
+
+  it("keeps the link node that stands in typed brackets", async () => {
+    const inner = element("link", [text("docs")], {
+      fields: { url: "https://w.test/docs", linkType: "custom", newTab: false },
+    });
+    const field = open("plain", p(text("[See "), inner, text(" now](/x)")));
+
+    expect(linksIn(field.workspace.ref.current.plain)).toMatchObject([
+      { text: "docs", url: "https://w.test/docs" },
+    ]);
+    const result = await field.apply({ mode: "transform", convertLinks: true });
+
+    expect(result.error).toContain("Nothing was written");
+  });
+
+  it("reads reference links, in text and in rich text", () => {
+    const lines = ["See [the *docs*][1], [Guide][] and [guide].", "[1]: /doc 'T'", "[guide]: </g>"];
+    const expected = [
+      ["the docs", "/doc"],
+      ["Guide", "/g"],
+      ["guide", "/g"],
+    ];
+    const pairs = (links: any[]) => links.map((link) => [link.text, link.url]);
+
+    for (const end of ["\n", "\r\n"])
+      expect(pairs(collectLinksInText(lines.join(end), "f"))).toEqual(expected);
+    expect(pairs(linksIn(body(...lines.map((line) => p(text(line))))))).toEqual(expected);
+    expect(collectLinksInText("A [note] and [x][y].\n\n[note]: important", "f")).toEqual([]);
+    expect(collectLinksInText("`[a][1]` ![b][1]\n\n[1]: /doc", "f")).toEqual([]);
+  });
+
+  it("converts reference links and drops only the definitions they used", async () => {
+    const field = open(
+      "plain",
+      p(text("See [the docs][1] and ![pic][2].")),
+      p(text("[1]: "), autolink(OMNI)),
+      p(text("[2]: /i.png"), { type: "linebreak", version: 1 }, text("[3]: /unused"))
+    );
+
+    expect(linksIn(field.workspace.ref.current.plain)).toHaveLength(1);
+    const result = await field.apply({ mode: "transform", convertLinks: true });
+
+    expect(result).toMatchObject({ ok: true, linksCreated: 1 });
+    expect(field.nodes().map(plain)).toEqual([
+      "See the docs and ![pic][2].",
+      "[2]: /i.png\n[3]: /unused",
+    ]);
+    expect(field.nodes()[0].children[1].fields.url).toBe(OMNI);
+    expect(await field.valid()).toMatchObject({ ok: true });
+  });
+
+  it("writes a reference link as a link node in every mode", async () => {
+    const markdown = "New [the docs][1] here.\n\n[1]: https://w.test/a_(b)\n\nLast.";
+    const field = open("plain", p(text("Start")), p(text("[old]: /old")));
+
+    await field.apply({ edits: [{ key: "0", action: "insertAfter", markdown }] });
+    const [, added, last] = field.nodes();
+
+    expect([plain(added), plain(last)]).toEqual(["New the docs here.", "Last."]);
+    expect(added.children[1].fields.url).toBe("https://w.test/a_(b)");
+    await field.apply({ mode: "transform", segments: { 0: "Start with [this][old]" } });
+    expect(field.nodes()[0].children[1]).toMatchObject({ type: "link", fields: { url: "/old" } });
+  });
+
+  it("unlinks a reference link together with its definition", () => {
+    const doc: any = {
+      name: "Read [this][1] first.\n\n[1]: /dead\n\nEnd.",
+      plain: body(p(text("Read [this][1] first.")), p(text("[1]: /dead"))),
+    };
+
+    expect(unlinkByUrl(fields(), doc, new Set(["/dead"]))).toBe(2);
+    expect(doc.name).toBe("Read this first.\n\nEnd.");
+    expect(doc.plain.root.children.map(plain)).toEqual(["Read this first."]);
+  });
 });
 
 describe("a Markdown table", () => {
@@ -520,6 +611,49 @@ describe("a Markdown code block", () => {
 
     expect(result.keptAsText[0]).toContain('"cobol"');
     expect(field.nodes()[1].fields).toMatchObject({ syntax: "plaintext", source: "MOVE A TO B." });
+  });
+
+  it("reads code with Windows line ends, in an insert and in a replace", async () => {
+    const field = open("rich", p(text("Start")));
+    const fence = (lines: string[]) => ["```ts", ...lines, "```"].join("\r\n");
+
+    const inserted = await field.apply({
+      edits: [
+        {
+          key: "0",
+          action: "insertAfter",
+          markdown: `Before\r\n\r\n${fence(["let a;", "", "let b;"])}\r\n\r\nAfter`,
+        },
+      ],
+    });
+
+    expect(inserted.keptAsText).toBeUndefined();
+    expect(field.nodes().map((node) => node.type)).toEqual([
+      "paragraph",
+      "paragraph",
+      "block",
+      "paragraph",
+    ]);
+    expect(field.nodes()[2].fields.source).toBe("let a;\n\nlet b;");
+    await field.apply({
+      edits: [
+        {
+          key: "2",
+          action: "replace",
+          expectedType: "block",
+          markdown: fence(["let c;", "let d;"]),
+        },
+      ],
+    });
+    expect(field.nodes()).toHaveLength(4);
+    expect(field.nodes()[2].fields.source).toBe("let c;\nlet d;");
+    const plainField = open("plain", p(text("Start")));
+    const kept = await plainField.apply({
+      edits: [{ key: "0", action: "insertAfter", markdown: fence(["let a;"]) }],
+    });
+
+    expect(JSON.stringify(kept)).toContain("no code block");
+    expect(plain(plainField.nodes()[1])).toBe("let a;");
   });
 });
 

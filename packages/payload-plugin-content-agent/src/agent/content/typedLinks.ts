@@ -1,7 +1,15 @@
 import { isRecord } from "../../borders.js";
 import { inlineNodesFromMarkdown, type LexicalNode } from "./lexicalEngine.js";
 import { isUsableLinkUrl, opensInNewTab } from "./linkUrl.js";
-import { findMarkdownLinks, type MarkdownLink } from "./markdownSyntax.js";
+import {
+  addressesOf,
+  findMarkdownLinks,
+  linkDefinitions,
+  unusedDefinitions,
+  type LinkAddresses,
+  type LinkDefinition,
+  type MarkdownLink,
+} from "./markdownSyntax.js";
 
 const INLINE_CODE = 16;
 const CODE_MARK = "\u0000";
@@ -20,6 +28,7 @@ interface TypedLink extends MarkdownLink {
 
 export type InlineSegment =
   | { kind: "node"; node: unknown }
+  | { kind: "definition"; text: string }
   | { kind: "typed"; text: string; url: string };
 
 const textOf = (node: unknown): string => {
@@ -29,16 +38,18 @@ const textOf = (node: unknown): string => {
   return Array.isArray(node.children) ? node.children.map(textOf).join("") : "";
 };
 
-// An editor can turn the address of a typed link into a link of its own while the person types.
+const isLink = (node: unknown): boolean =>
+  isRecord(node) && (node.type === "link" || node.type === "autolink");
+
+const bareAddress = (url: string): string =>
+  url.replace(/^(?:https?:\/\/|mailto:)?(?:www\.)?/iu, "").replace(/\/$/u, "");
+
+// An editor can turn an address in typed Markdown into a link of its own while the person types.
 function isOwnAddress(node: LexicalNode): boolean {
   const url = isRecord(node.fields) ? node.fields.url : node.url;
   const text = textOf(node);
 
-  return (
-    typeof url === "string" &&
-    text !== "" &&
-    url.replace(/\/$/u, "").endsWith(text.replace(/\/$/u, ""))
-  );
+  return typeof url === "string" && text !== "" && bareAddress(url) === bareAddress(text);
 }
 
 function readInline(children: unknown[]) {
@@ -56,8 +67,7 @@ function readInline(children: unknown[]) {
         if (typeof node.format === "number" && node.format & INLINE_CODE)
           mask = CODE_MARK.repeat(part.length);
       } else if (node.type === "linebreak") part = "\n";
-      else if ((node.type === "link" || node.type === "autolink") && isOwnAddress(node))
-        part = textOf(node);
+      else if (isLink(node) && isOwnAddress(node)) part = textOf(node);
     }
 
     pieces.push({ node, start: shown.length, end: shown.length + part.length });
@@ -81,12 +91,15 @@ function slice(pieces: Piece[], from: number, to: number): LexicalNode[] {
 const holdsLinks = (node: LexicalNode): boolean =>
   Array.isArray(node.children) &&
   node.type !== "code" &&
-  node.type !== "link" &&
-  node.type !== "autolink" &&
+  !isLink(node) &&
   node.children.some((child) => isRecord(child) && child.type === "text");
 
-/** The label nodes, with the Markdown marks of a label that is one text node made real. */
-function labelNodes(nodes: LexicalNode[], text: string): LexicalNode[] {
+/** The label nodes without links in them, and with the Markdown marks of a label that is one text
+ * node made real. */
+function labelNodes(label: LexicalNode[], text: string): LexicalNode[] {
+  const nodes = label.flatMap((node) =>
+    isLink(node) && Array.isArray(node.children) ? node.children.filter(isRecord) : [node]
+  );
   const [only] = nodes;
 
   if (nodes.length !== 1 || only.type !== "text") return nodes;
@@ -94,9 +107,23 @@ function labelNodes(nodes: LexicalNode[], text: string): LexicalNode[] {
   return inlineNodesFromMarkdown(textOf(only), only)?.nodes ?? [{ ...only, text }];
 }
 
-function parts(children: unknown[]): Array<unknown[] | TypedLink> {
+/** Every definition, `[id]: url`, that is typed in the text of a node, at any depth. */
+function textsOf(node: unknown): string[] {
+  if (!isRecord(node) || !Array.isArray(node.children) || node.type === "code") return [];
+
+  return holdsLinks(node) ? [readInline(node.children).text] : node.children.flatMap(textsOf);
+}
+
+/** The addresses that the typed definitions of a rich text give to its reference links. */
+export const typedAddresses = (root: unknown): LinkAddresses =>
+  addressesOf(textsOf(root).flatMap(linkDefinitions));
+
+function parts(children: unknown[], addresses?: LinkAddresses): Array<unknown[] | TypedLink> {
   const { pieces, shown, text } = readInline(children);
-  const links = findMarkdownLinks(text, shown);
+  // Markdown has no link inside a link: a link node in the brackets is the one that counts.
+  const links = findMarkdownLinks(text, { shown, addresses }).filter(({ labelStart, labelEnd }) =>
+    slice(pieces, labelStart, labelEnd).every((node) => !isLink(node) || isOwnAddress(node))
+  );
 
   if (!links.length) return [children];
   const out: Array<unknown[] | TypedLink> = [];
@@ -116,24 +143,50 @@ function parts(children: unknown[]): Array<unknown[] | TypedLink> {
 }
 
 /** The children of a node as a reader sees them: a link typed as text counts as a link. */
-export const inlineSegments = (node: LexicalNode): InlineSegment[] | null =>
-  holdsLinks(node)
-    ? parts(node.children as unknown[]).flatMap((part): InlineSegment[] =>
-        Array.isArray(part)
-          ? part.map((child) => ({ kind: "node", node: child }))
-          : [{ kind: "typed", text: part.text, url: part.url }]
-      )
-    : null;
+export function inlineSegments(
+  node: LexicalNode,
+  addresses?: LinkAddresses
+): InlineSegment[] | null {
+  if (!holdsLinks(node)) return null;
+
+  return parts(node.children as unknown[], addresses).flatMap((part): InlineSegment[] =>
+    Array.isArray(part)
+      ? withoutDefinitions(part)
+      : [{ kind: "typed", text: part.text, url: part.url }]
+  );
+}
+
+/** The address of a definition can be a link node of the editor: it is no link for a reader. */
+function withoutDefinitions(children: unknown[]): InlineSegment[] {
+  const { pieces, text } = readInline(children);
+  const segments: InlineSegment[] = [];
+  let last = 0;
+
+  const pushNodes = (from: number, to: number) =>
+    segments.push(...slice(pieces, from, to).map((node) => ({ kind: "node" as const, node })));
+
+  for (const { start, end } of linkDefinitions(text)) {
+    pushNodes(last, start);
+    segments.push({ kind: "definition", text: text.slice(start, end) });
+    last = end;
+  }
+
+  if (!last) return children.map((node) => ({ kind: "node", node }));
+  pushNodes(last, text.length);
+
+  return segments;
+}
 
 /** Replaces the typed links of one node's own children. `null` leaves a link as it is typed. */
 export function replaceTypedLinks(
   node: LexicalNode,
-  replace: (link: TypedLink) => LexicalNode[] | null
+  replace: (link: TypedLink) => LexicalNode[] | null,
+  addresses?: LinkAddresses
 ): LexicalNode {
   if (!holdsLinks(node)) return node;
   const children = node.children as unknown[];
   const { pieces } = readInline(children);
-  const found = parts(children);
+  const found = parts(children, addresses);
   let changed = false;
 
   const next = found.flatMap((part) => {
@@ -164,27 +217,77 @@ export function linkFromTyped({ label, text, url }: TypedLink): LexicalNode[] | 
   ];
 }
 
+/** The root without the typed definitions of `urls` that no text points to any more. */
+export function dropTypedDefinitions(root: unknown, urls: ReadonlySet<string>): unknown {
+  const drops = unusedDefinitions(textsOf(root), ({ url }) => urls.has(url));
+
+  const walk = (node: unknown): unknown[] => {
+    const isFixed = isRecord(node) && (node.type === "code" || node.type === "tablecell");
+
+    if (!isRecord(node) || !Array.isArray(node.children) || isFixed) return [node];
+
+    if (!holdsLinks(node)) {
+      const children = node.children.flatMap(walk);
+
+      return children.length || !node.children.length ? [{ ...node, children }] : [];
+    }
+
+    const { pieces, text } = readInline(node.children);
+    const dropped = linkDefinitions(text).filter(drops);
+
+    if (!dropped.length) return [{ ...node, children: node.children.flatMap(walk) }];
+    const children = keptAround(pieces, text, dropped);
+
+    return children.length ? [{ ...node, children }] : [];
+  };
+
+  return walk(root)[0] ?? root;
+}
+
+function keptAround(pieces: Piece[], text: string, dropped: LinkDefinition[]): LexicalNode[] {
+  const kept: LexicalNode[] = [];
+  let last = 0;
+
+  for (const { start, end } of dropped) {
+    kept.push(...slice(pieces, last, start));
+    last = text[end] === "\n" ? end + 1 : end;
+  }
+
+  kept.push(...slice(pieces, last, text.length));
+  while (kept.at(-1)?.type === "linebreak") kept.pop();
+
+  return kept;
+}
+
 /** Turns every link typed as text in the content into a link node, at any depth of the text. */
 export function convertTypedLinks(content: unknown): { content: unknown; converted: number } {
   let converted = 0;
+
+  if (!isRecord(content)) return { content, converted };
+  const addresses = typedAddresses(content.root);
+  const references = new Set<string>();
 
   const walk = (node: unknown): unknown => {
     if (!isRecord(node)) return node;
 
     if (!Array.isArray(node.children) || node.type === "code") return node;
-    const next = replaceTypedLinks(node, (link) => {
-      const nodes = linkFromTyped(link);
+    const next = replaceTypedLinks(
+      node,
+      (link) => {
+        const nodes = linkFromTyped(link);
 
-      if (nodes) converted += 1;
+        if (nodes) converted += 1;
+        if (nodes && link.isReference) references.add(link.url);
 
-      return nodes;
-    });
+        return nodes;
+      },
+      addresses
+    );
 
     return { ...next, children: (next.children as unknown[]).map(walk) };
   };
 
-  if (!isRecord(content)) return { content, converted };
-  const root = walk(content.root);
+  const root = dropTypedDefinitions(walk(content.root), references);
 
   return { content: { ...content, root }, converted };
 }
