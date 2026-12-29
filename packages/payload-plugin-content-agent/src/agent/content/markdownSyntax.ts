@@ -196,7 +196,7 @@ export function plainLabel(label: string): string {
 
 type Span = Omit<MarkdownLink, "text">;
 
-const NO_ADDRESSES: LinkAddresses = new Map();
+export const NO_ADDRESSES: LinkAddresses = new Map();
 const BLANK_LINE = /\n[ \t\r]*\n/uy;
 
 function dropFrom(spans: Span[], at: number): void {
@@ -252,15 +252,18 @@ function scanSpans(text: string, addresses = NO_ADDRESSES): { links: Span[]; ima
   return { links, images };
 }
 
-/** The Markdown links of a text, not its images and not what stands in code. */
+/** The Markdown links of a text, not its images and not what stands in code. `addresses` is for a
+ * text that is a part of a field: they count in place of the definitions in the text. */
 export function findMarkdownLinks(
   text: string,
   { shown = text, addresses }: { shown?: string; addresses?: LinkAddresses } = {}
 ): MarkdownLink[] {
-  if (!text.includes("](") && !addresses?.size && !text.includes("]:")) return [];
+  const canRefer = addresses ? addresses.size > 0 : text.includes("]:");
+
+  if (!text.includes("](") && !canRefer) return [];
   const masked = maskCode(text);
   const definitions = definitionsIn(masked);
-  const known = new Map([...(addresses ?? []), ...addressesOf(definitions)]);
+  const known = addresses ?? addressesOf(definitions);
 
   return scanSpans(maskDefinitions(masked, definitions), known).links.map((link) => ({
     ...link,
@@ -346,7 +349,7 @@ export function plainFormMarkdown(markdown: string, addresses?: LinkAddresses): 
 
       return `[${text.slice(labelStart, close)}](${inlineTarget(url)})`;
     },
-    addresses
+    new Map([...(addresses ?? []), ...addressesOf(linkDefinitions(text))])
   );
 
   return used.size ? dropDefinitions(inlined, unusedDefinitions([inlined], used)) : text;

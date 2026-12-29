@@ -18,6 +18,7 @@ import {
   type MarkdownLink,
 } from "./markdownSyntax.js";
 import {
+  definedAddresses,
   dropTypedDefinitions,
   inlineSegments,
   replaceTypedLinks,
@@ -406,9 +407,12 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
   };
 
   const unlinkRoot = (root: unknown): unknown => {
-    const addresses = typedAddresses(root);
+    const addresses = definedAddresses(root);
     // The definitions whose links lose their address.
     const released = new Map<string, string>();
+
+    const unlinkTyped = (node: Record<string, unknown>): Record<string, unknown> =>
+      replaceTypedLinks(node, (link) => (release(link, released) ? link.label : null), addresses);
 
     const walk = (node: unknown): unknown => {
       if (Array.isArray(node)) return node.flatMap(walk);
@@ -425,15 +429,11 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
         return Array.isArray(node.children) ? node.children.flatMap(walk) : [];
       }
 
-      const out: Record<string, unknown> = {
-        ...replaceTypedLinks(
-          node,
-          (link) => (release(link, released) ? link.label : null),
-          addresses
-        ),
-      };
+      let out = { ...unlinkTyped(node) };
 
-      if (Array.isArray(out.children)) out.children = out.children.flatMap(walk);
+      // Typed brackets around a link node count as a link once the node is gone.
+      if (Array.isArray(out.children))
+        out = { ...unlinkTyped({ ...out, children: out.children.flatMap(walk) }) };
 
       if (
         node.fields &&

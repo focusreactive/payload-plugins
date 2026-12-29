@@ -6,6 +6,7 @@ import {
   findMarkdownImages,
   findMarkdownLinks,
   labelWithoutImages,
+  NO_ADDRESSES,
   splitMarkdownBlocks,
 } from "../content/markdownSyntax.js";
 import {
@@ -168,7 +169,7 @@ function createEditor(lex: Lex) {
 // link in a link.
 function showTypedLinks(node: unknown): unknown {
   if (!isRecord(node) || !Array.isArray(node.children)) return node;
-  const next = replaceTypedLinks(node, linkFromTyped);
+  const next = replaceTypedLinks(node, linkFromTyped, NO_ADDRESSES);
 
   return { ...next, children: (next.children as unknown[]).map(showTypedLinks) };
 }

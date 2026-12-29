@@ -110,43 +110,53 @@ function labelNodes(label: LexicalNode[], text: string): LexicalNode[] {
   return inlineNodesFromMarkdown(textOf(only), only)?.nodes ?? [{ ...only, text }];
 }
 
-/** Every definition, `[id]: url`, that is typed in the text of a node, at any depth. */
-function textsOf(node: unknown): string[] {
+/** The children of every paragraph, heading and list item, at any depth. */
+function inlineRuns(node: unknown): unknown[][] {
   if (!isRecord(node) || !Array.isArray(node.children) || node.type === "code") return [];
 
-  return holdsLinks(node) ? [readInline(node.children).text] : node.children.flatMap(textsOf);
+  return holdsLinks(node) ? [node.children] : node.children.flatMap(inlineRuns);
 }
+
+const textsOf = (root: unknown): string[] =>
+  inlineRuns(root).map((children) => readInline(children).text);
 
 /** The addresses of all typed definitions of a rich text: new text can use each of them. */
 export const definedAddresses = (root: unknown): LinkAddresses =>
   addressesOf(textsOf(root).flatMap(linkDefinitions));
 
+/** Markdown has no link inside a link: a link node in the brackets is the one that counts. */
+const linksOfRun = (
+  { pieces, shown, text }: ReturnType<typeof readInline>,
+  addresses: LinkAddresses
+): MarkdownLink[] =>
+  findMarkdownLinks(text, { shown, addresses }).filter(({ labelStart, labelEnd, url }) =>
+    slice(pieces, labelStart, labelEnd).every(
+      (node) =>
+        !isLink(node) ||
+        (isOwnAddress(node) &&
+          (node.type === "autolink" || bareAddress(textOf(node)) === bareAddress(url)))
+    )
+  );
+
 /** The addresses that the reference links of a rich text use. A definition that no link uses is
  * left out: it is text, and the address in it a link of its own. */
 export function typedAddresses(root: unknown): LinkAddresses {
-  const texts = textsOf(root);
   const addresses = definedAddresses(root);
 
   if (!addresses.size) return addresses;
   const used = new Set(
-    texts.flatMap((text) => findMarkdownLinks(text, { addresses }).map((link) => link.definition))
+    inlineRuns(root).flatMap((children) =>
+      linksOfRun(readInline(children), addresses).map((link) => link.definition)
+    )
   );
 
   return new Map([...addresses].filter(([id]) => used.has(id)));
 }
 
-function parts(children: unknown[], addresses?: LinkAddresses): Array<unknown[] | TypedLink> {
-  const { pieces, shown, text } = readInline(children);
-  // Markdown has no link inside a link: a link node in the brackets is the one that counts.
-  const links = findMarkdownLinks(text, { shown, addresses }).filter(
-    ({ labelStart, labelEnd, url }) =>
-      slice(pieces, labelStart, labelEnd).every(
-        (node) =>
-          !isLink(node) ||
-          (isOwnAddress(node) &&
-            (node.type === "autolink" || bareAddress(textOf(node)) === bareAddress(url)))
-      )
-  );
+function parts(children: unknown[], addresses: LinkAddresses): Array<unknown[] | TypedLink> {
+  const run = readInline(children);
+  const { pieces, shown } = run;
+  const links = linksOfRun(run, addresses);
 
   if (!links.length) return [children];
   const out: Array<unknown[] | TypedLink> = [];
@@ -168,7 +178,7 @@ function parts(children: unknown[], addresses?: LinkAddresses): Array<unknown[] 
 /** The children of a node as a reader sees them: a link typed as text counts as a link. */
 export function inlineSegments(
   node: LexicalNode,
-  addresses?: LinkAddresses
+  addresses: LinkAddresses
 ): InlineSegment[] | null {
   if (!holdsLinks(node)) return null;
 
@@ -180,10 +190,7 @@ export function inlineSegments(
 }
 
 /** The address of a used definition counts once, as the link that uses it. */
-function withoutDefinitions(
-  children: unknown[],
-  addresses: LinkAddresses | undefined
-): InlineSegment[] {
+function withoutDefinitions(children: unknown[], addresses: LinkAddresses): InlineSegment[] {
   const { pieces, text } = readInline(children);
   const segments: InlineSegment[] = [];
   let last = 0;
@@ -192,7 +199,7 @@ function withoutDefinitions(
     segments.push(...slice(pieces, from, to).map((node) => ({ kind: "node" as const, node })));
 
   for (const { id, url, start, end } of linkDefinitions(text)) {
-    if (addresses?.get(id) !== url) continue;
+    if (addresses.get(id) !== url) continue;
     pushNodes(last, start);
     segments.push({ kind: "definition", text: text.slice(start, end) });
     last = end;
@@ -208,7 +215,7 @@ function withoutDefinitions(
 export function replaceTypedLinks(
   node: LexicalNode,
   replace: (link: TypedLink) => LexicalNode[] | null,
-  addresses?: LinkAddresses
+  addresses: LinkAddresses
 ): LexicalNode {
   if (!holdsLinks(node)) return node;
   const children = node.children as unknown[];

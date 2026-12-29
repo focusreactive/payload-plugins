@@ -307,13 +307,13 @@ function droppedLinksError(
   for (const edit of edits) {
     if (edit.action !== "replace" || typeof edit.markdown !== "string") continue;
     const node = topLevelNodes(content)[parseInt(edit.key, 10)];
-    // Read alone, the node shows the link in a definition that another node uses.
+    // A definition holds the address of the links that use it, also in another node.
     const had = [
-      ...collectLinksInRichText(node, "node", addresses),
-      ...collectLinksInRichText(node, "node"),
-    ]
-      .map((link) => link.url)
-      .filter((url): url is string => !!url);
+      ...collectLinksInRichText(node, "node", addresses).map((link) => link.url),
+      ...[...definedAddresses(node)]
+        .filter(([id, url]) => addresses.get(id) === url)
+        .map(([, url]) => url),
+    ].filter((url): url is string => !!url);
 
     if (!had.length) continue;
     const kept = new Set([

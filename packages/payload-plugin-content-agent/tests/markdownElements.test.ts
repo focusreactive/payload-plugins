@@ -518,6 +518,71 @@ describe("links typed as Markdown", () => {
     expect(replaced).toMatchObject({ ok: true });
   });
 
+  it("resolves a repeated label the same way in every paragraph of a field", async () => {
+    const [first, second] = ["https://w.test/first", "https://w.test/second"];
+    const breakLine = { type: "linebreak", version: 1 };
+    const content = () => [
+      p(text("[Source]: "), autolink(first)),
+      p(text("[Source]: "), autolink(second), breakLine, text("[Source]: internal interview")),
+    ];
+    const field = open("plain", ...content());
+    const urls = () => new Set(linksIn(field.workspace.ref.current.plain).map(({ url }) => url));
+
+    expect(urls()).toEqual(new Set([first, second]));
+    await field.apply({ mode: "transform", convertLinks: true });
+    expect(urls()).toEqual(new Set([first, second]));
+    expect(field.nodes()).toHaveLength(1);
+    expect(field.nodes()[0].children.map((node: any) => node.fields?.url ?? node.type)).toEqual([
+      "text",
+      second,
+      "linebreak",
+      first,
+      "text",
+    ]);
+    const open2 = open("plain", ...content());
+    const swapped = await open2.apply({
+      edits: [
+        { key: "0", action: "replace", expectedText: first, markdown: `[Source]: ${second}` },
+      ],
+    });
+
+    expect(swapped.error).toContain(first);
+    const typed = open(
+      "plain",
+      p(text("See [it][n].")),
+      p(text("[n]: /doc is not here")),
+      p(text("[n]: /doc"))
+    );
+    const lost = await typed.apply({
+      edits: [{ key: "2", action: "replace", expectedType: "paragraph", markdown: "[n]: /other" }],
+    });
+
+    expect(lost.error).toContain("/doc");
+  });
+
+  it("counts the link node that stands in or against typed Markdown", () => {
+    const real = (url: string, words = url) =>
+      element("link", [text(words)], { fields: { url, linkType: "custom", newTab: false } });
+    const listed = (...children: unknown[]) => linksIn(body(p(...children))).map(({ url }) => url);
+
+    expect(listed(text("[a](https://w.test/"), real("/real", "words"), text(")"))).toEqual([
+      "/real",
+    ]);
+    expect(listed(text("[a](https://w.test/"), autolink(OMNI), text(")"))).toEqual([OMNI]);
+    expect(listed(text("["), real(OMNI), text("](/x)"))).toEqual([OMNI]);
+    const unused = [text("["), real(OMNI), text("][n]"), { type: "linebreak", version: 1 }];
+
+    expect(listed(...unused, text("[n]: "), autolink("https://w.test/n"))).toEqual([
+      OMNI,
+      "https://w.test/n",
+    ]);
+    const doc: any = { plain: body(p(text("[see "), real("/x", "words"), text("](/x)"))) };
+
+    unlinkByUrl(fields(), doc, new Set(["/x"]));
+    expect(plain(doc.plain.root.children[0])).toBe("see words");
+    expect(linksIn(doc.plain)).toEqual([]);
+  });
+
   it("lets no address run over a link node that touches it", async () => {
     const link = element("link", [text("words")], {
       fields: { url: "/real", linkType: "custom", newTab: false },
