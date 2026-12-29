@@ -1,3 +1,5 @@
+import { Button } from "@payloadcms/ui";
+import { commentAction } from "../../components/commentAction";
 import type { ReactNode } from "react";
 import type { Comment, User } from "../../types";
 import { MentionLabel } from "../../components/MentionLabel";
@@ -55,15 +57,16 @@ export function renderCommentText({
           const divider = part.indexOf("](");
           const href = part.slice(divider + 2, -1);
           return (
-            <a
+            <Button
+              {...commentAction}
               key={i}
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
+              el="anchor"
+              url={href}
+              newTab
+              className="frcomments-source"
             >
               {part.slice(1, divider)}
-            </a>
+            </Button>
           );
         }
         const match = MENTION_EXTRACT.exec(part);

@@ -6,7 +6,30 @@ import type { Comment } from "../../src/types";
 
 vi.mock("@payloadcms/ui", () => {
   const translation = { t: (key: string) => key, i18n: { language: "en" } };
-  return { useTranslation: () => translation };
+  return {
+    Button: ({
+      children,
+      el,
+      url,
+      newTab,
+      size,
+      buttonStyle,
+    }: React.ComponentProps<typeof import("@payloadcms/ui").Button>) =>
+      el === "anchor" ? (
+        <a
+          href={url}
+          data-size={size}
+          data-style={buttonStyle}
+          target={newTab ? "_blank" : undefined}
+          rel="noopener noreferrer"
+        >
+          {children}
+        </a>
+      ) : (
+        <button type="button">{children}</button>
+      ),
+    useTranslation: () => translation,
+  };
 });
 
 vi.mock("../../src/providers/CommentsProvider", () => ({
@@ -59,6 +82,9 @@ describe("CommentItem", () => {
     render(<CommentItem comment={{ ...comment, text, mentions }} currentUserId={2} />);
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/admin/pages?item=1&tab=2#top");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("data-style")).toBe("secondary");
+    expect(link.getAttribute("data-size")).toBe("medium");
     expect(link.textContent).toBe("<b>Open page</b>");
     expect(link.querySelector("b")).toBeNull();
     expect(screen.getByText("@Editor")).toBeTruthy();

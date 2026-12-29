@@ -1,6 +1,5 @@
-import { CircleCheck, Trash2, Undo2 } from "lucide-react";
-import { ConfirmationModal, toast, useModal, useTranslation } from "@payloadcms/ui";
-import { IconButton } from "../IconButton";
+import { Button, ConfirmationModal, toast, useModal, useTranslation } from "@payloadcms/ui";
+import { commentAction } from "../commentAction";
 import { useCommentsFilter } from "../../providers/CommentsFilterProvider";
 import { DELETE_MODAL_SLUG_PREFIX } from "../../constants";
 
@@ -31,9 +30,10 @@ export function ToolsPanel({
 
   return (
     <>
-      <div className="absolute top-3 right-3 flex bg-(--theme-elevation-0) p-1 border rounded-md border-(--theme-elevation-100) opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto">
+      <div className="frcomments-actions flex justify-end mt-2">
         {canResolve && (
-          <IconButton
+          <Button
+            {...commentAction}
             onClick={() => {
               onResolve();
 
@@ -41,23 +41,17 @@ export function ToolsPanel({
                 toast.success(t("comments:commentResolved" as never) ?? "Comment resolved");
               }
             }}
-            title={
-              isResolved
-                ? (t("comments:reopen" as never) ?? "Reopen")
-                : (t("comments:resolve" as never) ?? "Resolve")
-            }
           >
-            {isResolved ? <Undo2 size={16} /> : <CircleCheck size={16} />}
-          </IconButton>
+            {isResolved
+              ? (t("comments:reopen" as never) ?? "Reopen")
+              : (t("comments:resolve" as never) ?? "Resolve")}
+          </Button>
         )}
 
         {canDelete && (
-          <IconButton
-            onClick={() => openModal(deleteModalSlug)}
-            title={t("comments:delete" as never) ?? "Delete"}
-          >
-            <Trash2 size={16} />
-          </IconButton>
+          <Button {...commentAction} onClick={() => openModal(deleteModalSlug)}>
+            {t("comments:delete" as never) ?? "Delete"}
+          </Button>
         )}
       </div>
 

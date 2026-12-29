@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@payloadcms/ui", () => ({
+  Button: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
   useModal: () => ({ modalState: {}, containerRef: { current: null } }),
   useLocale: () => ({ code: "en" }),
   useAuth: () => ({ user: { id: 8 } }),

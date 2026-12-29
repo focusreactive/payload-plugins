@@ -310,7 +310,7 @@ The link only works for comments the user can see in the current locale and the 
 The drawer shows a notice if the comment is unavailable.
 
 Write `[Open task](/admin/tasks/7)` in a comment to link back to a page on the same origin.
-The link opens in a new tab.
+The drawer uses Payload buttons for actions and opens this link in a new tab.
 Use a single leading slash, letters, digits, hyphens and underscores in the path. Query strings and fragments can include `?&=#~`.
 External URLs, encoded paths and other Markdown stay as text.
 
