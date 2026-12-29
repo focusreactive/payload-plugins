@@ -1,6 +1,7 @@
 import type {
   CollectedContent,
   Crossing,
+  FoldAddress,
   IdPath,
   RegisteredLanguage,
   SlotWrite,
@@ -43,6 +44,11 @@ export type CollectOptions<
    */
   onSelectedWithoutText?: (idPath: IdPath, value: unknown) => void;
   /**
+   * Keeps only targets for which this returns `true`. A crossing's placement is kept only when at
+   * least one target beneath it survives; omitting this keeps every target the walk finds.
+   */
+  keep?: (address: { idPath: IdPath; foldPath: FoldAddress }) => boolean;
+  /**
    * How many times the walk may hand content from one language to another before giving up.
    * Counts **crossings, not tree depth**: `schema → rich text → schema` is two.
    *
@@ -61,14 +67,15 @@ export function collectTranslationTargets<const L extends readonly RegisteredLan
   options: CollectOptions<L>
 ): CollectedContent {
   const targets: TranslationTarget[] = [];
-  const { onSelectedWithoutText } = options;
-  const placements: SlotWrite[] = [];
+  const { onSelectedWithoutText, keep } = options;
+  const placements = new Set<SlotWrite>();
+  const enclosing: SlotWrite[] = [];
 
-  const keepPlacement = (crossing: Crossing): void => {
-    if (crossing.placement !== undefined) placements.push(crossing.placement);
+  if (options.entry.placement !== undefined) enclosing.push(options.entry.placement);
+
+  const keepEnclosing = (): void => {
+    for (const placement of enclosing) placements.add(placement);
   };
-
-  keepPlacement(options.entry);
 
   walkLanguages({
     languages: options.languages,
@@ -78,21 +85,29 @@ export function collectTranslationTargets<const L extends readonly RegisteredLan
       leaf(visit) {
         const crossing = visit.language.boundary(visit.node, visit.cursor, visit.value);
         if (crossing !== null) {
-          keepPlacement(crossing);
-          visit.cross(crossing);
+          const { placement } = crossing;
+          if (placement !== undefined) enclosing.push(placement);
+          try {
+            visit.cross(crossing);
+          } finally {
+            if (placement !== undefined) enclosing.pop();
+          }
           return;
         }
 
         if (!visit.language.selects(visit.node, visit.cursor)) return;
         if (visit.language.isEmpty(visit.value)) return;
 
+        const { idPath, foldPath } = visit;
+        if (keep !== undefined && !keep({ idPath, foldPath })) return;
+
         const units = visit.language.textUnits({ value: visit.value, slot: visit.slot });
         if (units.length === 0) {
-          onSelectedWithoutText?.(visit.idPath, visit.value);
+          onSelectedWithoutText?.(idPath, visit.value);
           return;
         }
 
-        const { idPath, foldPath } = visit;
+        keepEnclosing();
         for (const unit of units) {
           targets.push(
             unit.kind === "pieces"
@@ -116,7 +131,7 @@ export function collectTranslationTargets<const L extends readonly RegisteredLan
     },
   });
 
-  return { targets, placements };
+  return { targets, placements: [...placements] };
 }
 
 /**

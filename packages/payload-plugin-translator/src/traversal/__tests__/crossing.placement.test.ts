@@ -170,3 +170,101 @@ describe("a walk whose entry places its own content", () => {
     expect(carried.text).toBe("Jetzt kaufen");
   });
 });
+
+describe("a walk narrowed by `keep`", () => {
+  type Nested = { text?: string; inner?: Held };
+
+  const NESTED = "nested";
+
+  const nestedFormat = (): Language<string, Nested> => ({
+    id: NESTED,
+    enter: ({ value }) => ({ nodes: ["text", "inner"], cursor: value as Nested }),
+    step: (name, cursor): Step<string, Nested> =>
+      cursor[name as keyof Nested] === undefined
+        ? { kind: "skip" }
+        : {
+            kind: "value",
+            value: cursor[name as keyof Nested],
+            segments: [name],
+            slot: { holder: cursor, key: name },
+          },
+    selects: (name) => name === "text",
+    isEmpty: (value) => typeof value === "string" && value.trim() === "",
+    textUnits: ({ value, slot }) =>
+      typeof value === "string" && slot !== undefined
+        ? [{ kind: "text", text: value, resolve: (t) => [{ slot, value: t }] }]
+        : [],
+    boundary: (name, cursor, value) =>
+      name === "inner"
+        ? {
+            languageId: FORMAT,
+            context: {},
+            placement: { slot: { holder: cursor, key: name }, value: structuredClone(value) },
+          }
+        : null,
+  });
+
+  const nestedHost = (): Language<string, Doc> => ({
+    ...host(),
+    boundary: (name, cursor, value) => ({
+      languageId: NESTED,
+      context: {},
+      placement: { slot: { holder: cursor, key: name }, value: structuredClone(value) },
+    }),
+  });
+
+  const walkNested = (
+    document: Doc,
+    keep?: (address: { idPath: readonly unknown[]; foldPath: readonly unknown[] }) => boolean
+  ) =>
+    collectTranslationTargets({
+      languages: [nestedHost(), nestedFormat(), format([])],
+      entry: { languageId: HOST, context: document },
+      keep,
+    });
+
+  it("drops a crossing's placement when every target beneath it is filtered out", () => {
+    const document: Doc = { held: { text: "Buy now", inner: { text: "Inner" } } };
+    const before = document.held;
+
+    const collected = walkNested(document, () => false);
+    applyTranslations(collected, []);
+
+    expect(collected.targets).toEqual([]);
+    expect(collected.placements).toEqual([]);
+    expect(document.held).toBe(before);
+  });
+
+  it("keeps both outer and inner placements in order when only a nested target survives", () => {
+    const document: Doc = { held: { text: "Outer", inner: { text: "Inner" } } };
+
+    const collected = walkNested(document, ({ idPath }) => idPath.includes("inner"));
+    applyTranslations(collected, ["Innen"]);
+
+    expect(collected.placements).toHaveLength(2);
+    expect(document.held).toEqual({ text: "Outer", inner: { text: "Innen" } });
+  });
+
+  it("drops a nested crossing's placement when only an outer target survives", () => {
+    const document: Doc = { held: { text: "Outer", inner: { text: "Inner" } } };
+
+    const collected = walkNested(document, ({ idPath }) => !idPath.includes("inner"));
+    applyTranslations(collected, ["Außen"]);
+
+    expect(collected.placements).toHaveLength(1);
+    expect(collected.placements[0]?.slot).toEqual({ holder: document, key: "held" });
+    expect(document.held).toEqual({ text: "Außen", inner: { text: "Inner" } });
+  });
+
+  it("drops a crossing's placement when the crossed subtree yields no targets", () => {
+    const document: Doc = { held: { text: "   " } };
+    const before = document.held;
+
+    const collected = walkNested(document);
+    applyTranslations(collected, []);
+
+    expect(collected.targets).toEqual([]);
+    expect(collected.placements).toEqual([]);
+    expect(document.held).toBe(before);
+  });
+});
