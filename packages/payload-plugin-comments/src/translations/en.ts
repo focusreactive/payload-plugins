@@ -3,6 +3,8 @@ import type { CommentsTranslations } from "./types";
 export const en: { comments: CommentsTranslations } = {
   comments: {
     label: "Comments",
+    linkedComment: "Linked comment",
+    unavailableComment: "The linked comment is unavailable in this view.",
     openComments_one: "{{count}} open comment",
     openComments_other: "{{count}} open comments",
     unreadMentionsAria_one: "{{count}} unread mention",

@@ -20,6 +20,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - [Access and capabilities](#access-and-capabilities)
 - [AI agents over MCP](#ai-agents-over-mcp)
 - [Multi-tenancy](#multi-tenancy)
+- [Links to and from comments](#links-to-and-from-comments)
 - [Mentions and email notifications](#mentions-and-email-notifications)
 - [Configuration reference](#configuration-reference)
 - [Translations](#translations)
@@ -65,7 +66,7 @@ With one or more open comments it is active and shows the count badge.
 - Document-level and field-level comments on the collections and globals you configure.
   A field label shows a badge with its comment count.
 - @mentions with autocomplete, limited to users who share a tenant with the comment.
-  Each mentioned user gets an email through [Resend](https://resend.com/).
+  You can also send mention notifications through [Resend](https://resend.com/).
 - Users with `resolve` resolve and reopen comments, and the panel filters comments by open, resolved or mentioning you.
 - A header button opens a drawer with every comment the user may see.
 - Multi-tenancy with `@payloadcms/plugin-multi-tenant`.
@@ -301,13 +302,28 @@ commentsPlugin({
   Only users with access to every tenant may comment on it.
 - A user can mention only users who share the comment's tenant.
 
+## Links to and from comments
+
+Add `?comment=42` to a document or global URL in the admin, for example `/admin/collections/pages/5?comment=42`.
+The drawer opens the field group and focuses the linked comment, even when filters hide resolved comments.
+The link only works for comments the user can see in the current locale and the latest 200 comments on that document.
+The drawer shows a notice if the comment is unavailable.
+
+Write `[Open task](/admin/tasks/7)` in a comment to link back to a page on the same origin.
+The link opens in a new tab.
+Use a single leading slash, letters, digits, hyphens and underscores in the path. Query strings and fragments can include `?&=#~`.
+External URLs, encoded paths and other Markdown stay as text.
+
 ## Mentions and email notifications
 
 Write a mention as `@(<user id>)` in the text; the editor inserts it from the autocomplete.
 The server keeps the mentions that name a user of the admin user collection (`admin.user`) in the comment's tenant, drops the rest, and stores each one's display name as a snapshot.
 No email address is stored in a comment or sent to the browser.
 
-Mentioned users who can read the commented document get one email each, through Resend, when both variables are set.
+Set `mentionEmails: false` in `commentsPlugin` to keep mentions and unread counts in the admin without sending emails.
+This applies to all comments, including ones created over MCP.
+
+By default, mentioned users who can read the commented document get one email each through Resend when both variables are set.
 A user who cannot read the document is still named in the comment but is not mailed.
 A commenter triggers at most 50 mention emails per hour; mentions beyond that are stored but not mailed.
 The comment and email limits are counted in memory, per server process.
@@ -333,6 +349,7 @@ Its link to the document is built from the config's `serverURL`, or `NEXT_PUBLIC
 | `collections` | `CollectionEntry[]` | required | The collections whose documents can carry comments |
 | `globals` | `string[]` | `[]` | The globals that can carry comments |
 | `enabled` | `boolean` | `true` | `false` removes the endpoints and the admin UI; the collections stay |
+| `mentionEmails` | `boolean` | `true` | Set to `false` for in-app mentions only |
 | `tenant` | `TenantPluginConfig` | none | Multi-tenancy settings |
 | `overrides` | `{ admin?, hooks?, fields? }` | none | Additions to the `comments` collection |
 | `translations` | `Record<string, Partial<CommentsTranslations>>` | none | UI strings per locale |
@@ -573,7 +590,7 @@ See [Access and capabilities](#access-and-capabilities).
 
 ### Who gets an email when they are mentioned?
 
-Each mentioned user of the admin user collection gets one email through Resend, when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set.
+By default, mentioned users with access to the document get one email through Resend when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set. Set `mentionEmails: false` to disable delivery.
 Without them no email is sent and the server logs a warning.
 
 ### Can users see comments on documents they cannot open?

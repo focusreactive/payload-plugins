@@ -13,10 +13,10 @@ export function MentionLabel({ name, isSelf, isDeleted, deletedSuffix = "(delete
       className={cn(
         "font-medium rounded-sm px-0.5",
         isDeleted
-          ? "bg-(--theme-elevation-100) text-(--theme-elevation-500) opacity-70"
+          ? "bg-(--theme-elevation-100) text-(--theme-elevation-800)"
           : isSelf
-            ? "bg-[#f0be3621] text-[#a36e12]"
-            : "bg-[#36c5f021] text-[#1264a3]"
+            ? "bg-(--theme-warning-100) text-(--theme-warning-800)"
+            : "bg-(--theme-success-100) text-(--theme-success-800)"
       )}
     >
       @{name}

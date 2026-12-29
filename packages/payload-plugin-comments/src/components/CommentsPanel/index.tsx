@@ -14,9 +14,10 @@ import { useCommentsFilter } from "../../providers/CommentsFilterProvider";
 
 interface Props {
   className: string;
+  linkedId?: number | null;
 }
 
-export const CommentsPanel = ({ className }: Props) => {
+export const CommentsPanel = ({ className, linkedId }: Props) => {
   const { user } = useAuth();
   const { t } = useTranslation();
   const { code: currentLocale } = useLocale();
@@ -27,7 +28,9 @@ export const CommentsPanel = ({ className }: Props) => {
 
   const userId = (user?.id as number) ?? null;
   const localeFilteredComments = filterCommentsByLocale(allComments, currentLocale);
+  const linked = localeFilteredComments.find((comment) => comment.id === linkedId);
   const visibleComments = applyCommentFilters(localeFilteredComments, filters, userId);
+  if (linked && !visibleComments.includes(linked)) visibleComments.push(linked);
 
   useScrollToTargetFieldGroup();
 
@@ -41,13 +44,18 @@ export const CommentsPanel = ({ className }: Props) => {
     );
   }
 
-  if (mode === "document") {
-    return <DocumentView comments={visibleComments} userId={userId} className={cn(className)} />;
-  }
-
-  if (mode === "global-document") {
+  if (mode !== "global") {
+    const View = mode === "document" ? DocumentView : GlobalDocumentView;
     return (
-      <GlobalDocumentView comments={visibleComments} userId={userId} className={cn(className)} />
+      <>
+        {linkedId && !linked && <p role="status">{t("comments:unavailableComment" as never)}</p>}
+        <View
+          comments={visibleComments}
+          userId={userId}
+          className={cn(className)}
+          linked={linked}
+        />
+      </>
     );
   }
 

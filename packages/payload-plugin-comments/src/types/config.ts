@@ -79,6 +79,8 @@ export interface CommentsPluginConfig {
    * @default true
    */
   enabled?: boolean;
+  /** Set to false to keep mentions in the admin without sending emails. Defaults to true. */
+  mentionEmails?: boolean;
   /**
    * The collections whose documents can carry comments. Other collections get none.
    */
