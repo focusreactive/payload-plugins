@@ -1,0 +1,7 @@
+.env.local
+apps/cms/.env
+apps/cms/.env.local
+apps/content-agent-demo/.env
+apps/dev/.env
+apps/multi-tenancy-demo/.env
+.claude/settings.local.json
