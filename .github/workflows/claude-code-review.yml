@@ -97,7 +97,7 @@ jobs:
             - README examples and AI integration prompts are safe by default and tell the reader to set every access rule by hand.
             - Hooks that lock, derive or copy a value (rule 18): follow the section below.
             - Tests: every new or changed endpoint and owned collection has negative tests (anonymous, foreign user, wrong role) that send a direct request.
-            - Exceptions: every `security-allow` comment and every baseline change is listed in your review with your judgement of its reason, in plain words. A weakened or deleted negative test, a loosened policy entry, a new `anyone`, and any change under `packages/payload-plugin-guard`, `packages/security-check`, `.agents/skills/plugin-security`, `.github` or an `access.policy.ts` gets the closest reading of all.
+            - Exceptions: every `security-allow` comment and every baseline change is judged by its reason: report it as a finding when the reason does not hold, and leave it out when it does. A weakened or deleted negative test, a loosened policy entry, a new `anyone`, and any change under `packages/payload-plugin-guard`, `packages/security-check`, `.agents/skills/plugin-security`, `.github` or an `access.policy.ts` gets the closest reading of all.
 
             Also check the classic classes on every change: authentication and session handling, authorization on every path (REST, GraphQL, Local API from hooks and jobs, admin server functions), injection (SQL, NoSQL `where`, command, path traversal, template), SSRF, open redirect, XSS, CSRF, mass assignment, insecure deserialization, race conditions on checks and counters, denial of service through unbounded work, cryptography (random values, token signing, timing-safe comparison), dependency changes and their install scripts, and changes to release or CI workflows.
 
@@ -127,6 +127,8 @@ jobs:
             - Nothing is hidden: no `<details>`.
             - Order by severity, the worst first. Say each thing once.
             - Leave out every section that has nothing in it, except the verdict. Never write "none".
+            - The comment is public, so it must not work as a checklist for an attacker. Never write which attacks you tried, what stopped them, or which places work without checking the user's rights and turned out safe.
+            - A problem that already exists in the code before this pull request is in the released packages: name the effect and the file, without the steps to repeat it.
             - Do not list what you read, do not retell the diff, do not promise that no other problems exist.
 
             Format, with these headings word for word:
@@ -154,14 +156,6 @@ jobs:
 
             ## Small remarks
             - <remark> (`file:line`)
-
-            ## Attacks I tried that did not work
-            At most 6, the most dangerous first. Only attacks you followed through the code, each one line:
-            - **<what the attacker or an unlucky save tries>**: <what stops it>
-
-            ## Places that work without checking the user's rights
-            Every `security-allow`, baseline change, `allowedEndpoints` entry, `anyone` and `system()` use that this pull request adds or changes. One sentence under the heading: "The plugin does these steps itself, so I checked that each one needs it and gives nothing away." Then a line each:
-            - ✅ or ❌ **<what the code does there>**: <why this is safe, or why it is not> (`file`)
           claude_args: |
             --model claude-opus-5-5
             --effort medium
