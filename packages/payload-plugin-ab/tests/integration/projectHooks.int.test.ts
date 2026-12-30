@@ -267,6 +267,17 @@ describe.each([
     }
   });
 
+  it("skips the approval of the workflows plugin for the variant only", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    const bypassOf: Record<number, unknown> = {};
+    afterPage = ({ doc, req }) => {
+      bypassOf[doc.id] = req.context.workflowBypass;
+    };
+    expect((await patch(page.id, { price: 55 })).status).toBe(200);
+    expect(bypassOf).toEqual({ [page.id]: undefined, [variant.id]: [`pages:${variant.id}`] });
+  });
+
   it("handles the other pages of a bulk update when one variant refuses its values", async () => {
     const [good, bad] = [await createPage(), await createPage()];
     const [goodVariant, badVariant] = [await createVariantOf(good), await createVariantOf(bad)];

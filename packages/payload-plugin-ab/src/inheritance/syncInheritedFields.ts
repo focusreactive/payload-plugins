@@ -150,7 +150,7 @@ export const syncInheritedFields = async (
         data,
         depth: 0,
         context: {
-          ...inheritedWriteContext(ctx, [parentId, id]),
+          ...inheritedWriteContext(ctx, { parentId, variantId: id }),
           [AB_INHERITED_CONTEXT_KEY]: { variantId: id, locale, data } satisfies InheritedData,
         },
         ...(locale ? { locale: locale as TypedLocale } : {}),

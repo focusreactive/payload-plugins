@@ -40,8 +40,12 @@ export const cascadeContext = (
 /** Like `cascadeContext`, for a value that was approved on the original page: a workflow that asks for an approval before publishing does not ask for the same value again on each variant. */
 export const inheritedWriteContext = (
   ctx: Pick<ExperimentContext, "req" | "collection">,
-  ids: readonly unknown[]
-) => ({ ...cascadeContext(ctx, ids), [WORKFLOW_BYPASS_CONTEXT_KEY]: true });
+  { parentId, variantId }: { parentId: unknown; variantId: unknown }
+) => ({
+  ...cascadeContext(ctx, [parentId, variantId]),
+  // Only this variant: a hook of the project can save other documents on the same request.
+  [WORKFLOW_BYPASS_CONTEXT_KEY]: [documentKey(ctx.collection, variantId)],
+});
 
 export const isInCascade = (req: PayloadRequest, collection: string, id: unknown) =>
   cascadeOf(req).includes(documentKey(collection, id));

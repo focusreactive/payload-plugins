@@ -65,7 +65,7 @@ export const separateSlugs = async (
         data: {},
         depth: 0,
         locale: locale as TypedLocale,
-        context: inheritedWriteContext(ctx, [parentId, id]),
+        context: inheritedWriteContext(ctx, { parentId, variantId: id }),
         ...(isDraft ? { draft: true } : {}),
       });
     }

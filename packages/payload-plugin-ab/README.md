@@ -325,7 +325,7 @@ Six cases depend on your project:
   The hooks of the fields inside a listed group or array also run after it: list the fields of a group one by one when they have hooks, and let a hook inside a row compute only from that row.
 - **The collection has an `afterRead` hook.** The plugin copies what a read returns, so this hook must not change a listed field.
 - **Publishing needs an approval in `payload-plugin-workflows`.** What the plugin itself writes to a variant, that is the listed fields, its slug and its share, was approved on the original, so the plugin saves the variant with that plugin's bypass flag and does not ask again.
-  A hook of your project that saves another document with the `req` of such a save skips the approval of that document too; give it a request of its own.
+  The flag names only that variant, so it needs the version of `payload-plugin-workflows` released together with this one; an older one asks for the approval.
 - **Two saves meet.** Code of your project that saves an original and its variant with the same `req` must await one save before it starts the other; do not put them in one `Promise.all`.
   When a hook of your project saves the original while the plugin is writing its variants, they take that change at the next save of the original.
   On Postgres, saving an original and its variant in two requests at the same moment can end in a deadlock: the database rolls one of them back with an error, and saving again works.

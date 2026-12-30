@@ -76,7 +76,7 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
               entry,
               isPublish: saved._status !== "draft",
               system: writer,
-              context: inheritedWriteContext(ctx, [id, entry.variantId]),
+              context: inheritedWriteContext(ctx, { parentId: id, variantId: entry.variantId }),
               locale: localization ? localization.defaultLocale : undefined,
             })
         ),
