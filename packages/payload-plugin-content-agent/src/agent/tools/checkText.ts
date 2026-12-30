@@ -18,9 +18,11 @@ Take the instructions one by one, the last ones as well as the first. For each o
 Report a fault when:
 - a sentence does what an instruction forbids. Judge what the sentence does, not only its words: an instruction forbids the thing itself, also in a wording that it does not list.
 - a text lacks something that an instruction asks of every text of this kind.
+- a sentence uses something optional outside the place that its instruction gives it, or a text uses it more than once.
 
 Report no fault for:
-- an instruction that is optional, that says to use something only where it fits, or that is about another kind of text.
+- the absence of something optional, or of something to use only where it fits.
+- an instruction that is about another kind of text.
 - an instruction about how a document is made, such as its collection or its fields.
 - a matter of taste, or an improvement that no instruction asks for.
 - something that the person asked for in their own words.
@@ -35,13 +37,13 @@ const verdictSchema = z.object({
     z.object({
       starts: z.string().describe("The first five words of the sentence."),
       does: z.string().describe("What the sentence does for the reader, in at most ten words."),
-      instruction: z
+      allowed: z.boolean().describe("True when no instruction forbids what the sentence does."),
+      breaks: z
         .string()
         .describe(
           "The instruction that this sentence breaks, in its own words. Empty when it breaks none."
         ),
       problem: z.string().describe("What is wrong, in one sentence. Empty when nothing is."),
-      breaks: z.boolean().describe("True only when the sentence breaks that instruction."),
     })
   ),
   missing: z
@@ -150,7 +152,7 @@ export function createCheckTextTools(deps: CheckTextDeps): ToolSet {
             });
 
             deps.budget?.add(usage);
-            const broken = output.sentences.filter(({ breaks }) => breaks);
+            const broken = output.sentences.filter(({ allowed }) => !allowed);
             const found = broken.filter(({ starts }) => standsIn(all, starts));
 
             record(startedAt, reader, {
@@ -179,9 +181,9 @@ export function createCheckTextTools(deps: CheckTextDeps): ToolSet {
             done.flatMap(({ found }) => found.map((one) => [plain(one.starts), one] as const))
           );
           const faults = [
-            ...[...bySentence.values()].map(({ starts, instruction, problem }) => ({
+            ...[...bySentence.values()].map(({ starts, breaks, problem }) => ({
               sentence: starts,
-              instruction,
+              instruction: breaks,
               problem,
             })),
             // What is missing is a softer judgement: one opinion, not the sum of all.

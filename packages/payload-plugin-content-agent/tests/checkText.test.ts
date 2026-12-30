@@ -17,14 +17,14 @@ const block = (scope: InstructionScope): AgentInstruction => ({
 const sentence = (starts: string, problem = "why") => ({
   starts,
   does: "states a fact",
-  instruction: "rule",
+  allowed: false,
+  breaks: "rule",
   problem,
-  breaks: true,
 });
 const clean = (starts: string, word = "") => ({
   ...sentence(starts, word),
-  instruction: word,
-  breaks: false,
+  allowed: true,
+  breaks: word,
 });
 
 const answering = (sentences: object[], missing: object[] = []) =>
