@@ -248,7 +248,6 @@ class PolicyCheck {
       value === undefined ||
       value === nobody ||
       this.assigned.has(value) ||
-      isFieldLock(value) ||
       this.coreAccess.has(value)
     );
   }
@@ -349,7 +348,9 @@ class PolicyCheck {
   private auditFields(where: string, entity: Entity) {
     for (const [path, objects] of fieldsByPath(entity, this.blocks)) {
       for (const operation of FIELD_OPERATIONS) {
-        if ([...objects].some((field) => !this.accepts(field.access?.[operation]))) {
+        const isAccepted = (value: unknown) =>
+          this.accepts(value) || (operation === "update" && isFieldLock(value));
+        if ([...objects].some((field) => !isAccepted(field.access?.[operation]))) {
           this.problem(
             `${where}.fields.${path}.${operation}: hand-written field access; set it in the policy`
           );

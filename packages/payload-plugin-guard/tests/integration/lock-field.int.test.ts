@@ -113,4 +113,41 @@ describe("guard.lockField", () => {
       )
     ).rejects.toThrow(/collections\.pages\.fields\.owner\.update: hand-written field access/u);
   });
+
+  it("is refused by the boot audit anywhere but on the update of a field", async () => {
+    const movedLock = createGuardedPlugin<object, never>({
+      name: "locks",
+      capabilities: [],
+      setup: ({ config, guard }) => ({
+        ...config,
+        collections: config.collections?.map((collection) => {
+          if (collection.slug !== "pages") return collection;
+          const { access } = guard.lockField(
+            { name: "any", type: "text" } as Field,
+            isArchived
+          ) as {
+            access: { update: () => boolean };
+          };
+          return {
+            ...collection,
+            fields: collection.fields.map((field: Field) =>
+              "name" in field && field.name === "owner"
+                ? ({ ...field, access: { read: access.update, create: access.update } } as Field)
+                : field
+            ),
+          };
+        }),
+      }),
+    })({ access: {} });
+    await expect(
+      withAccessPolicy(
+        lockPolicy as never,
+        buildFixtureConfig(temporaryDirectory(), {
+          extend: (config) => ({ ...config, plugins: [...(config.plugins ?? []), movedLock] }),
+        })
+      )
+    ).rejects.toThrow(
+      /fields\.owner\.create: hand-written[\s\S]*fields\.owner\.read: hand-written/u
+    );
+  });
 });
