@@ -1,26 +1,16 @@
-import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
 import type { SiteSetting } from "@/payload-types";
 
-import { getCachedGlobal } from "./getGlobals";
-import { getSiteReader } from "./getSiteReader";
+import { getSiteSettings } from "./getSiteSettings";
 
-export type BlogPageSettingsData = NonNullable<SiteSetting["blog"]>;
+export type BlogPageSettingsData = SiteSetting["blog"];
 
 export const getBlogPageSettings = async ({
   locale,
 }: {
   locale?: Locale;
 }): Promise<BlogPageSettingsData> => {
-  const reader = await getSiteReader();
-  const resolvedLocale = await resolveLocale(locale);
+  const { blog } = await getSiteSettings({ locale });
 
-  const settings = (await getCachedGlobal(
-    "site-settings",
-    1,
-    resolvedLocale,
-    reader
-  )()) as SiteSetting;
-
-  return settings.blog;
+  return blog;
 };
