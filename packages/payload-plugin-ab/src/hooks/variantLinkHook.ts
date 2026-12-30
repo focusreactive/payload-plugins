@@ -63,6 +63,10 @@ export const buildVariantLinkHook =
     const isIn = (doc: Doc) => String(tenantId) === String(tenantOf(abConfig, doc));
     const tenantChanged = Boolean(tenantField) && !isIn(before);
 
+    if ((parentId && linkChanged) || tenantChanged) {
+      // Two requests at once could link two pages to each other: neither sees what the other has not saved yet.
+      await system("wait for a save that links other pages").lockUntilCommit(`${collection}:links`);
+    }
     const hasDrafts = hasDraftsEnabled(req.payload.collections[collection]?.config ?? {});
     // The published document and its latest draft can be linked to different pages and belong to different tenants.
     const copiesWhere = async (where: Where, trash = false) => {
