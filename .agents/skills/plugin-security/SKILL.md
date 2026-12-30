@@ -156,10 +156,12 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
     A note one hook leaves for a later hook of the same save carries the document id in its key.
   - `req.context.isRestoringVersion` stays set after a restore, and a partial update made then clears every field it leaves out; pass `false` in the `context` of the call.
   - The published document and its latest draft are two copies that can differ in every field, also in the one that links them to another document: look for each copy by its own values and never let a draft value reach the published one.
+  - A read of a missing or refused document rolls back the transaction of the request; use `findByIDOrNull`, never a `findByID` in a `try`.
+  - One document that fails must not leave the others half done: without transactions finish the rest and report the failure, with one stop at once.
   - What the Local API returns went through `afterRead` hooks, so write back only the fields that change, never their neighbours.
   - A condition that must hold between two documents, such as the same tenant, is checked when either of them changes, and again before a value is copied.
 - Reviewer: write down what must stay true, take the ways to write one by one, and look for a request that breaks it; a test or a README sentence that says it holds is a claim, not proof.
-  A new hook of this kind comes with tests for bulk update, `?select=`, restore, and a draft that differs from the published version.
+  A new hook of this kind comes with tests, with and without transactions, for bulk update, a project hook that deletes the document or saves two linked ones side by side, `?select=`, restore, and a draft that differs from the published version.
 
 ## The checker and its baseline
 
