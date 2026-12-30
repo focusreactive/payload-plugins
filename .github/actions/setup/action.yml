@@ -3,7 +3,7 @@ description: Install the Bun version from package.json, restore the Turborepo ca
 
 inputs:
   turbo-cache:
-    description: Which job's Turborepo cache to restore. Jobs must not share one key, because the first job to finish would save it and the others would lose their results.
+    description: The job whose Turborepo cache to restore. Two jobs must never save under one name, because only the first save is kept.
     required: true
 
 runs:
@@ -21,7 +21,6 @@ runs:
         key: turbo-${{ inputs.turbo-cache }}-${{ github.sha }}-${{ github.run_attempt }}
         restore-keys: turbo-${{ inputs.turbo-cache }}-
 
-    # No cache of the Bun store: it is 700 MB, and restoring it takes longer than a clean install.
     - name: Install dependencies
       shell: bash
       run: bun install --frozen-lockfile

@@ -1,7 +1,5 @@
 name: CI
 
-# Pull requests run this workflow directly. Pushes to main and major/* run it through
-# release.yml, which calls it and releases only when every job here passed on that commit.
 on:
   pull_request:
   workflow_call:
@@ -52,7 +50,6 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      # Also after a failure, so the next push repeats only what failed.
       - name: Save the Turborepo cache
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -62,7 +59,7 @@ jobs:
 
   audit:
     name: Dependency audit
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -80,7 +77,7 @@ jobs:
 
   test-packages:
     name: Package tests
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -99,7 +96,6 @@ jobs:
       - name: Test the packages
         run: bunx turbo run test --filter='./packages/*' --filter='!@focus-reactive/payload-plugin-content-agent' --continue=dependencies-successful
 
-      # Also after a failure, so the next push repeats only what failed.
       - name: Save the Turborepo cache
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -114,8 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported Node with a plain Postgres, the current LTS with pgvector: the
-        # migrations take another path when the vector extension exists.
+        # The migrations take another path when the vector extension exists.
         include:
           - node: 22
             database: Postgres 15
@@ -163,7 +158,6 @@ jobs:
       - name: Tests
         run: bun run test
 
-      # A build of its own, without the Turborepo cache: it must give the generated files in git.
       - name: Generated files are current
         run: bun run check-dist
 
@@ -172,7 +166,7 @@ jobs:
 
   test-apps-sqlite:
     name: App tests (sqlite)
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -191,7 +185,6 @@ jobs:
       - name: Test apps/dev and apps/multi-tenancy-demo
         run: bunx turbo run test test:integration:sqlite --filter=dev --filter=multi-tenancy-demo --continue=dependencies-successful
 
-      # Also after a failure, so the next push repeats only what failed.
       - name: Save the Turborepo cache
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
