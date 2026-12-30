@@ -569,6 +569,7 @@ Call it from your own schedule with the retention you need.
 Set them on a Local API call's `context`, never on a shared `req`.
 
 - `context: { [WORKFLOW_BYPASS]: true }` lets the write through the guards, for example an effect that publishes as part of the workflow.
+  Hooks that save other documents on the same `req` pass the guards too; name the documents to let through only those: `{ [WORKFLOW_BYPASS]: ["pages:42"] }`.
   When a guard would have held it, the run records a `guard-bypassed` entry with the operation and who wrote.
 - `context: { [WORKFLOW_SKIP]: true }` makes the hooks neither start nor settle runs for that write, for example when seeding or importing.
   Guards still apply unless the bypass flag is set too, and deleting a document still stops its runs.

@@ -190,7 +190,6 @@ const holdingOn = async (
 const refusal = (req: PayloadRequest, guard: GuardDef, operation: GuardOperation) =>
   new Refusal(holdMessage([operation], labelText(guard.title, languageOf(req))));
 
-const bypassed = (req: PayloadRequest) => req.context?.[WORKFLOW_BYPASS] === true;
 const skipped = (req: PayloadRequest) => req.context?.[WORKFLOW_SKIP] === true;
 
 const holds = (guard: GuardDef, operation: GuardOperation) => guard.operations.includes(operation);
@@ -204,6 +203,11 @@ const publishIntentByWrite = new WeakMap<PayloadRequest, Map<string, boolean>>()
 
 const writeKey = (collection: string, id: unknown) =>
   `${collection}:${id === undefined || id === null ? "*" : String(id)}`;
+
+const bypassed = (req: PayloadRequest, collection: string, id: unknown) => {
+  const bypass = req.context?.[WORKFLOW_BYPASS];
+  return bypass === true || (Array.isArray(bypass) && bypass.includes(writeKey(collection, id)));
+};
 
 const localizesStatus = (collection: CollectionConfig): boolean =>
   hasDrafts(collection) &&
@@ -340,7 +344,8 @@ const requirePublish = async (
   }
   const checks = await publishChecks(req, collection, write.id);
   const refused = checks.find((check) => check.refusal);
-  if (!bypassed(req)) {
+  const isBypassed = bypassed(req, collection, write.id);
+  if (!isBypassed) {
     if (refused) {
       throw refusedPublish(refused.refusal);
     }
@@ -349,7 +354,7 @@ const requirePublish = async (
       throw refusedPublish(changedSinceApproval(req, first.workflow));
     }
   }
-  await usePublish(req, checks, bypassed(req));
+  await usePublish(req, checks, isBypassed);
 };
 
 const guardChange: CollectionBeforeChangeHook = async ({
@@ -366,7 +371,7 @@ const guardChange: CollectionBeforeChangeHook = async ({
     // record it on.)
     const incoming = (data ?? {}) as Doc;
     if (isPublishing(req, collection, incoming)) {
-      if (!bypassed(req)) {
+      if (!bypassed(req, collection.slug, undefined)) {
         const doc = inOtherLocale(req) ? inDefaultLocale(collection, {}, incoming) : incoming;
         const holding = holdingOnCreate(req, collection.slug, doc).find((guard) =>
           holds(guard, "publish")
@@ -398,7 +403,7 @@ const guardChange: CollectionBeforeChangeHook = async ({
     const base = await loadSubject(req, { collection: collection.slug, id: String(id) }, "system");
     return inDefaultLocale(collection, base ?? original, incoming ?? {});
   });
-  if (bypassed(req)) {
+  if (bypassed(req, collection.slug, id)) {
     await traceBypasses(req, holding, (guard) => refusedBy(guard, write));
   } else {
     for (const guard of holding.flatMap((entry) => entry.guards)) {
@@ -421,7 +426,7 @@ const guardDelete: CollectionBeforeDeleteHook = async ({ collection, id, req }) 
   const holding = await holdingOn(req, collection.slug, id, () =>
     loadSubject(req, { collection: collection.slug, id: String(id) }, "system").catch(() => null)
   );
-  if (bypassed(req)) {
+  if (bypassed(req, collection.slug, id)) {
     await traceBypasses(req, holding, deleting);
     return;
   }
