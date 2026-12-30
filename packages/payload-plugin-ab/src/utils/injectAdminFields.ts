@@ -1,6 +1,8 @@
 import type { CollectionConfig, Condition, Field, FieldHook, Where } from "payload";
 import type { CollectionABConfig } from "../types/config";
+import { buildVariantLockHook } from "../hooks/variantLockHook";
 import { patchField } from "./fieldPaths";
+import { isVariant } from "./isVariant";
 import { isValidPercentage } from "./percentage";
 import {
   AB_MAX_VARIANT_TOTAL,
@@ -11,10 +13,6 @@ import {
 } from "../constants";
 
 const VARIANTS_FIELD_PATH = "@focus-reactive/payload-plugin-ab/admin/VariantsField#VariantsField";
-
-export function isVariant(data: Record<string, unknown>): boolean {
-  return Boolean(data[AB_VARIANT_OF_FIELD]);
-}
 
 function hideOnVariant(field: Field): Field {
   const ownCondition = field.admin?.condition;
@@ -27,6 +25,18 @@ function hideOnVariant(field: Field): Field {
     },
   } as Field;
 }
+
+const withVariantLock = (path: string, field: Field) =>
+  ({
+    ...field,
+    hooks: {
+      ...("hooks" in field && field.hooks),
+      beforeChange: [
+        ...(("hooks" in field && field.hooks?.beforeChange) || []),
+        buildVariantLockHook(path),
+      ],
+    },
+  }) as Field;
 
 export function injectAdminFields(
   collection: CollectionConfig,
@@ -96,7 +106,7 @@ export function injectAdminFields(
   };
 
   let patchedFields = patchField(collection.fields ?? [], slugField, (field) =>
-    lockOnVariants(hideOnVariant(field))
+    lockOnVariants(withVariantLock(slugField, hideOnVariant(field)))
   );
 
   // Hide tenantField on variant pages; the variant link hook keeps it equal to the parent's.
@@ -107,7 +117,7 @@ export function injectAdminFields(
 
   for (const [path, mode] of inheritedFields) {
     patchedFields = patchField(patchedFields, path, (field) =>
-      lockOnVariants(mode === "hidden" ? hideOnVariant(field) : field)
+      lockOnVariants(withVariantLock(path, mode === "hidden" ? hideOnVariant(field) : field))
     );
   }
 

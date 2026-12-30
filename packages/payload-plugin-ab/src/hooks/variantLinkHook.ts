@@ -68,6 +68,7 @@ export const buildVariantLinkHook =
     const { docs } = await read.find({
       collection,
       where: { id: { equals: parentId } },
+      depth: 0,
       draft: true,
       limit: 1,
     });

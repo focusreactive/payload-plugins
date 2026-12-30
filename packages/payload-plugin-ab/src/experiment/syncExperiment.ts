@@ -38,6 +38,7 @@ const findAll = async (
   const { docs } = await system.find({
     collection,
     where,
+    depth: 0,
     draft: false,
     pagination: false,
     ...(locale ? { locale: locale as TypedLocale } : {}),
@@ -113,6 +114,7 @@ const claimKey = async (
       locale: locale ?? null,
       startedAt: new Date().toISOString(),
     },
+    depth: 0,
   });
   return true;
 };
@@ -130,6 +132,7 @@ const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, paren
         collection: ctx.collection,
         id: variant.id as Id,
         data: { _status: "draft" },
+        depth: 0,
       });
     }
   });
@@ -176,7 +179,11 @@ export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
     for (const record of records) {
       if ((record.locale ?? undefined) === locale && record.manifestKey !== key) {
         await store.clear(record.manifestKey);
-        await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id });
+        await system.delete({
+          collection: experimentsSlugOf(ctx.options),
+          id: record.id,
+          depth: 0,
+        });
       }
     }
   }
@@ -219,10 +226,10 @@ export const removeExperiment = async (ctx: ExperimentContext, parent: Doc) => {
   ctx.req.context[deletedVariantsKey(ctx, parentId)] = undefined;
   await inCascade(ctx.req, async () => {
     for (const id of variantIds) {
-      await system.delete({ collection: ctx.collection, id });
+      await system.delete({ collection: ctx.collection, id, depth: 0 });
     }
   });
   for (const record of records) {
-    await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id });
+    await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id, depth: 0 });
   }
 };

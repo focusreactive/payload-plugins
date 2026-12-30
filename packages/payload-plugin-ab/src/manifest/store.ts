@@ -30,10 +30,10 @@ const globalStore = (
 ): ManifestStore => {
   const change = (edit: (manifest: Manifest) => Manifest | null) =>
     serialized(slug, async () => {
-      const current = await system.findGlobal({ slug });
+      const current = await system.findGlobal({ slug, depth: 0 });
       const manifest = edit(asManifest((current as { manifest?: unknown }).manifest));
       if (manifest) {
-        await system.updateGlobal({ slug, data: { manifest } });
+        await system.updateGlobal({ slug, data: { manifest }, depth: 0 });
       }
     });
   return {

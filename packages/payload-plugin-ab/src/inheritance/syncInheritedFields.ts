@@ -8,7 +8,7 @@ import {
 } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
-import { AB_VARIANT_OF_FIELD } from "../constants";
+import { AB_INHERITED_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
 import { type ExperimentContext, inCascade } from "../experiment/context";
 import { getNestedValue } from "../utils/getNestedValue";
 import { isSameValue, newIdPerOriginalRow, shapeValue } from "./fieldValue";
@@ -78,6 +78,7 @@ export const syncInheritedFields = async (
       collection,
       where: isPublishedOnly ? { and: [where, { _status: { equals: "published" } }] } : where,
       draft: hasDrafts && version === "latest",
+      depth: 0,
       pagination: false,
       showHiddenFields: true,
       ...(payload.config.localization ? { locale: "all" as TypedLocale } : {}),
@@ -134,10 +135,13 @@ export const syncInheritedFields = async (
           changed = current ? differing(current, locale) : [];
         }
         if (changed.length === 0) continue;
+        const data = withOriginalValues({}, changed, rowId, locale);
+        req.context[AB_INHERITED_CONTEXT_KEY] = data;
         await system.update({
           collection,
           id,
-          data: withOriginalValues({}, changed, rowId, locale),
+          data,
+          depth: 0,
           ...(locale ? { locale: locale as TypedLocale } : {}),
           ...(isOriginalUnpublished || variant._status === "draft" ? { draft: true } : {}),
         });
@@ -179,5 +183,6 @@ export const syncInheritedFields = async (
     });
   } finally {
     Object.assign(req, requestLocale);
+    req.context[AB_INHERITED_CONTEXT_KEY] = undefined;
   }
 };

@@ -20,7 +20,8 @@ import { buildVariantLinkHook } from "./hooks/variantLinkHook";
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
 import { problemsOfInheritedFields } from "./inheritance/checkInheritedFields";
 import { dataFieldsOf } from "./utils/fieldPaths";
-import { injectAdminFields, isVariant } from "./utils/injectAdminFields";
+import { injectAdminFields } from "./utils/injectAdminFields";
+import { isVariant } from "./utils/isVariant";
 import { AB_SKILL } from "./mcp/skill";
 import { getTest, parseSplitTrafficInput, splitTraffic } from "./mcp/test";
 

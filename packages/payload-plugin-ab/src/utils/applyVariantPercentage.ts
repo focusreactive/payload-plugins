@@ -23,12 +23,12 @@ export async function applyVariantPercentage({
     isPublish && publishedPercentage !== null && publishedPercentage !== desired;
 
   if (shouldPublish && !isDirty) {
-    await system.update({ collection, id: variantId, data });
+    await system.update({ collection, id: variantId, data, depth: 0 });
     return;
   }
 
   if (desired !== draftPercentage) {
-    await system.update({ collection, id: variantId, data, draft: true });
+    await system.update({ collection, id: variantId, data, depth: 0, draft: true });
   }
 
   if (shouldPublish) {

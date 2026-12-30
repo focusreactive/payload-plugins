@@ -46,6 +46,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
       const { docs: siblings } = await read().find({
         collection,
         where: { and: conditions },
+        depth: 0,
         draft: true,
         pagination: false,
       });
@@ -79,7 +80,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
     if (!hasPending && !isPublish) return data;
 
     const where: Where = { [AB_VARIANT_OF_FIELD]: { equals: ownId } };
-    const findArgs = { collection, where, pagination: false } as const;
+    const findArgs = { collection, where, depth: 0, pagination: false } as const;
 
     const draftResult = await read().find({ ...findArgs, draft: true });
     if (draftResult.docs.length === 0) return data;

@@ -4,6 +4,7 @@ import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  type CollectionBeforeChangeHook,
   createLocalReq,
   docAccessOperation,
   type Field,
@@ -65,6 +66,11 @@ const pricedFields: Field[] = [
   { name: "settings", type: "json" },
 ];
 
+const projectHook: CollectionBeforeChangeHook = ({ data, originalDoc, req }) =>
+  req.context.projectOverwrites
+    ? Object.assign(data, { slug: "from-hook", price: 1000 + originalDoc.id, tiers: [] })
+    : data;
+
 const inheritedFields = {
   price: "readOnly",
   currency: "hidden",
@@ -102,7 +108,11 @@ const bootPriced = async (): Promise<Booted> => {
       localization: { locales: ["en", "de"], defaultLocale: "en" },
       collections: collections(dir).map((collection) =>
         collection.slug === "pages"
-          ? { ...collection, fields: [...collection.fields, ...pricedFields] }
+          ? {
+              ...collection,
+              fields: [...collection.fields, ...pricedFields],
+              hooks: { beforeChange: [projectHook] },
+            }
           : collection
       ),
       plugins: [
@@ -328,6 +338,44 @@ describe("writing to a variant as a user", () => {
       expect(onVariant(name), name).toBe(false);
     }
     expect(onVariant("title")).toBe(true);
+  });
+});
+
+describe("writing to a variant with access off", () => {
+  it.each([
+    ["project code", { data: { slug: "by-code", price: 5 } }],
+    ["a project hook", { data: { title: "Saved" }, context: { projectOverwrites: true } }],
+  ])("keeps the slug and the inherited fields when %s changes them", async (_case, write) => {
+    const id = await createVariant();
+    const { slug } = await read(id);
+    await payload.update({ collection: "pages" as never, id, ...write } as never);
+    const variant = await read(id);
+    expect(variant.slug).toBe(slug);
+    expectOriginalValues(variant, await read(original.id));
+  });
+
+  it("gives a variant the original's new values even when a project hook overwrites them", async () => {
+    const id = await createVariant();
+    await payload.update({
+      collection: "pages" as never,
+      id: original.id,
+      data: { currency: "EUR" },
+      context: { projectOverwrites: true },
+    } as never);
+    const from = await read(original.id);
+    expect(from).toMatchObject({ currency: "EUR", price: 1000 + original.id });
+    expectOriginalValues(await read(id), from);
+    await patch(original.id, { slug: `page-${count}` });
+  });
+
+  it("lets a page that leaves the test take its own values", async () => {
+    const id = await createVariant();
+    await payload.update({
+      collection: "pages" as never,
+      id,
+      data: { _abVariantOf: null, slug: `standalone-${count}`, price: 5 } as never,
+    });
+    expect(await read(id)).toMatchObject({ slug: `standalone-${count}`, price: 5 });
   });
 });
 
