@@ -187,6 +187,7 @@ Rules worth knowing:
   The boot error names the entry to write for both.
 - A plugin field with its own access fails the boot until the policy gives that field an entry.
 - Field paths go through groups, arrays, named tabs and blocks: `layout.hero.secret` is the field `secret` of the block `hero` in the blocks field `layout`, whether the block is inline or referenced by slug from `config.blocks`.
+  Access written by hand on a named tab fails the boot like on any other field.
   A block referenced by slug is one set of fields wherever it is used, so every entry that reaches one of its fields must give it the same gates.
   Every block in `config.blocks` is audited for hand-written field access, including blocks only rich text uses.
 - After adding a collection, add its policy entry and run `payload generate:types`.
