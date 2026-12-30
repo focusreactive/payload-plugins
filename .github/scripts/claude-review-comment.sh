@@ -62,16 +62,16 @@ fi
   fi
 } >"$body_file"
 
-previous="$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
-  --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .node_id" | tail -n 1)"
+earlier_reviews="$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
+  --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .node_id")"
 
 gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$body_file" --silent
 
-if [ -n "$previous" ]; then
-  gh api graphql --silent -f id="$previous" -f query='
+[ "$reviewed" = "true" ] || exit 1
+
+for comment_id in $earlier_reviews; do
+  gh api graphql --silent -f id="$comment_id" -f query='
     mutation ($id: ID!) {
       minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId }
-    }' || echo "::warning::The previous review comment was not collapsed."
-fi
-
-[ "$reviewed" = "true" ]
+    }' || echo "::warning::An earlier review comment was not collapsed."
+done
