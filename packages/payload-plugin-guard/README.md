@@ -517,16 +517,19 @@ It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrN
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
   It returns `false` when the document has no published version.
   In a collection without drafts it writes the document itself.
-- `lockGlobal({ slug })` waits until other transactions that changed the global have ended, and makes later ones wait for this one.
-  Call it before you read a global that you change and write back, or two saves at the same moment can drop each other's change on Postgres.
-  It needs a transaction on the request and a global that has been saved once.
+- `lockUntilCommit(key)` waits until no other transaction of the plugin holds the key, and holds it until this one ends.
+  Take it before you read a value that you change and write back, or two saves at the same moment can drop each other's change on Postgres.
+  It does nothing outside a transaction, and on SQLite and MongoDB, where the database itself refuses or delays the second write.
+- `lockDocument({ collection, id })` waits for other transactions that changed the document, so an `update` right after it starts from their values and does not write older ones back.
+- `findStored({ collection, where, draft })` reads documents as they are stored, with every locale and without the hooks of the project, for a check that must not depend on what an `afterRead` hook returns or expects.
+  Documents in the trash are left out.
 - `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the calling plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
   They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
   `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
   A collection that the calling plugin does not own, or whose operation it does not lock, is refused, even when another plugin owns and locks it.
   Only the `system` of a guarded plugin writes rows, and the standalone `system(req, reason, slugs)` refuses them.
 
-These, `lockGlobal` and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
+These, `lockDocument` and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
 The standalone `system` has the same reads and writes on the slugs it is given, except row writes, because it belongs to no plugin that could own and lock a collection.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.

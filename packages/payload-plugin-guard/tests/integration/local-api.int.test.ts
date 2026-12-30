@@ -367,6 +367,48 @@ describe("system", () => {
     ).toBe(false);
   });
 
+  it("reads what is stored, without the hooks and the trash of the collection", async () => {
+    const { payload } = booted;
+    const page = await payload.create({
+      collection: "pages",
+      data: { title: "Stored", secretNote: "kept", _status: "published" },
+      overrideAccess: true,
+    });
+    await payload.update({
+      collection: "pages",
+      id: page.id,
+      data: { title: "Stored draft" },
+      draft: true,
+      overrideAccess: true,
+    });
+    const pages = system(editorReq, "read stored pages for a test", ["pages"]);
+    const where = { id: { equals: page.id } };
+    expect(await pages.findStored({ collection: "pages", where })).toMatchObject([
+      { id: page.id, title: "Stored", secretNote: "kept" },
+    ]);
+    expect(await pages.findStored({ collection: "pages", where, draft: true })).toMatchObject([
+      { id: page.id, title: "Stored draft" },
+    ]);
+    await expect(pages.findStored({ collection: "users" as "pages", where })).rejects.toThrow(
+      /not allowed on "users"/u
+    );
+  });
+
+  it("locks a document without changing what it holds", async () => {
+    const { payload } = booted;
+    const pages = system(editorReq, "lock a page for a test", ["pages"]);
+    const where = { id: { equals: ownPageId } };
+    const [before] = await pages.findStored({ collection: "pages", where });
+    await pages.lockUntilCommit("pages");
+    await pages.lockDocument({ collection: "pages", id: ownPageId });
+    const [after] = await pages.findStored({ collection: "pages", where });
+    expect({ ...after, updatedAt: null }).toEqual({ ...before, updatedAt: null });
+    expect((await payload.findByID({ collection: "pages", id: ownPageId })).title).toBe("Own");
+    await expect(
+      pages.lockDocument({ collection: "users" as "pages", id: ownPageId })
+    ).rejects.toThrow(/not allowed on "users"/u);
+  });
+
   it("refuses updatePublishedWithoutDraft outside its slugs, fields and value types", async () => {
     const pages = system(editorReq, "probe the published-field write for a test", ["pages"]);
     const id = ownPageId;

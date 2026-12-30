@@ -16,12 +16,13 @@ import {
 } from "payload";
 
 import { assertNotFailed } from "./boot";
-import { lockGlobal } from "./lockGlobal";
+import { lockDocument, lockUntilCommit } from "./locks";
 import { ownRequest } from "./ownRequest";
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import type { PluginDescriptor } from "./descriptor";
 import { registry } from "./registry";
 import { deleteRows, insertRow, type Row, updateRowIf } from "./rows";
+import { findStored, type FindStoredOptions } from "./storedDocuments";
 
 declare const local: BasePayload;
 declare const SYSTEM: unique symbol;
@@ -205,8 +206,19 @@ export interface System<A extends string> {
     id: number | string;
     data: Record<string, PublishedFieldValue>;
   }): Promise<boolean>;
-  /** Waits for the transactions of other saves that changed the global and makes later ones wait until this one ends, so a value read after it cannot be outdated. */
-  lockGlobal(options: { slug: A & GlobalSlug }): Promise<void>;
+  /** Reads documents as they are stored: every locale, all fields, and no hooks. */
+  findStored<S extends A & CollectionSlug>(options: {
+    collection: S;
+    where: Where;
+    draft?: boolean;
+  }): Promise<SystemResult<Row>[]>;
+  /** Waits until no other transaction of this plugin holds `key`, then holds it until this one ends. Does nothing outside a transaction. */
+  lockUntilCommit(key: string): Promise<void>;
+  /** Waits for other transactions that changed the document and makes later ones wait, so an `update` that follows starts from the latest values. */
+  lockDocument<S extends A & CollectionSlug>(options: {
+    collection: S;
+    id: number | string;
+  }): Promise<void>;
   /** Inserts one row of a collection the calling plugin owns and locks `create`, through the adapter: no hooks, validation or access. */
   insertRow<S extends A & CollectionSlug>(options: { collection: S; data: Row }): Promise<void>;
   /** Updates the row with `id` only while it also matches `where`, in one statement; `null` when it no longer matches. */
@@ -546,9 +558,16 @@ const buildSystem = <A extends string>(
       assertAllowed(options, true);
       return await updatePublishedWithoutDraft(req, options);
     },
-    lockGlobal: async (options: { slug: string }) => {
+    findStored: async (options: FindStoredOptions) => {
+      assertAllowed(options as unknown as AnyOptions, false);
+      return brand(await findStored(req, options));
+    },
+    lockUntilCommit: async (key: string) => {
+      await lockUntilCommit(req, `${owner?.name ?? ""}:${key}`);
+    },
+    lockDocument: async (options: Parameters<typeof lockDocument>[1]) => {
       assertAllowed(options, true);
-      await lockGlobal(req, options.slug);
+      await lockDocument(req, options);
     },
     insertRow: async (options: Parameters<typeof insertRow>[2]) => {
       assertAllowed(options, true);

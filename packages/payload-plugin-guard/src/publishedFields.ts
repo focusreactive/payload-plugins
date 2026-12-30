@@ -51,6 +51,12 @@ const storedFieldAt = (
 
 type Row = Record<string, unknown>;
 
+/** With the experimental `localizeStatus` a document has a status per locale. */
+const isPublished = (status: unknown) =>
+  typeof status === "object" && status !== null
+    ? Object.values(status).includes("published")
+    : status === "published";
+
 const withValueAt = (row: Row, path: string, value: PublishedFieldValue): Row => {
   const [name = path, ...rest] = path.split(".");
   return {
@@ -107,7 +113,7 @@ export const updatePublishedWithoutDraft = async (
     where: { id: { equals: id } },
     req,
   });
-  if (!published || (hasDraftsEnabled(config) && published._status !== "published")) {
+  if (!published || (hasDraftsEnabled(config) && !isPublished(published._status))) {
     return false;
   }
   const changed = Object.entries(data).reduce<Row>(
