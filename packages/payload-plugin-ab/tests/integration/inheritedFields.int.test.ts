@@ -40,6 +40,7 @@ const pricedFields: Field[] = [
       !(refuseVariants && (data as Doc)._abVariantOf) || "A note is missing",
   },
   { name: "price", type: "number" },
+  { name: "priceWithTax", type: "number" },
   { name: "currency", type: "text" },
   { name: "sku", type: "text" },
   { name: "label", type: "text", localized: true },
@@ -66,13 +67,18 @@ const pricedFields: Field[] = [
   { name: "settings", type: "json" },
 ];
 
-const projectHook: CollectionBeforeChangeHook = ({ data, originalDoc, req }) =>
-  req.context.projectOverwrites
+const withTax = (price: unknown) => Number(price) * 2;
+
+const projectHook: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => {
+  data.priceWithTax = withTax(data.price);
+  return req.context.projectOverwrites
     ? Object.assign(data, { slug: "from-hook", price: 1000 + originalDoc.id, tiers: [] })
     : data;
+};
 
 const inheritedFields = {
   price: "readOnly",
+  priceWithTax: "hidden",
   currency: "hidden",
   sku: "readOnly",
   label: "readOnly",
@@ -167,7 +173,7 @@ const createVariant = async () => {
 const withoutRowIds = (rows: unknown) => (rows as Doc[]).map(({ id: _id, ...row }) => row);
 
 const expectOriginalValues = (variant: Doc, from: Doc) => {
-  for (const name of ["price", "currency", "sku", "label", "related", "settings"]) {
+  for (const name of ["price", "priceWithTax", "currency", "sku", "label", "related", "settings"]) {
     expect(variant[name], name).toEqual(from[name]);
   }
   expect((variant.meta as Doc).canonical).toBe((from.meta as Doc).canonical);
@@ -460,6 +466,7 @@ describe("saving the original", () => {
     const from = await read(original.id);
     const published = await read(id);
     const draft = await read(id, { draft: true });
+    expect(from.priceWithTax).toBe(withTax(from.price));
     expectOriginalValues(published, from);
     expectOriginalValues(draft, from);
     expect((published.meta as Doc).description).toBe("Own");

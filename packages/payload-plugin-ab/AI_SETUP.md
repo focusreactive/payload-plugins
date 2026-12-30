@@ -100,6 +100,9 @@ List them under the collection, next to `generatePath`; leave the option out whe
 inheritedFields: { price: 'readOnly', currency: 'hidden' }
 
 `readOnly` shows the field disabled on a variant, `hidden` does not show it.
+On a variant these fields always keep the original's value, whoever or whatever writes to them, hooks included.
+Read the hooks of the collection before you write the list: when a hook computes a field from a listed field,
+such as a price with tax, list that field too; when it computes a field from the variant's own content, leave it out.
 Do not list the slug or the tenant field: the plugin already manages them.
 If the boot refuses a field, follow its message or ask me; never cast the option to silence a type error.
 

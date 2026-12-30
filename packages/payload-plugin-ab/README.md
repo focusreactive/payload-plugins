@@ -262,26 +262,33 @@ abTestingPlugin({
 });
 ```
 
-- **Nobody edits them on a variant.** In both modes a write to a variant over REST, GraphQL or MCP succeeds, keeps the original's value and saves the other fields.
-  The field's own rule in your access policy still applies on the original.
-  `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
-- **It is a rule of the test, not of a role.** It holds for every role, and also for code that runs with access off and for the project's own hooks: whatever they write to such a field of a variant, the original's value stays.
-- **They follow the original.** Publishing the original writes the new values to all its variants, in every locale.
-  A draft save of a published original changes no variant.
-  Values of an original that is not published reach only the drafts of its variants.
-  Whoever may update the original changes these fields in its variants too, also in variants they may not update themselves.
-  A variant with unpublished edits gets the values in its draft and in its published version, and its other edits stay unpublished.
-- **A new variant starts with them**, also when it is created or linked over the API with other values.
-- **When a variant refuses a value**, because a required field of the variant is empty for example, publishing the original fails with an error that names the variant.
-  With database transactions on, nothing is saved.
-- Variants that existed before you listed a field get the original's value the next time the original or the variant is saved.
-- The published version of a variant with unpublished edits is written without running the collection's hooks, so a hook that revalidates a cache does not run for it.
-  A field that a hook computes from a listed field, such as a price with tax, is not recomputed there either: list both.
-- Hooks run on the original as usual, and its variants take the result. Do not list a field that a hook computes from a variant's own content.
+### Which fields to list
+
+| The field | List it? |
+| --- | --- |
+| must be the same in every variant: price, currency, stock, category | yes |
+| is computed by a hook from a listed field: price with tax | yes, together with that field |
+| is computed by a hook from the variant's own content: reading time, search text | no, the hook keeps working on the variant |
+| is what the test compares: title, sections, call to action | no |
+| is the slug or the tenant | no, the plugin always manages them |
 
 Any stored field can be listed: a number, a relationship, a localized field, a group, or a whole array or blocks field.
-With generated Payload types, a path that does not exist is a type error.
-The plugin also refuses to start, and says what to do, when a listed field:
+
+### What the plugin does
+
+- **On a variant, the original's value always stays.** This is a rule of the test, not of a role: it holds for an admin, for a request over REST, GraphQL or MCP, for code that runs with access off and for the project's own hooks.
+  Such a write succeeds and saves the other fields.
+- **To change the value, change the original and publish it.** The hooks and the access rules of the field work there as usual, and all variants take the result, in every locale.
+  Whoever may update the original changes these fields in its variants too, also in variants they may not update themselves.
+- **Drafts stay drafts.** A draft save of a published original changes no variant, and values of an original that is not published reach only the drafts of its variants.
+  A variant with unpublished edits gets the new values in its draft and in its published version, and its other edits stay unpublished.
+- **A new variant starts with the original's values**, also when it is created or linked over the API with other values.
+  Variants that existed before you listed a field get them the next time the original or the variant is saved.
+- `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
+
+### What can go wrong
+
+A wrong list cannot break a running site: with generated Payload types an unknown path is a type error, and the plugin refuses to start, and says what to do, when a listed field:
 
 - does not exist, for example because the plugin that adds it is registered after this one
 - is the slug or the tenant field, which the plugin already manages
@@ -289,9 +296,20 @@ The plugin also refuses to start, and says what to do, when a listed field:
 - is `unique` or holds a unique field, because two documents cannot share the value
 - is virtual, or has an `afterRead` hook, because its stored value cannot be copied
 
+Two cases depend on your project:
+
+- **A variant refuses a value**, for example because a required field of the variant is empty.
+  Publishing the original then fails with an error that names the variant; fix that variant and publish again.
+  With database transactions on, nothing is saved.
+- **A variant has unpublished edits.** Its published version is updated without running the collection's hooks, because running them would publish the edits.
+  A hook that revalidates a cache does not run for it, and a computed field that is not listed keeps its old value there until the variant is published.
+  That is why a field computed from a listed field belongs in the list.
+
+### The slug of a variant
+
 The slug of a variant is always locked in the same way, so a hook that builds the slug from the title does not change it.
 Only a page that stops being a variant can take another slug.
-A variant is a separate document, so it needs an address of its own for the middleware, `<original slug>--<id>`; visitors only see the original's URL.
+A variant is a separate document, so it needs an address of its own for the middleware, `<original slug>--<6 random characters>`; visitors only see the original's URL.
 
 ## SEO
 

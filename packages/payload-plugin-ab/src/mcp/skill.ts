@@ -26,6 +26,7 @@ Use this when the user wants to test another version of a page against the curre
 3. Change the variant's content with the collection's update tool and the variant's \`id\`.
    Never change the original when the user asked for a variant.
    The slug, and any field the project keeps equal to the original's, stay as they are on a variant: an update of them answers without an error and changes nothing.
+   This is not a missing right, so do not retry or look for another way.
    To change such a field, change the original and publish it; every variant then takes the new value.
 
 ## Read a test
