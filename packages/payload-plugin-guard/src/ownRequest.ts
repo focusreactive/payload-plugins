@@ -22,7 +22,10 @@ const contextOver = (req: PayloadRequest, own: RequestContext): RequestContext =
 
 // Payload writes the locale and the context of a Local API call onto the request, where the operations running beside it would read them.
 export const ownRequest = (req: PayloadRequest, context?: RequestContext): PayloadRequest => {
-  const isolated = isolateObjectProperty(req, ["locale", "fallbackLocale"]);
+  req.context ??= {};
+  const isolated = isolateObjectProperty(req, ["locale", "fallbackLocale", "payloadDataLoader"]);
+  // Related documents load through the request that made the loader, so a shared one would read them in the locale and context of another call.
+  isolated.payloadDataLoader = undefined as never;
   const ownContext = context && contextOver(req, { ...context });
   const own = ownContext
     ? new Proxy(isolated, {

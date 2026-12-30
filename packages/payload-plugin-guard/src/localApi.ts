@@ -326,6 +326,9 @@ const assertByID = (method: string, options: AnyOptions) => {
   }
 };
 
+const isDocumentId = (id: unknown) =>
+  typeof id === "number" ? Number.isFinite(id) : typeof id === "string" && id !== "";
+
 const isForbidden = (error: unknown) => error instanceof Forbidden;
 const isForbiddenOrMissing = (error: unknown) => isForbidden(error) || error instanceof NotFound;
 
@@ -387,7 +390,15 @@ export const caller = (req: PayloadRequest): Caller => {
   const whenForbidden = <T, F>(run: () => Promise<T>, instead: () => F) =>
     unlessRefused(req, run, isForbidden, instead);
   const findByIDOrNull = (options: AnyOptions) =>
-    orNull(() => api.findByID({ ...as("findByID", options), disableErrors: true }), req);
+    orNull(
+      async () =>
+        isDocumentId(options.id)
+          ? await api.findByID({ ...as("findByID", options), disableErrors: true })
+          : null,
+      req
+    );
+  const findGlobalOrNull = (options: AnyOptions) =>
+    orNull(() => api.findGlobal({ ...as("findGlobal", options), disableErrors: true }), req);
   const readBack = (options: AnyOptions, id: unknown) =>
     findByIDOrNull({ ...readBackOptions(options), collection: options.collection, id });
 
@@ -439,14 +450,10 @@ export const caller = (req: PayloadRequest): Caller => {
         () => ({ totalDocs: 0 })
       ),
     findGlobal: (options: AnyOptions) => api.findGlobal(as("findGlobal", options)),
-    findGlobalOrNull: (options: AnyOptions) =>
-      orNull(() => api.findGlobal(as("findGlobal", options)), req),
+    findGlobalOrNull,
     updateGlobal: async (options: AnyOptions) => {
       await api.updateGlobal(as("updateGlobal", options));
-      return await orNull(
-        () => api.findGlobal(as("findGlobal", { ...readBackOptions(options), slug: options.slug })),
-        req
-      );
+      return await findGlobalOrNull({ ...readBackOptions(options), slug: options.slug });
     },
     findVersions: pageOrEmpty("findVersions"),
     findVersionByID,
@@ -527,7 +534,8 @@ const buildSystem = <A extends string>(
   const findByIDOrNull = run("findByID", false, { disableErrors: true });
   return {
     ...Object.fromEntries(READ_METHODS.map((method) => [method, run(method, false)])),
-    findByIDOrNull: (options: AnyOptions) => orNull(() => findByIDOrNull(options), req),
+    findByIDOrNull: (options: AnyOptions) =>
+      orNull(async () => (isDocumentId(options.id) ? await findByIDOrNull(options) : null), req),
     ...Object.fromEntries(WRITE_METHODS.map((method) => [method, run(method, true)])),
     updatePublishedWithoutDraft: async (
       options: Parameters<typeof updatePublishedWithoutDraft>[1]

@@ -305,10 +305,11 @@ describe("system", () => {
     it("keeps it open when a document is missing or may not be read", async () => {
       const missing = { collection: "pages", id: 999_999 } as const;
       const read = system(editorReq, "read pages for a test", ["pages"]);
-      expect(await inTransaction(editorReq, () => read.findByIDOrNull(missing))).toEqual({
-        result: null,
-        isOpen: true,
-      });
+      for (const id of [missing.id, ""]) {
+        expect(
+          await inTransaction(editorReq, () => read.findByIDOrNull({ ...missing, id }))
+        ).toEqual({ result: null, isOpen: true });
+      }
       for (const run of [
         () => caller(customerReq).findByIDOrNull(missing),
         () => caller(customerReq).find({ collection: "pages" }),

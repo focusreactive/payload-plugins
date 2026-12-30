@@ -17,7 +17,14 @@ import {
 const isArchived = (doc: Record<string, unknown>) => doc.title === "Archived";
 const isFrozen = (doc: Record<string, unknown>) => doc.title === "Frozen";
 
-const lockPlugin = (handWritten = false) =>
+type HandWritten = "before the lock" | "after the lock";
+
+const wrapped = (field: Field): Field => {
+  const { update } = (field as { access: { update: (args: never) => unknown } }).access;
+  return { ...field, access: { update: (args: never) => update(args) } } as Field;
+};
+
+const lockPlugin = (handWritten?: HandWritten) =>
   createGuardedPlugin<object, never>({
     name: "locks",
     capabilities: [],
@@ -30,8 +37,15 @@ const lockPlugin = (handWritten = false) =>
               fields: collection.fields.map((field: Field) => {
                 const name = "name" in field ? field.name : undefined;
                 if (name === "owner") {
-                  const own = handWritten ? { ...field, access: { update: () => true } } : field;
-                  return guard.lockField(guard.lockField(own as Field, isArchived), isFrozen);
+                  const own =
+                    handWritten === "before the lock"
+                      ? { ...field, access: { update: () => true } }
+                      : field;
+                  const locked = guard.lockField(
+                    guard.lockField(own as Field, isArchived),
+                    isFrozen
+                  );
+                  return handWritten === "after the lock" ? wrapped(locked) : locked;
                 }
                 return name === "secretNote" ? guard.lockField(field, isArchived) : field;
               }),
@@ -42,7 +56,7 @@ const lockPlugin = (handWritten = false) =>
   })({ access: {} });
 
 const withLocks =
-  (handWritten = false) =>
+  (handWritten?: HandWritten) =>
   (config: Config): Config => ({
     ...config,
     plugins: [...(config.plugins ?? []), lockPlugin(handWritten)],
@@ -105,42 +119,48 @@ describe("guard.lockField", () => {
     expect((await patched(await page("Archived"), note, admin)).secretNote).toBe("old");
   });
 
-  it("does not hide a hand-written access function from the boot audit", async () => {
-    await expect(
-      withAccessPolicy(
-        lockPolicy as never,
-        buildFixtureConfig(temporaryDirectory(), { extend: withLocks(true) })
-      )
-    ).rejects.toThrow(/collections\.pages\.fields\.owner\.update: hand-written field access/u);
-  });
+  it.each<HandWritten>(["before the lock", "after the lock"])(
+    "does not hide access written by hand %s from the boot audit",
+    async (handWritten) => {
+      await expect(
+        withAccessPolicy(
+          lockPolicy as never,
+          buildFixtureConfig(temporaryDirectory(), { extend: withLocks(handWritten) })
+        )
+      ).rejects.toThrow(/collections\.pages\.fields\.owner\.update: hand-written field access/u);
+    }
+  );
 
-  it("keeps the lock when the policy replaces a hand-written access function", async () => {
-    const { fields } = lockPolicy.collections.pages;
-    const config = await withAccessPolicy(
-      {
-        ...lockPolicy,
-        collections: {
-          ...lockPolicy.collections,
-          pages: {
-            ...lockPolicy.collections.pages,
-            fields: { ...fields, owner: fields.secretNote },
+  it.each<HandWritten>(["before the lock", "after the lock"])(
+    "keeps the lock when the policy replaces access written by hand %s",
+    async (handWritten) => {
+      const { fields } = lockPolicy.collections.pages;
+      const config = await withAccessPolicy(
+        {
+          ...lockPolicy,
+          collections: {
+            ...lockPolicy.collections,
+            pages: {
+              ...lockPolicy.collections.pages,
+              fields: { ...fields, owner: fields.secretNote },
+            },
           },
-        },
-      } as never,
-      buildFixtureConfig(temporaryDirectory(), { extend: withLocks(true) })
-    );
-    const owner = config.collections
-      .find(({ slug }) => slug === "pages")
-      ?.fields.find((field) => "name" in field && field.name === "owner") as {
-      access: { update: (args: object) => Promise<boolean> };
-    };
-    const allows = (title: string, ...roles: string[]) =>
-      owner.access.update({ doc: { title }, req: { user: { collection: "users", roles } } });
-    expect(await allows("Open", "admin")).toBe(true);
-    expect(await allows("Open", "editor")).toBe(false);
-    expect(await allows("Archived", "admin")).toBe(false);
-    expect(await allows("Frozen", "admin")).toBe(false);
-  });
+        } as never,
+        buildFixtureConfig(temporaryDirectory(), { extend: withLocks(handWritten) })
+      );
+      const owner = config.collections
+        .find(({ slug }) => slug === "pages")
+        ?.fields.find((field) => "name" in field && field.name === "owner") as {
+        access: { update: (args: object) => Promise<boolean> };
+      };
+      const allows = (title: string, ...roles: string[]) =>
+        owner.access.update({ doc: { title }, req: { user: { collection: "users", roles } } });
+      expect(await allows("Open", "admin")).toBe(true);
+      expect(await allows("Open", "editor")).toBe(false);
+      expect(await allows("Archived", "admin")).toBe(false);
+      expect(await allows("Frozen", "admin")).toBe(false);
+    }
+  );
 
   it("is refused by the boot audit anywhere but on the update of a field", async () => {
     const movedLock = createGuardedPlugin<object, never>({

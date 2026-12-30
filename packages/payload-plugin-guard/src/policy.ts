@@ -287,14 +287,6 @@ class PolicyCheck {
 
   fields(where: string, entity: Entity, policy: FieldPolicy = {}) {
     const byPath = fieldsByPath(entity, this.blocks);
-    const pathsOfAccess = new Map<unknown, Set<string>>();
-    for (const [path, objects] of byPath) {
-      for (const field of objects) {
-        if (field.access) {
-          pathsOfAccess.set(field.access, (pathsOfAccess.get(field.access) ?? new Set()).add(path));
-        }
-      }
-    }
     for (const [path, objects] of byPath) {
       for (const field of objects) {
         this.record(field, `${where}.fields.${path}`, policy[path]);
@@ -321,15 +313,13 @@ class PolicyCheck {
         }
         return !closed;
       });
-      const existing = [...objects].find((field) => field.access)?.access;
-      const exclusive = existing && pathsOfAccess.get(existing)?.size === 1;
-      const access = (exclusive ? existing : { ...existing }) as Access;
+      // A copy, because a project can give one access object to fields of several collections.
+      const access: Access = { ...[...objects].find((field) => field.access)?.access };
       for (const field of objects) {
         field.access = access;
       }
       for (const [operation, value] of valid) {
-        const own = access[operation];
-        this.assign(access, operation, withLockOf(own, value));
+        this.assign(access, operation, operation === "update" ? withLockOf(objects, value) : value);
       }
     }
   }

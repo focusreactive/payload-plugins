@@ -18,12 +18,16 @@ export const isOnlyLocks = (access: unknown) => lockOf(access)?.handWritten === 
 const bothAllow = (first: FieldAccess, second: FieldAccess) => async (args: never) =>
   (await first(args)) === true && (await second(args)) === true;
 
-/** The policy's rule for a field, together with the lock its current access holds. */
-export const withLockOf = (access: unknown, rule: unknown) => {
-  const lock = lockOf(access)?.lock;
+// On the field as well as on its access: a plugin that wraps the access of a locked field copies the field, and the policy then replaces the wrapped function.
+const LOCK = Symbol.for("@focus-reactive/payload-plugin-guard/field-lock");
+type MaybeLocked = Partial<Record<typeof LOCK, FieldAccess>>;
+
+/** The policy's rule for a field, together with the lock the field holds. */
+export const withLockOf = (fields: Iterable<object>, rule: unknown) => {
+  const lock = [...fields].map((field) => (field as MaybeLocked)[LOCK]).find(Boolean);
   if (!lock) return rule;
   const combined = bothAllow(rule as FieldAccess, lock);
-  registry.fieldLocks.set(combined, { lock, handWritten: false });
+  registry.fieldLocks.set(combined, { handWritten: false });
   return combined;
 };
 
@@ -33,12 +37,12 @@ export const lockField = <F extends Field>(field: F, isLocked: IsLocked): F => {
   if (own === nobody) return field;
   const isOpen: FieldAccess = ({ doc, data }: FieldAccessArgs) => !isLocked(doc ?? data ?? {});
   const before = lockOf(own);
-  const lock = before ? bothAllow(before.lock, isOpen) : isOpen;
+  const lockBefore = (field as MaybeLocked)[LOCK];
+  const lock = lockBefore ? bothAllow(lockBefore, isOpen) : isOpen;
   const update = own ? bothAllow(own, isOpen) : isOpen;
   registry.fieldLocks.set(update, {
-    lock,
     // The boot audit refuses a hand-written function unless the policy replaces it.
     handWritten: before ? before.handWritten : Boolean(own),
   });
-  return { ...field, access: { ...access, update } };
+  return { ...field, [LOCK]: lock, access: { ...access, update } };
 };

@@ -115,6 +115,7 @@ describe("the presets as templates of a new block on the page", () => {
       {
         collection: "presets",
         depth: 0,
+        disableErrors: true,
         fallbackLocale: false,
         limit: PRESET_TEMPLATES_LIMIT,
         locale: "de",
