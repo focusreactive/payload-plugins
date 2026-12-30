@@ -2,12 +2,14 @@ import type { SchemaField } from "../../../types.js";
 import { bodyHint } from "../bodyHint.js";
 import { getByPath, isObjectLike, parsePath, resolveFieldAtPath, type Path } from "../discovery.js";
 import { inlineMarkupError } from "../editorFit.js";
-import { inlineNodesFromMarkdown, startsWithBlockMarkdown } from "../lexicalEngine.js";
+import { holdsBlockMarkdown, inlineNodesFromMarkdown } from "../lexicalEngine.js";
 import { htmlMarkupError, plainHtmlError } from "../richtext/surgical.js";
 import { validateFieldValue } from "../schemaValues.js";
 import { normalizeForMatch } from "../guards.js";
 import { documentText } from "../documentText.js";
 import { unusableLinkError } from "../linkUrl.js";
+import { plainFormMarkdown } from "../markdownSyntax.js";
+import { definedAddresses } from "../typedLinks.js";
 import {
   PROSE_TYPES,
   rootFields,
@@ -73,14 +75,14 @@ function appendRichParagraph(
   const html = htmlMarkupError(`append["${ref}"]`, para);
 
   if (html) return html;
-  const paragraphs = para
+  const paragraphs = plainFormMarkdown(para, definedAddresses(value.root))
     .split(/\n\s*\n/u)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
-  const block = paragraphs.find(startsWithBlockMarkdown);
+  const block = paragraphs.find(holdsBlockMarkdown);
 
   if (block !== undefined)
-    return `append["${ref}"] holds block markdown ("${block.slice(0, 12)}…"), and \`append\` adds plain paragraphs only: a heading, list item, quote or code fence would be stored as literal characters. Nothing was appended. Add this content with applyRichText({ ref: "${ref}", mode: "surgical" }) and an "insertAfter" edit on the last node.`;
+    return `append["${ref}"] holds block markdown ("${block.slice(0, 12)}…"), and \`append\` adds plain paragraphs only: a heading, list item, quote, table or code fence would be stored as literal characters. Nothing was appended. Add this content with applyRichText({ ref: "${ref}", mode: "surgical" }) and an "insertAfter" edit on the last node.`;
   const nodes: Record<string, unknown>[] = [];
   let links = 0;
 

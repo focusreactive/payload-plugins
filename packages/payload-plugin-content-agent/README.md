@@ -11,6 +11,7 @@ What the agent can do:
 
 - Find documents and read their content, including blocks and Lexical rich text.
 - Create documents and edit fields, rich text, blocks and arrays.
+- Turn Markdown links, tables and code blocks into the matching elements of your editor. Where the editor has no such element, the agent keeps the content as text and says so.
 - Apply one change to many documents at once (bulk edit, find and replace, translation).
 - Search the web and import an article from a URL.
 - Remember facts about your project between conversations (optional, needs Postgres).

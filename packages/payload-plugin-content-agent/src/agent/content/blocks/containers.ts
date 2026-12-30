@@ -4,6 +4,7 @@ import { formatPath, getByPath, resolveFieldAtPath, setByPath, type Path } from 
 import { NO_OPEN_DOCUMENT } from "../noOpenDocument.js";
 import { sharedFieldRefusal } from "../sharedField.js";
 import type { EditAdvice } from "../editAdvice.js";
+import type { KeptAsText } from "../richElements.js";
 
 export interface DocumentWorkspace {
   ref: { current: PayloadDoc | null };
@@ -16,6 +17,8 @@ export interface DocumentWorkspace {
   writeBaseline?: PayloadDoc;
   /** What a locale other than the default stores, without the values its fallback lends. */
   ownValues?: PayloadDoc;
+  /** Tables and code that an editor of this document has no element for. */
+  keptAsText?: KeptAsText[];
 }
 
 export interface BlockToolGuards {

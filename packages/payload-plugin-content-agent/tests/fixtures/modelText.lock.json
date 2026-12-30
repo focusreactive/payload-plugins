@@ -9,7 +9,7 @@
   },
   "prompts": {
     "current date note": "6b005a24e9de3492349146becaeb9006ee6d27f5534c6b955984e5d9d8c6986e",
-    "contentEditor": "92347e4f2396b827956802d75f029e078b5ab787497217bfceb0b2720c774433",
+    "contentEditor": "34f57e9572d5a306b07d9ab1931f44cc0e978ed2b751034d48e0f9b4dfca9a4a",
     "reviewer": "b18d3ade5314c907167826df9120cc2241264bb19566a99168d628e56fb5643c",
     "curator": "39cb1c5cb40d405da94528c47fe2417baba2955440c9c3e73c3e2658868329cb",
     "distillation": "9bf8b82acade51ac39c6e465ccd0530c1a26dc68d7ae9cd62811da999555a40f",
@@ -39,7 +39,7 @@
     "present_progress": "6f5b6ecc7437ea1a563cf6d1606ce817e953e3205f463c86cc56070c464adb9a",
     "present_table": "13dab8c7c4fe07e81e4cede4afc4cc266cf37fc08de1490d2042aaf528596117",
     "proposeGlossaryEntry": "14d327559d4c12036c46be78c7228d59d9aa86906e6f62beb9e00dbea67b33e3",
-    "readDocument": "5da2e497e844a335cb98675cb519b5a532f7921072d94f3720f5e75366936d8f",
+    "readDocument": "d61b3472991da0a5bbc30b396d6bb2cff334f59ea02431edd842df197822904d",
     "reflect": "c2eda39f695eb88f1dc6b425d2d1ffb6793502f44371d8629b992b1399dd16b3",
     "searchContent": "8c7d24bf5c4671ff96bac8b9a1c66b2f2add54fcb8d9946b696ea5e8c01f9a3d",
     "translateContent": "0e5d85154c31556d714484f4a0c9508cb1441016f62199341896bc024c9ae3a1",
@@ -61,7 +61,7 @@
     "present_chart": "972b7e1319f3d34a48613ca4dffb320c65d7ff84390634e3a67d381625cdcd0a",
     "present_metrics": "d71bd5d8483819b2b6a383da0548f7749b964fda770ce5ac5d5e6fd97b31b3b3",
     "present_table": "13dab8c7c4fe07e81e4cede4afc4cc266cf37fc08de1490d2042aaf528596117",
-    "readDocument": "5da2e497e844a335cb98675cb519b5a532f7921072d94f3720f5e75366936d8f",
+    "readDocument": "d61b3472991da0a5bbc30b396d6bb2cff334f59ea02431edd842df197822904d",
     "searchContent": "8c7d24bf5c4671ff96bac8b9a1c66b2f2add54fcb8d9946b696ea5e8c01f9a3d",
     "translateContent": "0e5d85154c31556d714484f4a0c9508cb1441016f62199341896bc024c9ae3a1",
     "updateDocument": "e21c35e50bcc8c8b69129e961e32771b09539d11d0139f63f4a889d8089e7681",
@@ -83,7 +83,7 @@
     "present_metrics": "d71bd5d8483819b2b6a383da0548f7749b964fda770ce5ac5d5e6fd97b31b3b3",
     "present_progress": "6f5b6ecc7437ea1a563cf6d1606ce817e953e3205f463c86cc56070c464adb9a",
     "present_table": "13dab8c7c4fe07e81e4cede4afc4cc266cf37fc08de1490d2042aaf528596117",
-    "readDocument": "20a41e33bb198083c0f3133a58c62b70e39006aac385514ba079caf495eaaa16",
+    "readDocument": "badcd3a58c7bf29d73f47bd175afb905544150dab665d75fc8965b7fbf07a37e",
     "reflect": "c2eda39f695eb88f1dc6b425d2d1ffb6793502f44371d8629b992b1399dd16b3",
     "searchContent": "7442ef91ebbad01dcb1ba07aef4073273755a1d6cc5249e13f489b027f09f234",
     "updateDocument": "8db1af105544049dd90e3a8e01f9f7ceada82ebd2bbe88e80e057f073976e14a",
@@ -104,7 +104,7 @@
     "present_metrics": "d71bd5d8483819b2b6a383da0548f7749b964fda770ce5ac5d5e6fd97b31b3b3",
     "present_progress": "6f5b6ecc7437ea1a563cf6d1606ce817e953e3205f463c86cc56070c464adb9a",
     "present_table": "13dab8c7c4fe07e81e4cede4afc4cc266cf37fc08de1490d2042aaf528596117",
-    "readDocument": "5da2e497e844a335cb98675cb519b5a532f7921072d94f3720f5e75366936d8f",
+    "readDocument": "d61b3472991da0a5bbc30b396d6bb2cff334f59ea02431edd842df197822904d",
     "reflect": "c2eda39f695eb88f1dc6b425d2d1ffb6793502f44371d8629b992b1399dd16b3",
     "searchContent": "8c7d24bf5c4671ff96bac8b9a1c66b2f2add54fcb8d9946b696ea5e8c01f9a3d",
     "translateContent": "0e5d85154c31556d714484f4a0c9508cb1441016f62199341896bc024c9ae3a1",
@@ -113,7 +113,7 @@
   },
   "editor tools": {
     "applyDocumentText": "262d717acaccd18f046f9570b41ce7e1caee04b03a7817eb652539fac541b09c",
-    "applyRichText": "86eca394cc0e155952dc0bfc2c87b9d83910ea87dcb74bc16da364a2b0bb7276",
+    "applyRichText": "f26c991748e575532163811d72970e161eb7a58a4c18b9836d94735ce4a24a0f",
     "askPerson": "41baa3d7a7384fc1e32abd97cdf5c6f898f9346826f25b4cee69f29d39eb78b7",
     "declareOutcome": "fea39af457bacc45544e59b0c49e799508edd18911f4bf95612ba3d1d4cf614b",
     "getEditableContent": "589c61433cc2684db7db33e87794448be78ab467ae46acf59a6218dc8bf8d7af",
@@ -129,7 +129,7 @@
   },
   "editor tools, single locale": {
     "applyDocumentText": "262d717acaccd18f046f9570b41ce7e1caee04b03a7817eb652539fac541b09c",
-    "applyRichText": "86eca394cc0e155952dc0bfc2c87b9d83910ea87dcb74bc16da364a2b0bb7276",
+    "applyRichText": "f26c991748e575532163811d72970e161eb7a58a4c18b9836d94735ce4a24a0f",
     "askPerson": "41baa3d7a7384fc1e32abd97cdf5c6f898f9346826f25b4cee69f29d39eb78b7",
     "declareOutcome": "fea39af457bacc45544e59b0c49e799508edd18911f4bf95612ba3d1d4cf614b",
     "getEditableContent": "589c61433cc2684db7db33e87794448be78ab467ae46acf59a6218dc8bf8d7af",
@@ -152,7 +152,7 @@
   "MCP layer tools": {
     "addDocument": "95bb92a24ffd7f5548dfcac130241bc8f17785745ecc47af99f4aa942eed1dd6",
     "checkLinks": "98b9c8b5bffda985440cd6ff5e39dfc2d1cf868f8df047a9b31ea168776997a6",
-    "editDocument": "e4842b5049d711c01a5862b8d973c4ad20855ddfc986fa58a813d88650b9ce98",
+    "editDocument": "d26def19ae34a939b8f3e550c0810d2284e59c10c30de66f81ddb5775a6027b7",
     "getSchemaInfo": "038e2e1b7d2ad5516f4b1b0b4bf78d5e2ad1a7e3564dff097f0a2a8fd3ac070b",
     "listDocuments": "a027e4d9c3eeafe8324a4eb290310617ae7adba566510725aabf7d40df119bf3",
     "lookupDocuments": "225431da48d83fb9f5b2bee5983fe6d97ee4ca44dbc9e2788188fefcfdf5fc21",
@@ -166,7 +166,7 @@
     "saveDocument": "8613ed6fbad7c5f275451c6a20db9ce9dccea8bba9e01a4ec4f956b6c4479198"
   },
   "rich text tools": {
-    "applyRichText": "86eca394cc0e155952dc0bfc2c87b9d83910ea87dcb74bc16da364a2b0bb7276",
+    "applyRichText": "f26c991748e575532163811d72970e161eb7a58a4c18b9836d94735ce4a24a0f",
     "trimRichText": "074992759d5b24a2eaa4453bd39edb50e5b1a1ccb4bc74c822f2f6793bba4496",
     "viewRichText": "834327509bbcdc3fb88a2ab8ca2c516af2d63b6851f9ea636be0f7f12cf7bd30"
   }

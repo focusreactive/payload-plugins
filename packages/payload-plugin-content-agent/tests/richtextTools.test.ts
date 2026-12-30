@@ -950,7 +950,7 @@ describe("transform mode: inline markdown in a segment", () => {
       opts
     );
 
-    expect(segment.error).toContain('"javascript:alert(1"');
+    expect(segment.error).toContain('"javascript:alert(1)"');
     expect(surgical.error).toContain('"data:text/html,x"');
     expect(JSON.stringify(doc)).toBe(before);
   });

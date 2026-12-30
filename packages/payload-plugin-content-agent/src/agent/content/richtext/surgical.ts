@@ -7,6 +7,7 @@ import {
 import { collectLinksInRichText } from "../links.js";
 import { isObjectLike } from "../discovery.js";
 import { isRecord } from "../../../borders.js";
+import type { SchemaField } from "../../../types.js";
 import {
   applySurgicalEdits,
   viewedAsText,
@@ -16,13 +17,27 @@ import { extractText } from "../../subAgents/programmaticOps.js";
 import {
   censusTypes,
   collectTextNodes,
+  isCodeText,
   isInlineChild,
   writeTextNode,
   type TextNode,
 } from "../lexicalEngine.js";
 import { blankSegment } from "./blankSegment.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
-import { unusableLinkError, unusableMarkdownLink } from "../linkUrl.js";
+import {
+  findMarkdownLinks,
+  addressesOf,
+  linkDefinitions,
+  maskCode,
+  plainFormMarkdown,
+  replaceMarkdownLinks,
+  splitMarkdownBlocks,
+  unusableMarkdownLink,
+  type LinkAddresses,
+} from "../markdownSyntax.js";
+import { filledCells, isMarkdownTable, type KeptAsText } from "../richElements.js";
+import { isUsableLinkUrl, unusableLinkError } from "../linkUrl.js";
+import { definedAddresses, typedAddresses } from "../typedLinks.js";
 import { topLevelNodes, type RichTextToolsContext } from "./context.js";
 import { EDITOR_ADVICE, type EditAdvice } from "../editAdvice.js";
 
@@ -43,12 +58,15 @@ function repeatedIndexError(edits: SurgicalEdit[]): string | null {
 const HTML_TAG_RE =
   /<\/?(?:ul|ol|li|p|div|span|h[1-6]|br|hr|strong|em|b|i|u|a|table|thead|tbody|tr|td|th|img|blockquote|section|article|figure|figcaption|pre|code)\b[^>]*>/iu;
 
-function stripCodeSpans(markdown: string): string {
-  return markdown.replace(/```[\s\S]*?```/gu, "").replace(/`[^`]*`/gu, "");
+/** The text a reader can take for markup: no code, and no line break sign of a table cell. */
+function markupText(markdown: string): string {
+  return splitMarkdownBlocks(maskCode(markdown))
+    .map(({ kind, source }) => (kind === "table" ? source.replace(/<br\s*\/?>/giu, " ") : source))
+    .join("");
 }
 
 export function htmlMarkupError(label: string, value: string): string | null {
-  const found = stripCodeSpans(value).match(HTML_TAG_RE);
+  const found = markupText(value).match(HTML_TAG_RE);
 
   if (!found) return null;
 
@@ -61,8 +79,7 @@ export function htmlMarkupError(label: string, value: string): string | null {
 }
 
 function markdownPlainText(markdown: string): string {
-  return markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/gu, "$1")
+  return replaceMarkdownLinks(markdown, (link) => link.text)
     .replace(/(\*\*|__|~~|`)/gu, "")
     .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gmu, "")
     .trim();
@@ -216,8 +233,8 @@ function verifyAnchors(content: unknown, edits: SurgicalEdit[]): string | null {
 // A plain text field can hold HTML on purpose (an embed, a snippet): only a field with no tag
 // before the write is guarded.
 export function plainHtmlError(label: string, before: string, value: string): string | null {
-  if (HTML_TAG_RE.test(stripCodeSpans(before))) return null;
-  const found = stripCodeSpans(value).match(HTML_TAG_RE);
+  if (HTML_TAG_RE.test(markupText(before))) return null;
+  const found = markupText(value).match(HTML_TAG_RE);
 
   return found
     ? `${label} adds HTML markup (${found[0]}) to a plain text field that holds none: the tag would show on the page as literal characters. Nothing was written. Send the text without tags.`
@@ -235,6 +252,7 @@ const MARKDOWN_SAFE = new Set([
   "listitem",
   "quote",
   "link",
+  "autolink",
   "linebreak",
   "tab",
 ]);
@@ -284,20 +302,30 @@ function droppedLinksError(
   edits: SurgicalEdit[],
   advice: EditAdvice
 ): string | null {
+  const addresses = typedAddresses(content.root);
+
   for (const edit of edits) {
     if (edit.action !== "replace" || typeof edit.markdown !== "string") continue;
     const node = topLevelNodes(content)[parseInt(edit.key, 10)];
-    const had = collectLinksInRichText(node, "node")
-      .map((link) => link.url)
-      .filter((url): url is string => !!url);
+    // A definition holds the address of the links that use it, also in another node.
+    const had = [
+      // Typed text with an unusable address is no link yet: a replace must be able to correct it.
+      ...collectLinksInRichText(node, "node", addresses)
+        .filter(({ source, url }) => source !== "markdown" || isUsableLinkUrl(url ?? ""))
+        .map((link) => link.url),
+      ...[...definedAddresses(node)]
+        .filter(([id, url]) => addresses.get(id) === url && isUsableLinkUrl(url))
+        .map(([, url]) => url),
+    ].filter((url): url is string => !!url);
 
     if (!had.length) continue;
-    const kept = new Set(
-      [...edit.markdown.matchAll(/\]\(\s*(<[^>]*>|[^\s)]+)/gu)].map((match) =>
-        match[1].replace(/^<|>$/gu, "")
-      )
-    );
-    const dropped = had.filter((url) => !kept.has(url));
+    const kept = new Set([
+      ...findMarkdownLinks(edit.markdown).map((link) => link.url),
+      ...linkDefinitions(edit.markdown)
+        .filter(({ id, url }) => addresses.get(id) === url)
+        .map(({ url }) => url),
+    ]);
+    const dropped = [...new Set(had)].filter((url) => !kept.has(url));
 
     if (dropped.length) {
       return (
@@ -312,6 +340,68 @@ function droppedLinksError(
   return null;
 }
 
+const isTable = (node: unknown): node is Record<string, unknown> =>
+  isRecord(node) && node.type === "table";
+
+/** The table that takes the place of the table an edit replaces, by the cells it fills. */
+function newTableCells({ action, markdown }: SurgicalEdit): string[] | null {
+  if (action !== "replace" || typeof markdown !== "string") return null;
+  const table = splitMarkdownBlocks(markdown).find((block) => block.kind === "table");
+
+  return table?.kind === "table" ? table.rows.flat().filter(Boolean) : null;
+}
+
+/** With both anchors on a table, the edit says that it means to remove cells. */
+const meansFewerCells = (edit: SurgicalEdit): boolean =>
+  Boolean(edit.expectedText) && edit.expectedType === "table";
+
+function lostCellsError(
+  content: Record<string, unknown>,
+  edits: SurgicalEdit[],
+  advice: EditAdvice
+): string | null {
+  for (const edit of edits) {
+    const node = topLevelNodes(content)[parseInt(edit.key, 10)];
+    const cells = isTable(node) ? newTableCells(edit) : null;
+
+    if (!cells) continue;
+    if (!isMarkdownTable(node))
+      return `Edit [${edit.key}]: this table holds merged cells, lists, media or document links, and Markdown cannot carry them. Nothing was written. ${advice.tableWords}`;
+    const before = filledCells(node);
+
+    if (cells.length >= before.length || meansFewerCells(edit)) continue;
+    const plain = new Set(cells.map((cell) => markdownPlainText(cell)));
+    const lost = before.filter((cell) => !plain.has(cell));
+
+    return `Edit [${edit.key}] "replace" would leave ${cells.length} of the ${before.length} filled cells of this table (not in your markdown: ${lost
+      .slice(0, 8)
+      .map((cell) => JSON.stringify(cell.slice(0, 60)))
+      .join(
+        ", "
+      )}). Nothing was written. A replace carries the WHOLE table with your change in it. ${advice.fewerCells}`;
+  }
+
+  return null;
+}
+
+/** What the edits remove by name: a removed node goes with everything it holds. */
+function removedTypes(content: unknown, edits: SurgicalEdit[]): Map<string, number> {
+  const budget = new Map<string, number>();
+
+  for (const edit of edits) {
+    const node = topLevelNodes(content)[parseInt(edit.key, 10)];
+    const removes = edit.action === "remove" && edit.expectedType;
+    const cutsTable = isTable(node) && newTableCells(edit) !== null;
+
+    if (!removes && !cutsTable) continue;
+    for (const [type, count] of censusTypes(node))
+      if (removes || type === "tablerow" || type === "tablecell")
+        budget.set(type, (budget.get(type) ?? 0) + count);
+  }
+
+  return budget;
+}
+
 function guardError(
   content: Record<string, unknown>,
   edits: SurgicalEdit[],
@@ -321,6 +411,9 @@ function guardError(
   const anchorError = verifyAnchors(content, edits);
 
   if (anchorError) return anchorError;
+  const cells = lostCellsError(content, edits, advice);
+
+  if (cells) return cells;
   const ratio = guards?.shrinkRatio ? guards.shrinkRatio() : SHRINK_RATIO;
   const shrink = ratio === null ? null : shrinkingReplaceError(content, edits, ratio, advice);
 
@@ -329,21 +422,39 @@ function guardError(
   return guards?.linkIntent?.() === "fewer" ? null : droppedLinksError(content, edits, advice);
 }
 
+/** The edits with every link and line end in the one form the checks and the writer read. */
+function plainFormEdits(content: Record<string, unknown>, edits: SurgicalEdit[]): SurgicalEdit[] {
+  const written = edits.flatMap(({ markdown }) =>
+    typeof markdown === "string" ? linkDefinitions(markdown) : []
+  );
+  const addresses: LinkAddresses = new Map([
+    ...definedAddresses(content.root),
+    ...addressesOf(written),
+  ]);
+
+  return edits.map((edit) =>
+    typeof edit.markdown === "string"
+      ? { ...edit, markdown: plainFormMarkdown(edit.markdown, addresses) }
+      : edit
+  );
+}
+
 export async function applySurgical(
   { workspace, guards }: RichTextToolsContext,
-  content: Record<string, unknown>,
-  edits: SurgicalEdit[] | undefined
-): Promise<{ updated: unknown } | { error: string }> {
-  if (!edits?.length)
+  { content, field }: { content: Record<string, unknown>; field: SchemaField },
+  sent: SurgicalEdit[] | undefined
+): Promise<{ updated: unknown; kept: KeptAsText[] } | { error: string }> {
+  if (!sent?.length)
     return {
       error:
         'Surgical mode needs `edits`: at least one { key, action, markdown } with `key` a node index from viewRichText(mode:"surgical").',
     };
+  const edits = plainFormEdits(content, sent);
   const refused = guardError(content, edits, guards);
 
   if (refused) return { error: refused };
 
-  const updated: unknown = await applySurgicalEdits(content, edits);
+  const { content: updated, kept } = await applySurgicalEdits(content, edits, field);
   const inserted = edits
     .filter(
       (edit) =>
@@ -359,15 +470,7 @@ export async function applySurgical(
     return {
       error: `Not inserted: this batch would leave the same text twice in the document ("${dup.slice(0, 80)}…"). It is already there - do not add it again.`,
     };
-  const removedBudget = new Map<string, number>();
-
-  for (const edit of edits) {
-    if (edit.action === "remove" && edit.expectedType) {
-      removedBudget.set(edit.expectedType, (removedBudget.get(edit.expectedType) ?? 0) + 1);
-    }
-  }
-
-  const lost = droppedStructural(content, updated, removedBudget);
+  const lost = droppedStructural(content, updated, removedTypes(content, edits));
 
   if (lost) {
     return {
@@ -375,7 +478,7 @@ export async function applySurgical(
     };
   }
 
-  return { updated };
+  return { updated, kept };
 }
 
 const whiteSpaceOnlyError = (i: number): string =>
@@ -418,17 +521,21 @@ export function applyTransform(
     };
   }
 
+  const updated = structuredClone(content);
+  const addresses = definedAddresses(content.root);
+  let linksCreated = 0;
+  let applied = 0;
+  const nodes = collectTextNodes(updated);
+
   for (const [key, value] of Object.entries(segments)) {
-    if (typeof value !== "string") continue;
+    const target = nodes.at(Number(key));
+
+    if (typeof value !== "string" || (target && isCodeText(target.block, target.node))) continue;
     const htmlErr = htmlMarkupError(`Segment "${key}"`, value);
 
     if (htmlErr) return { error: htmlErr };
   }
 
-  const updated = structuredClone(content);
-  let linksCreated = 0;
-  let applied = 0;
-  const nodes = collectTextNodes(updated);
   const refs = nodes.map((nodeRef) => nodeRef.node);
   // Captured before the writes: a neighbour already rewritten in this call would hide the copy.
   const originals = refs.map((textNode) => textNode.text);
@@ -478,7 +585,10 @@ export function applyTransform(
     const misplaced = misplacedSegmentError(nodes, originals, i, value);
 
     if (misplaced) return { error: misplaced };
-    const written = writeTextNode(nodes[i].block, refs[i], value, { label: `Segment ${i}` });
+    const written = writeTextNode(nodes[i].block, refs[i], value, {
+      label: `Segment ${i}`,
+      addresses,
+    });
 
     if ("error" in written) return { error: written.error };
     linksCreated += written.links;

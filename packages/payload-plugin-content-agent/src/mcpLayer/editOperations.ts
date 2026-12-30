@@ -29,6 +29,9 @@ const LAYER_ADVICE: EditAdvice = {
   shorterPart:
     "No operation of this tool cuts a part this much. A person shortens it in the admin panel of the site.",
   removedLinks: "Keep these links in `markdown`, each as [words](address).",
+  fewerCells:
+    "Send every row and cell of the table in `markdown`. No operation of this tool removes cells: a person removes them in the admin panel of the site.",
+  tableWords: "To change its words use the operation replaceText with the exact string to change.",
   existingItem:
     'Change that item with set, replaceText or replacePart on "<path>[<itemId>].<field>" instead of adding a second one. If a second item with this title is wanted, send the operation again with sameTitle: true.',
   richTextField:

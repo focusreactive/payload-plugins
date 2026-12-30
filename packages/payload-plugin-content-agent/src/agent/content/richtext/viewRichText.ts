@@ -139,7 +139,7 @@ async function viewRichText(context: RichTextToolsContext, { ref, mode }: ViewRi
   return {
     ref,
     mode,
-    content: await keyedMarkdownView(resolved.content),
+    content: await keyedMarkdownView(resolved.content, resolved.field),
     ...(editor ? { editor } : {}),
   };
 }

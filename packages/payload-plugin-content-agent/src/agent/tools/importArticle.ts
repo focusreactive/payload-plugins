@@ -10,6 +10,8 @@ import { containsBlocksArray } from "./blockWriteGuard.js";
 import { assessUpdateRisk } from "./review.js";
 import { simplifyForEditor } from "../content/editorFit.js";
 import { countNodes, isEmptyRichText } from "../content/lexicalEngine.js";
+import { fitElements, keptNotes } from "../content/richElements.js";
+import { isRichTextState } from "../../borders.js";
 import { safeFetch, readTextCapped } from "./web.js";
 
 const MAX_IMPORT_BODY_BYTES = 5_000_000;
@@ -128,15 +130,21 @@ function resolveTarget(
 
 function fitBody(fields: SchemaField[], bodyField: string, content: unknown) {
   const body = fields.find((field) => field.name === bodyField);
-  const fitted = body ? simplifyForEditor(body, content) : { content, simplified: [] };
+
+  if (!body || !isRichTextState(content)) return { content, warnings: [] };
+  const { nodes, kept } = fitElements(body, content.root.children);
+  const elements = { ...content, root: { ...content.root, children: nodes } };
+  const fitted = simplifyForEditor(body, elements);
+  const notes = keptNotes(kept, elements);
 
   return {
     content: fitted.content,
     warnings: fitted.simplified.length
       ? [
+          ...notes,
           `The editor of "${bodyField}" has no ${fitted.simplified.join(", ")}: that markup was dropped and its text kept.`,
         ]
-      : [],
+      : notes,
   };
 }
 

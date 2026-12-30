@@ -29,6 +29,12 @@ const call = (toolName: string, input: unknown, toolCallId = `call_${toolName}`)
   input: JSON.stringify(input),
 });
 
+const MARKDOWN = [
+  "Plans, see the [**full** list](https://example.com/plans_(new)).",
+  "| Plan | Price |\n| --- | --- |\n| Basic | 10 |\n| Pro | 20 |",
+  "```ts\nconst price = 10;\n\n# not a heading\n```",
+].join("\n\n");
+
 const SCRIPTS: Record<string, { about: string; delay?: number; steps: Part[][] }> = {
   thinking: {
     about: "a slow answer: the thinking line, then text",
@@ -113,6 +119,36 @@ const SCRIPTS: Record<string, { about: string; delay?: number; steps: Part[][] }
         finish("tool-calls"),
       ],
       [...text("The numbers are above."), finish("stop")],
+    ],
+  },
+  markdown: {
+    about:
+      "an edit by the content editor: a link, a table and a code block in the first post (blog and agency schema)",
+    steps: [
+      [
+        call("editContent", { collection: "posts", id: "1", instruction: "script: markdownedit" }),
+        finish("tool-calls"),
+      ],
+      [
+        ...text("The post has the link, the table and the code. See the review panel."),
+        finish("stop"),
+      ],
+    ],
+  },
+  markdownedit: {
+    about: "the steps of the content editor in the script markdown",
+    steps: [
+      [call("getEditableContent", {}), finish("tool-calls")],
+      [
+        call("applyRichText", {
+          ref: "content",
+          mode: "surgical",
+          edits: [{ key: "0", action: "insertAfter", markdown: MARKDOWN }],
+        }),
+        finish("tool-calls"),
+      ],
+      [call("finishEdit", { summary: "Added the plans and the code." }), finish("tool-calls")],
+      [...text("Done."), finish("stop")],
     ],
   },
   chart: {
@@ -261,6 +297,19 @@ function parts(prompt: any[]): { chunks: Part[]; delay: number } {
   return { chunks: step, delay: toolResultsAfter === 0 ? (script.delay ?? 0) : 0 };
 }
 
+function answer(options: any) {
+  const { chunks } = parts(options.prompt);
+  const wantsJson = options.responseFormat?.type === "json";
+  const calls = wantsJson ? [] : chunks.filter(({ type }) => type === "tool-call");
+  const words = chunks.map(({ delta }) => delta ?? "").join("");
+  const reason = calls.length ? "tool-calls" : "stop";
+
+  return {
+    content: calls.length ? calls : [{ type: "text", text: wantsJson ? "{}" : words }],
+    finishReason: { unified: reason, raw: reason },
+  };
+}
+
 export function scriptedModel() {
   return new MockLanguageModelV3({
     doStream: async (options: any) => {
@@ -274,20 +323,11 @@ export function scriptedModel() {
         }),
       };
     },
-    // Sub-agents and background tasks call the model without a stream. No script needs them yet:
-    // they get a short text, or an empty object when the caller asked for JSON.
+    // Sub-agents and background tasks call the model without a stream. One whose instruction names
+    // a script follows it; the others get a short text, or an empty object when they want JSON.
     doGenerate: async (options: any) =>
       ({
-        content: [
-          {
-            type: "text",
-            text:
-              options.responseFormat?.type === "json"
-                ? "{}"
-                : "Scripted model: no sub-agent script.",
-          },
-        ],
-        finishReason: { unified: "stop", raw: "stop" },
+        ...answer(options),
         usage,
         warnings: [],
       }) as never,

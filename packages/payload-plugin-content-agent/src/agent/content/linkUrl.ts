@@ -11,11 +11,3 @@ export const USABLE_LINK_FORMS = "It must start with http://, https://, /, #, ma
 
 export const unusableLinkError = (url: string): string =>
   `the link target ${JSON.stringify(url)} is not a usable URL, and nothing was written. ${USABLE_LINK_FORMS}`;
-
-/** The first target of a markdown link in the text that is not a usable URL. */
-export function unusableMarkdownLink(markdown: string): string | null {
-  for (const match of markdown.matchAll(/\]\(\s*<?([^\s>)]+)/gu))
-    if (!isUsableLinkUrl(match[1])) return match[1];
-
-  return null;
-}
