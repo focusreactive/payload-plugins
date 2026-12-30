@@ -1,5 +1,6 @@
 import type { CollectionConfig, Condition, Field, FieldHook, Where } from "payload";
 import type { CollectionABConfig } from "../types/config";
+import { patchField } from "./fieldPaths";
 import { isValidPercentage } from "./percentage";
 import {
   AB_MAX_VARIANT_TOTAL,
@@ -11,7 +12,7 @@ import {
 
 const VARIANTS_FIELD_PATH = "@focus-reactive/payload-plugin-ab/admin/VariantsField#VariantsField";
 
-function isVariant(data: Record<string, unknown>): boolean {
+export function isVariant(data: Record<string, unknown>): boolean {
   return Boolean(data[AB_VARIANT_OF_FIELD]);
 }
 
@@ -27,31 +28,19 @@ function hideOnVariant(field: Field): Field {
   } as Field;
 }
 
-// Named groups, named tabs, arrays and blocks are skipped: a field there has another data path.
-function patchField(fields: Field[], name: string, patcher: (f: Field) => Field): Field[] {
-  return fields.map((f) => {
-    if ("name" in f && f.name === name) return patcher(f);
-    if (f.type === "row" || f.type === "collapsible" || (f.type === "group" && !("name" in f))) {
-      return { ...f, fields: patchField(f.fields, name, patcher) } as Field;
-    }
-    if (f.type === "tabs") {
-      return {
-        ...f,
-        tabs: f.tabs.map((tab) =>
-          "name" in tab ? tab : { ...tab, fields: patchField(tab.fields, name, patcher) }
-        ),
-      } as Field;
-    }
-    return f;
-  });
-}
-
 export function injectAdminFields(
   collection: CollectionConfig,
   abConfig: CollectionABConfig,
-  hooks: { variantLink: FieldHook; pendingPercentages: FieldHook }
+  {
+    hooks,
+    lockOnVariants,
+  }: {
+    hooks: { variantLink: FieldHook; pendingPercentages: FieldHook };
+    lockOnVariants: (field: Field) => Field;
+  }
 ): CollectionConfig {
   const slugField = abConfig.slugField ?? DEFAULT_SLUG_FIELD;
+  const inheritedFields = Object.entries(abConfig.inheritedFields ?? {});
 
   const variantOfField: Field = {
     name: AB_VARIANT_OF_FIELD,
@@ -62,7 +51,9 @@ export function injectAdminFields(
       position: "sidebar",
       readOnly: true,
       condition: (data: Record<string, unknown>) => isVariant(data),
-      description: "The original page this variant belongs to.",
+      description: inheritedFields.some(([, mode]) => mode === "readOnly")
+        ? "The original page this variant belongs to. Disabled fields take their values from it."
+        : "The original page this variant belongs to.",
     },
     hooks: { beforeDuplicate: [() => null], beforeValidate: [hooks.variantLink] },
   };
@@ -104,13 +95,20 @@ export function injectAdminFields(
     hooks: { beforeValidate: [hooks.pendingPercentages] },
   };
 
-  // Hide slug on variant pages (auto-generated slug must not be changed manually).
-  let patchedFields = patchField(collection.fields ?? [], slugField, hideOnVariant);
+  let patchedFields = patchField(collection.fields ?? [], slugField, (field) =>
+    lockOnVariants(hideOnVariant(field))
+  );
 
   // Hide tenantField on variant pages; the variant link hook keeps it equal to the parent's.
   if (abConfig.tenantField) {
     const [topLevelTenantFieldName = abConfig.tenantField] = abConfig.tenantField.split(".");
     patchedFields = patchField(patchedFields, topLevelTenantFieldName, hideOnVariant);
+  }
+
+  for (const [path, mode] of inheritedFields) {
+    patchedFields = patchField(patchedFields, path, (field) =>
+      lockOnVariants(mode === "hidden" ? hideOnVariant(field) : field)
+    );
   }
 
   // Assemble: pass percentage first (hidden), then user fields, then sidebar UI last.

@@ -4,6 +4,7 @@ import type { CollectionAfterChangeHook } from "payload";
 import { AB_CASCADE_CONTEXT_KEY, AB_PENDING_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
 import { type ExperimentContext, inCascade } from "../experiment/context";
 import { syncExperiment } from "../experiment/syncExperiment";
+import { syncInheritedFields } from "../inheritance/syncInheritedFields";
 import { applyVariantPercentage } from "../utils/applyVariantPercentage";
 import type { VariantPercentageEntry } from "../utils/buildPercentagePlan";
 import { resolveId } from "../utils/resolveId";
@@ -22,6 +23,7 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
     }
 
     if (parentId) {
+      await syncInheritedFields(ctx, parentId, doc.id);
       await syncExperiment(ctx, parentId);
       return;
     }
@@ -43,6 +45,7 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
       });
     }
 
+    await syncInheritedFields(ctx, doc.id);
     await syncExperiment(ctx, doc.id);
   };
 }

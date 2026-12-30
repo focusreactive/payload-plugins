@@ -1,0 +1,64 @@
+import type { Block, CollectionConfig } from "payload";
+
+import { DEFAULT_SLUG_FIELD } from "../constants";
+import type { CollectionABConfig } from "../types/config";
+import { type DataField, dataFieldsOf } from "../utils/fieldPaths";
+
+const MODES: ReadonlySet<unknown> = new Set(["readOnly", "hidden"]);
+
+const isWithin = (path: string, parent: string) => path === parent || path.startsWith(`${parent}.`);
+
+const problemOfField = (
+  { path, field, rowsOf, localizedParent }: DataField,
+  all: readonly DataField[]
+) => {
+  if (rowsOf) {
+    return `is inside the rows of "${rowsOf}", which have no match in another document; list "${rowsOf}" to inherit it whole`;
+  }
+  if (localizedParent) {
+    return `is inside the localized "${localizedParent}"; list "${localizedParent}" to inherit it whole`;
+  }
+  if (!("type" in field)) {
+    return "is a tab; list the fields inside it";
+  }
+  if (field.type === "ui" || field.type === "join" || ("virtual" in field && field.virtual)) {
+    return "stores no value";
+  }
+  for (const { path: innerPath, field: inner } of all.filter((entry) =>
+    isWithin(entry.path, path)
+  )) {
+    const subject = innerPath === path ? "is" : `holds "${innerPath}", which is`;
+    if ("unique" in inner && inner.unique) {
+      return `${subject} unique, so two documents cannot share its value`;
+    }
+    if ("hooks" in inner && inner.hooks?.afterRead?.length) {
+      return `${subject} changed by an afterRead hook, so the stored value cannot be copied`;
+    }
+  }
+  return null;
+};
+
+export const problemsOfInheritedFields = (
+  collection: CollectionConfig,
+  { inheritedFields = {}, slugField = DEFAULT_SLUG_FIELD, tenantField }: CollectionABConfig,
+  sharedBlocks: readonly Block[] | undefined
+): string[] => {
+  const all = dataFieldsOf(collection.fields, sharedBlocks);
+  const paths = Object.keys(inheritedFields);
+  return Object.entries(inheritedFields).flatMap(([path, mode]) => {
+    const found = all.find((entry) => entry.path === path);
+    const listedParent = paths.find((other) => other !== path && isWithin(path, other));
+    const problem = !MODES.has(mode)
+      ? `takes "readOnly" or "hidden", not ${JSON.stringify(mode)}`
+      : path === slugField
+        ? "is the slug: a variant has its own, and the plugin already locks it; remove it from the list"
+        : tenantField && (isWithin(tenantField, path) || isWithin(path, tenantField))
+          ? "is the tenant field, which the plugin already keeps equal to the original's; remove it from the list"
+          : listedParent
+            ? `is already inherited with "${listedParent}"; remove one of them`
+            : found
+              ? problemOfField(found, all)
+              : "does not exist; if another plugin adds it, register abTestingPlugin after that plugin";
+    return problem ? [`inheritedFields: "${path}" ${problem}`] : [];
+  });
+};

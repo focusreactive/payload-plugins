@@ -16,6 +16,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - **Variants are pages.** A variant is a copy of the original in the same collection, linked by `_abVariantOf`.
   Variant documents are hidden from the list view.
 - **Variants panel in the admin.** The sidebar of an original page lists its variants with percentage inputs, and editors add, delete and stop tests there.
+- **Fields that stay the original's.** `inheritedFields` lists what a variant may not change, such as a price; the plugin keeps those values equal to the original's.
 - **Traffic split through drafts.** Percentage edits are staged on the original page.
   **Save draft** writes them to the variants' drafts, and **Publish** applies them to live traffic.
 - **Edge routing from a manifest.** On every save or delete, hooks rebuild a JSON manifest keyed by URL path and write it to a storage adapter, a Payload global or Vercel Global Config.
@@ -33,6 +34,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - Node 22.22 or later.
 - [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
   Your project's access policy file decides who may create variants and who may change the traffic split.
+  Update it together with this plugin: an older guard refuses the locked slug and `inheritedFields` as "hand-written field access".
 - `@vercel/global-config` for the Vercel Global Config adapter.
 
 ## Quick start
@@ -238,6 +240,52 @@ For each original page with published variants, it holds the path of the page an
 These are published pages that visitors can already reach, so the manifest discloses nothing more, as long as a custom `generateVariantData` returns only routing data.
 Whatever `generateVariantData` returns is public.
 
+## Fields that belong to the original
+
+A test compares versions of the content, so some fields, such as a product's price, must be the same in every variant.
+List them per collection in `inheritedFields`:
+
+```ts
+abTestingPlugin({
+  // ...
+  collections: {
+    products: {
+      generatePath,
+      inheritedFields: {
+        price: "readOnly", // shown on a variant, disabled
+        currency: "hidden", // not shown on a variant
+        "meta.canonical": "readOnly", // a field of a named group or tab
+      },
+    },
+    pages: { generatePath }, // no list: only the slug is locked
+  },
+});
+```
+
+- **Nobody edits them on a variant.** In both modes a write to a variant over REST, GraphQL or MCP keeps the original's value and saves the other fields, like any field a user has no update access to.
+  The field's own rule in your access policy still applies on the original.
+- **They follow the original.** Publishing the original writes the new values to all its variants, in every locale.
+  A draft save of a published original changes no variant.
+  A variant with unpublished edits gets the values in its draft and in its published version, and its other edits stay unpublished.
+- **A new variant starts with them**, also when it is created or linked over the API with other values, and a write with access off is corrected in the same save.
+- **When a variant refuses a value**, because a required field of the variant is empty for example, publishing the original fails with an error that names the variant.
+  With database transactions on, nothing is saved.
+- Variants that existed before you listed a field get the original's value the next time the original or the variant is saved.
+- The published version of a variant with unpublished edits is written without running the collection's hooks, so a hook that revalidates a cache does not run for it.
+
+Any stored field can be listed: a number, a relationship, a localized field, a group, or a whole array or blocks field.
+With generated Payload types, a path that does not exist is a type error.
+The plugin also refuses to start, and says what to do, when a listed field:
+
+- does not exist, for example because the plugin that adds it is registered after this one
+- is the slug or the tenant field, which the plugin already manages
+- is inside array or blocks rows, or inside a localized group: list the whole field
+- is `unique` or holds a unique field, because two documents cannot share the value
+- is virtual, or has an `afterRead` hook, because its stored value cannot be copied
+
+The slug of a variant is always locked.
+A variant is a separate document, so it needs an address of its own for the middleware, `<original slug>--<id>`; visitors only see the original's URL.
+
 ## SEO
 
 A variant is a separate published document that visitors reach through a rewrite of the original path.
@@ -299,7 +347,7 @@ When the published shares exceed 99%, the plugin leaves that page out of the man
 // abTestingPlugin<TVariantData>(options) ties the storage adapter and generateVariantData to one variant type.
 interface AbTestingPluginConfig<TVariantData extends object = object> {
   storage: StorageAdapter<TVariantData>;
-  collections: Record<string, CollectionABConfig<TVariantData>>;
+  collections: { [TSlug in CollectionSlug]?: CollectionABConfig<TVariantData, TSlug> };
   access: { createVariant: Gate; splitTraffic: Gate; mcp?: { createVariant?: Gate } }; // required: accessPolicy.plugins.ab
   enabled?: boolean; // default: true; when false, only the plugin's own collection and global are registered
   debug?: boolean; // show the experiments collection in the admin. default: false
@@ -310,7 +358,7 @@ interface AbTestingPluginConfig<TVariantData extends object = object> {
 ### CollectionABConfig
 
 ```ts
-interface CollectionABConfig<TVariantData = DefaultVariantData> {
+interface CollectionABConfig<TVariantData = DefaultVariantData, TSlug = CollectionSlug> {
   /**
    * Name of the top-level field that holds the slug. Variant slugs are `{original}--{random}`.
    * It may sit inside a row, a collapsible, an unnamed group or an unnamed tab.
@@ -323,6 +371,12 @@ interface CollectionABConfig<TVariantData = DefaultVariantData> {
    * A variant always has its original's tenant; a write that would change that is refused.
    */
   tenantField?: string;
+
+  /**
+   * Fields a variant always takes from its original, by field path.
+   * "readOnly" shows the field disabled on a variant, "hidden" does not show it.
+   */
+  inheritedFields?: { [path: string]: "readOnly" | "hidden" };
 
   /**
    * Returns the URL path used as the manifest key; it must start with '/'.

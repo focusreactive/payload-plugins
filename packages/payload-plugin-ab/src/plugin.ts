@@ -18,8 +18,9 @@ import { buildParentBeforeChangeHook } from "./hooks/buildParentBeforeChangeHook
 import { buildPendingPercentagesHook } from "./hooks/pendingPercentagesHook";
 import { buildVariantLinkHook } from "./hooks/variantLinkHook";
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
-import { injectAdminFields } from "./utils/injectAdminFields";
-import { isFieldPathExists } from "./utils/isFieldPathExists";
+import { problemsOfInheritedFields } from "./inheritance/checkInheritedFields";
+import { dataFieldsOf } from "./utils/fieldPaths";
+import { injectAdminFields, isVariant } from "./utils/injectAdminFields";
 import { AB_SKILL } from "./mcp/skill";
 import { getTest, parseSplitTrafficInput, splitTraffic } from "./mcp/test";
 
@@ -28,19 +29,34 @@ const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
   if (slugs.length === 0) {
     throw new Error(`[${GUARD_NAME}] the "collections" option needs at least one collection`);
   }
+  const inheritanceProblems: string[] = [];
   for (const slug of slugs) {
     const collection = config.collections?.find((entry) => entry.slug === slug);
-    const slugField = options.collections[slug]?.slugField ?? DEFAULT_SLUG_FIELD;
+    const abConfig = options.collections[slug];
+    const slugField = abConfig?.slugField ?? DEFAULT_SLUG_FIELD;
     const problem = !collection
       ? "is not in the config"
       : collection.upload || collection.auth
         ? "is an upload or auth collection, which cannot have variants"
-        : !slugField.includes(".") && isFieldPathExists(collection.fields, slugField)
+        : !slugField.includes(".") &&
+            dataFieldsOf(collection.fields).some(({ path }) => path === slugField)
           ? null
           : `has no top-level field "${slugField}" (set slugField)`;
     if (problem) {
       throw new Error(`[${GUARD_NAME}] the collection "${slug}" ${problem}`);
     }
+    if (collection && abConfig) {
+      inheritanceProblems.push(
+        ...problemsOfInheritedFields(collection, abConfig, config.blocks).map(
+          (inheritanceProblem) => `- ${slug}: ${inheritanceProblem}`
+        )
+      );
+    }
+  }
+  if (inheritanceProblems.length > 0) {
+    throw new Error(
+      `[${GUARD_NAME}] fix the collections option:\n${inheritanceProblems.join("\n")}`
+    );
   }
 };
 
@@ -140,10 +156,13 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       const slug = collection.slug as CollectionSlug;
       const context = { collection: slug, abConfig, options };
       const patched = injectAdminFields(collection, abConfig, {
-        variantLink: guard.hook(
-          buildVariantLinkHook({ collection: slug, access, tenantField: abConfig.tenantField })
-        ),
-        pendingPercentages: buildPendingPercentagesHook(access),
+        hooks: {
+          variantLink: guard.hook(
+            buildVariantLinkHook({ collection: slug, access, tenantField: abConfig.tenantField })
+          ),
+          pendingPercentages: buildPendingPercentagesHook(access),
+        },
+        lockOnVariants: (field) => guard.lockField(field, isVariant),
       });
       return {
         ...patched,

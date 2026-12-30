@@ -88,6 +88,87 @@ describe("abTestingPlugin options", () => {
     ]);
   });
 
+  describe("inheritedFields", () => {
+    const products = {
+      slug: "products",
+      fields: [
+        { name: "slug", type: "text" },
+        { name: "price", type: "number" },
+        { name: "sku", type: "text", unique: true },
+        { name: "total", type: "number", virtual: true },
+        { name: "rounded", type: "number", hooks: { afterRead: [() => 1] } },
+        { name: "tenant", type: "text" },
+        { name: "meta", type: "group", fields: [{ name: "canonical", type: "text" }] },
+        {
+          name: "stock",
+          type: "group",
+          fields: [{ type: "row", fields: [{ name: "code", type: "text", unique: true }] }],
+        },
+        { name: "seo", type: "group", localized: true, fields: [{ name: "title", type: "text" }] },
+        { type: "tabs", tabs: [{ name: "specs", fields: [{ name: "weight", type: "number" }] }] },
+        {
+          name: "layout",
+          type: "blocks",
+          blocks: [],
+          blockReferences: ["hero"],
+        },
+      ],
+    };
+    const hero = {
+      slug: "hero",
+      fields: [
+        { name: "heading", type: "text" },
+        { name: "inner", type: "blocks", blocks: [], blockReferences: ["hero"] },
+      ],
+    };
+    const applyInherited = (inheritedFields: Record<string, unknown>, extra = {}) =>
+      abTestingPlugin({
+        storage: payloadGlobalAdapter(),
+        access,
+        collections: { products: { generatePath, inheritedFields, ...extra } },
+      } as never)({ blocks: [hero], collections: [products] } as unknown as Config);
+
+    it("accepts top-level fields, whole groups, blocks, and fields of named groups and tabs", async () => {
+      await expect(
+        applyInherited({
+          price: "readOnly",
+          meta: "hidden",
+          seo: "readOnly",
+          "specs.weight": "readOnly",
+          layout: "readOnly",
+        })
+      ).resolves.toBeDefined();
+      await expect(applyInherited({ "meta.canonical": "hidden" })).resolves.toBeDefined();
+    });
+
+    it.each([
+      ["prise", /"prise" does not exist/u],
+      ["slug", /"slug" is the slug: a variant has its own/u],
+      ["tenant", /"tenant" is the tenant field/u],
+      ["sku", /"sku" is unique/u],
+      ["stock", /"stock" holds "stock.code", which is unique/u],
+      ["total", /"total" stores no value/u],
+      ["rounded", /"rounded" is changed by an afterRead hook/u],
+      ["seo.title", /inside the localized "seo"; list "seo"/u],
+      ["specs", /"specs" is a tab/u],
+      ["layout.hero.heading", /inside the rows of "layout"/u],
+    ])("refuses %s and says why", async (path, reason) => {
+      await expect(
+        applyInherited({ [path]: "readOnly" }, { tenantField: "tenant" })
+      ).rejects.toThrow(reason);
+    });
+
+    it("refuses an unknown mode and a field listed twice, reporting every problem at once", async () => {
+      const boot = applyInherited({
+        price: "disabled",
+        meta: "hidden",
+        "meta.canonical": "readOnly",
+      });
+      await expect(boot).rejects.toThrow(/"price" takes "readOnly" or "hidden", not "disabled"/u);
+      await expect(boot).rejects.toThrow(/"meta.canonical" is already inherited with "meta"/u);
+    });
+  });
+
   it("registers only its own collection and global when disabled", async () => {
     const config = await apply({ enabled: false, collections: { pages: { generatePath } } });
     expect(config.collections?.map((collection) => collection.slug)).toEqual([

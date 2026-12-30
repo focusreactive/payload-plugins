@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { injectAdminFields } from "../../src/utils/injectAdminFields";
 
-const hooks = { variantLink: () => undefined, pendingPercentages: () => undefined } as never;
+const lockOnVariants = (field: Field) => ({ ...field, custom: { locked: true } }) as Field;
+const tools = {
+  hooks: { variantLink: () => undefined, pendingPercentages: () => undefined },
+  lockOnVariants,
+} as never;
 
 const slug: Field = { name: "slug", type: "text" };
 const title: Field = { name: "title", type: "text" };
@@ -12,7 +16,7 @@ const inject = (fields: Field[], abConfig: Record<string, unknown> = {}) =>
   injectAdminFields(
     { slug: "pages", fields } as CollectionConfig,
     { generatePath: () => null, ...abConfig } as never,
-    hooks
+    tools
   );
 
 type Condition = (data: Record<string, unknown>) => boolean;
@@ -94,6 +98,28 @@ describe("injectAdminFields: hiding the slug field on variants", () => {
     expect(condition({ kind: "landing" })).toBe(true);
     expect(condition({ kind: "home" })).toBe(false);
     expect(condition({ kind: "landing", _abVariantOf: 1 })).toBe(false);
+  });
+
+  it("locks the slug, and locks or hides inherited fields inside named groups", () => {
+    const isLocked = (field: unknown) =>
+      Boolean((field as { custom?: { locked?: boolean } }).custom?.locked);
+    const canonical: Field = { name: "canonical", type: "text" };
+    const result = inject(
+      [
+        slug,
+        title,
+        { type: "group", name: "meta", fields: [{ type: "row", fields: [canonical, title] }] },
+      ],
+      { inheritedFields: { title: "readOnly", "meta.canonical": "hidden" } }
+    );
+    const named = (name: string) => result.fields.find((f) => "name" in f && f.name === name);
+    expect(isLocked(named("slug"))).toBe(true);
+    expect(isLocked(named("title"))).toBe(true);
+    expect(conditionOf(named("title"))).toBeUndefined();
+    const [row] = (named("meta") as { fields: { fields: Field[] }[] }).fields;
+    expect(isLocked(row!.fields[0])).toBe(true);
+    expectHiddenOnVariant(row!.fields[0]);
+    expect(isLocked(row!.fields[1])).toBe(false);
   });
 
   it("honours a custom slugField", () => {

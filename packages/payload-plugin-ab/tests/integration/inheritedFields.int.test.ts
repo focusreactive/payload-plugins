@@ -1,0 +1,418 @@
+import { rmSync } from "node:fs";
+
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import { sqliteAdapter } from "@payloadcms/db-sqlite";
+import {
+  buildConfig,
+  createLocalReq,
+  docAccessOperation,
+  type Field,
+  getPayload,
+  handleEndpoints,
+  type Payload,
+} from "payload";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { abTestingPlugin } from "../../src/plugin";
+import {
+  abOptions,
+  type Booted,
+  collections,
+  createUser,
+  json,
+  login,
+  policy,
+  temporaryDirectory,
+} from "../support/fixture";
+
+type Doc = Record<string, unknown> & { id: number };
+
+const isAdmin = policy.plugins.ab.splitTraffic;
+
+let refuseVariants = false;
+
+const pricedFields: Field[] = [
+  {
+    name: "note",
+    type: "text",
+    validate: (_value: unknown, { data }: { data: unknown }) =>
+      !(refuseVariants && (data as Doc)._abVariantOf) || "A note is missing",
+  },
+  { name: "price", type: "number" },
+  { name: "currency", type: "text" },
+  { name: "sku", type: "text" },
+  { name: "label", type: "text", localized: true },
+  { name: "related", type: "relationship", relationTo: "pages" as never, hasMany: true },
+  {
+    type: "tabs",
+    tabs: [
+      {
+        name: "meta",
+        label: "Meta",
+        fields: [
+          { type: "row", fields: [{ name: "canonical", type: "text" }] },
+          { name: "description", type: "text" },
+        ],
+      },
+    ],
+  },
+  { name: "tiers", type: "array", fields: [{ name: "name", type: "text", localized: true }] },
+  {
+    name: "sections",
+    type: "blocks",
+    blocks: [{ slug: "hero", fields: [{ name: "heading", type: "text" }] }],
+  },
+  { name: "settings", type: "json" },
+];
+
+const inheritedFields = {
+  price: "readOnly",
+  currency: "hidden",
+  sku: "readOnly",
+  label: "readOnly",
+  related: "readOnly",
+  "meta.canonical": "readOnly",
+  tiers: "readOnly",
+  sections: "readOnly",
+  settings: "readOnly",
+} as const;
+
+let booted: Booted;
+let payload: Payload;
+let editorId: number;
+let editor: Record<string, string>;
+let original: Doc;
+
+const bootPriced = async (): Promise<Booted> => {
+  const dir = temporaryDirectory();
+  const config = await withAccessPolicy(
+    {
+      ...policy,
+      collections: {
+        ...policy.collections,
+        pages: { ...policy.collections.pages, fields: { sku: { update: isAdmin } } },
+      },
+    },
+    buildConfig({
+      secret: "ab-integration-secret",
+      telemetry: false,
+      typescript: { autoGenerate: false },
+      db: sqliteAdapter({ client: { url: `file:${dir}/test.db` } }),
+      admin: { user: "users" },
+      localization: { locales: ["en", "de"], defaultLocale: "en" },
+      collections: collections(dir).map((collection) =>
+        collection.slug === "pages"
+          ? { ...collection, fields: [...collection.fields, ...pricedFields] }
+          : collection
+      ),
+      plugins: [
+        abTestingPlugin({
+          ...abOptions,
+          collections: { pages: { ...abOptions.collections.pages, inheritedFields } },
+        }),
+      ],
+    })
+  );
+  const instance = await getPayload({ config });
+  return {
+    payload: instance,
+    request: (path, init) =>
+      handleEndpoints({ config, request: new Request(`http://localhost/api${path}`, init) }),
+    cleanup: async () => {
+      await instance.db.destroy?.();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+};
+
+const read = async (id: number, options: { draft?: boolean } = {}) =>
+  (await payload.findByID({
+    collection: "pages" as never,
+    id,
+    depth: 0,
+    locale: "all" as never,
+    ...options,
+  })) as unknown as Doc;
+
+const patch = (id: number, body: unknown, query = "") =>
+  booted.request(`/pages/${id}${query}`, json(body, editor, "PATCH"));
+
+const versionsOf = async (id: number) =>
+  (
+    await payload.countVersions({
+      collection: "pages" as never,
+      where: { parent: { equals: id } },
+    })
+  ).totalDocs;
+
+const createVariant = async () => {
+  const response = await booted.request(
+    "/ab/variants",
+    json({ collection: "pages", id: original.id }, editor)
+  );
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+};
+
+const withoutRowIds = (rows: unknown) => (rows as Doc[]).map(({ id: _id, ...row }) => row);
+
+const expectOriginalValues = (variant: Doc, from: Doc) => {
+  for (const name of ["price", "currency", "sku", "label", "related", "settings"]) {
+    expect(variant[name], name).toEqual(from[name]);
+  }
+  expect((variant.meta as Doc).canonical).toBe((from.meta as Doc).canonical);
+  expect(withoutRowIds(variant.tiers)).toEqual(withoutRowIds(from.tiers));
+  expect(withoutRowIds(variant.sections)).toEqual(withoutRowIds(from.sections));
+};
+
+const newValues = (related: number) => ({
+  price: 20,
+  currency: "EUR",
+  label: "New label",
+  related: [related],
+  meta: { canonical: "/new" },
+  tiers: [{ name: "New tier" }, { name: "Second tier" }],
+  sections: [{ blockType: "hero", heading: "New heading" }],
+  settings: { id: "kept", nested: [{ id: 1 }] },
+});
+
+let count = 0;
+
+beforeAll(async () => {
+  booted = await bootPriced();
+  ({ payload } = booted);
+  editorId = (await createUser(payload, "editor@test.local", ["editor"])).id as number;
+  editor = await login(booted, "users", "editor@test.local");
+});
+
+beforeEach(async () => {
+  count += 1;
+  original = (await payload.create({
+    collection: "pages" as never,
+    data: {
+      title: "Original",
+      slug: `page-${count}`,
+      owner: editorId,
+      tenant: "a",
+      _status: "published",
+      price: 10,
+      currency: "USD",
+      sku: "A1",
+      label: "Label",
+      meta: { canonical: "/old", description: "Own" },
+      tiers: [{ name: "Tier" }],
+      sections: [{ blockType: "hero", heading: "Heading" }],
+      settings: { id: "kept" },
+    } as never,
+  })) as unknown as Doc;
+  const [tier] = original.tiers as Doc[];
+  original = (await payload.update({
+    collection: "pages" as never,
+    id: original.id,
+    locale: "de" as never,
+    data: { label: "Etikett", tiers: [{ id: tier?.id, name: "Stufe" }] } as never,
+  })) as unknown as Doc;
+});
+
+afterAll(async () => {
+  await booted?.cleanup();
+});
+
+describe("writing to a variant as a user", () => {
+  it("keeps the slug and every inherited field, and saves the rest", async () => {
+    const id = await createVariant();
+    const before = await read(id);
+    const response = await patch(id, {
+      slug: "taken-over",
+      title: "Variant title",
+      ...newValues(original.id),
+    });
+    expect(response.status).toBe(200);
+    const after = await read(id);
+    expect(after.title).toMatchObject({ en: "Variant title" });
+    expect(after.slug).toBe(before.slug);
+    expectOriginalValues(after, await read(original.id));
+  });
+
+  it("keeps the slug on a bulk update", async () => {
+    const id = await createVariant();
+    const { slug } = await read(id);
+    const response = await booted.request(
+      `/pages?where[id][equals]=${id}`,
+      json({ slug: "bulk", price: 99 }, editor, "PATCH")
+    );
+    expect(response.status).toBe(200);
+    expect(await read(id)).toMatchObject({ slug, price: 10 });
+  });
+
+  it("changes the same fields on the original", async () => {
+    const response = await patch(original.id, { slug: "renamed", price: 11 });
+    expect(response.status).toBe(200);
+    expect(await read(original.id)).toMatchObject({ slug: "renamed", price: 11 });
+    await patch(original.id, { slug: `page-${count}` });
+  });
+
+  it("keeps the project's own field rule on the original and the variant", async () => {
+    const id = await createVariant();
+    await patch(original.id, { sku: "B2" });
+    await patch(id, { sku: "B2" });
+    expect((await read(original.id)).sku).toBe("A1");
+    expect((await read(id)).sku).toBe("A1");
+  });
+
+  it("reports the fields as read-only to the admin on the variant only", async () => {
+    const id = await createVariant();
+    const { docs } = await payload.find({
+      collection: "users",
+      where: { id: { equals: editorId } },
+    });
+    const user = { ...docs[0], collection: "users" };
+    const canUpdate = async (docId: number) => {
+      const req = await createLocalReq({ user: user as never }, payload);
+      const { fields } = (await docAccessOperation({
+        id: docId,
+        collection: payload.collections["pages" as never] as never,
+        req,
+      })) as unknown as { fields: Record<string, { update?: boolean } | true> };
+      return (name: string) => {
+        const field = fields[name];
+        return field === true || Boolean(field?.update);
+      };
+    };
+    const onOriginal = await canUpdate(original.id);
+    const onVariant = await canUpdate(id);
+    for (const name of ["slug", "price", "currency", "tiers"]) {
+      expect(onOriginal(name), name).toBe(true);
+      expect(onVariant(name), name).toBe(false);
+    }
+    expect(onVariant("title")).toBe(true);
+  });
+});
+
+describe("creating or linking a variant with other values", () => {
+  it("takes the original's values when a variant is created over REST", async () => {
+    const response = await booted.request(
+      "/pages",
+      json(
+        {
+          title: "Linked",
+          slug: `linked-${count}`,
+          owner: editorId,
+          tenant: "a",
+          _abVariantOf: original.id,
+          _abPassPercentage: 1,
+          price: 1,
+        },
+        editor
+      )
+    );
+    expect(response.status).toBe(201);
+    const { doc } = (await response.json()) as { doc: Doc };
+    expectOriginalValues(await read(doc.id, { draft: true }), await read(original.id));
+  });
+
+  it("restores the original's values after a write with access off", async () => {
+    const id = await createVariant();
+    await payload.update({
+      collection: "pages" as never,
+      id,
+      data: { price: 5 } as never,
+      overrideAccess: true,
+    });
+    expect((await read(id)).price).toBe(10);
+  });
+
+  it("uses the published values while the original has unpublished edits", async () => {
+    await patch(original.id, { price: 77, _status: "draft" }, "?draft=true");
+    const id = await createVariant();
+    expect((await read(id, { draft: true })).price).toBe(10);
+  });
+});
+
+describe("saving the original", () => {
+  it("updates a variant without unpublished edits, in every locale", async () => {
+    const id = await createVariant();
+    const response = await patch(original.id, newValues(original.id));
+    expect(response.status).toBe(200);
+    const from = await read(original.id);
+    expect(from).toMatchObject({ price: 20, label: { en: "New label", de: "Etikett" } });
+    const variant = await read(id);
+    expectOriginalValues(variant, from);
+    expect(variant._status).toBe("published");
+    expect((variant.meta as Doc).description).toBe("Own");
+    expect((variant.settings as Doc).id).toBe("kept");
+  });
+
+  it("carries a change made in another locale, with the rows' other locales", async () => {
+    const id = await createVariant();
+    const [tier] = (await read(original.id)).tiers as Doc[];
+    await patch(
+      original.id,
+      { label: "Neu", tiers: [{ id: tier?.id, name: "Neue Stufe" }] },
+      "?locale=de"
+    );
+    const variant = await read(id);
+    expect(variant.label).toEqual({ en: "Label", de: "Neu" });
+    expect(withoutRowIds(variant.tiers)).toEqual([{ name: { en: "Tier", de: "Neue Stufe" } }]);
+  });
+
+  it("updates a variant with unpublished edits without publishing them", async () => {
+    const id = await createVariant();
+    await patch(id, { title: "Unfinished", _status: "draft" }, "?draft=true");
+    await patch(original.id, newValues(original.id));
+    const from = await read(original.id);
+    const published = await read(id);
+    const draft = await read(id, { draft: true });
+    expectOriginalValues(published, from);
+    expectOriginalValues(draft, from);
+    expect((published.meta as Doc).description).toBe("Own");
+    expect(published.title).toMatchObject({ en: "Original" });
+    expect(draft).toMatchObject({ title: { en: "Unfinished" }, _status: "draft" });
+  });
+
+  it("fails and names the variant when a variant cannot be saved", async () => {
+    const id = await createVariant();
+    refuseVariants = true;
+    const response = await patch(original.id, { price: 30 });
+    refuseVariants = false;
+    expect(response.status).toBe(400);
+    const { errors } = (await response.json()) as { errors: { message: string }[] };
+    expect(errors[0]?.message).toMatch(
+      new RegExp(`^The variant ${id} cannot take the values`, "u")
+    );
+  });
+
+  it("clears a value the original no longer has", async () => {
+    const id = await createVariant();
+    await patch(original.id, { price: null, tiers: [], sections: [] });
+    const variant = await read(id);
+    expect(variant.price).toBeNull();
+    expect(variant.tiers).toEqual([]);
+    expect(variant.sections).toEqual([]);
+  });
+
+  it("changes no variant on a draft save of a published original", async () => {
+    const id = await createVariant();
+    const versions = await versionsOf(id);
+    await patch(original.id, { price: 50, _status: "draft" }, "?draft=true");
+    expect((await read(id)).price).toBe(10);
+    expect(await versionsOf(id)).toBe(versions);
+  });
+
+  it("writes nothing to a variant that already has the values", async () => {
+    const id = await createVariant();
+    const versions = await versionsOf(id);
+    await patch(original.id, { title: "Only the title" });
+    expect(await versionsOf(id)).toBe(versions);
+  });
+});
+
+describe("a policy rule for an inherited field", () => {
+  it("does not open the field on a variant", async () => {
+    const id = await createVariant();
+    const admin = await createUser(payload, `admin-${count}@test.local`, ["admin"]);
+    const headers = await login(booted, "users", admin.email as string);
+    await booted.request(`/pages/${id}`, json({ sku: "C3" }, headers, "PATCH"));
+    expect((await read(id)).sku).toBe("A1");
+  });
+});
