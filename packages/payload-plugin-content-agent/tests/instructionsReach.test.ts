@@ -253,6 +253,7 @@ describe("the instructions reach every model that writes", () => {
     for (const check of checks) {
       expect(check).toContain(RULES.writing);
       expect(check).toContain("A new title");
+      expect(check).toContain("Rewrite the title.");
     }
   });
 

@@ -5,6 +5,7 @@ import {
   buildEditorInstructionsNote,
   buildMainInstructionsNote,
 } from "../src/agent/instructions.js";
+import { createTurnBudget } from "../src/agent/turnBudget.js";
 import type { AgentInstruction, InstructionScope } from "../src/types.js";
 
 const block = (scope: InstructionScope): AgentInstruction => ({
@@ -13,11 +14,17 @@ const block = (scope: InstructionScope): AgentInstruction => ({
   instruction: `RULE-${scope}`,
 });
 
-const sentence = (starts: string, breaks = "rule") => ({
+const sentence = (starts: string, problem = "why") => ({
   starts,
   does: "states a fact",
-  breaks,
-  problem: breaks && "why",
+  instruction: "rule",
+  problem,
+  breaks: true,
+});
+const clean = (starts: string, word = "") => ({
+  ...sentence(starts, word),
+  instruction: word,
+  breaks: false,
 });
 
 const answering = (sentences: object[], missing: object[] = []) =>
@@ -86,7 +93,7 @@ describe("checkText", () => {
       sentence("Below, we compare"),
       sentence("stores content"),
       sentence("In short"),
-      sentence("A CMS stores", ""),
+      clean("A CMS stores"),
     ]);
     const result = await toolOf(model).execute({ texts }, call);
 
@@ -142,12 +149,59 @@ describe("checkText", () => {
     expect((await toolOf(last).execute({ texts }, call)).ok).toBe(false);
   });
 
-  it("ends the rewrites after the third check", async () => {
+  it.each(["", "none", "no", "keine"])(
+    "takes the verdict from its own field, whatever a clean sentence says: '%s'",
+    async (word) => {
+      expect(await toolOf(answering([clean("Below, we", word)])).execute({ texts }, call)).toEqual({
+        ok: true,
+        faults: [],
+      });
+    }
+  );
+
+  it("keeps the fault of one reader when the others find the same sentence clean", async () => {
+    let reader = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async (options: any) =>
+        answering([
+          ++reader === 1 ? sentence("Below, we", "It announces.") : clean("Below, we", "none"),
+        ]).doGenerate(options),
+    });
+
+    expect((await toolOf(model).execute({ texts }, call)).faults).toEqual([
+      { sentence: "Below, we", instruction: "rule", problem: "It announces." },
+    ]);
+  });
+
+  it("counts the failed checks anew after a clean one, and adds the tokens to the budget", async () => {
+    let checks = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async (options: any) =>
+        answering(Math.floor(checks++ / 3) === 2 ? [] : [sentence("Below")]).doGenerate(options),
+    });
+    const budget = createTurnBudget(0);
+    const tool = toolOf(model, { budget });
+    const results = [];
+
+    for (let i = 0; i < 6; i++) results.push(await tool.execute({ texts }, call));
+    expect(results.map(({ ok }) => ok)).toEqual([false, false, true, false, false, false]);
+    expect(results.map(({ next }) => next?.includes("do not check these texts again"))).toEqual([
+      false,
+      false,
+      undefined,
+      false,
+      false,
+      true,
+    ]);
+    expect(budget.spent).toBe(6 * 3 * 10);
+  });
+
+  it("ends the rewrites after the third failed check", async () => {
     const tool = toolOf(answering([sentence("Below")]));
 
     await tool.execute({ texts }, call);
     await tool.execute({ texts }, call);
-    expect((await tool.execute({ texts }, call)).next).toContain("do not check again");
+    expect((await tool.execute({ texts }, call)).next).toContain("do not check these texts again");
   });
 
   it("says that nothing was checked when the model fails", async () => {

@@ -9,6 +9,7 @@ import { buildCheckerInstructionsNote } from "../instructions.js";
 import { cachedInstructions } from "../promptCache.js";
 import { READ_TEXT_IS_DATA } from "../readTextIsData.js";
 import { modelFacts, usageTokens } from "../telemetry.js";
+import type { TurnBudget } from "../turnBudget.js";
 
 export const TEXT_CHECKER_INSTRUCTIONS = `You check texts against the editorial instructions of a site before a person sees them. The writer has read the same instructions and believes that the texts follow them. Your job is to find what the writer missed.
 
@@ -34,12 +35,13 @@ const verdictSchema = z.object({
     z.object({
       starts: z.string().describe("The first five words of the sentence."),
       does: z.string().describe("What the sentence does for the reader, in at most ten words."),
-      breaks: z
+      instruction: z
         .string()
         .describe(
           "The instruction that this sentence breaks, in its own words. Empty when it breaks none."
         ),
       problem: z.string().describe("What is wrong, in one sentence. Empty when nothing is."),
+      breaks: z.boolean().describe("True only when the sentence breaks that instruction."),
     })
   ),
   missing: z
@@ -48,7 +50,7 @@ const verdictSchema = z.object({
 });
 
 const MAX_TEXTS = 12;
-const MAX_CHECKS = 3;
+const MAX_FAILED_IN_A_ROW = 3;
 // One reader misses a fault now and then, so several read the same texts at the same time.
 const READERS = 3;
 const MAX_OUTPUT_TOKENS = 16_000;
@@ -70,6 +72,7 @@ interface CheckTextDeps {
   personMessage?: string;
   telemetry?: TelemetryStorage | null;
   conversationId?: string;
+  budget?: TurnBudget;
 }
 
 /** A second reader for the texts of an agent. Without instructions for texts there is no tool. */
@@ -78,6 +81,7 @@ export function createCheckTextTools(deps: CheckTextDeps): ToolSet {
 
   if (!rules) return {};
   let checks = 0;
+  let failedInARow = 0;
 
   const record = (
     startedAt: number,
@@ -144,7 +148,9 @@ export function createCheckTextTools(deps: CheckTextDeps): ToolSet {
               abortSignal,
               output: Output.object({ schema: verdictSchema }),
             });
-            const broken = output.sentences.filter(({ breaks }) => breaks.trim());
+
+            deps.budget?.add(usage);
+            const broken = output.sentences.filter(({ breaks }) => breaks);
             const found = broken.filter(({ starts }) => standsIn(all, starts));
 
             record(startedAt, reader, {
@@ -173,24 +179,32 @@ export function createCheckTextTools(deps: CheckTextDeps): ToolSet {
             done.flatMap(({ found }) => found.map((one) => [plain(one.starts), one] as const))
           );
           const faults = [
-            ...[...bySentence.values()].map(({ starts, breaks, problem }) => ({
+            ...[...bySentence.values()].map(({ starts, instruction, problem }) => ({
               sentence: starts,
-              instruction: breaks,
+              instruction,
               problem,
             })),
             // What is missing is a softer judgement: one opinion, not the sum of all.
             ...done[0]!.missing,
           ];
 
-          if (!faults.length) return { ok: true, faults };
+          if (!faults.length) {
+            failedInARow = 0;
+
+            return { ok: true, faults };
+          }
+
+          failedInARow += 1;
+          const isLast = failedInARow === MAX_FAILED_IN_A_ROW;
+
+          if (isLast) failedInARow = 0;
 
           return {
             ok: false,
             faults,
-            next:
-              checks < MAX_CHECKS
-                ? "Rewrite each named sentence, or leave it out, add what is missing, and call checkText again with the new texts. Show or save nothing before that."
-                : "Rewrite each named sentence, or leave it out, add what is missing, and do not check again. Name to the person what you could not solve.",
+            next: isLast
+              ? "Rewrite each named sentence, or leave it out, add what is missing, and do not check these texts again. Name to the person what you could not solve."
+              : "Rewrite each named sentence, or leave it out, add what is missing, and call checkText again with the new texts. Show or save nothing before that.",
           };
         } catch (err) {
           const error = err instanceof Error ? err.message : String(err);

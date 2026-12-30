@@ -326,6 +326,7 @@ export function createTools<McpToolType extends McpTool>(
       personMessage,
       telemetry,
       conversationId,
+      budget: context.budget,
     }),
   };
 
