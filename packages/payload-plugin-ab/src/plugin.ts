@@ -9,7 +9,7 @@ import { buildExperimentsCollection } from "./collections/buildExperimentsCollec
 import { DEFAULT_SLUG_FIELD, GUARD_NAME } from "./constants";
 import { createVariant, parseCreateVariantInput } from "./endpoints/createVariant";
 import { experimentsSlugOf } from "./experiment/context";
-import { buildParentAfterChangeHook } from "./hooks/buildParentAfterChangeHook";
+import { buildAfterSaveHook } from "./hooks/buildAfterSaveHook";
 import {
   buildParentAfterDeleteHook,
   buildParentBeforeDeleteHook,
@@ -181,9 +181,9 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
             ...(patched.hooks?.beforeChange ?? []),
             guard.hook(buildParentBeforeChangeHook(slug)),
           ],
-          afterChange: [
-            ...(patched.hooks?.afterChange ?? []),
-            guard.hook(buildParentAfterChangeHook(context)),
+          afterOperation: [
+            guard.hook(buildAfterSaveHook(context)),
+            ...(patched.hooks?.afterOperation ?? []),
           ],
           beforeDelete: [
             ...(patched.hooks?.beforeDelete ?? []),

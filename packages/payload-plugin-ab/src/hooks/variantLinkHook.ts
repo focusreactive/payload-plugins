@@ -1,5 +1,12 @@
 import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
-import { type CollectionSlug, type FieldHook, Forbidden, ValidationError } from "payload";
+import {
+  type CollectionSlug,
+  type FieldHook,
+  Forbidden,
+  ValidationError,
+  type Where,
+} from "payload";
+import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_INITIAL_PERCENTAGE, AB_PASS_PERCENTAGE_FIELD, AB_VARIANT_OF_FIELD } from "../constants";
 import type { AbAccess } from "../types/config";
@@ -49,13 +56,19 @@ export const buildVariantLinkHook =
     const tenant = incoming((doc) => (tenantField ? getNestedValue(doc, tenantField) : null));
     const tenantChanged = Boolean(tenantField) && resolveId(tenant) !== tenantOf(before);
 
-    const hasVariants = async () => {
-      const { totalDocs } = await system("check if a page has variants").count({
-        collection,
-        where: { [AB_VARIANT_OF_FIELD]: { equals: originalDoc.id } },
-      });
-      return totalDocs > 0;
+    const hasDrafts = hasDraftsEnabled(req.payload.collections[collection]?.config ?? {});
+    // The published document and its latest draft can be linked to different pages and belong to different tenants.
+    const copiesWhere = async (where: Where) => {
+      const read = system("check how a page and its variants are linked");
+      const copies: Doc[] = [];
+      for (const draft of hasDrafts ? [true, false] : [false]) {
+        const { docs } = await read.find({ collection, where, depth: 0, draft, limit: 1 });
+        copies.push(...(docs as unknown as Doc[]));
+      }
+      return copies;
     };
+    const hasVariants = async () =>
+      (await copiesWhere({ [AB_VARIANT_OF_FIELD]: { equals: originalDoc.id } })).length > 0;
 
     if (operation === "update" && !parentId && tenantChanged && (await hasVariants())) {
       throw invalid(
@@ -78,24 +91,16 @@ export const buildVariantLinkHook =
     }
     if (!parentId) return value;
 
-    const read = system("check the parent a variant is linked to");
-    const { docs } = await read.find({
-      collection,
-      where: { id: { equals: parentId } },
-      depth: 0,
-      draft: true,
-      limit: 1,
-    });
-    const parent = docs[0] as Doc | undefined;
-    if (!parent) throw new Forbidden(req.t);
-    if (resolveId(parent[AB_VARIANT_OF_FIELD])) {
+    const parentCopies = await copiesWhere({ id: { equals: parentId } });
+    if (parentCopies.length === 0) throw new Forbidden(req.t);
+    if (parentCopies.some((parent) => resolveId(parent[AB_VARIANT_OF_FIELD]))) {
       throw invalid("A variant cannot have variants of its own.");
     }
     if (linkChanged && operation === "update") {
       if (originalDoc.id === parentId) throw invalid("A page cannot be a variant of itself.");
       if (await hasVariants()) throw invalid("A page that has variants cannot become a variant.");
     }
-    if (tenantField && resolveId(tenant) !== tenantOf(parent)) {
+    if (parentCopies.some((parent) => resolveId(tenant) !== tenantOf(parent))) {
       throw invalid("A variant must belong to the same tenant as its original page.");
     }
     return value;

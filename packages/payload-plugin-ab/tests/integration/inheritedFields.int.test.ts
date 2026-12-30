@@ -24,6 +24,7 @@ import {
   createUser,
   json,
   login,
+  manifestOf,
   policy,
   temporaryDirectory,
 } from "../support/fixture";
@@ -758,6 +759,19 @@ describe("one request that saves many documents", () => {
   });
 });
 
+describe("a bulk update of a page together with its variant", () => {
+  it("gives the variant the new values and saves its own", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    const unrelated = await createPage();
+    const ids = [page.id, variant.id, unrelated.id];
+    const response = await patchMany(ids, { price: 21, title: "Bulk" });
+    expect(response.status).toBe(200);
+    expect(await pricesOf(ids)).toEqual([21, 21, 21]);
+    expect((await read(variant.id)).title).toEqual({ en: "Bulk" });
+  });
+});
+
 describe("a variant whose draft and published version differ", () => {
   it("keeps its own content when a version of the original is restored", async () => {
     const page = await createPage({ label: "Label" });
@@ -841,5 +855,52 @@ describe("the tenant of an original with variants", () => {
       data: { price: 31337 } as never,
     });
     expect((await read(id, { draft: true })).price).toBe(10);
+  });
+});
+
+describe("links and tenants that differ between a draft and the published version", () => {
+  const save = (id: number, body: object) => patch(id, { ...body, _status: "published" });
+  const saveDraft = (id: number, body: object) =>
+    patch(id, { ...body, _status: "draft" }, "?draft=true");
+
+  it("stops serving a page that left the test through a draft", async () => {
+    const page = await createPage();
+    const variant = await createPage({ _abVariantOf: page.id, _abPassPercentage: 1 });
+    const servedVariants = async () =>
+      (await manifestOf(payload))?.[`/en/${page.slug as string}`] ?? [];
+    expect(await servedVariants()).toHaveLength(1);
+    await saveDraft(variant.id, { _abVariantOf: null });
+    expect(await servedVariants()).toHaveLength(1);
+    await save(variant.id, { price: 777 });
+    expect(await servedVariants()).toEqual([]);
+    expect((await read(variant.id)).price).toBe(777);
+  });
+
+  it("refuses a variant in the tenant that its original has only in a draft", async () => {
+    const page = await createPage();
+    expect((await saveDraft(page.id, { tenant: "c" })).status).toBe(200);
+    for (const tenant of ["a", "c"]) {
+      const body = { slug: `cross-${count}`, tenant, owner: editorId, _abVariantOf: page.id };
+      const response = await booted.request("/pages", json(body, editor));
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("same tenant");
+    }
+  });
+
+  it("counts a variant that is linked only in its draft", async () => {
+    const page = await createPage();
+    const linked = await createPage();
+    expect((await saveDraft(linked.id, { _abVariantOf: page.id })).status).toBe(200);
+    const other = await createPage();
+    expect((await patch(page.id, { tenant: "c" })).status).toBe(400);
+    expect((await patch(page.id, { _abVariantOf: other.id })).status).toBe(400);
+  });
+
+  it("refuses a variant of a page that is still a published variant", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    await saveDraft(variant.id, { _abVariantOf: null });
+    const response = await patch((await createPage()).id, { _abVariantOf: variant.id });
+    expect(response.status).toBe(400);
   });
 });

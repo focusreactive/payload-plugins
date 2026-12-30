@@ -8,6 +8,9 @@ const MODES: ReadonlySet<unknown> = new Set(["readOnly", "hidden"]);
 
 const isWithin = (path: string, parent: string) => path === parent || path.startsWith(`${parent}.`);
 
+const hasAfterRead = (field: DataField["field"]) =>
+  "hooks" in field && Boolean(field.hooks?.afterRead?.length);
+
 const problemOfField = (
   { path, field, rowsFieldPath, localizedParentPath }: DataField,
   all: readonly DataField[]
@@ -31,9 +34,16 @@ const problemOfField = (
     if ("unique" in inner && inner.unique) {
       return `${subject} unique, so two documents cannot share its value`;
     }
-    if ("hooks" in inner && inner.hooks?.afterRead?.length) {
+    if (hasAfterRead(inner)) {
       return `${subject} changed by an afterRead hook, so the stored value cannot be copied`;
     }
+    if ("type" in inner && inner.type === "point") {
+      return `${subject} a point, which is stored in another form than it is read`;
+    }
+  }
+  const parent = all.find((entry) => isWithin(path, entry.path) && hasAfterRead(entry.field));
+  if (parent) {
+    return `is inside "${parent.path}", which an afterRead hook changes, so the stored value cannot be copied`;
   }
   return null;
 };

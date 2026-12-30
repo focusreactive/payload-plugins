@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildParentAfterChangeHook } from "../../src/hooks/buildParentAfterChangeHook";
-import { AB_CASCADE_CONTEXT_KEY, AB_PENDING_CONTEXT_KEY } from "../../src/constants";
+import { buildAfterSaveHook } from "../../src/hooks/buildAfterSaveHook";
+import {
+  AB_CASCADE_CONTEXT_KEY,
+  AB_PENDING_CONTEXT_KEY,
+  AB_PREVIOUS_PARENTS_CONTEXT_KEY,
+} from "../../src/constants";
 import type { AbTestingPluginConfig, CollectionABConfig } from "../../src/types/config";
 
 const applyVariantPercentage = vi.fn().mockResolvedValue(undefined);
@@ -18,7 +22,7 @@ const options = {
   collections: { pages: abConfig },
   storage: {} as never,
 } as AbTestingPluginConfig;
-const hook = buildParentAfterChangeHook({ collection: "pages", abConfig, options });
+const hook = buildAfterSaveHook({ collection: "pages", abConfig, options });
 
 const run = ({
   stored,
@@ -26,7 +30,8 @@ const run = ({
 }: Record<string, unknown> & { stored: { id: string; [name: string]: unknown } }) =>
   (hook as unknown as (a: Record<string, unknown>) => Promise<unknown>)({
     system: () => ({ findByIDOrNull: async () => stored }),
-    doc: { id: stored.id },
+    operation: "updateByID",
+    result: { id: stored.id },
     ...args,
   });
 
@@ -42,7 +47,7 @@ function makeReq(context: Record<string, unknown> = {}) {
 
 const syncedParents = () => syncExperiment.mock.calls.map((call) => call[1]);
 
-describe("buildParentAfterChangeHook", () => {
+describe("buildAfterSaveHook", () => {
   beforeEach(() => {
     applyVariantPercentage.mockClear();
     syncExperiment.mockClear();
@@ -99,9 +104,28 @@ describe("buildParentAfterChangeHook", () => {
   it("syncs the old parent too when a variant moves to another parent", async () => {
     await run({
       stored: { id: "v1", _status: "published", _abVariantOf: "p2" },
-      previousDoc: { id: "v1", _abVariantOf: "p1" },
+      req: makeReq({ [`${AB_PREVIOUS_PARENTS_CONTEXT_KEY}:pages:v1`]: ["p1"] }),
+    });
+    expect(syncedParents()).toEqual(["p1", "p2"]);
+  });
+
+  it("handles every document of a bulk update", async () => {
+    await run({
+      stored: { id: "p1" },
+      operation: "update",
+      result: { docs: [{ id: "p1" }, { id: "p2" }], errors: [] },
       req: makeReq(),
     });
     expect(syncedParents()).toEqual(["p1", "p2"]);
+  });
+
+  it("ignores reads and deletes", async () => {
+    await run({
+      stored: { id: "p1" },
+      operation: "find",
+      result: { docs: [{ id: "p1" }] },
+      req: makeReq(),
+    });
+    expect(syncedParents()).toEqual([]);
   });
 });

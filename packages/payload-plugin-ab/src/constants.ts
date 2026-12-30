@@ -7,6 +7,7 @@ export const AB_MAX_VARIANT_TOTAL = 99;
 export const AB_INITIAL_PERCENTAGE = 1;
 
 export const AB_PENDING_CONTEXT_KEY = "abPendingPercentages";
+export const AB_PREVIOUS_PARENTS_CONTEXT_KEY = "abPreviousParents";
 export const AB_CASCADE_CONTEXT_KEY = "abCascade";
 export const AB_INHERITED_CONTEXT_KEY = "abInheritedData";
 export const RESTORING_VERSION_CONTEXT_KEY = "isRestoringVersion";

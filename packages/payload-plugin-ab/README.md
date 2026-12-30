@@ -136,7 +136,7 @@ The plugin injects into every configured collection:
 - a **"Variant of"** relationship in the sidebar of variant pages
 - the `_abVariantOf` and `_abPassPercentage` fields, hidden from editors
 - `admin.baseListFilter` to hide variant documents from the list view
-- `beforeChange`, `afterChange`, `beforeDelete` and `afterDelete` hooks
+- `beforeChange`, `afterOperation`, `beforeDelete` and `afterDelete` hooks
 
 Upload and auth collections cannot have variants; the plugin refuses to start with one configured.
 
@@ -186,7 +186,7 @@ On every save or delete, hooks rebuild the **variant manifest**, a plain JSON ob
 Next.js middleware reads the manifest at the edge to rewrite the request before any rendering happens.
 
 ```
-Payload Admin  →  afterChange / afterDelete hooks  →  Storage Adapter
+Payload Admin  →  afterOperation / afterDelete hooks  →  Storage Adapter
                                                               ↓
                                          { "/about": [variantA, variantB] }
                                                               ↓
@@ -294,11 +294,11 @@ A wrong list cannot break a running site: with generated Payload types an unknow
 - is the slug or the tenant field, which the plugin already manages
 - is inside array or blocks rows, or inside a localized group: list the whole field
 - is `unique` or holds a unique field, because two documents cannot share the value
-- is virtual, or has an `afterRead` hook, because its stored value cannot be copied
+- is virtual or a `point`, or has an `afterRead` hook on it or on a group around it, because its stored value cannot be copied
 
 It also refuses `inheritedFields` together with the experimental `localizeStatus` of drafts.
 
-Three cases depend on your project:
+Five cases depend on your project:
 
 - **A variant refuses a value**, for example because a required field of the variant is empty.
   Publishing the original then fails with an error that names the variant; fix that variant and publish again.
@@ -309,6 +309,10 @@ Three cases depend on your project:
   That is why a field computed from a listed field belongs in the list.
 - **A field hook writes to its neighbours.** The plugin sets a listed field in that field's own `beforeChange` hook.
   A `beforeChange` hook of another field that awaits something and then writes `siblingData.price` runs after it, so change a listed field in its own hook or in a collection hook.
+  The hooks of the fields inside a listed group or array also run after it: list the fields of a group one by one when they have hooks, and let a hook inside a row compute only from that row.
+- **The collection has an `afterRead` hook.** The plugin copies what a read returns, so this hook must not change a listed field.
+- **Two saves meet.** When a hook of your project saves the original while the plugin is writing its variants, they take that change at the next save of the original.
+  On Postgres, saving an original and its variant in two requests at the same moment can end in a deadlock: the database rolls one of them back with an error, and saving again works.
 
 ### The tenant of a page with variants
 

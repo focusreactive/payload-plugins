@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildParentBeforeChangeHook } from "../../src/hooks/buildParentBeforeChangeHook";
-import { AB_CASCADE_CONTEXT_KEY, AB_PENDING_CONTEXT_KEY } from "../../src/constants";
+import {
+  AB_CASCADE_CONTEXT_KEY,
+  AB_PENDING_CONTEXT_KEY,
+  AB_PREVIOUS_PARENTS_CONTEXT_KEY,
+} from "../../src/constants";
 
 const PENDING_OF_P1 = `${AB_PENDING_CONTEXT_KEY}:pages:p1`;
 
@@ -14,7 +18,12 @@ function makeReq(results: Record<string, unknown>[][] = []) {
     return Promise.resolve({ docs });
   });
   const context: Record<string, unknown> = {};
-  return { req: { context } as never, system: () => ({ find }), find, context };
+  return {
+    req: { context } as never,
+    system: () => ({ find, findByIDOrNull: async () => null }),
+    find,
+    context,
+  };
 }
 
 const run = (args: Record<string, unknown>) =>
@@ -154,5 +163,20 @@ describe("buildParentBeforeChangeHook", () => {
         operation: "update",
       })
     ).rejects.toThrow();
+  });
+
+  it("keeps the original a page left when the same request saves the page again", async () => {
+    const { req, system, context } = makeReq();
+    const save = (from: string | null) =>
+      run({
+        data: { _abVariantOf: null, _status: "draft" },
+        originalDoc: { id: "v1", _abVariantOf: from },
+        req,
+        system,
+        operation: "update",
+      });
+    await save("p1");
+    await save(null);
+    expect(context[`${AB_PREVIOUS_PARENTS_CONTEXT_KEY}:pages:v1`]).toEqual(["p1"]);
   });
 });

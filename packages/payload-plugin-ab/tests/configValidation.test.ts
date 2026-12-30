@@ -98,6 +98,13 @@ describe("abTestingPlugin options", () => {
         { name: "total", type: "number", virtual: true },
         { name: "rounded", type: "number", hooks: { afterRead: [() => 1] } },
         { name: "tenant", type: "text" },
+        { name: "place", type: "point" },
+        {
+          name: "links",
+          type: "group",
+          hooks: { afterRead: [() => ({})] },
+          fields: [{ name: "home", type: "text" }],
+        },
         { name: "meta", type: "group", fields: [{ name: "canonical", type: "text" }] },
         {
           name: "stock",
@@ -164,6 +171,8 @@ describe("abTestingPlugin options", () => {
       ["stock", /"stock" holds "stock.code", which is unique/u],
       ["total", /"total" stores no value/u],
       ["rounded", /"rounded" is changed by an afterRead hook/u],
+      ["links.home", /"links.home" is inside "links", which an afterRead hook changes/u],
+      ["place", /"place" is a point/u],
       ["seo.title", /inside the localized "seo"; list "seo"/u],
       ["specs", /"specs" is a tab/u],
       ["layout.hero.heading", /inside the rows of "layout"/u],

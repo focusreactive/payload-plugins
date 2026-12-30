@@ -14,7 +14,7 @@ import {
 } from "../constants";
 import { isInCascade } from "../experiment/context";
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
-import { pendingEntries } from "../utils/pendingEntries";
+import { pendingEntries, previousParents } from "../utils/requestNotes";
 import { resolveId } from "../utils/resolveId";
 
 type Args = HookArgs<CollectionBeforeChangeHook>;
@@ -34,6 +34,22 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
       AB_VARIANT_OF_FIELD in data ? data[AB_VARIANT_OF_FIELD] : originalDoc?.[AB_VARIANT_OF_FIELD]
     );
     const read = () => system("check the traffic split of a page's variants");
+
+    if (operation === "update" && originalDoc) {
+      const { id } = originalDoc;
+      const live = (await read().findByIDOrNull({
+        collection,
+        id,
+        depth: 0,
+        select: { [AB_VARIANT_OF_FIELD]: true } as never,
+        trash: true,
+      })) as Record<string, unknown> | null;
+      const parents = [originalDoc, live].flatMap(
+        (doc) => resolveId(doc?.[AB_VARIANT_OF_FIELD]) ?? []
+      );
+      const noted = previousParents.take(req, collection, id) ?? [];
+      previousParents.save(req, collection, id, [...new Set([...noted, ...parents])]);
+    }
 
     if (parentId) {
       const passPercentage = shareOf(AB_PASS_PERCENTAGE_FIELD in data ? data : (originalDoc ?? {}));

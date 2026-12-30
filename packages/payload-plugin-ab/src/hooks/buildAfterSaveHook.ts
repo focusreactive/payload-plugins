@@ -1,5 +1,5 @@
 import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionAfterChangeHook } from "payload";
+import type { CollectionAfterOperationHook } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_VARIANT_OF_FIELD } from "../constants";
@@ -7,19 +7,25 @@ import { cascadeContext, type ExperimentContext, isInCascade } from "../experime
 import { syncExperiment } from "../experiment/syncExperiment";
 import { syncInheritedFields } from "../inheritance/syncInheritedFields";
 import { applyVariantPercentage } from "../utils/applyVariantPercentage";
-import { pendingEntries } from "../utils/pendingEntries";
+import { type DocumentId, pendingEntries, previousParents } from "../utils/requestNotes";
 import { resolveId } from "../utils/resolveId";
 
-type Args = HookArgs<CollectionAfterChangeHook>;
+type Args = HookArgs<CollectionAfterOperationHook>;
 
-export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req" | "system">) {
+const savedIds = ({ operation, result }: Args): DocumentId[] => {
+  if (operation === "update") return result.docs.map(({ id }) => id);
+  return operation === "create" || operation === "updateByID" || operation === "restoreVersion"
+    ? [(result as { id: DocumentId }).id]
+    : [];
+};
+
+// An operation hook, not `afterChange`: a bulk update writes its documents at the same time in one transaction, and a page and its variant can both be among them.
+export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "system">) {
   const { collection } = context;
 
-  return async ({ doc: { id }, previousDoc, req, caller, system }: Args) => {
-    if (isInCascade(req, collection, id)) return;
+  const afterSave = async ({ req, caller, system }: Args, id: DocumentId) => {
     const ctx: ExperimentContext = { ...context, req, system };
-
-    // The hook's own `doc` is the response, which leaves out what the request did not select or may not read.
+    // Read again, because the result leaves out what the request did not select or may not read.
     const saved = (await system("read whose variant a saved page is").findByIDOrNull({
       collection,
       id,
@@ -30,9 +36,8 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
     if (!saved) return;
 
     const parentId = resolveId(saved[AB_VARIANT_OF_FIELD]);
-    const previousParentId = resolveId(previousDoc?.[AB_VARIANT_OF_FIELD]);
-    if (previousParentId && previousParentId !== parentId) {
-      await syncExperiment(ctx, previousParentId);
+    for (const previousId of previousParents.take(req, collection, id) ?? []) {
+      if (previousId !== parentId) await syncExperiment(ctx, previousId);
     }
 
     if (parentId) {
@@ -42,7 +47,7 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
     }
 
     const writer = system("apply the traffic split the caller saved on the original page");
-    for (const entry of pendingEntries.take(req, collection, id)) {
+    for (const entry of pendingEntries.take(req, collection, id) ?? []) {
       await applyVariantPercentage({
         collectionSlug: collection,
         entry,
@@ -54,5 +59,12 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
 
     await syncInheritedFields({ ...ctx, caller }, id);
     await syncExperiment(ctx, id);
+  };
+
+  return async (args: Args): Promise<Args["result"]> => {
+    for (const id of savedIds(args)) {
+      if (!isInCascade(args.req, collection, id)) await afterSave(args, id);
+    }
+    return args.result;
   };
 }
