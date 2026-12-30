@@ -103,15 +103,18 @@ describe("loadInstructions", () => {
   it("returns nothing when the option is off, without touching the database", async () => {
     const payload = fakePayload([brandVoice]);
 
-    expect(await loadInstructions(payload, undefined)).toEqual([]);
-    expect(await loadInstructions(payload, false)).toEqual([]);
+    expect(await loadInstructions(payload, undefined)).toEqual({ instructions: [], losses: [] });
+    expect(await loadInstructions(payload, false)).toEqual({ instructions: [], losses: [] });
     expect(payload.findGlobal).not.toHaveBeenCalled();
   });
 
   it("reads the global when enabled", async () => {
     const payload = fakePayload([brandVoice]);
 
-    expect(await loadInstructions(payload, true)).toEqual([brandVoice]);
+    expect(await loadInstructions(payload, true)).toEqual({
+      instructions: [brandVoice],
+      losses: [],
+    });
     expect(payload.findGlobal).toHaveBeenCalledWith(
       expect.objectContaining({ slug: INSTRUCTIONS_GLOBAL_SLUG })
     );
@@ -119,18 +122,21 @@ describe("loadInstructions", () => {
 
   it("uses a host-provided source instead of the global, and reads no global at all", async () => {
     const payload = fakePayload([{ ...brandVoice, label: "from global" }]);
-    const result = await loadInstructions(payload, {
+    const { instructions } = await loadInstructions(payload, {
       source: async () => [{ label: "from host", scope: "writing", instruction: "Host rule." }],
     });
 
-    expect(result[0].label).toBe("from host");
+    expect(instructions[0].label).toBe("from host");
     expect(payload.findGlobal).not.toHaveBeenCalled();
   });
 
   it("never throws when the global cannot be read", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    expect(await loadInstructions(fakePayload(null, { throws: true }), true)).toEqual([]);
+    const loaded = await loadInstructions(fakePayload(null, { throws: true }), true);
+
+    expect(loaded.instructions).toEqual([]);
+    expect(loaded.losses).toHaveLength(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("continuing without them"));
     warn.mockRestore();
   });
@@ -147,28 +153,29 @@ describe("loadInstructions", () => {
       true
     );
 
-    expect(result).toEqual([brandVoice]);
+    expect(result).toEqual({ instructions: [brandVoice], losses: [] });
   });
 
   it("falls back to `always` for an unknown scope rather than silently discarding the rule", async () => {
-    const result = await loadInstructions(
+    const { instructions } = await loadInstructions(
       fakePayload([{ label: "Legacy", scope: "seo-stuff", instruction: "Keep titles short." }]),
       true
     );
 
-    expect(result[0].scope).toBe("always");
+    expect(instructions[0].scope).toBe("always");
   });
 
   it("truncates an over-long block and stops at the total budget, warning about what was skipped", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const many = Array.from({ length: 10 }, (_, i) => big(`Block ${i}`));
-    const result = await loadInstructions(fakePayload(many), true);
-    const total = result.reduce((n, i) => n + i.instruction.length, 0);
+    const { instructions, losses } = await loadInstructions(fakePayload(many), true);
+    const total = instructions.reduce((n, i) => n + i.instruction.length, 0);
 
-    expect(result.every((i) => i.instruction.length <= MAX_INSTRUCTION_CHARS)).toBe(true);
+    expect(instructions.every((i) => i.instruction.length <= MAX_INSTRUCTION_CHARS)).toBe(true);
     expect(total).toBeLessThanOrEqual(MAX_INSTRUCTIONS_TOTAL_CHARS);
-    expect(result.length).toBeLessThan(many.length);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("were skipped"));
+    expect(instructions.length).toBeLessThan(many.length);
+    for (const { label } of many) expect(losses.join("\n")).toContain(`"${label}"`);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("is left out"));
     warn.mockRestore();
   });
 });

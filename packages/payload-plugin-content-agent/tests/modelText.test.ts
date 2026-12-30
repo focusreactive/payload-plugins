@@ -10,7 +10,11 @@ import { z } from "zod";
 import { todayOf } from "../src/agent/currentDate.js";
 import { buildSystemPrompt } from "../src/agent/systemPrompt.js";
 import { buildToolAvailabilityNote, analyzeToolCoverage } from "../src/agent/toolCoverage.js";
-import { buildInstructionsNote, buildSubAgentInstructionsNote } from "../src/agent/instructions.js";
+import {
+  buildInstructionsNote,
+  buildMainInstructionsNote,
+  buildSubAgentInstructionsNote,
+} from "../src/agent/instructions.js";
 import { changedDocumentsNote } from "../src/agent/changedDocuments.js";
 import { createIoReadTools, createTools } from "../src/agent/tools/index.js";
 import { createFinishEditTool } from "../src/agent/content/editor/checks.js";
@@ -161,7 +165,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       memoryEnabled,
       glossaryEnabled: extras,
       moduleNote: extras ? "MODULE NOTE" : undefined,
-      alwaysInstructionsNote: extras ? "ALWAYS NOTE" : undefined,
+      instructionsNote: extras ? "ALWAYS NOTE" : undefined,
       modulePrompt: extras ? "MODULE PROMPT" : undefined,
     });
 
@@ -190,6 +194,9 @@ async function collect(): Promise<Record<string, Hashes>> {
       curator: sha(CURATOR_SYSTEM_PROMPT),
       distillation: sha(DISTILLATION_SYSTEM_PROMPT),
       reflectSynthesis: sha(REFLECT_SYNTHESIS_INSTRUCTIONS),
+      "instructions note, main agent": sha(
+        buildMainInstructionsNote({ instructions, losses: ["LOSS"] })
+      ),
       "instructions note, always": sha(buildInstructionsNote(instructions, "always")),
       "instructions note, writing": sha(buildSubAgentInstructionsNote(instructions, "writing")),
       "instructions note, review": sha(buildSubAgentInstructionsNote(instructions, "review")),

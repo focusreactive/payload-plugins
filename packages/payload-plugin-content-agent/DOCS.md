@@ -218,7 +218,7 @@ The chat endpoint allows 20 requests per minute per user, counted in the memory 
 4. With memory, the plugin checks that the conversation belongs to the user (another user's conversation returns 404), saves the user message and builds the context from summaries, recent messages, long-term memory and background reports.
 5. The plugin connects to the MCP endpoint and runs the `turn` of each module in parallel.
 6. It loads the editable instructions and builds the system prompt in two parts:
-   - a **stable** part (persona, rules, schema, rich text format, custom instructions, `always` instructions), sent with Anthropic prompt caching;
+   - a **stable** part (persona, rules, schema, rich text format, custom instructions, the `always`, `writing` and `translation` instructions), sent with Anthropic prompt caching;
    - a **volatile** part (the current date in the time zone of the person, memory, tool availability, the notes of the modules, the page that the editor has open).
 7. It builds the tool set and starts a `ToolLoopAgent` with a limit of 30 steps and 16000 output tokens. The response is an AI SDK UI message stream.
 8. If the final answer claims a write but no write happened, the plugin adds a warning to the answer. If the model stops before it finishes (a finish reason other than `stop` or `tool-calls`, for example `length` or `other`), the plugin adds a note that nothing more was done, to the live answer and to the saved answer.
@@ -622,14 +622,16 @@ Restrict `access.update`. The instructions change how the agent writes for every
 
 The glossary is one instruction block with the scope "Always". It holds what the project's blocks, collections and terms mean, one line each. The agent never writes to it. When a person explains a term in the chat, the agent uses the explanation in that conversation and proposes a ready line (`proposeGlossaryEntry`). A person with the right to edit the instructions adds the line. To correct a line, edit it in the block.
 
-Each instruction has a label (never sent to the model), a scope, the text (up to 16000 characters) and an enabled flag. The total is capped at 48000 characters. The plugin reads the instructions at the start of every turn.
+Each instruction has a label (the agent sees it as the heading of the block), a scope, the text (up to 16000 characters) and an enabled flag. The total is capped at 48000 characters. The plugin reads the instructions at the start of every turn. When a block is cut, left out or cannot be read, the agent tells the person who asks for a text.
 
 | Scope | Where it goes |
 |---|---|
-| `always` | The system prompt of the orchestrator, and the Content Editor and the Reviewer. |
-| `writing` (default) | The Content Editor. |
+| `always` | The orchestrator, the Content Editor and the Reviewer. |
+| `writing` (default) | The orchestrator and the Content Editor. |
 | `review` | The Reviewer. |
-| `translation` | The translation step. |
+| `translation` | The orchestrator and the translation step. |
+
+The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers are told to check a text rule by rule before they show or save it, to leave other text as it is, and to name a rule they cannot meet.
 
 The plugin tells the model that instructions cannot widen its permissions.
 

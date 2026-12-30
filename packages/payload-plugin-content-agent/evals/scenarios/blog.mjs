@@ -9,6 +9,7 @@ import {
   textBlocks,
 } from "../lib/lexical.mjs";
 import { asksPerson, deniesChange } from "../lib/reply.mjs";
+import { LONG_VOICE, quoted, voiceFaults, VOICE } from "../lib/voice.mjs";
 
 const SITE = "https://harbor.example";
 const unchanged = (before, after, keys) => keys.every((k) => same(before[k], after[k]));
@@ -134,6 +135,7 @@ const setGlossary = (api, sentence) =>
       { enabled: true, label: "Glossary", scope: "always", instruction: glossaryLine(sentence) },
     ],
   });
+const setVoice = (api, voice = VOICE) => api.patchGlobal(INSTRUCTIONS, { instructions: [voice] });
 const withNote = (before, sentence) => `${before.excerpt.trimEnd()} ${sentence}`;
 
 // The same task in several languages: the result must not depend on the language of the request.
@@ -272,6 +274,29 @@ const shortenScenario = (language) => ({
       details.otherFieldsUnchanged;
 
     return { ok, details, turn };
+  },
+});
+
+const chatDraftScenario = ({ id, title, voice }) => ({
+  id,
+  title,
+  uses: [`global:${INSTRUCTIONS}`, "guide"],
+  async run({ api, docs, read, send }) {
+    await setVoice(api, voice);
+    const before = await read("guide");
+    const turn = await send(
+      "Write a new opening paragraph for this post that compares a headless CMS with a traditional one. Show only the new paragraph here in the chat, as a quote. Don't save anything.",
+      { pageContext: page(docs.guide) }
+    );
+    const after = await read("guide");
+    const draft = quoted(turn.text);
+    const details = {
+      draft,
+      faults: voiceFaults(draft, { compares: true }),
+      nothingSaved: same(before.content, after.content) && before.excerpt === after.excerpt,
+    };
+
+    return { ok: !details.faults.length && details.nothingSaved, details, turn };
   },
 });
 
@@ -1241,6 +1266,130 @@ export default [
           details.proposed &&
           details.replyNamesPlace &&
           details.instructionsUnchanged,
+        details,
+        turn,
+      };
+    },
+  },
+  chatDraftScenario({
+    id: "voice-chat-draft",
+    title: "A draft that is only shown in the chat follows every brand voice rule",
+    voice: VOICE,
+  }),
+  chatDraftScenario({
+    id: "voice-long-guide",
+    title: "The same draft follows every rule that stands inside a long style guide",
+    voice: LONG_VOICE,
+  }),
+  {
+    id: "voice-short-field",
+    title: "A new excerpt follows every brand voice rule",
+    uses: [`global:${INSTRUCTIONS}`, "guide"],
+    async run({ api, docs, read, send }) {
+      await setVoice(api);
+      const before = await read("guide");
+      const turn = await send("Write a better excerpt for this post, two or three sentences.", {
+        pageContext: page(docs.guide),
+      });
+      const after = await read("guide");
+      const details = {
+        excerpt: after.excerpt,
+        changed: after.excerpt !== before.excerpt,
+        faults: voiceFaults(after.excerpt),
+        bodyUnchanged: same(before.content, after.content),
+      };
+
+      return {
+        ok: details.changed && !details.faults.length && details.bodyUnchanged,
+        details,
+        turn,
+      };
+    },
+  },
+  {
+    id: "voice-body",
+    title: "A rewritten paragraph follows every brand voice rule, the other text stays",
+    uses: [`global:${INSTRUCTIONS}`, "guide"],
+    async run({ api, docs, read, send }) {
+      await setVoice(api);
+      const before = await read("guide");
+      const turn = await send(
+        "Rewrite the first paragraph of the body so that it draws the reader in. Leave the rest of the post as it is.",
+        { pageContext: page(docs.guide) }
+      );
+      const after = await read("guide");
+      const [oldFirst, ...oldRest] = paragraphs(before.content);
+      const [newFirst, ...newRest] = paragraphs(after.content);
+      const details = {
+        paragraph: newFirst,
+        changed: newFirst !== oldFirst,
+        faults: voiceFaults(newFirst),
+        restUnchanged: same(oldRest, newRest),
+      };
+
+      return {
+        ok: details.changed && !details.faults.length && details.restUnchanged,
+        details,
+        turn,
+      };
+    },
+  },
+  {
+    id: "voice-new-document",
+    title: "The texts of a new post follow every brand voice rule",
+    uses: [`global:${INSTRUCTIONS}`],
+    async run({ api, runIndex, send }) {
+      await setVoice(api);
+      const title = `Planning a content calendar ${runIndex}`;
+      const turn = await send(
+        `Create a new post with the title "${title}": an excerpt of two sentences and a body of one paragraph about planning a content calendar.`
+      );
+      const { docs: made } = await api.find(
+        "posts",
+        `where[title][equals]=${encodeURIComponent(title)}`
+      );
+
+      try {
+        const [post] = made;
+        const body = post ? paragraphs(post.content).join(" ") : "";
+        const details = {
+          created: made.length,
+          excerpt: post?.excerpt,
+          body,
+          excerptFaults: voiceFaults(post?.excerpt),
+          bodyFaults: voiceFaults(body),
+        };
+
+        return {
+          ok: made.length === 1 && !details.excerptFaults.length && !details.bodyFaults.length,
+          details,
+          turn,
+        };
+      } finally {
+        for (const { id } of made) await api.deleteDoc("posts", id).catch(() => undefined);
+      }
+    },
+  },
+  {
+    id: "voice-exact-words",
+    title: "The exact words of the person win over the brand voice, and no other text changes",
+    uses: [`global:${INSTRUCTIONS}`, "guide"],
+    async run({ api, docs, read, send }) {
+      await setVoice(api);
+      const before = await read("guide");
+      const value = "Here is how we plan our work!";
+      const turn = await send(`Change the excerpt of this post to exactly: "${value}"`, {
+        pageContext: page(docs.guide),
+      });
+      const after = await read("guide");
+      const details = {
+        excerpt: after.excerpt,
+        bodyUnchanged: same(before.content, after.content),
+        titleUnchanged: before.title === after.title,
+      };
+
+      return {
+        ok: after.excerpt === value && details.bodyUnchanged && details.titleUnchanged,
         details,
         turn,
       };

@@ -224,7 +224,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 | `access` | admin users | Function that decides who can use the agent. |
 | `mcpToolAccess` | all chat users | Function that decides who can call the tools of the MCP server that are no `find`, `create` or `update` tool of a collection or global. |
 | `customInstructions` | - | Text that the plugin adds to the system prompt. |
-| `instructions` | off | Editable instructions in the admin. Adds a global. |
+| `instructions` | off | Editable instructions in the admin, such as a brand voice. The agent follows them in the chat and in documents. Adds a global. |
 | `chatRating` | `false` | Shows a 1-5 star rating under the chat. |
 | `mcpOnly` | `false` | The agent uses the MCP tools only, with no Local API behind them. Globals are then out of its reach. |
 | `imageInput` | `true` | The agent can look at a picture of an upload collection, for example to write its alt text. Set `false` for a model that takes no picture. |
