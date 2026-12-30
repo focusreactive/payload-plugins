@@ -2,24 +2,27 @@ import {
   createGuardedPlugin,
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionConfig, CollectionSlug, Config, Plugin } from "payload";
+import { type CollectionConfig, type CollectionSlug, type Config, type Plugin } from "payload";
 import { z } from "zod";
 
 import { buildExperimentsCollection } from "./collections/buildExperimentsCollection";
 import { DEFAULT_SLUG_FIELD, GUARD_NAME } from "./constants";
 import { createVariant, parseCreateVariantInput } from "./endpoints/createVariant";
 import { experimentsSlugOf } from "./experiment/context";
-import { buildParentAfterChangeHook } from "./hooks/buildParentAfterChangeHook";
-import {
-  buildParentAfterDeleteHook,
-  buildParentBeforeDeleteHook,
-} from "./hooks/buildParentDeleteHooks";
+import { buildAfterSaveHook } from "./hooks/buildAfterSaveHook";
+import { buildAfterDeleteHook, buildParentBeforeDeleteHook } from "./hooks/buildParentDeleteHooks";
 import { buildParentBeforeChangeHook } from "./hooks/buildParentBeforeChangeHook";
 import { buildPendingPercentagesHook } from "./hooks/pendingPercentagesHook";
 import { buildVariantLinkHook } from "./hooks/variantLinkHook";
+import { buildInheritedLockHook, buildSlugLockHook } from "./hooks/variantLockHook";
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
+import {
+  problemOfTenantField,
+  problemsOfInheritedFields,
+} from "./inheritance/checkInheritedFields";
+import { dataFieldsOf } from "./utils/fieldPaths";
 import { injectAdminFields } from "./utils/injectAdminFields";
-import { isFieldPathExists } from "./utils/isFieldPathExists";
+import { isVariant } from "./utils/isVariant";
 import { AB_SKILL } from "./mcp/skill";
 import { getTest, parseSplitTrafficInput, splitTraffic } from "./mcp/test";
 
@@ -28,19 +31,42 @@ const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
   if (slugs.length === 0) {
     throw new Error(`[${GUARD_NAME}] the "collections" option needs at least one collection`);
   }
+  const problems: string[] = [];
   for (const slug of slugs) {
     const collection = config.collections?.find((entry) => entry.slug === slug);
-    const slugField = options.collections[slug]?.slugField ?? DEFAULT_SLUG_FIELD;
+    const abConfig = options.collections[slug];
+    const slugField = abConfig?.slugField ?? DEFAULT_SLUG_FIELD;
     const problem = !collection
       ? "is not in the config"
       : collection.upload || collection.auth
         ? "is an upload or auth collection, which cannot have variants"
-        : !slugField.includes(".") && isFieldPathExists(collection.fields, slugField)
+        : !slugField.includes(".") &&
+            dataFieldsOf(collection.fields).some(({ path }) => path === slugField)
           ? null
           : `has no top-level field "${slugField}" (set slugField)`;
     if (problem) {
       throw new Error(`[${GUARD_NAME}] the collection "${slug}" ${problem}`);
     }
+    const drafts = typeof collection?.versions === "object" && collection.versions.drafts;
+    const hasStatusPerLocale =
+      config.experimental?.localizeStatus && typeof drafts === "object" && drafts.localizeStatus;
+    if (hasStatusPerLocale && Object.keys(abConfig?.inheritedFields ?? {}).length > 0) {
+      problems.push(
+        `- ${slug}: inheritedFields does not work with the experimental "localizeStatus" of drafts, because a page can then be published in one locale only; turn one of them off`
+      );
+    }
+    if (collection && abConfig) {
+      const tenantProblem = problemOfTenantField(collection, abConfig, config.blocks);
+      if (tenantProblem) problems.push(`- ${slug}: ${tenantProblem}`);
+      problems.push(
+        ...problemsOfInheritedFields(collection, abConfig, config.blocks).map(
+          (inheritanceProblem) => `- ${slug}: ${inheritanceProblem}`
+        )
+      );
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(`[${GUARD_NAME}] fix the collections option:\n${problems.join("\n")}`);
   }
 };
 
@@ -109,7 +135,8 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
         "Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.",
       parameters: pageParameters,
       input: parseCreateVariantInput(guard.slug),
-      handler: variantOf,
+      handler: async (args) =>
+        await variantOf({ ...args, system: (reason) => guard.system(args.req, reason) }),
     });
     guard.tool({
       name: "getTest",
@@ -140,10 +167,13 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       const slug = collection.slug as CollectionSlug;
       const context = { collection: slug, abConfig, options };
       const patched = injectAdminFields(collection, abConfig, {
-        variantLink: guard.hook(
-          buildVariantLinkHook({ collection: slug, access, tenantField: abConfig.tenantField })
-        ),
-        pendingPercentages: buildPendingPercentagesHook(access),
+        hooks: {
+          variantLink: guard.hook(buildVariantLinkHook({ collection: slug, access, abConfig })),
+          pendingPercentages: buildPendingPercentagesHook(access),
+          slugLock: guard.hook(buildSlugLockHook(context)),
+          inheritedLock: (path) => guard.hook(buildInheritedLockHook(context, path)),
+        },
+        lockOnVariants: (field) => guard.lockField(field, isVariant),
       });
       return {
         ...patched,
@@ -151,25 +181,26 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
           ...patched.hooks,
           beforeChange: [
             ...(patched.hooks?.beforeChange ?? []),
-            guard.hook(buildParentBeforeChangeHook(slug)),
+            guard.hook(buildParentBeforeChangeHook(slug, abConfig)),
           ],
-          afterChange: [
-            ...(patched.hooks?.afterChange ?? []),
-            guard.hook(buildParentAfterChangeHook(context)),
+          afterOperation: [
+            guard.hook(buildAfterSaveHook(context)),
+            guard.hook(buildAfterDeleteHook(context)),
+            ...(patched.hooks?.afterOperation ?? []),
           ],
           beforeDelete: [
             ...(patched.hooks?.beforeDelete ?? []),
             guard.hook(buildParentBeforeDeleteHook(context)),
           ],
-          afterDelete: [
-            ...(patched.hooks?.afterDelete ?? []),
-            guard.hook(buildParentAfterDeleteHook(context)),
-          ],
         },
       };
     };
 
-    return { ...config, ...owned, collections: owned.collections.map(withAb) };
+    return {
+      ...config,
+      ...owned,
+      collections: owned.collections.map(withAb),
+    };
   },
 });
 

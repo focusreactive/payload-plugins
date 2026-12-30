@@ -9,6 +9,7 @@ import {
   type FieldOperation,
   fieldsByPath,
 } from "./fields";
+import { isOnlyLocks, restoreLock, withLockOf } from "./fieldLock";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, MCP_ALL, MCP_KEY, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
@@ -286,14 +287,6 @@ class PolicyCheck {
 
   fields(where: string, entity: Entity, policy: FieldPolicy = {}) {
     const byPath = fieldsByPath(entity, this.blocks);
-    const pathsOfAccess = new Map<unknown, Set<string>>();
-    for (const [path, objects] of byPath) {
-      for (const field of objects) {
-        if (field.access) {
-          pathsOfAccess.set(field.access, (pathsOfAccess.get(field.access) ?? new Set()).add(path));
-        }
-      }
-    }
     for (const [path, objects] of byPath) {
       for (const field of objects) {
         this.record(field, `${where}.fields.${path}`, policy[path]);
@@ -320,15 +313,17 @@ class PolicyCheck {
         }
         return !closed;
       });
-      const existing = [...objects].find((field) => field.access)?.access;
-      const exclusive = existing && pathsOfAccess.get(existing)?.size === 1;
-      const access = (exclusive ? existing : { ...existing }) as Access;
+      // A copy, because a project can give one access object to fields of several collections.
+      const access: Access = { ...[...objects].find((field) => field.access)?.access };
       for (const field of objects) {
         field.access = access;
       }
       for (const [operation, value] of valid) {
-        this.assign(access, operation, value);
+        this.assign(access, operation, operation === "update" ? withLockOf(objects, value) : value);
       }
+    }
+    for (const objects of byPath.values()) {
+      objects.forEach(restoreLock);
     }
   }
 
@@ -346,7 +341,9 @@ class PolicyCheck {
   private auditFields(where: string, entity: Entity) {
     for (const [path, objects] of fieldsByPath(entity, this.blocks)) {
       for (const operation of FIELD_OPERATIONS) {
-        if ([...objects].some((field) => !this.accepts(field.access?.[operation]))) {
+        const isAccepted = (value: unknown) =>
+          this.accepts(value) || (operation === "update" && isOnlyLocks(value));
+        if ([...objects].some((field) => !isAccepted(field.access?.[operation]))) {
           this.problem(
             `${where}.fields.${path}.${operation}: hand-written field access; set it in the policy`
           );
@@ -456,6 +453,8 @@ const applyGlobals = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
     }
     const typed = entry as GlobalEntry;
     check.unknownKeys(where, typed, [...GLOBAL_OPERATIONS, "fields"]);
+    // A copy, because Payload keeps one access object that a project gave to several globals.
+    global.access = { ...(global.access as Access) };
     for (const operation of GLOBAL_OPERATIONS) {
       const value = typed[operation];
       const required = operation !== "readVersions" || Boolean(global.versions);

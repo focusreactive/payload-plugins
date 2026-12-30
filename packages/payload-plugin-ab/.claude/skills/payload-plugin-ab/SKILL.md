@@ -81,7 +81,7 @@ import type { NextRequest } from "next/server";
 import { createResolveAbRewrite } from "@focus-reactive/payload-plugin-ab/middleware";
 import { payloadGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/payload-global";
 
-const storage = payloadGlobalAdapter({
+const storage = payloadGlobalAdapter<{ bucket: string; rewritePath: string; passPercentage: number }>({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "",
 });
 
@@ -129,6 +129,7 @@ Without this, the Variants sidebar panel will not appear in the admin UI.
 interface CollectionABConfig<TVariantData = DefaultVariantData> {
   slugField?: string; // field used to generate variant slugs (default: "slug")
   tenantField?: string; // dot-notation path; the server keeps a variant in its original's tenant
+  inheritedFields?: { [path: string]: "readOnly" | "hidden" }; // fields a variant always takes from its original
   generatePath(args: {
     // REQUIRED: maps doc to manifest key (URL path)
     doc: Record<string, unknown>;
@@ -200,9 +201,9 @@ Vercel sets only `GLOBAL_CONFIG` when the store is connected to a project; set `
 2. **`_abVariantOf` relationship field** — Read-only, sidebar. Visible on variant documents only; links back to the parent original.
 3. **`_abPassPercentage` hidden number field** — Stores traffic % (1–99) for a variant. Managed via the Variants panel; not exposed as a direct form field.
 4. **`_abVariantPercentages` hidden JSON field** — Buffers pending % changes on the original; synced to variant docs on save.
-5. **Modified slug field** — Hidden and read-only on variants (auto-generated as `{originalSlug}--{nanoid()}`).
+5. **Modified slug field** — Hidden and locked on variants (auto-generated as `{originalSlug}--{6 random characters}`); no user, code or hook can change it while the page is a variant.
 6. **`POST /api/ab/variants` endpoint**: creates a variant by copying the parent with the caller's own rights (needs the `createVariant` capability and update rights on the parent), setting a new slug and `_abPassPercentage: 1`.
-7. **Hooks** — `beforeChange` validates % sums; `afterChange` syncs percentages and recomputes the manifest; `afterDelete` clears stale manifest entries.
+7. **Hooks** — `beforeChange` validates % sums; `afterOperation` updates the inherited fields, syncs percentages and recomputes the manifest once the save is complete; deleting a page removes its variants and manifest entries.
 8. **`_abManifest` global** — Never shown in the admin; read it at `GET /api/globals/_abManifest`. Stores the variant routing table read by middleware.
 
 ---
@@ -238,6 +239,29 @@ abTestingPlugin({
   },
 });
 ```
+
+### Fields that stay the same in every variant
+
+```ts
+abTestingPlugin({
+  storage,
+  access: accessPolicy.plugins.ab,
+  collections: {
+    products: {
+      generatePath: ({ doc }) => `/${doc.slug}`,
+      inheritedFields: {
+        price: "readOnly", // shown on a variant, disabled
+        priceWithTax: "hidden", // not shown; computed from price by a hook, so it is listed too
+        "meta.canonical": "readOnly", // a field of a named group or tab
+      },
+    },
+  },
+});
+```
+
+On a variant these fields always keep the original's value, whatever a user, code with access off or a project hook writes; the write itself succeeds.
+To change one, change the original and publish it: its hooks run there, and all variants take the result.
+List a field computed from a listed field; do not list a field computed from the variant's own content, or the slug and the tenant.
 
 ### Custom variant data shape
 
@@ -283,7 +307,10 @@ import { ExperimentTracker } from "@focus-reactive/payload-plugin-ab/analytics/c
 import { resolveAbCookieNames } from "@focus-reactive/payload-plugin-ab/middleware";
 
 export default async function Page({ params }) {
-  const experimentId = `/${params.slug}`;
+  const page = await findPage((await params).slug, { depth: 1 }); // your own query
+  // On a variant, the path of its original: the cookies are named after it
+  const original = typeof page._abVariantOf === "object" && page._abVariantOf ? page._abVariantOf : page;
+  const experimentId = `/${original.slug}`;
   const { variantCookieName, visitorCookieName } = resolveAbCookieNames(undefined, experimentId);
   return (
     <>
@@ -309,6 +336,10 @@ export default async function Page({ params }) {
 - **Total traffic percentage must not exceed 100** — The `beforeChange` hook validates that the sum of all variant `_abPassPercentage` values stays below 100. The original always gets the remainder.
 - **Variants are hidden from list views** — Variant documents (those with `_abVariantOf` set) are filtered out of collection list views. They are only accessible from the Variants panel on the original.
 - **Do not set `debug: true` in production** — This exposes the `ab-experiments` collection in the admin sidebar, which is intended only for development debugging.
+- **A write to an inherited field of a variant changes nothing** — This is by design, not a bug or a missing right. Write to the original instead; never work around it with `overrideAccess` or a hook.
+- **Linking an existing page as a variant answers 400** — The user must be able to change every field in `inheritedFields`. Create a new variant instead of linking the page.
+- **Never save an original and its variant in one `Promise.all` with the same `req`** — Await one save, then start the other.
+- **The boot refuses a field in `inheritedFields`** — It is unknown, unique, virtual, inside array or blocks rows, inside a localized group, has an `afterRead` hook, or is the slug or tenant. Follow the message; never cast the option to silence a type error.
 - **SQL adapters need a migration** — After adding the plugin, run `payload migrate:create` and `payload migrate` to add the new hidden fields to the database.
 
 ---
@@ -323,6 +354,9 @@ A: Yes. No migration is needed for MongoDB. SQL adapters (Postgres, SQLite) requ
 
 **Q: How are variants created?**
 A: Via the Variants panel in the sidebar of any original document. Clicking "Add Variant" calls the `POST /api/ab/variants` endpoint, which copies the document with the caller's rights, a new slug (`original--xxxxxx`) and initial traffic of 1%.
+
+**Q: How do I keep a price or another field equal in all variants?**
+A: List it in `inheritedFields` of the collection. See "Fields that belong to the original" in the package README.
 
 **Q: How does sticky variant routing work?**
 A: On first visit, the middleware assigns a bucket (variant or original) based on weighted random selection and writes a 90-day cookie (`payload_ab_bucket_{path}`, lifetime set by `bucketCookieMaxAge`, defaulting to `expCookieMaxAge`). On subsequent visits, the middleware reads that cookie and routes to the same variant every time. If that cookie is missing, it restores the bucket from `exp_{path}`; a bucket whose variant no longer exists is drawn again.

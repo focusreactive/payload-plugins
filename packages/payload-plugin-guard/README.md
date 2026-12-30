@@ -187,6 +187,7 @@ Rules worth knowing:
   The boot error names the entry to write for both.
 - A plugin field with its own access fails the boot until the policy gives that field an entry.
 - Field paths go through groups, arrays, named tabs and blocks: `layout.hero.secret` is the field `secret` of the block `hero` in the blocks field `layout`, whether the block is inline or referenced by slug from `config.blocks`.
+  Access written by hand on a named tab fails the boot like on any other field.
   A block referenced by slug is one set of fields wherever it is used, so every entry that reaches one of its fields must give it the same gates.
   Every block in `config.blocks` is audited for hand-written field access, including blocks only rich text uses.
 - After adding a collection, add its policy entry and run `payload generate:types`.
@@ -498,22 +499,39 @@ setup: ({ config, guard }) => {
 
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
+A call keeps its `locale` to itself, and its `context` too when you pass one: neither reaches the request or the operations that run beside it.
+A hook inside the call still reads and writes every other key of the request's context, so notes that hooks share, such as a list of paths to revalidate, keep working.
+To copy that context, a hook spreads it (`{ ...req.context }`); `structuredClone` does not take it.
+Inside a transaction, a missing document or a refused read answers `null` or an empty page and leaves the transaction open; where Payload itself has rolled it back, such as for a refused `count`, the error is thrown instead of hidden.
 Its results are branded.
 An endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.
 It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
-- `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
-  It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
+- `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
+  `data` is keyed by the path of a field, such as `price` or `meta.canonical`; the other fields of a group stay as they are stored.
+  A field inside array or blocks rows or inside a localized group has no path of its own, so pass the whole field.
+  A `point` is refused, because it is stored in another form than it is read.
+  Values of any stored type are in the shape a read with `locale: "all"` and `depth: 0` returns: a localized field is an object with a value per locale, a relationship is an id, and a whole group replaces the stored group.
+  Every array and blocks row needs its own `id`, not the `id` of a row in another document.
+  It checks the type of single-value scalar fields; the plugin answers for the rest.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
+  The latest version gets the same values when it is not a draft, because the next save starts from it.
   It returns `false` when the document has no published version.
+  In a collection without drafts it writes the document itself.
+- `lockUntilCommit(key)` waits until no other transaction of the plugin holds the key, and holds it until this one ends.
+  Take it before you read a value that you change and write back, or two saves at the same moment can drop each other's change on Postgres.
+  It does nothing outside a transaction, and on SQLite and MongoDB, where the database itself refuses or delays the second write.
+- `lockDocument({ collection, id })` waits for other transactions that changed the document, so an `update` right after it starts from their values and does not write older ones back.
+- `findStored({ collection, where, draft })` reads documents as they are stored, with every locale and without the hooks of the project, for a check that must not depend on what an `afterRead` hook returns or expects.
+  Documents in the trash are left out.
 - `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the calling plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
   They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
   `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
   A collection that the calling plugin does not own, or whose operation it does not lock, is refused, even when another plugin owns and locks it.
   Only the `system` of a guarded plugin writes rows, and the standalone `system(req, reason, slugs)` refuses them.
 
-These and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
+These, `lockDocument` and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
 The standalone `system` has the same reads and writes on the slugs it is given, except row writes, because it belongs to no plugin that could own and lock a collection.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
@@ -557,6 +575,10 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
   Consumer `overrides` add fields and hooks; they cannot remove plugin fields or set access.
 - `guard.serverField(field)` closes `create` and `update` on a field, so only `system` writes it.
   A policy `fields` entry for it can say `nobody` or set `read`, and the boot fails when it opens `create` or `update`.
+- `guard.lockField(field, (doc) => boolean)` closes `update` on a field for the documents the function answers `true` for: the admin shows the field disabled there, and a write as a user keeps the stored value.
+  It only narrows: with a policy entry for the field, both must allow the write, and the policy cannot lift the lock.
+  Hand-written access on the field is refused at boot as on any field; when the policy replaces it, the lock stays.
+  `create` stays open, and `system` still writes the field.
 - `guard.stamp(fieldName, ({ req, operation }) => value)` is a `beforeChange` hook that overwrites the field on every write that carries a user.
 - `guard.slug(input)` returns the slug when the plugin manages it, otherwise throws `GuardError(400)`.
   Its type covers collections and globals; narrow it when the plugin manages only collections.

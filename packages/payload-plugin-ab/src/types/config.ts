@@ -1,4 +1,5 @@
 import type { Gate } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionSlug, TypedCollection } from "payload";
 
 export interface ManifestReader<TVariantData extends object = object> {
   /** Reads the variants of one manifest key. Runs in the Next.js middleware, so it must be edge-compatible. */
@@ -27,9 +28,42 @@ export type StorageAdapter<TVariantData extends object = object> =
   | PayloadGlobalStorage<TVariantData>
   | ExternalStorage<TVariantData>;
 
-export interface CollectionABConfig<TVariantData extends object = object> {
+type PayloadField = "createdAt" | "deletedAt" | "id" | "updatedAt" | "_status" | `_ab${string}`;
+
+type GroupIn<TValue> = [NonNullable<TValue>] extends [object]
+  ? NonNullable<TValue> extends readonly unknown[] | { relationTo: unknown; value: unknown }
+    ? never
+    : string extends keyof NonNullable<TValue>
+      ? never
+      : NonNullable<TValue>
+  : never;
+
+type Shallower = [never, 0, 1, 2, 3, 4];
+
+export type InheritableFieldPath<TDoc, TDepth extends number = 5> = [TDepth] extends [never]
+  ? never
+  : TDoc extends unknown
+    ? string extends keyof TDoc
+      ? string
+      : {
+          [K in Exclude<keyof TDoc & string, PayloadField>]:
+            | K
+            | (GroupIn<TDoc[K]> extends never
+                ? never
+                : `${K}.${InheritableFieldPath<GroupIn<TDoc[K]>, Shallower[TDepth]>}`);
+        }[Exclude<keyof TDoc & string, PayloadField>]
+    : never;
+
+/** `readOnly` shows the field disabled on a variant, `hidden` does not show it. */
+export type InheritedFieldMode = "hidden" | "readOnly";
+
+export interface CollectionABConfig<
+  TVariantData extends object = object,
+  TSlug extends CollectionSlug = CollectionSlug,
+> {
   /**
    * Name of the top-level field that holds the slug.
+   * It may sit inside a row, a collapsible, an unnamed group or an unnamed tab.
    * The variant's slug becomes `{slug}--{random}`.
    * Default: 'slug'
    */
@@ -45,6 +79,15 @@ export interface CollectionABConfig<TVariantData extends object = object> {
    * variant slug when unset or empty.
    */
   nameField?: string;
+  /**
+   * Fields that belong to the original page: a variant always has the original's value, and nobody can edit it there.
+   * Keys are field paths, with a dot into a named group or tab.
+   * Any stored field can be listed, except the slug, the tenant, unique fields, fields changed by an `afterRead` hook
+   * and fields inside array or blocks rows; the plugin refuses to start with one of those.
+   */
+  inheritedFields?: Partial<
+    Record<InheritableFieldPath<TypedCollection[TSlug]>, InheritedFieldMode>
+  >;
   /**
    * Maps a document (depth 0) to the URL path used as the manifest key.
    * Return null to skip writing the manifest for that document.
@@ -72,7 +115,7 @@ export interface AbTestingPluginConfig<TVariantData extends object = object> {
   /** If true, the manifest global and the experiments collection are visible in the admin panel. Default: false */
   debug?: boolean;
   /** Map of parent collection slug => A/B config for that collection. */
-  collections: Record<string, CollectionABConfig<TVariantData>>;
+  collections: { [TSlug in CollectionSlug]?: CollectionABConfig<TVariantData, TSlug> };
   /** Storage adapter instance. */
   storage: StorageAdapter<TVariantData>;
   /**

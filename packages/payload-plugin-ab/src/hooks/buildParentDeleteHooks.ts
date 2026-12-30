@@ -1,27 +1,37 @@
 import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionAfterDeleteHook, CollectionBeforeDeleteHook } from "payload";
+import type { CollectionAfterOperationHook, CollectionBeforeDeleteHook } from "payload";
 
-import { AB_CASCADE_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
-import type { ExperimentContext } from "../experiment/context";
-import { rememberVariants, removeExperiment, syncExperiment } from "../experiment/syncExperiment";
-import { resolveId } from "../utils/resolveId";
+import { type ExperimentContext, isInCascade } from "../experiment/context";
+import { deletedPages, readBeforeDelete, removePage } from "../experiment/removePage";
+import { type BulkResult, runForDocuments } from "../utils/bulkResult";
+import type { DocumentId } from "../utils/requestNotes";
+
+type Args = HookArgs<CollectionAfterOperationHook>;
 
 export function buildParentBeforeDeleteHook(context: Omit<ExperimentContext, "req" | "system">) {
   return async ({ id, req, system }: HookArgs<CollectionBeforeDeleteHook>) => {
-    if (req.context?.[AB_CASCADE_CONTEXT_KEY]) return;
-    await rememberVariants({ ...context, req, system }, id);
+    if (isInCascade(req, context.collection, id)) return;
+    const page = await readBeforeDelete({ ...context, req, system }, id);
+    deletedPages.save(req, context.collection, id, page);
   };
 }
 
-export function buildParentAfterDeleteHook(context: Omit<ExperimentContext, "req" | "system">) {
-  return async ({ doc, req, system }: HookArgs<CollectionAfterDeleteHook>) => {
-    if (req.context?.[AB_CASCADE_CONTEXT_KEY]) return;
-    const ctx: ExperimentContext = { ...context, req, system };
-    const parentId = resolveId(doc[AB_VARIANT_OF_FIELD]);
-    if (parentId) {
-      await syncExperiment(ctx, parentId);
-      return;
+// An operation hook, not `afterDelete`: a bulk delete removes its documents at the same time, and a page and its variant can both be among them.
+export function buildAfterDeleteHook(context: Omit<ExperimentContext, "req" | "system">) {
+  return async ({ operation, req, result, system }: Args): Promise<Args["result"]> => {
+    const remove = async (id: DocumentId) => {
+      const page = deletedPages.take(req, context.collection, id);
+      if (page) await removePage({ ...context, req, system }, page);
+    };
+    if (operation === "deleteByID") {
+      await remove((result as { id: DocumentId }).id);
     }
-    await removeExperiment(ctx, doc);
+    if (operation !== "delete") return result;
+    const bulk = result as BulkResult;
+    return (await runForDocuments(
+      req,
+      bulk,
+      [...bulk.docs, ...bulk.errors].map(({ id }) => ({ id, run: () => remove(id) }))
+    )) as Args["result"];
   };
 }

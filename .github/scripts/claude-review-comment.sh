@@ -33,8 +33,10 @@ fi
   if [ "$reviewed" = "true" ]; then
     jq -r ".result | $inert" <<<"$result"
   else
-    echo "## Claude review: did not finish"
-    echo "The review of commit \`$commit\` ended without a result, so this pull request is not reviewed. Rerun the job or read the [run]($RUN_URL)."
+    echo "# ⛔ The review did not finish"
+    echo
+    echo "> [!CAUTION]"
+    echo "> **Commit \`$commit\` is not reviewed.** Rerun the job, or read in the [run]($RUN_URL) why it stopped."
   fi
   echo
   echo "---"

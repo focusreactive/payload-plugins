@@ -7,7 +7,13 @@ export const AB_MAX_VARIANT_TOTAL = 99;
 export const AB_INITIAL_PERCENTAGE = 1;
 
 export const AB_PENDING_CONTEXT_KEY = "abPendingPercentages";
+export const AB_PREVIOUS_PARENTS_CONTEXT_KEY = "abPreviousParents";
 export const AB_CASCADE_CONTEXT_KEY = "abCascade";
+export const AB_INHERITED_CONTEXT_KEY = "abInheritedData";
+/** `WORKFLOW_BYPASS` of payload-plugin-workflows. */
+export const WORKFLOW_BYPASS_CONTEXT_KEY = "workflowBypass";
+export const AB_NEW_SLUG_CONTEXT_KEY = "abNewVariantSlug";
+export const RESTORING_VERSION_CONTEXT_KEY = "isRestoringVersion";
 
 export const AB_EXPERIMENTS_SLUG = "ab-experiments";
 export const AB_MANIFEST_GLOBAL_SLUG = "_abManifest";

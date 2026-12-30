@@ -1,5 +1,5 @@
 import { createLocalReq, Forbidden, NotFound, type PayloadRequest, type TypedUser } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { caller, project, system } from "../../src";
 import { bootFixture, type Booted, createUser, PASSWORD } from "../support/fixture";
@@ -266,6 +266,65 @@ describe("system", () => {
     expect(titles).toContain("other secret");
   });
 
+  it("keeps the locale and the context of a call to itself", async () => {
+    const before = { locale: editorReq.locale, context: { ...editorReq.context } };
+    const pages = system(editorReq, "read pages for a test", ["pages"]);
+    await pages.find({ collection: "pages", locale: "de" as never, context: { ownFlag: true } });
+    expect({ locale: editorReq.locale, context: editorReq.context }).toEqual(before);
+  });
+
+  it("shares the rest of the context with hooks inside a call and keeps its own keys", async () => {
+    const req = await createLocalReq({ context: { changed: ["a"] } }, booted.payload);
+    const find = vi.spyOn(booted.payload, "find").mockImplementation(async (options) => {
+      const own = (options as { req: PayloadRequest }).req;
+      own.context = { ...own.context, ...options.context };
+      await Promise.resolve();
+      own.context.changed = [...(own.context.changed as string[]), String(options.context?.own)];
+      own.context.requestId = "one";
+      own.context.own = "written inside";
+      return { docs: [] } as never;
+    });
+    const read = system(req, "read pages for a test", ["pages"]);
+    await Promise.all(
+      ["b", "c"].map((own) => read.find({ collection: "pages", context: { own } }))
+    );
+    find.mockRestore();
+    expect(req.context).toEqual({ changed: ["a", "b", "c"], requestId: "one" });
+  });
+
+  describe("inside a transaction", () => {
+    const inTransaction = async (req: PayloadRequest, run: () => Promise<unknown>) => {
+      req.transactionID = "open";
+      try {
+        return { result: await run(), isOpen: req.transactionID === "open" };
+      } finally {
+        delete req.transactionID;
+      }
+    };
+
+    it("keeps it open when a document is missing or may not be read", async () => {
+      const missing = { collection: "pages", id: 999_999 } as const;
+      const read = system(editorReq, "read pages for a test", ["pages"]);
+      for (const id of [missing.id, ""]) {
+        expect(
+          await inTransaction(editorReq, () => read.findByIDOrNull({ ...missing, id }))
+        ).toEqual({ result: null, isOpen: true });
+      }
+      for (const run of [
+        () => caller(customerReq).findByIDOrNull(missing),
+        () => caller(customerReq).find({ collection: "pages" }),
+      ]) {
+        expect((await inTransaction(customerReq, run)).isOpen).toBe(true);
+      }
+    });
+
+    it("never hides a refusal that rolled it back", async () => {
+      await expect(
+        inTransaction(customerReq, () => caller(customerReq).count({ collection: "pages" }))
+      ).rejects.toThrow(/not allowed/u);
+    });
+  });
+
   it("updates fields of the published document and leaves the draft as the latest version", async () => {
     const { payload } = booted;
     const page = await payload.create({
@@ -308,6 +367,48 @@ describe("system", () => {
     ).toBe(false);
   });
 
+  it("reads what is stored, without the hooks and the trash of the collection", async () => {
+    const { payload } = booted;
+    const page = await payload.create({
+      collection: "pages",
+      data: { title: "Stored", secretNote: "kept", _status: "published" },
+      overrideAccess: true,
+    });
+    await payload.update({
+      collection: "pages",
+      id: page.id,
+      data: { title: "Stored draft" },
+      draft: true,
+      overrideAccess: true,
+    });
+    const pages = system(editorReq, "read stored pages for a test", ["pages"]);
+    const where = { id: { equals: page.id } };
+    expect(await pages.findStored({ collection: "pages", where })).toMatchObject([
+      { id: page.id, title: "Stored", secretNote: "kept" },
+    ]);
+    expect(await pages.findStored({ collection: "pages", where, draft: true })).toMatchObject([
+      { id: page.id, title: "Stored draft" },
+    ]);
+    await expect(pages.findStored({ collection: "users" as "pages", where })).rejects.toThrow(
+      /not allowed on "users"/u
+    );
+  });
+
+  it("locks a document without changing what it holds", async () => {
+    const { payload } = booted;
+    const pages = system(editorReq, "lock a page for a test", ["pages"]);
+    const where = { id: { equals: ownPageId } };
+    const [before] = await pages.findStored({ collection: "pages", where });
+    await pages.lockUntilCommit("pages");
+    await pages.lockDocument({ collection: "pages", id: ownPageId });
+    const [after] = await pages.findStored({ collection: "pages", where });
+    expect({ ...after, updatedAt: null }).toEqual({ ...before, updatedAt: null });
+    expect((await payload.findByID({ collection: "pages", id: ownPageId })).title).toBe("Own");
+    await expect(
+      pages.lockDocument({ collection: "users" as "pages", id: ownPageId })
+    ).rejects.toThrow(/not allowed on "users"/u);
+  });
+
   it("refuses updatePublishedWithoutDraft outside its slugs, fields and value types", async () => {
     const pages = system(editorReq, "probe the published-field write for a test", ["pages"]);
     const id = ownPageId;
@@ -316,14 +417,10 @@ describe("system", () => {
     ).rejects.toThrow(/not allowed on "users"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { missing: 1 } })
-    ).rejects.toThrow(/scalar fields; "missing"/u);
+    ).rejects.toThrow(/stored fields outside rows and localized groups, and no points; "missing"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { owner: "1" } })
     ).rejects.toThrow(/"owner" takes a number/u);
-    const notes = system(editorReq, "probe a collection without drafts", ["notes-log"]);
-    await expect(
-      notes.updatePublishedWithoutDraft({ collection: "notes-log", id, data: { text: "x" } })
-    ).rejects.toThrow(/only for collections with drafts/u);
   });
 });
 

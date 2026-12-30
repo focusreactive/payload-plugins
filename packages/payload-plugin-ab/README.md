@@ -16,6 +16,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - **Variants are pages.** A variant is a copy of the original in the same collection, linked by `_abVariantOf`.
   Variant documents are hidden from the list view.
 - **Variants panel in the admin.** The sidebar of an original page lists its variants with percentage inputs, and editors add, delete and stop tests there.
+- **Fields that stay the original's.** `inheritedFields` lists what a variant may not change, such as a price; the plugin keeps those values equal to the original's.
 - **Traffic split through drafts.** Percentage edits are staged on the original page.
   **Save draft** writes them to the variants' drafts, and **Publish** applies them to live traffic.
 - **Edge routing from a manifest.** On every save or delete, hooks rebuild a JSON manifest keyed by URL path and write it to a storage adapter, a Payload global or Vercel Global Config.
@@ -33,6 +34,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - Node 22.22 or later.
 - [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
   Your project's access policy file decides who may create variants and who may change the traffic split.
+  Update it together with this plugin: an older guard refuses the locked slug and `inheritedFields` as "hand-written field access".
 - `@vercel/global-config` for the Vercel Global Config adapter.
 
 ## Quick start
@@ -134,9 +136,10 @@ The plugin injects into every configured collection:
 - a **"Variant of"** relationship in the sidebar of variant pages
 - the `_abVariantOf` and `_abPassPercentage` fields, hidden from editors
 - `admin.baseListFilter` to hide variant documents from the list view
-- `beforeChange`, `afterChange`, `beforeDelete` and `afterDelete` hooks
+- `beforeChange`, `afterOperation` and `beforeDelete` hooks
 
 Upload and auth collections cannot have variants; the plugin refuses to start with one configured.
+"Add variant" copies the page with Payload's own Duplicate, so it needs a collection where that works: without `disableDuplicate` and without a custom `id` field.
 
 ### Step 3: wire up middleware
 
@@ -147,7 +150,11 @@ import type { NextRequest } from "next/server";
 import { createResolveAbRewrite } from "@focus-reactive/payload-plugin-ab/middleware";
 import { payloadGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/payload-global";
 
-const storage = payloadGlobalAdapter({
+const storage = payloadGlobalAdapter<{
+  bucket: string;
+  rewritePath: string;
+  passPercentage: number;
+}>({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "",
 });
 
@@ -169,6 +176,8 @@ export const config = {
 };
 ```
 
+Replace `api` in the `matcher` when your Payload REST API has another route: the middleware reads the manifest from that API, so it must never run for it.
+
 ## How it works
 
 Variants live inside the same collection as the original page:
@@ -184,7 +193,7 @@ On every save or delete, hooks rebuild the **variant manifest**, a plain JSON ob
 Next.js middleware reads the manifest at the edge to rewrite the request before any rendering happens.
 
 ```
-Payload Admin  →  afterChange / afterDelete hooks  →  Storage Adapter
+Payload Admin  →  afterOperation hook  →  Storage Adapter
                                                               ↓
                                          { "/about": [variantA, variantB] }
                                                               ↓
@@ -238,6 +247,107 @@ For each original page with published variants, it holds the path of the page an
 These are published pages that visitors can already reach, so the manifest discloses nothing more, as long as a custom `generateVariantData` returns only routing data.
 Whatever `generateVariantData` returns is public.
 
+## Fields that belong to the original
+
+A test compares versions of the content, so some fields, such as a product's price, must be the same in every variant.
+List them per collection in `inheritedFields`:
+
+```ts
+abTestingPlugin({
+  // ...
+  collections: {
+    products: {
+      generatePath,
+      inheritedFields: {
+        price: "readOnly", // shown on a variant, disabled
+        currency: "hidden", // not shown on a variant
+        "meta.canonical": "readOnly", // a field of a named group or tab
+      },
+    },
+    pages: { generatePath }, // no list: only the slug is locked
+  },
+});
+```
+
+### Which fields to list
+
+| The field | List it? |
+| --- | --- |
+| must be the same in every variant: price, currency, stock, category | yes |
+| is computed by a hook from a listed field: price with tax | yes, together with that field |
+| is computed by a hook from the variant's own content: reading time, search text | no, the hook keeps working on the variant |
+| is what the test compares: title, sections, call to action | no |
+| is the slug or the tenant | no, the plugin always manages them |
+
+Any stored field can be listed: a number, a relationship, a date with its time zone, a localized field, a group, or a whole array or blocks field.
+
+### What the plugin does
+
+- **On a variant, the original's value always stays.** This is a rule of the test, not of a role: it holds for an admin, for a request over REST, GraphQL or MCP, for code that runs with access off and for the project's own hooks.
+  Such a write succeeds and saves the other fields.
+- **To change the value, change the original and publish it.** The hooks and the access rules of the field work there as usual, and all variants take the result, in every locale.
+  Whoever may update the original changes these fields in its variants too, also in variants they may not update themselves.
+- **Drafts stay drafts.** A draft save of a published original changes no variant, and values of an original that is not published reach only the drafts of its variants.
+  A variant with unpublished edits gets the new values in its draft and in its published version, and its other edits stay unpublished.
+- **A new variant starts with the original's values**, also when it is created or linked over the API with other values.
+  Variants that existed before you listed a field get them the next time the original or the variant is saved.
+- **Turning an existing page into a variant needs the right to change every listed field**, because the page takes the original's values and keeps them when it is unlinked again.
+  Creating a new variant does not need that right.
+- **A translation of a variant is its own.** Visitors of a locale see the original until the variant's own required fields are filled in there.
+  The original's values are up to date in it from the start, so the form shows them when you translate the variant.
+- `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
+
+### What can go wrong
+
+A wrong list cannot break a running site: with generated Payload types an unknown path is a type error, and the plugin refuses to start, and says what to do, when a listed field:
+
+- does not exist, for example because the plugin that adds it is registered after this one
+- is the slug or the tenant field, which the plugin already manages
+- is inside array or blocks rows, or inside a localized group: list the whole field
+- is `unique`, holds a unique field or is part of a unique index of the collection, because two documents cannot share the value
+- is virtual or a `point`, or has an `afterRead` hook on it or on a group around it, because its stored value cannot be copied
+
+It also refuses `inheritedFields` together with the experimental `localizeStatus` of drafts.
+
+Six cases depend on your project:
+
+- **A variant refuses a value**, for example because a required field of the variant is empty.
+  Publishing the original then fails with an error that names the variant; fix that variant and publish again.
+  Someone who may not read the variant gets an error without its id and fields, and the server log has the details.
+  With database transactions on, nothing is saved, also when the original was one of many in a bulk update.
+  Without them, the other pages of a bulk update are saved and synced, and the answer lists this one under `errors`.
+- **A variant has unpublished edits.** Its published version is updated without running the collection's hooks, because running them would publish the edits.
+  A hook that revalidates a cache does not run for it, and a computed field that is not listed keeps its old value there until the variant is published.
+  That is why a field computed from a listed field belongs in the list.
+- **A field hook writes to its neighbours.** The plugin sets a listed field in that field's own `beforeChange` hook.
+  A `beforeChange` hook of another field that awaits something and then writes `siblingData.price` runs after it, so change a listed field in its own hook or in a collection hook.
+  The slug of a variant is set in the same way, so a hook of another field that awaits something and then writes the slug, such as an async `slugify` of Payload's `slugField()`, must skip documents with `_abVariantOf`.
+  The hooks of the fields inside a listed group or array also run after it: list the fields of a group one by one when they have hooks, and let a hook inside a row compute only from that row.
+- **The collection has an `afterRead` hook.** The plugin copies what a read returns, so this hook must not change a listed field.
+- **Publishing needs an approval in `payload-plugin-workflows`.** What the plugin itself writes to a variant, that is the listed fields, its slug and its share, was approved on the original, so the plugin saves the variant with that plugin's bypass flag and does not ask again.
+  The flag names only that variant, so it needs the version of `payload-plugin-workflows` released together with this one; an older one asks for the approval.
+- **Two saves meet.** Code of your project that saves an original and its variant with the same `req` must await one save before it starts the other; do not put them in one `Promise.all`.
+  When a hook of your project saves the original while the plugin is writing its variants, they take that change at the next save of the original.
+  On Postgres, saving an original and its variant in two requests at the same moment can end in a deadlock: the database rolls one of them back with an error, and saving again works.
+
+- **A hook fails after the original is stored.** The plugin writes the variants once the whole save has succeeded.
+  With database transactions on, the failed save is undone.
+  Without them the original keeps the new value, and the variants take it the next time the original is saved.
+
+### The tenant of a page with variants
+
+With `tenantField` set, a variant is always in the tenant of its original.
+A page that has variants cannot move to another tenant: delete the variants first, also from the trash.
+When code with access off moves it anyway, the variants left behind no longer receive its values, so nothing from the new tenant shows up in the old one.
+
+### The slug of a variant
+
+In a project with a localized slug, a variant gets such an address in every locale in which it is translated and the original has a slug.
+The slug of a variant is always locked in the same way, so a hook that builds the slug from the title does not change it.
+Only a page that stops being a variant can take another slug.
+Restoring an old version of a variant brings back the slugs it had then in the other locales.
+A variant is a separate document, so it needs an address of its own for the middleware, `<original slug>--<6 random characters>`; visitors only see the original's URL.
+
 ## SEO
 
 A variant is a separate published document that visitors reach through a rewrite of the original path.
@@ -288,7 +398,7 @@ When the published shares exceed 99%, the plugin leaves that page out of the man
 - **Publish or save:** the page's manifest entries are rebuilt from its published variants, in every locale.
 - **Path change:** the entry under the old path is removed.
 - **Unpublish:** the page's manifest entries are removed and its published variants are unpublished, so no variant stays live without its original.
-- **Delete:** its variants are deleted, and its manifest entries and experiment records are removed.
+- **Delete:** its variants are deleted, also those in the trash, and its manifest entries and experiment records are removed.
 - **A variant moves to another original page:** the entries of both pages are rebuilt.
 
 ## Configuration reference
@@ -299,7 +409,7 @@ When the published shares exceed 99%, the plugin leaves that page out of the man
 // abTestingPlugin<TVariantData>(options) ties the storage adapter and generateVariantData to one variant type.
 interface AbTestingPluginConfig<TVariantData extends object = object> {
   storage: StorageAdapter<TVariantData>;
-  collections: Record<string, CollectionABConfig<TVariantData>>;
+  collections: { [TSlug in CollectionSlug]?: CollectionABConfig<TVariantData, TSlug> };
   access: { createVariant: Gate; splitTraffic: Gate; mcp?: { createVariant?: Gate } }; // required: accessPolicy.plugins.ab
   enabled?: boolean; // default: true; when false, only the plugin's own collection and global are registered
   debug?: boolean; // show the experiments collection in the admin. default: false
@@ -310,9 +420,10 @@ interface AbTestingPluginConfig<TVariantData extends object = object> {
 ### CollectionABConfig
 
 ```ts
-interface CollectionABConfig<TVariantData = DefaultVariantData> {
+interface CollectionABConfig<TVariantData = DefaultVariantData, TSlug = CollectionSlug> {
   /**
    * Name of the top-level field that holds the slug. Variant slugs are `{original}--{random}`.
+   * It may sit inside a row, a collapsible, an unnamed group or an unnamed tab.
    * Default: 'slug'
    */
   slugField?: string;
@@ -322,6 +433,12 @@ interface CollectionABConfig<TVariantData = DefaultVariantData> {
    * A variant always has its original's tenant; a write that would change that is refused.
    */
   tenantField?: string;
+
+  /**
+   * Fields a variant always takes from its original, by field path.
+   * "readOnly" shows the field disabled on a variant, "hidden" does not show it.
+   */
+  inheritedFields?: { [path: string]: "readOnly" | "hidden" };
 
   /**
    * Returns the URL path used as the manifest key; it must start with '/'.
@@ -367,8 +484,8 @@ type StorageAdapter<TVariantData extends object> =
 ```
 
 Implement the second shape to use any backend, such as Redis, Upstash or Vercel KV.
-Manifest writes from one server process run one at a time.
-Writes from several server processes at the same moment can still overwrite each other's keys; the next save of an affected page writes its entry again.
+The plugin rebuilds one test at a time: with transactions on Postgres in all server processes, and without transactions in one process.
+In the other cases two processes can write at the same moment, so `write` and `clear` must not drop each other's keys; if that happens, the next save of an affected page writes its entry again.
 
 ## Storage adapters
 
@@ -523,7 +640,11 @@ import { ExperimentTracker } from "@focus-reactive/payload-plugin-ab/analytics/c
 import { resolveAbCookieNames } from "@focus-reactive/payload-plugin-ab/middleware";
 
 export default async function Page({ params }) {
-  const experimentId = `/${params.locale}/${params.slug}`;
+  const { locale, slug } = await params;
+  const page = await findPage({ locale, slug, depth: 1 }); // your own query
+  // A variant is served on the path of its original, and the cookies are named after that path.
+  const original = typeof page._abVariantOf === "object" && page._abVariantOf ? page._abVariantOf : page;
+  const experimentId = `/${locale}/${original.slug}`;
   const { variantCookieName, visitorCookieName } = resolveAbCookieNames(undefined, experimentId);
 
   return (
@@ -544,11 +665,13 @@ Props:
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `experimentId` | `string` | Yes | Manifest key (URL path, e.g. `/en/about`) |
+| `experimentId` | `string` | Yes | Manifest key: the path of the original page (e.g. `/en/about`), also on a variant |
 | `variantCookieName` | `string` | No | Override the cookie name for variant bucket (use `resolveAbCookieNames`) |
 | `visitorCookieName` | `string` | No | Override the cookie name for visitor ID (use `resolveAbCookieNames`) |
 
 ## Multi-tenant support
+
+With `@payloadcms/plugin-multi-tenant`, remove the `/populate-tenant-options` endpoint it adds to the tenants collection, or the access policy refuses to start; `apps/multi-tenancy-demo` in this repository shows how.
 
 ```ts
 abTestingPlugin({
@@ -556,7 +679,7 @@ abTestingPlugin({
   access: accessPolicy.plugins.ab,
   collections: {
     pages: {
-      tenantField: "tenant", // dot-notation path to the tenant field
+      tenantField: "tenant", // dot-notation path to a field that holds one tenant, not localized
       generatePath: ...,
     },
   },

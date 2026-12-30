@@ -446,3 +446,65 @@ describe("completeness", () => {
     );
   });
 });
+
+describe("one access object on fields of two collections", () => {
+  it("gives each field the rule of its own collection", async () => {
+    const access = {};
+    const config = await withAccessPolicy(
+      {
+        ...policy,
+        collections: {
+          ...policy.collections,
+          pages: { ...policy.collections.pages, fields: { shared: { update: isAdmin } } },
+          customers: { ...policy.collections.customers, fields: { shared: { update: isEditor } } },
+        },
+      } as never,
+      buildFixtureConfig(temporaryDirectory(), {
+        extend: (fixture) => ({
+          ...fixture,
+          collections: fixture.collections?.map((collection) =>
+            ["pages", "customers"].includes(collection.slug)
+              ? {
+                  ...collection,
+                  fields: [...collection.fields, { name: "shared", type: "text", access }],
+                }
+              : collection
+          ),
+        }),
+      })
+    );
+    const ruleIn = (slug: string) => {
+      const fields = config.collections.find((collection) => collection.slug === slug)?.fields;
+      const field = fields?.find((entry) => "name" in entry && entry.name === "shared");
+      return (field as { access: { update: unknown } }).access.update;
+    };
+    expect([ruleIn("pages"), ruleIn("customers")]).toEqual([isAdmin, isEditor]);
+  });
+});
+
+describe("one access object on two globals", () => {
+  it("gives each global the rules of its own entry", async () => {
+    const access = {};
+    const config = await withAccessPolicy(
+      {
+        ...policy,
+        globals: {
+          ...policy.globals,
+          secrets: { read: isAdmin, update: isAdmin },
+          footer: { read: isEditor, update: isEditor },
+        },
+      } as never,
+      buildFixtureConfig(temporaryDirectory(), {
+        extend: (fixture) => ({
+          ...fixture,
+          globals: [
+            ...(fixture.globals ?? []),
+            ...["secrets", "footer"].map((slug) => ({ slug, access, fields: [] })),
+          ],
+        }),
+      })
+    );
+    const readOf = (slug: string) => config.globals.find((global) => global.slug === slug)?.access;
+    expect([readOf("secrets")?.read, readOf("footer")?.read]).toEqual([isAdmin, isEditor]);
+  });
+});

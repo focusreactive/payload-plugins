@@ -8,5 +8,9 @@ export function getCookie(name: string) {
 
   const value = match[1];
 
-  return value != null ? decodeURIComponent(value) : null;
+  try {
+    return value != null ? decodeURIComponent(value) : null;
+  } catch {
+    return null;
+  }
 }

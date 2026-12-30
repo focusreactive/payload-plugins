@@ -23,7 +23,13 @@ const entry = (over: Partial<VariantPercentageEntry> = {}): VariantPercentageEnt
 });
 
 const apply = (system: never, over: Partial<VariantPercentageEntry>, isPublish = true) =>
-  applyVariantPercentage({ collectionSlug: "pages", entry: entry(over), isPublish, system });
+  applyVariantPercentage({
+    collectionSlug: "pages",
+    entry: entry(over),
+    isPublish,
+    system,
+    context: {},
+  });
 
 describe("applyVariantPercentage", () => {
   it("writes only the draft when the original is saved as a draft", async () => {

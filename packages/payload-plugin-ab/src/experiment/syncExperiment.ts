@@ -1,4 +1,4 @@
-import type { CollectionSlug, TypedLocale, Where } from "payload";
+import type { Where } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
 import {
@@ -7,21 +7,26 @@ import {
   AB_VARIANT_OF_FIELD,
   DEFAULT_SLUG_FIELD,
 } from "../constants";
-import { manifestStore } from "../manifest/store";
+import { isLocalized } from "../inheritance/fieldValue";
+import { isTranslatedTo } from "../inheritance/translatedLocales";
+import { manifestStore, withManifestLock } from "../manifest/store";
 import { getLocales } from "../utils/getLocales";
 import { isValidPercentage } from "../utils/percentage";
-import { type AbSystem, type ExperimentContext, experimentsSlugOf, inCascade } from "./context";
-
-type Doc = Record<string, unknown>;
-type Id = number | string;
-
-interface ExperimentRecord {
-  id: Id;
-  manifestKey: string;
-  parentDocId: string;
-  parentCollection: string;
-  locale?: string | null;
-}
+import {
+  type AbSystem,
+  cascadeContext,
+  type ExperimentContext,
+  experimentsSlugOf,
+} from "./context";
+import {
+  type Doc,
+  findAll,
+  type Id,
+  isOwnedBy,
+  manifestKeyOf,
+  ownerOf,
+  recordsOf,
+} from "./records";
 
 const draftsEnabled = ({ req, collection }: ExperimentContext) =>
   hasDraftsEnabled(req.payload.collections[collection]?.config ?? {});
@@ -29,29 +34,32 @@ const draftsEnabled = ({ req, collection }: ExperimentContext) =>
 const published = (ctx: ExperimentContext): Where[] =>
   draftsEnabled(ctx) ? [{ _status: { equals: "published" } }] : [];
 
-const findAll = async (
+/** Leaves out the variants that a visitor would not reach or could not read in this locale: without a slug of its own there, a variant leads to a missing page or back to the original. */
+const servedIn = async (
+  ctx: ExperimentContext,
   system: AbSystem,
-  collection: CollectionSlug,
-  where: Where,
-  locale?: string
-): Promise<Doc[]> => {
-  const { docs } = await system.find({
-    collection,
-    where,
-    draft: false,
-    pagination: false,
-    ...(locale ? { locale: locale as TypedLocale } : {}),
-  });
-  return docs as unknown as Doc[];
+  { parent, key, variants, locale }: { parent: Doc; key: string; variants: Doc[]; locale?: string }
+) => {
+  const { generateVariantData, generatePath, slugField = DEFAULT_SLUG_FIELD } = ctx.abConfig;
+  const reachable = generateVariantData
+    ? variants
+    : variants.filter((doc) => generatePath({ doc, locale }) !== key);
+  const { localization } = ctx.req.payload.config;
+  const fields = ctx.req.payload.collections[ctx.collection]?.config.flattenedFields ?? [];
+  if (!(locale && localization) || reachable.length === 0) return reachable;
+  const isSlugLocalized = fields.some(
+    (field) => field.name === slugField && isLocalized(field, ctx.req.payload)
+  );
+  const isTranslated = async (doc: Doc) =>
+    (!isSlugLocalized || Boolean((doc[slugField] as Record<string, unknown> | null)?.[locale])) &&
+    (locale === localization.defaultLocale || (await isTranslatedTo(locale, fields, doc, ctx.req)));
+  const where = { id: { in: [parent, ...reachable].map(({ id }) => id) } };
+  const translated = new Set<unknown>();
+  for (const doc of await system.findStored({ collection: ctx.collection, where })) {
+    if (await isTranslated(doc)) translated.add(doc.id);
+  }
+  return translated.has(parent.id) ? reachable.filter(({ id }) => translated.has(id)) : reachable;
 };
-
-const recordsOf = async (ctx: ExperimentContext, system: AbSystem, parentId: Id) =>
-  (await findAll(system, experimentsSlugOf(ctx.options), {
-    and: [
-      { parentDocId: { equals: String(parentId) } },
-      { parentCollection: { equals: ctx.collection } },
-    ],
-  })) as unknown as ExperimentRecord[];
 
 const variantDataOf = (ctx: ExperimentContext, parent: Doc, variants: Doc[], locale?: string) => {
   const shares = variants.map((variant) => variant[AB_PASS_PERCENTAGE_FIELD]);
@@ -80,21 +88,6 @@ const variantDataOf = (ctx: ExperimentContext, parent: Doc, variants: Doc[], loc
   });
 };
 
-const manifestKeyOf = (ctx: ExperimentContext, doc: Doc, locale?: string) => {
-  const key = ctx.abConfig.generatePath({ doc, locale });
-  return typeof key === "string" && key.startsWith("/") ? key : null;
-};
-
-const ownerOf = async (ctx: ExperimentContext, system: AbSystem, manifestKey: string) => {
-  const [owner] = (await findAll(system, experimentsSlugOf(ctx.options), {
-    manifestKey: { equals: manifestKey },
-  })) as unknown as ExperimentRecord[];
-  return owner;
-};
-
-const isOwnedBy = (ctx: ExperimentContext, parentId: Id, owner: ExperimentRecord) =>
-  owner.parentDocId === String(parentId) && owner.parentCollection === ctx.collection;
-
 const claimKey = async (
   ctx: ExperimentContext,
   system: AbSystem,
@@ -113,51 +106,68 @@ const claimKey = async (
       locale: locale ?? null,
       startedAt: new Date().toISOString(),
     },
+    depth: 0,
   });
   return true;
 };
 
-const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, parentId: Id) => {
-  if (!draftsEnabled(ctx)) {
-    return;
-  }
+const publishedPage = async (
+  ctx: ExperimentContext,
+  system: AbSystem,
+  id: Id,
+  locale: string | undefined
+) => {
+  const where = { and: [{ id: { equals: id } }, ...published(ctx)] };
+  const [page] = await findAll(system, ctx.collection, where, { locale });
+  return page;
+};
+
+/** Takes the variants of a page offline when the page itself is not online in any locale. */
+export const unpublishWithOriginal = async (ctx: ExperimentContext, parentId: Id) => {
+  if (!draftsEnabled(ctx)) return;
+  const system = ctx.system("unpublish the variants of a page that is not published");
   const variants = await findAll(system, ctx.collection, {
     and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)],
   });
-  await inCascade(ctx.req, async () => {
-    for (const variant of variants) {
-      await system.update({
-        collection: ctx.collection,
-        id: variant.id as Id,
-        data: { _status: "draft" },
-      });
-    }
-  });
+  if (variants.length === 0) return;
+  for (const locale of getLocales(ctx.req.payload)) {
+    if (await publishedPage(ctx, system, parentId, locale)) return;
+  }
+  for (const { id } of variants) {
+    await system.update({
+      collection: ctx.collection,
+      id: id as Id,
+      data: { _status: "draft" },
+      // Checks only the status: a variant with unfinished content must not keep the page online.
+      unpublishAllLocales: true,
+      depth: 0,
+      context: cascadeContext(ctx, [parentId, id]),
+    });
+  }
 };
 
-export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
-  const system = ctx.system("rebuild the A/B manifest from published pages");
-  const store = manifestStore(ctx.options.storage, ctx.system("write the A/B manifest"));
+const rebuild = async (ctx: ExperimentContext, system: AbSystem, parentId: Id) => {
+  const store = manifestStore(ctx);
   const records = await recordsOf(ctx, system, parentId);
-  let live = false;
+  const keys = new Set<string>();
 
   for (const locale of getLocales(ctx.req.payload)) {
-    const [parent] = await findAll(
-      system,
-      ctx.collection,
-      { and: [{ id: { equals: parentId } }, ...published(ctx)] },
-      locale
-    );
+    const parent = await publishedPage(ctx, system, parentId, locale);
     const key = parent ? manifestKeyOf(ctx, parent, locale) : null;
-    live ||= Boolean(parent);
+    if (key) keys.add(key);
 
     if (parent && key) {
-      const variants = await findAll(
-        system,
-        ctx.collection,
-        { and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)] },
-        locale
-      );
+      const variants = await servedIn(ctx, system, {
+        parent,
+        key,
+        locale,
+        variants: await findAll(
+          system,
+          ctx.collection,
+          { and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)] },
+          { locale }
+        ),
+      });
       const data = variants.length > 0 ? variantDataOf(ctx, parent, variants, locale) : null;
       const recorded = records.some((record) => record.manifestKey === key);
       if (data && data.length > 0) {
@@ -172,57 +182,27 @@ export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
         await store.clear(key);
       }
     }
-
-    for (const record of records) {
-      if ((record.locale ?? undefined) === locale && record.manifestKey !== key) {
-        await store.clear(record.manifestKey);
-        await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id });
-      }
-    }
   }
 
-  if (!live) {
-    await unpublishVariants(ctx, system, parentId);
-  }
-};
-
-const deletedVariantsKey = (ctx: ExperimentContext, parentId: Id) =>
-  `abVariantsOf:${ctx.collection}:${String(parentId)}`;
-
-/** Remembers a parent's variants before it is deleted: the database drops their link along with the parent. */
-export const rememberVariants = async (ctx: ExperimentContext, parentId: Id) => {
-  const system = ctx.system("find the variants of a page that is being deleted");
-  const variants = await findAll(system, ctx.collection, {
-    [AB_VARIANT_OF_FIELD]: { equals: parentId },
-  });
-  ctx.req.context[deletedVariantsKey(ctx, parentId)] = variants.map((variant) => variant.id as Id);
-};
-
-export const removeExperiment = async (ctx: ExperimentContext, parent: Doc) => {
-  const system = ctx.system("remove the variants and manifest entries of a deleted page");
-  const store = manifestStore(ctx.options.storage, ctx.system("write the A/B manifest"));
-  const parentId = parent.id as Id;
-  const records = await recordsOf(ctx, system, parentId);
-  const keys = new Set(records.map((record) => record.manifestKey));
-  const locale = ctx.req.locale && ctx.req.locale !== "all" ? ctx.req.locale : undefined;
-  const ownKey = manifestKeyOf(ctx, parent, locale);
-  if (ownKey && !keys.has(ownKey)) {
-    const owner = await ownerOf(ctx, system, ownKey);
-    if (!owner || isOwnedBy(ctx, parentId, owner)) {
-      keys.add(ownKey);
-    }
-  }
-  for (const key of keys) {
-    await store.clear(key);
-  }
-  const variantIds = (ctx.req.context[deletedVariantsKey(ctx, parentId)] as Id[] | undefined) ?? [];
-  ctx.req.context[deletedVariantsKey(ctx, parentId)] = undefined;
-  await inCascade(ctx.req, async () => {
-    for (const id of variantIds) {
-      await system.delete({ collection: ctx.collection, id });
-    }
-  });
   for (const record of records) {
-    await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id });
+    if (keys.has(record.manifestKey)) continue;
+    await store.clear(record.manifestKey);
+    await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id, depth: 0 });
+  }
+};
+
+export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
+  const system = ctx.system("rebuild the A/B manifest from published pages");
+  const variants = await findAll(
+    system,
+    ctx.collection,
+    { [AB_VARIANT_OF_FIELD]: { equals: parentId } },
+    { trash: true }
+  );
+  // Most saved pages have no test and do not have to wait for the lock.
+  if (variants.length > 0 || (await recordsOf(ctx, system, parentId)).length > 0) {
+    await withManifestLock(ctx, () => rebuild(ctx, system, parentId));
+    // Again, because a variant can have been published while this save waited.
+    await unpublishWithOriginal(ctx, parentId);
   }
 };

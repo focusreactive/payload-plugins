@@ -18,9 +18,11 @@ export function PageClient({ initialData, serverURL }: Props) {
     serverURL,
   });
 
+  const original = typeof data._abVariantOf === "object" ? data._abVariantOf : null;
+
   return (
     <div>
-      <ExperimentTracker experimentId={`/${data.slug}`} />
+      <ExperimentTracker experimentId={`/${(original ?? data).slug}`} />
       <RenderBlocks blocks={data.sections ?? []} />
     </div>
   );

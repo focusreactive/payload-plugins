@@ -37,8 +37,9 @@ export const TICK_TASK = "workflowsPluginTick";
 
 /**
  * `req.context` key: when `true`, the plugin's guards let the write through (an effect handler
- * publishing as part of the workflow). A write it lets through a guard that would have held it is
- * recorded on the run (`guard-bypassed`).
+ * publishing as part of the workflow). A list of `"collection:id"` lets through only the writes to
+ * those documents, not what a hook saves on the same request. A write it lets through a guard that
+ * would have held it is recorded on the run (`guard-bypassed`).
  */
 export const WORKFLOW_BYPASS = "workflowBypass";
 

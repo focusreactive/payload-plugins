@@ -1,8 +1,8 @@
-import type { System } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionSlug, GlobalSlug } from "payload";
+import type { GlobalSlug } from "payload";
 
-import type { StorageAdapter } from "../types/config";
+import type { ExperimentContext } from "../experiment/context";
 import type { Manifest } from "../types/manifest";
+import { isInTransaction } from "../utils/runEach";
 import { serialQueue } from "../utils/serialQueue";
 
 export interface ManifestStore {
@@ -10,13 +10,17 @@ export interface ManifestStore {
   clear(path: string): Promise<void>;
 }
 
-const queues = new Map<string, ReturnType<typeof serialQueue>>();
+const serialized = serialQueue();
 
-// Each write rewrites the whole manifest, so writes from one process run one at a time to not drop each other's keys.
-const serialized = <T>(slug: string, run: () => Promise<T>): Promise<T> => {
-  const queue = queues.get(slug) ?? serialQueue();
-  queues.set(slug, queue);
-  return queue(run);
+/** Runs one rebuild of a test at a time. Each one reads the pages first and then rewrites the whole manifest, so two at once would drop each other's changes. */
+export const withManifestLock = async <T>(
+  { req, system }: ExperimentContext,
+  run: () => Promise<T>
+): Promise<T> => {
+  // In a transaction the queue is not enough: it moves on before the commit, and the next save would not see this one.
+  if (!(await isInTransaction(req))) return await serialized(run);
+  await system("wait for other saves that change the A/B manifest").lockUntilCommit("manifest");
+  return await run();
 };
 
 const asManifest = (value: unknown): Manifest =>
@@ -24,18 +28,15 @@ const asManifest = (value: unknown): Manifest =>
     ? { ...(value as Manifest) }
     : {};
 
-const globalStore = (
-  slug: GlobalSlug,
-  system: System<CollectionSlug | GlobalSlug>
-): ManifestStore => {
-  const change = (edit: (manifest: Manifest) => Manifest | null) =>
-    serialized(slug, async () => {
-      const current = await system.findGlobal({ slug });
-      const manifest = edit(asManifest((current as { manifest?: unknown }).manifest));
-      if (manifest) {
-        await system.updateGlobal({ slug, data: { manifest } });
-      }
-    });
+const globalStore = (slug: GlobalSlug, { system: systemFor }: ExperimentContext) => {
+  const system = systemFor("write the A/B manifest");
+  const change = async (edit: (manifest: Manifest) => Manifest | null) => {
+    const current = await system.findGlobal({ slug, depth: 0 });
+    const manifest = edit(asManifest((current as { manifest?: unknown }).manifest));
+    if (manifest) {
+      await system.updateGlobal({ slug, data: { manifest }, depth: 0 });
+    }
+  };
   return {
     write: (path, variants) =>
       change((manifest) =>
@@ -51,16 +52,16 @@ const globalStore = (
         const { [path]: _cleared, ...rest } = manifest;
         return rest;
       }),
-  };
+  } satisfies ManifestStore;
 };
 
-export const manifestStore = (
-  storage: StorageAdapter,
-  system: System<CollectionSlug | GlobalSlug>
-): ManifestStore =>
-  storage.globalSlug !== undefined
-    ? globalStore(storage.globalSlug as GlobalSlug, system)
+/** Use it only inside `withManifestLock`. */
+export const manifestStore = (ctx: ExperimentContext): ManifestStore => {
+  const { storage } = ctx.options;
+  return storage.globalSlug !== undefined
+    ? globalStore(storage.globalSlug as GlobalSlug, ctx)
     : {
         write: (path, variants) => storage.write(path, variants),
         clear: (path) => storage.clear(path),
       };
+};

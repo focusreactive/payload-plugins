@@ -22,22 +22,13 @@ export function vercelGlobalAdapter<TVariantData extends object>(
 
   const manifestKey = config.manifestKey ?? "ab-testing";
   const readManifest = createManifestReader<TVariantData>(config.configURL, manifestKey);
-  let localCache: Manifest<TVariantData> | null = null;
   const serialized = serialQueue();
-
-  async function getManifest() {
-    if (localCache === null) {
-      localCache = await readManifest({ consistentRead: true });
-    }
-
-    return localCache;
-  }
 
   const change = (edit: (manifest: Manifest<TVariantData>) => Manifest<TVariantData>) =>
     serialized(async () => {
-      const updated = edit(await getManifest());
-      await updateGlobalConfig(config, manifestKey, updated);
-      localCache = updated;
+      // Read before every write, because another server can have changed it since.
+      const stored = await readManifest({ consistentRead: true });
+      await updateGlobalConfig(config, manifestKey, edit(stored));
     });
 
   return {

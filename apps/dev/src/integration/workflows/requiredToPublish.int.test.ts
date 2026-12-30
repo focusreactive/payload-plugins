@@ -350,6 +350,14 @@ describe("requiredToPublish", () => {
     );
   });
 
+  it("a bypass that names documents lets through only those", async () => {
+    const named = await createDraft(NOTES, "Named");
+    const other = await createDraft(NOTES, "Other");
+    const context = { [WORKFLOW_BYPASS]: [`${NOTES}:${named.id}`] };
+    expect(await publish(NOTES, other.id, { context })).toEqual(refused(NONE));
+    expect(await publish(NOTES, named.id, { context })).toBe("published");
+  });
+
   it("with two required workflows, both must be completed, and both are used", async () => {
     const brief = await createDraft(BRIEFS, "Brief");
     const first = await approved("signoff", BRIEFS, brief.id);

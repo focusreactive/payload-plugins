@@ -1,5 +1,7 @@
-import type { CollectionConfig, Field, FieldHook, Where } from "payload";
+import type { CollectionConfig, Condition, Field, FieldHook, Where } from "payload";
 import type { CollectionABConfig } from "../types/config";
+import { patchField } from "./fieldPaths";
+import { isVariant } from "./isVariant";
 import { isValidPercentage } from "./percentage";
 import {
   AB_MAX_VARIANT_TOTAL,
@@ -11,36 +13,45 @@ import {
 
 const VARIANTS_FIELD_PATH = "@focus-reactive/payload-plugin-ab/admin/VariantsField#VariantsField";
 
-function isVariant(data: Record<string, unknown>): boolean {
-  return Boolean(data[AB_VARIANT_OF_FIELD]);
-}
-
-/** Patch a top-level field to be hidden on variant documents. */
 function hideOnVariant(field: Field): Field {
+  const ownCondition = field.admin?.condition;
   return {
     ...field,
     admin: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...(field as any).admin,
-      condition: (data: Record<string, unknown>) => !isVariant(data),
+      ...field.admin,
+      condition: (...args: Parameters<Condition>) =>
+        !isVariant(args[0]) && (ownCondition?.(...args) ?? true),
     },
   } as Field;
 }
 
-/** Find a top-level field by name and patch it. Returns the new fields array. */
-function patchField(fields: Field[], name: string, patcher: (f: Field) => Field): Field[] {
-  return fields.map((f) => {
-    if ("name" in f && f.name === name) return patcher(f);
-    return f;
-  });
-}
+const withVariantLock = (field: Field, lock: FieldHook) =>
+  ({
+    ...field,
+    hooks: {
+      ...("hooks" in field && field.hooks),
+      beforeChange: [...(("hooks" in field && field.hooks?.beforeChange) || []), lock],
+    },
+  }) as Field;
 
 export function injectAdminFields(
   collection: CollectionConfig,
   abConfig: CollectionABConfig,
-  hooks: { variantLink: FieldHook; pendingPercentages: FieldHook }
+  {
+    hooks,
+    lockOnVariants,
+  }: {
+    hooks: {
+      variantLink: FieldHook;
+      pendingPercentages: FieldHook;
+      slugLock: FieldHook;
+      inheritedLock: (path: string) => FieldHook;
+    };
+    lockOnVariants: (field: Field) => Field;
+  }
 ): CollectionConfig {
   const slugField = abConfig.slugField ?? DEFAULT_SLUG_FIELD;
+  const inheritedFields = Object.entries(abConfig.inheritedFields ?? {});
 
   const variantOfField: Field = {
     name: AB_VARIANT_OF_FIELD,
@@ -51,7 +62,9 @@ export function injectAdminFields(
       position: "sidebar",
       readOnly: true,
       condition: (data: Record<string, unknown>) => isVariant(data),
-      description: "The original page this variant belongs to.",
+      description: inheritedFields.some(([, mode]) => mode === "readOnly")
+        ? "The original page this variant belongs to. Disabled fields take their values from it."
+        : "The original page this variant belongs to.",
     },
     hooks: { beforeDuplicate: [() => null], beforeValidate: [hooks.variantLink] },
   };
@@ -93,13 +106,22 @@ export function injectAdminFields(
     hooks: { beforeValidate: [hooks.pendingPercentages] },
   };
 
-  // Hide slug on variant pages (auto-generated slug must not be changed manually).
-  let patchedFields = patchField(collection.fields ?? [], slugField, hideOnVariant);
+  let patchedFields = patchField(collection.fields ?? [], slugField, (field) =>
+    lockOnVariants(withVariantLock(hideOnVariant(field), hooks.slugLock))
+  );
 
   // Hide tenantField on variant pages; the variant link hook keeps it equal to the parent's.
   if (abConfig.tenantField) {
     const [topLevelTenantFieldName = abConfig.tenantField] = abConfig.tenantField.split(".");
     patchedFields = patchField(patchedFields, topLevelTenantFieldName, hideOnVariant);
+  }
+
+  for (const [path, mode] of inheritedFields) {
+    patchedFields = patchField(patchedFields, path, (field) =>
+      lockOnVariants(
+        withVariantLock(mode === "hidden" ? hideOnVariant(field) : field, hooks.inheritedLock(path))
+      )
+    );
   }
 
   // Assemble: pass percentage first (hidden), then user fields, then sidebar UI last.

@@ -94,6 +94,18 @@ export default withAccessPolicy(
   })
 )
 
+Ask me: "Which fields must stay the same in every variant, such as a product's price?"
+List them under the collection, next to `generatePath`; leave the option out when I name none:
+
+inheritedFields: { price: 'readOnly', currency: 'hidden' }
+
+`readOnly` shows the field disabled on a variant, `hidden` does not show it.
+On a variant these fields always keep the original's value, whoever or whatever writes to them, hooks included.
+Read the hooks of the collection before you write the list: when a hook computes a field from a listed field,
+such as a price with tax, list that field too; when it computes a field from the variant's own content, leave it out.
+Do not list the slug or the tenant field: the plugin already manages them.
+If the boot refuses a field, follow its message or ask me; never cast the option to silence a type error.
+
 Run `payload generate:types`, then start the app.
 A missing or wrong policy entry stops the boot with a list of what to fix.
 Fix each item; never loosen a rule to make an error go away.
@@ -118,6 +130,7 @@ export async function middleware(request) {
   return result ?? NextResponse.next()
 }
 
+// `api` is the route of the Payload REST API: the middleware must not run for it
 export const config = { matcher: ['/((?!_next|api|favicon.ico).*)'] }
 
 If the site has routes that must never be a variant (a preview or exit-preview route), pass
