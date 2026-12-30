@@ -97,6 +97,7 @@ export const syncInheritedFields = async (
       ...(hasDrafts ? await read(isParent, "latest") : []),
     ];
     if (!original) return;
+    const isOriginalUnpublished = original._status === "draft";
 
     const inherited = paths.map((path) => ({ path, field: fieldAt(config.flattenedFields, path) }));
     const differing = (variant: Doc, locale?: string) =>
@@ -138,7 +139,7 @@ export const syncInheritedFields = async (
           id,
           data: withOriginalValues({}, changed, rowId, locale),
           ...(locale ? { locale: locale as TypedLocale } : {}),
-          ...(variant._status === "draft" ? { draft: true } : {}),
+          ...(isOriginalUnpublished || variant._status === "draft" ? { draft: true } : {}),
         });
       }
     };
@@ -162,7 +163,10 @@ export const syncInheritedFields = async (
     const withUnpublishedEdits = new Set(
       variants.filter(({ _status }) => _status === "draft").map(({ id }) => id)
     );
-    const published = withUnpublishedEdits.size > 0 ? await read(wanted, "published") : [];
+    const published =
+      withUnpublishedEdits.size > 0 && !isOriginalUnpublished
+        ? await read(wanted, "published")
+        : [];
     await inCascade(req, async () => {
       for (const variant of variants) {
         await updateLatest(variant).catch((error: unknown) => {

@@ -264,8 +264,11 @@ abTestingPlugin({
 
 - **Nobody edits them on a variant.** In both modes a write to a variant over REST, GraphQL or MCP keeps the original's value and saves the other fields, like any field a user has no update access to.
   The field's own rule in your access policy still applies on the original.
+  `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
 - **They follow the original.** Publishing the original writes the new values to all its variants, in every locale.
   A draft save of a published original changes no variant.
+  Values of an original that is not published reach only the drafts of its variants.
+  Whoever may update the original changes these fields in its variants too, also in variants they may not update themselves.
   A variant with unpublished edits gets the values in its draft and in its published version, and its other edits stay unpublished.
 - **A new variant starts with them**, also when it is created or linked over the API with other values, and a write with access off is corrected in the same save.
 - **When a variant refuses a value**, because a required field of the variant is empty for example, publishing the original fails with an error that names the variant.

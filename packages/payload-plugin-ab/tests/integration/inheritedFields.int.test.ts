@@ -245,6 +245,48 @@ describe("writing to a variant as a user", () => {
     expect(await read(id)).toMatchObject({ slug, price: 10 });
   });
 
+  it.each([
+    ["a null locale value", { label: null, tiers: null, sections: null }, "?locale=de"],
+    ["another locale", { label: "Mine", tiers: [{ name: "Mine" }] }, "?locale=de"],
+    ["a draft", { price: 5, slug: "mine", _status: "draft" }, "?draft=true"],
+    ["an autosave", { price: 5, slug: "mine", _status: "draft" }, "?draft=true&autosave=true"],
+  ])("keeps the original's values on a write with %s", async (_case, body, query) => {
+    const id = await createVariant();
+    const { slug } = await read(id);
+    expect((await patch(id, body, query)).status).toBe(200);
+    const from = await read(original.id);
+    for (const draft of [false, true]) {
+      const variant = await read(id, { draft });
+      expect(variant.slug).toBe(slug);
+      expectOriginalValues(variant, from);
+    }
+  });
+
+  it("keeps the original's values when an older version is restored", async () => {
+    const id = await createVariant();
+    await patch(id, { title: "Second" });
+    const { docs } = await payload.findVersions({
+      collection: "pages" as never,
+      where: { parent: { equals: id } },
+      sort: "createdAt",
+    });
+    await patch(original.id, newValues(original.id));
+    const response = await booted.request(`/pages/versions/${docs[0]?.id}`, json({}, editor));
+    expect(response.status).toBe(200);
+    expectOriginalValues(await read(id), await read(original.id));
+  });
+
+  it("does not unlock the fields for someone who may not update the original", async () => {
+    const id = await createVariant();
+    const other = await createUser(payload, `other-${count}@test.local`, ["editor"]);
+    await payload.update({ collection: "pages" as never, id, data: { owner: other.id } as never });
+    const headers = await login(booted, "users", other.email as string);
+    const send = (body: unknown) => booted.request(`/pages/${id}`, json(body, headers, "PATCH"));
+    expect((await send({ _abVariantOf: null, price: 5 })).status).toBe(403);
+    expect((await send({ price: 5, slug: "mine" })).status).toBe(200);
+    expect((await read(id)).price).toBe(10);
+  });
+
   it("changes the same fields on the original", async () => {
     const response = await patch(original.id, { slug: "renamed", price: 11 });
     expect(response.status).toBe(200);
@@ -404,6 +446,30 @@ describe("saving the original", () => {
     await patch(original.id, { price: 50, _status: "draft" }, "?draft=true");
     expect((await read(id)).price).toBe(10);
     expect(await versionsOf(id)).toBe(versions);
+  });
+
+  it("never publishes a value the original only has as a draft", async () => {
+    const publishedVersionsWithPrice = async (id: number, price: number) =>
+      (
+        await payload.countVersions({
+          collection: "pages" as never,
+          where: {
+            and: [
+              { parent: { equals: id } },
+              { "version._status": { equals: "published" } },
+              { "version.price": { equals: price } },
+            ],
+          },
+        })
+      ).totalDocs;
+    const id = await createVariant();
+    await patch(original.id, { price: 60, _status: "draft" });
+    expect(await read(id, { draft: true })).toMatchObject({ price: 60, _status: "draft" });
+    expect(await publishedVersionsWithPrice(id, 60)).toBe(0);
+    await patch(id, { _status: "published" });
+    await patch(original.id, { price: 70, _status: "draft" }, "?draft=true");
+    expect(await read(id)).toMatchObject({ _status: "draft" });
+    expect(await publishedVersionsWithPrice(id, 70)).toBe(0);
   });
 
   it("writes nothing to a variant that already has the values", async () => {
