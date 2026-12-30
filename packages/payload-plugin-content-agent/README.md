@@ -30,7 +30,7 @@ How a change reaches your site:
 - An API key for Anthropic or OpenAI.
 - Optional: PostgreSQL for memory and chat history. The `pgvector` extension adds vector search. Without `pgvector`, memory uses full text search.
 
-We test the plugin with Payload 3.97, AI SDK 7, Next.js 16, and Node.js 22 and 24.
+We test the plugin with Payload 3.97, AI SDK 7, Next.js 16, and Node.js 22.
 
 ## Installation
 

@@ -54,4 +54,4 @@ The evals send editor requests to a running lab host and check the documents aft
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), for example `fix: ...`, `feat: ...` or `docs: ...`. The release job reads the messages of the commits that touch this folder to choose the next version and to write [`CHANGELOG.md`](CHANGELOG.md).
 
-Open a pull request against `main`. CI runs the tests on Node.js 22 and 24, each with its own Postgres.
+Open a pull request against `main`. CI runs the tests on Node.js 22 with Postgres and `pgvector`.
