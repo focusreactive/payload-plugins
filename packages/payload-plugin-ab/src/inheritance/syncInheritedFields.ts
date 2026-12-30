@@ -1,3 +1,4 @@
+import type { HookTools } from "@focus-reactive/payload-plugin-guard";
 import {
   APIError,
   type FlattenedField,
@@ -16,6 +17,8 @@ import { isSameValue, newIdPerOriginalRow, shapeValue } from "./fieldValue";
 
 type Doc = Record<string, unknown>;
 type Id = number | string;
+
+type InheritanceContext = ExperimentContext & { caller: HookTools["caller"] };
 
 interface InheritedField {
   path: string;
@@ -47,18 +50,22 @@ const localesDefaultFirst = (payload: Payload) => {
   return [defaultLocale, ...localeCodes.filter((locale) => locale !== defaultLocale)];
 };
 
-const refusalOf = (error: unknown, variantId: Id) =>
-  error instanceof ValidationError
-    ? new APIError(
-        `The variant ${String(variantId)} cannot take the values of its original page. ${error.message}`,
-        400,
-        null,
-        true
-      )
-    : error;
+const refusalOf = async (
+  error: unknown,
+  { req, caller, collection }: InheritanceContext,
+  id: Id
+): Promise<unknown> => {
+  if (!(error instanceof ValidationError)) return error;
+  const details = `The variant ${String(id)} cannot take the values of its original page. ${error.message}`;
+  req.payload.logger.error(`[ab] ${collection}: ${details}`);
+  const message = (await caller.can("read", { collection, id }))
+    ? details
+    : "A variant of this page that you cannot open cannot take its values. Ask someone who can edit that variant.";
+  return new APIError(message, 400, null, true);
+};
 
 export const syncInheritedFields = async (
-  ctx: ExperimentContext,
+  ctx: InheritanceContext,
   parentId: Id,
   variantId?: Id
 ): Promise<void> => {
@@ -174,8 +181,8 @@ export const syncInheritedFields = async (
         : [];
     await inCascade(req, async () => {
       for (const variant of variants) {
-        await updateLatest(variant).catch((error: unknown) => {
-          throw refusalOf(error, variant.id as Id);
+        await updateLatest(variant).catch(async (error: unknown) => {
+          throw await refusalOf(error, ctx, variant.id as Id);
         });
       }
       for (const variant of published.filter(({ id }) => withUnpublishedEdits.has(id))) {

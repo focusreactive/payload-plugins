@@ -300,6 +300,7 @@ Two cases depend on your project:
 
 - **A variant refuses a value**, for example because a required field of the variant is empty.
   Publishing the original then fails with an error that names the variant; fix that variant and publish again.
+  Someone who may not read the variant gets an error without its id and fields, and the server log has the details.
   With database transactions on, nothing is saved.
 - **A variant has unpublished edits.** Its published version is updated without running the collection's hooks, because running them would publish the edits.
   A hook that revalidates a cache does not run for it, and a computed field that is not listed keeps its old value there until the variant is published.

@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 
-import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import { filter, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
@@ -30,6 +30,8 @@ import {
 type Doc = Record<string, unknown> & { id: number };
 
 const isAdmin = policy.plugins.ab.splitTraffic;
+
+const UNREADABLE_TENANT = "unreadable";
 
 let refuseVariants = false;
 
@@ -115,7 +117,13 @@ const bootPriced = async (): Promise<Booted> => {
       ...policy,
       collections: {
         ...policy.collections,
-        pages: { ...policy.collections.pages, fields: { sku: { update: isAdmin } } },
+        pages: {
+          ...policy.collections.pages,
+          read: filter(({ req }) =>
+            req.user ? { tenant: { not_equals: UNREADABLE_TENANT } } : false
+          ),
+          fields: { sku: { update: isAdmin } },
+        },
       },
     },
     buildConfig({
@@ -517,6 +525,23 @@ describe("saving the original", () => {
     expect(errors[0]?.message).toMatch(
       new RegExp(`^The variant ${id} cannot take the values`, "u")
     );
+  });
+
+  it("does not name a refusing variant to someone who cannot read it", async () => {
+    const id = await createVariant();
+    await payload.update({
+      collection: "pages" as never,
+      id,
+      data: { tenant: UNREADABLE_TENANT } as never,
+    });
+    expect((await booted.request(`/pages/${id}`, { headers: editor })).status).toBe(404);
+    refuseVariants = true;
+    const response = await patch(original.id, { price: 30 });
+    refuseVariants = false;
+    expect(response.status).toBe(400);
+    const body = await response.text();
+    expect(body).toContain("A variant of this page that you cannot open");
+    expect(body).not.toMatch(new RegExp(`variant ${id}|Note`, "u"));
   });
 
   it("clears a value the original no longer has", async () => {

@@ -12,7 +12,7 @@ import { resolveId } from "../utils/resolveId";
 type Args = HookArgs<CollectionAfterChangeHook>;
 
 export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req" | "system">) {
-  return async ({ doc, previousDoc, req, system }: Args) => {
+  return async ({ doc, previousDoc, req, caller, system }: Args) => {
     if (req.context?.[AB_CASCADE_CONTEXT_KEY]) return;
     const ctx: ExperimentContext = { ...context, req, system };
 
@@ -23,7 +23,7 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
     }
 
     if (parentId) {
-      await syncInheritedFields(ctx, parentId, doc.id);
+      await syncInheritedFields({ ...ctx, caller }, parentId, doc.id);
       await syncExperiment(ctx, parentId);
       return;
     }
@@ -45,7 +45,7 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
       });
     }
 
-    await syncInheritedFields(ctx, doc.id);
+    await syncInheritedFields({ ...ctx, caller }, doc.id);
     await syncExperiment(ctx, doc.id);
   };
 }
