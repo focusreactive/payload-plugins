@@ -141,6 +141,21 @@ describe("abTestingPlugin options", () => {
       await expect(applyInherited({ "meta.canonical": "hidden" })).resolves.toBeDefined();
     });
 
+    it("refuses a collection whose status differs per locale", async () => {
+      const localized = { ...products, versions: { drafts: { localizeStatus: true } } };
+      const applyTo = (localizeStatus: boolean) =>
+        abTestingPlugin({
+          storage: payloadGlobalAdapter(),
+          access,
+          collections: { products: { generatePath, inheritedFields: { price: "readOnly" } } },
+        } as never)({
+          collections: [localized],
+          experimental: { localizeStatus },
+        } as unknown as Config);
+      await expect(applyTo(true)).rejects.toThrow(/products: .*"localizeStatus"/u);
+      await expect(applyTo(false)).resolves.toBeDefined();
+    });
+
     it.each([
       ["prise", /"prise" does not exist/u],
       ["slug", /"slug" is the slug: a variant has its own/u],

@@ -9,8 +9,8 @@ import { resolveId } from "../utils/resolveId";
 type Args = HookArgs<FieldHook>;
 type Doc = Record<string, unknown>;
 
-const invalid = (message: string) =>
-  new ValidationError({ errors: [{ path: AB_VARIANT_OF_FIELD, message }] });
+const invalid = (message: string, path = AB_VARIANT_OF_FIELD) =>
+  new ValidationError({ errors: [{ path, message }] });
 
 // A field hook, not a collection hook: only field hooks know whether the write runs with access off, as the plugin's own writes do.
 export const buildVariantLinkHook =
@@ -49,6 +49,20 @@ export const buildVariantLinkHook =
     const tenant = incoming((doc) => (tenantField ? getNestedValue(doc, tenantField) : null));
     const tenantChanged = Boolean(tenantField) && resolveId(tenant) !== tenantOf(before);
 
+    const hasVariants = async () => {
+      const { totalDocs } = await system("check if a page has variants").count({
+        collection,
+        where: { [AB_VARIANT_OF_FIELD]: { equals: originalDoc.id } },
+      });
+      return totalDocs > 0;
+    };
+
+    if (operation === "update" && !parentId && tenantChanged && (await hasVariants())) {
+      throw invalid(
+        "This page has variants, so it cannot move to another tenant. Delete its variants first.",
+        tenantField
+      );
+    }
     if (!linkChanged && !(parentId && (shareChanged || tenantChanged))) return value;
 
     const allowed =
@@ -79,11 +93,7 @@ export const buildVariantLinkHook =
     }
     if (linkChanged && operation === "update") {
       if (originalDoc.id === parentId) throw invalid("A page cannot be a variant of itself.");
-      const { totalDocs } = await read.count({
-        collection,
-        where: { [AB_VARIANT_OF_FIELD]: { equals: originalDoc.id } },
-      });
-      if (totalDocs > 0) throw invalid("A page that has variants cannot become a variant.");
+      if (await hasVariants()) throw invalid("A page that has variants cannot become a variant.");
     }
     if (tenantField && resolveId(tenant) !== tenantOf(parent)) {
       throw invalid("A variant must belong to the same tenant as its original page.");

@@ -46,6 +46,14 @@ const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
     if (problem) {
       throw new Error(`[${GUARD_NAME}] the collection "${slug}" ${problem}`);
     }
+    const drafts = typeof collection?.versions === "object" && collection.versions.drafts;
+    const hasStatusPerLocale =
+      config.experimental?.localizeStatus && typeof drafts === "object" && drafts.localizeStatus;
+    if (hasStatusPerLocale && Object.keys(abConfig?.inheritedFields ?? {}).length > 0) {
+      inheritanceProblems.push(
+        `- ${slug}: inheritedFields does not work with the experimental "localizeStatus" of drafts, because a page can then be published in one locale only; turn one of them off`
+      );
+    }
     if (collection && abConfig) {
       inheritanceProblems.push(
         ...problemsOfInheritedFields(collection, abConfig, config.blocks).map(

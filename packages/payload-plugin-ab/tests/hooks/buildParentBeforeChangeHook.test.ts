@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { buildParentBeforeChangeHook } from "../../src/hooks/buildParentBeforeChangeHook";
 import { AB_CASCADE_CONTEXT_KEY, AB_PENDING_CONTEXT_KEY } from "../../src/constants";
 
+const PENDING_OF_P1 = `${AB_PENDING_CONTEXT_KEY}:pages:p1`;
+
 const hook = buildParentBeforeChangeHook("pages");
 
 function makeReq(results: Record<string, unknown>[][] = []) {
@@ -25,9 +27,9 @@ const variant = (id: string, pct: number, status = "published") => ({
 });
 
 describe("buildParentBeforeChangeHook", () => {
-  it("does nothing while a parent-driven cascade is running", async () => {
+  it("does nothing for a page the plugin is saving itself", async () => {
     const { req, system, find, context } = makeReq();
-    context[AB_CASCADE_CONTEXT_KEY] = true;
+    context[AB_CASCADE_CONTEXT_KEY] = ["pages:p1"];
     await run({
       data: { _abPendingPercentages: { v1: 30 } },
       originalDoc: { id: "p1" },
@@ -63,7 +65,7 @@ describe("buildParentBeforeChangeHook", () => {
       operation: "update",
     });
     expect(find).toHaveBeenCalledTimes(2);
-    expect(context[AB_PENDING_CONTEXT_KEY]).toMatchObject([{ variantId: "v1", desired: 30 }]);
+    expect(context[PENDING_OF_P1]).toMatchObject([{ variantId: "v1", desired: 30 }]);
   });
 
   it("drops pending ids whose variant no longer exists", async () => {
@@ -75,7 +77,7 @@ describe("buildParentBeforeChangeHook", () => {
       system,
       operation: "update",
     });
-    expect(context[AB_PENDING_CONTEXT_KEY]).toHaveLength(1);
+    expect(context[PENDING_OF_P1]).toHaveLength(1);
   });
 
   it("accepts a total of exactly 99", async () => {
@@ -90,7 +92,7 @@ describe("buildParentBeforeChangeHook", () => {
       system,
       operation: "update",
     });
-    expect(context[AB_PENDING_CONTEXT_KEY]).toHaveLength(1);
+    expect(context[PENDING_OF_P1]).toHaveLength(1);
   });
 
   it("rejects a total above 99 before writing anything", async () => {
@@ -110,7 +112,7 @@ describe("buildParentBeforeChangeHook", () => {
       name: "ValidationError",
       data: { errors: [{ message: expect.stringMatching(/100%/u) }] },
     });
-    expect(context[AB_PENDING_CONTEXT_KEY]).toBeUndefined();
+    expect(context[PENDING_OF_P1]).toBeUndefined();
   });
 
   it("validates a directly saved variant against its siblings' draft percentages", async () => {

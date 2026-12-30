@@ -10,7 +10,12 @@ import {
 import { manifestStore } from "../manifest/store";
 import { getLocales } from "../utils/getLocales";
 import { isValidPercentage } from "../utils/percentage";
-import { type AbSystem, type ExperimentContext, experimentsSlugOf, inCascade } from "./context";
+import {
+  type AbSystem,
+  cascadeContext,
+  type ExperimentContext,
+  experimentsSlugOf,
+} from "./context";
 
 type Doc = Record<string, unknown>;
 type Id = number | string;
@@ -126,16 +131,15 @@ const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, paren
   const variants = await findAll(system, ctx.collection, {
     and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)],
   });
-  await inCascade(ctx.req, async () => {
-    for (const variant of variants) {
-      await system.update({
-        collection: ctx.collection,
-        id: variant.id as Id,
-        data: { _status: "draft" },
-        depth: 0,
-      });
-    }
-  });
+  for (const { id } of variants) {
+    await system.update({
+      collection: ctx.collection,
+      id: id as Id,
+      data: { _status: "draft" },
+      depth: 0,
+      context: cascadeContext(ctx, [parentId, id]),
+    });
+  }
 };
 
 export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
@@ -193,19 +197,44 @@ export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
   }
 };
 
-const deletedVariantsKey = (ctx: ExperimentContext, parentId: Id) =>
-  `abVariantsOf:${ctx.collection}:${String(parentId)}`;
+interface DeletedPage {
+  page: Doc | null;
+  variantIds: Id[];
+}
 
-/** Remembers a parent's variants before it is deleted: the database drops their link along with the parent. */
-export const rememberVariants = async (ctx: ExperimentContext, parentId: Id) => {
+const deletedPageKey = (ctx: ExperimentContext, id: Id) =>
+  `abDeletedPage:${ctx.collection}:${String(id)}`;
+
+/** Remembers a page before it is deleted: the database drops the link of its variants along with it, and the response may leave out its fields. */
+export const rememberPage = async (ctx: ExperimentContext, id: Id) => {
   const system = ctx.system("find the variants of a page that is being deleted");
+  const page = (await system.findByIDOrNull({
+    collection: ctx.collection,
+    id,
+    depth: 0,
+    trash: true,
+  })) as Doc | null;
   const variants = await findAll(system, ctx.collection, {
-    [AB_VARIANT_OF_FIELD]: { equals: parentId },
+    [AB_VARIANT_OF_FIELD]: { equals: id },
   });
-  ctx.req.context[deletedVariantsKey(ctx, parentId)] = variants.map((variant) => variant.id as Id);
+  ctx.req.context[deletedPageKey(ctx, id)] = {
+    page,
+    variantIds: variants.map((variant) => variant.id as Id),
+  } satisfies DeletedPage;
 };
 
-export const removeExperiment = async (ctx: ExperimentContext, parent: Doc) => {
+export const takeDeletedPage = (ctx: ExperimentContext, id: Id): DeletedPage => {
+  const key = deletedPageKey(ctx, id);
+  const remembered = ctx.req.context[key] as DeletedPage | undefined;
+  ctx.req.context[key] = undefined;
+  return remembered ?? { page: null, variantIds: [] };
+};
+
+export const removeExperiment = async (
+  ctx: ExperimentContext,
+  parent: Doc,
+  variantIds: readonly Id[]
+) => {
   const system = ctx.system("remove the variants and manifest entries of a deleted page");
   const store = manifestStore(ctx.options.storage, ctx.system("write the A/B manifest"));
   const parentId = parent.id as Id;
@@ -222,13 +251,14 @@ export const removeExperiment = async (ctx: ExperimentContext, parent: Doc) => {
   for (const key of keys) {
     await store.clear(key);
   }
-  const variantIds = (ctx.req.context[deletedVariantsKey(ctx, parentId)] as Id[] | undefined) ?? [];
-  ctx.req.context[deletedVariantsKey(ctx, parentId)] = undefined;
-  await inCascade(ctx.req, async () => {
-    for (const id of variantIds) {
-      await system.delete({ collection: ctx.collection, id, depth: 0 });
-    }
-  });
+  for (const id of variantIds) {
+    await system.delete({
+      collection: ctx.collection,
+      id,
+      depth: 0,
+      context: cascadeContext(ctx, [parentId, id]),
+    });
+  }
   for (const record of records) {
     await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id, depth: 0 });
   }

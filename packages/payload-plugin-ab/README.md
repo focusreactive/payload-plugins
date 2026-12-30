@@ -296,7 +296,9 @@ A wrong list cannot break a running site: with generated Payload types an unknow
 - is `unique` or holds a unique field, because two documents cannot share the value
 - is virtual, or has an `afterRead` hook, because its stored value cannot be copied
 
-Two cases depend on your project:
+It also refuses `inheritedFields` together with the experimental `localizeStatus` of drafts.
+
+Three cases depend on your project:
 
 - **A variant refuses a value**, for example because a required field of the variant is empty.
   Publishing the original then fails with an error that names the variant; fix that variant and publish again.
@@ -305,6 +307,14 @@ Two cases depend on your project:
 - **A variant has unpublished edits.** Its published version is updated without running the collection's hooks, because running them would publish the edits.
   A hook that revalidates a cache does not run for it, and a computed field that is not listed keeps its old value there until the variant is published.
   That is why a field computed from a listed field belongs in the list.
+- **A field hook writes to its neighbours.** The plugin sets a listed field in that field's own `beforeChange` hook.
+  A `beforeChange` hook of another field that awaits something and then writes `siblingData.price` runs after it, so change a listed field in its own hook or in a collection hook.
+
+### The tenant of a page with variants
+
+With `tenantField` set, a variant is always in the tenant of its original.
+A page that has variants cannot move to another tenant: delete the variants first.
+When code with access off moves it anyway, the variants left behind no longer receive its values, so nothing from the new tenant shows up in the old one.
 
 ### The slug of a variant
 

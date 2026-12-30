@@ -7,14 +7,14 @@ import {
 } from "payload";
 
 import {
-  AB_CASCADE_CONTEXT_KEY,
   AB_MAX_VARIANT_TOTAL,
   AB_PASS_PERCENTAGE_FIELD,
-  AB_PENDING_CONTEXT_KEY,
   AB_PENDING_PERCENTAGES_FIELD,
   AB_VARIANT_OF_FIELD,
 } from "../constants";
+import { isInCascade } from "../experiment/context";
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
+import { pendingEntries } from "../utils/pendingEntries";
 import { resolveId } from "../utils/resolveId";
 
 type Args = HookArgs<CollectionBeforeChangeHook>;
@@ -28,7 +28,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
   const collection = parentCollectionSlug as CollectionSlug;
 
   return async ({ data, originalDoc, req, operation, system }: Args) => {
-    if (req.context?.[AB_CASCADE_CONTEXT_KEY]) return data;
+    if (originalDoc && isInCascade(req, collection, originalDoc.id)) return data;
 
     const parentId = resolveId(
       AB_VARIANT_OF_FIELD in data ? data[AB_VARIANT_OF_FIELD] : originalDoc?.[AB_VARIANT_OF_FIELD]
@@ -104,7 +104,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
     }
 
     if (plan.entries.length > 0) {
-      req.context[AB_PENDING_CONTEXT_KEY] = plan.entries;
+      pendingEntries.save(req, collection, ownId, plan.entries);
     }
 
     return data;

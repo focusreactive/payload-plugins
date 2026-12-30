@@ -12,6 +12,7 @@ import {
   getPayload,
   handleEndpoints,
   type Payload,
+  type Where,
 } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,9 +32,11 @@ type Doc = Record<string, unknown> & { id: number };
 
 const isAdmin = policy.plugins.ab.splitTraffic;
 
-const UNREADABLE_TENANT = "unreadable";
+const UNREADABLE_OWNER = -1;
 
 let refuseVariants = false;
+
+const encrypted = (value: string) => `encrypted:${value.replace("encrypted:", "")}`;
 
 const pricedFields: Field[] = [
   {
@@ -57,6 +60,14 @@ const pricedFields: Field[] = [
         fields: [
           { type: "row", fields: [{ name: "canonical", type: "text" }] },
           { name: "description", type: "text" },
+          {
+            name: "apiKey",
+            type: "text",
+            hooks: {
+              beforeChange: [({ value }) => value && encrypted(value)],
+              afterRead: [({ value }) => value?.replace(encrypted(""), "")],
+            },
+          },
         ],
       },
     ],
@@ -80,13 +91,13 @@ const projectHook: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
 };
 
 const touchOtherDocument: CollectionAfterChangeHook = async ({ doc, req }) => {
-  const { touch } = req.context as { touch?: { after: number; id: number } };
+  const { touch } = req.context as { touch?: { after: number; id: number; data?: object } };
   if (!touch || touch.after !== doc.id) return;
   req.context.touch = undefined;
   await req.payload.update({
     collection: "pages" as never,
     id: touch.id,
-    data: { title: "Touched" } as never,
+    data: { title: "Touched", ...touch.data } as never,
     req,
   });
 };
@@ -119,8 +130,10 @@ const bootPriced = async (): Promise<Booted> => {
         ...policy.collections,
         pages: {
           ...policy.collections.pages,
-          read: filter(({ req }) =>
-            req.user ? { tenant: { not_equals: UNREADABLE_TENANT } } : false
+          read: filter(({ req }): Where | false =>
+            req.user
+              ? { owner: { not_equals: UNREADABLE_OWNER }, tenant: { not_equals: "b" } }
+              : false
           ),
           fields: { sku: { update: isAdmin } },
         },
@@ -214,6 +227,31 @@ const newValues = (related: number) => ({
 });
 
 let count = 0;
+
+const createPage = async (data: object = {}) => {
+  count += 1;
+  return (await payload.create({
+    collection: "pages" as never,
+    data: {
+      title: "Page",
+      slug: `page-${count}`,
+      owner: editorId,
+      tenant: "a",
+      price: 10,
+      _status: "published",
+      ...data,
+    } as never,
+  })) as unknown as Doc;
+};
+
+const createVariantOf = ({ id, slug }: Doc) =>
+  createPage({ slug: `${slug as string}--v`, _abVariantOf: id });
+
+const patchMany = (ids: number[], body: object) =>
+  booted.request(`/pages?where[id][in]=${ids.join(",")}`, json(body, editor, "PATCH"));
+
+const pricesOf = async (ids: number[]) =>
+  (await Promise.all(ids.map((id) => read(id)))).map(({ price }) => price);
 
 beforeAll(async () => {
   booted = await bootPriced();
@@ -532,7 +570,7 @@ describe("saving the original", () => {
     await payload.update({
       collection: "pages" as never,
       id,
-      data: { tenant: UNREADABLE_TENANT } as never,
+      data: { owner: UNREADABLE_OWNER } as never,
     });
     expect((await booted.request(`/pages/${id}`, { headers: editor })).status).toBe(404);
     refuseVariants = true;
@@ -600,5 +638,208 @@ describe("a policy rule for an inherited field", () => {
     const headers = await login(booted, "users", admin.email as string);
     await booted.request(`/pages/${id}`, json({ sku: "C3" }, headers, "PATCH"));
     expect((await read(id)).sku).toBe("A1");
+  });
+});
+
+describe("a request that hides the link from the response", () => {
+  const forged = () => ({
+    title: "Forged",
+    slug: `forged-${count}`,
+    owner: editorId,
+    tenant: "a",
+    _abVariantOf: original.id,
+    _abPassPercentage: 1,
+    price: 1,
+    sku: "FORGED",
+    _status: "published",
+  });
+
+  it("still gives a created variant the original's values", async () => {
+    const response = await booted.request("/pages?select[title]=true", json(forged(), editor));
+    expect(response.status).toBe(201);
+    const { doc } = (await response.json()) as { doc: Doc };
+    expect(await read(doc.id)).toMatchObject({ price: 10, sku: "A1", _status: "published" });
+  });
+
+  it("still gives a linked page the original's values", async () => {
+    const { id } = await createPage({ price: 1 });
+    await patch(id, { _abVariantOf: original.id }, "?select[title]=true");
+    expect((await read(id)).price).toBe(10);
+  });
+
+  it("still gives a duplicate the original's values", async () => {
+    const { id } = await createPage({ price: 1 });
+    const response = await booted.request(
+      `/pages/${id}/duplicate?select[title]=true`,
+      json({ slug: `copy-${count}`, _abVariantOf: original.id, _status: "published" }, editor)
+    );
+    const { doc } = (await response.json()) as { doc: Doc };
+    expect(await read(doc.id, { draft: true })).toMatchObject({
+      _abVariantOf: original.id,
+      price: 10,
+    });
+  });
+
+  it("does not publish traffic shares staged with a draft save", async () => {
+    const id = await createVariant();
+    await patch(id, { _status: "published" });
+    await payload.update({
+      collection: "pages" as never,
+      id: original.id,
+      data: { _abPendingPercentages: { [id]: 40 }, _status: "draft" } as never,
+      draft: true,
+      select: { title: true } as never,
+    });
+    expect((await read(id))._abPassPercentage).toBe(1);
+    expect((await read(id, { draft: true }))._abPassPercentage).toBe(40);
+  });
+});
+
+describe("one request that saves many documents", () => {
+  it("gives every page linked in a bulk update the original's values", async () => {
+    const ids: number[] = [];
+    for (let index = 0; index < 8; index += 1) ids.push((await createPage({ price: 1 })).id);
+    const response = await patchMany(ids, { _abVariantOf: original.id });
+    expect(((await response.json()) as { errors: unknown[] }).errors).toEqual([]);
+    expect(await pricesOf(ids)).toEqual(ids.map(() => 10));
+  });
+
+  it("gives the variants of every original in a bulk update the new values", async () => {
+    const originals: number[] = [];
+    const variants: number[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      const page = await createPage({ tiers: [{ name: "Tier" }] });
+      originals.push(page.id);
+      variants.push((await createVariantOf(page)).id);
+    }
+    const response = await patchMany(originals, { price: 500, tiers: [{ name: "New" }] });
+    expect(((await response.json()) as { errors: unknown[] }).errors).toEqual([]);
+    expect(await pricesOf(originals)).toEqual(originals.map(() => 500));
+    expect(await pricesOf(variants)).toEqual(variants.map(() => 500));
+  });
+
+  it("keeps the title of every document in its own locale", async () => {
+    const originals: number[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      const page = await createPage();
+      originals.push(page.id);
+      await createVariantOf(page);
+    }
+    await patchMany(originals, { title: "Bulk", label: "Bulk" });
+    for (const id of originals) expect((await read(id)).title).toEqual({ en: "Bulk" });
+  });
+
+  it("keeps the locale of the request for the operations after a save", async () => {
+    await createVariant();
+    const page = await createPage();
+    const req = await createLocalReq({}, payload);
+    for (const id of [original.id, page.id]) {
+      await payload.update({
+        collection: "pages" as never,
+        id,
+        data: { title: "Second" } as never,
+        req,
+      });
+    }
+    expect((await read(page.id)).title).toEqual({ en: "Second" });
+  });
+
+  it("gives a variant the values of an original that a project hook saves meanwhile", async () => {
+    const id = await createVariant();
+    const other = await createPage({ price: 7 });
+    const variantOfOther = await createVariantOf(other);
+    await payload.update({
+      collection: "pages" as never,
+      id: original.id,
+      data: { price: 20 },
+      context: { touch: { after: id, id: other.id, data: { price: 2020 } } },
+    } as never);
+    expect(await pricesOf([id, other.id, variantOfOther.id])).toEqual([20, 2020, 2020]);
+  });
+});
+
+describe("a variant whose draft and published version differ", () => {
+  it("keeps its own content when a version of the original is restored", async () => {
+    const page = await createPage({ label: "Label" });
+    await patch(page.id, { label: "Etikett" }, "?locale=de");
+    const { id } = await createVariantOf(page);
+    await patch(id, { title: "Variant title" });
+    const { docs } = await payload.findVersions({
+      collection: "pages" as never,
+      where: { parent: { equals: page.id } },
+      sort: "createdAt",
+    });
+    const restored = await booted.request(
+      `/pages/versions/${String(docs[0]?.id)}`,
+      json({}, editor)
+    );
+    expect(restored.status).toBe(200);
+    expect((await read(page.id)).label).toEqual({ en: "Label" });
+    expect(await read(id)).toMatchObject({
+      title: { en: "Variant title" },
+      label: { en: "Label" },
+      _status: "published",
+    });
+  });
+
+  it.each([
+    ["leaves the test", async () => null],
+    ["moves to another original", async () => (await createPage()).id],
+  ])("keeps the published version up to date while a draft %s", async (_case, target) => {
+    const id = await createVariant();
+    await patch(id, { _status: "published" });
+    await patch(id, { _abVariantOf: await target(), _status: "draft" }, "?draft=true");
+    await patch(original.id, { price: 999 });
+    expect(await read(id)).toMatchObject({
+      _abVariantOf: original.id,
+      _status: "published",
+      price: 999,
+    });
+  });
+
+  it("leaves the stored neighbours of an inherited field alone", async () => {
+    const storedKey = async (id: number) =>
+      (
+        (await payload.db.findOne({
+          collection: "pages" as never,
+          where: { id: { equals: id } },
+        })) as unknown as { meta: Doc }
+      ).meta.apiKey;
+    const id = await createVariant();
+    await patch(id, { meta: { apiKey: "secret" }, _status: "published" });
+    expect(await storedKey(id)).toBe("encrypted:secret");
+    await patch(id, { title: "Unfinished", _status: "draft" }, "?draft=true");
+    await patch(original.id, { meta: { canonical: "/new" } });
+    expect(((await read(id)).meta as Doc).canonical).toBe("/new");
+    expect(await storedKey(id)).toBe("encrypted:secret");
+  });
+});
+
+describe("the tenant of an original with variants", () => {
+  it("cannot be changed by a user", async () => {
+    await createVariant();
+    const response = await patch(original.id, { tenant: "b" });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("has variants");
+    expect((await read(original.id)).tenant).toBe("a");
+  });
+
+  it("can be changed once the page has no variants", async () => {
+    expect((await patch(original.id, { tenant: "c" })).status).toBe(200);
+  });
+
+  it("stops the values from reaching variants left in the old tenant", async () => {
+    const id = await createVariant();
+    await payload.update({
+      collection: "pages" as never,
+      id: original.id,
+      data: { tenant: "b" } as never,
+    });
+    await payload.update({
+      collection: "pages" as never,
+      id: original.id,
+      data: { price: 31337 } as never,
+    });
+    expect((await read(id, { draft: true })).price).toBe(10);
   });
 });
