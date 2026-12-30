@@ -40,7 +40,9 @@ export function isFieldPathExists(fields: Field[], path: string): boolean {
 
     // Transparent layout fields
     if (
-      (field.type === "row" || field.type === "collapsible") &&
+      (field.type === "row" ||
+        field.type === "collapsible" ||
+        (field.type === "group" && !("name" in field))) &&
       "fields" in field &&
       Array.isArray((field as unknown as FieldsContainer).fields)
     ) {

@@ -1,4 +1,4 @@
-import type { CollectionConfig, Field, FieldHook, Where } from "payload";
+import type { CollectionConfig, Condition, Field, FieldHook, Where } from "payload";
 import type { CollectionABConfig } from "../types/config";
 import { isValidPercentage } from "./percentage";
 import {
@@ -15,25 +15,19 @@ function isVariant(data: Record<string, unknown>): boolean {
   return Boolean(data[AB_VARIANT_OF_FIELD]);
 }
 
-/** Patch a top-level field to be hidden on variant documents. */
 function hideOnVariant(field: Field): Field {
+  const ownCondition = field.admin?.condition;
   return {
     ...field,
     admin: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...(field as any).admin,
-      condition: (data: Record<string, unknown>) => !isVariant(data),
+      ...field.admin,
+      condition: (...args: Parameters<Condition>) =>
+        !isVariant(args[0]) && (ownCondition?.(...args) ?? true),
     },
   } as Field;
 }
 
-/**
- * Find a field by name and patch it. Returns the new fields array.
- *
- * Looks through containers that add no data level (row, collapsible, unnamed group, unnamed tab),
- * because a field inside them still lives at the document's top level. Named groups, named tabs,
- * arrays and blocks are not entered: a field there has a different data path.
- */
+// Named groups, named tabs, arrays and blocks are skipped: a field there has another data path.
 function patchField(fields: Field[], name: string, patcher: (f: Field) => Field): Field[] {
   return fields.map((f) => {
     if ("name" in f && f.name === name) return patcher(f);

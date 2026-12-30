@@ -313,6 +313,7 @@ interface AbTestingPluginConfig<TVariantData extends object = object> {
 interface CollectionABConfig<TVariantData = DefaultVariantData> {
   /**
    * Name of the top-level field that holds the slug. Variant slugs are `{original}--{random}`.
+   * It may sit inside a row, a collapsible, an unnamed group or an unnamed tab.
    * Default: 'slug'
    */
   slugField?: string;

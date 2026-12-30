@@ -20,6 +20,10 @@ const incoming = (): Config =>
         slug: "posts",
         fields: [{ type: "row", fields: [{ name: "slug", type: "text" }] }],
       },
+      {
+        slug: "articles",
+        fields: [{ type: "group", label: "URL", fields: [{ name: "slug", type: "text" }] }],
+      },
     ],
   }) as unknown as Config;
 
@@ -73,8 +77,11 @@ describe("abTestingPlugin options", () => {
     );
   });
 
-  it("finds the slug field inside a row", async () => {
-    const config = await apply({ collections: { posts: { generatePath } } });
+  it.each([
+    ["a row", "posts"],
+    ["an unnamed group", "articles"],
+  ])("finds the slug field inside %s", async (_container, slug) => {
+    const config = await apply({ collections: { [slug]: { generatePath } } });
     expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual([
       "/ab/capabilities",
       "/ab/variants",
@@ -89,6 +96,7 @@ describe("abTestingPlugin options", () => {
       "users",
       "notes",
       "posts",
+      "articles",
       "ab-experiments",
     ]);
     expect(config.globals?.map((global) => global.slug)).toEqual(["_abManifest"]);

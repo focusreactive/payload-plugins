@@ -87,6 +87,15 @@ describe("injectAdminFields: hiding the slug field on variants", () => {
     expectHiddenOnVariant(row.fields[0]);
   });
 
+  it("keeps the field's own condition on original pages", () => {
+    const ownCondition = (data: Record<string, unknown>) => data.kind === "landing";
+    const result = inject([{ name: "slug", type: "text", admin: { condition: ownCondition } }]);
+    const condition = conditionOf(result.fields.find((f) => "name" in f && f.name === "slug"))!;
+    expect(condition({ kind: "landing" })).toBe(true);
+    expect(condition({ kind: "home" })).toBe(false);
+    expect(condition({ kind: "landing", _abVariantOf: 1 })).toBe(false);
+  });
+
   it("honours a custom slugField", () => {
     const result = inject([{ type: "row", fields: [{ name: "path", type: "text" }, slug] }], {
       slugField: "path",

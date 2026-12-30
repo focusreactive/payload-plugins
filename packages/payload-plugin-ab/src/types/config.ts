@@ -30,6 +30,7 @@ export type StorageAdapter<TVariantData extends object = object> =
 export interface CollectionABConfig<TVariantData extends object = object> {
   /**
    * Name of the top-level field that holds the slug.
+   * It may sit inside a row, a collapsible, an unnamed group or an unnamed tab.
    * The variant's slug becomes `{slug}--{random}`.
    * Default: 'slug'
    */
