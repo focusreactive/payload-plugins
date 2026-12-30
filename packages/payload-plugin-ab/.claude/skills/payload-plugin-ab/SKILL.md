@@ -203,7 +203,7 @@ Vercel sets only `GLOBAL_CONFIG` when the store is connected to a project; set `
 4. **`_abVariantPercentages` hidden JSON field** — Buffers pending % changes on the original; synced to variant docs on save.
 5. **Modified slug field** — Hidden and locked on variants (auto-generated as `{originalSlug}--{6 random characters}`); no user, code or hook can change it while the page is a variant.
 6. **`POST /api/ab/variants` endpoint**: creates a variant by copying the parent with the caller's own rights (needs the `createVariant` capability and update rights on the parent), setting a new slug and `_abPassPercentage: 1`.
-7. **Hooks** — `beforeChange` validates % sums; `afterOperation` updates the inherited fields, syncs percentages and recomputes the manifest once the save is complete; `afterDelete` clears stale manifest entries.
+7. **Hooks** — `beforeChange` validates % sums; `afterOperation` updates the inherited fields, syncs percentages and recomputes the manifest once the save is complete; deleting a page removes its variants and manifest entries.
 8. **`_abManifest` global** — Never shown in the admin; read it at `GET /api/globals/_abManifest`. Stores the variant routing table read by middleware.
 
 ---
@@ -307,7 +307,9 @@ import { ExperimentTracker } from "@focus-reactive/payload-plugin-ab/analytics/c
 import { resolveAbCookieNames } from "@focus-reactive/payload-plugin-ab/middleware";
 
 export default async function Page({ params }) {
-  const experimentId = `/${params.slug}`;
+  const page = await findPage((await params).slug, { depth: 1 }); // your own query
+  // On a variant, the path of its original: the cookies are named after it
+  const experimentId = `/${(page._abVariantOf ?? page).slug}`;
   const { variantCookieName, visitorCookieName } = resolveAbCookieNames(undefined, experimentId);
   return (
     <>

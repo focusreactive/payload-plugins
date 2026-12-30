@@ -134,8 +134,10 @@ adapter setup is required.
 import { ExperimentTracker } from "@focus-reactive/payload-plugin-ab/analytics/client";
 import { resolveAbCookieNames } from "@focus-reactive/payload-plugin-ab/middleware";
 
-export default async function Page({ params }: { params: { slug: string } }) {
-  const experimentId = `/${params.slug}`;
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+  const page = await findPage((await params).slug, { depth: 1 }); // your own query
+  // On a variant, the path of its original: the cookies are named after it
+  const experimentId = `/${(page._abVariantOf ?? page).slug}`;
   const { variantCookieName, visitorCookieName } = resolveAbCookieNames(
     undefined,
     experimentId

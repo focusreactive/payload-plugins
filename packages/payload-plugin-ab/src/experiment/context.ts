@@ -5,6 +5,7 @@ import {
   AB_CASCADE_CONTEXT_KEY,
   AB_EXPERIMENTS_SLUG,
   RESTORING_VERSION_CONTEXT_KEY,
+  WORKFLOW_BYPASS_CONTEXT_KEY,
 } from "../constants";
 import type { AbTestingPluginConfig, CollectionABConfig } from "../types/config";
 
@@ -35,6 +36,12 @@ export const cascadeContext = (
   // Payload leaves this set after a restore, and a nested partial update would then clear every omitted field.
   [RESTORING_VERSION_CONTEXT_KEY]: false,
 });
+
+/** Like `cascadeContext`, for a value that was approved on the original page: a workflow that asks for an approval before publishing does not ask for the same value again on each variant. */
+export const inheritedWriteContext = (
+  ctx: Pick<ExperimentContext, "req" | "collection">,
+  ids: readonly unknown[]
+) => ({ ...cascadeContext(ctx, ids), [WORKFLOW_BYPASS_CONTEXT_KEY]: true });
 
 export const isInCascade = (req: PayloadRequest, collection: string, id: unknown) =>
   cascadeOf(req).includes(documentKey(collection, id));

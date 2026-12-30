@@ -76,6 +76,20 @@ describe("linking a document to a parent over REST", () => {
     }
   });
 
+  it("takes another spelling of the same id for what it is", async () => {
+    const parent = await page({ slug: "spelling", owner: editorId });
+    const variant = await variantOf(parent.id, "spelling--v", 20);
+    const kept = { title: "New", _abVariantOf: String(parent.id) };
+    expect((await patch(variant.id, kept, headers.editor)).status).toBe(200);
+    const own = await page({ slug: "itself", owner: editorId });
+    const itself = { _abVariantOf: `0${own.id}`, _status: "draft" };
+    const response = await booted.request(
+      `/pages/${own.id}?draft=true`,
+      json(itself, headers.admin, "PATCH")
+    );
+    expect(response.status).toBe(400);
+  });
+
   it("gives a variant linked without a share 1%, so the test goes on", async () => {
     const parent = await page({ slug: "no-share", owner: editorId });
     await variantOf(parent.id, "no-share--v", 30);

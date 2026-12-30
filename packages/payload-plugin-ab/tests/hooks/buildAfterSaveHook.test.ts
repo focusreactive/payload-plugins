@@ -42,7 +42,7 @@ const entries = [
 ];
 
 function makeReq(context: Record<string, unknown> = {}) {
-  return { payload: { collections: {} }, context } as never;
+  return { payload: { collections: {}, config: {} }, context } as never;
 }
 
 const syncedParents = () => syncExperiment.mock.calls.map((call) => call[1]);
@@ -101,12 +101,12 @@ describe("buildAfterSaveHook", () => {
     expect(syncedParents()).toEqual(["p1"]);
   });
 
-  it("syncs the old parent too when a variant moves to another parent", async () => {
+  it("syncs the old parent and the page's own test too when a variant moves to another parent", async () => {
     await run({
       stored: { id: "v1", _status: "published", _abVariantOf: "p2" },
       req: makeReq({ [`${AB_PREVIOUS_PARENTS_CONTEXT_KEY}:pages:v1`]: ["p1"] }),
     });
-    expect(syncedParents()).toEqual(["p1", "p2"]);
+    expect(syncedParents()).toEqual(["p1", "p2", "v1"]);
   });
 
   it("handles every document of a bulk update", async () => {

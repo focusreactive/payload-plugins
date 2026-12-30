@@ -6,7 +6,7 @@ import type { VariantPercentageEntry } from "./buildPercentagePlan";
 export type DocumentId = number | string;
 
 /** What a hook leaves on the request about one document for a later hook of the same save. */
-const requestNote = <T>(contextKey: string) => {
+export const requestNote = <T>(contextKey: string) => {
   const keyOf = (collection: string, id: DocumentId) => `${contextKey}:${collection}:${String(id)}`;
   return {
     save: (req: PayloadRequest, collection: string, id: DocumentId, note: T) => {

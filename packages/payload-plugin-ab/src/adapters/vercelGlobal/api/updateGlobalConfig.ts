@@ -14,6 +14,7 @@ export async function updateGlobalConfig(
     {
       method: "PATCH",
       headers: buildHeaders(config),
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({ items: [{ operation: "upsert", key: manifestKey, value }] }),
     }
   );

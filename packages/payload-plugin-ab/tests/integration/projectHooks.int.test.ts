@@ -73,6 +73,11 @@ const boot = async (transactionOptions?: object): Promise<Booted> => {
               type: "array",
               fields: [{ name: "name", type: "text", localized: true }],
             },
+            {
+              name: "plans",
+              type: "array",
+              fields: [{ name: "name", type: "text", localized: true, required: true }],
+            },
           ],
           hooks: { beforeChange: [beforeChange], afterChange: [afterChange] },
         };
@@ -83,7 +88,12 @@ const boot = async (transactionOptions?: object): Promise<Booted> => {
           collections: {
             pages: {
               ...abOptions.collections.pages,
-              inheritedFields: { price: "readOnly", label: "readOnly", tiers: "readOnly" },
+              inheritedFields: {
+                price: "readOnly",
+                label: "readOnly",
+                tiers: "readOnly",
+                plans: "readOnly",
+              },
             },
           },
         }),
@@ -356,5 +366,72 @@ describe.each([
     };
     expect((await booted.request("/articles", json({ slug: "pair" }, editor))).status).toBe(201);
     expect([(await read(first.id))?.price, (await read(second.id))?.price]).toEqual([5, 6]);
+  });
+
+  it("deletes a page together with its variants in one bulk delete", async () => {
+    const [page, other] = [await createPage(), await createPage()];
+    const variants = [await createVariantOf(page), await createVariantOf(page)];
+    const ids = [page, ...variants, other].map(({ id }) => id);
+    const { errors } = await payload.delete({
+      collection: "pages" as never,
+      where: { id: { in: ids } },
+    });
+    expect(errors).toEqual([]);
+    for (const id of ids) expect(await read(id)).toBeNull();
+    expect(await servedOn(page.slug)).toEqual([]);
+  });
+
+  it("deletes a variant from the trash along with its original", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    await patch(variant.id, { deletedAt: new Date().toISOString() });
+    await payload.delete({ collection: "pages" as never, id: page.id });
+    expect(await read(variant.id, { trash: true })).toBeNull();
+  });
+
+  it("unpublishes a page whose variant has an unfinished draft", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    expect((await patch(variant.id, { title: "", _status: "draft" }, "?draft=true")).status).toBe(
+      200
+    );
+    expect((await patch(page.id, { _status: "draft" })).status).toBe(200);
+    expect((await read(variant.id))?._status).toBe("draft");
+    expect(await servedOn(page.slug)).toEqual([]);
+  });
+
+  it("splits traffic from a locale the variant is not translated to", async () => {
+    const page = await createPage();
+    await patch(page.id, german(page), "?locale=de");
+    const variant = await createVariantOf(page);
+    const admin = (await payload.find({ collection: "users", limit: 1 })).docs[0];
+    await payload.update({
+      collection: "pages" as never,
+      id: page.id,
+      data: { _abPendingPercentages: { [variant.id]: 40 } } as never,
+      locale: "de",
+      user: admin,
+    });
+    expect((await read(variant.id))?._abPassPercentage).toBe(40);
+  });
+
+  it("publishes a row that is not translated yet, and a variant catches up later", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    await patch(page.id, german(page), "?locale=de");
+    await patch(variant.id, { title: "Variante" }, "?locale=de");
+    expect((await patch(page.id, { plans: [{ name: "A" }, { name: "B" }] })).status).toBe(200);
+    expect((await read(variant.id))?.plans).toMatchObject([{ name: "A" }, { name: "B" }]);
+    const rows = (await read(page.id))?.plans as { id: string }[];
+    const inGerman = rows.map(({ id }, index) => ({ id, name: `Stufe ${index}` }));
+    expect((await patch(page.id, { plans: inGerman }, "?locale=de")).status).toBe(200);
+    const [english, translated] = [
+      await read(variant.id),
+      await read(variant.id, { locale: "de" }),
+    ];
+    expect(english?.plans).toMatchObject([{ name: "A" }, { name: "B" }]);
+    expect(translated?.plans).toMatchObject([{ name: "Stufe 0" }, { name: "Stufe 1" }]);
+    await patch(page.id, { plans: [] });
+    expect((await read(variant.id))?.plans).toEqual([]);
   });
 });

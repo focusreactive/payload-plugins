@@ -3,30 +3,30 @@ import { APIError, type Payload, type TypedLocale, type Where } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_INHERITED_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
-import { cascadeContext, type ExperimentContext } from "../experiment/context";
+import { type ExperimentContext, inheritedWriteContext } from "../experiment/context";
 import type { InheritedData } from "../hooks/variantLockHook";
 import { getNestedValue } from "../utils/getNestedValue";
 import { runEach } from "../utils/runEach";
+import { setNestedValue } from "../utils/setNestedValue";
 import { tenantOf } from "../utils/tenantOf";
-import { fieldAt, isSameValue, newIdPerOriginalRow, shapeValue, storedPathsOf } from "./fieldValue";
-import { isTranslatedTo } from "./translatedLocales";
+import {
+  fieldAt,
+  inheritedPathsOf,
+  isLocalized,
+  isSameValue,
+  newIdPerOriginalRow,
+  shapeValue,
+  withInherited,
+} from "./fieldValue";
+import { isTranslatedOutsideRows, isTranslatedTo } from "./translatedLocales";
 
 type Doc = Record<string, unknown>;
 type Id = number | string;
 
 type InheritanceContext = ExperimentContext & { caller: HookTools["caller"] };
 
-const nested = (values: readonly (readonly [path: string, value: unknown])[]): Doc => {
-  const doc: Doc = {};
-  for (const [path, value] of values) {
-    const names = path.split(".");
-    const last = names.pop() as string;
-    let parent = doc;
-    for (const name of names) parent = (parent[name] ??= {}) as Doc;
-    parent[last] = value;
-  }
-  return doc;
-};
+const omit = (byLocale: Doc, locales: readonly string[]) =>
+  Object.fromEntries(Object.entries(byLocale).filter(([locale]) => !locales.includes(locale)));
 
 const localesDefaultFirst = (payload: Payload) => {
   const { localization } = payload.config;
@@ -54,14 +54,11 @@ export const syncInheritedFields = async (
   parentId: Id,
   variantId?: Id
 ): Promise<void> => {
-  const listed = Object.keys(ctx.abConfig.inheritedFields ?? {});
-  if (listed.length === 0) return;
-
   const { req, collection } = ctx;
   const { payload } = req;
   const config = payload.collections[collection]?.config;
-  if (!config) return;
-  const paths = listed.flatMap((path) => storedPathsOf(config.flattenedFields, path));
+  const paths = config ? inheritedPathsOf(ctx.abConfig, config.flattenedFields) : [];
+  if (!config || paths.length === 0) return;
   const hasDrafts = hasDraftsEnabled(config);
   const system = ctx.system("keep the inherited fields of variants equal to the original's");
 
@@ -117,12 +114,17 @@ export const syncInheritedFields = async (
     const id = variant.id as Id;
     const isDraft = isOriginalUnpublished || variant._status === "draft";
     const allLocales = localesDefaultFirst(payload);
-    const translated = allLocales.filter(
-      (locale) =>
+    const complete = withInherited(variant, original, ctx.abConfig, config.flattenedFields);
+    const translated: (string | undefined)[] = [];
+    for (const locale of allLocales) {
+      if (
         !locale ||
         isDraft ||
-        isTranslatedTo(locale, config.flattenedFields, variant, { payload, ignored: paths })
-    );
+        (await isTranslatedTo(locale, config.flattenedFields, complete, req))
+      ) {
+        translated.push(locale);
+      }
+    }
     const locales = translated.length > 0 ? translated : allLocales.slice(0, 1);
     const rowId = newIdPerOriginalRow();
     // The first write replaces the rows of arrays and blocks, which drops their values in the other locales.
@@ -137,11 +139,14 @@ export const syncInheritedFields = async (
       }
       const source = changed.length > 0 && (await originalIn(locale));
       if (!source) continue;
-      const data = nested(
-        changed.map(({ path, field }) => [
-          path,
-          shapeValue(field, getNestedValue(source, path), { payload, rowId }, true),
-        ])
+      const data = changed.reduce<Doc>(
+        (doc, { path, field }) =>
+          setNestedValue(
+            doc,
+            path,
+            shapeValue(field, getNestedValue(source, path), { payload, rowId }, true)
+          ),
+        {}
       );
       await system.update({
         collection,
@@ -149,7 +154,7 @@ export const syncInheritedFields = async (
         data,
         depth: 0,
         context: {
-          ...cascadeContext(ctx, [parentId, id]),
+          ...inheritedWriteContext(ctx, [parentId, id]),
           [AB_INHERITED_CONTEXT_KEY]: { variantId: id, locale, data } satisfies InheritedData,
         },
         ...(locale ? { locale: locale as TypedLocale } : {}),
@@ -161,16 +166,22 @@ export const syncInheritedFields = async (
   const updatePublished = async (published: Doc) => {
     const changed = differing(published);
     if (changed.length === 0) return;
-    const rowId = newIdPerOriginalRow();
+    const shape = { payload, rowId: newIdPerOriginalRow() };
+    const withoutLocale: string[] = [];
+    // Without drafts a database refuses a locale in which a required field is empty.
+    for (const locale of hasDrafts ? [] : localesDefaultFirst(payload)) {
+      const isStorable =
+        !locale || (await isTranslatedOutsideRows(locale, config.flattenedFields, published, req));
+      if (!isStorable) withoutLocale.push(locale);
+    }
+    const entries = changed.map(({ path, field }) => {
+      const value = shapeValue(field, getNestedValue(original, path), shape);
+      return [path, isLocalized(field, payload) ? omit(value as Doc, withoutLocale) : value];
+    });
     await system.updatePublishedWithoutDraft({
       collection,
       id: published.id as Id,
-      data: Object.fromEntries(
-        changed.map(({ path, field }) => [
-          path,
-          shapeValue(field, getNestedValue(original, path), { payload, rowId }),
-        ])
-      ) as never,
+      data: Object.fromEntries(entries) as never,
     });
   };
 
@@ -184,8 +195,8 @@ export const syncInheritedFields = async (
       }
     })
   );
-  // A variant with an unpublished draft, which may even have left the test, still serves its published version.
-  const published = hasDrafts && !isOriginalUnpublished ? await variantsOf("published") : [];
+  // What visitors see also has to be right where the writes above do not reach: in the published version behind an unpublished draft, which may even have left the test, and in a locale the variant is not translated to.
+  const published = isOriginalUnpublished ? [] : await variantsOf("published");
   for (const variant of published) {
     await updatePublished(variant);
   }

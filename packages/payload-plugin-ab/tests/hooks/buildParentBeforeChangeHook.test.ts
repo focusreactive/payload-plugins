@@ -179,4 +179,23 @@ describe("buildParentBeforeChangeHook", () => {
     await save(null);
     expect(context[`${AB_PREVIOUS_PARENTS_CONTEXT_KEY}:pages:v1`]).toEqual(["p1"]);
   });
+
+  it.each([
+    ["create", { price: 1, tenant: "t1", _abVariantOf: "p1" }],
+    ["update", null],
+  ])("keeps a new variant in the tenant of its original on %s", async (operation, expected) => {
+    const inTenant = buildParentBeforeChangeHook("pages", { tenantField: "tenant" });
+    const { req, find } = makeReq();
+    const system = () => ({ find, findByIDOrNull: async () => ({ id: "p1", tenant: "t1" }) });
+    const save = inTenant({
+      data: { price: 1, _abVariantOf: "p1" },
+      ...(operation === "update" && { originalDoc: { id: "v1", tenant: "t2" } }),
+      operation,
+      req,
+      system,
+    } as never);
+    await (expected
+      ? expect(save).resolves.toMatchObject(expected)
+      : expect(save).rejects.toThrow(/invalid/u));
+  });
 });

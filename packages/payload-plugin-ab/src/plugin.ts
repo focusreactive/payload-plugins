@@ -2,7 +2,14 @@ import {
   createGuardedPlugin,
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionConfig, CollectionSlug, Config, Plugin } from "payload";
+import {
+  type CollectionConfig,
+  type CollectionSlug,
+  type Config,
+  createLocalReq,
+  type GlobalSlug,
+  type Plugin,
+} from "payload";
 import { z } from "zod";
 
 import { buildExperimentsCollection } from "./collections/buildExperimentsCollection";
@@ -10,10 +17,7 @@ import { DEFAULT_SLUG_FIELD, GUARD_NAME } from "./constants";
 import { createVariant, parseCreateVariantInput } from "./endpoints/createVariant";
 import { experimentsSlugOf } from "./experiment/context";
 import { buildAfterSaveHook } from "./hooks/buildAfterSaveHook";
-import {
-  buildParentAfterDeleteHook,
-  buildParentBeforeDeleteHook,
-} from "./hooks/buildParentDeleteHooks";
+import { buildAfterDeleteHook, buildParentBeforeDeleteHook } from "./hooks/buildParentDeleteHooks";
 import { buildParentBeforeChangeHook } from "./hooks/buildParentBeforeChangeHook";
 import { buildPendingPercentagesHook } from "./hooks/pendingPercentagesHook";
 import { buildVariantLinkHook } from "./hooks/variantLinkHook";
@@ -21,6 +25,7 @@ import { buildInheritedLockHook, buildSlugLockHook } from "./hooks/variantLockHo
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
 import { problemsOfInheritedFields } from "./inheritance/checkInheritedFields";
 import { dataFieldsOf } from "./utils/fieldPaths";
+import { createManifest } from "./manifest/store";
 import { injectAdminFields } from "./utils/injectAdminFields";
 import { isVariant } from "./utils/isVariant";
 import { AB_SKILL } from "./mcp/skill";
@@ -180,25 +185,33 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
           ...patched.hooks,
           beforeChange: [
             ...(patched.hooks?.beforeChange ?? []),
-            guard.hook(buildParentBeforeChangeHook(slug)),
+            guard.hook(buildParentBeforeChangeHook(slug, abConfig)),
           ],
           afterOperation: [
             guard.hook(buildAfterSaveHook(context)),
+            guard.hook(buildAfterDeleteHook(context)),
             ...(patched.hooks?.afterOperation ?? []),
           ],
           beforeDelete: [
             ...(patched.hooks?.beforeDelete ?? []),
             guard.hook(buildParentBeforeDeleteHook(context)),
           ],
-          afterDelete: [
-            ...(patched.hooks?.afterDelete ?? []),
-            guard.hook(buildParentAfterDeleteHook(context)),
-          ],
         },
       };
     };
 
-    return { ...config, ...owned, collections: owned.collections.map(withAb) };
+    return {
+      ...config,
+      ...owned,
+      collections: owned.collections.map(withAb),
+      onInit: async (payload) => {
+        await config.onInit?.(payload);
+        if (globalSlug === undefined) return;
+        const req = await createLocalReq({}, payload);
+        const system = guard.system(req, "create the manifest before the first save locks it");
+        await createManifest(payload, globalSlug as GlobalSlug, system);
+      },
+    };
   },
 });
 

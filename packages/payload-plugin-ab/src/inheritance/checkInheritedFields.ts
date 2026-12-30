@@ -48,6 +48,15 @@ const problemOfField = (
   return null;
 };
 
+const problemOfIndex = ({ indexes = [] }: CollectionConfig, path: string) => {
+  const index = indexes.find(
+    ({ fields, unique }) => unique && fields.some((indexed) => isWithin(indexed, path))
+  );
+  return index
+    ? `is part of the unique index on ${index.fields.join(", ")}, so two documents cannot share its value`
+    : null;
+};
+
 export const problemsOfInheritedFields = (
   collection: CollectionConfig,
   { inheritedFields = {}, slugField = DEFAULT_SLUG_FIELD, tenantField }: CollectionABConfig,
@@ -67,7 +76,7 @@ export const problemsOfInheritedFields = (
           : listedParent
             ? `is already inherited with "${listedParent}"; remove one of them`
             : found
-              ? problemOfField(found, all)
+              ? (problemOfField(found, all) ?? problemOfIndex(collection, path))
               : "does not exist; if another plugin adds it, register abTestingPlugin after that plugin";
     return problem ? [`inheritedFields: "${path}" ${problem}`] : [];
   });

@@ -182,6 +182,16 @@ describe("abTestingPlugin options", () => {
       ).rejects.toThrow(reason);
     });
 
+    it("refuses a field of a unique index that spans several fields", async () => {
+      const indexed = { ...products, indexes: [{ fields: ["price", "tenant"], unique: true }] };
+      const boot = abTestingPlugin({
+        storage: payloadGlobalAdapter(),
+        access,
+        collections: { products: { generatePath, inheritedFields: { price: "readOnly" } } },
+      } as never)({ blocks: [hero], collections: [indexed] } as unknown as Config);
+      await expect(boot).rejects.toThrow(/"price" is part of the unique index on price, tenant/u);
+    });
+
     it("refuses an unknown mode and a field listed twice, reporting every problem at once", async () => {
       const boot = applyInherited({
         price: "disabled",

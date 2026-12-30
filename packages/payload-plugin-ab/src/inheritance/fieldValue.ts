@@ -3,6 +3,10 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { FlattenedBlock, FlattenedField, Payload } from "payload";
 
+import type { CollectionABConfig } from "../types/config";
+import { getNestedValue } from "../utils/getNestedValue";
+import { setNestedValue } from "../utils/setNestedValue";
+
 type Doc = Record<string, unknown>;
 type RowId = (original: unknown) => unknown;
 
@@ -17,6 +21,9 @@ export const isDoc = (value: unknown): value is Doc =>
 
 export const isLocalized = (field: FlattenedField, payload: Payload) =>
   Boolean(payload.config.localization && "localized" in field && field.localized);
+
+const localeCodesOf = ({ config: { localization } }: Payload): readonly string[] =>
+  localization ? localization.localeCodes : [];
 
 export const blockOf = (
   field: Extract<FlattenedField, { type: "blocks" }>,
@@ -36,10 +43,27 @@ export const fieldAt = (fields: readonly FlattenedField[], path: string): Flatte
 };
 
 /** The field and what the plugin copies along with it: Payload stores the time zone of a date in a field of its own. */
-export const storedPathsOf = (fields: readonly FlattenedField[], path: string): string[] => {
+const storedPathsOf = (fields: readonly FlattenedField[], path: string): string[] => {
   const field = fieldAt(fields, path);
   return field.type === "date" && field.timezone ? [path, `${path}_tz`] : [path];
 };
+
+/** What the plugin copies from the original of a variant. */
+export const inheritedPathsOf = (
+  { inheritedFields = {} }: Pick<CollectionABConfig, "inheritedFields">,
+  fields: readonly FlattenedField[]
+) => Object.keys(inheritedFields).flatMap((path) => storedPathsOf(fields, path));
+
+export const withInherited = (
+  variant: Doc,
+  original: Doc,
+  abConfig: Pick<CollectionABConfig, "inheritedFields">,
+  fields: readonly FlattenedField[]
+) =>
+  inheritedPathsOf(abConfig, fields).reduce(
+    (doc, path) => setNestedValue(doc, path, getNestedValue(original, path)),
+    variant
+  );
 
 export const isStored = (field: FlattenedField) =>
   field.type !== "join" && !("virtual" in field && field.virtual);
@@ -50,15 +74,15 @@ export const shapeValue = (
   shape: Shape,
   parentIsLocalized = false
 ): unknown => {
+  const hasRows = field.type === "array" || field.type === "blocks";
   if (!parentIsLocalized && isLocalized(field, shape.payload)) {
     const byLocale = isDoc(value) ? value : {};
+    // A read leaves out the locales without rows.
+    const codes = hasRows ? localeCodesOf(shape.payload) : Object.keys(byLocale);
     return shape.locale
       ? shapeValue(field, byLocale[shape.locale], shape, true)
       : Object.fromEntries(
-          Object.entries(byLocale).map(([code, entry]) => [
-            code,
-            shapeValue(field, entry, shape, true),
-          ])
+          codes.map((code) => [code, shapeValue(field, byLocale[code], shape, true)])
         );
   }
   const shapeChildren = (doc: Doc, fields: readonly FlattenedField[]): Doc => {
@@ -83,11 +107,13 @@ export const shapeValue = (
   if (field.type === "group" || field.type === "tab") {
     return shapeChildren(isDoc(value) ? value : {}, field.flattenedFields);
   }
-  if (field.type === "array" && Array.isArray(value)) {
-    return value.map((row) => shapeRow(row, field.flattenedFields));
+  // An empty list, not null: Payload leaves the rows of a localized array in place for null.
+  if (hasRows && !Array.isArray(value)) return [];
+  if (field.type === "array") {
+    return (value as Doc[]).map((row) => shapeRow(row, field.flattenedFields));
   }
-  if (field.type === "blocks" && Array.isArray(value)) {
-    return value.map((row) =>
+  if (field.type === "blocks") {
+    return (value as Doc[]).map((row) =>
       shapeRow(row, blockOf(field, row, shape.payload)?.flattenedFields ?? [])
     );
   }

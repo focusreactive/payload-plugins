@@ -14,9 +14,13 @@ import {
   AB_VARIANT_OF_FIELD,
 } from "../constants";
 import { isInCascade } from "../experiment/context";
+import type { CollectionABConfig } from "../types/config";
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
+import { getNestedValue } from "../utils/getNestedValue";
 import { pendingEntries, previousParents } from "../utils/requestNotes";
 import { resolveId } from "../utils/resolveId";
+import { setNestedValue } from "../utils/setNestedValue";
+import { tenantOf } from "../utils/tenantOf";
 
 type Args = HookArgs<CollectionBeforeChangeHook>;
 
@@ -25,10 +29,38 @@ const shareOf = (doc: Record<string, unknown>) => {
   return typeof value === "number" ? value : 0;
 };
 
-export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
-  const collection = parentCollectionSlug as CollectionSlug;
+export function buildParentBeforeChangeHook(
+  collection: CollectionSlug,
+  abConfig: Pick<CollectionABConfig, "tenantField"> = {}
+) {
+  // The link hook compares the tenant that was sent, before Payload drops the one the user may not write.
+  const inTenantOf = (
+    original: Record<string, unknown>,
+    { data, originalDoc = {}, operation }: Args
+  ) => {
+    const { tenantField } = abConfig;
+    if (
+      !tenantField ||
+      tenantOf(abConfig, { ...originalDoc, ...data }) === tenantOf(abConfig, original)
+    ) {
+      return data;
+    }
+    if (operation === "create") {
+      return setNestedValue(data, tenantField, getNestedValue(original, tenantField));
+    }
+    throw new ValidationError({
+      errors: [
+        {
+          path: AB_VARIANT_OF_FIELD,
+          message: "A variant must belong to the same tenant as its original page.",
+        },
+      ],
+    });
+  };
 
-  return async ({ data, originalDoc, req, operation, system }: Args) => {
+  return async (args: Args) => {
+    const { originalDoc, req, operation, system } = args;
+    let { data } = args;
     if (originalDoc && isInCascade(req, collection, originalDoc.id)) return data;
 
     const parentId = resolveId(
@@ -54,6 +86,12 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
     }
 
     if (parentId) {
+      const isNewlyLinked = parentId !== resolveId(originalDoc?.[AB_VARIANT_OF_FIELD]);
+      const original =
+        isNewlyLinked &&
+        (await read().findByIDOrNull({ collection, id: parentId, depth: 0, trash: true }));
+      if (original) data = inTenantOf(original as unknown as Record<string, unknown>, args);
+
       const share = data[AB_PASS_PERCENTAGE_FIELD] ?? originalDoc?.[AB_PASS_PERCENTAGE_FIELD];
       // A variant without a share would pause the whole test.
       data[AB_PASS_PERCENTAGE_FIELD] = share ?? AB_INITIAL_PERCENTAGE;

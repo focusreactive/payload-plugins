@@ -1,58 +1,68 @@
-import type { TypedLocale } from "payload";
+import type { TypedLocale, Where } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
-import { DEFAULT_SLUG_FIELD } from "../constants";
+import { AB_VARIANT_OF_FIELD, DEFAULT_SLUG_FIELD } from "../constants";
 import { cascadeContext, type ExperimentContext } from "../experiment/context";
 import type { DocumentId } from "../utils/requestNotes";
 import { isSlugOfOriginal } from "../utils/variantSlug";
+import { withInherited } from "./fieldValue";
 import { isTranslatedTo } from "./translatedLocales";
 
-type SlugByLocale = Record<string, unknown>;
+type Doc = Record<string, unknown>;
 
-/** Saves a variant in every locale where it still has the slug of its original, as a copy does; the slug lock then gives it one of its own. */
+/** Saves the variants of a page, or one of them, in every locale where they have no slug yet or still that of the original, as a copy does; the slug lock then gives them one of their own. */
 export const separateSlugs = async (
   ctx: ExperimentContext,
   parentId: DocumentId,
-  id: DocumentId
+  variantId?: DocumentId
 ): Promise<void> => {
-  const { req, collection } = ctx;
+  const { req, collection, abConfig } = ctx;
   const { payload } = req;
-  const slugField = ctx.abConfig.slugField ?? DEFAULT_SLUG_FIELD;
+  const slugField = abConfig.slugField ?? DEFAULT_SLUG_FIELD;
   const config = payload.collections[collection]?.config;
   const field = config?.flattenedFields.find(({ name }) => name === slugField);
   if (!(config && payload.config.localization && field?.localized)) return;
 
   const system = ctx.system("give a variant a slug of its own in every locale");
-  const read = async (documentId: DocumentId, draft: boolean) =>
-    (await system.findByIDOrNull({
+  const read = async (where: Where, draft: boolean) => {
+    const { docs } = await system.find({
       collection,
-      id: documentId,
+      where,
       depth: 0,
       draft,
       locale: "all" as TypedLocale,
+      pagination: false,
       showHiddenFields: true,
-    })) as Record<string, unknown> | null;
-  const original = await read(parentId, false);
-  const variant = await read(id, hasDraftsEnabled(config));
-  if (!(original && variant)) return;
-  const originalSlugs = (original[slugField] ?? {}) as SlugByLocale;
-  const slugs = (variant[slugField] ?? {}) as SlugByLocale;
-  const isDraft = variant._status === "draft";
-
-  for (const [locale, slug] of Object.entries(originalSlugs)) {
-    const needsSlug = slug && (!slugs[locale] || isSlugOfOriginal(slugs[locale], slug));
-    const canSave = () =>
-      isDraft ||
-      isTranslatedTo(locale, config.flattenedFields, variant, { payload, ignored: [slugField] });
-    if (!(needsSlug && canSave())) continue;
-    await system.update({
-      collection,
-      id,
-      data: {},
-      depth: 0,
-      locale: locale as TypedLocale,
-      context: cascadeContext(ctx, [parentId, id]),
-      ...(isDraft ? { draft: true } : {}),
     });
+    return docs as unknown as Doc[];
+  };
+  const [original] = await read({ id: { equals: parentId } }, false);
+  if (!original) return;
+  const ofParent: Where = { [AB_VARIANT_OF_FIELD]: { equals: parentId } };
+  const variants = await read(
+    variantId ? { and: [ofParent, { id: { equals: variantId } }] } : ofParent,
+    hasDraftsEnabled(config)
+  );
+
+  for (const variant of variants) {
+    const id = variant.id as DocumentId;
+    const slugs = (variant[slugField] ?? {}) as Doc;
+    const isDraft = variant._status === "draft";
+    const complete = withInherited(variant, original, abConfig, config.flattenedFields);
+    for (const [locale, slug] of Object.entries((original[slugField] ?? {}) as Doc)) {
+      const needsSlug = slug && (!slugs[locale] || isSlugOfOriginal(slugs[locale], slug, req));
+      const canSave = async () =>
+        isDraft || (await isTranslatedTo(locale, config.flattenedFields, complete, req));
+      if (!(needsSlug && (await canSave()))) continue;
+      await system.update({
+        collection,
+        id,
+        data: {},
+        depth: 0,
+        locale: locale as TypedLocale,
+        context: cascadeContext(ctx, [parentId, id]),
+        ...(isDraft ? { draft: true } : {}),
+      });
+    }
   }
 };

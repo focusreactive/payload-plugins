@@ -1,12 +1,14 @@
 import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionSlug } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
 import {
   AB_INITIAL_PERCENTAGE,
+  AB_NEW_SLUG_CONTEXT_KEY,
   AB_PASS_PERCENTAGE_FIELD,
   AB_VARIANT_OF_FIELD,
   DEFAULT_SLUG_FIELD,
 } from "../constants";
+import { isTranslatedTo } from "../inheritance/translatedLocales";
 import type { AbTestingPluginConfig } from "../types/config";
 import { variantSlugOf } from "../utils/variantSlug";
 
@@ -28,6 +30,23 @@ export const parseCreateVariantInput =
     return { collection: slug(collection) as CollectionSlug, id };
   };
 
+type Tools = Pick<PanelHandlerArgs<CreateVariantInput>, "caller" | "req">;
+
+const defaultLocaleOf = ({ payload: { config } }: PayloadRequest) =>
+  config.localization ? config.localization.defaultLocale : undefined;
+
+const canCopyInRequestLocale = async (
+  { caller, req }: Tools,
+  { collection, id }: CreateVariantInput
+) => {
+  const { locale, payload } = req;
+  const fields = payload.collections[collection]?.config.flattenedFields;
+  if (!payload.config.localization || !locale || locale === defaultLocaleOf(req)) return true;
+  if (locale === "all" || !fields) return false;
+  const page = await caller.findByID({ collection, id, depth: 0, locale: "all" as never });
+  return await isTranslatedTo(locale, fields, page as unknown as Record<string, unknown>, req);
+};
+
 export const createVariant =
   (options: AbTestingPluginConfig) =>
   async ({
@@ -36,9 +55,9 @@ export const createVariant =
     req,
   }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller" | "req">) => {
     const { collection, id } = input;
-    const { localization } = req.payload.config;
-    const locale =
-      localization && req.locale === "all" ? { locale: localization.defaultLocale as never } : {};
+    const locale = (await canCopyInRequestLocale({ caller, req }, input))
+      ? {}
+      : { locale: defaultLocaleOf(req) as never };
     const slugField = options.collections[collection]?.slugField ?? DEFAULT_SLUG_FIELD;
     const parent = (await caller.findByID({
       collection,
@@ -54,18 +73,24 @@ export const createVariant =
     }
 
     const slug = variantSlugOf(parent[slugField] ?? id);
-    const copy = (await caller.duplicate({
-      collection,
-      id,
-      depth: 0,
-      ...locale,
-      draft: parent._status === "draft",
-      data: {
-        [slugField]: slug,
-        [AB_VARIANT_OF_FIELD]: id,
-        [AB_PASS_PERCENTAGE_FIELD]: AB_INITIAL_PERCENTAGE,
-      },
-    })) as unknown as Record<string, unknown> | null;
+    // A project hook that builds the slug on create would give all variants of a page the same one.
+    req.context[AB_NEW_SLUG_CONTEXT_KEY] = slug;
+    const copy = (await caller
+      .duplicate({
+        collection,
+        id,
+        depth: 0,
+        ...locale,
+        draft: parent._status === "draft",
+        data: {
+          [slugField]: slug,
+          [AB_VARIANT_OF_FIELD]: id,
+          [AB_PASS_PERCENTAGE_FIELD]: AB_INITIAL_PERCENTAGE,
+        },
+      })
+      .finally(() => {
+        req.context[AB_NEW_SLUG_CONTEXT_KEY] = undefined;
+      })) as unknown as Record<string, unknown> | null;
 
     return {
       id: copy?.id ?? null,

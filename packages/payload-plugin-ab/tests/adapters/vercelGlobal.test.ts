@@ -76,6 +76,15 @@ describe("vercelGlobalAdapter.write", () => {
     });
   });
 
+  it("answers a visitor without a test when the store does not answer", async () => {
+    vi.useFakeTimers();
+    storedManifest({}).mockReturnValue(new Promise(() => {}));
+    const answer = vercelGlobalAdapter(config).read("/about");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await answer).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("keeps what another server has changed since the last write", async () => {
     const get = storedManifest({ "/ended": [] });
     const fetchSpy = respond(200);

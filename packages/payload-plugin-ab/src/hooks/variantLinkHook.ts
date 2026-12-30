@@ -49,7 +49,7 @@ export const buildVariantLinkHook =
     // A database can turn another shape into a link, such as a list of one id, that none of the checks below would see.
     if (value && parentId === null) throw invalid("A variant is linked to its original by an id.");
     const previousParentId = resolveId(before[AB_VARIANT_OF_FIELD]);
-    const linkChanged = parentId !== previousParentId;
+    const linkChanged = String(parentId) !== String(previousParentId);
     const incoming = <T>(read: (doc: Doc) => T) =>
       read(data) === undefined ? read(originalDoc) : read(data);
     const share = incoming((doc) => doc[AB_PASS_PERCENTAGE_FIELD]);
@@ -58,7 +58,10 @@ export const buildVariantLinkHook =
       : share !== before[AB_PASS_PERCENTAGE_FIELD];
     const { tenantField } = abConfig;
     const tenant = incoming((doc) => (tenantField ? getNestedValue(doc, tenantField) : null));
-    const tenantChanged = Boolean(tenantField) && resolveId(tenant) !== tenantOf(abConfig, before);
+    const tenantId = resolveId(tenant);
+    if (tenant && tenantId === null) throw invalid("A tenant is set by its id.", tenantField);
+    const isIn = (doc: Doc) => String(tenantId) === String(tenantOf(abConfig, doc));
+    const tenantChanged = Boolean(tenantField) && !isIn(before);
 
     const hasDrafts = hasDraftsEnabled(req.payload.collections[collection]?.config ?? {});
     // The published document and its latest draft can be linked to different pages and belong to different tenants.
@@ -96,15 +99,19 @@ export const buildVariantLinkHook =
       return true;
     };
 
-    if (!linkChanged && !(parentId && (shareChanged || tenantChanged))) return value;
+    if (!linkChanged && !(parentId && (shareChanged || tenantChanged))) {
+      return parentId === null ? value : previousParentId;
+    }
 
     const allowed =
       (!parentId || !linkChanged || (await access.createVariant({ req }))) &&
       (!parentId || !shareChanged || (await access.splitTraffic({ req })));
-    const parents = [parentId, linkChanged ? previousParentId : null].filter(
-      (id): id is number | string => id !== null
-    );
-    for (const id of parents) {
+    const isLeaving = linkChanged && previousParentId !== null;
+    // MongoDB can keep a link to a page that is gone, and nobody could remove it with the check below.
+    const leaves =
+      isLeaving && (await copiesWhere({ id: { equals: previousParentId } }, true)).length > 0;
+    for (const id of [parentId, leaves ? previousParentId : null]) {
+      if (id === null) continue;
       if (!(allowed && (await caller.can("update", { collection, id })))) {
         throw new Forbidden(req.t);
       }
@@ -117,8 +124,9 @@ export const buildVariantLinkHook =
       throw invalid("A variant cannot have variants of its own.");
     }
     if (linkChanged && operation === "update") {
-      if (String(originalDoc.id) === String(parentId))
+      if (parentCopies.some(({ id }) => id === originalDoc.id)) {
         throw invalid("A page cannot be a variant of itself.");
+      }
       if (await hasVariants()) throw invalid("A page that has variants cannot become a variant.");
       if (previousParentId === null && !(await mayTakeInheritedValues())) {
         throw invalid(
@@ -126,8 +134,9 @@ export const buildVariantLinkHook =
         );
       }
     }
-    if (parentCopies.some((parent) => resolveId(tenant) !== tenantOf(abConfig, parent))) {
+    if (!parentCopies.every(isIn)) {
       throw invalid("A variant must belong to the same tenant as its original page.");
     }
-    return parentId;
+    // The stored spelling of the id: databases also find a document by another one, such as "011" for 11.
+    return parentCopies[0]?.id;
   };
