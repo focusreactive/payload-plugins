@@ -6,6 +6,7 @@ import {
   type GlobalSlug,
   type PaginatedDocs,
   type PayloadRequest,
+  type RequestContext,
   type SelectType,
   type TransformCollectionWithSelect,
   type TransformGlobalWithSelect,
@@ -15,7 +16,7 @@ import {
 } from "payload";
 
 import { assertNotFailed } from "./boot";
-import { ownRequest } from "./ownRequest";
+import { withOwnRequest } from "./ownRequest";
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import type { PluginDescriptor } from "./descriptor";
 import { registry } from "./registry";
@@ -501,12 +502,14 @@ const buildSystem = <A extends string>(
     assertAllowed(options, write);
     assertByID(method, options);
     return brand(
-      await api[method]({
-        depth: 0,
-        ...strip(options, ["showHiddenFields"]),
-        req: ownRequest(req, "context" in options),
-        overrideAccess: true,
-      })
+      await withOwnRequest(req, options.context as RequestContext | undefined, (own) =>
+        api[method]({
+          depth: 0,
+          ...strip(options, ["showHiddenFields"]),
+          req: own,
+          overrideAccess: true,
+        })
+      )
     );
   };
   const owner = binding?.owner;

@@ -24,6 +24,7 @@ const setup = () => {
     group("meta", [text("key"), text("path"), group("deep", [text("a"), text("b")])]),
     group("perLocale", [text("path")], { localized: true }),
     { name: "rows", type: "array", flattenedFields: [text("path")] },
+    { name: "place", type: "point" },
   ];
   const req = {
     payload: {
@@ -47,7 +48,7 @@ describe("updatePublishedWithoutDraft", () => {
     });
   });
 
-  it.each(["meta.missing", "perLocale.path", "rows.path", "title.path", "__proto__.path"])(
+  it.each(["meta.missing", "perLocale.path", "rows.path", "title.path", "place", "__proto__.path"])(
     "refuses %s",
     async (path) => {
       const { updateOne, write } = setup();

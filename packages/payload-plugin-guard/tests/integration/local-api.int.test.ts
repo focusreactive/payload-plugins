@@ -1,5 +1,5 @@
 import { createLocalReq, Forbidden, NotFound, type PayloadRequest, type TypedUser } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { caller, project, system } from "../../src";
 import { bootFixture, type Booted, createUser, PASSWORD } from "../support/fixture";
@@ -273,6 +273,21 @@ describe("system", () => {
     expect({ locale: editorReq.locale, context: editorReq.context }).toEqual(before);
   });
 
+  it("passes on what a hook inside a call notes on the request", async () => {
+    const req = await createLocalReq({}, booted.payload);
+    const find = vi.spyOn(booted.payload, "find").mockImplementationOnce(async (options) => {
+      const own = (options as { req: PayloadRequest }).req;
+      own.context = { ...own.context, ...options.context, requestId: "one" };
+      return { docs: [] } as never;
+    });
+    await system(req, "read pages for a test", ["pages"]).find({
+      collection: "pages",
+      context: { ownFlag: true },
+    });
+    find.mockRestore();
+    expect(req.context).toEqual({ requestId: "one" });
+  });
+
   it("updates fields of the published document and leaves the draft as the latest version", async () => {
     const { payload } = booted;
     const page = await payload.create({
@@ -323,7 +338,7 @@ describe("system", () => {
     ).rejects.toThrow(/not allowed on "users"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { missing: 1 } })
-    ).rejects.toThrow(/stored fields outside rows and localized groups; "missing"/u);
+    ).rejects.toThrow(/stored fields outside rows and localized groups, and no points; "missing"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { owner: "1" } })
     ).rejects.toThrow(/"owner" takes a number/u);

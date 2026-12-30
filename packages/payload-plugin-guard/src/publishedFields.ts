@@ -66,9 +66,9 @@ const checkField = (
   value: unknown
 ) => {
   const field = storedFieldAt(fields, localeCodes, path);
-  if (!field) {
+  if (!field || field.type === "point") {
     throw new TypeError(
-      `[guard] updatePublishedWithoutDraft() takes only stored fields outside rows and localized groups; "${path}" is not one`
+      `[guard] updatePublishedWithoutDraft() takes only stored fields outside rows and localized groups, and no points; "${path}" is not one`
     );
   }
   const scalarType = "hasMany" in field && field.hasMany ? undefined : TYPE_OF_SCALAR[field.type];

@@ -499,6 +499,7 @@ setup: ({ config, guard }) => {
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 A call keeps its `locale` to itself, and its `context` too when you pass one: neither reaches the request or the operations that run beside it.
+What a hook inside the call adds to `req.context` under a new key does reach the request, so notes that hooks share, such as a request id, keep working.
 Its results are branded.
 An endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.
@@ -507,6 +508,7 @@ It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrN
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
   `data` is keyed by the path of a field, such as `price` or `meta.canonical`; the other fields of a group stay as they are stored.
   A field inside array or blocks rows or inside a localized group has no path of its own, so pass the whole field.
+  A `point` is refused, because it is stored in another form than it is read.
   Values of any stored type are in the shape a read with `locale: "all"` and `depth: 0` returns: a localized field is an object with a value per locale, a relationship is an id, and a whole group replaces the stored group.
   Every array and blocks row needs its own `id`, not the `id` of a row in another document.
   It checks the type of single-value scalar fields; the plugin answers for the rest.
