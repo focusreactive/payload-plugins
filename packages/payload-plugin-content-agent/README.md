@@ -212,7 +212,7 @@ Set `serverURL` in the Payload config to the public URL of the site. The agent c
 | `mcpApiKey` | required | MCP API key. With `mcpOnly: true` it is the most that the agent can do for anyone. See [Who may do what through the agent](#who-may-do-what-through-the-agent). |
 | `provider` | - | `'anthropic'` or `'openai'`. Selects default models. You must set `provider` or `model`. |
 | `model` | per provider | Main model. A model id (needs `provider`) or an AI SDK `LanguageModel`. |
-| `backgroundModel`, `subagentModel` | per provider | Models for memory tasks and sub-agents. |
+| `backgroundModel`, `subagentModel` | per provider | Models for memory tasks, and for sub-agents and the text check. |
 | `apiKey` | env var | Provider API key. Overrides `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. |
 | `memoryDatabaseUrl` | - | Postgres connection string. Turns on memory and chat history. |
 | `reasoningEffort` | `'none'` | How much the main model reasons before it answers: `'none'`, `'low'`, `'medium'` or `'high'`. More is slower. |

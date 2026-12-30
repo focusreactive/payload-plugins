@@ -55,7 +55,11 @@ const CORE_VISUAL_TOOLS = new Set(["present_table", "present_metrics", "present_
 function isServiceTool(name: string): boolean {
   if (CORE_VISUAL_TOOLS.has(name)) return false;
   if (name.startsWith("present_")) return true;
-  if (["getSchemaInfo", "searchContent", "reflect", "proposeGlossaryEntry"].includes(name))
+  if (
+    ["getSchemaInfo", "searchContent", "reflect", "proposeGlossaryEntry", "checkText"].includes(
+      name
+    )
+  )
     return true;
   if (/^find[A-Z]/u.test(name) && name !== "findReplaceContent") return true;
 

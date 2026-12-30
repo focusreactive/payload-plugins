@@ -23,6 +23,7 @@ import { LAYER_TOOLS } from "../src/mcpLayer/tools.js";
 import { REVIEWER_INSTRUCTIONS } from "../src/agent/subAgents/reviewer.js";
 import { CONTENT_EDITOR_INSTRUCTIONS } from "../src/agent/content/editorPrompts.js";
 import { createOutcomeTools } from "../src/agent/content/outcomeCriteria.js";
+import { createCheckTextTools, TEXT_CHECKER_INSTRUCTIONS } from "../src/agent/tools/checkText.js";
 import { createAskPersonTool } from "../src/agent/content/editor/askPerson.js";
 import { createBlockTools, type DocumentWorkspace } from "../src/agent/content/blockTools.js";
 import { createLookupTools } from "../src/agent/content/lookupTools.js";
@@ -191,6 +192,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       "current date note": sha(todayOf("UTC", new Date("2026-01-05T12:00:00Z")).note),
       contentEditor: sha(CONTENT_EDITOR_INSTRUCTIONS),
       reviewer: sha(REVIEWER_INSTRUCTIONS),
+      textChecker: sha(TEXT_CHECKER_INSTRUCTIONS),
       curator: sha(CURATOR_SYSTEM_PROMPT),
       distillation: sha(DISTILLATION_SYSTEM_PROMPT),
       reflectSynthesis: sha(REFLECT_SYNTHESIS_INSTRUCTIONS),
@@ -209,6 +211,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       "MCP layer instructions, read default tools": sha(layerInstructions("read")),
       "MCP layer instructions, no default tools": sha(layerInstructions("none")),
     },
+    "check of a text": await toolHashes(createCheckTextTools({ model: "m", instructions })),
     "orchestrator tools, memory on": await toolHashes(
       createTools(mcpTools, localized, { ...options, instructions: true }, withMemory)
     ),

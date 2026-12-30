@@ -221,7 +221,7 @@ export interface ContentAgentPluginOptions {
   backgroundModel?: string | LanguageModel;
 
   /**
-   * Model for the in-turn sub-agents (Content Editor, Reviewer).
+   * Model for the in-turn sub-agents (Content Editor, Reviewer) and the text check.
    * Default: the cheaper model of `provider`; without `provider`, the main model.
    */
   subagentModel?: string | LanguageModel;

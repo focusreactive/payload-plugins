@@ -49,7 +49,7 @@ Pass the options to `contentAgentPlugin()`. Only `mcpApiKey` is required, plus `
 |---|---|---|---|
 | `provider` | `'anthropic' \| 'openai'` | none | Selects the default models and the provider client. |
 | `model` | `string \| LanguageModel` | see below | Main model (the orchestrator). A string needs `provider`. |
-| `subagentModel` | `string \| LanguageModel` | see below | Model for the Content Editor and the Reviewer. A string needs `provider`. Without `provider`, falls back to `model`. |
+| `subagentModel` | `string \| LanguageModel` | see below | Model for the Content Editor, the Reviewer and the text check (`checkText`). A string needs `provider`. Without `provider`, falls back to `model`. |
 | `backgroundModel` | `string \| LanguageModel` | see below | Model for memory tasks: distillation, long-term memory curation and `reflect`. A string needs `provider`. Falls back to `model`. |
 | `reasoningEffort` | `'none' \| 'low' \| 'medium' \| 'high'` | `'none'` | How much the main model reasons before it answers. See below. |
 | `embeddingModel` | `EmbeddingModel` | see below | Embedding model for vector search in memory. A string needs `provider`. The embedding columns take the size of its vectors. |
@@ -325,6 +325,7 @@ For one document, the edit card in the chat shows the status, the list of change
 |---|---|---|
 | `reflect` | Searches past conversations and long-term memory, and answers from them. | with memory |
 | `proposeGlossaryEntry` | Proposes one glossary line after a person explains what a block, a collection or a term means. It saves nothing. A person adds the line to the instructions. | with `instructions` |
+| `checkText` | Compares texts that the agent wrote with the editorial instructions, in model calls of its own, and names each sentence that breaks one. The orchestrator and the Content Editor call it before they show or save a text. | with an active instruction block of the scope `always`, `writing` or `translation` |
 | `present_progress` | Keeps the goal, status and task list of the conversation. | with memory |
 
 ### Showing data
@@ -631,7 +632,7 @@ Each instruction has a label (the agent sees it as the heading of the block), a 
 | `review` | The Reviewer. |
 | `translation` | The orchestrator, the Content Editor and the Reviewer. They apply it only to a translation. |
 
-The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers are told to check a text rule by rule before they show or save it, to leave other text as it is, and to name a rule they cannot meet. An optional rule is used only where it fits.
+The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers send a text to `checkText` before they show or save it, up to three times for one task. Three model calls then read, at the same time, only the instructions, the texts and the last message of the person. One of them is enough to name a sentence, because a single reader misses a fault now and then. Each uses `subagentModel` and gives a verdict for each sentence, because a reader that only lists faults stops after the first of a kind. A verdict counts only when its sentence stands in the text. Both writers are also told to leave other text as it is, and to name a rule they cannot meet. An optional rule is used only where it fits.
 
 A `writing` block can also say how a document is made, for example which collection or field to use. The orchestrator follows it when it creates or changes a document.
 

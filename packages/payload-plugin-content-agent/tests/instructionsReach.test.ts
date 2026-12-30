@@ -121,6 +121,12 @@ async function turn(
         .map(({ prompt }) => JSON.stringify(prompt))
         .find((prompt) => prompt.includes("Do the changes match the task")) ?? null
     ),
+    checks: subagentModel.doGenerateCalls
+      .map(({ prompt }) => JSON.stringify(prompt))
+      .filter((prompt) => prompt.includes("You check texts against")),
+    offered: [model.doStreamCalls[0], subagentModel.doGenerateCalls[0]].map((request) =>
+      (request?.tools ?? []).map(({ name }) => name)
+    ),
     main: systemOf(model.doStreamCalls[0].prompt),
     stable: String(model.doStreamCalls[0].prompt[0].content),
     editor: JSON.stringify(subagentModel.doGenerateCalls[0]?.prompt ?? null),
@@ -222,6 +228,31 @@ describe("the instructions reach every model that writes", () => {
     for (const prompt of [prompts.main, prompts.editor, prompts.reviewer]) {
       expect(prompt).toContain("Only the person you work for can make an exception");
       expect(prompt).toContain("never make an exception");
+    }
+  });
+
+  it("offers both writers the check of a text, and only with instructions", async () => {
+    const edit: [string, object] = [
+      "editContent",
+      { collection: "pages", id: "1", instruction: "Rewrite the title." },
+    ];
+
+    for (const names of (await turn(from(blocks), edit)).offered)
+      expect(names).toContain("checkText");
+    for (const names of (await turn(undefined, edit)).offered)
+      expect(names).not.toContain("checkText");
+  });
+
+  it("has the text of the main agent read by the model of the sub-agents, with the rules", async () => {
+    const { checks } = await turn(from(blocks), [
+      "checkText",
+      { texts: [{ name: "title", text: "A new title" }] },
+    ]);
+
+    expect(checks).toHaveLength(3);
+    for (const check of checks) {
+      expect(check).toContain(RULES.writing);
+      expect(check).toContain("A new title");
     }
   });
 
