@@ -276,6 +276,8 @@ abTestingPlugin({
   With database transactions on, nothing is saved.
 - Variants that existed before you listed a field get the original's value the next time the original or the variant is saved.
 - The published version of a variant with unpublished edits is written without running the collection's hooks, so a hook that revalidates a cache does not run for it.
+  A field that a hook computes from a listed field, such as a price with tax, is not recomputed there either: list both.
+- Hooks run on the original as usual, and its variants take the result. Do not list a field that a hook computes from a variant's own content.
 
 Any stored field can be listed: a number, a relationship, a localized field, a group, or a whole array or blocks field.
 With generated Payload types, a path that does not exist is a type error.
