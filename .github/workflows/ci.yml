@@ -16,6 +16,7 @@ concurrency:
 env:
   TURBO_TELEMETRY_DISABLED: "1"
   NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_CACHE_MAX_AGE: 7d
 
 jobs:
   static:
@@ -30,27 +31,38 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: static
 
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'
+
+      - name: Security check
+        background: true
+        run: bun run check-security
 
       - name: Load the built packages in Node
         run: bun run check-node-imports
 
       - name: Check types
         run: |
-          bunx turbo run check-types
+          bunx turbo run check-types --continue=dependencies-successful
           bunx tsgo --noEmit -p scripts
 
       - name: Lint
         run: bun run lint
 
-      - name: Security check
-        run: bun run check-security
+      # Also after a failure, so the next push repeats only what failed.
+      - name: Save the Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-static-${{ github.sha }}-${{ github.run_attempt }}
 
   audit:
     name: Dependency audit
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -68,7 +80,7 @@ jobs:
 
   test-packages:
     name: Package tests
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -78,12 +90,22 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: packages
 
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'
 
       - name: Test the packages
-        run: bunx turbo run test --filter='./packages/*' --filter='!@focus-reactive/payload-plugin-content-agent'
+        run: bunx turbo run test --filter='./packages/*' --filter='!@focus-reactive/payload-plugin-content-agent' --continue=dependencies-successful
+
+      # Also after a failure, so the next push repeats only what failed.
+      - name: Save the Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-packages-${{ github.sha }}-${{ github.run_attempt }}
 
   test-content-agent:
     name: Content agent tests (Node ${{ matrix.node }}, ${{ matrix.database }})
@@ -131,6 +153,8 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: static
 
       - name: Build the package
         working-directory: .
@@ -148,7 +172,7 @@ jobs:
 
   test-apps-sqlite:
     name: App tests (sqlite)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -158,21 +182,22 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: apps
 
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'
 
-      - name: apps/dev unit tests
-        working-directory: apps/dev
-        run: bun run test
+      - name: Test apps/dev and apps/multi-tenancy-demo
+        run: bunx turbo run test test:integration:sqlite --filter=dev --filter=multi-tenancy-demo --continue=dependencies-successful
 
-      - name: apps/dev integration tests
-        working-directory: apps/dev
-        run: bun run test:integration:sqlite
-
-      - name: apps/multi-tenancy-demo tests
-        working-directory: apps/multi-tenancy-demo
-        run: bun run test
+      # Also after a failure, so the next push repeats only what failed.
+      - name: Save the Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-apps-${{ github.sha }}-${{ github.run_attempt }}
 
   test-cms:
     name: cms tests (Postgres)
@@ -200,6 +225,8 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: static
 
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'

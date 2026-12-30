@@ -15,6 +15,7 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/fixtures/workspace/tsconfig.json"
   },
   "devDependencies": {
+    "@focus-reactive/payload-plugin-guard": "workspace:*",
     "@types/node": "22.19.9",
     "payload": "3.97.0",
     "typescript": "5.9.2",
