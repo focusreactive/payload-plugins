@@ -1,8 +1,8 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { CollectionSlug, FlattenedField, PayloadRequest } from "payload";
 
-export type PublishedFieldValue = boolean | number | string | null;
+export type PublishedFieldValue = boolean | number | string | object | null;
 
-const VALUE_TYPE_OF_FIELD: Record<string, string> = {
+const TYPE_OF_SCALAR: Record<string, string> = {
   checkbox: "boolean",
   date: "string",
   email: "string",
@@ -13,20 +13,38 @@ const VALUE_TYPE_OF_FIELD: Record<string, string> = {
   textarea: "string",
 };
 
+const valuesByLocale = (name: string, value: unknown, localeCodes: readonly string[]) => {
+  if (value === null) return [];
+  const isByLocale =
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).every((code) => localeCodes.includes(code));
+  if (!isByLocale) {
+    throw new TypeError(
+      `[guard] updatePublishedWithoutDraft(): "${name}" is localized and takes an object with a value per locale`
+    );
+  }
+  return Object.values(value);
+};
+
 const checkField = (
-  fields: readonly { name?: string; type: string; localized?: boolean; hasMany?: boolean }[],
+  fields: readonly FlattenedField[],
+  localeCodes: readonly string[],
   name: string,
   value: unknown
 ) => {
   const field = fields.find((candidate) => candidate.name === name);
-  const valueType = field && !field.localized && !field.hasMany && VALUE_TYPE_OF_FIELD[field.type];
-  if (!valueType) {
+  if (!field || field.type === "join" || ("virtual" in field && field.virtual)) {
     throw new TypeError(
-      `[guard] updatePublishedWithoutDraft() takes only top-level, unlocalized, single-value scalar fields; "${name}" is not one`
+      `[guard] updatePublishedWithoutDraft() takes only stored top-level fields; "${name}" is not one`
     );
   }
-  if (value !== null && typeof value !== valueType) {
-    throw new TypeError(`[guard] updatePublishedWithoutDraft(): "${name}" takes a ${valueType}`);
+  const scalarType = "hasMany" in field && field.hasMany ? undefined : TYPE_OF_SCALAR[field.type];
+  const isLocalized = "localized" in field && field.localized && localeCodes.length > 0;
+  const values = isLocalized ? valuesByLocale(name, value, localeCodes) : [value];
+  // oxlint-disable-next-line valid-typeof
+  if (scalarType && values.some((entry) => entry != null && typeof entry !== scalarType)) {
+    throw new TypeError(`[guard] updatePublishedWithoutDraft(): "${name}" takes a ${scalarType}`);
   }
 };
 
@@ -46,8 +64,10 @@ export const updatePublishedWithoutDraft = async (
       `[guard] updatePublishedWithoutDraft() is only for collections with drafts; use update() on "${collection}"`
     );
   }
+  const { localization } = req.payload.config;
+  const localeCodes = localization ? localization.localeCodes : [];
   for (const [name, value] of Object.entries(data)) {
-    checkField(config.flattenedFields, name, value);
+    checkField(config.flattenedFields, localeCodes, name, value);
   }
   // security-allow payload-db: the one write of published fields that the Local API cannot express
   const { db } = req.payload;

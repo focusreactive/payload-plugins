@@ -1,0 +1,116 @@
+import type { Config, Field } from "payload";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { createGuardedPlugin, withAccessPolicy } from "../../src";
+import {
+  type Booted,
+  bootFixture,
+  buildFixtureConfig,
+  createUser,
+  isAdmin,
+  json,
+  login,
+  policy,
+  temporaryDirectory,
+} from "../support/fixture";
+
+const isArchived = (doc: Record<string, unknown>) => doc.title === "Archived";
+const isFrozen = (doc: Record<string, unknown>) => doc.title === "Frozen";
+
+const lockPlugin = (handWritten = false) =>
+  createGuardedPlugin<object, never>({
+    name: "locks",
+    capabilities: [],
+    setup: ({ config, guard }) => ({
+      ...config,
+      collections: config.collections?.map((collection) =>
+        collection.slug === "pages"
+          ? {
+              ...collection,
+              fields: collection.fields.map((field: Field) => {
+                const name = "name" in field ? field.name : undefined;
+                if (name === "owner") {
+                  const own = handWritten ? { ...field, access: { update: () => true } } : field;
+                  return guard.lockField(guard.lockField(own as Field, isArchived), isFrozen);
+                }
+                return name === "secretNote" ? guard.lockField(field, isArchived) : field;
+              }),
+            }
+          : collection
+      ),
+    }),
+  })({ access: {} });
+
+const withLocks =
+  (handWritten = false) =>
+  (config: Config): Config => ({
+    ...config,
+    plugins: [...(config.plugins ?? []), lockPlugin(handWritten)],
+  });
+
+const lockPolicy = {
+  ...policy,
+  collections: {
+    ...policy.collections,
+    pages: { ...policy.collections.pages, fields: { secretNote: { update: isAdmin } } },
+  },
+  plugins: { ...policy.plugins, locks: {} },
+};
+
+let booted: Booted;
+let admin: Record<string, string>;
+let editor: Record<string, string>;
+let editorId: number;
+
+const page = async (title: string) =>
+  (
+    await booted.payload.create({
+      collection: "pages",
+      data: { title, owner: editorId, secretNote: "old", _status: "published" },
+    })
+  ).id;
+
+const patched = async (id: number | string, body: object, who: Record<string, string>) => {
+  const response = await booted.request(`/pages/${id}`, {
+    ...json(body, who),
+    method: "PATCH",
+  });
+  expect(response.status).toBe(200);
+  return booted.payload.findByID({ collection: "pages", id });
+};
+
+beforeAll(async () => {
+  booted = await bootFixture({ policy: lockPolicy as never, extend: withLocks() });
+  await createUser(booted.payload, "admin@test.local", ["admin"]);
+  editorId = (await createUser(booted.payload, "editor@test.local", ["editor"])).id as number;
+  admin = await login(booted, "users", "admin@test.local");
+  editor = await login(booted, "users", "editor@test.local");
+});
+
+afterAll(async () => {
+  await booted?.cleanup();
+});
+
+describe("guard.lockField", () => {
+  it("keeps the stored value on the documents any lock matches, and lets others change it", async () => {
+    expect((await patched(await page("Open"), { owner: 99 }, admin)).owner).toBe(99);
+    expect((await patched(await page("Archived"), { owner: 99 }, admin)).owner).toBe(editorId);
+    expect((await patched(await page("Frozen"), { owner: 99 }, admin)).owner).toBe(editorId);
+  });
+
+  it("needs both the policy and the lock to allow the write", async () => {
+    const note = { secretNote: "new" };
+    expect((await patched(await page("Open"), note, admin)).secretNote).toBe("new");
+    expect((await patched(await page("Open"), note, editor)).secretNote).toBe("old");
+    expect((await patched(await page("Archived"), note, admin)).secretNote).toBe("old");
+  });
+
+  it("does not hide a hand-written access function from the boot audit", async () => {
+    await expect(
+      withAccessPolicy(
+        lockPolicy as never,
+        buildFixtureConfig(temporaryDirectory(), { extend: withLocks(true) })
+      )
+    ).rejects.toThrow(/collections\.pages\.fields\.owner\.update: hand-written field access/u);
+  });
+});

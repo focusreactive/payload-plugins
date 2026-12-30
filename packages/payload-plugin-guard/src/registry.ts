@@ -15,6 +15,7 @@ interface Registry {
   applied: WeakMap<SanitizedConfig, AppliedPolicy>;
   failedBoots: WeakMap<SanitizedConfig, Error>;
   branded: WeakSet<object>;
+  fieldLocks: WeakSet<object>;
   handlers: WeakSet<object>;
   predicates: WeakMap<object, PredicateKind>;
   singletons: Map<string, unknown>;
@@ -28,10 +29,13 @@ host[KEY] ??= {
   applied: new WeakMap(),
   failedBoots: new WeakMap(),
   branded: new WeakSet(),
+  fieldLocks: new WeakSet(),
   handlers: new WeakSet(),
   predicates: new WeakMap(),
   singletons: new Map(),
 };
+// A copy of the guard from before field locks may have made the registry.
+host[KEY].fieldLocks ??= new WeakSet();
 export const registry: Registry = host[KEY];
 
 export const singleton = <T>(name: string, create: () => T): T => {

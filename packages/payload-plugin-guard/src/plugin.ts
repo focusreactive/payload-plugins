@@ -29,6 +29,7 @@ import {
 } from "./descriptor";
 import { assertBooted, checkBeforeInit } from "./boot";
 import { GuardError } from "./errors";
+import { type IsLocked, lockField } from "./fieldLock";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller, pluginSystem, type System } from "./localApi";
 import { buildTool, contributeToMcp, type SkillDefinition, type ToolDefinition } from "./mcp";
@@ -73,6 +74,7 @@ export interface Guard<TCaps extends string> {
   collection(definition: OwnedCollection): CollectionConfig;
   global(definition: OwnedGlobal): GlobalConfig;
   serverField<F extends Field>(field: F): F;
+  lockField<F extends Field>(field: F, isLocked: IsLocked): F;
   stamp(
     fieldName: string,
     value: (args: { req: PayloadRequest; operation: "create" | "update" }) => unknown
@@ -293,6 +295,7 @@ const createGuard = <TCaps extends string>(
       ownEntity<GlobalConfig>(descriptor, owned, "globals", definition)
     ),
     serverField,
+    lockField,
     stamp,
     hook: guardedHook(descriptor, boundSystem),
     slug: (input) => {

@@ -196,7 +196,7 @@ export interface System<A extends string> {
   findGlobalVersions<S extends A & GlobalSlug>(
     options: { slug: S } & SystemStrip<FindGlobalVersionsOptions<S>>
   ): Promise<SystemResult<GlobalVersions<S>>>;
-  /** Sets scalar fields on the published document and leaves its draft alone; false when the document has no published version. */
+  /** Sets top-level fields on the published document and leaves its draft alone; false when the document has no published version. */
   updatePublishedWithoutDraft<S extends A & CollectionSlug>(options: {
     collection: S;
     id: number | string;

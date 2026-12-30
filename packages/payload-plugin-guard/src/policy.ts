@@ -9,6 +9,7 @@ import {
   type FieldOperation,
   fieldsByPath,
 } from "./fields";
+import { bothAllow, isFieldLock } from "./fieldLock";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, MCP_ALL, MCP_KEY, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
@@ -247,6 +248,7 @@ class PolicyCheck {
       value === undefined ||
       value === nobody ||
       this.assigned.has(value) ||
+      isFieldLock(value) ||
       this.coreAccess.has(value)
     );
   }
@@ -327,7 +329,8 @@ class PolicyCheck {
         field.access = access;
       }
       for (const [operation, value] of valid) {
-        this.assign(access, operation, value);
+        const own = access[operation];
+        this.assign(access, operation, isFieldLock(own) ? bothAllow(value, own) : value);
       }
     }
   }

@@ -316,7 +316,7 @@ describe("system", () => {
     ).rejects.toThrow(/not allowed on "users"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { missing: 1 } })
-    ).rejects.toThrow(/scalar fields; "missing"/u);
+    ).rejects.toThrow(/stored top-level fields; "missing"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { owner: "1" } })
     ).rejects.toThrow(/"owner" takes a number/u);

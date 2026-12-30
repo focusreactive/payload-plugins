@@ -504,7 +504,9 @@ The handler of `guard.endpoint`, `route()` and `action()` does not compile when 
 It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
-  It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
+  It takes top-level fields of any stored type, in the shape a read with `locale: "all"` and `depth: 0` returns: a localized field is an object with a value per locale, a relationship is an id, and a group replaces the stored group.
+  Every array and blocks row needs its own `id`, not the `id` of a row in another document.
+  It checks the type of single-value scalar fields; the plugin answers for the rest.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
   It returns `false` when the document has no published version.
 - `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the calling plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
@@ -557,6 +559,9 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
   Consumer `overrides` add fields and hooks; they cannot remove plugin fields or set access.
 - `guard.serverField(field)` closes `create` and `update` on a field, so only `system` writes it.
   A policy `fields` entry for it can say `nobody` or set `read`, and the boot fails when it opens `create` or `update`.
+- `guard.lockField(field, (doc) => boolean)` closes `update` on a field for the documents the function answers `true` for: the admin shows the field disabled there, and a write as a user keeps the stored value.
+  It only narrows: with a policy entry for the field, both must allow the write, and the policy cannot lift the lock.
+  `create` stays open, and `system` still writes the field.
 - `guard.stamp(fieldName, ({ req, operation }) => value)` is a `beforeChange` hook that overwrites the field on every write that carries a user.
 - `guard.slug(input)` returns the slug when the plugin manages it, otherwise throws `GuardError(400)`.
   Its type covers collections and globals; narrow it when the plugin manages only collections.
