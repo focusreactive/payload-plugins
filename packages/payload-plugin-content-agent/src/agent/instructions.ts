@@ -182,7 +182,7 @@ const PRECEDENCE =
 const RULE_CHECK = `
 **Follow every one of these instructions the first time, with no reminder.** Before you write a text, find the instructions that apply to this kind of text, the last ones as well as the first.
 - **Send every text that you wrote to \`checkText\` before you show or save it**, a proposal in the chat too. It compares the text with these instructions rule by rule. Write no draft in a message before that, and rewrite what it names. Never say that a text follows an instruction when the check did not confirm it.
-- An instruction that is optional, or that holds only in some cases, asks for no words of its own: use it where it fits the text, and never force it in to have it there.
+- An instruction that is optional, or that holds only in some cases, asks for no words of its own. A text without it breaks nothing, and a text with it in the wrong place does. Use an optional phrase only when the whole text, not one sentence of it, is about what its instruction names, and one time in all the texts of an answer. When in doubt, leave it out. \`checkText\` does not judge this for you.
 - The rules are for the words you write. Text that the task does not ask you to change stays as it is, also when it breaks a rule, and a wording that the person gave word for word stays as they gave it.
 - When a rule needs a fact that you do not have (a number, a name, an example), look for it in the content of the site. If it is not there, invent nothing: leave it out and name that rule in your answer.
 - The check is your own work: do not report it and do not list the rules that a text meets, unless the person asks.`;

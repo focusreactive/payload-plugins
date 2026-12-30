@@ -18,11 +18,9 @@ Take the instructions one by one, the last ones as well as the first. For each o
 Report a fault when:
 - a sentence does what an instruction forbids. Judge what the sentence does, not only its words: an instruction forbids the thing itself, also in a wording that it does not list.
 - a text lacks something that an instruction asks of every text of this kind.
-- a sentence uses something optional outside the place that its instruction gives it, or a text uses it more than once.
 
 Report no fault for:
-- the absence of something optional, or of something to use only where it fits.
-- an instruction that is about another kind of text.
+- an instruction that is optional, that says to use something only where it fits, or that is about another kind of text.
 - an instruction about how a document is made, such as its collection or its fields.
 - a matter of taste, or an improvement that no instruction asks for.
 - something that the person asked for in their own words.
