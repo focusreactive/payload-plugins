@@ -10,6 +10,7 @@ import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_INHERITED_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
 import { type ExperimentContext, inCascade } from "../experiment/context";
+import type { InheritedData } from "../hooks/variantLockHook";
 import { getNestedValue } from "../utils/getNestedValue";
 import { isSameValue, newIdPerOriginalRow, shapeValue } from "./fieldValue";
 
@@ -136,7 +137,7 @@ export const syncInheritedFields = async (
         }
         if (changed.length === 0) continue;
         const data = withOriginalValues({}, changed, rowId, locale);
-        req.context[AB_INHERITED_CONTEXT_KEY] = data;
+        req.context[AB_INHERITED_CONTEXT_KEY] = { variantId: id, data } satisfies InheritedData;
         await system.update({
           collection,
           id,

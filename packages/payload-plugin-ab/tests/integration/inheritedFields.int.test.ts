@@ -4,6 +4,7 @@ import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
   createLocalReq,
   docAccessOperation,
@@ -76,6 +77,18 @@ const projectHook: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => 
     : data;
 };
 
+const touchOtherDocument: CollectionAfterChangeHook = async ({ doc, req }) => {
+  const { touch } = req.context as { touch?: { after: number; id: number } };
+  if (!touch || touch.after !== doc.id) return;
+  req.context.touch = undefined;
+  await req.payload.update({
+    collection: "pages" as never,
+    id: touch.id,
+    data: { title: "Touched" } as never,
+    req,
+  });
+};
+
 const inheritedFields = {
   price: "readOnly",
   priceWithTax: "hidden",
@@ -117,7 +130,7 @@ const bootPriced = async (): Promise<Booted> => {
           ? {
               ...collection,
               fields: [...collection.fields, ...pricedFields],
-              hooks: { beforeChange: [projectHook] },
+              hooks: { beforeChange: [projectHook], afterChange: [touchOtherDocument] },
             }
           : collection
       ),
@@ -372,6 +385,26 @@ describe("writing to a variant with access off", () => {
     expect(from).toMatchObject({ currency: "EUR", price: 1000 + original.id });
     expectOriginalValues(await read(id), from);
     await patch(original.id, { slug: `page-${count}` });
+  });
+
+  it("does not give the new values to a variant of another original that a project hook saves", async () => {
+    const id = await createVariant();
+    const other = (await payload.create({
+      collection: "pages" as never,
+      data: { slug: `other-${count}`, price: 7, _status: "published" } as never,
+    })) as unknown as Doc;
+    const variantOfOther = (await payload.create({
+      collection: "pages" as never,
+      data: { slug: `other-${count}--v`, _abVariantOf: other.id, _status: "published" } as never,
+    })) as unknown as Doc;
+    await payload.update({
+      collection: "pages" as never,
+      id: original.id,
+      data: { price: 20 },
+      context: { touch: { after: id, id: variantOfOther.id } },
+    } as never);
+    expect((await read(id)).price).toBe(20);
+    expect(await read(variantOfOther.id)).toMatchObject({ title: { en: "Touched" }, price: 7 });
   });
 
   it("lets a page that leaves the test take its own values", async () => {
