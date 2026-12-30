@@ -18,7 +18,7 @@ env:
 
 jobs:
   static:
-    name: "Check the code: build, types, lint, security rules"
+    name: "Static analysis: build, types, lint, our security rules"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
@@ -64,7 +64,7 @@ jobs:
           key: turbo-static-${{ github.sha }}-${{ github.run_attempt }}
 
   audit:
-    name: Check the dependencies for known vulnerabilities
+    name: "Static analysis: vulnerabilities in third-party packages"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
@@ -82,18 +82,18 @@ jobs:
         run: bun run check-audit
 
   test-packages:
-    name: Test each plugin on its own (${{ matrix.group }})
+    name: "Tests: each plugin alone, ${{ matrix.group }}"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - group: translator, visual-editing
+          - group: part 1 of 2 (translator, visual-editing)
             filters: >-
               --filter=@focus-reactive/payload-plugin-translator
               --filter=@focus-reactive/payload-plugin-visual-editing
-          - group: all the others
+          - group: part 2 of 2 (the rest)
             filters: >-
               --filter=./packages/*
               --filter=!@focus-reactive/payload-plugin-translator
@@ -134,7 +134,7 @@ jobs:
           key: turbo-packages-${{ strategy.job-index }}-${{ github.sha }}-${{ github.run_attempt }}
 
   test-apps-sqlite:
-    name: Test the plugins inside a real Payload
+    name: "Verification: plugins inside a real Payload"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
@@ -159,7 +159,7 @@ jobs:
           key: turbo-apps-${{ github.sha }}-${{ github.run_attempt }}
 
   test-cms:
-    name: Test the Ideal CMS app on Postgres
+    name: "Verification: Ideal CMS app on Postgres"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     services:

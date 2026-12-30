@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   analyze:
-    name: Scan the code for vulnerabilities
+    name: "Static analysis: vulnerabilities in our code"
     # A pull request from a fork or from Dependabot gets a read-only token, which cannot upload
     # the results.
     if: >-
