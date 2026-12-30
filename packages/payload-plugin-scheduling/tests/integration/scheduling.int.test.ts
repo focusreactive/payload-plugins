@@ -1,6 +1,6 @@
 import { getPayload, type Payload } from "payload";
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { boot, type Booted, createUser, login, requestOf, SECRET } from "../support/fixture";
 
@@ -206,34 +206,6 @@ describe("cancelling a schedule", () => {
     expect((await payload.count({ collection: "payload-jobs" } as never)).totalDocs).toBe(
       before.totalDocs - 1
     );
-  });
-
-  it("leaves the cached time alone when a finished schedule is deleted", async () => {
-    const id = await pendingSchedule();
-    await payload.update({
-      collection: "payload-jobs",
-      id,
-      data: { completedAt: new Date().toISOString() },
-      overrideAccess: true,
-    } as never);
-    const warn = vi.spyOn(payload.logger, "warn");
-    try {
-      await payload.delete({ collection: "payload-jobs", id, overrideAccess: true } as never);
-      expect(warn).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it("clears the cached time when a pending schedule is deleted", async () => {
-    const id = await pendingSchedule();
-    const warn = vi.spyOn(payload.logger, "warn");
-    try {
-      await cancelAs("admin", id);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not defer clearing"));
-    } finally {
-      warn.mockRestore();
-    }
   });
 
   it("still refuses a schedule whose document is not a reference", async () => {

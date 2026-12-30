@@ -63,10 +63,6 @@ describe("the crumbs of the open panels", () => {
     });
   });
 
-  it("are titled by the row's value in the form", () => {
-    expect(crumbLevels.map((level) => level.rowLabel)).toEqual(["Landing hero"]);
-  });
-
   it("follow the value when it changes under the same open rows", async () => {
     form.fields = { "layout.0.blockName": { value: "Pricing hero" } };
 

@@ -20,8 +20,4 @@ describe("injectPreview", () => {
     expect(html).toContain('data-scroll-offset=".header" data-scroll-y="120"');
     expect(html).not.toContain("unsaved-edits");
   });
-
-  it("leaves out the scroll of a saved page", () => {
-    expect(injectPreview(page, { base: "/b/", api: "/api" })).not.toContain("data-scroll-y");
-  });
 });

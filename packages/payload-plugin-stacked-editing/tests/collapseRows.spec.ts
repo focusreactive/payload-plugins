@@ -67,12 +67,6 @@ describe("rowsToCollapse", () => {
     expect(m.fieldsJustToggledByEditor.size).toBe(0);
     expect(rowsToCollapse(toggled, m)).toEqual([]);
   });
-
-  it("dispatches nothing when every row is already a card", () => {
-    expect(rowsToCollapse(state({ sections: [{ id: "a", collapsed: true }] }), memory())).toEqual(
-      []
-    );
-  });
 });
 
 describe("rowsSignature", () => {

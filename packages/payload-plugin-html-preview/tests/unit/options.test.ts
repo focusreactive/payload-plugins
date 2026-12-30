@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { readAssetToken, signAssetToken } from "../../src/lib/assetToken";
 import { checkSiteOrigins } from "../../src/lib/siteFetch";
 
 describe("siteOrigins", () => {
@@ -17,15 +16,5 @@ describe("siteOrigins", () => {
     [["my-site.com"]],
   ])("refuses %j", (origins) => {
     expect(() => checkSiteOrigins(origins)).toThrow(/siteOrigins/u);
-  });
-});
-
-describe("asset tokens", () => {
-  it("name the origin they were signed for until they expire", () => {
-    const token = signAssetToken("secret", "https://my-site.com", 0);
-    expect(readAssetToken("secret", token, 1000)).toBe("https://my-site.com");
-    expect(readAssetToken("secret", token, 60 * 60 * 1000 + 1)).toBeNull();
-    expect(readAssetToken("other", token, 1000)).toBeNull();
-    expect(readAssetToken("secret", token.replace(/^[^.]+/u, "zzzzzzzz"), 1000)).toBeNull();
   });
 });

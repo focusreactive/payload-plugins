@@ -14,21 +14,11 @@ const can = (viewLog: boolean): DeployCapabilities => ({
 });
 
 describe("the build log", () => {
-  it.each(["queued", "building", "failed"] as const)(
-    "is not shown while %s to a user who may not read logs",
-    (stage) => {
+  it("is shown only to a user who may read logs, once the capabilities are known", () => {
+    for (const stage of ["queued", "building", "failed"] as const) {
+      expect(showsBuildLog(stage, can(true))).toBe(true);
       expect(showsBuildLog(stage, can(false))).toBe(false);
     }
-  );
-
-  it.each(["queued", "building", "failed"] as const)(
-    "is shown while %s to a user who may read logs",
-    (stage) => {
-      expect(showsBuildLog(stage, can(true))).toBe(true);
-    }
-  );
-
-  it("is not shown before the capabilities are known", () => {
     expect(showsBuildLog("building", null)).toBe(false);
   });
 });

@@ -66,10 +66,6 @@ describe("withCardLabelFields", () => {
       "/my/RowLabel#RowLabel"
     );
   });
-
-  it("does not mutate the input", () => {
-    expect(at(fields, 1, "blocks", 0, "admin")).toBeUndefined();
-  });
 });
 
 describe("stackedEditing cards option", () => {

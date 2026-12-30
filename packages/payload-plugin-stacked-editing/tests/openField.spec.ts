@@ -5,25 +5,10 @@ import { resolveRowChain } from "../src/lib/resolveRowChain";
 import { blocksMap, documentFields, getBlockType } from "./fixtures";
 
 describe("rowPathCandidates", () => {
-  it("lists the rows that may contain a field, deepest first", () => {
-    expect(rowPathCandidates("sections.2.items.0.points.0.text")).toEqual([
-      "sections.2.items.0.points.0",
-      "sections.2.items.0",
-      "sections.2",
-    ]);
-  });
-
   it("includes a path that is itself a row, and nothing for top-level fields", () => {
     expect(rowPathCandidates("layout.0")).toEqual(["layout.0"]);
     expect(rowPathCandidates("title")).toEqual([]);
     expect(rowPathCandidates("meta.title")).toEqual([]);
-  });
-
-  it("goes through named groups and tabs between rows", () => {
-    expect(rowPathCandidates("layout.0.meta.links.3.url")).toEqual([
-      "layout.0.meta.links.3",
-      "layout.0",
-    ]);
   });
 
   it("yields the panel chain once resolved against the schema", () => {

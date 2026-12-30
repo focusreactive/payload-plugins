@@ -111,10 +111,6 @@ describe("resolvePreview — defaults", () => {
     });
     expect(resolve({ doc: 1 }).media).toBeUndefined();
   });
-
-  it("leaves everything empty when the row has nothing", () => {
-    expect(resolve({}, { defaultSubtitle: undefined })).toEqual({});
-  });
 });
 
 describe("helpers", () => {

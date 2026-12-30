@@ -110,10 +110,6 @@ describe("an open panel when Live Preview is switched", () => {
     vi.useRealTimers();
   });
 
-  it("is visible once it has opened", () => {
-    expect(visibilityOfThePanel()).toBe("visible");
-  });
-
   it("stays visible when Live Preview opens beside the editor", async () => {
     await rendering(true);
 

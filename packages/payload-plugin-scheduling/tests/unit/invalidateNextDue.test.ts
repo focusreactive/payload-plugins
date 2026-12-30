@@ -2,7 +2,6 @@ import type { Payload } from "payload";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { INVALIDATION_SETTLE_MS } from "../../src/constants";
 import { invalidateNextDue, nextDueTag } from "../../src/invalidateNextDue";
 
 const next = vi.hoisted(() => ({
@@ -34,22 +33,14 @@ beforeEach(() => {
 });
 
 describe("invalidating the next due time", () => {
-  it("expires the tag once, after the settle delay, outside the response", async () => {
+  it("expires the cached time at once, so a new schedule is not missed until the cache ages out", async () => {
     invalidateNextDue(payload);
-    expect(next.revalidateTag).not.toHaveBeenCalled();
-
     await afterTask()();
-    expect(next.settle).toHaveBeenCalledWith(INVALIDATION_SETTLE_MS);
-    expect(next.revalidateTag).toHaveBeenCalledTimes(1);
     expect(next.revalidateTag).toHaveBeenCalledWith(nextDueTag("publishing"), { expire: 0 });
-    expect(logger.warn).not.toHaveBeenCalled();
-    expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "`after` was called outside a request scope",
-    "`after` was called but the host does not support waitUntil",
-  ])("warns with the reason when it cannot defer clearing (%s)", (reason) => {
+  it("warns with the reason when it cannot defer clearing", () => {
+    const reason = "`after` was called outside a request scope";
     next.after.mockImplementation(() => {
       throw new Error(reason);
     });

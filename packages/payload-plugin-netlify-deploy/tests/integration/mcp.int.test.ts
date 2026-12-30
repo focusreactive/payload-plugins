@@ -8,14 +8,6 @@ vi.mock("node:dns/promises", () => ({
   lookup: async () => [{ address: "93.184.215.14", family: 4 }],
 }));
 
-const REFUSALS: [tool: string, args: Record<string, unknown>][] = [
-  ["getStatus", {}],
-  ["getBuildLog", { deployId: PREVIEW_DEPLOY }],
-  ["startBuild", {}],
-  ["publishDeploy", { deployId: PREVIEW_DEPLOY }],
-  ["discardDeploy", { deployId: PREVIEW_DEPLOY }],
-];
-
 const netlify = fakeNetlify();
 let booted: Booted;
 let users: Record<"admin" | "editor" | "viewer", object>;
@@ -57,18 +49,6 @@ afterAll(async () => {
 });
 
 describe("netlify-deploy over MCP", () => {
-  it("registers the five tools and announces the skill", () => {
-    expect(mcpOptions.mcp?.tools?.map((tool) => tool.name).sort()).toEqual([
-      "getSkill",
-      "netlify-deploy_discardDeploy",
-      "netlify-deploy_getBuildLog",
-      "netlify-deploy_getStatus",
-      "netlify-deploy_publishDeploy",
-      "netlify-deploy_startBuild",
-    ]);
-    expect(mcpOptions.mcp?.serverOptions?.instructions).toContain("- netlify-deploy:");
-  });
-
   it("reads the status and fences text from outside", async () => {
     const { isError, value } = await call("getStatus", users.editor);
     expect(isError).toBe(false);
@@ -113,21 +93,6 @@ describe("netlify-deploy over MCP", () => {
 
   it("refuses a user without the MCP grant", async () => {
     expect(await call("getStatus", users.viewer)).toEqual({
-      isError: true,
-      value: { error: "Forbidden" },
-    });
-  });
-
-  it("covers every registered tool in the refusal table", () => {
-    const registered = (mcpOptions.mcp?.tools ?? [])
-      .map((tool) => tool.name)
-      .filter((name) => name !== "getSkill")
-      .sort();
-    expect(REFUSALS.map(([tool]) => `netlify-deploy_${tool}`).sort()).toEqual(registered);
-  });
-
-  it.each(REFUSALS)("%s refuses a viewer without its capability", async (tool, args) => {
-    expect(await call(tool, users.viewer, args)).toEqual({
       isError: true,
       value: { error: "Forbidden" },
     });

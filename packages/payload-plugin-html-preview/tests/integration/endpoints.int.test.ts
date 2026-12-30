@@ -224,7 +224,17 @@ describe("the CMS fetches only from the site, never through it", () => {
       SITE,
       Date.now() - ASSET_TOKEN_TTL_MS - 1
     );
-    for (const token of ["nope", forged, expired, `${forged.split(".").slice(0, 2).join(".")}.x`]) {
+    const [expires, origin, signature] = signAssetToken(booted.payload.secret, SITE).split(".");
+    const [, otherOrigin] = signAssetToken(booted.payload.secret, OTHER_SITE).split(".");
+    const tokens = [
+      "nope",
+      forged,
+      expired,
+      `${expires}.${origin}.x`,
+      `zzzzzzzz.${origin}.${signature}`,
+      `${expires}.${otherOrigin}.${signature}`,
+    ];
+    for (const token of tokens) {
       expect((await get(`/html-preview/asset/${token}/css/app.css`, "admin")).status).toBe(404);
     }
     expect((await get(`/html-preview/pages/${ownPage}/_/admin`, "admin")).status).toBe(404);

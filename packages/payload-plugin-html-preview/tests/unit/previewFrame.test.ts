@@ -19,9 +19,7 @@ beforeEach(() => {
 describe("the admin's preview frame", () => {
   it("is sandboxed with scripts and without the CMS origin", () => {
     sandboxFrame(frame());
-    const tokens = frame().getAttribute("sandbox")?.split(/\s+/u);
-    expect(tokens).toEqual(["allow-scripts"]);
-    expect(tokens).not.toContain("allow-same-origin");
+    expect(frame().getAttribute("sandbox")).toBe("allow-scripts");
   });
 
   it("shows an unsaved render only inside the sandbox", () => {

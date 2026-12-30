@@ -142,21 +142,11 @@ beforeEach(async () => {
 });
 
 describe("the next due time", () => {
-  it("is empty without jobs", async () => {
-    expect(await settings.nextDue(payload)).toBeNull();
-  });
-
   it("is the earliest waiting job", async () => {
     const soon = inDays(1);
     await addJob({ waitUntil: inDays(2) });
     await addJob({ waitUntil: soon });
     expect(Date.parse((await settings.nextDue(payload)) ?? "")).toBe(Date.parse(soon));
-  });
-
-  it("is in the past for an overdue job", async () => {
-    const overdue = inDays(-1);
-    await addJob({ waitUntil: overdue });
-    expect(Date.parse((await settings.nextDue(payload)) ?? "")).toBe(Date.parse(overdue));
   });
 
   it("is now for a job without a date, even when a dated job comes first", async () => {

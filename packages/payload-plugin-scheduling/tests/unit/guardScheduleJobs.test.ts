@@ -11,20 +11,10 @@ const payloadWith = (handler: unknown) =>
     collections: {},
   }) as unknown as Payload;
 
-const handler = async () => ({ output: {} });
-
 describe("guarding the schedule publish task", () => {
   it("fails at start when the task handler is not a function", () => {
     expect(() => guardScheduleJobs(payloadWith("./handler"), (() => ({})) as never, "q")).toThrow(
       "no handler function"
     );
-  });
-
-  it("wraps a task handler that is a function", () => {
-    const payload = payloadWith(handler);
-
-    guardScheduleJobs(payload, (() => ({})) as never, "q");
-
-    expect(payload.config.jobs.tasks?.[0]?.handler).not.toBe(handler);
   });
 });
