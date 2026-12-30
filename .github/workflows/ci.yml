@@ -124,7 +124,7 @@ jobs:
           turbo-cache: packages-${{ strategy.job-index }}
 
       - name: Test the packages
-        run: bunx turbo run test ${{ matrix.filters }} --continue=dependencies-successful
+        run: bunx turbo run test ${{ matrix.filters }} --concurrency=2 --continue=dependencies-successful
 
       - name: Save the Turborepo cache
         if: ${{ !cancelled() }}
