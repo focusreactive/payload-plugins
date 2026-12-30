@@ -28,6 +28,7 @@ export interface Tenancy {
 export interface CommentsServer {
   access: Record<CommentsCapability, Gate>;
   system: Guard<CommentsCapability>["system"];
+  mentionEmails: boolean;
   usersSlug: CollectionSlug;
   usernameFieldPath: string;
   collections: ReadonlySet<string>;
@@ -67,6 +68,7 @@ export const commentsServer = (
   system: CommentsServer["system"]
 ): CommentsServer => ({
   access: options.access,
+  mentionEmails: options.mentionEmails !== false,
   system,
   usersSlug: adminUserSlugOf(config) as CollectionSlug,
   usernameFieldPath: options.usernameFieldPath || USERNAME_DEFAULT_FIELD_PATH,

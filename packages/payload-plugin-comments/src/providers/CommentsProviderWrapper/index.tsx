@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { useConfig } from "@payloadcms/ui";
 import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 import { CommentsDrawer } from "../../components/CommentsDrawer";
@@ -40,7 +40,9 @@ export function CommentsProviderWrapper({ children }: Props) {
           <CommentsFilterProvider>
             <UnreadMentionsProvider>
               {children}
-              <CommentsDrawerHost />
+              <Suspense fallback={null}>
+                <CommentsDrawerHost />
+              </Suspense>
             </UnreadMentionsProvider>
           </CommentsFilterProvider>
         </CommentsDrawerProvider>

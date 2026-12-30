@@ -15,3 +15,23 @@
 .frcomments-drawer .drawer__blur-bg {
   display: none;
 }
+
+.frcomments-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--base) / 2);
+}
+
+.frcomments-toggle {
+  width: 100%;
+}
+
+.frcomments-toggle .btn__label {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.frcomments-toggle .btn__label > span > span:first-child {
+  flex: 1;
+}

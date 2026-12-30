@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useRef } from "react";
+import { startTransition, useEffect, useRef } from "react";
 import { useTranslation } from "@payloadcms/ui";
 import { CircleCheck } from "lucide-react";
 import { cn } from "../../utils/general/cn";
@@ -8,7 +8,7 @@ import type { Comment } from "../../types";
 import { useComments } from "../../providers/CommentsProvider";
 import { renderCommentText } from "../../utils/comment/renderCommentText";
 import { resolveUsername } from "../../utils/user/resolveUsername";
-import { FALLBACK_DELETED_USERNAME, FALLBACK_USERNAME } from "../../constants";
+import { DRAWER_OPENING_TIME, FALLBACK_DELETED_USERNAME, FALLBACK_USERNAME } from "../../constants";
 import { ToolsPanel } from "./ToolsPanel";
 import { useRelativeDate } from "../../hooks/useRelativeDate";
 import { Avatar } from "../Avatar";
@@ -19,10 +19,11 @@ import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 
 interface Props {
   comment: Comment;
+  linked?: boolean;
   currentUserId: number | null;
 }
 
-export function CommentItem({ comment, currentUserId }: Props) {
+export function CommentItem({ comment, currentUserId, linked }: Props) {
   const { resolveComment, removeComment, usernameFieldPath } = useComments();
   const { t } = useTranslation();
   const createdAtRelativeDate = useRelativeDate(comment.createdAt);
@@ -31,6 +32,15 @@ export function CommentItem({ comment, currentUserId }: Props) {
 
   const contentRef = useRef<HTMLParagraphElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!linked) return;
+    const timer = setTimeout(() => {
+      rootRef.current?.scrollIntoView({ block: "center" });
+      rootRef.current?.focus({ preventScroll: true });
+    }, DRAWER_OPENING_TIME);
+    return () => clearTimeout(timer);
+  }, [linked, comment.id]);
 
   const deletedUserLabel = t("comments:deletedUser" as never) ?? FALLBACK_DELETED_USERNAME;
   const mentionDeletedSuffix = t("comments:mentionDeletedSuffix" as never) ?? "(deleted)";
@@ -72,7 +82,18 @@ export function CommentItem({ comment, currentUserId }: Props) {
   };
 
   return (
-    <div ref={rootRef} className={cn("group relative")}>
+    <div
+      ref={rootRef}
+      tabIndex={linked ? -1 : undefined}
+      className={cn(
+        "group relative",
+        linked &&
+          "-mx-3 my-1 p-3 outline-2 outline-(--theme-elevation-600) rounded-(--style-radius-s)"
+      )}
+    >
+      {linked && (
+        <div className="text-[13px] font-semibold mb-2">{t("comments:linkedComment" as never)}</div>
+      )}
       <div className="flex gap-2.5 items-start">
         <Avatar
           user={narrowedAuthor}
@@ -109,7 +130,7 @@ export function CommentItem({ comment, currentUserId }: Props) {
             ref={contentRef}
             className={cn(
               "relative m-0 text-[13px] text-(--theme-text) leading-normal whitespace-pre-wrap wrap-break-word transition-opacity motion-reduce:transition-none",
-              isResolved && "opacity-60"
+              isResolved && !linked && "opacity-60"
             )}
           >
             {isResolved && (

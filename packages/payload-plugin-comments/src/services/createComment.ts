@@ -117,15 +117,17 @@ export const createComment =
       })
       .then((doc) => project(doc, (value) => value as unknown as Comment));
 
-    const readers = await recipientsWhoCanRead(req, server, recipients, input.target);
-    const mailed = readers.slice(0, mentionEmailThrottle.take(userKey, readers.length));
-    await sendMentionEmails(req, {
-      recipients: mailed,
-      authorName:
-        resolvePublicName(user as unknown as User, server.usernameFieldPath) ?? FALLBACK_USERNAME,
-      text: input.text,
-      target: input.target,
-    });
+    if (server.mentionEmails) {
+      const readers = await recipientsWhoCanRead(req, server, recipients, input.target);
+      const mailed = readers.slice(0, mentionEmailThrottle.take(userKey, readers.length));
+      await sendMentionEmails(req, {
+        recipients: mailed,
+        authorName:
+          resolvePublicName(user as unknown as User, server.usernameFieldPath) ?? FALLBACK_USERNAME,
+        text: input.text,
+        target: input.target,
+      });
+    }
 
     const [comment] = await toClientComments(server, { system, req }, [created]);
     return comment;

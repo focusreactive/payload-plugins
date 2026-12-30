@@ -5,7 +5,7 @@ import { isSelfMention } from "../mention/isSelfMention";
 import { resolveUsername } from "../user/resolveUsername";
 import { FALLBACK_DELETED_USERNAME } from "../../constants";
 
-const MENTION_SPLIT = /(@\(\d+\))/u;
+const TOKEN = /(@\(\d+\)|\[[^\][@\r\n]{1,120}\]\(\/[a-zA-Z0-9_-][a-zA-Z0-9_/?&=#~-]{0,999}\))/u;
 const MENTION_EXTRACT = /^@\((\d+)\)$/u;
 
 interface MentionRecord {
@@ -46,11 +46,26 @@ export function renderCommentText({
   }
 
   const fallbackDeleted = fallbackDeletedUsername ?? FALLBACK_DELETED_USERNAME;
-  const parts = text.split(MENTION_SPLIT);
+  const parts = text.split(TOKEN);
 
   return (
     <>
       {parts.map((part, i) => {
+        if (i % 2 === 1 && part.startsWith("[")) {
+          const divider = part.indexOf("](");
+          const href = part.slice(divider + 2, -1);
+          return (
+            <a
+              key={i}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              {part.slice(1, divider)}
+            </a>
+          );
+        }
         const match = MENTION_EXTRACT.exec(part);
 
         if (match) {

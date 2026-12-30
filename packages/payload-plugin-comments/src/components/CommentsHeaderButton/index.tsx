@@ -35,7 +35,6 @@ export function CommentsHeaderButton() {
       className="relative"
     >
       <Bell size={16} />
-
       {count > 0 && <UnreadBadge count={count} />}
     </IconButton>
   );

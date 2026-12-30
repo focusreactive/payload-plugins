@@ -92,7 +92,7 @@ export const mentionRecipients = async (
       "resolve mentioned users in the comment's tenant to their names and notification addresses",
     where: tenantWhere ? { and: [byId, tenantWhere] } : byId,
     limit: ids.length,
-    withEmail: true,
+    withEmail: server.mentionEmails,
   });
   return project(result, ({ docs }) =>
     (docs as unknown as User[]).map((user) => ({

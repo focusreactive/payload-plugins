@@ -2,6 +2,9 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useComments } from "../../providers/CommentsProvider";
+import { useCommentsDrawer } from "../../providers/CommentsDrawerProvider";
 import { CommentsPanel } from "../CommentsPanel";
 import { Header } from "./components/Header";
 import { cn } from "../../utils/general/cn";
@@ -15,6 +18,18 @@ interface Props {
 export function CommentsDrawer({ slug }: Props) {
   const { modalState, closeModal, containerRef, setBodyScrollLock } = useModal();
   const isOpen = !!modalState[slug]?.isOpen;
+  const { mode } = useComments();
+  const { open } = useCommentsDrawer();
+  const pathname = usePathname();
+  const requested = useSearchParams()?.get("comment");
+  const commentId =
+    mode !== "global" && requested && /^[1-9]\d{0,14}$/u.test(requested) ? Number(requested) : null;
+  const link = commentId ? pathname + "?comment=" + commentId : null;
+  const previousLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (link && previousLink.current !== link) open();
+    previousLink.current = link;
+  }, [link, open]);
 
   const prevOpenDeleteSlugsRef = useRef<Set<string>>(new Set());
 
@@ -65,7 +80,7 @@ export function CommentsDrawer({ slug }: Props) {
         slug={slug}
         Header={<Header slug={slug} />}
       >
-        <CommentsPanel className="pb-5" />
+        <CommentsPanel className="pb-5" linkedId={commentId} />
       </Drawer>
     </>
   );

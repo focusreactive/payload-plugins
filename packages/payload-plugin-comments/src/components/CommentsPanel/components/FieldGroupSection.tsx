@@ -16,6 +16,7 @@ import { useCapabilities } from "../../../api/queries/useCapabilitiesQuery";
 
 interface Props {
   fields: Map<string | null, Comment[]>;
+  linked?: Comment;
   userId: number | null;
   collectionSlug?: string;
   documentId?: number;
@@ -24,6 +25,7 @@ interface Props {
 
 export function FieldGroupSection({
   fields,
+  linked,
   userId,
   collectionSlug,
   documentId,
@@ -36,6 +38,11 @@ export function FieldGroupSection({
   const { comment: canComment } = useCapabilities();
   const editorRef = useRef<CommentEditorHandle | null>(null);
   const pendingFieldCollapsibleGroup = useRef<CollapsibleGroupHandle | null>(null);
+
+  const linkedGroup = useRef<CollapsibleGroupHandle | null>(null);
+  useEffect(() => {
+    linkedGroup.current?.open();
+  }, [linked?.id]);
 
   const generalComments = fields.get(null) ?? [];
   const fieldEntries = [...fields.entries()].filter(
@@ -68,13 +75,19 @@ export function FieldGroupSection({
           globalSlug,
           fieldPath: null,
         })}
+        ref={linked && !linked.fieldPath ? linkedGroup : undefined}
         label={t("comments:general" as never)}
         count={generalComments.length}
         level="field"
       >
         <div className="flex flex-col gap-3">
           {generalComments.map((comment) => (
-            <CommentItem key={comment.id} comment={comment} currentUserId={userId} />
+            <CommentItem
+              key={comment.id}
+              linked={linked?.id === comment.id}
+              comment={comment}
+              currentUserId={userId}
+            />
           ))}
 
           {canComment && (
@@ -101,7 +114,13 @@ export function FieldGroupSection({
           <CollapsibleGroup
             key={fieldPath}
             fieldPath={fieldPath}
-            ref={isPending ? pendingFieldCollapsibleGroup : undefined}
+            ref={
+              isPending
+                ? pendingFieldCollapsibleGroup
+                : linked?.fieldPath === fieldPath
+                  ? linkedGroup
+                  : undefined
+            }
             groupKey={createCollapsibleGroupKey({
               collectionSlug,
               documentId,
@@ -124,7 +143,12 @@ export function FieldGroupSection({
           >
             <div className="flex flex-col gap-3">
               {fieldComments.map((comment) => (
-                <CommentItem key={comment.id} comment={comment} currentUserId={userId} />
+                <CommentItem
+                  key={comment.id}
+                  linked={linked?.id === comment.id}
+                  comment={comment}
+                  currentUserId={userId}
+                />
               ))}
 
               {canComment && (

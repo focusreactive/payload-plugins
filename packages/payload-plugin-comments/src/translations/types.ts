@@ -1,5 +1,7 @@
 export interface CommentsTranslations {
   label: string;
+  linkedComment: string;
+  unavailableComment: string;
   openComments_one: string;
   openComments_other: string;
   unreadMentionsAria_one: string;

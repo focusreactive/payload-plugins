@@ -1,6 +1,7 @@
 "use client";
 
-import { useAuth, useLocale, useTranslation } from "@payloadcms/ui";
+import { commentAction } from "../../commentAction";
+import { Button, useAuth, useLocale, useTranslation } from "@payloadcms/ui";
 import { CheckIcon } from "lucide-react";
 import { useCommentsFilter } from "../../../providers/CommentsFilterProvider";
 import { useComments } from "../../../providers/CommentsProvider";
@@ -31,7 +32,7 @@ export function CommentsFilter() {
 
   return (
     <div
-      className="flex items-center gap-2"
+      className="frcomments-actions flex"
       role="group"
       aria-label={t("comments:filterComments" as never)}
     >
@@ -39,31 +40,27 @@ export function CommentsFilter() {
         const active = filters[key];
 
         return (
-          <button
+          <Button
+            {...commentAction}
             key={key}
-            type="button"
-            aria-pressed={active}
+            extraButtonProps={{ "aria-pressed": active }}
             onClick={() => setFilter(key, !active)}
-            className={cn(
-              "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-(--style-radius-s) border border-solid text-[12px] font-[inherit] leading-none cursor-pointer select-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--theme-elevation-800)",
-              active
-                ? "border-(--theme-elevation-800) bg-(--theme-elevation-800) text-(--theme-elevation-0)"
-                : "border-(--theme-elevation-150) bg-(--theme-elevation-0) text-(--theme-elevation-800) hover:border-(--theme-elevation-250)"
-            )}
           >
-            {active && <CheckIcon width={12} height={12} aria-hidden="true" />}
-            {label}
-            {count !== null && count > 0 && (
-              <span
-                className={cn(
-                  "tabular-nums",
-                  active ? "opacity-70" : "text-(--theme-elevation-500)"
-                )}
-              >
-                {count}
-              </span>
-            )}
-          </button>
+            <span className="flex items-center gap-1.5">
+              {active && <CheckIcon width={12} height={12} aria-hidden="true" />}
+              {label}
+              {count !== null && count > 0 && (
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    active ? "opacity-70" : "text-(--theme-elevation-500)"
+                  )}
+                >
+                  {count}
+                </span>
+              )}
+            </span>
+          </Button>
         );
       })}
     </div>
