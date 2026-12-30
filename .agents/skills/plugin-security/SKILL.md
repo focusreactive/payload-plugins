@@ -162,7 +162,10 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
   - A condition that must hold between two documents, such as the same tenant, is checked when either of them changes, and again before a value is copied.
   - Accept an id from input only as a string or a number and refuse any other shape: MongoDB casts `["<id>"]` and SQLite casts `true` to an id, after the check has seen no link.
   - A link that makes a document take values from another one is also a write to those fields: check the caller's right to change each of them.
-  - A value that every save reads, changes and writes back, such as a global, is locked in the database first (`system.lockGlobal`): a queue in the process moves on before the commit, so saves lose each other's change or wait for each other for good.
+  - A value that every save reads, changes and writes back, such as a global, is locked before everything it is computed from is read (`system.lockUntilCommit`), and nothing else is written after the lock.
+    A queue in the process moves on before the commit, so saves lose each other's change or wait for each other for good.
+  - An `update` of another document starts from what it read before it waited for that document, so call `system.lockDocument` first, or the change of someone who saves it at the same moment is written over.
+  - A check that reads other documents or other locales uses `system.findStored`, because the project's `afterRead` hooks, `condition` and `validate` can fail on values nobody sends, and an error inside a Payload operation rolls back the save.
   - A bulk delete can hold a page and the documents linked to it, so remove the linked ones from `afterOperation`, and only once the page is really gone.
   - A write in one locale validates the required fields of that locale, so a copy into every locale skips the ones where the document is not translated.
 - Reviewer: write down what must stay true, take the ways to write one by one, and look for a request that breaks it; a test or a README sentence that says it holds is a claim, not proof.
