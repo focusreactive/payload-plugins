@@ -553,7 +553,7 @@ describe("saving the original", () => {
     await patch(original.id, newValues(original.id));
     const writtenRelations = databaseWrite.mock.calls
       .map(([args]) => args)
-      .filter((args) => "id" in args && args.id === id)
+      .filter((args) => "id" in args && args.id === id && "related" in args.data)
       .map(({ data }) => data.related);
     databaseWrite.mockRestore();
     expect(writtenRelations).toEqual([[original.id]]);

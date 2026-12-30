@@ -4,7 +4,7 @@ import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_VARIANT_OF_FIELD } from "../constants";
 import { type ExperimentContext, inheritedWriteContext, isInCascade } from "../experiment/context";
-import { syncExperiment } from "../experiment/syncExperiment";
+import { syncExperiment, unpublishWithOriginal } from "../experiment/syncExperiment";
 import { separateSlugs } from "../inheritance/separateSlugs";
 import { syncInheritedFields } from "../inheritance/syncInheritedFields";
 import { applyVariantPercentage } from "../utils/applyVariantPercentage";
@@ -18,7 +18,7 @@ type Args = HookArgs<CollectionAfterOperationHook>;
 interface Effects {
   /** Writes to the variants. */
   writes: (() => Promise<unknown>)[];
-  /** The pages whose test changes. Their manifest entries come last: the manifest shows only finished writes, and on Postgres it stays locked for other saves from then on. */
+  /** The pages whose test changes. Their manifest entries come last: the manifest shows only finished writes, and it stays locked for other saves until this one ends. A write to a variant after that could wait for a save that waits for the manifest. */
   tests: DocumentId[];
 }
 
@@ -44,12 +44,19 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
     const previousIds = previousParents.take(req, collection, id);
     const left = (previousIds ?? []).filter((previousId) => previousId !== parentId);
 
+    // A variant that is new to a page and a save of that page do not see each other before the commit, so one of them waits.
+    const lockTest = (pageId: DocumentId) => () =>
+      system("wait for a save of the same test").lockUntilCommit(`${collection}:${String(pageId)}`);
+
     if (parentId) {
+      const isKnown = previousIds?.includes(parentId);
       const isNewlyLinked = previousIds !== undefined && !previousIds.includes(parentId);
       return {
         writes: [
+          ...(isKnown ? [] : [lockTest(parentId)]),
           () => separateSlugs(ctx, parentId, id),
           () => syncInheritedFields({ ...ctx, caller }, parentId, id),
+          () => unpublishWithOriginal(ctx, parentId),
         ],
         // A page that had a test of its own before it became a variant gives up the paths of that test.
         tests: [...left, parentId, ...(isNewlyLinked ? [id] : [])],
@@ -61,6 +68,7 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
     const entries = pendingEntries.take(req, collection, id) ?? [];
     return {
       writes: [
+        lockTest(id),
         ...entries.map(
           (entry) => () =>
             applyVariantPercentage({
@@ -74,6 +82,7 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
         ),
         () => separateSlugs(ctx, id),
         () => syncInheritedFields({ ...ctx, caller }, id),
+        () => unpublishWithOriginal(ctx, id),
       ],
       tests: [...left, id],
     };

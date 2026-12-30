@@ -2,14 +2,7 @@ import {
   createGuardedPlugin,
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
-import {
-  type CollectionConfig,
-  type CollectionSlug,
-  type Config,
-  createLocalReq,
-  type GlobalSlug,
-  type Plugin,
-} from "payload";
+import { type CollectionConfig, type CollectionSlug, type Config, type Plugin } from "payload";
 import { z } from "zod";
 
 import { buildExperimentsCollection } from "./collections/buildExperimentsCollection";
@@ -23,9 +16,11 @@ import { buildPendingPercentagesHook } from "./hooks/pendingPercentagesHook";
 import { buildVariantLinkHook } from "./hooks/variantLinkHook";
 import { buildInheritedLockHook, buildSlugLockHook } from "./hooks/variantLockHook";
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
-import { problemsOfInheritedFields } from "./inheritance/checkInheritedFields";
+import {
+  problemOfTenantField,
+  problemsOfInheritedFields,
+} from "./inheritance/checkInheritedFields";
 import { dataFieldsOf } from "./utils/fieldPaths";
-import { createManifest } from "./manifest/store";
 import { injectAdminFields } from "./utils/injectAdminFields";
 import { isVariant } from "./utils/isVariant";
 import { AB_SKILL } from "./mcp/skill";
@@ -36,7 +31,7 @@ const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
   if (slugs.length === 0) {
     throw new Error(`[${GUARD_NAME}] the "collections" option needs at least one collection`);
   }
-  const inheritanceProblems: string[] = [];
+  const problems: string[] = [];
   for (const slug of slugs) {
     const collection = config.collections?.find((entry) => entry.slug === slug);
     const abConfig = options.collections[slug];
@@ -56,22 +51,22 @@ const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
     const hasStatusPerLocale =
       config.experimental?.localizeStatus && typeof drafts === "object" && drafts.localizeStatus;
     if (hasStatusPerLocale && Object.keys(abConfig?.inheritedFields ?? {}).length > 0) {
-      inheritanceProblems.push(
+      problems.push(
         `- ${slug}: inheritedFields does not work with the experimental "localizeStatus" of drafts, because a page can then be published in one locale only; turn one of them off`
       );
     }
     if (collection && abConfig) {
-      inheritanceProblems.push(
+      const tenantProblem = problemOfTenantField(collection, abConfig, config.blocks);
+      if (tenantProblem) problems.push(`- ${slug}: ${tenantProblem}`);
+      problems.push(
         ...problemsOfInheritedFields(collection, abConfig, config.blocks).map(
           (inheritanceProblem) => `- ${slug}: ${inheritanceProblem}`
         )
       );
     }
   }
-  if (inheritanceProblems.length > 0) {
-    throw new Error(
-      `[${GUARD_NAME}] fix the collections option:\n${inheritanceProblems.join("\n")}`
-    );
+  if (problems.length > 0) {
+    throw new Error(`[${GUARD_NAME}] fix the collections option:\n${problems.join("\n")}`);
   }
 };
 
@@ -140,7 +135,8 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
         "Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.",
       parameters: pageParameters,
       input: parseCreateVariantInput(guard.slug),
-      handler: variantOf,
+      handler: async (args) =>
+        await variantOf({ ...args, system: (reason) => guard.system(args.req, reason) }),
     });
     guard.tool({
       name: "getTest",
@@ -204,13 +200,6 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       ...config,
       ...owned,
       collections: owned.collections.map(withAb),
-      onInit: async (payload) => {
-        await config.onInit?.(payload);
-        if (globalSlug === undefined) return;
-        const req = await createLocalReq({}, payload);
-        const system = guard.system(req, "create the manifest before the first save locks it");
-        await createManifest(payload, globalSlug as GlobalSlug, system);
-      },
     };
   },
 });

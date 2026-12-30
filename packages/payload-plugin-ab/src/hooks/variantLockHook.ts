@@ -96,15 +96,21 @@ export const buildInheritedLockHook =
 export const buildSlugLockHook =
   (locked: LockedCollection) =>
   async (args: Args): Promise<unknown> => {
-    const { value, previousValue, data = {}, originalDoc = {}, operation, req } = args;
+    const { value, previousValue, data = {}, originalDoc = {}, operation, req, siblingData } = args;
     if (!isVariant(data)) return value;
     const slugOfNew = operation === "create" && req.context[AB_NEW_SLUG_CONTEXT_KEY];
     if (slugOfNew) return slugOfNew;
     const own = operation === "update" && isVariant(originalDoc) ? previousValue : value;
-    if (req.locale === "all") return own ?? null;
     const slugField = locked.abConfig.slugField ?? DEFAULT_SLUG_FIELD;
+    const keepOwn = () => {
+      if (!isEmpty(own)) return own;
+      // Not null: a unique index of MongoDB counts it as a value, so a second variant without a slug could not be saved.
+      Reflect.deleteProperty(siblingData, slugField);
+      return undefined;
+    };
+    if (req.locale === "all") return keepOwn();
     const originalSlug = (await originalInLocaleOf(args, locked))?.[slugField];
     return !isEmpty(originalSlug) && (isEmpty(own) || isSlugOfOriginal(own, originalSlug, req))
       ? variantSlugOf(originalSlug, originalDoc.id as number | string | undefined)
-      : (own ?? null);
+      : keepOwn();
   };

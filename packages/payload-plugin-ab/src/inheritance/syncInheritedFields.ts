@@ -6,7 +6,7 @@ import { AB_INHERITED_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
 import { type ExperimentContext, inheritedWriteContext } from "../experiment/context";
 import type { InheritedData } from "../hooks/variantLockHook";
 import { getNestedValue } from "../utils/getNestedValue";
-import { runEach } from "../utils/runEach";
+import { isInTransaction, runEach } from "../utils/runEach";
 import { setNestedValue } from "../utils/setNestedValue";
 import { tenantOf } from "../utils/tenantOf";
 import {
@@ -64,16 +64,11 @@ export const syncInheritedFields = async (
 
   const read = async (where: Where, version: "latest" | "published") => {
     const isPublishedOnly = hasDrafts && version === "published";
-    const { docs } = await system.find({
+    return (await system.findStored({
       collection,
       where: isPublishedOnly ? { and: [where, { _status: { equals: "published" } }] } : where,
-      draft: hasDrafts && version === "latest",
-      depth: 0,
-      pagination: false,
-      showHiddenFields: true,
-      ...(payload.config.localization ? { locale: "all" as TypedLocale } : {}),
-    });
-    return docs as unknown as Doc[];
+      draft: version === "latest",
+    })) as Doc[];
   };
 
   const ofParent: Where = { [AB_VARIANT_OF_FIELD]: { equals: parentId } };
@@ -110,8 +105,9 @@ export const syncInheritedFields = async (
       ...(locale ? { locale: locale as TypedLocale, fallbackLocale: false } : {}),
     })) as Doc | null;
 
-  const updateLatest = async (variant: Doc) => {
-    const id = variant.id as Id;
+  const updateLatest = async ({ id }: { id: Id }) => {
+    const [variant] = await read({ id: { equals: id } }, "latest");
+    if (!variant) return;
     const isDraft = isOriginalUnpublished || variant._status === "draft";
     const allLocales = localesDefaultFirst(payload);
     const complete = withInherited(variant, original, ctx.abConfig, config.flattenedFields);
@@ -185,15 +181,21 @@ export const syncInheritedFields = async (
     });
   };
 
+  const isAtomic = await isInTransaction(req);
   await runEach(
     req,
-    (await variantsOf("latest")).map((variant) => async () => {
-      try {
-        await updateLatest(variant);
-      } catch (error) {
-        throw await refusalOf(error, ctx, variant.id as Id);
-      }
-    })
+    (await variantsOf("latest"))
+      .filter((variant) => differing(variant).length > 0)
+      .map((variant) => async () => {
+        const id = variant.id as Id;
+        try {
+          // Someone can be saving the variant right now, and their changes must not be written over with older values.
+          if (isAtomic) await system.lockDocument({ collection, id });
+          await updateLatest({ id });
+        } catch (error) {
+          throw await refusalOf(error, ctx, id);
+        }
+      })
   );
   // What visitors see also has to be right where the writes above do not reach: in the published version behind an unpublished draft, which may even have left the test, and in a locale the variant is not translated to.
   const published = isOriginalUnpublished ? [] : await variantsOf("published");

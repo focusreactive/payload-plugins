@@ -15,6 +15,7 @@ vi.mock("../../src/utils/applyVariantPercentage", () => ({
 }));
 vi.mock("../../src/experiment/syncExperiment", () => ({
   syncExperiment: (...args: unknown[]) => syncExperiment(...args),
+  unpublishWithOriginal: async () => {},
 }));
 
 const abConfig: CollectionABConfig = { generatePath: () => null };
@@ -29,7 +30,7 @@ const run = ({
   ...args
 }: Record<string, unknown> & { stored: { id: string; [name: string]: unknown } }) =>
   (hook as unknown as (a: Record<string, unknown>) => Promise<unknown>)({
-    system: () => ({ findByIDOrNull: async () => stored }),
+    system: () => ({ findByIDOrNull: async () => stored, lockUntilCommit: async () => {} }),
     operation: "updateByID",
     result: { id: stored.id },
     ...args,

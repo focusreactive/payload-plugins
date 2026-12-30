@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ExperimentContext } from "../../src/experiment/context";
-import { manifestStore } from "../../src/manifest/store";
+import { manifestStore, withManifestLock } from "../../src/manifest/store";
 
 interface Stored {
   manifest: Record<string, object[]>;
 }
 
-/** A database where a transaction locks the row it changes until the commit, as Postgres does. */
+/** A database where a transaction sees what was committed before it took the lock, as Postgres does. */
 const database = () => {
   let committed: Stored = { manifest: {} };
   let lockedUntil = Promise.resolve();
@@ -15,45 +15,45 @@ const database = () => {
   const save = (transactionID?: string) => {
     let own: Stored | undefined;
     let commit = () => {};
-    const lockGlobal = async () => {
-      if (own) return;
-      const before = lockedUntil;
-      let unlock = () => {};
-      lockedUntil = new Promise((resolve) => {
-        unlock = resolve;
-      });
-      await before;
-      own = committed;
-      commit = () => {
-        committed = own as Stored;
-        unlock();
-      };
-    };
     const system = {
-      lockGlobal: vi.fn(lockGlobal),
+      lockUntilCommit: vi.fn(async () => {
+        const before = lockedUntil;
+        let unlock = () => {};
+        lockedUntil = new Promise((resolve) => {
+          unlock = resolve;
+        });
+        await before;
+        commit = () => {
+          committed = own ?? committed;
+          unlock();
+        };
+      }),
       findGlobal: async () => own ?? committed,
       updateGlobal: async ({ data }: { data: Stored }) => {
         if (transactionID) own = data;
         else committed = data;
       },
     };
-    const store = manifestStore({
+    const ctx = {
       req: { transactionID },
       system: () => system,
       options: { storage: { globalSlug: "_abManifest" } },
-    } as unknown as ExperimentContext);
-    return { ...store, system, commit: () => commit() };
+    } as unknown as ExperimentContext;
+    const write = (...paths: string[]) =>
+      withManifestLock(ctx, async () => {
+        for (const path of paths) await manifestStore(ctx).write(path, [{}]);
+      });
+    return { write, system, commit: () => commit() };
   };
   return { save, keys: () => new Set(Object.keys(committed.manifest)) };
 };
 
 describe("the manifest global with two saves at the same moment", () => {
-  it("finishes both transactions with several entries each and keeps all of them", async () => {
+  it("keeps the entries of both transactions", async () => {
     const { save, keys } = database();
     const saveWith = async (path: string) => {
       const transaction = save(path);
-      await transaction.write(`/en${path}`, [{}]);
-      await transaction.write(`/de${path}`, [{}]);
+      await transaction.write(`/en${path}`, `/de${path}`);
       transaction.commit();
     };
     await Promise.all([saveWith("/a"), saveWith("/b")]);
@@ -63,8 +63,8 @@ describe("the manifest global with two saves at the same moment", () => {
   it("runs writes without a transaction one after another", async () => {
     const { save, keys } = database();
     const [first, second] = [save(), save()];
-    await Promise.all([first.write("/a", [{}]), second.write("/b", [{}])]);
+    await Promise.all([first.write("/a"), second.write("/b")]);
     expect(keys()).toEqual(new Set(["/a", "/b"]));
-    expect(first.system.lockGlobal).not.toHaveBeenCalled();
+    expect(first.system.lockUntilCommit).not.toHaveBeenCalled();
   });
 });

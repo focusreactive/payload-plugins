@@ -182,6 +182,23 @@ describe("abTestingPlugin options", () => {
       ).rejects.toThrow(reason);
     });
 
+    it.each([
+      ["hasMany", { type: "relationship", relationTo: "tenants", hasMany: true }],
+      ["several collections", { type: "relationship", relationTo: ["tenants", "users"] }],
+      ["a value per locale", { type: "text", localized: true }],
+    ])("refuses a tenant field with %s", async (_name, field) => {
+      const collection = {
+        slug: "products",
+        fields: [products.fields[0], { name: "t", ...field }],
+      };
+      const boot = abTestingPlugin({
+        storage: payloadGlobalAdapter(),
+        access,
+        collections: { products: { generatePath, tenantField: "t" } },
+      } as never)({ collections: [collection] } as unknown as Config);
+      await expect(boot).rejects.toThrow(/tenantField: "t" can hold more than one tenant/u);
+    });
+
     it("refuses a field of a unique index that spans several fields", async () => {
       const indexed = { ...products, indexes: [{ fields: ["price", "tenant"], unique: true }] };
       const boot = abTestingPlugin({

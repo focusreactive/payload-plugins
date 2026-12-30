@@ -57,6 +57,27 @@ const problemOfIndex = ({ indexes = [] }: CollectionConfig, path: string) => {
     : null;
 };
 
+export const problemOfTenantField = (
+  collection: CollectionConfig,
+  { tenantField }: CollectionABConfig,
+  sharedBlocks: readonly Block[] | undefined
+) => {
+  const found = dataFieldsOf(collection.fields, sharedBlocks).find(
+    ({ path }) => path === tenantField
+  );
+  if (!found) return null;
+  const { field, localizedParentPath, rowsFieldPath } = found;
+  const isSingle =
+    !rowsFieldPath &&
+    !localizedParentPath &&
+    !("localized" in field && field.localized) &&
+    !("hasMany" in field && field.hasMany) &&
+    !("relationTo" in field && Array.isArray(field.relationTo));
+  return isSingle
+    ? null
+    : `tenantField: "${tenantField}" can hold more than one tenant; use a relationship to one collection, not localized and without hasMany`;
+};
+
 export const problemsOfInheritedFields = (
   collection: CollectionConfig,
   { inheritedFields = {}, slugField = DEFAULT_SLUG_FIELD, tenantField }: CollectionABConfig,

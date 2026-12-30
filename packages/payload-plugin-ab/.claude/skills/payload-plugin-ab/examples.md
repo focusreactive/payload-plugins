@@ -92,7 +92,7 @@ import type { NextRequest } from "next/server";
 import { createResolveAbRewrite } from "@focus-reactive/payload-plugin-ab/middleware";
 import { payloadGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/payload-global";
 
-const storage = payloadGlobalAdapter({
+const storage = payloadGlobalAdapter<{ bucket: string; rewritePath: string; passPercentage: number }>({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "",
 });
 
@@ -137,7 +137,8 @@ import { resolveAbCookieNames } from "@focus-reactive/payload-plugin-ab/middlewa
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const page = await findPage((await params).slug, { depth: 1 }); // your own query
   // On a variant, the path of its original: the cookies are named after it
-  const experimentId = `/${(page._abVariantOf ?? page).slug}`;
+  const original = typeof page._abVariantOf === "object" && page._abVariantOf ? page._abVariantOf : page;
+  const experimentId = `/${original.slug}`;
   const { variantCookieName, visitorCookieName } = resolveAbCookieNames(
     undefined,
     experimentId

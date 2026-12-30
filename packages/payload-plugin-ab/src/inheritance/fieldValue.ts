@@ -14,6 +14,8 @@ interface Shape {
   payload: Payload;
   locale?: string;
   rowId: RowId;
+  /** Leaves a value that was never stored undefined, so that a default can still fill it. */
+  keepUnset?: boolean;
 }
 
 export const isDoc = (value: unknown): value is Doc =>
@@ -117,7 +119,7 @@ export const shapeValue = (
       shapeRow(row, blockOf(field, row, shape.payload)?.flattenedFields ?? [])
     );
   }
-  return value ?? null;
+  return shape.keepUnset ? value : (value ?? null);
 };
 
 const withoutUnsetValues = (value: unknown): unknown => {

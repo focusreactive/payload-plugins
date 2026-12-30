@@ -150,7 +150,11 @@ import type { NextRequest } from "next/server";
 import { createResolveAbRewrite } from "@focus-reactive/payload-plugin-ab/middleware";
 import { payloadGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/payload-global";
 
-const storage = payloadGlobalAdapter({
+const storage = payloadGlobalAdapter<{
+  bucket: string;
+  rewritePath: string;
+  passPercentage: number;
+}>({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "",
 });
 
@@ -478,8 +482,8 @@ type StorageAdapter<TVariantData extends object> =
 ```
 
 Implement the second shape to use any backend, such as Redis, Upstash or Vercel KV.
-Saves at the same moment do not lose each other's entries: with database transactions on, the second one waits for the first at the manifest, and without them the writes of one server process run one at a time.
-Writes from several server processes at the same moment can still overwrite each other's keys; the next save of an affected page writes its entry again.
+The plugin rebuilds one test at a time: with transactions on Postgres in all server processes, and without transactions in one process.
+In the other cases two processes can write at the same moment, so `write` and `clear` must not drop each other's keys; if that happens, the next save of an affected page writes its entry again.
 
 ## Storage adapters
 
@@ -637,7 +641,7 @@ export default async function Page({ params }) {
   const { locale, slug } = await params;
   const page = await findPage({ locale, slug, depth: 1 }); // your own query
   // A variant is served on the path of its original, and the cookies are named after that path.
-  const original = page._abVariantOf ?? page;
+  const original = typeof page._abVariantOf === "object" && page._abVariantOf ? page._abVariantOf : page;
   const experimentId = `/${locale}/${original.slug}`;
   const { variantCookieName, visitorCookieName } = resolveAbCookieNames(undefined, experimentId);
 
@@ -673,7 +677,7 @@ abTestingPlugin({
   access: accessPolicy.plugins.ab,
   collections: {
     pages: {
-      tenantField: "tenant", // dot-notation path to the tenant field
+      tenantField: "tenant", // dot-notation path to a field that holds one tenant, not localized
       generatePath: ...,
     },
   },

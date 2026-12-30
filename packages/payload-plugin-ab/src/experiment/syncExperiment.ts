@@ -9,7 +9,7 @@ import {
 } from "../constants";
 import { isLocalized } from "../inheritance/fieldValue";
 import { isTranslatedTo } from "../inheritance/translatedLocales";
-import { manifestStore } from "../manifest/store";
+import { manifestStore, withManifestLock } from "../manifest/store";
 import { getLocales } from "../utils/getLocales";
 import { isValidPercentage } from "../utils/percentage";
 import {
@@ -53,9 +53,9 @@ const servedIn = async (
   const isTranslated = async (doc: Doc) =>
     (!isSlugLocalized || Boolean((doc[slugField] as Record<string, unknown> | null)?.[locale])) &&
     (locale === localization.defaultLocale || (await isTranslatedTo(locale, fields, doc, ctx.req)));
-  const ids = [parent, ...reachable].map(({ id }) => id as Id);
+  const where = { id: { in: [parent, ...reachable].map(({ id }) => id) } };
   const translated = new Set<unknown>();
-  for (const doc of await findAll(system, ctx.collection, { id: { in: ids } }, { locale: "all" })) {
+  for (const doc of await system.findStored({ collection: ctx.collection, where })) {
     if (await isTranslated(doc)) translated.add(doc.id);
   }
   return translated.has(parent.id) ? reachable.filter(({ id }) => translated.has(id)) : reachable;
@@ -111,13 +111,28 @@ const claimKey = async (
   return true;
 };
 
-const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, parentId: Id) => {
-  if (!draftsEnabled(ctx)) {
-    return;
-  }
+const publishedPage = async (
+  ctx: ExperimentContext,
+  system: AbSystem,
+  id: Id,
+  locale: string | undefined
+) => {
+  const where = { and: [{ id: { equals: id } }, ...published(ctx)] };
+  const [page] = await findAll(system, ctx.collection, where, { locale });
+  return page;
+};
+
+/** Takes the variants of a page offline when the page itself is not online in any locale. */
+export const unpublishWithOriginal = async (ctx: ExperimentContext, parentId: Id) => {
+  if (!draftsEnabled(ctx)) return;
+  const system = ctx.system("unpublish the variants of a page that is not published");
   const variants = await findAll(system, ctx.collection, {
     and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)],
   });
+  if (variants.length === 0) return;
+  for (const locale of getLocales(ctx.req.payload)) {
+    if (await publishedPage(ctx, system, parentId, locale)) return;
+  }
   for (const { id } of variants) {
     await system.update({
       collection: ctx.collection,
@@ -131,22 +146,14 @@ const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, paren
   }
 };
 
-export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
-  const system = ctx.system("rebuild the A/B manifest from published pages");
+const rebuild = async (ctx: ExperimentContext, system: AbSystem, parentId: Id) => {
   const store = manifestStore(ctx);
   const records = await recordsOf(ctx, system, parentId);
   const keys = new Set<string>();
-  let live = false;
 
   for (const locale of getLocales(ctx.req.payload)) {
-    const [parent] = await findAll(
-      system,
-      ctx.collection,
-      { and: [{ id: { equals: parentId } }, ...published(ctx)] },
-      { locale }
-    );
+    const parent = await publishedPage(ctx, system, parentId, locale);
     const key = parent ? manifestKeyOf(ctx, parent, locale) : null;
-    live ||= Boolean(parent);
     if (key) keys.add(key);
 
     if (parent && key) {
@@ -182,8 +189,20 @@ export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
     await store.clear(record.manifestKey);
     await system.delete({ collection: experimentsSlugOf(ctx.options), id: record.id, depth: 0 });
   }
+};
 
-  if (!live) {
-    await unpublishVariants(ctx, system, parentId);
+export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
+  const system = ctx.system("rebuild the A/B manifest from published pages");
+  const variants = await findAll(
+    system,
+    ctx.collection,
+    { [AB_VARIANT_OF_FIELD]: { equals: parentId } },
+    { trash: true }
+  );
+  // Most saved pages have no test and do not have to wait for the lock.
+  if (variants.length > 0 || (await recordsOf(ctx, system, parentId)).length > 0) {
+    await withManifestLock(ctx, () => rebuild(ctx, system, parentId));
+    // Again, because a variant can have been published while this save waited.
+    await unpublishWithOriginal(ctx, parentId);
   }
 };

@@ -1,16 +1,22 @@
-import type { TypedLocale, Where } from "payload";
+import type { TypedLocale } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_VARIANT_OF_FIELD, DEFAULT_SLUG_FIELD } from "../constants";
-import { cascadeContext, type ExperimentContext } from "../experiment/context";
+import { type ExperimentContext, inheritedWriteContext } from "../experiment/context";
 import type { DocumentId } from "../utils/requestNotes";
-import { isSlugOfOriginal } from "../utils/variantSlug";
+import { isSlugOfOriginal, variantSlugOf } from "../utils/variantSlug";
 import { withInherited } from "./fieldValue";
-import { isTranslatedTo } from "./translatedLocales";
+import { canBeSavedIn, isTranslatedOutsideRows } from "./translatedLocales";
 
 type Doc = Record<string, unknown>;
 
-/** Saves the variants of a page, or one of them, in every locale where they have no slug yet or still that of the original, as a copy does; the slug lock then gives them one of their own. */
+/** With the experimental `localizeStatus` a document has a status per locale. */
+const isDraftSomewhere = ({ _status: status }: Doc) =>
+  typeof status === "object" && status !== null
+    ? Object.values(status).includes("draft")
+    : status === "draft";
+
+/** Gives the variants of a page, or one of them, a slug of their own in every locale where they have none yet or still that of the original, as a copy does. */
 export const separateSlugs = async (
   ctx: ExperimentContext,
   parentId: DocumentId,
@@ -24,45 +30,58 @@ export const separateSlugs = async (
   if (!(config && payload.config.localization && field?.localized)) return;
 
   const system = ctx.system("give a variant a slug of its own in every locale");
-  const read = async (where: Where, draft: boolean) => {
-    const { docs } = await system.find({
+  const variantsOf = (draft: boolean) =>
+    system.findStored({
       collection,
-      where,
-      depth: 0,
+      where: {
+        and: [
+          { [AB_VARIANT_OF_FIELD]: { equals: parentId } },
+          ...(variantId ? [{ id: { equals: variantId } }] : []),
+        ],
+      },
       draft,
-      locale: "all" as TypedLocale,
-      pagination: false,
-      showHiddenFields: true,
     });
-    return docs as unknown as Doc[];
-  };
-  const [original] = await read({ id: { equals: parentId } }, false);
+  const [original] = await system.findStored({ collection, where: { id: { equals: parentId } } });
   if (!original) return;
-  const ofParent: Where = { [AB_VARIANT_OF_FIELD]: { equals: parentId } };
-  const variants = await read(
-    variantId ? { and: [ofParent, { id: { equals: variantId } }] } : ofParent,
-    hasDraftsEnabled(config)
-  );
-
-  for (const variant of variants) {
-    const id = variant.id as DocumentId;
+  const missingIn = (variant: Doc) => {
     const slugs = (variant[slugField] ?? {}) as Doc;
-    const isDraft = variant._status === "draft";
+    return Object.entries((original[slugField] ?? {}) as Doc).filter(
+      ([locale, slug]) => slug && (!slugs[locale] || isSlugOfOriginal(slugs[locale], slug, req))
+    );
+  };
+
+  const hasDrafts = hasDraftsEnabled(config);
+  for (const variant of await variantsOf(true)) {
+    const id = variant.id as DocumentId;
+    const isDraft = isDraftSomewhere(variant);
     const complete = withInherited(variant, original, abConfig, config.flattenedFields);
-    for (const [locale, slug] of Object.entries((original[slugField] ?? {}) as Doc)) {
-      const needsSlug = slug && (!slugs[locale] || isSlugOfOriginal(slugs[locale], slug, req));
-      const canSave = async () =>
-        isDraft || (await isTranslatedTo(locale, config.flattenedFields, complete, req));
-      if (!(needsSlug && (await canSave()))) continue;
+    for (const [locale] of missingIn(variant)) {
+      if (!(isDraft || (await canBeSavedIn(locale, config.flattenedFields, complete, req)))) {
+        continue;
+      }
       await system.update({
         collection,
         id,
         data: {},
         depth: 0,
         locale: locale as TypedLocale,
-        context: cascadeContext(ctx, [parentId, id]),
+        context: inheritedWriteContext(ctx, [parentId, id]),
         ...(isDraft ? { draft: true } : {}),
       });
     }
+  }
+  // Where a save would publish a draft or be refused, only the slug itself is written.
+  for (const variant of await variantsOf(false)) {
+    const id = variant.id as DocumentId;
+    const slugs: Doc = {};
+    for (const [locale, slug] of missingIn(variant)) {
+      // Without drafts a database refuses a locale in which a required field is empty.
+      const isStorable =
+        hasDrafts || (await isTranslatedOutsideRows(locale, config.flattenedFields, variant, req));
+      if (isStorable) slugs[locale] = variantSlugOf(slug, id);
+    }
+    if (Object.keys(slugs).length === 0) continue;
+    const data = { [slugField]: { ...(variant[slugField] as Doc | null), ...slugs } };
+    await system.updatePublishedWithoutDraft({ collection, id, data });
   }
 };

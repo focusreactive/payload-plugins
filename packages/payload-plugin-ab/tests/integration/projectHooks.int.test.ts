@@ -7,6 +7,7 @@ import {
   buildConfig,
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
+  type Field,
   getPayload,
   handleEndpoints,
   type Payload,
@@ -33,6 +34,8 @@ type Page = { doc: Doc; data?: Record<string, unknown>; req: PayloadRequest };
 let beforePage: ((page: Page) => unknown) | undefined;
 let afterPage: ((page: Page) => unknown) | undefined;
 let afterArticle: ((page: Page) => unknown) | undefined;
+/** Rules a project adds once it has pages: they cannot handle a page that is not translated. */
+let isStrict = false;
 
 const beforeChange: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
   await beforePage?.({ doc: { ...originalDoc, ...data }, data, req });
@@ -69,6 +72,29 @@ const boot = async (transactionOptions?: object): Promise<Booted> => {
             { name: "slug", type: "text", localized: true },
             { name: "price", type: "number" },
             {
+              name: "teaser",
+              type: "text",
+              localized: true,
+              admin: { condition: ({ title }) => !isStrict || title.length > 0 },
+            },
+            {
+              name: "source",
+              type: "relationship",
+              relationTo: "articles",
+              localized: true,
+              validate: async (value: unknown, { req }: { req: PayloadRequest }) => {
+                if (!isStrict) return true;
+                const id = value as number;
+                const article = { collection: "articles" as never, id, req };
+                return Boolean(await req.payload.findByID(article));
+              },
+            } as Field,
+            {
+              name: "author",
+              type: "text",
+              validate: (value: unknown) => !isStrict || Boolean(value) || "Name the author.",
+            },
+            {
               name: "tiers",
               type: "array",
               fields: [{ name: "name", type: "text", localized: true }],
@@ -79,7 +105,13 @@ const boot = async (transactionOptions?: object): Promise<Booted> => {
               fields: [{ name: "name", type: "text", localized: true, required: true }],
             },
           ],
-          hooks: { beforeChange: [beforeChange], afterChange: [afterChange] },
+          hooks: {
+            beforeChange: [beforeChange],
+            afterChange: [afterChange],
+            afterRead: [
+              ({ doc }) => (isStrict ? { ...doc, url: `/${doc.slug?.trim() ?? ""}` } : doc),
+            ],
+          },
         };
       }),
       plugins: [
@@ -183,6 +215,7 @@ describe.each([
     beforePage = undefined;
     afterPage = undefined;
     afterArticle = undefined;
+    isStrict = false;
   });
 
   afterAll(async () => {
@@ -433,5 +466,22 @@ describe.each([
     expect(translated?.plans).toMatchObject([{ name: "Stufe 0" }, { name: "Stufe 1" }]);
     await patch(page.id, { plans: [] });
     expect((await read(variant.id))?.plans).toEqual([]);
+  });
+
+  it("saves a page while the project's rules cannot handle its untranslated variant", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    const source = await payload.create({
+      collection: "articles" as never,
+      data: { slug: "source" } as never,
+    });
+    isStrict = true;
+    const body = { ...german(page), source: (source as Doc).id, author: "Ada" };
+    expect((await patch(page.id, body, "?locale=de")).status).toBe(200);
+    expect(await read(page.id, { locale: "de" })).toMatchObject({ title: "Seite", author: "Ada" });
+    expect((await read(variant.id, { locale: "de" }))?.slug).toMatch(
+      new RegExp(`^seite-${page.id}--`, "u")
+    );
+    expect(await servedOn(page.slug)).toHaveLength(1);
   });
 });

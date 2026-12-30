@@ -30,21 +30,24 @@ export const parseCreateVariantInput =
     return { collection: slug(collection) as CollectionSlug, id };
   };
 
-type Tools = Pick<PanelHandlerArgs<CreateVariantInput>, "caller" | "req">;
+type Tools = Pick<PanelHandlerArgs<CreateVariantInput>, "system" | "req">;
 
 const defaultLocaleOf = ({ payload: { config } }: PayloadRequest) =>
   config.localization ? config.localization.defaultLocale : undefined;
 
 const canCopyInRequestLocale = async (
-  { caller, req }: Tools,
+  { system, req }: Tools,
   { collection, id }: CreateVariantInput
 ) => {
   const { locale, payload } = req;
   const fields = payload.collections[collection]?.config.flattenedFields;
   if (!payload.config.localization || !locale || locale === defaultLocaleOf(req)) return true;
   if (locale === "all" || !fields) return false;
-  const page = await caller.findByID({ collection, id, depth: 0, locale: "all" as never });
-  return await isTranslatedTo(locale, fields, page as unknown as Record<string, unknown>, req);
+  const [page] = await system("check whether a page is translated").findStored({
+    collection,
+    where: { id: { equals: id } },
+  });
+  return Boolean(page) && (await isTranslatedTo(locale, fields, page ?? {}, req));
 };
 
 export const createVariant =
@@ -52,10 +55,11 @@ export const createVariant =
   async ({
     input,
     caller,
+    system,
     req,
-  }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller" | "req">) => {
+  }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller" | "system" | "req">) => {
     const { collection, id } = input;
-    const locale = (await canCopyInRequestLocale({ caller, req }, input))
+    const locale = (await canCopyInRequestLocale({ system, req }, input))
       ? {}
       : { locale: defaultLocaleOf(req) as never };
     const slugField = options.collections[collection]?.slugField ?? DEFAULT_SLUG_FIELD;

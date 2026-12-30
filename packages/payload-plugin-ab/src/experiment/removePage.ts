@@ -1,5 +1,5 @@
 import { AB_VARIANT_OF_FIELD } from "../constants";
-import { manifestStore } from "../manifest/store";
+import { manifestStore, withManifestLock } from "../manifest/store";
 import { requestNote } from "../utils/requestNotes";
 import { resolveId } from "../utils/resolveId";
 import { cascadeContext, type ExperimentContext, experimentsSlugOf } from "./context";
@@ -97,7 +97,7 @@ export const removePage = async (ctx: ExperimentContext, { page, variantIds }: D
     return;
 
   await removeVariants(ctx, id, variantIds);
-  await removeTest(ctx, page);
+  await withManifestLock(ctx, () => removeTest(ctx, page));
   const parentId = resolveId(page[AB_VARIANT_OF_FIELD]);
   if (parentId) await syncExperiment(ctx, parentId);
 };
