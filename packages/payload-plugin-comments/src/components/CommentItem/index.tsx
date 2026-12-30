@@ -88,7 +88,7 @@ export function CommentItem({ comment, currentUserId, linked }: Props) {
       className={cn(
         "group relative",
         linked &&
-          "outline-2 outline-offset-4 outline-(--theme-elevation-600) rounded-(--style-radius-s)"
+          "-mx-3 my-1 p-3 outline-2 outline-(--theme-elevation-600) rounded-(--style-radius-s)"
       )}
     >
       {linked && (
