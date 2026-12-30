@@ -42,6 +42,13 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
+      # The reviewer cannot run code, so it reads in Payload's source what a hook gets on each kind of write.
+      - name: Download the source of Payload
+        run: |
+          mkdir payload-source
+          npm pack "payload@$(jq -r .overrides.payload package.json)" --ignore-scripts --pack-destination payload-source
+          tar -xzf payload-source/*.tgz -C payload-source
+
       - id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
@@ -88,12 +95,20 @@ jobs:
             - Input: every body, query, upload and list is size-capped and validated before use.
             - Errors: a refusal does not reveal whether a document exists and does not leak stack traces, SQL or internal paths.
             - README examples and AI integration prompts are safe by default and tell the reader to set every access rule by hand.
+            - Hooks that lock, derive or copy a value (rule 18): follow the section below.
             - Tests: every new or changed endpoint and owned collection has negative tests (anonymous, foreign user, wrong role) that send a direct request.
             - Exceptions: every `security-allow` comment and every baseline change is listed in your review with your judgement of its reason. A weakened or deleted negative test, a loosened policy entry, a new `anyone`, and any change under `packages/payload-plugin-guard`, `packages/security-check`, `.agents/skills/plugin-security`, `.github` or an `access.policy.ts` gets the closest reading of all.
 
             Also check the classic classes on every change: authentication and session handling, authorization on every path (REST, GraphQL, Local API from hooks and jobs, admin server functions), injection (SQL, NoSQL `where`, command, path traversal, template), SSRF, open redirect, XSS, CSRF, mass assignment, insecure deserialization, race conditions on checks and counters, denial of service through unbounded work, cryptography (random values, token signing, timing-safe comparison), dependency changes and their install scripts, and changes to release or CI workflows.
 
             If the PR touches none of these areas, say so in one line and do not invent findings.
+
+            ## Hooks: try to break them
+            The rules above ask whether the code uses the right API. A hook can pass all of them and still be wrong, so when this PR adds or changes a hook, a field access function or a write to another document, do this as well:
+            1. Write down for yourself what must stay true, for example "a variant always has the price of its original".
+            2. Take every way to write from rule 18 and follow it through the code, for a caller who wants to break the statement and for an honest one. For each argument the hook reads (`doc`, `previousDoc`, `data`, `req.context`, `req.locale`), find out what Payload passes on that way; read Payload's own code in `payload-source/package/dist/collections/operations` instead of recalling it.
+            3. Ask at each early `return` and each `if` who can make it true, and at each write what else it changes besides the intended field.
+            4. Report each way that breaks the statement, with the request as the trigger. Tests, README sentences and commit messages that say it holds are claims to check, not proof.
 
             ## Correctness and standards
             - Bugs: wrong logic, unhandled failure, data loss, broken migration, a behaviour change for projects that use the plugin without a README update.

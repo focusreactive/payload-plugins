@@ -142,6 +142,23 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
   A route handler or server action of project code goes through the guard's `route()` or `action()` instead of an allowed occurrence: a `"use server"` file whose every exported value is an `action()` call is not reported.
 - Reviewer: each new `security-allow` has a reason that is true and specific (what fixes the host, what sanitizes the HTML, why access off is needed); "legacy", "needed" or "TODO" is not a reason.
 
+### 18. A hook that enforces or copies a value does it on every way to write a document
+
+- Rule: a value that a plugin locks, derives or copies to other documents stays correct whichever way the document is written, not only on a plain save.
+- Why: Payload runs the same hooks for every write but gives them different arguments and a request shared with other documents, so a hook that is right for one `PATCH` can be skipped, or can damage data, on another write.
+- Ways to write, each one with several documents, a second locale and access off in mind: create, update, bulk update, duplicate, restore of a version, draft save, publish, unpublish, trash and restore from it, delete, and a write that a project hook makes inside the plugin's own write.
+- Use:
+  - Decide from what is stored: `originalDoc`, `previousDoc`, or a `system` read by id.
+    `doc` in `afterChange` and `afterDelete` is the response, without the fields that `?select=` left out or that the caller may not read.
+  - A bulk update runs its documents at the same time on one `req`.
+    Mark the plugin's own writes with the `context` option of the `system` call, which that call keeps to itself, and name the document in the mark; never set a flag on `req.context`.
+  - `req.context.isRestoringVersion` stays set after a restore, and a partial update made then clears every field it leaves out; pass `false` in the `context` of the call.
+  - The published document and its latest draft are two copies that can differ in every field, also in the one that links them to another document: look for each copy by its own values and never let a draft value reach the published one.
+  - What the Local API returns went through `afterRead` hooks, so write back only the fields that change, never their neighbours.
+  - A condition that must hold between two documents, such as the same tenant, is checked when either of them changes, and again before a value is copied.
+- Reviewer: write down what must stay true, take the ways to write one by one, and look for a request that breaks it; a test or a README sentence that says it holds is a claim, not proof.
+  A new hook of this kind comes with tests for bulk update, `?select=`, restore, and a draft that differs from the published version.
+
 ## The checker and its baseline
 
 - `bun run check-security` runs in pre-push and fails on any checked occurrence that is neither allowed nor in the baseline.
