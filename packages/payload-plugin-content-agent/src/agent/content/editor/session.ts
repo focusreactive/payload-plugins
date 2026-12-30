@@ -9,6 +9,7 @@ import { bodyHint } from "../bodyHint.js";
 import { omitLocaleParam } from "../discovery.js";
 import { withDocumentLock, documentLockKey } from "../documentLock.js";
 import { unlinkByUrl } from "../links.js";
+import { keptNotes } from "../richElements.js";
 import { describeChanges } from "../changeFacts.js";
 import {
   createOutcomeTools,
@@ -251,7 +252,11 @@ async function checkFinishedEdit(
       },
       issues: [],
     };
-  const issues = [...final.open, ...(await restoreLinkFaults(setup))];
+  const issues = [
+    ...final.open,
+    ...(await restoreLinkFaults(setup)),
+    ...keptNotes(workspace.keptAsText, workspace.ref.current),
+  ];
   const deadLinks = state.unresolvedLinks.filter((unresolved) => unresolved.verdict === "missing");
 
   if (deadLinks.length) {

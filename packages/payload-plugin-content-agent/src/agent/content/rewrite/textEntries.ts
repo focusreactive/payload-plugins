@@ -1,6 +1,8 @@
 import { getByPath, isObjectLike, parsePath, resolveFieldAtPath } from "../discovery.js";
 import { writeTextNode, type TextNode } from "../lexicalEngine.js";
 import { keepSpacesOutOfLinks } from "../linkEdges.js";
+import { findMarkdownLinks, replaceMarkdownLinks } from "../markdownSyntax.js";
+import { definedAddresses } from "../typedLinks.js";
 import { htmlMarkupError, plainHtmlError } from "../richtext/surgical.js";
 import { validateFieldValue } from "../schemaValues.js";
 import {
@@ -23,9 +25,7 @@ import {
 } from "./slots.js";
 
 function inlinePlainText(value: string): string {
-  return value
-    .replace(/\[([^\]]*)\]\(\s*(?:<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/gu, "$1")
-    .replace(/\*\*([^*]+)\*\*/gu, "$1");
+  return replaceMarkdownLinks(value, (link) => link.text).replace(/\*\*([^*]+)\*\*/gu, "$1");
 }
 
 function plainEntryHint(
@@ -34,11 +34,11 @@ function plainEntryHint(
   origin: { n: number; text: string }[],
   byN: Map<string, Slot>
 ): string {
-  const match = /\[([^\]]+)\]\(\s*(<[^>]*>|[^\s)]+)/u.exec(value);
+  const [link] = findMarkdownLinks(value);
 
-  if (!match) return "";
-  const word = match[1].trim();
-  const url = match[2].replace(/^<|>$/gu, "");
+  if (!link) return "";
+  const word = link.text.trim();
+  const { url } = link;
 
   if (!word) return "";
   const wordRe = new RegExp(
@@ -164,10 +164,17 @@ function writeNodeEntry(
   });
 
   if (overlap) return overlap;
-  const field =
-    resolveFieldAtPath(rootFields(rewrite), rewrite.workspace.ref.current, parsePath(slot.ref))
-      ?.field ?? undefined;
-  const written = writeTextNode(slot.block, node, value, { label: `Entry ${key}`, field });
+  const target = resolveFieldAtPath(
+    rootFields(rewrite),
+    rewrite.workspace.ref.current,
+    parsePath(slot.ref)
+  );
+  const content = target?.value;
+  const written = writeTextNode(slot.block, node, value, {
+    label: `Entry ${key}`,
+    field: target?.field ?? undefined,
+    addresses: definedAddresses(isObjectLike(content) ? content.root : undefined),
+  });
 
   if ("error" in written)
     return (
@@ -176,7 +183,7 @@ function writeNodeEntry(
   if (written.links) run.linksCreated += written.links;
 
   if (written.links || written.bold) {
-    const plainBefore = normalizeForMatch(slot.text);
+    const plainBefore = normalizeForMatch(inlinePlainText(slot.text));
     const plainAfter = normalizeForMatch(inlinePlainText(value));
 
     if (plainBefore !== plainAfter) {

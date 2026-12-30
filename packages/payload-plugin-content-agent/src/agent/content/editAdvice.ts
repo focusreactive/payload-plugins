@@ -11,6 +11,10 @@ export interface EditAdvice {
   shorterPart: string;
   /** After a replace that would drop links of the node. */
   removedLinks: string;
+  /** After a replace that would drop cells of a table. */
+  fewerCells: string;
+  /** How to change words of a table that Markdown cannot carry. */
+  tableWords: string;
   /** After an insert of an item whose title an existing item already has. */
   existingItem: string;
   /** A rich text field among the initial fields of a new item. */
@@ -26,6 +30,10 @@ export const EDITOR_ADVICE: EditAdvice = {
     'If the task asks for a shorter text, call declareOutcome with a "shorter" criterion for this field first, then send this edit again.',
   removedLinks:
     'If the task removes these links, call declareOutcome with a "linkCount" criterion for this field first, then send this edit again.',
+  fewerCells:
+    'If the task removes these cells, send this edit again with both anchors: expectedText with a text of the table, and expectedType: "table".',
+  tableWords:
+    'To change its words call viewRichText(mode:"transform") and send the segments of those cells back.',
   existingItem:
     "Edit that one (setValues / applyRichText on its fields) instead of adding a duplicate. If the task really asks for a second item with this title, call insertItem again with sameTitle: true.",
   richTextField:

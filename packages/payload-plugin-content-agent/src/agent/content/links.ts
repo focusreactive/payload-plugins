@@ -5,9 +5,26 @@ import {
   getByPath,
   isObjectLike,
   parsePath,
+  resolveFieldAtPath,
   setByPath,
 } from "./discovery.js";
 import { eachNestedRoot, rootOf } from "./lexicalEngine.js";
+import {
+  dropDefinitions,
+  findMarkdownLinks,
+  replaceMarkdownLinks,
+  unusedDefinitions,
+  type LinkAddresses,
+  type MarkdownLink,
+} from "./markdownSyntax.js";
+import {
+  definedAddresses,
+  dropTypedDefinitions,
+  inlineSegments,
+  linksOfTitle,
+  replaceTypedLinks,
+  typedAddresses,
+} from "./typedLinks.js";
 
 export interface LinkRef {
   fieldRef: string;
@@ -20,17 +37,22 @@ export interface LinkRef {
 
 function anchorText(node: unknown): string {
   if (!isObjectLike(node)) return "";
-  if (node.type === "text" && typeof node.text === "string") return node.text;
+  if (typeof node.text === "string") return node.text;
   const children: unknown[] = Array.isArray(node.children) ? node.children : [];
 
   return children.map(anchorText).join("");
 }
 
-export function collectLinksInRichText(value: unknown, fieldRef: string): LinkRef[] {
+export function collectLinksInRichText(
+  value: unknown,
+  fieldRef: string,
+  known?: LinkAddresses
+): LinkRef[] {
   const out: LinkRef[] = [];
+  const root = rootOf(value);
 
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
+  const walk = (node: unknown, addresses: LinkAddresses): void => {
+    if (Array.isArray(node)) return node.forEach((child) => walk(child, addresses));
     if (!isRecord(node)) return;
 
     if (node.type === "link" || node.type === "autolink") {
@@ -54,21 +76,32 @@ export function collectLinksInRichText(value: unknown, fieldRef: string): LinkRe
         ...(linkFields.doc != null ? { doc: linkFields.doc } : {}),
         text: anchorText(node),
       });
-      if (Array.isArray(node.children)) node.children.forEach(walk);
+      if (Array.isArray(node.children)) node.children.forEach((child) => walk(child, addresses));
 
       return;
     }
 
-    if (Array.isArray(node.children)) node.children.forEach(walk);
-    if (node.fields && typeof node.fields === "object") eachNestedRoot(node.fields, walk);
+    const segments = inlineSegments(node, addresses);
+
+    if (segments)
+      for (const segment of segments) {
+        if (segment.kind === "node") walk(segment.node, addresses);
+        else if (segment.kind === "typed") {
+          const { text, url } = segment;
+
+          out.push({ fieldRef, linkType: "custom", url, text, source: "markdown" });
+        }
+      }
+    else if (Array.isArray(node.children)) node.children.forEach((child) => walk(child, addresses));
+    if (node.fields && typeof node.fields === "object")
+      eachNestedRoot(node.fields, (inner) => walk(inner, typedAddresses(inner)));
   };
 
-  walk(rootOf(value));
+  walk(root, known ?? typedAddresses(root));
 
   return out;
 }
 
-const MD_LINK = /\[([^\]]*)\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/gu;
 const BARE_URL = /https?:\/\/[^\s<>"'()\]]+[^\s<>"'()\].,;:!?]/gu;
 const WHOLE_URL = /^\s*(https?:\/\/\S+|\/[^\s]*)\s*$/u;
 
@@ -78,21 +111,40 @@ export function collectLinksInText(value: unknown, fieldRef: string): LinkRef[] 
   const whole = WHOLE_URL.exec(value);
 
   if (whole) return [{ fieldRef, linkType: "custom", url: whole[1], text: "", source: "urlField" }];
-  const taken = new Set<string>();
 
-  for (const match of value.matchAll(MD_LINK)) {
-    const url = match[2].replace(/^<|>$/gu, "");
+  for (const { url, text } of findMarkdownLinks(value))
+    out.push({ fieldRef, linkType: "custom", url, text, source: "markdown" });
+  const outside = replaceMarkdownLinks(value, () => " ");
+  const taken = new Set(out.map((link) => link.url));
 
-    taken.add(url);
-    out.push({ fieldRef, linkType: "custom", url, text: match[1], source: "markdown" });
-  }
-
-  for (const match of value.matchAll(BARE_URL)) {
+  for (const match of outside.matchAll(BARE_URL)) {
     if (taken.has(match[0])) continue;
     out.push({ fieldRef, linkType: "custom", url: match[0], text: match[0], source: "bareUrl" });
   }
 
   return out;
+}
+
+const PAYLOAD_ROW_FIELDS = new Set(["id", "blockName"]);
+
+/** The label that stands next to a URL in its row or group, when exactly one text can be it. */
+function labelOf(fields: SchemaField[], doc: unknown, ref: string): string {
+  const path = parsePath(ref);
+  const parent = getByPath(doc, path.slice(0, -1));
+
+  if (path.length < 2 || !isObjectLike(parent)) return "";
+  const texts = Object.entries(parent).flatMap(([name, value]) => {
+    const isText =
+      !PAYLOAD_ROW_FIELDS.has(name) &&
+      typeof value === "string" &&
+      value.trim() !== "" &&
+      !WHOLE_URL.test(value) &&
+      resolveFieldAtPath(fields, doc, [...path.slice(0, -1), name])?.field?.type === "text";
+
+    return isText ? [value] : [];
+  });
+
+  return texts.length === 1 ? texts[0] : "";
 }
 
 // Leaves marked `embeddedInRichText` are skipped: walking the parent rich text already reaches
@@ -110,11 +162,15 @@ export function collectDocumentLinks(fields: SchemaField[], doc: unknown): LinkR
       out.push(
         ...collectLinksInRichText(value, leaf.ref).map((link) => ({
           ...link,
-          source: "richText" as const,
+          source: link.source ?? ("richText" as const),
         }))
       );
     } else if (typeof leaf.value === "string") {
-      out.push(...collectLinksInText(leaf.value, leaf.ref));
+      out.push(
+        ...collectLinksInText(leaf.value, leaf.ref).map((link) =>
+          link.source === "urlField" ? { ...link, text: labelOf(fields, doc, leaf.ref) } : link
+        )
+      );
     }
   }
 
@@ -160,6 +216,7 @@ export function findLinkIssues(
     }
 
     for (const link of afterLinks) {
+      if (link.source === "urlField") continue;
       const texts = beforeByKey.get(linkKey(link));
 
       if (!texts?.length) continue;
@@ -339,43 +396,71 @@ export async function findUnresolvedNewLinks(
   return out;
 }
 
+const UNLINK_PASSES = 3;
+
 export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<string>): number {
   let unlinked = 0;
 
-  const walkRichText = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.flatMap(walkRichText);
-    if (!isRecord(node)) return node;
-    const url = isObjectLike(node.fields) ? node.fields.url : undefined;
+  const release = (link: MarkdownLink, released: Map<string, string>): boolean => {
+    if (!urls.has(link.url)) return false;
+    unlinked++;
+    if (link.definition !== undefined) released.set(link.definition, link.url);
 
-    if (
-      (node.type === "link" || node.type === "autolink") &&
-      typeof url === "string" &&
-      urls.has(url)
-    ) {
-      unlinked++;
+    return true;
+  };
 
-      return Array.isArray(node.children) ? node.children.flatMap(walkRichText) : [];
-    }
+  const unlinkRoot = (root: unknown, passes = UNLINK_PASSES): unknown => {
+    const before = unlinked;
+    const addresses = definedAddresses(root);
+    // The definitions whose links lose their address.
+    const released = new Map<string, string>();
 
-    const out: Record<string, unknown> = { ...node };
+    const walk = (node: unknown): unknown => {
+      if (Array.isArray(node)) return node.flatMap(walk);
+      if (!isRecord(node)) return node;
+      const url = isObjectLike(node.fields) ? node.fields.url : undefined;
 
-    if (Array.isArray(node.children)) out.children = node.children.flatMap(walkRichText);
+      if (
+        (node.type === "link" || node.type === "autolink") &&
+        typeof url === "string" &&
+        urls.has(url)
+      ) {
+        unlinked++;
 
-    if (
-      node.fields &&
-      typeof node.fields === "object" &&
-      node.type !== "link" &&
-      node.type !== "autolink"
-    ) {
-      out.fields = Object.fromEntries(
-        Object.entries(node.fields).map(([key, value]: [string, unknown]) => [
-          key,
-          isObjectLike(value) && value.root ? { ...value, root: walkRichText(value.root) } : value,
-        ])
-      );
-    }
+        return Array.isArray(node.children) ? node.children.flatMap(walk) : [];
+      }
 
-    return out;
+      const out = {
+        ...replaceTypedLinks(
+          node,
+          (link) => (release(link, released) ? [...link.label, ...linksOfTitle(link)] : null),
+          addresses
+        ),
+      };
+
+      if (Array.isArray(out.children)) out.children = out.children.flatMap(walk);
+
+      if (
+        node.fields &&
+        typeof node.fields === "object" &&
+        node.type !== "link" &&
+        node.type !== "autolink"
+      ) {
+        out.fields = Object.fromEntries(
+          Object.entries(node.fields).map(([key, value]: [string, unknown]) => [
+            key,
+            isObjectLike(value) && value.root ? { ...value, root: unlinkRoot(value.root) } : value,
+          ])
+        );
+      }
+
+      return out;
+    };
+
+    const next = dropTypedDefinitions(walk(root), released);
+
+    // Typed brackets around a link node count as a link once the node is gone.
+    return unlinked > before && passes > 1 ? unlinkRoot(next, passes - 1) : next;
   };
 
   for (const leaf of collectContentFields(fields, doc)) {
@@ -387,20 +472,22 @@ export function unlinkByUrl(fields: SchemaField[], doc: unknown, urls: Set<strin
 
       if (!isObjectLike(value) || !value.root) continue;
       const before = unlinked;
-      const next = { ...value, root: walkRichText(value.root) };
+      const next = {
+        ...value,
+        root: unlinkRoot(value.root),
+      };
 
       if (unlinked > before) setByPath(doc, path, next);
-    } else if (typeof leaf.value === "string" && leaf.value.includes("](")) {
-      const replaced = leaf.value.replace(MD_LINK, (match: string, text: string, url: string) => {
-        const clean = url.replace(/^<|>$/gu, "");
+    } else if (typeof leaf.value === "string") {
+      const { value } = leaf;
 
-        if (!urls.has(clean)) return match;
-        unlinked++;
+      const released = new Map<string, string>();
+      const replaced = replaceMarkdownLinks(value, (link) =>
+        release(link, released) ? value.slice(link.labelStart, link.labelEnd) : null
+      );
 
-        return text;
-      });
-
-      if (replaced !== leaf.value) setByPath(doc, path, replaced);
+      if (replaced !== value)
+        setByPath(doc, path, dropDefinitions(replaced, unusedDefinitions([replaced], released)));
     }
   }
 

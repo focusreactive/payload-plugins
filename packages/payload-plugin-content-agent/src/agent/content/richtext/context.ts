@@ -52,7 +52,7 @@ export function topLevelNodes(content: unknown): unknown[] {
   return Array.isArray(children) ? children : [];
 }
 
-const rootFields = ({ workspace, schema }: RichTextToolsContext) =>
+export const rootFields = ({ workspace, schema }: RichTextToolsContext) =>
   workspace.global
     ? (schema.globals.find((global) => global.slug === workspace.global)?.fields ?? [])
     : (schema.collections.find((collection) => collection.slug === workspace.collection)?.fields ??
