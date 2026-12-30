@@ -428,7 +428,7 @@
     },
     "packages/payload-plugin-content-agent": {
       "name": "@focus-reactive/payload-plugin-content-agent",
-      "version": "0.2.2",
+      "version": "0.2.1",
       "dependencies": {
         "@ai-sdk/mcp": "^2.0.97",
         "@ai-sdk/react": "^4.0.174",
@@ -876,7 +876,6 @@
       "name": "@repo/security-check",
       "version": "0.0.0",
       "devDependencies": {
-        "@focus-reactive/payload-plugin-guard": "workspace:*",
         "@types/node": "22.19.9",
         "payload": "3.97.0",
         "typescript": "5.9.2",

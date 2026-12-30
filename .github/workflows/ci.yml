@@ -76,9 +76,23 @@ jobs:
         run: bun run check-audit
 
   test-packages:
-    name: Package tests
+    name: Package tests (${{ matrix.group }})
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: translator, visual-editing
+            filters: >-
+              --filter=@focus-reactive/payload-plugin-translator
+              --filter=@focus-reactive/payload-plugin-visual-editing
+          - group: others
+            filters: >-
+              --filter=./packages/*
+              --filter=!@focus-reactive/payload-plugin-translator
+              --filter=!@focus-reactive/payload-plugin-visual-editing
+              --filter=!@focus-reactive/payload-plugin-content-agent
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,20 +102,17 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
         with:
-          turbo-cache: packages
-
-      - name: Build the packages
-        run: bunx turbo run build --filter='./packages/*'
+          turbo-cache: packages-${{ strategy.job-index }}
 
       - name: Test the packages
-        run: bunx turbo run test --filter='./packages/*' --filter='!@focus-reactive/payload-plugin-content-agent' --continue=dependencies-successful
+        run: bunx turbo run test ${{ matrix.filters }} --continue=dependencies-successful
 
       - name: Save the Turborepo cache
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-packages-${{ github.sha }}-${{ github.run_attempt }}
+          key: turbo-packages-${{ strategy.job-index }}-${{ github.sha }}-${{ github.run_attempt }}
 
   test-content-agent:
     name: Content agent tests (Node ${{ matrix.node }}, ${{ matrix.database }})
@@ -178,9 +189,6 @@ jobs:
         uses: ./.github/actions/setup
         with:
           turbo-cache: apps
-
-      - name: Build the packages
-        run: bunx turbo run build --filter='./packages/*'
 
       - name: Test apps/dev and apps/multi-tenancy-demo
         run: bunx turbo run test test:integration:sqlite --filter=dev --filter=multi-tenancy-demo --continue=dependencies-successful
