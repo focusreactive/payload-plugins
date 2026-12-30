@@ -14,9 +14,10 @@ import { getMcpTools } from "../mcpClient.js";
 import { guardMcpTools } from "../access/guardTools.js";
 import {
   INSTRUCTION_SCOPES,
-  buildInstructionsNote,
+  buildMainInstructionsNote,
   describeInjectedInstructions,
   loadInstructions,
+  type LoadedInstructions,
 } from "../instructions.js";
 import { cachedInstructions } from "../promptCache.js";
 import {
@@ -36,7 +37,6 @@ import { runsPersonCalls } from "../../mcpLayer/personCalls.js";
 
 type McpTools = Awaited<ReturnType<typeof getMcpTools>>;
 type ModuleTurn = Awaited<ReturnType<typeof runModuleTurns>>;
-type AgentInstructions = Awaited<ReturnType<typeof loadInstructions>>;
 
 export function createTurnRecorder(turn: TurnScope) {
   return createEditRecorder({
@@ -136,18 +136,18 @@ export function describeToolCoverage(
   return buildToolAvailabilityNote(coverage, hasLocalFallback);
 }
 
-export async function loadAgentInstructions(turn: TurnScope): Promise<AgentInstructions> {
-  const agentInstructions = await loadInstructions(turn.payload, turn.options.instructions);
+export async function loadAgentInstructions(turn: TurnScope): Promise<LoadedInstructions> {
+  const loaded = await loadInstructions(turn.payload, turn.options.instructions);
 
-  if (agentInstructions.length) {
+  if (loaded.instructions.length) {
     const injected = INSTRUCTION_SCOPES.map((scope) =>
-      describeInjectedInstructions(agentInstructions, scope)
+      describeInjectedInstructions(loaded.instructions, scope)
     ).filter(Boolean);
 
     console.log(`[Content Agent] Editorial instructions active - ${injected.join(" | ")}`);
   }
 
-  return agentInstructions;
+  return loaded;
 }
 
 export function buildInstructionMessages(
@@ -159,7 +159,7 @@ export function buildInstructionMessages(
   }: {
     toolAvailabilityNote: string;
     moduleTurn: ModuleTurn;
-    agentInstructions: AgentInstructions;
+    agentInstructions: LoadedInstructions;
   }
 ): SystemModelMessage[] {
   const { schema, options, pageContext, pageTitle, conversationId, activeMemory, turnMemory } =
@@ -175,7 +175,7 @@ export function buildInstructionMessages(
     memoryEnabled: Boolean(activeMemory && conversationId),
     glossaryEnabled: Boolean(options.instructions),
     moduleNote: moduleTurn.note,
-    alwaysInstructionsNote: buildInstructionsNote(agentInstructions, "always"),
+    instructionsNote: buildMainInstructionsNote(agentInstructions),
     modulePrompt: moduleTurn.prompt,
   });
   const instructions: SystemModelMessage[] = [cachedInstructions(systemPromptParts.stable)];
@@ -226,7 +226,7 @@ export function assembleTools(
   }: {
     guardedTools: McpTools;
     moduleTurn: ModuleTurn;
-    agentInstructions: AgentInstructions;
+    agentInstructions: LoadedInstructions;
     recordEdits: (refs: EditRecordRef[]) => void;
   }
 ) {
@@ -241,7 +241,7 @@ export function assembleTools(
     req: turn.req,
     request: turn.request,
     moduleTools: moduleTurn.tools,
-    agentInstructions,
+    agentInstructions: agentInstructions.instructions,
     writeTracker: turn.writeTracker,
     recordEdits,
     personMessage: lastPersonMessage(turn.messages),

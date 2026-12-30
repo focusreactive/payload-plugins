@@ -39,6 +39,21 @@ export const modelFacts = (model: LanguageModel | undefined): Record<string, str
       ? { model }
       : { model: model.modelId, provider: model.provider };
 
+const tokenCount = (value: unknown): number | undefined =>
+  typeof value === "number" ? value : undefined;
+
+export function usageTokens(usage: unknown) {
+  const record = isRecord(usage) ? usage : {};
+  const details = isRecord(record.inputTokenDetails) ? record.inputTokenDetails : {};
+
+  return {
+    inputTokens: tokenCount(record.inputTokens),
+    outputTokens: tokenCount(record.outputTokens),
+    cacheReadTokens: tokenCount(details.cacheReadTokens),
+    cacheWriteTokens: tokenCount(details.cacheWriteTokens),
+  };
+}
+
 interface ToolExecutionEvent {
   toolExecutionMs: number;
   toolCall: { toolCallId: string };

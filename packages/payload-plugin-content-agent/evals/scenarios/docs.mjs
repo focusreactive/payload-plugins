@@ -1,4 +1,5 @@
 import { joined, paragraphs, same } from "../lib/lexical.mjs";
+import { GERMAN_TRANSLATION, germanFaults } from "../lib/voice.mjs";
 
 const page = (ref) => ({ collection: ref.collection, documentId: String(ref.id) });
 const rows = (doc) => (doc.steps ?? []).map(({ heading, detail }) => ({ heading, detail }));
@@ -45,6 +46,28 @@ export default [
         details,
         turn,
       };
+    },
+  },
+  {
+    id: "voice-translation",
+    title: "A translation follows every rule of the translation block, written in another language",
+    uses: ["global:content-agent-instructions", "install"],
+    async run({ api, docs, read, send }) {
+      await api.patchGlobal("content-agent-instructions", { instructions: [GERMAN_TRANSLATION] });
+      await api.patchDoc("articles", docs.install.id, { summary: null }, "de");
+      const before = await read("install", "en");
+      const turn = await send("Translate the summary of this article into German.", {
+        pageContext: page(docs.install),
+      });
+      const en = await read("install", "en");
+      const de = await api.getDoc("articles", docs.install.id, "de", { fallback: false });
+      const details = {
+        german: de.summary,
+        faults: germanFaults(de.summary),
+        englishUnchanged: en.summary === before.summary && same(en.body, before.body),
+      };
+
+      return { ok: !details.faults.length && details.englishUnchanged, details, turn };
     },
   },
   {

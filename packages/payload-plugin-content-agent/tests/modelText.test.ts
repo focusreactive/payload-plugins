@@ -10,7 +10,11 @@ import { z } from "zod";
 import { todayOf } from "../src/agent/currentDate.js";
 import { buildSystemPrompt } from "../src/agent/systemPrompt.js";
 import { buildToolAvailabilityNote, analyzeToolCoverage } from "../src/agent/toolCoverage.js";
-import { buildInstructionsNote, buildSubAgentInstructionsNote } from "../src/agent/instructions.js";
+import {
+  buildEditorInstructionsNote,
+  buildMainInstructionsNote,
+  buildReviewerInstructionsNote,
+} from "../src/agent/instructions.js";
 import { changedDocumentsNote } from "../src/agent/changedDocuments.js";
 import { createIoReadTools, createTools } from "../src/agent/tools/index.js";
 import { createFinishEditTool } from "../src/agent/content/editor/checks.js";
@@ -19,6 +23,7 @@ import { LAYER_TOOLS } from "../src/mcpLayer/tools.js";
 import { REVIEWER_INSTRUCTIONS } from "../src/agent/subAgents/reviewer.js";
 import { CONTENT_EDITOR_INSTRUCTIONS } from "../src/agent/content/editorPrompts.js";
 import { createOutcomeTools } from "../src/agent/content/outcomeCriteria.js";
+import { createCheckTextTools, TEXT_CHECKER_INSTRUCTIONS } from "../src/agent/tools/checkText.js";
 import { createAskPersonTool } from "../src/agent/content/editor/askPerson.js";
 import { createBlockTools, type DocumentWorkspace } from "../src/agent/content/blockTools.js";
 import { createLookupTools } from "../src/agent/content/lookupTools.js";
@@ -161,7 +166,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       memoryEnabled,
       glossaryEnabled: extras,
       moduleNote: extras ? "MODULE NOTE" : undefined,
-      alwaysInstructionsNote: extras ? "ALWAYS NOTE" : undefined,
+      instructionsNote: extras ? "ALWAYS NOTE" : undefined,
       modulePrompt: extras ? "MODULE PROMPT" : undefined,
     });
 
@@ -187,12 +192,15 @@ async function collect(): Promise<Record<string, Hashes>> {
       "current date note": sha(todayOf("UTC", new Date("2026-01-05T12:00:00Z")).note),
       contentEditor: sha(CONTENT_EDITOR_INSTRUCTIONS),
       reviewer: sha(REVIEWER_INSTRUCTIONS),
+      textChecker: sha(TEXT_CHECKER_INSTRUCTIONS),
       curator: sha(CURATOR_SYSTEM_PROMPT),
       distillation: sha(DISTILLATION_SYSTEM_PROMPT),
       reflectSynthesis: sha(REFLECT_SYNTHESIS_INSTRUCTIONS),
-      "instructions note, always": sha(buildInstructionsNote(instructions, "always")),
-      "instructions note, writing": sha(buildSubAgentInstructionsNote(instructions, "writing")),
-      "instructions note, review": sha(buildSubAgentInstructionsNote(instructions, "review")),
+      "instructions note, main agent": sha(
+        buildMainInstructionsNote({ instructions, losses: ["LOSS"] })
+      ),
+      "instructions note, writing": sha(buildEditorInstructionsNote(instructions)),
+      "instructions note, review": sha(buildReviewerInstructionsNote(instructions)),
       "changed documents note": sha(
         changedDocumentsNote([
           { collection: "c", id: "1", title: "T", created: true, locale: "en" },
@@ -203,6 +211,7 @@ async function collect(): Promise<Record<string, Hashes>> {
       "MCP layer instructions, read default tools": sha(layerInstructions("read")),
       "MCP layer instructions, no default tools": sha(layerInstructions("none")),
     },
+    "check of a text": await toolHashes(createCheckTextTools({ model: "m", instructions })),
     "orchestrator tools, memory on": await toolHashes(
       createTools(mcpTools, localized, { ...options, instructions: true }, withMemory)
     ),

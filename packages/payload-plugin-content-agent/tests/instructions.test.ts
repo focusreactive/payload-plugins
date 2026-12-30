@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   buildInstructionsGlobal,
-  buildInstructionsNote,
-  buildSubAgentInstructionsNote,
+  buildEditorInstructionsNote,
+  buildMainInstructionsNote,
+  buildReviewerInstructionsNote,
   describeInjectedInstructions,
   INSTRUCTIONS_GLOBAL_SLUG,
   INSTRUCTION_SCOPES,
@@ -103,15 +104,18 @@ describe("loadInstructions", () => {
   it("returns nothing when the option is off, without touching the database", async () => {
     const payload = fakePayload([brandVoice]);
 
-    expect(await loadInstructions(payload, undefined)).toEqual([]);
-    expect(await loadInstructions(payload, false)).toEqual([]);
+    expect(await loadInstructions(payload, undefined)).toEqual({ instructions: [], losses: [] });
+    expect(await loadInstructions(payload, false)).toEqual({ instructions: [], losses: [] });
     expect(payload.findGlobal).not.toHaveBeenCalled();
   });
 
   it("reads the global when enabled", async () => {
     const payload = fakePayload([brandVoice]);
 
-    expect(await loadInstructions(payload, true)).toEqual([brandVoice]);
+    expect(await loadInstructions(payload, true)).toEqual({
+      instructions: [brandVoice],
+      losses: [],
+    });
     expect(payload.findGlobal).toHaveBeenCalledWith(
       expect.objectContaining({ slug: INSTRUCTIONS_GLOBAL_SLUG })
     );
@@ -119,18 +123,21 @@ describe("loadInstructions", () => {
 
   it("uses a host-provided source instead of the global, and reads no global at all", async () => {
     const payload = fakePayload([{ ...brandVoice, label: "from global" }]);
-    const result = await loadInstructions(payload, {
+    const { instructions } = await loadInstructions(payload, {
       source: async () => [{ label: "from host", scope: "writing", instruction: "Host rule." }],
     });
 
-    expect(result[0].label).toBe("from host");
+    expect(instructions[0].label).toBe("from host");
     expect(payload.findGlobal).not.toHaveBeenCalled();
   });
 
   it("never throws when the global cannot be read", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    expect(await loadInstructions(fakePayload(null, { throws: true }), true)).toEqual([]);
+    const loaded = await loadInstructions(fakePayload(null, { throws: true }), true);
+
+    expect(loaded.instructions).toEqual([]);
+    expect(loaded.losses).toHaveLength(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("continuing without them"));
     warn.mockRestore();
   });
@@ -147,80 +154,88 @@ describe("loadInstructions", () => {
       true
     );
 
-    expect(result).toEqual([brandVoice]);
+    expect(result).toEqual({ instructions: [brandVoice], losses: [] });
   });
 
   it("falls back to `always` for an unknown scope rather than silently discarding the rule", async () => {
-    const result = await loadInstructions(
+    const { instructions } = await loadInstructions(
       fakePayload([{ label: "Legacy", scope: "seo-stuff", instruction: "Keep titles short." }]),
       true
     );
 
-    expect(result[0].scope).toBe("always");
+    expect(instructions[0].scope).toBe("always");
   });
 
   it("truncates an over-long block and stops at the total budget, warning about what was skipped", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const many = Array.from({ length: 10 }, (_, i) => big(`Block ${i}`));
-    const result = await loadInstructions(fakePayload(many), true);
-    const total = result.reduce((n, i) => n + i.instruction.length, 0);
+    const { instructions, losses } = await loadInstructions(fakePayload(many), true);
+    const total = instructions.reduce((n, i) => n + i.instruction.length, 0);
 
-    expect(result.every((i) => i.instruction.length <= MAX_INSTRUCTION_CHARS)).toBe(true);
+    expect(instructions.every((i) => i.instruction.length <= MAX_INSTRUCTION_CHARS)).toBe(true);
     expect(total).toBeLessThanOrEqual(MAX_INSTRUCTIONS_TOTAL_CHARS);
-    expect(result.length).toBeLessThan(many.length);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("were skipped"));
+    expect(instructions.length).toBeLessThan(many.length);
+    for (const { label } of many) expect(losses.join("\n")).toContain(`"${label}"`);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("is left out"));
     warn.mockRestore();
   });
 });
 
-describe("buildInstructionsNote", () => {
-  it("is empty for a scope with no blocks, so nothing is spent where it does not apply", () => {
-    expect(buildInstructionsNote([brandVoice], "always")).toBe("");
-    expect(buildInstructionsNote([brandVoice], "review")).toBe("");
-    expect(buildInstructionsNote([], "writing")).toBe("");
+const glossary: AgentInstruction = {
+  label: "Glossary",
+  scope: "always",
+  instruction: "A term: its meaning.",
+};
+const checklist: AgentInstruction = {
+  label: "Checklist",
+  scope: "review",
+  instruction: "Every CTA needs a link.",
+};
+const terms: AgentInstruction = {
+  label: "Terms",
+  scope: "translation",
+  instruction: "Keep the product names.",
+};
+
+describe("the instructions of the sub-agents", () => {
+  it("are empty when no block is for them", () => {
+    expect(buildEditorInstructionsNote([checklist])).toBe("");
+    expect(buildReviewerInstructionsNote([brandVoice])).toBe("");
   });
 
-  it("renders only the requested scope, with the label as a heading", () => {
-    const note = buildInstructionsNote(
-      [brandVoice, { label: "Checklist", scope: "review", instruction: "Every CTA needs a link." }],
-      "writing"
-    );
+  it("give the editor the blocks for writing, with the label as a heading", () => {
+    const note = buildEditorInstructionsNote([glossary, brandVoice, checklist]);
 
-    expect(note).toContain("## Brand voice");
-    expect(note).toContain("Never use exclamation marks");
+    expect(note).toContain("## Glossary");
+    expect(note).toContain("## Brand voice\nWrite in second person. Never use exclamation marks.");
     expect(note).not.toContain("Checklist");
+    expect(note).not.toContain("asks for a translation");
   });
 
-  it("states that these instructions cannot widen what the agent may do", () => {
-    const note = buildInstructionsNote([brandVoice], "writing");
+  it("give the editor the blocks for a translation, below the condition", () => {
+    const note = buildEditorInstructionsNote([terms, brandVoice]);
 
-    expect(note).toContain("cannot widen what you are permitted to do");
+    expect(note.indexOf("## Brand voice")).toBeLessThan(note.indexOf("asks for a translation"));
+    expect(note.indexOf("asks for a translation")).toBeLessThan(note.indexOf("## Terms"));
+  });
+
+  it("give the reviewer its own blocks, the ones for every request and the ones for a translation", () => {
+    const note = buildReviewerInstructionsNote([glossary, brandVoice, checklist, terms]);
+
+    expect(note).toContain("## Glossary");
+    expect(note).toContain("## Checklist");
+    expect(note.indexOf("asks for a translation")).toBeLessThan(note.indexOf("## Terms"));
+    expect(note).not.toContain("Brand voice");
+  });
+
+  it.each([
+    ["editor", buildEditorInstructionsNote([glossary, brandVoice, terms])],
+    ["reviewer", buildReviewerInstructionsNote([glossary, checklist])],
+    ["main agent", buildMainInstructionsNote({ instructions: [brandVoice, terms], losses: [] })],
+  ])("state one time that they cannot widen what the %s may do", (_role, note) => {
+    expect(note.match(/cannot widen what you are permitted to do/gu)).toHaveLength(1);
     expect(note).toContain("writes follow the drafts and confirmation rules above");
     expect(note).toMatch(/tell the user about the conflict/u);
-  });
-});
-
-describe("buildSubAgentInstructionsNote", () => {
-  const glossary = {
-    label: "Glossary",
-    scope: "always" as const,
-    instruction: "A term: its meaning.",
-  };
-
-  it("adds the blocks for every request to the blocks of the sub-agent's own scope", () => {
-    const note = buildSubAgentInstructionsNote([glossary, brandVoice], "writing");
-
-    expect(note).toContain("## Glossary");
-    expect(note).toContain("## Brand voice");
-    expect(note.match(/cannot widen what you are permitted to do/gu)).toHaveLength(1);
-  });
-
-  it("leaves the blocks of another scope out", () => {
-    const note = buildSubAgentInstructionsNote([glossary, brandVoice], "review");
-
-    expect(note).toContain("## Glossary");
-    expect(note).not.toContain("Brand voice");
-    expect(buildSubAgentInstructionsNote([brandVoice], "review")).toBe("");
   });
 });
 

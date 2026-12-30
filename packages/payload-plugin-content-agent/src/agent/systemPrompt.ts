@@ -26,7 +26,7 @@ export interface SystemPromptOptions {
   memoryEnabled?: boolean;
   glossaryEnabled?: boolean;
   moduleNote?: string;
-  alwaysInstructionsNote?: string;
+  instructionsNote?: string;
   modulePrompt?: string;
 }
 
@@ -92,7 +92,7 @@ export function buildSystemPrompt({
   memoryEnabled = true,
   glossaryEnabled = false,
   moduleNote,
-  alwaysInstructionsNote,
+  instructionsNote,
   modulePrompt,
 }: SystemPromptOptions): SystemPromptParts {
   const stableParts: string[] = [];
@@ -252,8 +252,8 @@ The chat renders no diagram syntax: a Mermaid block or an ASCII chart reaches th
     stableParts.push(`\n# Additional Instructions\n${customInstructions}`);
   }
 
-  if (alwaysInstructionsNote) {
-    stableParts.push(alwaysInstructionsNote);
+  if (instructionsNote) {
+    stableParts.push(instructionsNote);
   }
 
   if (memoryAdditions) {

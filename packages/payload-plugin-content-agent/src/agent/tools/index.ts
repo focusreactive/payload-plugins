@@ -29,6 +29,7 @@ import {
 import { createPresentVizTools } from "./presentViz.js";
 import { createCloneDocumentTool } from "./cloneDocument.js";
 import { createBlockLibraryTool, createCopyBlockTool } from "./blockLibrary.js";
+import { createCheckTextTools } from "./checkText.js";
 import { createFindDocumentsTool } from "./findDocuments.js";
 import { createContentEditorTools } from "../content/contentEditor.js";
 import { createLinkProbe } from "./linkProbe.js";
@@ -319,6 +320,14 @@ export function createTools<McpToolType extends McpTool>(
       approvals,
     }),
     ...turnMemoryTools(options, context),
+    ...createCheckTextTools({
+      model: options.subagentModel,
+      instructions: agentInstructions ?? [],
+      personMessage,
+      telemetry,
+      conversationId,
+      budget: context.budget,
+    }),
   };
 
   const glossaryTarget = glossaryTargetOf(options.instructions, payload?.config?.routes?.admin);

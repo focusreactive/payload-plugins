@@ -11,16 +11,20 @@
     "current date note": "6b005a24e9de3492349146becaeb9006ee6d27f5534c6b955984e5d9d8c6986e",
     "contentEditor": "34f57e9572d5a306b07d9ab1931f44cc0e978ed2b751034d48e0f9b4dfca9a4a",
     "reviewer": "b18d3ade5314c907167826df9120cc2241264bb19566a99168d628e56fb5643c",
+    "textChecker": "00b12a9cbb4d898a4b4678f4e306c97ef63a888361ed33b05af733ae4b1faaf9",
     "curator": "39cb1c5cb40d405da94528c47fe2417baba2955440c9c3e73c3e2658868329cb",
     "distillation": "9bf8b82acade51ac39c6e465ccd0530c1a26dc68d7ae9cd62811da999555a40f",
     "reflectSynthesis": "578da2d3c38e8c89ced9a27ee2f6cb8031d34c0939c6a57d859baa142fa20a78",
-    "instructions note, always": "d2923cb3342634fc47eff645aa5096d37ca270e96b8735e0e402e3aaa063d733",
-    "instructions note, writing": "bff5fe2253ca4744dc890bae9f5a033779534968334970ebe41057b4aa9b8712",
-    "instructions note, review": "e7fde0532be0bfa36b597d8862439cfd0c4630cb0bcca4d79b02b859fec763b2",
+    "instructions note, main agent": "df36efc672ca1bce417cd0efecf294bed9863b78689aaa651cd4d15d183c13db",
+    "instructions note, writing": "918e023fbebe6a3ab596af4df68912cfba44e21d441fba057cdb9b0377e11018",
+    "instructions note, review": "ab79083c221ceaa134609509bf72e703a14a0ad60567086b825d57c30568bd99",
     "changed documents note": "fb1e8992b2907dfda783ee166376c0174fe503ba5c0a9b2251be26ecc5fe203c",
     "MCP layer instructions, all default tools": "c732c6b64136350c652ea93ccb69b633aa50fdbfeec3e56df7994ea1e06b4b71",
     "MCP layer instructions, read default tools": "8910076796b5711c51c6bc6f749057e1438bff2c30078da4e78e548a71c7314a",
     "MCP layer instructions, no default tools": "64fcc396570341e6cb45907788a4fe81f368b542fd3078e872099c149dbf51cf"
+  },
+  "check of a text": {
+    "checkText": "553f34efc204a7b6853144caec3c8782c3cd6f12d2344612e6814bf07766dad5"
   },
   "orchestrator tools, memory on": {
     "checkLinks": "1c4485b99745c7b29081344a7337bce8371f18733cc09c4b39e7ec84564a4470",

@@ -4,6 +4,7 @@ import { createWorkspaceTools, fieldsForTarget, refResolves } from "../workspace
 import { createBlockTools, type DocumentWorkspace } from "../blockTools.js";
 import { createDocumentRewriteTools, type EditorSession } from "../documentRewrite.js";
 import { shrinkRatioFor } from "../guards.js";
+import { createCheckTextTools } from "../../tools/checkText.js";
 import { createLookupTools } from "../lookupTools.js";
 import { bodyHint } from "../bodyHint.js";
 import { omitLocaleParam } from "../discovery.js";
@@ -84,6 +85,7 @@ function createAgentTools(
         guards: { shrinkRatio, linkIntent: session.linkIntent },
       }),
       ...createDocumentRewriteTools(workspace, deps.schema, session),
+      ...createCheckTextTools({ ...deps, instructions: deps.agentInstructions ?? [] }),
     },
     deps.schema
   );

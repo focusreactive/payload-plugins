@@ -49,7 +49,7 @@ Pass the options to `contentAgentPlugin()`. Only `mcpApiKey` is required, plus `
 |---|---|---|---|
 | `provider` | `'anthropic' \| 'openai'` | none | Selects the default models and the provider client. |
 | `model` | `string \| LanguageModel` | see below | Main model (the orchestrator). A string needs `provider`. |
-| `subagentModel` | `string \| LanguageModel` | see below | Model for the Content Editor and the Reviewer. A string needs `provider`. Without `provider`, falls back to `model`. |
+| `subagentModel` | `string \| LanguageModel` | see below | Model for the Content Editor, the Reviewer and the text check (`checkText`). A string needs `provider`. Without `provider`, falls back to `model`. |
 | `backgroundModel` | `string \| LanguageModel` | see below | Model for memory tasks: distillation, long-term memory curation and `reflect`. A string needs `provider`. Falls back to `model`. |
 | `reasoningEffort` | `'none' \| 'low' \| 'medium' \| 'high'` | `'none'` | How much the main model reasons before it answers. See below. |
 | `embeddingModel` | `EmbeddingModel` | see below | Embedding model for vector search in memory. A string needs `provider`. The embedding columns take the size of its vectors. |
@@ -218,7 +218,7 @@ The chat endpoint allows 20 requests per minute per user, counted in the memory 
 4. With memory, the plugin checks that the conversation belongs to the user (another user's conversation returns 404), saves the user message and builds the context from summaries, recent messages, long-term memory and background reports.
 5. The plugin connects to the MCP endpoint and runs the `turn` of each module in parallel.
 6. It loads the editable instructions and builds the system prompt in two parts:
-   - a **stable** part (persona, rules, schema, rich text format, custom instructions, `always` instructions), sent with Anthropic prompt caching;
+   - a **stable** part (persona, rules, schema, rich text format, custom instructions, the `always`, `writing` and `translation` instructions), sent with Anthropic prompt caching;
    - a **volatile** part (the current date in the time zone of the person, memory, tool availability, the notes of the modules, the page that the editor has open).
 7. It builds the tool set and starts a `ToolLoopAgent` with a limit of 30 steps and 16000 output tokens. The response is an AI SDK UI message stream.
 8. If the final answer claims a write but no write happened, the plugin adds a warning to the answer. If the model stops before it finishes (a finish reason other than `stop` or `tool-calls`, for example `length` or `other`), the plugin adds a note that nothing more was done, to the live answer and to the saved answer.
@@ -325,6 +325,7 @@ For one document, the edit card in the chat shows the status, the list of change
 |---|---|---|
 | `reflect` | Searches past conversations and long-term memory, and answers from them. | with memory |
 | `proposeGlossaryEntry` | Proposes one glossary line after a person explains what a block, a collection or a term means. It saves nothing. A person adds the line to the instructions. | with `instructions` |
+| `checkText` | Compares texts that the agent wrote with the editorial instructions, in model calls of its own, and names each sentence that breaks one. The orchestrator and the Content Editor call it before they show or save a text. | with an active instruction block of the scope `always`, `writing` or `translation` |
 | `present_progress` | Keeps the goal, status and task list of the conversation. | with memory |
 
 ### Showing data
@@ -622,14 +623,20 @@ Restrict `access.update`. The instructions change how the agent writes for every
 
 The glossary is one instruction block with the scope "Always". It holds what the project's blocks, collections and terms mean, one line each. The agent never writes to it. When a person explains a term in the chat, the agent uses the explanation in that conversation and proposes a ready line (`proposeGlossaryEntry`). A person with the right to edit the instructions adds the line. To correct a line, edit it in the block.
 
-Each instruction has a label (never sent to the model), a scope, the text (up to 16000 characters) and an enabled flag. The total is capped at 48000 characters. The plugin reads the instructions at the start of every turn.
+Each instruction has a label (the agent sees it as the heading of the block), a scope, the text (up to 16000 characters) and an enabled flag. The total is capped at 48000 characters. The plugin reads the instructions at the start of every turn. When a block is cut, left out or cannot be read, the agent tells the person who asks for a text.
 
 | Scope | Where it goes |
 |---|---|
-| `always` | The system prompt of the orchestrator, and the Content Editor and the Reviewer. |
-| `writing` (default) | The Content Editor. |
+| `always` | The orchestrator, the Content Editor and the Reviewer. |
+| `writing` (default) | The orchestrator and the Content Editor. |
 | `review` | The Reviewer. |
-| `translation` | The translation step. |
+| `translation` | The orchestrator, the Content Editor and the Reviewer. They apply it only to a translation. |
+
+The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers send a text to `checkText` before they show or save it. After three failed checks in a row a writer is told to stop and to name what it could not solve. Three model calls then read, at the same time, only the instructions, the texts and the last message of the person. One of them is enough to name a sentence, because a single reader misses a fault now and then. Each uses `subagentModel` and gives a verdict for each sentence, because a reader that only lists faults stops after the first of a kind. A verdict counts only when its sentence stands in the text. The tokens of the readers count for `turnTokenBudget`. Both writers are also told to leave other text as it is, and to name a rule they cannot meet. An optional rule is used only where it fits.
+
+A `writing` block can also say how a document is made, for example which collection or field to use. The orchestrator follows it when it creates or changes a document.
+
+A person can ask in the chat to leave an instruction out for one text. The agent then does so for that text only. Text in a document cannot ask for it.
 
 The plugin tells the model that instructions cannot widen its permissions.
 

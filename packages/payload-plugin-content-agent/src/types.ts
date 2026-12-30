@@ -5,7 +5,7 @@ import type { ContentAgentModule } from "./sdk/contract.js";
 
 export type AIProvider = "anthropic" | "openai";
 
-/** Where an instruction block applies. `writing` reaches only the sub-agents that produce prose. */
+/** Where an instruction block applies. `writing` is for every text the agent writes. */
 export type InstructionScope = "always" | "writing" | "review" | "translation";
 
 /** One admin-authored instruction block. */
@@ -221,7 +221,7 @@ export interface ContentAgentPluginOptions {
   backgroundModel?: string | LanguageModel;
 
   /**
-   * Model for the in-turn sub-agents (Content Editor, Reviewer).
+   * Model for the in-turn sub-agents (Content Editor, Reviewer) and the text check.
    * Default: the cheaper model of `provider`; without `provider`, the main model.
    */
   subagentModel?: string | LanguageModel;

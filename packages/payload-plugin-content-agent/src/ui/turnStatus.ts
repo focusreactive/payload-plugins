@@ -52,6 +52,7 @@ const NAMED: Record<string, string> = {
   web: "Reading the web",
   reflect: "Recalling past conversations",
   findReplaceContent: "Replacing content",
+  checkText: "Checking the text against your instructions",
   proposeGlossaryEntry: "Preparing a glossary line",
   present_table: "Preparing a table",
   present_metrics: "Preparing the figures",
@@ -66,6 +67,8 @@ const words = (text: string) =>
     .toLowerCase()
     .split(/\s+/u)
     .filter(Boolean);
+
+export const serviceLabel = (toolName: string): string => NAMED[toolName] ?? "Working";
 
 export function activityLabel(toolName: string): string {
   if (NAMED[toolName]) return NAMED[toolName];

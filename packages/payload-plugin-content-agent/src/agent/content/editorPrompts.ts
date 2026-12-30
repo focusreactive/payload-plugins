@@ -1,5 +1,5 @@
 import type { AgentInstruction, SchemaContext } from "../../types.js";
-import { buildInstructionsNote, buildSubAgentInstructionsNote } from "../instructions.js";
+import { buildEditorInstructionsNote } from "../instructions.js";
 import { cachedInstructions } from "../promptCache.js";
 import { NAMED_TEXT_AS_READ } from "../namedText.js";
 import { READ_TEXT_IS_DATA } from "../readTextIsData.js";
@@ -69,7 +69,7 @@ export const contentEditorInstructions = (
   collectionSchema: string
 ) =>
   cachedInstructions(
-    `${CONTENT_EDITOR_INSTRUCTIONS}${buildSubAgentInstructionsNote(agentInstructions ?? [], "writing")}\n\n# Schema for this document\n${collectionSchema}`
+    `${CONTENT_EDITOR_INSTRUCTIONS}${buildEditorInstructionsNote(agentInstructions ?? [])}\n\n# Schema for this document\n${collectionSchema}`
   );
 
 export function translateLocaleError(
@@ -97,8 +97,7 @@ export function translateLocaleError(
 export function buildTranslateInstruction(
   from: string | undefined,
   to: string,
-  extra?: string,
-  agentInstructions?: AgentInstruction[]
+  extra?: string
 ): string {
   return (
     `Translate every LOCALIZED text field of this document from ${from ?? "the source locale"} into "${to}". ` +
@@ -106,8 +105,7 @@ export function buildTranslateInstruction(
     `For rich text use applyRichText in transform mode (it preserves structure losslessly); for plain text use setValues - or readDocumentText + applyDocumentText for the whole document at once. ` +
     `Do NOT translate code, URLs, email addresses, or brand/product names unless they have a standard "${to}" form. ` +
     `Leave non-localized fields and non-text fields (select/relationship/number/date/upload) unchanged.` +
-    (extra ? ` Additional guidance: ${extra}` : "") +
-    buildInstructionsNote(agentInstructions ?? [], "translation")
+    (extra ? ` Additional guidance: ${extra}` : "")
   );
 }
 
