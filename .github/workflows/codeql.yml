@@ -6,9 +6,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - main
   schedule:
     - cron: "23 5 * * 1"
 
@@ -25,7 +22,7 @@ jobs:
     # A pull request from a fork or from Dependabot gets a read-only token, which cannot upload
     # the results.
     if: >-
-      github.event_name != 'pull_request' || (
+      github.event_name == 'schedule' || (
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
