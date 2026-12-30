@@ -499,7 +499,8 @@ setup: ({ config, guard }) => {
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 A call keeps its `locale` to itself, and its `context` too when you pass one: neither reaches the request or the operations that run beside it.
-What a hook inside the call adds to `req.context` under a new key does reach the request, so notes that hooks share, such as a request id, keep working.
+A hook inside the call still reads and writes every other key of the request's context, so notes that hooks share, such as a list of paths to revalidate, keep working.
+Inside a transaction, a missing document or a refused read answers `null` or an empty page and leaves the transaction open; where Payload itself has rolled it back, such as for a refused `count`, the error is thrown instead of hidden.
 Its results are branded.
 An endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.

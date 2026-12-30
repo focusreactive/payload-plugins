@@ -273,19 +273,55 @@ describe("system", () => {
     expect({ locale: editorReq.locale, context: editorReq.context }).toEqual(before);
   });
 
-  it("passes on what a hook inside a call notes on the request", async () => {
-    const req = await createLocalReq({}, booted.payload);
-    const find = vi.spyOn(booted.payload, "find").mockImplementationOnce(async (options) => {
+  it("shares the rest of the context with hooks inside a call and keeps its own keys", async () => {
+    const req = await createLocalReq({ context: { changed: ["a"] } }, booted.payload);
+    const find = vi.spyOn(booted.payload, "find").mockImplementation(async (options) => {
       const own = (options as { req: PayloadRequest }).req;
-      own.context = { ...own.context, ...options.context, requestId: "one" };
+      own.context = { ...own.context, ...options.context };
+      await Promise.resolve();
+      own.context.changed = [...(own.context.changed as string[]), String(options.context?.own)];
+      own.context.requestId = "one";
+      own.context.own = "written inside";
       return { docs: [] } as never;
     });
-    await system(req, "read pages for a test", ["pages"]).find({
-      collection: "pages",
-      context: { ownFlag: true },
-    });
+    const read = system(req, "read pages for a test", ["pages"]);
+    await Promise.all(
+      ["b", "c"].map((own) => read.find({ collection: "pages", context: { own } }))
+    );
     find.mockRestore();
-    expect(req.context).toEqual({ requestId: "one" });
+    expect(req.context).toEqual({ changed: ["a", "b", "c"], requestId: "one" });
+  });
+
+  describe("inside a transaction", () => {
+    const inTransaction = async (req: PayloadRequest, run: () => Promise<unknown>) => {
+      req.transactionID = "open";
+      try {
+        return { result: await run(), isOpen: req.transactionID === "open" };
+      } finally {
+        delete req.transactionID;
+      }
+    };
+
+    it("keeps it open when a document is missing or may not be read", async () => {
+      const missing = { collection: "pages", id: 999_999 } as const;
+      const read = system(editorReq, "read pages for a test", ["pages"]);
+      expect(await inTransaction(editorReq, () => read.findByIDOrNull(missing))).toEqual({
+        result: null,
+        isOpen: true,
+      });
+      for (const run of [
+        () => caller(customerReq).findByIDOrNull(missing),
+        () => caller(customerReq).find({ collection: "pages" }),
+      ]) {
+        expect((await inTransaction(customerReq, run)).isOpen).toBe(true);
+      }
+    });
+
+    it("never hides a refusal that rolled it back", async () => {
+      await expect(
+        inTransaction(customerReq, () => caller(customerReq).count({ collection: "pages" }))
+      ).rejects.toThrow(/not allowed/u);
+    });
   });
 
   it("updates fields of the published document and leaves the draft as the latest version", async () => {

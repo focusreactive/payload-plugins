@@ -16,7 +16,7 @@ import {
 } from "payload";
 
 import { assertNotFailed } from "./boot";
-import { withOwnRequest } from "./ownRequest";
+import { ownRequest } from "./ownRequest";
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import type { PluginDescriptor } from "./descriptor";
 import { registry } from "./registry";
@@ -326,27 +326,29 @@ const assertByID = (method: string, options: AnyOptions) => {
   }
 };
 
-const whenForbidden = async <T, F>(run: () => Promise<T>, instead: () => F): Promise<T | F> => {
+const isForbidden = (error: unknown) => error instanceof Forbidden;
+const isForbiddenOrMissing = (error: unknown) => isForbidden(error) || error instanceof NotFound;
+
+// A refusal inside a Payload operation rolls back the transaction of the request, so after that it cannot pass for an empty answer: the rest would be saved outside the transaction or not at all.
+const unlessRefused = async <T, F>(
+  req: PayloadRequest | undefined,
+  run: () => Promise<T>,
+  isRefusal: (error: unknown) => boolean,
+  instead: () => F
+): Promise<T | F> => {
+  const hadTransaction = Boolean(req?.transactionID);
   try {
     return await run();
   } catch (error) {
-    if (error instanceof Forbidden) {
+    if (isRefusal(error) && !(hadTransaction && !req?.transactionID)) {
       return instead();
     }
     throw error;
   }
 };
 
-export const orNull = async <T>(run: () => Promise<T>) => {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof Forbidden || error instanceof NotFound) {
-      return null;
-    }
-    throw error;
-  }
-};
+export const orNull = <T>(run: () => Promise<T>, req?: PayloadRequest) =>
+  unlessRefused(req, run, isForbiddenOrMissing, () => null);
 
 const can = async (
   req: PayloadRequest,
@@ -382,12 +384,12 @@ export const caller = (req: PayloadRequest): Caller => {
   const notFound = () => {
     throw new NotFound(req.t);
   };
+  const whenForbidden = <T, F>(run: () => Promise<T>, instead: () => F) =>
+    unlessRefused(req, run, isForbidden, instead);
+  const findByIDOrNull = (options: AnyOptions) =>
+    orNull(() => api.findByID({ ...as("findByID", options), disableErrors: true }), req);
   const readBack = (options: AnyOptions, id: unknown) =>
-    orNull(() =>
-      api.findByID(
-        as("findByID", { ...readBackOptions(options), collection: options.collection, id })
-      )
-    );
+    findByIDOrNull({ ...readBackOptions(options), collection: options.collection, id });
 
   const pageOrEmpty = (method: keyof Api) => (options: AnyOptions) =>
     whenForbidden(
@@ -400,9 +402,16 @@ export const caller = (req: PayloadRequest): Caller => {
   const findVersionByID = oneOrNotFound("findVersionByID");
 
   const methods = {
-    find: pageOrEmpty("find"),
+    find: (options: AnyOptions) =>
+      whenForbidden(
+        async () => {
+          const page = (await api.find({ ...as("find", options), disableErrors: true })) as object;
+          return "limit" in page && page.limit === undefined ? { ...page, limit: 10 } : page;
+        },
+        () => emptyPage(options)
+      ),
     findByID,
-    findByIDOrNull: (options: AnyOptions) => orNull(() => findByID(options)),
+    findByIDOrNull,
     create: async (options: AnyOptions) => {
       const created = (await api.create(as("create", options))) as { id: unknown };
       return await readBack(options, created.id);
@@ -431,11 +440,12 @@ export const caller = (req: PayloadRequest): Caller => {
       ),
     findGlobal: (options: AnyOptions) => api.findGlobal(as("findGlobal", options)),
     findGlobalOrNull: (options: AnyOptions) =>
-      orNull(() => api.findGlobal(as("findGlobal", options))),
+      orNull(() => api.findGlobal(as("findGlobal", options)), req),
     updateGlobal: async (options: AnyOptions) => {
       await api.updateGlobal(as("updateGlobal", options));
-      return await orNull(() =>
-        api.findGlobal(as("findGlobal", { ...readBackOptions(options), slug: options.slug }))
+      return await orNull(
+        () => api.findGlobal(as("findGlobal", { ...readBackOptions(options), slug: options.slug })),
+        req
       );
     },
     findVersions: pageOrEmpty("findVersions"),
@@ -498,25 +508,26 @@ const buildSystem = <A extends string>(
         : `[guard] system(${reason}) is not allowed on "${slug}"`
     );
   };
-  const run = (method: keyof Api, write: boolean) => async (options: AnyOptions) => {
-    assertAllowed(options, write);
-    assertByID(method, options);
-    return brand(
-      await withOwnRequest(req, options.context as RequestContext | undefined, (own) =>
-        api[method]({
+  const run =
+    (method: keyof Api, write: boolean, own = {}) =>
+    async (options: AnyOptions) => {
+      assertAllowed(options, write);
+      assertByID(method, options);
+      return brand(
+        await api[method]({
           depth: 0,
           ...strip(options, ["showHiddenFields"]),
-          req: own,
+          ...own,
+          req: ownRequest(req, options.context as RequestContext | undefined),
           overrideAccess: true,
         })
-      )
-    );
-  };
+      );
+    };
   const owner = binding?.owner;
-  const findByID = run("findByID", false);
+  const findByIDOrNull = run("findByID", false, { disableErrors: true });
   return {
     ...Object.fromEntries(READ_METHODS.map((method) => [method, run(method, false)])),
-    findByIDOrNull: (options: AnyOptions) => orNull(() => findByID(options)),
+    findByIDOrNull: (options: AnyOptions) => orNull(() => findByIDOrNull(options), req),
     ...Object.fromEntries(WRITE_METHODS.map((method) => [method, run(method, true)])),
     updatePublishedWithoutDraft: async (
       options: Parameters<typeof updatePublishedWithoutDraft>[1]
