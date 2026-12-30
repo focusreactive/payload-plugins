@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, useLocale, useTranslation } from "@payloadcms/ui";
+import { useLocale, useTranslation } from "@payloadcms/ui";
 import { Bell } from "lucide-react";
 import { useCommentsDrawer } from "../../providers/CommentsDrawerProvider";
-import { commentAction } from "../commentAction";
+import { IconButton } from "../IconButton";
 import { UnreadBadge } from "./UnreadBadge";
 import { useUnreadMentionsCountQuery } from "../../api/queries/useUnreadMentionsCountQuery";
 import { useComments } from "../../providers/CommentsProvider";
@@ -28,17 +28,14 @@ export function CommentsHeaderButton() {
   if (!canView) return null;
 
   return (
-    <Button
-      {...commentAction}
+    <IconButton
+      variant="neutralSecondary"
       onClick={() => open()}
-      aria-label={t("comments:openCommentsAria" as never)}
+      title={t("comments:openCommentsAria" as never)}
       className="relative"
-      icon={
-        <>
-          <Bell />
-          {count > 0 && <UnreadBadge count={count} />}
-        </>
-      }
-    />
+    >
+      <Bell size={16} />
+      {count > 0 && <UnreadBadge count={count} />}
+    </IconButton>
   );
 }
