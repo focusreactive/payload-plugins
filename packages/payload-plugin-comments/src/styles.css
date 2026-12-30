@@ -35,17 +35,3 @@
 .frcomments-toggle .btn__label > span > span:first-child {
   flex: 1;
 }
-
-.frcomments-source {
-  display: inline-flex;
-  max-width: 100%;
-  vertical-align: middle;
-}
-
-.frcomments-source .btn__content,
-.frcomments-source .btn__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}

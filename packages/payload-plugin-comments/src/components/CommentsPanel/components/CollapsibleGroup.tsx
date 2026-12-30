@@ -55,6 +55,7 @@ export function CollapsibleGroup({
     <div data-field-path={fieldPath ?? null}>
       <Button
         {...commentAction}
+        buttonStyle="subtle"
         onClick={toggle}
         extraButtonProps={{ "aria-expanded": !isCollapsed }}
         className="frcomments-toggle"
