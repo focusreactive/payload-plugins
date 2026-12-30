@@ -151,7 +151,9 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
   - Decide from what is stored: `originalDoc`, `previousDoc`, or a `system` read by id.
     `doc` in `afterChange` and `afterDelete` is the response, without the fields that `?select=` left out or that the caller may not read.
   - A bulk update runs its documents at the same time on one `req`.
+    On Postgres two writes of one document in the same transaction then fail or lock each other, so write to other documents from `afterOperation`, one after another.
     Mark the plugin's own writes with the `context` option of the `system` call, which that call keeps to itself, and name the document in the mark; never set a flag on `req.context`.
+    A note one hook leaves for a later hook of the same save carries the document id in its key.
   - `req.context.isRestoringVersion` stays set after a restore, and a partial update made then clears every field it leaves out; pass `false` in the `context` of the call.
   - The published document and its latest draft are two copies that can differ in every field, also in the one that links them to another document: look for each copy by its own values and never let a draft value reach the published one.
   - What the Local API returns went through `afterRead` hooks, so write back only the fields that change, never their neighbours.
