@@ -130,6 +130,10 @@ const LANGUAGE_NAMES = [
   ["sql"],
   ["xml"],
 ];
+/** An embed offers these too, and the page runs or renders them. */
+const EMBED_FORMATS = new Set(["js", "html", "css", "json", "yml", "md", "xml"]);
+/** `cs` or `rs` can also be a locale or a country. */
+const isShortCode = (name: string): boolean => /^(?!js$)[a-z]{2}$/u.test(name);
 const PLAIN_NAMES = ["plaintext", "plain", "text", "txt", "none"];
 
 const namesOf = (language: string): string[] =>
@@ -146,10 +150,18 @@ function optionFor(field: SchemaField, names: string[]): string | undefined {
   )?.value;
 }
 
-const isLanguageField = (field: SchemaField): boolean =>
-  field.type === "select" &&
-  !field.hasMany &&
-  LANGUAGE_NAMES.some((names) => optionFor(field, names) !== undefined);
+/** A choice of programming languages, and not of embed formats, locales or countries. */
+function isLanguageField(field: SchemaField): boolean {
+  if (field.type !== "select" || field.hasMany) return false;
+  const offers = (names: string[]) => optionFor(field, names) !== undefined;
+  const found = LANGUAGE_NAMES.filter(offers);
+
+  return (
+    found.length > 1 &&
+    found.some(([name]) => !EMBED_FORMATS.has(name)) &&
+    found.some((names) => offers(names.filter((name) => !isShortCode(name))))
+  );
+}
 
 function codeFieldOf(def: BlockDef | undefined): SchemaField | null {
   const fields = def?.fields.filter((field) => field.type === "code") ?? [];
@@ -416,6 +428,32 @@ export const filledCells = (table: unknown): string[] =>
     .map((cell) => extractText(cell).trim())
     .filter(Boolean);
 
+/** The old place of each new text: the same place first, then the first free one. */
+function placesOf(before: string[], after: string[]): Array<number | undefined> {
+  const free = new Set(before.keys());
+  const places = after.map((text, i) => (before[i] === text && free.delete(i) ? i : undefined));
+
+  return places.map((place, i) => {
+    if (place !== undefined) return place;
+    const at = [...free].find((candidate) => before[candidate] === after[i]);
+
+    if (at !== undefined) free.delete(at);
+
+    return at;
+  });
+}
+
+const withHeaderState = (row: Node, header: boolean): Node => ({
+  ...row,
+  children: childrenOf(row)
+    .filter(isRecord)
+    .map((cell) => {
+      const state = Number(cell.headerState ?? 0);
+
+      return { ...cell, headerState: header ? state | HEADER_ROW : state & ~HEADER_ROW };
+    }),
+});
+
 /**
  * The new table with every cell that reads as before taken from the old one, so that widths,
  * colours and formats Markdown has no sign for survive an edit of another cell.
@@ -423,61 +461,68 @@ export const filledCells = (table: unknown): string[] =>
 export function keepCells(before: Node, after: Node, cellMarkdown: CellMarkdown): Node {
   const oldRows = childrenOf(before).filter(isRecord);
   const newRows = childrenOf(after).filter(isRecord);
-  const read = (row: Node) => childrenOf(row).map(cellMarkdown);
-  const free = new Map(oldRows.map((row, i) => [i, read(row)]));
-  const pairs = new Map<number, number>();
-
-  newRows.forEach((row, i) => {
-    const key = JSON.stringify(read(row));
-    const same = [...free].find(([, cells]) => JSON.stringify(cells) === key)?.[0];
-
-    if (same === undefined) return;
-    pairs.set(i, same);
-    free.delete(same);
-  });
-
-  newRows.forEach((_, i) => {
-    const [next] = free.keys();
-
-    if (pairs.has(i) || next === undefined) return;
-    pairs.set(i, next);
-    free.delete(next);
-  });
-  const sameWidth =
-    childrenOf(oldRows[0]).length > 0 &&
-    childrenOf(oldRows[0]).length === childrenOf(newRows[0]).length;
+  // Compared as the view shows it: there, two paragraphs of a cell are one line with <br>.
+  const read: CellMarkdown = (cell) => escapeCell(cellMarkdown(cell));
+  const readRow = (row: Node) => JSON.stringify(childrenOf(row).map(read));
+  const places = placesOf(oldRows.map(readRow), newRows.map(readRow));
+  const free = [...oldRows.keys()].filter((i) => !places.includes(i));
+  const oldWidth = childrenOf(oldRows[0]).length;
+  const sameWidth = oldWidth > 0 && oldWidth === childrenOf(newRows[0]).length;
+  const header = isHeaderRow(newRows[0]);
+  const shown = isHeaderRow(oldRows[0]) ? alignsOf(oldRows[0]) : [];
+  const wanted = header ? alignsOf(newRows[0]) : null;
 
   return {
     ...before,
     ...(sameWidth ? {} : { colWidths: undefined }),
     children: newRows.map((row, i) => {
-      const source = pairs.get(i);
-      const old = source === undefined ? undefined : oldRows[source];
+      const source = places[i] ?? free.shift();
 
-      return old ? keepRowCells(old, row, cellMarkdown) : row;
+      if (source === undefined) return row;
+      const kept = keepRowCells(oldRows[source], row, { read, shown, wanted });
+      const wasHeader = source === 0 && i > 0;
+
+      return header && (i === 0 || wasHeader) ? withHeaderState(kept, i === 0) : kept;
     }),
   };
 }
 
-function keepRowCells(before: Node, after: Node, cellMarkdown: CellMarkdown): Node {
+const withFormat = (cell: Node, format: unknown): Node => ({
+  ...cell,
+  children: childrenOf(cell)
+    .filter(isRecord)
+    .map((block) => ({ ...block, format })),
+});
+
+interface RowReading {
+  read: CellMarkdown;
+  /** The alignment of each column in the view of the old table. */
+  shown: CellAlign[];
+  /** The alignment in the new Markdown, or null when it has no delimiter row. */
+  wanted: CellAlign[] | null;
+}
+
+function keepRowCells(before: Node, after: Node, { read, shown, wanted }: RowReading): Node {
   const oldCells = childrenOf(before).filter(isRecord);
   const newCells = childrenOf(after).filter(isRecord);
-  const unused = [...oldCells];
-
-  const taken = newCells.map((cell) => {
-    const text = cellMarkdown(cell);
-    const at = unused.findIndex((candidate) => cellMarkdown(candidate) === text);
-
-    return at < 0 ? undefined : unused.splice(at, 1)[0];
-  });
+  const places = placesOf(oldCells.map(read), newCells.map(read));
+  const sameWidth = oldCells.length === newCells.length;
 
   return {
     ...before,
-    children: newCells.map(
-      (cell, i) =>
-        taken[i] ??
-        (oldCells.length === newCells.length ? { ...oldCells[i], children: cell.children } : cell)
-    ),
+    children: newCells.map((cell, i) => {
+      const place = places[i] ?? (sameWidth ? i : undefined);
+
+      if (place === undefined) return cell;
+      const old = oldCells[place];
+      const align = wanted?.[i] ?? "";
+      const [first] = childrenOf(old).filter(isRecord);
+      const next = places[i] === undefined ? { ...old, children: cell.children } : old;
+
+      if (wanted && align !== (shown[place] ?? "")) return withFormat(next, align);
+
+      return next === old ? old : withFormat(next, first?.format ?? "");
+    }),
   };
 }
 

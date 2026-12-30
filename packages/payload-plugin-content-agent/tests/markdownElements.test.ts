@@ -18,7 +18,7 @@ import {
   unlinkByUrl,
 } from "../src/agent/content/links.js";
 import { validateLexical } from "../src/agent/content/lexicalEngine.js";
-import { keptNotes } from "../src/agent/content/richElements.js";
+import { codeElement, fitElements, keptNotes } from "../src/agent/content/richElements.js";
 import { createRichTextTools } from "../src/agent/content/richtextTools.js";
 import { createDocumentRewriteTools } from "../src/agent/content/documentRewrite.js";
 import { linkInventory } from "../src/agent/tools/listLinks.js";
@@ -66,6 +66,13 @@ const row = (...cells: unknown[]) => element("tablerow", cells);
 const table = (...rows: unknown[]) => element("table", rows, { colWidths: [120, 240] });
 
 const embed = { slug: "embed", fields: [{ name: "markup", type: "code", required: true }] };
+const page = {
+  slug: "page",
+  fields: [
+    { name: "format", type: "select", options: ["html", "markdown"], defaultValue: "html" },
+    { name: "html", type: "code" },
+  ],
+};
 const sample = {
   slug: "sample",
   fields: [
@@ -105,7 +112,7 @@ beforeAll(async () => {
           { name: "rich", type: "richText", editor: withBlocks([embed, sample, note], true) },
           { name: "premade", type: "richText", editor: withBlocks([CodeBlock()], false) },
           { name: "plain", type: "richText" },
-          { name: "embeds", type: "richText", editor: withBlocks([embed], false) },
+          { name: "embeds", type: "richText", editor: withBlocks([embed, page], false) },
           {
             name: "buttons",
             type: "array",
@@ -287,6 +294,20 @@ describe("links typed as Markdown", () => {
     expect(dropped.error).toContain(OMNI);
     expect(unlinkByUrl(fields(), field.workspace.ref.current, new Set([OMNI]))).toBe(1);
     expect(plain(field.nodes()[0])).toBe("Read omnichannel first.");
+  });
+
+  it.each([
+    ["Use [guide](docs/guide) here.", "Use [guide](/docs/guide) here."],
+    ["Use [guide](docs/guide) here.", "Use guide here."],
+    ["Call fn[0](arg) twice.", "Call it two times."],
+  ])("lets a replace correct typed text with an unusable address: %s", async (before, markdown) => {
+    const field = open("plain", p(text(before)));
+    const result = await field.apply({
+      edits: [{ key: "0", action: "replace", markdown, expectedText: before.slice(0, 4) }],
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(plain(field.nodes()[0])).toBe(markdown.replace("[guide](/docs/guide)", "guide"));
   });
 
   it("writes links with brackets, formats and balanced parentheses as link nodes", async () => {
@@ -839,6 +860,107 @@ describe("a Markdown table", () => {
     expect(await field.valid()).toMatchObject({ ok: true, validated: true });
   });
 
+  const replaceTable = async (before: unknown, markdown: string) => {
+    const field = open("rich", before);
+    const edit = { key: "0", action: "replace", expectedType: "table", markdown };
+
+    expect((await field.apply({ edits: [edit] })).error).toBeUndefined();
+    expect(await field.valid()).toMatchObject({ ok: true, validated: true });
+
+    return field.nodes()[0].children.map((line: any) => line.children) as any[][];
+  };
+  const states = (cells: any[][]) => cells.map((line) => line.map((entry) => entry.headerState));
+  const formats = (cells: any[][]) =>
+    cells.map((line) => line.map((entry) => entry.children[0].format));
+  const aligned = (value: string, format: string, headerState = 0) =>
+    element("tablecell", [{ ...p(text(value)), format }], { headerState });
+
+  it("keeps a cell with several paragraphs when the cell next to it changes", async () => {
+    const long = element("tablecell", [p(text("one")), p(text("two", 8))], { headerState: 0 });
+    const alone = await replaceTable(table(row(long, cell("x"))), "| one<br>two | y |");
+
+    expect(alone[0][0]).toEqual(long);
+    expect(plain(alone[0][1])).toBe("y");
+    const moved = await replaceTable(
+      table(row(cell("A"), cell("B")), row(long, cell("x"))),
+      "| A | B |\n| new | row |\n| one<br>two | x |"
+    );
+
+    expect(moved[2][0]).toEqual(long);
+  });
+
+  it("keeps the settings of equal cells and rows in their places", async () => {
+    const red = cell("x", { backgroundColor: "red" });
+    const blue = cell("x", { backgroundColor: "blue" });
+    const cells = await replaceTable(table(row(red, blue)), "| y | x |");
+
+    expect(cells[0].map((entry) => entry.backgroundColor)).toEqual(["red", "blue"]);
+    const rows = await replaceTable(
+      table(row(red, cell("z")), row(blue, cell("z"))),
+      "| y | z |\n| x | z |"
+    );
+
+    expect(rows.map(([entry]) => entry.backgroundColor)).toEqual(["red", "blue"]);
+  });
+
+  it("saves a new header row and a new alignment, and keeps the cells", async () => {
+    const before = () =>
+      table(row(cell("A"), cell("B")), row(cell("1", { backgroundColor: "red" }), cell("2")));
+    const header = await replaceTable(before(), "| A | B |\n|---|---|\n| 1 | 2 |");
+
+    expect(states(header)).toEqual([
+      [1, 1],
+      [0, 0],
+    ]);
+    expect(header[1][0].backgroundColor).toBe("red");
+    const right = await replaceTable(before(), "| A | B |\n|---|---:|\n| 1 | 2 |");
+
+    expect(formats(right)).toEqual([
+      ["", "right"],
+      ["", "right"],
+    ]);
+  });
+
+  it("moves the header to a new first row, and keeps a header column", async () => {
+    const before = table(
+      row(cell("A", { headerState: 3 }), cell("B", { headerState: 1 })),
+      row(cell("1", { headerState: 2 }), cell("2"))
+    );
+    const after = await replaceTable(before, "| N | M |\n|---|---|\n| A | B |\n| 1 | 2 |");
+
+    expect(states(after)).toEqual([
+      [1, 1],
+      [2, 0],
+      [2, 0],
+    ]);
+  });
+
+  it("changes only the alignment that the new Markdown changes", async () => {
+    const before = () =>
+      table(
+        row(aligned("A", "", 1), aligned("", "right", 1)),
+        row(aligned("1", "center"), aligned("2", "right"))
+      );
+    const word = await replaceTable(before(), "| A |  |\n| --- | ---: |\n| 3 | 2 |");
+
+    expect(formats(word)).toEqual([
+      ["", "right"],
+      ["center", "right"],
+    ]);
+    const cleared = await replaceTable(before(), "| A |  |\n| --- | --- |\n| 1 | 2 |");
+
+    expect(formats(cleared)).toEqual([
+      ["", ""],
+      ["center", ""],
+    ]);
+    const swapped = await replaceTable(
+      table(row(aligned("1", "center"), aligned("2", "right"))),
+      "| 2 | 1 |"
+    );
+
+    expect(formats(swapped)).toEqual([["right", "center"]]);
+  });
+
   it("loses no cell without a clear order, and goes when the order is clear", async () => {
     const field = open(
       "rich",
@@ -928,6 +1050,32 @@ describe("a Markdown code block", () => {
       expect(kept.children[0].format).toBe(16);
     }
   );
+
+  it.each([
+    ["embed formats", ["html", "markdown"], false],
+    ["formats that a page runs", ["html", "css", "javascript"], false],
+    ["locales", ["en", "de", "cs", "ts"], false],
+    ["countries", ["rs", "py", "md", "sh"], false],
+    ["currencies", ["usd", "eur", "php"], false],
+    ["short names of languages", ["js", "ts"], true],
+    ["languages next to formats", ["html", "css", "typescript"], true],
+  ])("takes a block with a choice of %s for a code block: %j %s", (_, options, taken) => {
+    const block = {
+      slug: "part",
+      fields: [
+        { name: "kind", type: "select", options },
+        { name: "content", type: "code" },
+      ],
+    };
+    const sampleCode = "<script>alert(1)</script>";
+    const { nodes, kept } = fitElements(
+      { name: "words", type: "richText", blocks: [block] } as any,
+      [codeElement(sampleCode, "html")]
+    );
+
+    expect(nodes[0].type).toBe(taken ? "block" : "paragraph");
+    if (!taken) expect(kept[0].note).toContain("no code block");
+  });
 
   it("keeps the other fields of the block when its code is replaced", async () => {
     const field = open("rich", {

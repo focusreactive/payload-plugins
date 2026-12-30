@@ -36,7 +36,7 @@ import {
   type LinkAddresses,
 } from "../markdownSyntax.js";
 import { filledCells, isMarkdownTable, type KeptAsText } from "../richElements.js";
-import { unusableLinkError } from "../linkUrl.js";
+import { isUsableLinkUrl, unusableLinkError } from "../linkUrl.js";
 import { definedAddresses, typedAddresses } from "../typedLinks.js";
 import { topLevelNodes, type RichTextToolsContext } from "./context.js";
 import { EDITOR_ADVICE, type EditAdvice } from "../editAdvice.js";
@@ -309,9 +309,12 @@ function droppedLinksError(
     const node = topLevelNodes(content)[parseInt(edit.key, 10)];
     // A definition holds the address of the links that use it, also in another node.
     const had = [
-      ...collectLinksInRichText(node, "node", addresses).map((link) => link.url),
+      // Typed text with an unusable address is no link yet: a replace must be able to correct it.
+      ...collectLinksInRichText(node, "node", addresses)
+        .filter(({ source, url }) => source !== "markdown" || isUsableLinkUrl(url ?? ""))
+        .map((link) => link.url),
       ...[...definedAddresses(node)]
-        .filter(([id, url]) => addresses.get(id) === url)
+        .filter(([id, url]) => addresses.get(id) === url && isUsableLinkUrl(url))
         .map(([, url]) => url),
     ].filter((url): url is string => !!url);
 
