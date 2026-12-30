@@ -160,6 +160,9 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
   - One document that fails must not leave the others half done: without transactions finish the rest and report the failure, with one stop at once.
   - What the Local API returns went through `afterRead` hooks, so write back only the fields that change, never their neighbours.
   - A condition that must hold between two documents, such as the same tenant, is checked when either of them changes, and again before a value is copied.
+  - Accept an id from input only as a string or a number and refuse any other shape: MongoDB casts `["<id>"]` and SQLite casts `true` to an id, after the check has seen no link.
+  - A link that makes a document take values from another one is also a write to those fields: check the caller's right to change each of them.
+  - A write in one locale validates the required fields of that locale, so a copy into every locale skips the ones where the document is not translated.
 - Reviewer: write down what must stay true, take the ways to write one by one, and look for a request that breaks it; a test or a README sentence that says it holds is a claim, not proof.
   A new hook of this kind comes with tests, with and without transactions, for bulk update, a project hook that deletes the document or saves two linked ones side by side, `?select=`, restore, and a draft that differs from the published version.
 

@@ -169,7 +169,7 @@ jobs:
             --disallowedTools "Read(//proc/**)"
 
       - name: Post the review as a new comment
-        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
