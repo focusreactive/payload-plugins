@@ -11,7 +11,7 @@ import { hasDraftsEnabled } from "payload/shared";
 import { AB_VARIANT_OF_FIELD } from "../constants";
 import { type ExperimentContext, inCascade } from "../experiment/context";
 import { getNestedValue } from "../utils/getNestedValue";
-import { isSameValue, newRowIds, shapeValue } from "./fieldValue";
+import { isSameValue, newIdPerOriginalRow, shapeValue } from "./fieldValue";
 
 type Doc = Record<string, unknown>;
 type Id = number | string;
@@ -56,7 +56,6 @@ const refusalOf = (error: unknown, variantId: Id) =>
       )
     : error;
 
-/** Makes the inherited fields equal to the original's on all its variants, or on one; writes only what differs. */
 export const syncInheritedFields = async (
   ctx: ExperimentContext,
   parentId: Id,
@@ -111,7 +110,7 @@ export const syncInheritedFields = async (
     const withOriginalValues = (
       base: Doc,
       fields: readonly InheritedField[],
-      rowId: ReturnType<typeof newRowIds>,
+      rowId: ReturnType<typeof newIdPerOriginalRow>,
       locale?: string
     ) => {
       const data = { ...base };
@@ -124,7 +123,7 @@ export const syncInheritedFields = async (
 
     const updateLatest = async (variant: Doc) => {
       const id = variant.id as Id;
-      const rowId = newRowIds();
+      const rowId = newIdPerOriginalRow();
       // The first write replaces the rows of arrays and blocks, which drops their values in the other locales.
       let changed = differing(variant);
       if (changed.length === 0) return;
@@ -156,7 +155,7 @@ export const syncInheritedFields = async (
       await system.updatePublishedWithoutDraft({
         collection,
         id: published.id as Id,
-        data: withOriginalValues(stored, changed, newRowIds()) as never,
+        data: withOriginalValues(stored, changed, newIdPerOriginalRow()) as never,
       });
     };
 

@@ -8,7 +8,6 @@ type RowId = (original: unknown) => unknown;
 
 interface Shape {
   payload: Payload;
-  /** Takes the value of one locale; without it, values keep their object with a value per locale. */
   locale?: string;
   rowId: RowId;
 }
@@ -31,7 +30,6 @@ const blockOf = (
 const isStored = (field: FlattenedField) =>
   field.type !== "join" && !("virtual" in field && field.virtual);
 
-/** Reads a value of a `locale: "all"` document by its field, so that ids inside JSON and rich text are left alone. */
 export const shapeValue = (
   field: FlattenedField,
   value: unknown,
@@ -76,12 +74,11 @@ export const shapeValue = (
   return value ?? null;
 };
 
-// Databases return an unset value as null, as an empty list or not at all.
-const withoutEmpty = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.length > 0 ? value.map(withoutEmpty) : undefined;
+const withoutUnsetValues = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.length > 0 ? value.map(withoutUnsetValues) : undefined;
   if (!isDoc(value) || value instanceof Date) return value ?? undefined;
   const entries = Object.entries(value)
-    .map(([key, entry]) => [key, withoutEmpty(entry)] as const)
+    .map(([key, entry]) => [key, withoutUnsetValues(entry)] as const)
     .filter(([, entry]) => entry !== undefined);
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 };
@@ -93,12 +90,11 @@ export const isSameValue = (
   shape: Omit<Shape, "rowId">
 ) => {
   const comparable = (value: unknown) =>
-    withoutEmpty(shapeValue(field, value, { ...shape, rowId: () => undefined }));
+    withoutUnsetValues(shapeValue(field, value, { ...shape, rowId: () => undefined }));
   return isDeepStrictEqual(comparable(first), comparable(second));
 };
 
-/** The same new id for the same original row, so a write per locale reaches the same rows. */
-export const newRowIds = (): RowId => {
+export const newIdPerOriginalRow = (): RowId => {
   const ids = new Map<unknown, string>();
   return (original) => {
     if (typeof original !== "string") return undefined;

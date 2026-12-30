@@ -40,7 +40,6 @@ type GroupIn<TValue> = [NonNullable<TValue>] extends [object]
 
 type Shallower = [never, 0, 1, 2, 3, 4];
 
-/** Paths of a document's own fields, through named groups and tabs but not into rows, relationships or JSON. */
 export type InheritableFieldPath<TDoc, TDepth extends number = 5> = [TDepth] extends [never]
   ? never
   : TDoc extends unknown

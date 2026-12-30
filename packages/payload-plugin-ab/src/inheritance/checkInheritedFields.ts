@@ -9,14 +9,14 @@ const MODES: ReadonlySet<unknown> = new Set(["readOnly", "hidden"]);
 const isWithin = (path: string, parent: string) => path === parent || path.startsWith(`${parent}.`);
 
 const problemOfField = (
-  { path, field, rowsOf, localizedParent }: DataField,
+  { path, field, rowsFieldPath, localizedParentPath }: DataField,
   all: readonly DataField[]
 ) => {
-  if (rowsOf) {
-    return `is inside the rows of "${rowsOf}", which have no match in another document; list "${rowsOf}" to inherit it whole`;
+  if (rowsFieldPath) {
+    return `is inside the rows of "${rowsFieldPath}", which have no match in another document; list "${rowsFieldPath}" to inherit it whole`;
   }
-  if (localizedParent) {
-    return `is inside the localized "${localizedParent}"; list "${localizedParent}" to inherit it whole`;
+  if (localizedParentPath) {
+    return `is inside the localized "${localizedParentPath}"; list "${localizedParentPath}" to inherit it whole`;
   }
   if (!("type" in field)) {
     return "is a tab; list the fields inside it";

@@ -3,13 +3,11 @@ import type { Block, Field, Tab } from "payload";
 export interface DataField {
   path: string;
   field: Field | Tab;
-  /** Path of the array or blocks field whose rows hold this field. */
-  rowsOf?: string;
-  /** Path of the localized group or tab that holds this field. */
-  localizedParent?: string;
+  rowsFieldPath?: string;
+  localizedParentPath?: string;
 }
 
-interface Place extends Pick<DataField, "rowsOf" | "localizedParent"> {
+interface Place extends Pick<DataField, "rowsFieldPath" | "localizedParentPath"> {
   prefix: string;
   openBlocks: readonly Block[];
 }
@@ -24,18 +22,18 @@ export const dataFieldsOf = (
   place: Place = TOP_LEVEL
 ): DataField[] =>
   fields.flatMap((field) => {
-    const { prefix, openBlocks, rowsOf, localizedParent } = place;
+    const { prefix, openBlocks, rowsFieldPath, localizedParentPath } = place;
     const container = (holder: (Field | Tab) & { fields: Field[] }) => {
       const name = nameOf(holder);
       if (!name) return dataFieldsOf(holder.fields, sharedBlocks, place);
       const path = `${prefix}${name}`;
       const isLocalized = "localized" in holder && holder.localized;
       return [
-        { path, field: holder, rowsOf, localizedParent },
+        { path, field: holder, rowsFieldPath, localizedParentPath },
         ...dataFieldsOf(holder.fields, sharedBlocks, {
           ...place,
           prefix: `${path}.`,
-          localizedParent: localizedParent ?? (isLocalized ? path : undefined),
+          localizedParentPath: localizedParentPath ?? (isLocalized ? path : undefined),
         }),
       ];
     };
@@ -45,8 +43,8 @@ export const dataFieldsOf = (
       return container(field);
     }
     const path = `${prefix}${field.name}`;
-    const own: DataField = { path, field, rowsOf, localizedParent };
-    const inRows = { ...place, prefix: `${path}.`, rowsOf: rowsOf ?? path };
+    const own: DataField = { path, field, rowsFieldPath, localizedParentPath };
+    const inRows = { ...place, prefix: `${path}.`, rowsFieldPath: rowsFieldPath ?? path };
     if (field.type === "array") return [own, ...dataFieldsOf(field.fields, sharedBlocks, inRows)];
     if (field.type !== "blocks") return [own];
     const blocks = (field.blockReferences ?? field.blocks).flatMap((entry) =>
