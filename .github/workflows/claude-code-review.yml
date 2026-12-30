@@ -26,7 +26,6 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +46,8 @@ jobs:
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Without it the action takes a token of the Claude app and skips every pull request that changes this file.
+          github_token: ${{ github.token }}
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
@@ -149,7 +150,7 @@ jobs:
             --allowedTools "Bash(gh pr view ${{ github.event.pull_request.number }} --json title),Bash(gh pr view ${{ github.event.pull_request.number }} --json body),Bash(gh pr view ${{ github.event.pull_request.number }} --json files),Bash(gh pr view ${{ github.event.pull_request.number }} --json commits),Bash(gh pr diff ${{ github.event.pull_request.number }}),Read,Grep,Glob"
             --disallowedTools "Read(//proc/**)"
 
-      - name: Post the review as one comment
+      - name: Post the review as a new comment
         if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,5 +159,4 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
-          REVIEW_OUTCOME: ${{ steps.claude.outcome }}
         run: trusted/.github/scripts/claude-review-comment.sh "$EXECUTION_FILE"
