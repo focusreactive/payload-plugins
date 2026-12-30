@@ -13,13 +13,14 @@ concurrency:
 
 jobs:
   review:
+    name: "Review: Claude reads the changes"
     # A pull request from a fork or from Dependabot gets no secrets, so the review runs only for
     # branches of this repository that a person pushed.
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     permissions:
       contents: read

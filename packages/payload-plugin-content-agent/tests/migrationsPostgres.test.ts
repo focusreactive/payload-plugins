@@ -89,18 +89,30 @@ describe.skipIf(!ADMIN_URL)("migrations on Postgres", () => {
     expect(await applied(db)).toEqual(ALL_NAMES);
   });
 
-  it("adds the embedding columns only when the vector extension exists", async () => {
+  const embeddingTables = async (db: Pool) =>
+    (
+      await db.query(
+        `SELECT table_name FROM information_schema.columns WHERE table_schema = 'content_agent' AND column_name = 'embedding' ORDER BY 1`
+      )
+    ).rows.map((column) => column.table_name as string);
+
+  it("adds the embedding columns when the server has pgvector", async () => {
     const db = await database();
 
     await runMigrations(db);
-    const { rows: ext } = await db.query(`SELECT 1 FROM pg_type WHERE typname = 'vector'`);
-    const { rows: cols } = await db.query(
-      `SELECT table_name FROM information_schema.columns WHERE table_schema = 'content_agent' AND column_name = 'embedding' ORDER BY 1`
-    );
+    expect(await embeddingTables(db)).toEqual(["ca_ltm_entries", "ca_temporal_summaries"]);
+  });
 
-    expect(cols.map((r) => r.table_name)).toEqual(
-      ext.length ? ["ca_ltm_entries", "ca_temporal_summaries"] : []
-    );
+  it("applies every migration without the embedding columns when the server has no pgvector", async () => {
+    const db = await database();
+    const migrationsWithoutPgvector = MIGRATIONS.map(({ name, sql }) => ({
+      name,
+      sql: sql.replace("EXTENSION IF NOT EXISTS vector", "EXTENSION missing_vector"),
+    }));
+
+    await runMigrations(db, [], migrationsWithoutPgvector);
+    expect(await applied(db)).toEqual(ALL_NAMES);
+    expect(await embeddingTables(db)).toEqual([]);
   });
 
   it("a failing module migration leaves the core committed and is retried on the next run", async () => {

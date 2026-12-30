@@ -1,5 +1,10 @@
 name: Set up the workspace
-description: Install the Bun version from package.json, restore the Bun and Turborepo caches and install every workspace from the frozen lockfile.
+description: Install the Bun version from package.json and Node 22, restore the Turborepo cache and install every workspace from the frozen lockfile.
+
+inputs:
+  turbo-cache:
+    description: The job whose Turborepo cache to restore. Two jobs must never save under one name, because only the first save is kept.
+    required: true
 
 runs:
   using: composite
@@ -9,19 +14,17 @@ runs:
       with:
         bun-version-file: package.json
 
-    - name: Cache the Bun package store
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        path: ~/.bun/install/cache
-        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-        restore-keys: bun-${{ runner.os }}-
+        node-version: 22
 
-    - name: Cache Turborepo
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - name: Restore the Turborepo cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ github.sha }}
-        restore-keys: turbo-${{ runner.os }}-
+        key: turbo-${{ inputs.turbo-cache }}-${{ github.sha }}-${{ github.run_attempt }}
+        restore-keys: turbo-${{ inputs.turbo-cache }}-
 
     - name: Install dependencies
       shell: bash

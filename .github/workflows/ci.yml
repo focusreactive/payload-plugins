@@ -1,7 +1,5 @@
 name: CI
 
-# Pull requests run this workflow directly. Pushes to main and major/* run it through
-# release.yml, which calls it and releases only when every job here passed on that commit.
 on:
   pull_request:
   workflow_call:
@@ -16,11 +14,12 @@ concurrency:
 env:
   TURBO_TELEMETRY_DISABLED: "1"
   NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_CACHE_MAX_AGE: 7d
 
 jobs:
   static:
-    name: Build, types, lint, security
-    runs-on: ubuntu-latest
+    name: "Static analysis: build, types, lint, our security rules"
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -30,27 +29,43 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: static
 
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'
+
+      - name: Content agent generated files and public API are current
+        working-directory: packages/payload-plugin-content-agent
+        run: |
+          bun run check-dist
+          bun run check-api
+
+      - name: Security check
+        background: true
+        run: bun run check-security
 
       - name: Load the built packages in Node
         run: bun run check-node-imports
 
       - name: Check types
         run: |
-          bunx turbo run check-types
+          bunx turbo run check-types --continue=dependencies-successful
           bunx tsgo --noEmit -p scripts
 
       - name: Lint
         run: bun run lint
 
-      - name: Security check
-        run: bun run check-security
+      - name: Save the Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-static-${{ github.sha }}-${{ github.run_attempt }}
 
   audit:
-    name: Dependency audit
-    runs-on: ubuntu-latest
+    name: "Static analysis: vulnerabilities in third-party packages"
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -67,43 +82,25 @@ jobs:
         run: bun run check-audit
 
   test-packages:
-    name: Package tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up the workspace
-        uses: ./.github/actions/setup
-
-      - name: Build the packages
-        run: bunx turbo run build --filter='./packages/*'
-
-      - name: Test the packages
-        run: bunx turbo run test --filter='./packages/*' --filter='!@focus-reactive/payload-plugin-content-agent'
-
-  test-content-agent:
-    name: Content agent tests (Node ${{ matrix.node }}, ${{ matrix.database }})
-    runs-on: ubuntu-latest
+    name: "Tests: each plugin alone, ${{ matrix.group }}"
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported Node with a plain Postgres, the current LTS with pgvector: the
-        # migrations take another path when the vector extension exists.
         include:
-          - node: 22
-            database: Postgres 15
-            image: postgres:15@sha256:5d4ebd8c2a83b1322d09de54bbc5cf9aa452dad0437209204f6410603599b538
-          - node: 24
-            database: pgvector
-            image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+          - group: part 1 of 2 (translator, visual-editing)
+            filters: >-
+              --filter=@focus-reactive/payload-plugin-translator
+              --filter=@focus-reactive/payload-plugin-visual-editing
+          - group: part 2 of 2 (the rest)
+            filters: >-
+              --filter=./packages/*
+              --filter=!@focus-reactive/payload-plugin-translator
+              --filter=!@focus-reactive/payload-plugin-visual-editing
     services:
       postgres:
-        image: ${{ matrix.image }}
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -115,40 +112,30 @@ jobs:
           --health-retries 10
     env:
       CA_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-    defaults:
-      run:
-        working-directory: packages/payload-plugin-content-agent
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ matrix.node }}
-
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: packages-${{ strategy.job-index }}
 
-      - name: Build the package
-        working-directory: .
-        run: bunx turbo run build --filter=@focus-reactive/payload-plugin-content-agent
+      - name: Test the packages
+        run: bunx turbo run test ${{ matrix.filters }} --concurrency=2 --continue=dependencies-successful
 
-      - name: Tests
-        run: bun run test
-
-      # A build of its own, without the Turborepo cache: it must give the generated files in git.
-      - name: Generated files are current
-        run: bun run check-dist
-
-      - name: Public API is unchanged
-        run: bun run check-api
+      - name: Save the Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-packages-${{ strategy.job-index }}-${{ github.sha }}-${{ github.run_attempt }}
 
   test-apps-sqlite:
-    name: App tests (sqlite)
-    runs-on: ubuntu-latest
+    name: "Verification: plugins inside a real Payload"
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -158,25 +145,22 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: apps
 
-      - name: Build the packages
-        run: bunx turbo run build --filter='./packages/*'
+      - name: Test the plugins in apps/dev and the tenant isolation in apps/multi-tenancy-demo
+        run: bunx turbo run test test:integration:sqlite --filter=dev --filter=multi-tenancy-demo --continue=dependencies-successful
 
-      - name: apps/dev unit tests
-        working-directory: apps/dev
-        run: bun run test
-
-      - name: apps/dev integration tests
-        working-directory: apps/dev
-        run: bun run test:integration:sqlite
-
-      - name: apps/multi-tenancy-demo tests
-        working-directory: apps/multi-tenancy-demo
-        run: bun run test
+      - name: Save the Turborepo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-apps-${{ github.sha }}-${{ github.run_attempt }}
 
   test-cms:
-    name: cms tests (Postgres)
-    runs-on: ubuntu-latest
+    name: "Verification: Ideal CMS app on Postgres"
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     services:
       postgres:
@@ -200,6 +184,8 @@ jobs:
 
       - name: Set up the workspace
         uses: ./.github/actions/setup
+        with:
+          turbo-cache: static
 
       - name: Build the packages
         run: bunx turbo run build --filter='./packages/*'

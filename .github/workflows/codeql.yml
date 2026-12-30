@@ -18,14 +18,14 @@ concurrency:
 
 jobs:
   analyze:
-    name: Analyze (javascript-typescript)
+    name: "Static analysis: vulnerabilities in our code"
     # A pull request from a fork or from Dependabot gets a read-only token, which cannot upload
     # the results.
     if: >-
       github.event_name == 'schedule' || (
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     permissions:
       contents: read
