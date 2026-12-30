@@ -11,7 +11,7 @@ import {
   handleEndpoints,
   type Payload,
 } from "payload";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { abTestingPlugin } from "../../src/plugin";
 import {
@@ -359,7 +359,14 @@ describe("saving the original", () => {
   it("updates a variant with unpublished edits without publishing them", async () => {
     const id = await createVariant();
     await patch(id, { title: "Unfinished", _status: "draft" }, "?draft=true");
+    const databaseWrite = vi.spyOn(payload.db, "updateOne");
     await patch(original.id, newValues(original.id));
+    const writtenRelations = databaseWrite.mock.calls
+      .map(([args]) => args)
+      .filter((args) => "id" in args && args.id === id)
+      .map(({ data }) => data.related);
+    databaseWrite.mockRestore();
+    expect(writtenRelations).toEqual([[original.id]]);
     const from = await read(original.id);
     const published = await read(id);
     const draft = await read(id, { draft: true });
