@@ -346,7 +346,8 @@ export type TranslationAnswer = string | readonly UnitPiece[];
 export type CollectedContent = {
   targets: readonly TranslationTarget[];
   /**
-   * One per crossing that named a placement, the entry's included — not one per target.
+   * One per crossing that named a placement and produced a kept target, the entry's included — not
+   * one per target.
    */
   placements: readonly SlotWrite[];
 };

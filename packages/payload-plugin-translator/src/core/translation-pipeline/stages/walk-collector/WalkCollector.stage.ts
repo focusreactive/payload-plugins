@@ -30,27 +30,22 @@ export class WalkCollectorStage implements PipelineStage {
       data: ctx.reconciled.data,
       source: ctx.reconciled.origin,
     };
-    const walked = collectTranslationTargets({
+    const isWanted = wantedBy(ctx);
+    const collected = collectTranslationTargets({
       languages: ctx.languages,
       entry: { languageId: ctx.hostLanguageId, context },
+      keep: ({ foldPath }) => isWanted(walkAddress(foldPath)),
     });
 
-    const isWanted = wantedBy(ctx);
-    const targets: TranslationTarget[] = [];
-    const sentAddresses: IdPath[] = [];
-    for (const target of walked.targets) {
-      const address = walkAddress(target.foldPath);
-      if (!isWanted(address)) continue;
-      targets.push(target);
-      sentAddresses.push(address);
-    }
-
+    const sentAddresses = collected.targets.map((target) => walkAddress(target.foldPath));
     const textMap: Record<number, TranslatableValue> = {};
-    for (const [index, target] of targets.entries()) textMap[index] = asTranslatable(target);
+    for (const [index, target] of collected.targets.entries()) {
+      textMap[index] = asTranslatable(target);
+    }
 
     return {
       ...ctx,
-      collected: { placements: walked.placements, targets },
+      collected,
       sentAddresses,
       textMap,
     };

@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from "vitest";
 import type { Field } from "payload";
 import { TranslationPipeline } from "../../core/translation-pipeline/TranslationPipeline";
 import { everySelectableAddress } from "./fixtures/selection";
+import { paragraph, richText, text } from "./fixtures/lexical";
+import type { BlockLike } from "../../core/kernel/field-traversal/index";
 import type {
   TranslationInput,
   TranslationOutput,
@@ -457,6 +459,233 @@ describe("TranslationPipeline", () => {
       expect(result.translatedData).toEqual({
         title: "Existing",
         description: "TR_World",
+      });
+    });
+
+    it("keeps the target translation of a rich text field the selection left out", async () => {
+      const schema: Field[] = [
+        { name: "title", type: "text", localized: true },
+        { name: "body", type: "richText", localized: true },
+      ];
+      const sourceData = {
+        title: "New title",
+        body: richText([paragraph([text("English body")])]),
+      };
+      const targetBody = richText([paragraph([text("Deutscher Text")])]);
+      const targetData = {
+        title: "Alter Titel",
+        body: structuredClone(targetBody),
+      };
+
+      const provider = createMockProvider();
+      const pipeline = new TranslationPipeline({ translationProvider: provider });
+
+      const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
+        document: { kind: "collection", collection: "docs", id: "1" },
+        schema,
+        sourceData,
+        targetData,
+        sourceLng: "en",
+        targetLng: "de",
+        selection: ["title"],
+        ...translationLanguages(),
+      });
+
+      if (!result.sent) throw new Error("nothing was sent");
+      expect(result.translatedData).toEqual({
+        title: "TR_New title",
+        body: targetBody,
+      });
+      expect(provider.translate).toHaveBeenCalledWith(
+        { 0: { kind: "text", text: "New title" } },
+        expect.anything()
+      );
+    });
+
+    const sectionEmbed: BlockLike = {
+      slug: "section",
+      fields: [
+        { name: "heading", type: "text", localized: true },
+        { name: "content", type: "richText", localized: true },
+      ],
+    };
+
+    const bodyWithSection = (prose: string, heading: string, inner: string) =>
+      richText([
+        paragraph([text(prose)]),
+        {
+          type: "block",
+          version: 2,
+          fields: {
+            id: "s1",
+            blockType: "section",
+            heading,
+            content: richText([paragraph([text(inner)])]),
+          },
+        },
+      ]);
+
+    it("keeps the target translation of a rich text field with embedded blocks when left out", async () => {
+      const schema: Field[] = [
+        { name: "title", type: "text", localized: true },
+        { name: "body", type: "richText", localized: true },
+      ];
+
+      const sourceData = {
+        title: "New title",
+        body: bodyWithSection("English prose", "English heading", "English inner"),
+      };
+      const targetBody = bodyWithSection("Deutscher Text", "Deutsche Überschrift", "Innerer Text");
+      const targetData = {
+        title: "Alter Titel",
+        body: structuredClone(targetBody),
+      };
+
+      const provider = createMockProvider();
+      const pipeline = new TranslationPipeline({ translationProvider: provider });
+
+      const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
+        document: { kind: "collection", collection: "docs", id: "1" },
+        schema,
+        sourceData,
+        targetData,
+        sourceLng: "en",
+        targetLng: "de",
+        selection: ["title"],
+        ...translationLanguages([sectionEmbed]),
+      });
+
+      if (!result.sent) throw new Error("nothing was sent");
+      expect(result.translatedData).toEqual({
+        title: "TR_New title",
+        body: targetBody,
+      });
+    });
+
+    it("translates a selected rich text with embedded blocks and nested rich text while keeping an unselected rich text", async () => {
+      const schema: Field[] = [
+        { name: "body", type: "richText", localized: true },
+        { name: "footer", type: "richText", localized: true },
+      ];
+
+      const sourceData = {
+        body: bodyWithSection("English prose", "English heading", "English inner"),
+        footer: richText([paragraph([text("English footer")])]),
+      };
+      const targetFooter = richText([paragraph([text("Deutsche Fußzeile")])]);
+      const targetData = {
+        body: bodyWithSection("Alter Text", "Alte Überschrift", "Alter Inhalt"),
+        footer: structuredClone(targetFooter),
+      };
+
+      const provider = createMockProvider();
+      const pipeline = new TranslationPipeline({ translationProvider: provider });
+
+      const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
+        document: { kind: "collection", collection: "docs", id: "1" },
+        schema,
+        sourceData,
+        targetData,
+        sourceLng: "en",
+        targetLng: "de",
+        selection: ["body"],
+        ...translationLanguages([sectionEmbed]),
+      });
+
+      if (!result.sent) throw new Error("nothing was sent");
+      expect(result.translatedData).toEqual({
+        body: bodyWithSection("TR_English prose", "TR_English heading", "TR_English inner"),
+        footer: targetFooter,
+      });
+    });
+
+    it("translates a selected rich text whose only text is inside an embedded block while keeping an unselected rich text", async () => {
+      const cta: BlockLike = {
+        slug: "cta",
+        fields: [{ name: "heading", type: "text", localized: true }],
+      };
+      const schema: Field[] = [
+        { name: "body", type: "richText", localized: true },
+        { name: "footer", type: "richText", localized: true },
+      ];
+      const blockOnly = (heading: string) =>
+        richText([
+          {
+            type: "block",
+            version: 2,
+            fields: { id: "b1", blockType: "cta", heading },
+          },
+        ]);
+
+      const sourceData = {
+        body: blockOnly("Buy now"),
+        footer: richText([paragraph([text("English footer")])]),
+      };
+      const targetFooter = richText([paragraph([text("Deutsche Fußzeile")])]);
+      const targetData = {
+        body: blockOnly("Jetzt kaufen"),
+        footer: structuredClone(targetFooter),
+      };
+
+      const provider = createMockProvider();
+      const pipeline = new TranslationPipeline({ translationProvider: provider });
+
+      const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
+        document: { kind: "collection", collection: "docs", id: "1" },
+        schema,
+        sourceData,
+        targetData,
+        sourceLng: "en",
+        targetLng: "de",
+        selection: ["body"],
+        ...translationLanguages([cta]),
+      });
+
+      if (!result.sent) throw new Error("nothing was sent");
+      expect(result.translatedData).toEqual({
+        body: blockOnly("TR_Buy now"),
+        footer: targetFooter,
+      });
+    });
+
+    it("keeps the target translation of a rich text field whose source holds no translatable text", async () => {
+      const schema: Field[] = [
+        { name: "title", type: "text", localized: true },
+        { name: "body", type: "richText", localized: true },
+      ];
+      const sourceData = {
+        title: "New title",
+        body: richText([paragraph([text("   ")])]),
+      };
+      const targetBody = richText([paragraph([text("Deutscher Text")])]);
+      const targetData = {
+        title: "Alter Titel",
+        body: structuredClone(targetBody),
+      };
+
+      const provider = createMockProvider();
+      const pipeline = new TranslationPipeline({ translationProvider: provider });
+
+      const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
+        document: { kind: "collection", collection: "docs", id: "1" },
+        schema,
+        sourceData,
+        targetData,
+        sourceLng: "en",
+        targetLng: "de",
+        selection: ["title", "body"],
+        ...translationLanguages(),
+      });
+
+      if (!result.sent) throw new Error("nothing was sent");
+      expect(result.translatedData).toEqual({
+        title: "TR_New title",
+        body: targetBody,
       });
     });
   });
