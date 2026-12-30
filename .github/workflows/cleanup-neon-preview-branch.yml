@@ -10,7 +10,8 @@ permissions: {}
 jobs:
   delete-branch:
     name: Delete the preview database of ${{ github.head_ref }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    # create-ideal-cms copies this file into client projects, which have no Blacksmith runners.
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     # Fork PRs get no Neon preview branch and cannot read repository secrets.
     if: github.event.pull_request.head.repo.full_name == github.repository
