@@ -52,10 +52,10 @@ const storedFieldAt = (
 type Row = Record<string, unknown>;
 
 /** With the experimental `localizeStatus` a document has a status per locale. */
-const isPublished = (status: unknown) =>
+const hasStatus = (status: unknown, wanted: "draft" | "published") =>
   typeof status === "object" && status !== null
-    ? Object.values(status).includes("published")
-    : status === "published";
+    ? Object.values(status).includes(wanted)
+    : status === wanted;
 
 const withValueAt = (row: Row, path: string, value: PublishedFieldValue): Row => {
   const [name = path, ...rest] = path.split(".");
@@ -105,7 +105,7 @@ export const updatePublishedWithoutDraft = async (
   for (const [path, value] of Object.entries(data)) {
     checkField(config.flattenedFields, localeCodes, path, value);
   }
-  // security-allow payload-db: the one write of published fields that the Local API cannot express
+  // security-allow payload-db: the Local API cannot write the published document without publishing its draft or validating every other field
   const { db } = req.payload;
   const slug = collection as CollectionSlug;
   const published = await db.findOne<{ id: number | string; _status?: unknown }>({
@@ -113,13 +113,25 @@ export const updatePublishedWithoutDraft = async (
     where: { id: { equals: id } },
     req,
   });
-  if (!published || (hasDraftsEnabled(config) && !isPublished(published._status))) {
+  if (!published || (hasDraftsEnabled(config) && !hasStatus(published._status, "published"))) {
     return false;
   }
-  const changed = Object.entries(data).reduce<Row>(
-    (row, [path, value]) => withValueAt(row, path, value),
-    published
-  );
-  await db.updateOne({ collection: slug, id, data: changed, req });
+  const withValues = (doc: Row) =>
+    Object.entries(data).reduce<Row>((row, [path, value]) => withValueAt(row, path, value), doc);
+  await db.updateOne({ collection: slug, id, data: withValues(published), req });
+  if (!hasDraftsEnabled(config)) return true;
+  // The next save starts from the latest version, so without this it would bring the old values back.
+  const { docs } = await db.findVersions<Row>({
+    collection: slug,
+    where: { and: [{ parent: { equals: id } }, { latest: { equals: true } }] },
+    limit: 1,
+    pagination: false,
+    req,
+  });
+  const [latest] = docs;
+  if (latest && !hasStatus(latest.version._status, "draft")) {
+    const versionData = { ...latest, version: withValues(latest.version) };
+    await db.updateVersion({ collection: slug, id: latest.id, versionData, req });
+  }
   return true;
 };

@@ -515,6 +515,7 @@ It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrN
   Every array and blocks row needs its own `id`, not the `id` of a row in another document.
   It checks the type of single-value scalar fields; the plugin answers for the rest.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
+  The latest version gets the same values when it is not a draft, because the next save starts from it.
   It returns `false` when the document has no published version.
   In a collection without drafts it writes the document itself.
 - `lockUntilCommit(key)` waits until no other transaction of the plugin holds the key, and holds it until this one ends.

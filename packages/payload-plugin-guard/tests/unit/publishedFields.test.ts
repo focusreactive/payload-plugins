@@ -11,7 +11,7 @@ const group = (name: string, flattenedFields: object[], extra = {}) => ({
   ...extra,
 });
 
-const setup = () => {
+const setup = (statusOfLatest = "published") => {
   const stored = {
     id: 1,
     _status: "published",
@@ -19,6 +19,8 @@ const setup = () => {
     meta: { key: "raw", deep: { a: "1" } },
   };
   const updateOne = vi.fn();
+  const updateVersion = vi.fn();
+  const latest = { id: 7, version: { ...stored, _status: statusOfLatest } };
   const flattenedFields = [
     text("title"),
     group("meta", [text("key"), text("path"), group("deep", [text("a"), text("b")])]),
@@ -30,12 +32,17 @@ const setup = () => {
     payload: {
       config: { localization: { localeCodes: ["en", "de"] } },
       collections: { pages: { config: { versions: { drafts: true }, flattenedFields } } },
-      db: { findOne: async () => stored, updateOne },
+      db: {
+        findOne: async () => stored,
+        findVersions: async () => ({ docs: [latest] }),
+        updateOne,
+        updateVersion,
+      },
     },
   } as unknown as PayloadRequest;
   const write = (data: Record<string, string>) =>
     updatePublishedWithoutDraft(req, { collection: "pages", id: 1, data });
-  return { stored, updateOne, write };
+  return { stored, updateOne, updateVersion, write };
 };
 
 describe("updatePublishedWithoutDraft", () => {
@@ -46,6 +53,19 @@ describe("updatePublishedWithoutDraft", () => {
       ...stored,
       meta: { key: "raw", path: "/new", deep: { a: "1", b: "2" } },
     });
+  });
+
+  it("gives the latest version the same values unless it is a draft", async () => {
+    const live = setup();
+    await live.write({ title: "New" });
+    expect(live.updateVersion.mock.calls[0]?.[0]).toMatchObject({
+      id: 7,
+      versionData: { version: { title: "New", meta: live.stored.meta } },
+    });
+    const edited = setup("draft");
+    await edited.write({ title: "New" });
+    expect(edited.updateOne).toHaveBeenCalled();
+    expect(edited.updateVersion).not.toHaveBeenCalled();
   });
 
   it.each(["meta.missing", "perLocale.path", "rows.path", "title.path", "place", "__proto__.path"])(
