@@ -28,12 +28,6 @@ if [ -n "$result" ]; then
   reviewed="$(jq -r '(.subtype == "success" and (.is_error | not) and ((.result // "") != ""))' <<<"$result")"
 fi
 
-# The action passes without a run when the workflow file differs from the default branch.
-if [ "$reviewed" != "true" ] && [ "$REVIEW_OUTCOME" = "success" ] && [ -z "$result" ]; then
-  echo "The review did not run, nothing to post."
-  exit 0
-fi
-
 {
   echo "$marker"
   if [ "$reviewed" = "true" ]; then
@@ -69,12 +63,15 @@ fi
 } >"$body_file"
 
 previous="$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
-  --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -n 1)"
+  --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .node_id" | tail -n 1)"
+
+gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$body_file" --silent
 
 if [ -n "$previous" ]; then
-  gh api --method PATCH "repos/$REPO/issues/comments/$previous" -F body=@"$body_file" --silent
-else
-  gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$body_file" --silent
+  gh api graphql --silent -f id="$previous" -f query='
+    mutation ($id: ID!) {
+      minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId }
+    }' || echo "::warning::The previous review comment was not collapsed."
 fi
 
 [ "$reviewed" = "true" ]
