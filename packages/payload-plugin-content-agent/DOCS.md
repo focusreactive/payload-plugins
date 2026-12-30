@@ -629,7 +629,7 @@ Each instruction has a label (the agent sees it as the heading of the block), a 
 | `always` | The orchestrator, the Content Editor and the Reviewer. |
 | `writing` (default) | The orchestrator and the Content Editor. |
 | `review` | The Reviewer. |
-| `translation` | The orchestrator and the translation step. |
+| `translation` | The orchestrator and the Content Editor. Both apply it only to a translation. |
 
 The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers are told to check a text rule by rule before they show or save it, to leave other text as it is, and to name a rule they cannot meet.
 

@@ -4,7 +4,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { runAgent } from "../src/agent/index.js";
 import { MAX_INSTRUCTION_CHARS, MAX_INSTRUCTIONS_TOTAL_CHARS } from "../src/agent/instructions.js";
 import * as mcpClient from "../src/agent/mcpClient.js";
-import type { AgentInstruction, InstructionsOption } from "../src/types.js";
+import type { AgentInstruction, InstructionsOption, SchemaContext } from "../src/types.js";
 import { openPayload, pluginOptions } from "./harness.js";
 
 const schema: any = {
@@ -59,7 +59,11 @@ const systemOf = (prompt: any[]): string =>
     .join("\n");
 
 /** One chat turn. The main model makes `call`, if any, and each sub-agent sets the title. */
-async function turn(option: InstructionsOption | undefined, call?: [string, object]) {
+async function turn(
+  option: InstructionsOption | undefined,
+  call?: [string, object],
+  site: SchemaContext = schema
+) {
   const answers = call
     ? [
         [
@@ -97,12 +101,12 @@ async function turn(option: InstructionsOption | undefined, call?: [string, obje
   const response = await runAgent({
     messages: [{ id: "m", role: "user", parts: [{ type: "text", text: "Rewrite the title." }] }],
     payload: {
-      ...openPayload(schema),
+      ...openPayload(site),
       findByID: async () => page,
       update: async ({ data }: any) => (page = { ...page, ...data }),
     } as any,
     user: { id: 1, collection: "users" } as any,
-    schema,
+    schema: site,
     options: pluginOptions({ model, subagentModel, instructions: option }),
     memory: null,
   });
@@ -152,7 +156,25 @@ describe("the instructions reach every model that writes", () => {
 
     expect(editor).toContain(RULES.always);
     expect(editor).toContain(RULES.writing);
-    expect(editor).not.toContain(RULES.translation);
+    expect(editor).not.toContain(RULES.review);
+  });
+
+  it("the editor that translates on a site without locales, through editContent", async () => {
+    const { locales: _locales, defaultLocale: _default, ...oneLanguage } = schema;
+    const { editor } = await turn(
+      from(blocks),
+      ["editContent", { collection: "pages", id: "1", instruction: "Translate it to German." }],
+      oneLanguage
+    );
+
+    expect(editor).toContain(RULES.translation);
+  });
+
+  it("the hand-off rule names no tool, because a site can lack it", async () => {
+    const { main } = await turn(from(blocks));
+    const handOff = main.split("\n").find((line) => line.includes("The content editor gets"));
+
+    expect(handOff).not.toMatch(/translateContent|editContent/u);
   });
 
   it("the editor of a translation", async () => {
@@ -175,8 +197,6 @@ describe("the instructions reach every model that writes", () => {
     for (const prompt of [main, editor]) expect(prompt).toContain("rule by rule");
     expect(main).toContain("The content editor gets these instructions word for word");
     expect(editor).not.toContain("The content editor gets these instructions");
-    expect(editor).toContain("give it the ref of the field you write");
-    expect(main).not.toContain("give it the ref of the field you write");
   });
 
   it("adds nothing to the prompt of a site without instructions", async () => {

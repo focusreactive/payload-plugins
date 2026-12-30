@@ -5,7 +5,7 @@ import { isRecord } from "../../../borders.js";
 import { REVIEWER_INSTRUCTIONS } from "../../subAgents/reviewer.js";
 import { describeLink } from "../links.js";
 import { judgementQuestions } from "../outcomeCriteria.js";
-import { buildSubAgentInstructionsNote } from "../../instructions.js";
+import { buildReviewerInstructionsNote } from "../../instructions.js";
 import { modelFacts } from "../../telemetry.js";
 import { LLM_MAX_RETRIES } from "../editorDeps.js";
 import type { ChangeClass } from "../changeClass.js";
@@ -163,7 +163,7 @@ export async function reviewEdit(session: SessionContext, facts: ReviewFacts): P
     try {
       const review = await generateText({
         model: deps.model,
-        instructions: `${REVIEWER_INSTRUCTIONS}${buildSubAgentInstructionsNote(deps.agentInstructions ?? [], "review")}`,
+        instructions: `${REVIEWER_INSTRUCTIONS}${buildReviewerInstructionsNote(deps.agentInstructions ?? [])}`,
         messages: [
           {
             role: "user",

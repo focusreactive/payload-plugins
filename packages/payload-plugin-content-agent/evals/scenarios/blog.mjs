@@ -9,7 +9,14 @@ import {
   textBlocks,
 } from "../lib/lexical.mjs";
 import { asksPerson, deniesChange } from "../lib/reply.mjs";
-import { LONG_VOICE, quoted, voiceFaults, VOICE } from "../lib/voice.mjs";
+import {
+  GERMAN_TRANSLATION,
+  germanFaults,
+  LONG_VOICE,
+  quoted,
+  voiceFaults,
+  VOICE,
+} from "../lib/voice.mjs";
 
 const SITE = "https://harbor.example";
 const unchanged = (before, after, keys) => keys.every((k) => same(before[k], after[k]));
@@ -1368,6 +1375,37 @@ export default [
       } finally {
         for (const { id } of made) await api.deleteDoc("posts", id).catch(() => undefined);
       }
+    },
+  },
+  {
+    id: "voice-translation-one-language",
+    title: "A translation on a site without locales follows every rule of the translation block",
+    uses: [`global:${INSTRUCTIONS}`, "guide"],
+    async run({ api, docs, read, send }) {
+      await setVoice(api, GERMAN_TRANSLATION);
+      const { content } = await read("guide");
+      const first = content.root.children.find((node) => node.type === "paragraph");
+      const words = first.children.find((node) => node.type === "text");
+      const text = "Download the installer, run it and sign in with your work account.";
+      const body = {
+        ...content,
+        root: { ...content.root, children: [{ ...first, children: [{ ...words, text }] }] },
+      };
+
+      await api.patchDoc("posts", docs.guide.id, { content: body });
+      const before = await read("guide");
+      const turn = await send("Translate the body of this post into German.", {
+        pageContext: page(docs.guide),
+      });
+      const after = await read("guide");
+      const german = joined(after.content);
+      const details = {
+        german,
+        faults: germanFaults(german),
+        othersUnchanged: before.title === after.title && before.excerpt === after.excerpt,
+      };
+
+      return { ok: !details.faults.length && details.othersUnchanged, details, turn };
     },
   },
   {

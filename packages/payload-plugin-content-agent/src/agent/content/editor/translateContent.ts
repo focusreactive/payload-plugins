@@ -222,12 +222,7 @@ async function planTranslation(
 
   if (invalid) return { kind: "refused", result: invalid };
   const src = request.from ?? deps.schema.defaultLocale;
-  const editInstruction = buildTranslateInstruction(
-    src,
-    request.to,
-    request.instruction,
-    deps.agentInstructions
-  );
+  const editInstruction = buildTranslateInstruction(src, request.to, request.instruction);
 
   return planScope(deps, {
     tool: "translateContent",

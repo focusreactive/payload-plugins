@@ -187,30 +187,16 @@ const RULE_CHECK = `
 - The check is your own work: do not report it and do not list the rules that a text meets, unless the person asks.`;
 
 const HAND_OFF =
-  "- The content editor gets these instructions word for word. Do not repeat them, sum them up or explain them in the `instruction` of editContent or translateContent, and never tell the editor to leave one out: a rule told in other words replaces the real one. Name only the task.";
-
-const OUTCOME_OF_RULE =
-  "- When you declare an outcome for one of these instructions, give it the ref of the field you write. Without a ref it counts the text of every other field too, and reports a problem that is not there.";
+  "- The content editor gets these instructions word for word. Do not repeat them, sum them up or explain them in the `instruction` that you send to it, also when another line of this prompt tells you to pass guidance on, and never tell the editor to leave one out: a rule told in other words replaces the real one. Name only the task.";
 
 const blockOf = ({ label, instruction }: AgentInstruction): string =>
   `\n## ${label}\n${instruction}`;
 
-function noteOf(applicable: AgentInstruction[], scope: InstructionScope): string {
-  if (!applicable.length) return "";
+const ofScope = (instructions: AgentInstruction[], ...scopes: InstructionScope[]) =>
+  instructions.filter(({ scope }) => scopes.includes(scope));
 
-  const heading =
-    scope === "always"
-      ? "# Editorial instructions for this CMS"
-      : `# Editorial instructions (${scope})`;
-
-  return [
-    `\n${heading}`,
-    SET_BY_TEAM,
-    ...applicable.map(blockOf),
-    ...(scope === "review" ? [] : [RULE_CHECK, OUTCOME_OF_RULE]),
-    PRECEDENCE,
-  ].join("\n");
-}
+const blocksThat = (applies: string, blocks: AgentInstruction[]): string[] =>
+  blocks.length ? [`\n${applies}`, ...blocks.map(blockOf)] : [];
 
 const MAIN_AGENT_PARTS: Array<[scope: InstructionScope, applies: string]> = [
   ["always", "The blocks below apply to every request."],
@@ -233,11 +219,9 @@ const lossesOf = (losses: string[]): string[] =>
  * block that shapes a text, each with the work it applies to.
  */
 export function buildMainInstructionsNote({ instructions, losses }: LoadedInstructions): string {
-  const parts = MAIN_AGENT_PARTS.flatMap(([scope, applies]) => {
-    const blocks = instructions.filter((instruction) => instruction.scope === scope);
-
-    return blocks.length ? [`\n${applies}`, ...blocks.map(blockOf)] : [];
-  });
+  const parts = MAIN_AGENT_PARTS.flatMap(([scope, applies]) =>
+    blocksThat(applies, ofScope(instructions, scope))
+  );
 
   if (!parts.length && !losses.length) return "";
 
@@ -248,28 +232,32 @@ export function buildMainInstructionsNote({ instructions, losses }: LoadedInstru
   ].join("\n");
 }
 
-export function buildInstructionsNote(
-  instructions: AgentInstruction[],
-  scope: InstructionScope
-): string {
-  return noteOf(
-    instructions.filter((instruction) => instruction.scope === scope),
-    scope
-  );
+/**
+ * The hand-off of the orchestrator does not carry the blocks reliably, so the editor gets them.
+ * Any of its tasks can ask for a translation, so the blocks for that always come too.
+ */
+export function buildEditorInstructionsNote(instructions: AgentInstruction[]): string {
+  const blocks = [
+    ...ofScope(instructions, "always", "writing").map(blockOf),
+    ...blocksThat(
+      "The blocks below apply when the task asks for a translation, in any wording or language.",
+      ofScope(instructions, "translation")
+    ),
+  ];
+
+  return blocks.length
+    ? ["\n# Editorial instructions (writing)", SET_BY_TEAM, ...blocks, RULE_CHECK, PRECEDENCE].join(
+        "\n"
+      )
+    : "";
 }
 
-// A block for every request also binds the sub-agent that does the work:
-// the orchestrator's hand-off does not carry it reliably.
-export function buildSubAgentInstructionsNote(
-  instructions: AgentInstruction[],
-  scope: Exclude<InstructionScope, "always">
-): string {
-  return noteOf(
-    instructions.filter(
-      (instruction) => instruction.scope === "always" || instruction.scope === scope
-    ),
-    scope
-  );
+export function buildReviewerInstructionsNote(instructions: AgentInstruction[]): string {
+  const blocks = ofScope(instructions, "always", "review").map(blockOf);
+
+  return blocks.length
+    ? ["\n# Editorial instructions (review)", SET_BY_TEAM, ...blocks, PRECEDENCE].join("\n")
+    : "";
 }
 
 export function describeInjectedInstructions(
