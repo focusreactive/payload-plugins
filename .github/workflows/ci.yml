@@ -18,7 +18,7 @@ env:
 
 jobs:
   static:
-    name: Build, types, lint, security
+    name: "Check the code: build, types, lint, security rules"
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
@@ -64,7 +64,7 @@ jobs:
           key: turbo-static-${{ github.sha }}-${{ github.run_attempt }}
 
   audit:
-    name: Dependency audit
+    name: Check the dependencies for known vulnerabilities
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
@@ -82,7 +82,7 @@ jobs:
         run: bun run check-audit
 
   test-packages:
-    name: Package tests (${{ matrix.group }})
+    name: Test each plugin on its own (${{ matrix.group }})
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
@@ -93,7 +93,7 @@ jobs:
             filters: >-
               --filter=@focus-reactive/payload-plugin-translator
               --filter=@focus-reactive/payload-plugin-visual-editing
-          - group: others
+          - group: all the others
             filters: >-
               --filter=./packages/*
               --filter=!@focus-reactive/payload-plugin-translator
@@ -134,7 +134,7 @@ jobs:
           key: turbo-packages-${{ strategy.job-index }}-${{ github.sha }}-${{ github.run_attempt }}
 
   test-apps-sqlite:
-    name: App tests (sqlite)
+    name: Test the plugins inside a real Payload
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     steps:
@@ -148,7 +148,7 @@ jobs:
         with:
           turbo-cache: apps
 
-      - name: Test apps/dev and apps/multi-tenancy-demo
+      - name: Test the plugins in apps/dev and the tenant isolation in apps/multi-tenancy-demo
         run: bunx turbo run test test:integration:sqlite --filter=dev --filter=multi-tenancy-demo --continue=dependencies-successful
 
       - name: Save the Turborepo cache
@@ -159,7 +159,7 @@ jobs:
           key: turbo-apps-${{ github.sha }}-${{ github.run_attempt }}
 
   test-cms:
-    name: cms tests (Postgres)
+    name: Test the Ideal CMS app on Postgres
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 25
     services:

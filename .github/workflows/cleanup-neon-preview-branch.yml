@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   delete-branch:
-    name: Delete preview/${{ github.head_ref }}
+    name: Delete the preview database of ${{ github.head_ref }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 5
     # Fork PRs get no Neon preview branch and cannot read repository secrets.

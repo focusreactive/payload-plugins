@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   review:
+    name: Review the changes with Claude
     # A pull request from a fork or from Dependabot gets no secrets, so the review runs only for
     # branches of this repository that a person pushed.
     if: >-

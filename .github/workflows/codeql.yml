@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   analyze:
-    name: Analyze (javascript-typescript)
+    name: Scan the code for vulnerabilities
     # A pull request from a fork or from Dependabot gets a read-only token, which cannot upload
     # the results.
     if: >-

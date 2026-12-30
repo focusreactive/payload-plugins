@@ -26,7 +26,7 @@ jobs:
       contents: read
 
   release:
-    name: Release
+    name: Publish the changed plugins to npm
     needs: checks
     # npm trusted publishing requires a GitHub-hosted runner.
     runs-on: ubuntu-latest
