@@ -30,13 +30,22 @@ export const parseCreateVariantInput =
 
 export const createVariant =
   (options: AbTestingPluginConfig) =>
-  async ({ input, caller }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller">) => {
+  async ({
+    input,
+    caller,
+    req,
+  }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller" | "req">) => {
     const { collection, id } = input;
+    const { localization } = req.payload.config;
+    const locale =
+      localization && req.locale === "all" ? { locale: localization.defaultLocale as never } : {};
     const slugField = options.collections[collection]?.slugField ?? DEFAULT_SLUG_FIELD;
-    const parent = (await caller.findByID({ collection, id, depth: 0 })) as unknown as Record<
-      string,
-      unknown
-    >;
+    const parent = (await caller.findByID({
+      collection,
+      id,
+      depth: 0,
+      ...locale,
+    })) as unknown as Record<string, unknown>;
     if (!(await caller.can("update", { collection, id }))) {
       throw new GuardError(403, "Forbidden");
     }
@@ -49,6 +58,7 @@ export const createVariant =
       collection,
       id,
       depth: 0,
+      ...locale,
       draft: parent._status === "draft",
       data: {
         [slugField]: slug,
@@ -57,5 +67,9 @@ export const createVariant =
       },
     })) as unknown as Record<string, unknown> | null;
 
-    return { id: copy?.id ?? null, slug, passPercentage: AB_INITIAL_PERCENTAGE };
+    return {
+      id: copy?.id ?? null,
+      slug: copy?.[slugField] ?? slug,
+      passPercentage: AB_INITIAL_PERCENTAGE,
+    };
   };

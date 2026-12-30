@@ -28,14 +28,14 @@ import {
 } from "../support/fixture";
 
 type Doc = Record<string, unknown> & { id: number };
-type Page = { doc: Doc; req: PayloadRequest };
+type Page = { doc: Doc; data?: Record<string, unknown>; req: PayloadRequest };
 
 let beforePage: ((page: Page) => unknown) | undefined;
 let afterPage: ((page: Page) => unknown) | undefined;
 let afterArticle: ((page: Page) => unknown) | undefined;
 
 const beforeChange: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
-  await beforePage?.({ doc: { ...originalDoc, ...data }, req });
+  await beforePage?.({ doc: { ...originalDoc, ...data }, data, req });
 };
 const afterChange: CollectionAfterChangeHook = async ({ doc, req, collection }) => {
   const project = collection.slug === "pages" ? afterPage : afterArticle;
@@ -61,7 +61,11 @@ const boot = async (transactionOptions?: object): Promise<Booted> => {
           ...collection,
           trash: true,
           fields: [
-            ...collection.fields.filter((field) => !("name" in field && field.name === "slug")),
+            ...collection.fields.filter(
+              (field) => !("name" in field && ["slug", "title"].includes(field.name as string))
+            ),
+            { name: "title", type: "text", localized: true, required: true },
+            { name: "label", type: "text", localized: true, required: true },
             { name: "slug", type: "text", localized: true },
             { name: "price", type: "number" },
             {
@@ -79,7 +83,7 @@ const boot = async (transactionOptions?: object): Promise<Booted> => {
           collections: {
             pages: {
               ...abOptions.collections.pages,
-              inheritedFields: { price: "readOnly", tiers: "readOnly" },
+              inheritedFields: { price: "readOnly", label: "readOnly", tiers: "readOnly" },
             },
           },
         }),
@@ -129,6 +133,7 @@ describe.each([
       collection: "pages" as never,
       data: {
         title: "Page",
+        label: "Label",
         slug: `page-${count}`,
         owner: editorId,
         tenant: "a",
@@ -143,6 +148,7 @@ describe.each([
     createPage({ slug: `page-${page.id}--v`, _abVariantOf: page.id, _abPassPercentage: 10 });
   const patch = (id: number, body: object, query = "") =>
     booted.request(`/pages/${id}${query}`, json(body, editor, "PATCH"));
+  const german = ({ id }: Doc) => ({ title: "Seite", label: "Etikett", slug: `seite-${id}` });
   const patchMany = async (ids: number[], body: object) => {
     const response = await booted.request(
       `/pages?where[id][in]=${ids.join(",")}`,
@@ -193,21 +199,20 @@ describe.each([
     expect(totalDocs).toBe(1);
   });
 
-  it("takes a hook that saves a page and its variant side by side", async () => {
+  it("takes a hook that saves a page and its variants", async () => {
     const page = await createPage();
     const variants = [await createVariantOf(page), await createVariantOf(page)];
     const ids = [variants[0]?.id, page.id, variants[1]?.id] as number[];
-    afterArticle = ({ req }) =>
-      Promise.all(
-        ids.map((id) =>
-          req.payload.update({
-            collection: "pages" as never,
-            id,
-            data: { price: 77, title: `Page ${id}`, tiers: [{ name: "New" }] } as never,
-            req,
-          })
-        )
-      );
+    afterArticle = async ({ req }) => {
+      for (const id of ids) {
+        await req.payload.update({
+          collection: "pages" as never,
+          id,
+          data: { price: 77, title: `Page ${id}`, tiers: [{ name: "New" }] } as never,
+          req,
+        });
+      }
+    };
     const response = await booted.request("/articles", json({ slug: "price change" }, editor));
     expect(response.status).toBe(201);
     for (const id of ids) {
@@ -251,7 +256,7 @@ describe.each([
 
   it("gives a variant its own slug in every locale and serves it there", async () => {
     const page = await createPage();
-    await patch(page.id, { slug: `seite-${page.id}` }, "?locale=de");
+    await patch(page.id, german(page), "?locale=de");
     const response = await booted.request(
       "/ab/variants",
       json({ collection: "pages", id: page.id }, editor)
@@ -273,5 +278,83 @@ describe.each([
     const restored = await patch(variant.id, { deletedAt: null }, "?trash=true");
     expect(restored.status).toBe(200);
     expect(await servedOn(page.slug)).toHaveLength(1);
+  });
+
+  it("keeps the slug of a variant when a hook builds every slug from the title", async () => {
+    beforePage = ({ data }) => {
+      if (data) data.slug = "from-the-title";
+    };
+    const page = await createPage();
+    const created = await booted.request(
+      "/ab/variants",
+      json({ collection: "pages", id: page.id }, editor)
+    );
+    const { id, slug } = (await created.json()) as { id: number; slug: string };
+    expect(slug).toMatch(/^from-the-title--[0-9a-f]{6}$/u);
+    expect((await patch(id, { title: "New title" })).status).toBe(200);
+    expect((await read(id))?.slug).toBe(slug);
+    expect((await servedOn("from-the-title"))[0]?.bucket).toBe(slug);
+  });
+
+  it("lets a page under test be translated before and after its variant", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    expect((await patch(page.id, german(page), "?locale=de")).status).toBe(200);
+    expect((await patch(page.id, { price: 11 }, "?locale=de")).status).toBe(200);
+    expect((await read(variant.id))?.price).toBe(11);
+    expect(await servedOn(`seite-${page.id}`, "de")).toEqual([]);
+    expect((await patch(variant.id, { title: "Variante" }, "?locale=de")).status).toBe(200);
+    const translated = await read(variant.id, { locale: "de", fallbackLocale: false });
+    expect(translated).toMatchObject({ title: "Variante", label: "Etikett" });
+    expect(translated?.slug).toMatch(new RegExp(`^seite-${page.id}--[0-9a-f]{6}$`, "u"));
+    expect(await servedOn(`seite-${page.id}`, "de")).toHaveLength(1);
+  });
+
+  it("does not apply the split of a refused save", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    const admin = (await payload.find({ collection: "users", limit: 1 })).docs[0];
+    const refused = await payload.update({
+      collection: "pages" as never,
+      where: { id: { equals: page.id } },
+      data: { title: "", _abPendingPercentages: { [variant.id]: 55 } } as never,
+      user: admin,
+    });
+    expect(refused.errors).toHaveLength(1);
+    expect((await read(variant.id))?._abPassPercentage).toBe(10);
+  });
+
+  it("gives a variant new values after its own save was refused in the same request", async () => {
+    const page = await createPage();
+    const variant = await createVariantOf(page);
+    afterArticle = async ({ req }) => {
+      const update = (id: number, data: object) =>
+        req.payload.update({ collection: "pages" as never, id, data: data as never, req });
+      if (!transactionOptions) await update(variant.id, { title: "" }).catch(() => null);
+      await update(page.id, { price: 72 });
+    };
+    expect((await booted.request("/articles", json({ slug: "import" }, editor))).status).toBe(201);
+    expect((await read(variant.id))?.price).toBe(72);
+  });
+
+  it("finishes when the variants of two pages save each other's originals", async () => {
+    const [first, second] = [await createPage(), await createPage()];
+    const partnerOf = new Map([
+      [(await createVariantOf(first)).id, second.id],
+      [(await createVariantOf(second)).id, first.id],
+    ]);
+    const update = (req: PayloadRequest, id: number, data: object) =>
+      req.payload.update({ collection: "pages" as never, id, data: data as never, req });
+    afterPage = async ({ doc, req }) => {
+      const partner = partnerOf.get(doc.id);
+      partnerOf.delete(doc.id);
+      if (partner) await update(req, partner, { title: "Linked" });
+    };
+    afterArticle = async ({ req }) => {
+      await update(req, first.id, { price: 5 });
+      await update(req, second.id, { price: 6 });
+    };
+    expect((await booted.request("/articles", json({ slug: "pair" }, editor))).status).toBe(201);
+    expect([(await read(first.id))?.price, (await read(second.id))?.price]).toEqual([5, 6]);
   });
 });

@@ -7,13 +7,13 @@ import {
 } from "payload";
 
 import {
+  AB_INITIAL_PERCENTAGE,
   AB_MAX_VARIANT_TOTAL,
   AB_PASS_PERCENTAGE_FIELD,
   AB_PENDING_PERCENTAGES_FIELD,
   AB_VARIANT_OF_FIELD,
 } from "../constants";
 import { isInCascade } from "../experiment/context";
-import { startOwnSave } from "../inheritance/saveOrder";
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
 import { pendingEntries, previousParents } from "../utils/requestNotes";
 import { resolveId } from "../utils/resolveId";
@@ -38,7 +38,8 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
 
     if (operation === "update" && originalDoc) {
       const { id } = originalDoc;
-      await startOwnSave(req, collection, id);
+      // A save that was refused earlier in the same request must not leave its split to this one.
+      pendingEntries.take(req, collection, id);
       const live = (await read().findByIDOrNull({
         collection,
         id,
@@ -53,7 +54,10 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
     }
 
     if (parentId) {
-      const passPercentage = shareOf(AB_PASS_PERCENTAGE_FIELD in data ? data : (originalDoc ?? {}));
+      const share = data[AB_PASS_PERCENTAGE_FIELD] ?? originalDoc?.[AB_PASS_PERCENTAGE_FIELD];
+      // A variant without a share would pause the whole test.
+      data[AB_PASS_PERCENTAGE_FIELD] = share ?? AB_INITIAL_PERCENTAGE;
+      const passPercentage = shareOf(data);
 
       const conditions: Where[] = [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }];
       if (operation === "update" && originalDoc?.id) {

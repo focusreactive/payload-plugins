@@ -130,6 +130,7 @@ export async function middleware(request) {
   return result ?? NextResponse.next()
 }
 
+// `api` is the route of the Payload REST API: the middleware must not run for it
 export const config = { matcher: ['/((?!_next|api|favicon.ico).*)'] }
 
 If the site has routes that must never be a variant (a preview or exit-preview route), pass

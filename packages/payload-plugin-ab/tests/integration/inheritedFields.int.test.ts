@@ -80,6 +80,7 @@ const pricedFields: Field[] = [
     blocks: [{ slug: "hero", fields: [{ name: "heading", type: "text" }] }],
   },
   { name: "settings", type: "json" },
+  { name: "startsAt", type: "date", timezone: true },
 ];
 
 const withTax = (price: unknown) => Number(price) * 2;
@@ -114,12 +115,14 @@ const inheritedFields = {
   tiers: "readOnly",
   sections: "readOnly",
   settings: "readOnly",
+  startsAt: "readOnly",
 } as const;
 
 let booted: Booted;
 let payload: Payload;
 let editorId: number;
 let editor: Record<string, string>;
+let admin: Record<string, string>;
 let original: Doc;
 
 const bootPriced = async (): Promise<Booted> => {
@@ -185,8 +188,8 @@ const read = async (id: number, options: { draft?: boolean } = {}) =>
     ...options,
   })) as unknown as Doc;
 
-const patch = (id: number, body: unknown, query = "") =>
-  booted.request(`/pages/${id}${query}`, json(body, editor, "PATCH"));
+const patch = (id: number, body: unknown, query = "", headers = editor) =>
+  booted.request(`/pages/${id}${query}`, json(body, headers, "PATCH"));
 
 const versionsOf = async (id: number) =>
   (
@@ -248,8 +251,8 @@ const createPage = async (data: object = {}) => {
 const createVariantOf = ({ id, slug }: Doc) =>
   createPage({ slug: `${slug as string}--v`, _abVariantOf: id });
 
-const patchMany = (ids: number[], body: object) =>
-  booted.request(`/pages?where[id][in]=${ids.join(",")}`, json(body, editor, "PATCH"));
+const patchMany = (ids: number[], body: object, headers = editor) =>
+  booted.request(`/pages?where[id][in]=${ids.join(",")}`, json(body, headers, "PATCH"));
 
 const pricesOf = async (ids: number[]) =>
   (await Promise.all(ids.map((id) => read(id)))).map(({ price }) => price);
@@ -259,6 +262,8 @@ beforeAll(async () => {
   ({ payload } = booted);
   editorId = (await createUser(payload, "editor@test.local", ["editor"])).id as number;
   editor = await login(booted, "users", "editor@test.local");
+  await createUser(payload, "every-right@test.local", ["admin"]);
+  admin = await login(booted, "users", "every-right@test.local");
 });
 
 beforeEach(async () => {
@@ -506,6 +511,15 @@ describe("creating or linking a variant with other values", () => {
 });
 
 describe("saving the original", () => {
+  it("takes the time zone of a date along with it", async () => {
+    const id = await createVariant();
+    const startsAt = "2027-01-01T10:00:00.000Z";
+    const zone = { startsAt_tz: "America/New_York" };
+    expect((await patch(original.id, { startsAt, ...zone })).status).toBe(200);
+    await patch(id, { startsAt_tz: "Europe/Berlin" });
+    expect(await read(id, { draft: true })).toMatchObject({ startsAt, ...zone });
+  });
+
   it("updates a variant without unpublished edits, in every locale", async () => {
     const id = await createVariant();
     const response = await patch(original.id, newValues(original.id));
@@ -635,9 +649,7 @@ describe("saving the original", () => {
 describe("a policy rule for an inherited field", () => {
   it("does not open the field on a variant", async () => {
     const id = await createVariant();
-    const admin = await createUser(payload, `admin-${count}@test.local`, ["admin"]);
-    const headers = await login(booted, "users", admin.email as string);
-    await booted.request(`/pages/${id}`, json({ sku: "C3" }, headers, "PATCH"));
+    await patch(id, { sku: "C3" }, "", admin);
     expect((await read(id)).sku).toBe("A1");
   });
 });
@@ -662,9 +674,17 @@ describe("a request that hides the link from the response", () => {
     expect(await read(doc.id)).toMatchObject({ price: 10, sku: "A1", _status: "published" });
   });
 
+  it("refuses to link a page whose listed field the user may not change", async () => {
+    const { id } = await createPage({ price: 1, sku: "OWN" });
+    const response = await patch(id, { _abVariantOf: original.id });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("Create a new variant instead");
+    expect(await read(id)).toMatchObject({ _abVariantOf: null, price: 1, sku: "OWN" });
+  });
+
   it("still gives a linked page the original's values", async () => {
     const { id } = await createPage({ price: 1 });
-    await patch(id, { _abVariantOf: original.id }, "?select[title]=true");
+    await patch(id, { _abVariantOf: original.id }, "?select[title]=true", admin);
     expect((await read(id)).price).toBe(10);
   });
 
@@ -700,7 +720,7 @@ describe("one request that saves many documents", () => {
   it("gives every page linked in a bulk update the original's values", async () => {
     const ids: number[] = [];
     for (let index = 0; index < 8; index += 1) ids.push((await createPage({ price: 1 })).id);
-    const response = await patchMany(ids, { _abVariantOf: original.id });
+    const response = await patchMany(ids, { _abVariantOf: original.id }, admin);
     expect(((await response.json()) as { errors: unknown[] }).errors).toEqual([]);
     expect(await pricesOf(ids)).toEqual(ids.map(() => 10));
   });
@@ -890,7 +910,8 @@ describe("links and tenants that differ between a draft and the published versio
   it("counts a variant that is linked only in its draft", async () => {
     const page = await createPage();
     const linked = await createPage();
-    expect((await saveDraft(linked.id, { _abVariantOf: page.id })).status).toBe(200);
+    const link = { _abVariantOf: page.id, _status: "draft" };
+    expect((await patch(linked.id, link, "?draft=true", admin)).status).toBe(200);
     const other = await createPage();
     expect((await patch(page.id, { tenant: "c" })).status).toBe(400);
     expect((await patch(page.id, { _abVariantOf: other.id })).status).toBe(400);

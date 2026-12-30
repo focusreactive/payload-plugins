@@ -203,7 +203,7 @@ Vercel sets only `GLOBAL_CONFIG` when the store is connected to a project; set `
 4. **`_abVariantPercentages` hidden JSON field** — Buffers pending % changes on the original; synced to variant docs on save.
 5. **Modified slug field** — Hidden and locked on variants (auto-generated as `{originalSlug}--{6 random characters}`); no user, code or hook can change it while the page is a variant.
 6. **`POST /api/ab/variants` endpoint**: creates a variant by copying the parent with the caller's own rights (needs the `createVariant` capability and update rights on the parent), setting a new slug and `_abPassPercentage: 1`.
-7. **Hooks** — `beforeChange` validates % sums; `afterChange` syncs percentages and recomputes the manifest; `afterDelete` clears stale manifest entries.
+7. **Hooks** — `beforeChange` validates % sums; `afterOperation` updates the inherited fields, syncs percentages and recomputes the manifest once the save is complete; `afterDelete` clears stale manifest entries.
 8. **`_abManifest` global** — Never shown in the admin; read it at `GET /api/globals/_abManifest`. Stores the variant routing table read by middleware.
 
 ---
@@ -334,6 +334,8 @@ export default async function Page({ params }) {
 - **Variants are hidden from list views** — Variant documents (those with `_abVariantOf` set) are filtered out of collection list views. They are only accessible from the Variants panel on the original.
 - **Do not set `debug: true` in production** — This exposes the `ab-experiments` collection in the admin sidebar, which is intended only for development debugging.
 - **A write to an inherited field of a variant changes nothing** — This is by design, not a bug or a missing right. Write to the original instead; never work around it with `overrideAccess` or a hook.
+- **Linking an existing page as a variant answers 400** — The user must be able to change every field in `inheritedFields`. Create a new variant instead of linking the page.
+- **Never save an original and its variant in one `Promise.all` with the same `req`** — Await one save, then start the other.
 - **The boot refuses a field in `inheritedFields`** — It is unknown, unique, virtual, inside array or blocks rows, inside a localized group, has an `afterRead` hook, or is the slug or tenant. Follow the message; never cast the option to silence a type error.
 - **SQL adapters need a migration** — After adding the plugin, run `payload migrate:create` and `payload migrate` to add the new hidden fields to the database.
 

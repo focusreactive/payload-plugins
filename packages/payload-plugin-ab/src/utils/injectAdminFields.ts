@@ -1,6 +1,5 @@
 import type { CollectionConfig, Condition, Field, FieldHook, Where } from "payload";
 import type { CollectionABConfig } from "../types/config";
-import { buildVariantLockHook } from "../hooks/variantLockHook";
 import { patchField } from "./fieldPaths";
 import { isVariant } from "./isVariant";
 import { isValidPercentage } from "./percentage";
@@ -26,15 +25,12 @@ function hideOnVariant(field: Field): Field {
   } as Field;
 }
 
-const withVariantLock = (path: string, field: Field) =>
+const withVariantLock = (field: Field, lock: FieldHook) =>
   ({
     ...field,
     hooks: {
       ...("hooks" in field && field.hooks),
-      beforeChange: [
-        ...(("hooks" in field && field.hooks?.beforeChange) || []),
-        buildVariantLockHook(path),
-      ],
+      beforeChange: [...(("hooks" in field && field.hooks?.beforeChange) || []), lock],
     },
   }) as Field;
 
@@ -45,7 +41,12 @@ export function injectAdminFields(
     hooks,
     lockOnVariants,
   }: {
-    hooks: { variantLink: FieldHook; pendingPercentages: FieldHook };
+    hooks: {
+      variantLink: FieldHook;
+      pendingPercentages: FieldHook;
+      slugLock: FieldHook;
+      inheritedLock: (path: string) => FieldHook;
+    };
     lockOnVariants: (field: Field) => Field;
   }
 ): CollectionConfig {
@@ -106,7 +107,7 @@ export function injectAdminFields(
   };
 
   let patchedFields = patchField(collection.fields ?? [], slugField, (field) =>
-    lockOnVariants(withVariantLock(slugField, hideOnVariant(field)))
+    lockOnVariants(withVariantLock(hideOnVariant(field), hooks.slugLock))
   );
 
   // Hide tenantField on variant pages; the variant link hook keeps it equal to the parent's.
@@ -117,7 +118,9 @@ export function injectAdminFields(
 
   for (const [path, mode] of inheritedFields) {
     patchedFields = patchField(patchedFields, path, (field) =>
-      lockOnVariants(withVariantLock(path, mode === "hidden" ? hideOnVariant(field) : field))
+      lockOnVariants(
+        withVariantLock(mode === "hidden" ? hideOnVariant(field) : field, hooks.inheritedLock(path))
+      )
     );
   }
 

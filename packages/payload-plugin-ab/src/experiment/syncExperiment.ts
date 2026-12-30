@@ -59,6 +59,30 @@ const recordsOf = async (ctx: ExperimentContext, system: AbSystem, parentId: Id)
     ],
   })) as unknown as ExperimentRecord[];
 
+/** Leaves out the variants that a visitor would not reach in this locale: without a slug of its own there, a variant leads to a missing page or back to the original. */
+const servedIn = async (
+  ctx: ExperimentContext,
+  system: AbSystem,
+  { parent, key, variants, locale }: { parent: Doc; key: string; variants: Doc[]; locale?: string }
+) => {
+  const { generateVariantData, generatePath, slugField = DEFAULT_SLUG_FIELD } = ctx.abConfig;
+  const reachable = generateVariantData
+    ? variants
+    : variants.filter((doc) => generatePath({ doc, locale }) !== key);
+  const isSlugLocalized = ctx.req.payload.collections[ctx.collection]?.config.flattenedFields.some(
+    (field) => field.name === slugField && "localized" in field && field.localized
+  );
+  if (!(locale && isSlugLocalized) || reachable.length === 0) return reachable;
+  const ids = [parent, ...reachable].map(({ id }) => id as Id);
+  const docs = await findAll(system, ctx.collection, { id: { in: ids } }, "all");
+  const withSlug = new Set(
+    docs
+      .filter((doc) => (doc[slugField] as Record<string, unknown> | null)?.[locale])
+      .map(({ id }) => id)
+  );
+  return withSlug.has(parent.id) ? reachable.filter(({ id }) => withSlug.has(id)) : reachable;
+};
+
 const variantDataOf = (ctx: ExperimentContext, parent: Doc, variants: Doc[], locale?: string) => {
   const shares = variants.map((variant) => variant[AB_PASS_PERCENTAGE_FIELD]);
   const total = shares.reduce<number>((sum, share) => sum + (share as number), 0);
@@ -159,12 +183,17 @@ export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
     live ||= Boolean(parent);
 
     if (parent && key) {
-      const variants = await findAll(
-        system,
-        ctx.collection,
-        { and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)] },
-        locale
-      );
+      const variants = await servedIn(ctx, system, {
+        parent,
+        key,
+        locale,
+        variants: await findAll(
+          system,
+          ctx.collection,
+          { and: [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }, ...published(ctx)] },
+          locale
+        ),
+      });
       const data = variants.length > 0 ? variantDataOf(ctx, parent, variants, locale) : null;
       const recorded = records.some((record) => record.manifestKey === key);
       if (data && data.length > 0) {

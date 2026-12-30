@@ -17,6 +17,7 @@ import {
 import { buildParentBeforeChangeHook } from "./hooks/buildParentBeforeChangeHook";
 import { buildPendingPercentagesHook } from "./hooks/pendingPercentagesHook";
 import { buildVariantLinkHook } from "./hooks/variantLinkHook";
+import { buildInheritedLockHook, buildSlugLockHook } from "./hooks/variantLockHook";
 import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
 import { problemsOfInheritedFields } from "./inheritance/checkInheritedFields";
 import { dataFieldsOf } from "./utils/fieldPaths";
@@ -166,10 +167,10 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       const context = { collection: slug, abConfig, options };
       const patched = injectAdminFields(collection, abConfig, {
         hooks: {
-          variantLink: guard.hook(
-            buildVariantLinkHook({ collection: slug, access, tenantField: abConfig.tenantField })
-          ),
+          variantLink: guard.hook(buildVariantLinkHook({ collection: slug, access, abConfig })),
           pendingPercentages: buildPendingPercentagesHook(access),
+          slugLock: guard.hook(buildSlugLockHook(context)),
+          inheritedLock: (path) => guard.hook(buildInheritedLockHook(context, path)),
         },
         lockOnVariants: (field) => guard.lockField(field, isVariant),
       });

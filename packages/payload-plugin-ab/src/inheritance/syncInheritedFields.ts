@@ -1,33 +1,20 @@
 import type { HookTools } from "@focus-reactive/payload-plugin-guard";
-import { APIError, type FlattenedField, type Payload, type TypedLocale, type Where } from "payload";
+import { APIError, type Payload, type TypedLocale, type Where } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
 import { AB_INHERITED_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
 import { cascadeContext, type ExperimentContext } from "../experiment/context";
 import type { InheritedData } from "../hooks/variantLockHook";
 import { getNestedValue } from "../utils/getNestedValue";
-import { resolveId } from "../utils/resolveId";
 import { runEach } from "../utils/runEach";
-import { isSameValue, newIdPerOriginalRow, shapeValue } from "./fieldValue";
-import { copyToVariant } from "./saveOrder";
+import { tenantOf } from "../utils/tenantOf";
+import { fieldAt, isSameValue, newIdPerOriginalRow, shapeValue, storedPathsOf } from "./fieldValue";
+import { isTranslatedTo } from "./translatedLocales";
 
 type Doc = Record<string, unknown>;
 type Id = number | string;
 
 type InheritanceContext = ExperimentContext & { caller: HookTools["caller"] };
-
-interface InheritedField {
-  path: string;
-  field: FlattenedField;
-}
-
-const fieldAt = (fields: readonly FlattenedField[], path: string): FlattenedField => {
-  const [name, ...rest] = path.split(".");
-  const field = fields.find((candidate) => candidate.name === name) as FlattenedField;
-  return rest.length > 0 && "flattenedFields" in field
-    ? fieldAt(field.flattenedFields, rest.join("."))
-    : field;
-};
 
 const nested = (values: readonly (readonly [path: string, value: unknown])[]): Doc => {
   const doc: Doc = {};
@@ -67,13 +54,14 @@ export const syncInheritedFields = async (
   parentId: Id,
   variantId?: Id
 ): Promise<void> => {
-  const paths = Object.keys(ctx.abConfig.inheritedFields ?? {});
-  if (paths.length === 0) return;
+  const listed = Object.keys(ctx.abConfig.inheritedFields ?? {});
+  if (listed.length === 0) return;
 
   const { req, collection } = ctx;
   const { payload } = req;
   const config = payload.collections[collection]?.config;
   if (!config) return;
+  const paths = listed.flatMap((path) => storedPathsOf(config.flattenedFields, path));
   const hasDrafts = hasDraftsEnabled(config);
   const system = ctx.system("keep the inherited fields of variants equal to the original's");
 
@@ -101,10 +89,10 @@ export const syncInheritedFields = async (
   if (!original) return;
   const isOriginalUnpublished = original._status === "draft";
 
-  const { tenantField } = ctx.abConfig;
-  const tenantOf = (doc: Doc) => (tenantField ? resolveId(getNestedValue(doc, tenantField)) : null);
   const variantsOf = async (version: "latest" | "published") =>
-    (await read(wanted, version)).filter((variant) => tenantOf(variant) === tenantOf(original));
+    (await read(wanted, version)).filter(
+      (variant) => tenantOf(ctx.abConfig, variant) === tenantOf(ctx.abConfig, original)
+    );
 
   const inherited = paths.map((path) => ({ path, field: fieldAt(config.flattenedFields, path) }));
   const differing = (variant: Doc, locale?: string) =>
@@ -115,32 +103,46 @@ export const syncInheritedFields = async (
           locale,
         })
     );
-  const originalValues = (
-    fields: readonly InheritedField[],
-    rowId: ReturnType<typeof newIdPerOriginalRow>,
-    locale?: string
-  ) =>
-    fields.map(
-      ({ path, field }) =>
-        [
-          path,
-          shapeValue(field, getNestedValue(original, path), { payload, locale, rowId }),
-        ] as const
-    );
+  // Read in one locale, because values nested in rich text are by locale only where Payload itself takes them apart.
+  const originalIn = async (locale?: string) =>
+    (await system.findByIDOrNull({
+      collection,
+      id: parentId,
+      depth: 0,
+      showHiddenFields: true,
+      ...(locale ? { locale: locale as TypedLocale, fallbackLocale: false } : {}),
+    })) as Doc | null;
 
   const updateLatest = async (variant: Doc) => {
     const id = variant.id as Id;
+    const isDraft = isOriginalUnpublished || variant._status === "draft";
+    const allLocales = localesDefaultFirst(payload);
+    const translated = allLocales.filter(
+      (locale) =>
+        !locale ||
+        isDraft ||
+        isTranslatedTo(locale, config.flattenedFields, variant, { payload, ignored: paths })
+    );
+    const locales = translated.length > 0 ? translated : allLocales.slice(0, 1);
     const rowId = newIdPerOriginalRow();
     // The first write replaces the rows of arrays and blocks, which drops their values in the other locales.
-    let changed = differing(variant);
+    let changed = inherited.filter((field) =>
+      locales.some((locale) => differing(variant, locale).includes(field))
+    );
     if (changed.length === 0) return;
-    for (const [index, locale] of localesDefaultFirst(payload).entries()) {
+    for (const [index, locale] of locales.entries()) {
       if (index > 0) {
         const [current] = await read({ id: { equals: id } }, "latest");
         changed = current ? differing(current, locale) : [];
       }
-      if (changed.length === 0) continue;
-      const data = nested(originalValues(changed, rowId, locale));
+      const source = changed.length > 0 && (await originalIn(locale));
+      if (!source) continue;
+      const data = nested(
+        changed.map(({ path, field }) => [
+          path,
+          shapeValue(field, getNestedValue(source, path), { payload, rowId }, true),
+        ])
+      );
       await system.update({
         collection,
         id,
@@ -151,7 +153,7 @@ export const syncInheritedFields = async (
           [AB_INHERITED_CONTEXT_KEY]: { variantId: id, locale, data } satisfies InheritedData,
         },
         ...(locale ? { locale: locale as TypedLocale } : {}),
-        ...(isOriginalUnpublished || variant._status === "draft" ? { draft: true } : {}),
+        ...(isDraft ? { draft: true } : {}),
       });
     }
   };
@@ -159,21 +161,24 @@ export const syncInheritedFields = async (
   const updatePublished = async (published: Doc) => {
     const changed = differing(published);
     if (changed.length === 0) return;
+    const rowId = newIdPerOriginalRow();
     await system.updatePublishedWithoutDraft({
       collection,
       id: published.id as Id,
-      data: Object.fromEntries(originalValues(changed, newIdPerOriginalRow())) as never,
+      data: Object.fromEntries(
+        changed.map(({ path, field }) => [
+          path,
+          shapeValue(field, getNestedValue(original, path), { payload, rowId }),
+        ])
+      ) as never,
     });
   };
-
-  const copyTo = (variant: Doc, copy: () => Promise<unknown>) =>
-    variantId ? copy() : copyToVariant(req, collection, variant.id as Id, copy);
 
   await runEach(
     req,
     (await variantsOf("latest")).map((variant) => async () => {
       try {
-        await copyTo(variant, () => updateLatest(variant));
+        await updateLatest(variant);
       } catch (error) {
         throw await refusalOf(error, ctx, variant.id as Id);
       }
@@ -182,6 +187,6 @@ export const syncInheritedFields = async (
   // A variant with an unpublished draft, which may even have left the test, still serves its published version.
   const published = hasDrafts && !isOriginalUnpublished ? await variantsOf("published") : [];
   for (const variant of published) {
-    await copyTo(variant, () => updatePublished(variant));
+    await updatePublished(variant);
   }
 };

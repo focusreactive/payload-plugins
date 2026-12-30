@@ -5,7 +5,12 @@ import { injectAdminFields } from "../../src/utils/injectAdminFields";
 
 const lockOnVariants = (field: Field) => ({ ...field, custom: { locked: true } }) as Field;
 const tools = {
-  hooks: { variantLink: () => undefined, pendingPercentages: () => undefined },
+  hooks: {
+    variantLink: () => undefined,
+    pendingPercentages: () => undefined,
+    slugLock: () => undefined,
+    inheritedLock: () => () => undefined,
+  },
   lockOnVariants,
 } as never;
 

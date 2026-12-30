@@ -76,6 +76,20 @@ describe("vercelGlobalAdapter.write", () => {
     });
   });
 
+  it("keeps what another server has changed since the last write", async () => {
+    const get = storedManifest({ "/ended": [] });
+    const fetchSpy = respond(200);
+    const { write } = vercelGlobalAdapter(config);
+    await write("/about", []);
+    get.mockResolvedValue({ "/about": [], "/of-another-server": [] });
+    await write("/pricing", []);
+    expect(Object.keys(sentBody(fetchSpy, 1).items[0].value)).toEqual([
+      "/about",
+      "/of-another-server",
+      "/pricing",
+    ]);
+  });
+
   it("rejects without writing when the stored manifest cannot be read", async () => {
     const get = storedManifest(undefined);
     get.mockRejectedValueOnce(new Error("Global Config unavailable"));

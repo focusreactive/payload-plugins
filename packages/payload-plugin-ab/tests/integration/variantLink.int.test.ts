@@ -62,6 +62,33 @@ describe("linking a document to a parent over REST", () => {
     expect(totalDocs).toBe(0);
   });
 
+  it.each([
+    ["a list of one id", (id: number) => [id]],
+    ["an object around a list", (id: number) => ({ id: [id] })],
+    ["true, which SQLite stores as 1", () => true],
+  ])("refuses a link written as %s", async (_name, linkTo) => {
+    const parent = await page({ slug: `shape-${_name}`, owner: 999 });
+    const draft = { slug: "shaped", owner: editorId, tenant: "a", _status: "draft" };
+    for (const share of [undefined, 70]) {
+      const body = { ...draft, _abVariantOf: linkTo(parent.id), _abPassPercentage: share };
+      const response = await booted.request("/pages?draft=true", json(body, headers.editor));
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it("gives a variant linked without a share 1%, so the test goes on", async () => {
+    const parent = await page({ slug: "no-share", owner: editorId });
+    await variantOf(parent.id, "no-share--v", 30);
+    const body = { slug: "no-share--w", owner: editorId, tenant: "a", _status: "published" };
+    const response = await booted.request(
+      "/pages",
+      json({ ...body, _abVariantOf: parent.id }, headers.editor)
+    );
+    expect(response.status).toBe(201);
+    const served = (await manifestOf(payload))?.["/en/no-share"];
+    expect(new Set(served?.map(({ passPercentage }) => passPercentage))).toEqual(new Set([1, 30]));
+  });
+
   it("refuses to attach the caller's own page to a parent the caller may not update", async () => {
     const foreignParent = await page({ slug: "foreign-2", owner: 999 });
     const own = await page({ slug: "own-page", owner: editorId });

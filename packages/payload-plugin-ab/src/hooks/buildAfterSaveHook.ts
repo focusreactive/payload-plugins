@@ -5,7 +5,6 @@ import { hasDraftsEnabled } from "payload/shared";
 import { AB_VARIANT_OF_FIELD } from "../constants";
 import { cascadeContext, type ExperimentContext, isInCascade } from "../experiment/context";
 import { syncExperiment } from "../experiment/syncExperiment";
-import { finishOwnSave } from "../inheritance/saveOrder";
 import { separateSlugs } from "../inheritance/separateSlugs";
 import { syncInheritedFields } from "../inheritance/syncInheritedFields";
 import { applyVariantPercentage } from "../utils/applyVariantPercentage";
@@ -20,7 +19,7 @@ interface BulkResult {
   errors: { id: DocumentId; isPublic: boolean; message: string }[];
 }
 
-const SINGLE_SAVES: readonly string[] = new Set(["create", "updateByID", "restoreVersion"]);
+const SINGLE_SAVES: ReadonlySet<string> = new Set(["create", "updateByID", "restoreVersion"]);
 
 // An operation hook, not `afterChange`: a bulk update writes its documents at the same time in one transaction, and a page and its variant can both be among them.
 export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "system">) {
@@ -48,10 +47,7 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
       await runEach(req, [
         ...leaveTests,
         () => separateSlugs(ctx, parentId, id),
-        () =>
-          finishOwnSave(req, collection, id, () =>
-            syncInheritedFields({ ...ctx, caller }, parentId, id)
-          ),
+        () => syncInheritedFields({ ...ctx, caller }, parentId, id),
         () => syncExperiment(ctx, parentId),
       ]);
       return;
@@ -71,7 +67,7 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
             context: cascadeContext(ctx, [id, entry.variantId]),
           })
       ),
-      () => finishOwnSave(req, collection, id, () => syncInheritedFields({ ...ctx, caller }, id)),
+      () => syncInheritedFields({ ...ctx, caller }, id),
       () => syncExperiment(ctx, id),
     ]);
   };
@@ -83,6 +79,10 @@ export function buildAfterSaveHook(context: Omit<ExperimentContext, "req" | "sys
     // A page whose own hook failed after the write is reported as an error, but its new values are stored.
     for (const { id } of [...result.docs, ...result.errors]) {
       if (isInCascade(req, collection, id)) continue;
+      // The same error stands for a page that was refused before the write, and its split must not go live.
+      if (result.errors.some((refused) => refused.id === id)) {
+        pendingEntries.take(req, collection, id);
+      }
       try {
         await afterSave(args, id);
       } catch (error) {

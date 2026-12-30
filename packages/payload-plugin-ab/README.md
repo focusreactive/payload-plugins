@@ -171,6 +171,8 @@ export const config = {
 };
 ```
 
+Replace `api` in the `matcher` when your Payload REST API has another route: the middleware reads the manifest from that API, so it must never run for it.
+
 ## How it works
 
 Variants live inside the same collection as the original page:
@@ -272,7 +274,7 @@ abTestingPlugin({
 | is what the test compares: title, sections, call to action | no |
 | is the slug or the tenant | no, the plugin always manages them |
 
-Any stored field can be listed: a number, a relationship, a localized field, a group, or a whole array or blocks field.
+Any stored field can be listed: a number, a relationship, a date with its time zone, a localized field, a group, or a whole array or blocks field.
 
 ### What the plugin does
 
@@ -285,6 +287,9 @@ Any stored field can be listed: a number, a relationship, a localized field, a g
 - **A new variant starts with the original's values**, also when it is created or linked over the API with other values.
   The answer to that request can still show the values that were sent; the stored ones are the original's.
   Variants that existed before you listed a field get them the next time the original or the variant is saved.
+- **Turning an existing page into a variant needs the right to change every listed field**, because the page takes the original's values and keeps them when it is unlinked again.
+  Creating a new variant does not need that right.
+- **A translation of a variant is its own.** A published variant takes the original's values in a locale once its own required fields are filled in there, and visitors of that locale see the original until then.
 - `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
 
 ### What can go wrong
@@ -299,7 +304,7 @@ A wrong list cannot break a running site: with generated Payload types an unknow
 
 It also refuses `inheritedFields` together with the experimental `localizeStatus` of drafts.
 
-Five cases depend on your project:
+Six cases depend on your project:
 
 - **A variant refuses a value**, for example because a required field of the variant is empty.
   Publishing the original then fails with an error that names the variant; fix that variant and publish again.
@@ -313,8 +318,13 @@ Five cases depend on your project:
   A `beforeChange` hook of another field that awaits something and then writes `siblingData.price` runs after it, so change a listed field in its own hook or in a collection hook.
   The hooks of the fields inside a listed group or array also run after it: list the fields of a group one by one when they have hooks, and let a hook inside a row compute only from that row.
 - **The collection has an `afterRead` hook.** The plugin copies what a read returns, so this hook must not change a listed field.
-- **Two saves meet.** When a hook of your project saves the original while the plugin is writing its variants, they take that change at the next save of the original.
+- **Two saves meet.** Code of your project that saves an original and its variant with the same `req` must await one save before it starts the other; do not put them in one `Promise.all`.
+  When a hook of your project saves the original while the plugin is writing its variants, they take that change at the next save of the original.
   On Postgres, saving an original and its variant in two requests at the same moment can end in a deadlock: the database rolls one of them back with an error, and saving again works.
+
+- **A hook fails after the original is stored.** The plugin writes the variants once the whole save has succeeded.
+  With database transactions on, the failed save is undone.
+  Without them the original keeps the new value, and the variants take it the next time the original is saved.
 
 ### The tenant of a page with variants
 
@@ -324,7 +334,7 @@ When code with access off moves it anyway, the variants left behind no longer re
 
 ### The slug of a variant
 
-In a project with a localized slug, a variant gets such an address in every locale that has a slug of its own.
+In a project with a localized slug, a variant gets such an address in every locale in which it is translated and the original has a slug.
 The slug of a variant is always locked in the same way, so a hook that builds the slug from the title does not change it.
 Only a page that stops being a variant can take another slug.
 A variant is a separate document, so it needs an address of its own for the middleware, `<original slug>--<6 random characters>`; visitors only see the original's URL.
