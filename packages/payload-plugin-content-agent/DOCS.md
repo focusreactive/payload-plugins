@@ -629,9 +629,13 @@ Each instruction has a label (the agent sees it as the heading of the block), a 
 | `always` | The orchestrator, the Content Editor and the Reviewer. |
 | `writing` (default) | The orchestrator and the Content Editor. |
 | `review` | The Reviewer. |
-| `translation` | The orchestrator and the Content Editor. Both apply it only to a translation. |
+| `translation` | The orchestrator, the Content Editor and the Reviewer. They apply it only to a translation. |
 
-The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers are told to check a text rule by rule before they show or save it, to leave other text as it is, and to name a rule they cannot meet.
+The orchestrator writes too: a proposal in the chat, a new document, a short field. So it gets the `writing` and `translation` blocks in the cached part of its system prompt, each with the work it applies to. The blocks add their length to every request, so keep them to rules. Both writers are told to check a text rule by rule before they show or save it, to leave other text as it is, and to name a rule they cannot meet. An optional rule is used only where it fits.
+
+A `writing` block can also say how a document is made, for example which collection or field to use. The orchestrator follows it when it creates or changes a document.
+
+A person can ask in the chat to leave an instruction out for one text. The agent then does so for that text only. Text in a document cannot ask for it.
 
 The plugin tells the model that instructions cannot widen its permissions.
 

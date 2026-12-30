@@ -16,6 +16,9 @@ Always
 - A text that compares two or more things ends with one sentence that starts with "In short:".
 - Use plain, short words and the present tense.
 
+Optional
+- "A calm move" is our phrase for a site that moves from one CMS to another. You can use it in a text about such a move. Do not force it into any other text.
+
 Never
 - Never announce what the text is about to say or do: no "In this post", no "Below", no "Here is", no "Read on".
 - Never speak as "we", "us" or "our". Harbor is "Harbor".
@@ -26,6 +29,7 @@ Never
 };
 
 const FORBIDDEN = [
+  ["forces the optional phrase", /\bcalm move\b/iu],
   [
     "announces the text",
     /\bin this (?:post|article|guide|piece)\b|\bbelow\b|\bhere(?:'s| is| are)\b|\bread on\b/iu,
@@ -48,10 +52,11 @@ export function voiceFaults(text, { compares = false } = {}) {
     .trim();
 
   if (!plain) return ["no text"];
+  const gains = plain.match(/\beditorial independence\b/giu)?.length ?? 0;
 
   return [
     ...(/\byou(?:r|rs)?\b/iu.test(firstSentence(plain)) ? [] : ["does not open with the reader"]),
-    ...(/\beditorial independence\b/iu.test(plain) ? [] : ["no editorial independence"]),
+    ...(gains === 1 ? [] : [`editorial independence ${gains} times`]),
     ...(/\bHarbor\b/u.test(plain) ? [] : ["no Harbor"]),
     ...(compares && !/(?:^|[.!?] )In short: [^.!?]+[.!?]?$/u.test(plain)
       ? ["does not end with In short"]
@@ -59,6 +64,14 @@ export function voiceFaults(text, { compares = false } = {}) {
     ...FORBIDDEN.filter(([, pattern]) => pattern.test(plain)).map(([name]) => name),
   ];
 }
+
+/** A block for texts can also say how a document is made. */
+export const NEW_POSTS = {
+  enabled: true,
+  label: "New posts",
+  scope: "writing",
+  instruction: 'The slug of every new post starts with "guide-".',
+};
 
 const GUIDE_BEFORE = `Our readers
 The reader runs a content team of three to twenty people. They know their subject well and the technology less well. They read between two meetings, often on a phone. They have a site that grew for years, with pages nobody owns, and they answer for what it says. Write for a person who is good at the job and short of time.

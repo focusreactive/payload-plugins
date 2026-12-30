@@ -26,11 +26,18 @@ describe("the brand voice grader", () => {
   it("names what is missing", () => {
     expect(voiceFaults("A CMS stores content.", { compares: true })).toEqual([
       "does not open with the reader",
-      "no editorial independence",
+      "editorial independence 0 times",
       "no Harbor",
       "does not end with In short",
     ]);
     expect(voiceFaults("")).toEqual(["no text"]);
+  });
+
+  it("counts a phrase that is said again, and one that is forced in", () => {
+    expect(voiceFaults(`${GOOD} It is editorial independence. A calm move.`)).toEqual([
+      "editorial independence 2 times",
+      "forces the optional phrase",
+    ]);
   });
 
   it("reads no fault into words that only look like one", () => {

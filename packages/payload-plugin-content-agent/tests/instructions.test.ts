@@ -200,7 +200,7 @@ const terms: AgentInstruction = {
 describe("the instructions of the sub-agents", () => {
   it("are empty when no block is for them", () => {
     expect(buildEditorInstructionsNote([checklist])).toBe("");
-    expect(buildReviewerInstructionsNote([brandVoice, terms])).toBe("");
+    expect(buildReviewerInstructionsNote([brandVoice])).toBe("");
   });
 
   it("give the editor the blocks for writing, with the label as a heading", () => {
@@ -219,12 +219,13 @@ describe("the instructions of the sub-agents", () => {
     expect(note.indexOf("asks for a translation")).toBeLessThan(note.indexOf("## Terms"));
   });
 
-  it("give the reviewer only its own blocks and the ones for every request", () => {
+  it("give the reviewer its own blocks, the ones for every request and the ones for a translation", () => {
     const note = buildReviewerInstructionsNote([glossary, brandVoice, checklist, terms]);
 
     expect(note).toContain("## Glossary");
     expect(note).toContain("## Checklist");
-    expect(note).not.toMatch(/## (?:Brand voice|Terms)/u);
+    expect(note.indexOf("asks for a translation")).toBeLessThan(note.indexOf("## Terms"));
+    expect(note).not.toContain("Brand voice");
   });
 
   it.each([

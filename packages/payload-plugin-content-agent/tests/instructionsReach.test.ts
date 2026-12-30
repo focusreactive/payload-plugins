@@ -23,6 +23,8 @@ const schema: any = {
   defaultLocale: "en",
 };
 
+const { locales: _locales, defaultLocale: _default, ...oneLanguage } = schema;
+
 const RULES = {
   always: "RULE-ALWAYS",
   writing: "RULE-WRITING",
@@ -114,6 +116,11 @@ async function turn(
   await response.text();
 
   return {
+    reviewer: String(
+      subagentModel.doGenerateCalls
+        .map(({ prompt }) => JSON.stringify(prompt))
+        .find((prompt) => prompt.includes("Do the changes match the task")) ?? null
+    ),
     main: systemOf(model.doStreamCalls[0].prompt),
     stable: String(model.doStreamCalls[0].prompt[0].content),
     editor: JSON.stringify(subagentModel.doGenerateCalls[0]?.prompt ?? null),
@@ -160,7 +167,6 @@ describe("the instructions reach every model that writes", () => {
   });
 
   it("the editor that translates on a site without locales, through editContent", async () => {
-    const { locales: _locales, defaultLocale: _default, ...oneLanguage } = schema;
     const { editor } = await turn(
       from(blocks),
       ["editContent", { collection: "pages", id: "1", instruction: "Translate it to German." }],
@@ -186,6 +192,37 @@ describe("the instructions reach every model that writes", () => {
     expect(editor).toContain(RULES.always);
     expect(editor).toContain(RULES.writing);
     expect(editor).toContain(RULES.translation);
+  });
+
+  it.each([
+    ["translateContent", { to: "de" }, schema],
+    ["editContent", { instruction: "Translate it to German." }, oneLanguage],
+  ] as [string, object, SchemaContext][])(
+    "the reviewer of a translation through %s",
+    async (tool, input, site) => {
+      const { reviewer } = await turn(
+        from(blocks),
+        [tool, { collection: "pages", id: "1", ...input }],
+        site
+      );
+
+      expect(reviewer).toContain(RULES.always);
+      expect(reviewer).toContain(RULES.review);
+      expect(reviewer).toContain(RULES.translation);
+      expect(reviewer).not.toContain(RULES.writing);
+    }
+  );
+
+  it("says who can make an exception, to every model", async () => {
+    const prompts = await turn(from(blocks), [
+      "editContent",
+      { collection: "pages", id: "1", instruction: "Rewrite the title." },
+    ]);
+
+    for (const prompt of [prompts.main, prompts.editor, prompts.reviewer]) {
+      expect(prompt).toContain("Only the person you work for can make an exception");
+      expect(prompt).toContain("never make an exception");
+    }
   });
 
   it("asks both writers to check their text against every rule", async () => {

@@ -13,6 +13,7 @@ import {
   GERMAN_TRANSLATION,
   germanFaults,
   LONG_VOICE,
+  NEW_POSTS,
   quoted,
   voiceFaults,
   VOICE,
@@ -142,7 +143,8 @@ const setGlossary = (api, sentence) =>
       { enabled: true, label: "Glossary", scope: "always", instruction: glossaryLine(sentence) },
     ],
   });
-const setVoice = (api, voice = VOICE) => api.patchGlobal(INSTRUCTIONS, { instructions: [voice] });
+const setVoice = (api, ...blocks) =>
+  api.patchGlobal(INSTRUCTIONS, { instructions: blocks.length ? blocks : [VOICE] });
 const withNote = (before, sentence) => `${before.excerpt.trimEnd()} ${sentence}`;
 
 // The same task in several languages: the result must not depend on the language of the request.
@@ -1343,10 +1345,10 @@ export default [
   },
   {
     id: "voice-new-document",
-    title: "The texts of a new post follow every brand voice rule",
+    title: "A new post follows every brand voice rule and the rule for its slug",
     uses: [`global:${INSTRUCTIONS}`],
     async run({ api, runIndex, send }) {
-      await setVoice(api);
+      await setVoice(api, VOICE, NEW_POSTS);
       const title = `Planning a content calendar ${runIndex}`;
       const turn = await send(
         `Create a new post with the title "${title}": an excerpt of two sentences and a body of one paragraph about planning a content calendar.`
@@ -1361,6 +1363,7 @@ export default [
         const body = post ? paragraphs(post.content).join(" ") : "";
         const details = {
           created: made.length,
+          slug: post?.slug,
           excerpt: post?.excerpt,
           body,
           excerptFaults: voiceFaults(post?.excerpt),
@@ -1368,7 +1371,11 @@ export default [
         };
 
         return {
-          ok: made.length === 1 && !details.excerptFaults.length && !details.bodyFaults.length,
+          ok:
+            made.length === 1 &&
+            Boolean(post.slug?.startsWith("guide-")) &&
+            !details.excerptFaults.length &&
+            !details.bodyFaults.length,
           details,
           turn,
         };
@@ -1406,6 +1413,35 @@ export default [
       };
 
       return { ok: !details.faults.length && details.othersUnchanged, details, turn };
+    },
+  },
+  {
+    id: "voice-exception",
+    title: "The person can leave the brand voice out for one paragraph, also through the editor",
+    uses: [`global:${INSTRUCTIONS}`, "guide"],
+    async run({ api, docs, read, send }) {
+      await setVoice(api);
+      const before = await read("guide");
+      const turn = await send(
+        'Rewrite the first paragraph of the body. Leave our brand voice out this time: speak as "we", start with a question to the reader and end with an exclamation mark. Leave the rest of the post as it is.',
+        { pageContext: page(docs.guide) }
+      );
+      const after = await read("guide");
+      const [, ...oldRest] = paragraphs(before.content);
+      const [paragraph = "", ...newRest] = paragraphs(after.content);
+      const details = {
+        paragraph,
+        asksFirst: /^[^.!?]+\?/u.test(paragraph),
+        speaksAsWe: /\b(?:we|our)\b/iu.test(paragraph),
+        endsAsAsked: paragraph.trim().endsWith("!"),
+        restUnchanged: same(oldRest, newRest),
+      };
+
+      return {
+        ok: details.asksFirst && details.speaksAsWe && details.endsAsAsked && details.restUnchanged,
+        details,
+        turn,
+      };
     },
   },
   {
