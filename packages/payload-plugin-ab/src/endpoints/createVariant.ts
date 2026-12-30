@@ -8,6 +8,7 @@ import {
   AB_VARIANT_OF_FIELD,
   DEFAULT_SLUG_FIELD,
 } from "../constants";
+import type { NewVariantSlug } from "../hooks/variantLockHook";
 import { isTranslatedTo } from "../inheritance/translatedLocales";
 import type { AbTestingPluginConfig } from "../types/config";
 import { variantSlugOf } from "../utils/variantSlug";
@@ -30,22 +31,24 @@ export const parseCreateVariantInput =
     return { collection: slug(collection) as CollectionSlug, id };
   };
 
-type Tools = Pick<PanelHandlerArgs<CreateVariantInput>, "system" | "req">;
+type Tools = Pick<PanelHandlerArgs<CreateVariantInput>, "caller" | "system" | "req">;
 
 const defaultLocaleOf = ({ payload: { config } }: PayloadRequest) =>
   config.localization ? config.localization.defaultLocale : undefined;
 
 const canCopyInRequestLocale = async (
-  { system, req }: Tools,
+  { caller, system, req }: Tools,
   { collection, id }: CreateVariantInput
 ) => {
   const { locale, payload } = req;
   const fields = payload.collections[collection]?.config.flattenedFields;
   if (!payload.config.localization || !locale || locale === defaultLocaleOf(req)) return true;
   if (locale === "all" || !fields) return false;
+  const readable = await caller.findByIDOrNull({ collection, id, depth: 0 });
+  if (!readable) return true;
   const [page] = await system("check whether a page is translated").findStored({
     collection,
-    where: { id: { equals: id } },
+    where: { id: { equals: readable.id } },
   });
   return Boolean(page) && (await isTranslatedTo(locale, fields, page ?? {}, req));
 };
@@ -59,7 +62,7 @@ export const createVariant =
     req,
   }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller" | "system" | "req">) => {
     const { collection, id } = input;
-    const locale = (await canCopyInRequestLocale({ system, req }, input))
+    const locale = (await canCopyInRequestLocale({ caller, system, req }, input))
       ? {}
       : { locale: defaultLocaleOf(req) as never };
     const slugField = options.collections[collection]?.slugField ?? DEFAULT_SLUG_FIELD;
@@ -78,7 +81,7 @@ export const createVariant =
 
     const slug = variantSlugOf(parent[slugField] ?? id);
     // A project hook that builds the slug on create would give all variants of a page the same one.
-    req.context[AB_NEW_SLUG_CONTEXT_KEY] = slug;
+    req.context[AB_NEW_SLUG_CONTEXT_KEY] = { parentId: id, slug } satisfies NewVariantSlug;
     const copy = (await caller
       .duplicate({
         collection,

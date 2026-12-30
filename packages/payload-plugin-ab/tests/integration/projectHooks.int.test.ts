@@ -484,4 +484,17 @@ describe.each([
     );
     expect(await servedOn(page.slug)).toHaveLength(1);
   });
+
+  it("keeps the own slug of variants in a locale that is only started", async () => {
+    const page = await createPage();
+    await patch(page.id, { slug: `anfang-${page.id}`, _status: "draft" }, "?locale=de&draft=true");
+    await patch(page.id, { _status: "published" });
+    const variants = [await createVariantOf(page), await createVariantOf(page)];
+    expect((await patch(page.id, { price: 20 })).status).toBe(200);
+    for (const { id } of variants) {
+      const inGerman = await read(id, { locale: "de" });
+      expect(inGerman?.price).toBe(20);
+      expect(inGerman?.slug).toMatch(new RegExp(`^anfang-${page.id}--`, "u"));
+    }
+  });
 });

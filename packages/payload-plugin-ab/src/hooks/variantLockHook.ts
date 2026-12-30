@@ -22,6 +22,12 @@ export interface InheritedData {
   data: Record<string, unknown>;
 }
 
+/** The slug that "Add variant" has chosen for the copy it is making. */
+export interface NewVariantSlug {
+  parentId: number | string;
+  slug: string;
+}
+
 interface LockedCollection {
   collection: CollectionSlug;
   abConfig: CollectionABConfig;
@@ -98,8 +104,12 @@ export const buildSlugLockHook =
   async (args: Args): Promise<unknown> => {
     const { value, previousValue, data = {}, originalDoc = {}, operation, req, siblingData } = args;
     if (!isVariant(data)) return value;
-    const slugOfNew = operation === "create" && req.context[AB_NEW_SLUG_CONTEXT_KEY];
-    if (slugOfNew) return slugOfNew;
+    const created = req.context[AB_NEW_SLUG_CONTEXT_KEY] as NewVariantSlug | undefined;
+    const isCreated =
+      operation === "create" &&
+      created &&
+      String(created.parentId) === String(resolveId(data[AB_VARIANT_OF_FIELD]));
+    if (isCreated) return created.slug;
     const own = operation === "update" && isVariant(originalDoc) ? previousValue : value;
     const slugField = locked.abConfig.slugField ?? DEFAULT_SLUG_FIELD;
     const keepOwn = () => {

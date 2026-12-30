@@ -293,8 +293,8 @@ Any stored field can be listed: a number, a relationship, a date with its time z
   Variants that existed before you listed a field get them the next time the original or the variant is saved.
 - **Turning an existing page into a variant needs the right to change every listed field**, because the page takes the original's values and keeps them when it is unlinked again.
   Creating a new variant does not need that right.
-- **A translation of a variant is its own.** A published variant takes the original's values in a locale once its own required fields are filled in there, and visitors of that locale see the original until then.
-  A locale in which the original itself is incomplete waits in the same way: until you finish it there, the variant's form can show older values, while its published page has the current ones.
+- **A translation of a variant is its own.** Visitors of a locale see the original until the variant's own required fields are filled in there.
+  The original's values are up to date in it from the start, so the form shows them when you translate the variant.
 - `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
 
 ### What can go wrong
@@ -324,6 +324,8 @@ Six cases depend on your project:
   The slug of a variant is set in the same way, so a hook of another field that awaits something and then writes the slug, such as an async `slugify` of Payload's `slugField()`, must skip documents with `_abVariantOf`.
   The hooks of the fields inside a listed group or array also run after it: list the fields of a group one by one when they have hooks, and let a hook inside a row compute only from that row.
 - **The collection has an `afterRead` hook.** The plugin copies what a read returns, so this hook must not change a listed field.
+- **Publishing needs an approval in `payload-plugin-workflows`.** What the plugin itself writes to a variant, that is the listed fields, its slug and its share, was approved on the original, so the plugin saves the variant with that plugin's bypass flag and does not ask again.
+  A hook of your project that saves another document with the `req` of such a save skips the approval of that document too; give it a request of its own.
 - **Two saves meet.** Code of your project that saves an original and its variant with the same `req` must await one save before it starts the other; do not put them in one `Promise.all`.
   When a hook of your project saves the original while the plugin is writing its variants, they take that change at the next save of the original.
   On Postgres, saving an original and its variant in two requests at the same moment can end in a deadlock: the database rolls one of them back with an error, and saving again works.
