@@ -27,24 +27,56 @@ const valuesByLocale = (name: string, value: unknown, localeCodes: readonly stri
   return Object.values(value);
 };
 
+const isLocalizedField = (field: FlattenedField, localeCodes: readonly string[]) =>
+  "localized" in field && Boolean(field.localized) && localeCodes.length > 0;
+
+const storedFieldAt = (
+  fields: readonly FlattenedField[],
+  localeCodes: readonly string[],
+  path: string
+): FlattenedField | undefined => {
+  const [name, ...rest] = path.split(".");
+  const field = fields.find((candidate) => candidate.name === name);
+  if (!field || field.type === "join" || ("virtual" in field && field.virtual)) {
+    return undefined;
+  }
+  if (rest.length === 0) {
+    return field;
+  }
+  return (field.type === "group" || field.type === "tab") && !isLocalizedField(field, localeCodes)
+    ? storedFieldAt(field.flattenedFields, localeCodes, rest.join("."))
+    : undefined;
+};
+
+type Row = Record<string, unknown>;
+
+const withValueAt = (row: Row, path: string, value: PublishedFieldValue): Row => {
+  const [name = path, ...rest] = path.split(".");
+  return {
+    ...row,
+    [name]:
+      rest.length === 0 ? value : withValueAt((row[name] ?? {}) as Row, rest.join("."), value),
+  };
+};
+
 const checkField = (
   fields: readonly FlattenedField[],
   localeCodes: readonly string[],
-  name: string,
+  path: string,
   value: unknown
 ) => {
-  const field = fields.find((candidate) => candidate.name === name);
-  if (!field || field.type === "join" || ("virtual" in field && field.virtual)) {
+  const field = storedFieldAt(fields, localeCodes, path);
+  if (!field) {
     throw new TypeError(
-      `[guard] updatePublishedWithoutDraft() takes only stored top-level fields; "${name}" is not one`
+      `[guard] updatePublishedWithoutDraft() takes only stored fields outside rows and localized groups; "${path}" is not one`
     );
   }
   const scalarType = "hasMany" in field && field.hasMany ? undefined : TYPE_OF_SCALAR[field.type];
-  const isLocalized = "localized" in field && field.localized && localeCodes.length > 0;
-  const values = isLocalized ? valuesByLocale(name, value, localeCodes) : [value];
+  const isLocalized = isLocalizedField(field, localeCodes);
+  const values = isLocalized ? valuesByLocale(path, value, localeCodes) : [value];
   // oxlint-disable-next-line valid-typeof
   if (scalarType && values.some((entry) => entry != null && typeof entry !== scalarType)) {
-    throw new TypeError(`[guard] updatePublishedWithoutDraft(): "${name}" takes a ${scalarType}`);
+    throw new TypeError(`[guard] updatePublishedWithoutDraft(): "${path}" takes a ${scalarType}`);
   }
 };
 
@@ -66,8 +98,8 @@ export const updatePublishedWithoutDraft = async (
   }
   const { localization } = req.payload.config;
   const localeCodes = localization ? localization.localeCodes : [];
-  for (const [name, value] of Object.entries(data)) {
-    checkField(config.flattenedFields, localeCodes, name, value);
+  for (const [path, value] of Object.entries(data)) {
+    checkField(config.flattenedFields, localeCodes, path, value);
   }
   // security-allow payload-db: the one write of published fields that the Local API cannot express
   const { db } = req.payload;
@@ -80,6 +112,10 @@ export const updatePublishedWithoutDraft = async (
   if (published?._status !== "published") {
     return false;
   }
-  await db.updateOne({ collection: slug, id, data: { ...published, ...data }, req });
+  const changed = Object.entries(data).reduce<Row>(
+    (row, [path, value]) => withValueAt(row, path, value),
+    published
+  );
+  await db.updateOne({ collection: slug, id, data: changed, req });
   return true;
 };

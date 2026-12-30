@@ -15,6 +15,7 @@ import {
 } from "payload";
 
 import { assertNotFailed } from "./boot";
+import { ownRequest } from "./ownRequest";
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import type { PluginDescriptor } from "./descriptor";
 import { registry } from "./registry";
@@ -196,7 +197,7 @@ export interface System<A extends string> {
   findGlobalVersions<S extends A & GlobalSlug>(
     options: { slug: S } & SystemStrip<FindGlobalVersionsOptions<S>>
   ): Promise<SystemResult<GlobalVersions<S>>>;
-  /** Sets top-level fields on the published document and leaves its draft alone; false when the document has no published version. */
+  /** Sets fields, named by their path, on the published document and leaves its draft alone; false when the document has no published version. */
   updatePublishedWithoutDraft<S extends A & CollectionSlug>(options: {
     collection: S;
     id: number | string;
@@ -503,7 +504,7 @@ const buildSystem = <A extends string>(
       await api[method]({
         depth: 0,
         ...strip(options, ["showHiddenFields"]),
-        req,
+        req: ownRequest(req, "context" in options),
         overrideAccess: true,
       })
     );

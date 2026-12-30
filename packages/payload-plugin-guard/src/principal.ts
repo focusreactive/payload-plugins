@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { PayloadRequest, TypedUser } from "payload";
 
+import { originOf } from "./ownRequest";
+
 export type Channel = "session" | "api-key" | "mcp" | "none";
 
 export type Principal =
@@ -36,7 +38,8 @@ const resolve = async (req: PayloadRequest): Promise<Principal> => {
   return { kind: allowed === true ? "panel" : "foreign", channel, user };
 };
 
-export const principalOf = async (req: PayloadRequest): Promise<Principal> => {
+export const principalOf = async (request: PayloadRequest): Promise<Principal> => {
+  const req = originOf(request);
   if (resolvingAdminAccess.getStore() === req) {
     throw new Error(
       "[guard] access.admin of the admin user collection cannot depend on panelUser or principalOf"

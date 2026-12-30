@@ -498,13 +498,16 @@ setup: ({ config, guard }) => {
 
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
+A call keeps its `locale` to itself, and its `context` too when you pass one: neither reaches the request or the operations that run beside it.
 Its results are branded.
 An endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.
 It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
-  It takes top-level fields of any stored type, in the shape a read with `locale: "all"` and `depth: 0` returns: a localized field is an object with a value per locale, a relationship is an id, and a group replaces the stored group.
+  `data` is keyed by the path of a field, such as `price` or `meta.canonical`; the other fields of a group stay as they are stored.
+  A field inside array or blocks rows or inside a localized group has no path of its own, so pass the whole field.
+  Values of any stored type are in the shape a read with `locale: "all"` and `depth: 0` returns: a localized field is an object with a value per locale, a relationship is an id, and a whole group replaces the stored group.
   Every array and blocks row needs its own `id`, not the `id` of a row in another document.
   It checks the type of single-value scalar fields; the plugin answers for the rest.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
@@ -561,6 +564,7 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
   A policy `fields` entry for it can say `nobody` or set `read`, and the boot fails when it opens `create` or `update`.
 - `guard.lockField(field, (doc) => boolean)` closes `update` on a field for the documents the function answers `true` for: the admin shows the field disabled there, and a write as a user keeps the stored value.
   It only narrows: with a policy entry for the field, both must allow the write, and the policy cannot lift the lock.
+  Hand-written access on the field is refused at boot as on any field; when the policy replaces it, the lock stays.
   `create` stays open, and `system` still writes the field.
 - `guard.stamp(fieldName, ({ req, operation }) => value)` is a `beforeChange` hook that overwrites the field on every write that carries a user.
 - `guard.slug(input)` returns the slug when the plugin manages it, otherwise throws `GuardError(400)`.

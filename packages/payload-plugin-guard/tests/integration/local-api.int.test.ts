@@ -266,6 +266,13 @@ describe("system", () => {
     expect(titles).toContain("other secret");
   });
 
+  it("keeps the locale and the context of a call to itself", async () => {
+    const before = { locale: editorReq.locale, context: { ...editorReq.context } };
+    const pages = system(editorReq, "read pages for a test", ["pages"]);
+    await pages.find({ collection: "pages", locale: "de" as never, context: { ownFlag: true } });
+    expect({ locale: editorReq.locale, context: editorReq.context }).toEqual(before);
+  });
+
   it("updates fields of the published document and leaves the draft as the latest version", async () => {
     const { payload } = booted;
     const page = await payload.create({
@@ -316,7 +323,7 @@ describe("system", () => {
     ).rejects.toThrow(/not allowed on "users"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { missing: 1 } })
-    ).rejects.toThrow(/stored top-level fields; "missing"/u);
+    ).rejects.toThrow(/stored fields outside rows and localized groups; "missing"/u);
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { owner: "1" } })
     ).rejects.toThrow(/"owner" takes a number/u);

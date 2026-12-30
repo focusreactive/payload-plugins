@@ -9,7 +9,7 @@ import {
   type FieldOperation,
   fieldsByPath,
 } from "./fields";
-import { bothAllow, isFieldLock } from "./fieldLock";
+import { isOnlyLocks, withLockOf } from "./fieldLock";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, MCP_ALL, MCP_KEY, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
@@ -329,7 +329,7 @@ class PolicyCheck {
       }
       for (const [operation, value] of valid) {
         const own = access[operation];
-        this.assign(access, operation, isFieldLock(own) ? bothAllow(value, own) : value);
+        this.assign(access, operation, withLockOf(own, value));
       }
     }
   }
@@ -349,7 +349,7 @@ class PolicyCheck {
     for (const [path, objects] of fieldsByPath(entity, this.blocks)) {
       for (const operation of FIELD_OPERATIONS) {
         const isAccepted = (value: unknown) =>
-          this.accepts(value) || (operation === "update" && isFieldLock(value));
+          this.accepts(value) || (operation === "update" && isOnlyLocks(value));
         if ([...objects].some((field) => !isAccepted(field.access?.[operation]))) {
           this.problem(
             `${where}.fields.${path}.${operation}: hand-written field access; set it in the policy`

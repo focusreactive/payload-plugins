@@ -114,6 +114,34 @@ describe("guard.lockField", () => {
     ).rejects.toThrow(/collections\.pages\.fields\.owner\.update: hand-written field access/u);
   });
 
+  it("keeps the lock when the policy replaces a hand-written access function", async () => {
+    const { fields } = lockPolicy.collections.pages;
+    const config = await withAccessPolicy(
+      {
+        ...lockPolicy,
+        collections: {
+          ...lockPolicy.collections,
+          pages: {
+            ...lockPolicy.collections.pages,
+            fields: { ...fields, owner: fields.secretNote },
+          },
+        },
+      } as never,
+      buildFixtureConfig(temporaryDirectory(), { extend: withLocks(true) })
+    );
+    const owner = config.collections
+      .find(({ slug }) => slug === "pages")
+      ?.fields.find((field) => "name" in field && field.name === "owner") as {
+      access: { update: (args: object) => Promise<boolean> };
+    };
+    const allows = (title: string, ...roles: string[]) =>
+      owner.access.update({ doc: { title }, req: { user: { collection: "users", roles } } });
+    expect(await allows("Open", "admin")).toBe(true);
+    expect(await allows("Open", "editor")).toBe(false);
+    expect(await allows("Archived", "admin")).toBe(false);
+    expect(await allows("Frozen", "admin")).toBe(false);
+  });
+
   it("is refused by the boot audit anywhere but on the update of a field", async () => {
     const movedLock = createGuardedPlugin<object, never>({
       name: "locks",

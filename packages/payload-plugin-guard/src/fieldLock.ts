@@ -1,6 +1,7 @@
 import type { Field } from "payload";
 
-import { registry } from "./registry";
+import { nobody } from "./predicates";
+import { type FieldAccess, registry } from "./registry";
 
 export type IsLocked = (doc: Record<string, unknown>) => boolean;
 
@@ -9,28 +10,35 @@ interface FieldAccessArgs {
   data?: Record<string, unknown>;
 }
 
-type FieldAccess = (args: never) => unknown;
+const lockOf = (access: unknown) =>
+  typeof access === "function" ? registry.fieldLocks.get(access) : undefined;
 
-export const isFieldLock = (access: unknown): access is FieldAccess =>
-  typeof access === "function" && registry.fieldLocks.has(access);
+export const isOnlyLocks = (access: unknown) => lockOf(access)?.handWritten === false;
 
-export const bothAllow = (first: FieldAccess, second: FieldAccess) => {
-  const combined = async (args: never) =>
-    (await first(args)) === true && (await second(args)) === true;
-  registry.fieldLocks.add(combined);
+const bothAllow = (first: FieldAccess, second: FieldAccess) => async (args: never) =>
+  (await first(args)) === true && (await second(args)) === true;
+
+/** The policy's rule for a field, together with the lock its current access holds. */
+export const withLockOf = (access: unknown, rule: unknown) => {
+  const lock = lockOf(access)?.lock;
+  if (!lock) return rule;
+  const combined = bothAllow(rule as FieldAccess, lock);
+  registry.fieldLocks.set(combined, { lock, handWritten: false });
   return combined;
 };
 
 export const lockField = <F extends Field>(field: F, isLocked: IsLocked): F => {
   const access = (field as { access?: { update?: FieldAccess } }).access;
-  // `nobody` is already stricter, and a hand-written function has to reach the boot audit, which refuses it.
-  if (access?.update && !isFieldLock(access.update)) {
-    return field;
-  }
-  const lock = ({ doc, data }: FieldAccessArgs) => !isLocked(doc ?? data ?? {});
-  registry.fieldLocks.add(lock);
-  return {
-    ...field,
-    access: { ...access, update: access?.update ? bothAllow(access.update, lock) : lock },
-  };
+  const own = access?.update;
+  if (own === nobody) return field;
+  const isOpen: FieldAccess = ({ doc, data }: FieldAccessArgs) => !isLocked(doc ?? data ?? {});
+  const before = lockOf(own);
+  const lock = before ? bothAllow(before.lock, isOpen) : isOpen;
+  const update = own ? bothAllow(own, isOpen) : isOpen;
+  registry.fieldLocks.set(update, {
+    lock,
+    // The boot audit refuses a hand-written function unless the policy replaces it.
+    handWritten: before ? before.handWritten : Boolean(own),
+  });
+  return { ...field, access: { ...access, update } };
 };
