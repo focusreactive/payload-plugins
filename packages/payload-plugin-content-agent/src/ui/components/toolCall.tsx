@@ -4,7 +4,7 @@ import React from "react";
 import type { DynamicToolUIPart, ToolUIPart } from "ai";
 import { Settings2 } from "lucide-react";
 import { AgentGlyph } from "./agentGlyph.js";
-import { toolPhase } from "../turnStatus.js";
+import { serviceLabel, toolPhase } from "../turnStatus.js";
 import { cn } from "../lib/cn.js";
 import { isRecord, isText, listOf, numberOf, stringOf, textOf } from "../lib/narrow.js";
 import { adminDocHref, useAdminRoute } from "../routes.js";
@@ -43,15 +43,19 @@ export function GroupedToolCalls({ toolName, calls }: { toolName: string; calls:
   );
 }
 
-export function ServiceSteps({ count, pending }: { count: number; pending: boolean }) {
+export function ServiceSteps({ count, runningTool }: { count: number; runningTool?: string }) {
   return (
     <div className="text-2xs text-ca-faint my-1.5 flex min-h-6 items-center gap-2">
-      {pending ? (
+      {runningTool ? (
         <AgentGlyph active />
       ) : (
         <Settings2 className="size-3.5 shrink-0 opacity-70" aria-hidden />
       )}
-      <span>{pending ? "Working…" : `${count} background step${count > 1 ? "s" : ""}`}</span>
+      <span>
+        {runningTool
+          ? `${serviceLabel(runningTool)}…`
+          : `${count} background step${count > 1 ? "s" : ""}`}
+      </span>
     </div>
   );
 }

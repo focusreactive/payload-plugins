@@ -68,6 +68,8 @@ const words = (text: string) =>
     .split(/\s+/u)
     .filter(Boolean);
 
+export const serviceLabel = (toolName: string): string => NAMED[toolName] ?? "Working";
+
 export function activityLabel(toolName: string): string {
   if (NAMED[toolName]) return NAMED[toolName];
   const sep = toolName.indexOf("__");

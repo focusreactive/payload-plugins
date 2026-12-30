@@ -161,17 +161,15 @@ function appendServiceRun(walk: PartsWalk, i: number): number {
   const okCount = run.length - errored.length;
 
   if (okCount > 0) {
+    const running = live
+      ? run.find(({ state }) => state === "input-streaming" || state === "input-available")
+      : undefined;
+
     elements.push(
       <ServiceSteps
         key={`svc-${i}`}
         count={okCount}
-        pending={
-          live &&
-          run.some(
-            (toolPart) =>
-              toolPart.state === "input-streaming" || toolPart.state === "input-available"
-          )
-        }
+        runningTool={running && getToolName(running)}
       />
     );
   }

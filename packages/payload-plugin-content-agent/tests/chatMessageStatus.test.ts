@@ -91,6 +91,14 @@ describe("chat: step status", () => {
     expect(stopped).not.toContain("ca-loader");
   });
 
+  it("names a running service step that has a name for people", () => {
+    const label = "Checking the text against your instructions…";
+
+    expect(render([tool("checkText", "input-available")], true)).toContain(label);
+    expect(render([tool("checkText", "input-available")], false)).not.toContain(label);
+    expect(render([tool("checkText", "output-available")], true)).toContain("1 background step");
+  });
+
   it('does not call unfinished service steps "Working…" after the turn', () => {
     expect(render([tool("getSchemaInfo", "input-available")], true)).toContain("Working…");
     expect(render([tool("getSchemaInfo", "input-available")], false)).not.toContain("Working…");
