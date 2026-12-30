@@ -13,6 +13,7 @@ import {
   AB_VARIANT_OF_FIELD,
 } from "../constants";
 import { isInCascade } from "../experiment/context";
+import { startOwnSave } from "../inheritance/saveOrder";
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
 import { pendingEntries, previousParents } from "../utils/requestNotes";
 import { resolveId } from "../utils/resolveId";
@@ -37,11 +38,11 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
 
     if (operation === "update" && originalDoc) {
       const { id } = originalDoc;
+      await startOwnSave(req, collection, id);
       const live = (await read().findByIDOrNull({
         collection,
         id,
         depth: 0,
-        select: { [AB_VARIANT_OF_FIELD]: true } as never,
         trash: true,
       })) as Record<string, unknown> | null;
       const parents = [originalDoc, live].flatMap(

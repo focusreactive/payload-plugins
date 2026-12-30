@@ -7,7 +7,9 @@ import { cascadeContext, type ExperimentContext } from "../experiment/context";
 import type { InheritedData } from "../hooks/variantLockHook";
 import { getNestedValue } from "../utils/getNestedValue";
 import { resolveId } from "../utils/resolveId";
+import { runEach } from "../utils/runEach";
 import { isSameValue, newIdPerOriginalRow, shapeValue } from "./fieldValue";
+import { copyToVariant } from "./saveOrder";
 
 type Doc = Record<string, unknown>;
 type Id = number | string;
@@ -164,14 +166,22 @@ export const syncInheritedFields = async (
     });
   };
 
-  for (const variant of await variantsOf("latest")) {
-    await updateLatest(variant).catch(async (error: unknown) => {
-      throw await refusalOf(error, ctx, variant.id as Id);
-    });
-  }
+  const copyTo = (variant: Doc, copy: () => Promise<unknown>) =>
+    variantId ? copy() : copyToVariant(req, collection, variant.id as Id, copy);
+
+  await runEach(
+    req,
+    (await variantsOf("latest")).map((variant) => async () => {
+      try {
+        await copyTo(variant, () => updateLatest(variant));
+      } catch (error) {
+        throw await refusalOf(error, ctx, variant.id as Id);
+      }
+    })
+  );
   // A variant with an unpublished draft, which may even have left the test, still serves its published version.
   const published = hasDrafts && !isOriginalUnpublished ? await variantsOf("published") : [];
   for (const variant of published) {
-    await updatePublished(variant);
+    await copyTo(variant, () => updatePublished(variant));
   }
 };

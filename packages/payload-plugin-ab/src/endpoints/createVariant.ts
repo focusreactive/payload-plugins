@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
 
@@ -10,6 +8,7 @@ import {
   DEFAULT_SLUG_FIELD,
 } from "../constants";
 import type { AbTestingPluginConfig } from "../types/config";
+import { variantSlugOf } from "../utils/variantSlug";
 
 export interface CreateVariantInput {
   collection: CollectionSlug;
@@ -45,7 +44,7 @@ export const createVariant =
       throw new GuardError(400, "A variant cannot have variants of its own");
     }
 
-    const slug = `${String(parent[slugField] ?? id)}--${randomUUID().slice(0, 6)}`;
+    const slug = variantSlugOf(parent[slugField] ?? id);
     const copy = (await caller.duplicate({
       collection,
       id,

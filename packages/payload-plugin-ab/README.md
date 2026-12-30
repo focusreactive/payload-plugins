@@ -283,6 +283,7 @@ Any stored field can be listed: a number, a relationship, a localized field, a g
 - **Drafts stay drafts.** A draft save of a published original changes no variant, and values of an original that is not published reach only the drafts of its variants.
   A variant with unpublished edits gets the new values in its draft and in its published version, and its other edits stay unpublished.
 - **A new variant starts with the original's values**, also when it is created or linked over the API with other values.
+  The answer to that request can still show the values that were sent; the stored ones are the original's.
   Variants that existed before you listed a field get them the next time the original or the variant is saved.
 - `hidden` hides the field in the admin only; the API still returns it to whoever may read the variant.
 
@@ -303,7 +304,8 @@ Five cases depend on your project:
 - **A variant refuses a value**, for example because a required field of the variant is empty.
   Publishing the original then fails with an error that names the variant; fix that variant and publish again.
   Someone who may not read the variant gets an error without its id and fields, and the server log has the details.
-  With database transactions on, nothing is saved.
+  With database transactions on, nothing is saved, also when the original was one of many in a bulk update.
+  Without them, the other pages of a bulk update are saved and synced, and the answer lists this one under `errors`.
 - **A variant has unpublished edits.** Its published version is updated without running the collection's hooks, because running them would publish the edits.
   A hook that revalidates a cache does not run for it, and a computed field that is not listed keeps its old value there until the variant is published.
   That is why a field computed from a listed field belongs in the list.
@@ -317,11 +319,12 @@ Five cases depend on your project:
 ### The tenant of a page with variants
 
 With `tenantField` set, a variant is always in the tenant of its original.
-A page that has variants cannot move to another tenant: delete the variants first.
+A page that has variants cannot move to another tenant: delete the variants first, also from the trash.
 When code with access off moves it anyway, the variants left behind no longer receive its values, so nothing from the new tenant shows up in the old one.
 
 ### The slug of a variant
 
+In a project with a localized slug, a variant gets such an address in every locale that has a slug of its own.
 The slug of a variant is always locked in the same way, so a hook that builds the slug from the title does not change it.
 Only a page that stops being a variant can take another slug.
 A variant is a separate document, so it needs an address of its own for the middleware, `<original slug>--<6 random characters>`; visitors only see the original's URL.

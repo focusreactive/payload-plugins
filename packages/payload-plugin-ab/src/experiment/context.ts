@@ -36,5 +36,7 @@ export const cascadeContext = (
   [RESTORING_VERSION_CONTEXT_KEY]: false,
 });
 
+export const isInAnyCascade = (req: PayloadRequest) => cascadeOf(req).length > 0;
+
 export const isInCascade = (req: PayloadRequest, collection: string, id: unknown) =>
   cascadeOf(req).includes(documentKey(collection, id));

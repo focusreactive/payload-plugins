@@ -58,21 +58,22 @@ export const buildVariantLinkHook =
 
     const hasDrafts = hasDraftsEnabled(req.payload.collections[collection]?.config ?? {});
     // The published document and its latest draft can be linked to different pages and belong to different tenants.
-    const copiesWhere = async (where: Where) => {
+    const copiesWhere = async (where: Where, trash = false) => {
       const read = system("check how a page and its variants are linked");
       const copies: Doc[] = [];
       for (const draft of hasDrafts ? [true, false] : [false]) {
-        const { docs } = await read.find({ collection, where, depth: 0, draft, limit: 1 });
+        const { docs } = await read.find({ collection, where, depth: 0, draft, limit: 1, trash });
         copies.push(...(docs as unknown as Doc[]));
       }
       return copies;
     };
+    // A variant in the trash counts too, because it can come back.
     const hasVariants = async () =>
-      (await copiesWhere({ [AB_VARIANT_OF_FIELD]: { equals: originalDoc.id } })).length > 0;
+      (await copiesWhere({ [AB_VARIANT_OF_FIELD]: { equals: originalDoc.id } }, true)).length > 0;
 
     if (operation === "update" && !parentId && tenantChanged && (await hasVariants())) {
       throw invalid(
-        "This page has variants, so it cannot move to another tenant. Delete its variants first.",
+        "This page has variants, so it cannot move to another tenant. Delete its variants first, also from the trash.",
         tenantField
       );
     }
