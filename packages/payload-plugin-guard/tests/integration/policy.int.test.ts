@@ -481,3 +481,30 @@ describe("one access object on fields of two collections", () => {
     expect([ruleIn("pages"), ruleIn("customers")]).toEqual([isAdmin, isEditor]);
   });
 });
+
+describe("one access object on two globals", () => {
+  it("gives each global the rules of its own entry", async () => {
+    const access = {};
+    const config = await withAccessPolicy(
+      {
+        ...policy,
+        globals: {
+          ...policy.globals,
+          secrets: { read: isAdmin, update: isAdmin },
+          footer: { read: isEditor, update: isEditor },
+        },
+      } as never,
+      buildFixtureConfig(temporaryDirectory(), {
+        extend: (fixture) => ({
+          ...fixture,
+          globals: [
+            ...(fixture.globals ?? []),
+            ...["secrets", "footer"].map((slug) => ({ slug, access, fields: [] })),
+          ],
+        }),
+      })
+    );
+    const readOf = (slug: string) => config.globals.find((global) => global.slug === slug)?.access;
+    expect([readOf("secrets")?.read, readOf("footer")?.read]).toEqual([isAdmin, isEditor]);
+  });
+});

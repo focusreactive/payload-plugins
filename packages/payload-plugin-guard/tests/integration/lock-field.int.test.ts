@@ -162,6 +162,46 @@ describe("guard.lockField", () => {
     }
   );
 
+  it.each([
+    ["replaces its access", (field: Field) => ({ ...field, access: {} }), {}],
+    [
+      "copies it key by key",
+      (field: Field) => Object.fromEntries(Object.entries(field)),
+      { owner: { update: isAdmin } },
+    ],
+  ])("keeps the lock when a later plugin %s", async (_case, rebuild, fields) => {
+    const rebuildOwner = (config: Config): Config => ({
+      ...config,
+      collections: config.collections?.map((collection) => ({
+        ...collection,
+        fields: collection.fields.map((field) =>
+          "name" in field && field.name === "owner" ? (rebuild(field) as Field) : field
+        ),
+      })),
+    });
+    const { pages } = lockPolicy.collections;
+    const config = await withAccessPolicy(
+      {
+        ...lockPolicy,
+        collections: { ...lockPolicy.collections, pages: { ...pages, fields } },
+      } as never,
+      buildFixtureConfig(temporaryDirectory(), {
+        extend: (fixture) => {
+          const locked = withLocks()(fixture);
+          return { ...locked, plugins: [...(locked.plugins ?? []), rebuildOwner] };
+        },
+      })
+    );
+    const owner = config.collections
+      .find(({ slug }) => slug === "pages")
+      ?.fields.find((field) => "name" in field && field.name === "owner") as {
+      access: { update: (args: object) => unknown };
+    };
+    const user = { collection: "users", roles: ["admin"] };
+    const allows = async (title: string) => owner.access.update({ doc: { title }, req: { user } });
+    expect([await allows("Open"), await allows("Archived")]).toEqual([true, false]);
+  });
+
   it("is refused by the boot audit anywhere but on the update of a field", async () => {
     const movedLock = createGuardedPlugin<object, never>({
       name: "locks",

@@ -500,13 +500,14 @@ setup: ({ config, guard }) => {
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 A call keeps its `locale` to itself, and its `context` too when you pass one: neither reaches the request or the operations that run beside it.
 A hook inside the call still reads and writes every other key of the request's context, so notes that hooks share, such as a list of paths to revalidate, keep working.
+To copy that context, a hook spreads it (`{ ...req.context }`); `structuredClone` does not take it.
 Inside a transaction, a missing document or a refused read answers `null` or an empty page and leaves the transaction open; where Payload itself has rolled it back, such as for a refused `count`, the error is thrown instead of hidden.
 Its results are branded.
 An endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.
 It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
-- `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
+- `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
   `data` is keyed by the path of a field, such as `price` or `meta.canonical`; the other fields of a group stay as they are stored.
   A field inside array or blocks rows or inside a localized group has no path of its own, so pass the whole field.
   A `point` is refused, because it is stored in another form than it is read.
@@ -515,13 +516,17 @@ It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrN
   It checks the type of single-value scalar fields; the plugin answers for the rest.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
   It returns `false` when the document has no published version.
+  In a collection without drafts it writes the document itself.
+- `lockGlobal({ slug })` waits until other transactions that changed the global have ended, and makes later ones wait for this one.
+  Call it before you read a global that you change and write back, or two saves at the same moment can drop each other's change on Postgres.
+  It needs a transaction on the request and a global that has been saved once.
 - `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the calling plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
   They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
   `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
   A collection that the calling plugin does not own, or whose operation it does not lock, is refused, even when another plugin owns and locks it.
   Only the `system` of a guarded plugin writes rows, and the standalone `system(req, reason, slugs)` refuses them.
 
-These and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
+These, `lockGlobal` and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
 The standalone `system` has the same reads and writes on the slugs it is given, except row writes, because it belongs to no plugin that could own and lock a collection.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.

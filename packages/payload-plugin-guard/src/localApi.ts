@@ -16,6 +16,7 @@ import {
 } from "payload";
 
 import { assertNotFailed } from "./boot";
+import { lockGlobal } from "./lockGlobal";
 import { ownRequest } from "./ownRequest";
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import type { PluginDescriptor } from "./descriptor";
@@ -204,6 +205,8 @@ export interface System<A extends string> {
     id: number | string;
     data: Record<string, PublishedFieldValue>;
   }): Promise<boolean>;
+  /** Waits for the transactions of other saves that changed the global and makes later ones wait until this one ends, so a value read after it cannot be outdated. */
+  lockGlobal(options: { slug: A & GlobalSlug }): Promise<void>;
   /** Inserts one row of a collection the calling plugin owns and locks `create`, through the adapter: no hooks, validation or access. */
   insertRow<S extends A & CollectionSlug>(options: { collection: S; data: Row }): Promise<void>;
   /** Updates the row with `id` only while it also matches `where`, in one statement; `null` when it no longer matches. */
@@ -542,6 +545,10 @@ const buildSystem = <A extends string>(
     ) => {
       assertAllowed(options, true);
       return await updatePublishedWithoutDraft(req, options);
+    },
+    lockGlobal: async (options: { slug: string }) => {
+      assertAllowed(options, true);
+      await lockGlobal(req, options.slug);
     },
     insertRow: async (options: Parameters<typeof insertRow>[2]) => {
       assertAllowed(options, true);

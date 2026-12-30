@@ -379,10 +379,6 @@ describe("system", () => {
     await expect(
       pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { owner: "1" } })
     ).rejects.toThrow(/"owner" takes a number/u);
-    const notes = system(editorReq, "probe a collection without drafts", ["notes-log"]);
-    await expect(
-      notes.updatePublishedWithoutDraft({ collection: "notes-log", id, data: { text: "x" } })
-    ).rejects.toThrow(/only for collections with drafts/u);
   });
 });
 

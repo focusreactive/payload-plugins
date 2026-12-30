@@ -1,4 +1,5 @@
 import type { CollectionSlug, FlattenedField, PayloadRequest } from "payload";
+import { hasDraftsEnabled } from "payload/shared";
 
 export type PublishedFieldValue = boolean | number | string | object | null;
 
@@ -90,11 +91,8 @@ export const updatePublishedWithoutDraft = async (
   }: { collection: string; id: number | string; data: Record<string, PublishedFieldValue> }
 ): Promise<boolean> => {
   const config = req.payload.collections[collection as CollectionSlug]?.config;
-  const versions = config?.versions;
-  if (!(config && typeof versions === "object" && versions.drafts)) {
-    throw new TypeError(
-      `[guard] updatePublishedWithoutDraft() is only for collections with drafts; use update() on "${collection}"`
-    );
+  if (!config) {
+    throw new TypeError(`[guard] updatePublishedWithoutDraft(): no collection "${collection}"`);
   }
   const { localization } = req.payload.config;
   const localeCodes = localization ? localization.localeCodes : [];
@@ -109,7 +107,7 @@ export const updatePublishedWithoutDraft = async (
     where: { id: { equals: id } },
     req,
   });
-  if (published?._status !== "published") {
+  if (!published || (hasDraftsEnabled(config) && published._status !== "published")) {
     return false;
   }
   const changed = Object.entries(data).reduce<Row>(

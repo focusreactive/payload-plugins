@@ -9,7 +9,7 @@ import {
   type FieldOperation,
   fieldsByPath,
 } from "./fields";
-import { isOnlyLocks, withLockOf } from "./fieldLock";
+import { isOnlyLocks, restoreLock, withLockOf } from "./fieldLock";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, MCP_ALL, MCP_KEY, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
@@ -322,6 +322,9 @@ class PolicyCheck {
         this.assign(access, operation, operation === "update" ? withLockOf(objects, value) : value);
       }
     }
+    for (const objects of byPath.values()) {
+      objects.forEach(restoreLock);
+    }
   }
 
   audit(where: string, entity: Entity, operations: readonly string[], withFields: boolean) {
@@ -450,6 +453,8 @@ const applyGlobals = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
     }
     const typed = entry as GlobalEntry;
     check.unknownKeys(where, typed, [...GLOBAL_OPERATIONS, "fields"]);
+    // A copy, because Payload keeps one access object that a project gave to several globals.
+    global.access = { ...(global.access as Access) };
     for (const operation of GLOBAL_OPERATIONS) {
       const value = typed[operation];
       const required = operation !== "readVersions" || Boolean(global.versions);

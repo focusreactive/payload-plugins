@@ -14,7 +14,7 @@ interface BlockNode {
 interface FieldNode extends AccessibleField {
   fields?: FieldNode[];
   flattenedFields?: FieldNode[];
-  tabs?: { name?: string; fields?: FieldNode[]; flattenedFields?: FieldNode[] }[];
+  tabs?: FieldNode[];
   blocks?: (BlockNode | string)[];
   blockReferences?: (BlockNode | string)[];
 }
@@ -33,17 +33,22 @@ class Collector {
     this.blocks = blocks;
   }
 
+  private add(field: FieldNode, prefix: string) {
+    if (!field.name) return "";
+    const path = `${prefix}${field.name}`;
+    this.out.set(path, (this.out.get(path) ?? new Set()).add(field));
+    return path;
+  }
+
   collect(fields: readonly FieldNode[] | undefined, prefix: string) {
     for (const field of fields ?? []) {
-      const path = field.name ? `${prefix}${field.name}` : "";
-      if (field.name) {
-        this.out.set(path, (this.out.get(path) ?? new Set()).add(field));
-      }
+      const path = this.add(field, prefix);
       const childPrefix = field.name ? `${path}.` : prefix;
       this.collect(field.fields, childPrefix);
       this.collect(field.flattenedFields, childPrefix);
       for (const tab of field.tabs ?? []) {
-        const tabPrefix = tab.name ? `${prefix}${tab.name}.` : prefix;
+        const tabPath = this.add(tab, prefix);
+        const tabPrefix = tabPath ? `${tabPath}.` : prefix;
         this.collect(tab.fields, tabPrefix);
         this.collect(tab.flattenedFields, tabPrefix);
       }

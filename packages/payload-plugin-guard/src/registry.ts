@@ -14,6 +14,7 @@ export interface AppliedPolicy {
 export type FieldAccess = (args: never) => unknown;
 
 export interface FieldLock {
+  lock: FieldAccess;
   handWritten: boolean;
 }
 
