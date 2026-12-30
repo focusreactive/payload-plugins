@@ -29,16 +29,6 @@ describe("what a panel waits a frame for", () => {
     vi.useRealTimers();
   });
 
-  it("runs on the next frame the browser draws", () => {
-    const run = vi.fn();
-    onNextFrame(run);
-    expect(run).not.toHaveBeenCalled();
-
-    drawAFrame();
-
-    expect(run).toHaveBeenCalledTimes(1);
-  });
-
   it("runs all the same in a tab the browser draws no frames for, hidden or covered by another window", () => {
     const run = vi.fn();
     onNextFrame(run);

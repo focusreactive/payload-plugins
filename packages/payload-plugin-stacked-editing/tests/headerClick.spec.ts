@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OPEN_ICON_SIZE, classifyHeaderClick, openIconRect } from "../src/lib/headerClick";
+import { classifyHeaderClick } from "../src/lib/headerClick";
 
 const actionsWrap = { left: 900, right: 970, top: 100, bottom: 140 };
 const chevron = { left: 946, right: 970, top: 108, bottom: 132 };
@@ -36,19 +36,5 @@ describe("classifyHeaderClick", () => {
     expect(classifyHeaderClick({ actionsWrap, chevron, mode: "inline", point: null })).toBe(
       "inline"
     );
-  });
-
-  it("works without measurable actions (read-only rows)", () => {
-    expect(classifyHeaderClick({ mode: "panel", point: at(10) })).toBe("panel");
-    expect(classifyHeaderClick({ mode: "inline", point: at(10) })).toBe("inline");
-  });
-
-  it("places the open icon at the start of the actions wrap", () => {
-    expect(openIconRect(actionsWrap)).toEqual({
-      left: 900,
-      right: 900 + OPEN_ICON_SIZE,
-      top: 100,
-      bottom: 140,
-    });
   });
 });

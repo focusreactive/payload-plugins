@@ -56,32 +56,16 @@ describe("buildBreadcrumbs", () => {
     { rowPath: "layout.0.items.2.callouts.0", fieldLabel: "Callouts", rowLabel: "Callout 01" },
   ];
 
-  it("lists document › field › row … down to the panel", () => {
+  it("leads from the document to the open panel, and says how many panels each crumb keeps open", () => {
     const crumbs = buildBreadcrumbs({ documentTitle: "Home", levels: crumbLevels });
-    expect(crumbs.map((crumb) => crumb.label)).toEqual([
-      "Home",
-      "Layout",
-      "Deep Nest 01",
-      "Items",
-      "Item 03",
-      "Callouts",
-      "Callout 01",
-    ]);
-    expect(crumbs.filter((crumb) => crumb.current).map((crumb) => crumb.label)).toEqual([
-      "Callout 01",
-    ]);
-  });
-
-  it("says how many panels each crumb keeps open", () => {
-    const crumbs = buildBreadcrumbs({ documentTitle: "Home", levels: crumbLevels });
-    expect(crumbs.map((crumb) => [crumb.label, crumb.keep])).toEqual([
-      ["Home", 0],
-      ["Layout", 0],
-      ["Deep Nest 01", 1],
-      ["Items", 1],
-      ["Item 03", 2],
-      ["Callouts", 2],
-      ["Callout 01", 3],
+    expect(crumbs.map(({ current, keep, label }) => ({ current, keep, label }))).toEqual([
+      { label: "Home", keep: 0, current: false },
+      { label: "Layout", keep: 0, current: false },
+      { label: "Deep Nest 01", keep: 1, current: false },
+      { label: "Items", keep: 1, current: false },
+      { label: "Item 03", keep: 2, current: false },
+      { label: "Callouts", keep: 2, current: false },
+      { label: "Callout 01", keep: 3, current: true },
     ]);
   });
 

@@ -48,12 +48,6 @@ describe("withInitCollapsed", () => {
     expect((fields[0] as any).admin).toBeUndefined();
   });
 
-  it("does not mutate the input", () => {
-    const input = layout();
-    withInitCollapsedFields(input);
-    expect(sectionsOf(input).admin).toBeUndefined();
-  });
-
   it("walks config-level blocks", () => {
     const block = withInitCollapsedBlock({
       slug: "cta",

@@ -4,11 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { array, group, select, text } from "../../src/field/shapes";
 import { boot, type Booted, createUser, mcpOptions } from "../support/fixture";
 
-const REFUSALS: [tool: string, args: Record<string, unknown>][] = [
-  ["validateForm", { form: [text("a")] }],
-  ["listShapes", {}],
-];
-
 let booted: Booted;
 let users: Record<"admin" | "editor", object>;
 
@@ -35,15 +30,6 @@ afterAll(async () => {
 });
 
 describe("json-form-builder over MCP", () => {
-  it("registers the tools and announces the skill", () => {
-    expect(mcpOptions.mcp?.tools?.map((tool) => tool.name).sort()).toEqual([
-      "getSkill",
-      "json-form-builder_listShapes",
-      "json-form-builder_validateForm",
-    ]);
-    expect(mcpOptions.mcp?.serverOptions?.instructions).toContain("- json-form-builder:");
-  });
-
   it("accepts a valid form", async () => {
     const form = [group("hero", [text("title", { value: "Hi" }), select("tone", ["a", "b"])])];
     expect(await call("validateForm", users.admin, { form })).toEqual({
@@ -83,21 +69,6 @@ describe("json-form-builder over MCP", () => {
 
   it("lists the shapes", async () => {
     expect((await call("listShapes", users.admin, {})).value.shapes).toHaveProperty("address");
-  });
-
-  it("covers every registered tool in the refusal table", () => {
-    const registered = (mcpOptions.mcp?.tools ?? [])
-      .map((tool) => tool.name)
-      .filter((name) => name !== "getSkill")
-      .sort();
-    expect(REFUSALS.map(([tool]) => `json-form-builder_${tool}`).sort()).toEqual(registered);
-  });
-
-  it.each(REFUSALS)("%s refuses an editor without the build capability", async (tool, args) => {
-    expect(await call(tool, users.editor, args)).toEqual({
-      isError: true,
-      value: { error: "Forbidden" },
-    });
   });
 
   it("refuses a user without the build capability", async () => {

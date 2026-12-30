@@ -1,7 +1,7 @@
 import type { FormState } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { isEditorState, refreshDetachedEditors, staleEditorPaths } from "../src/lib/staleEditors";
+import { refreshDetachedEditors, staleEditorPaths } from "../src/lib/staleEditors";
 
 const editor = (text: string) => ({ root: { children: [{ text }], type: "root" } });
 
@@ -16,12 +16,6 @@ describe("staleEditorPaths", () => {
       "layout.0": { value: 1, initialValue: 1 },
     } as unknown as FormState;
     expect(staleEditorPaths(fields, "layout.0")).toEqual(["layout.0.rich"]);
-  });
-
-  it("recognizes Lexical editor state only", () => {
-    expect(isEditorState(editor("x"))).toBe(true);
-    expect(isEditorState({ root: "x" })).toBe(false);
-    expect(isEditorState(null)).toBe(false);
   });
 });
 

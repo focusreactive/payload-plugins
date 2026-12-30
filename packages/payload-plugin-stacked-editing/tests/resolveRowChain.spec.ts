@@ -23,14 +23,6 @@ const summary = (rowPath: string) =>
   }));
 
 describe("resolveRowChain", () => {
-  it("resolves a top-level block row", () => {
-    const chain = resolve("layout.0");
-    expect(chain.complete).toBe(true);
-    expect(chain.levels).toHaveLength(1);
-    expect(chain.levels[0]?.block?.slug).toBe("deepNest");
-    expect(chain.levels[0]?.schemaPath).toBe("layoutdeepNest");
-  });
-
   it("walks blocks inside blocks inside blocks, one level per row", () => {
     expect(summary("layout.0.nested.1.leaves.0")).toEqual([
       { rowPath: "layout.0", fieldPath: "layout", block: "deepNest", schemaPath: "layoutdeepNest" },

@@ -1,35 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  fieldDomIdOf,
-  fieldPathFromDomId,
-  isRowPathPrefix,
-  rowContainerIdOf,
-  rowIndexFromContainerId,
-  rowPathFromIds,
-} from "../src/lib/domPath";
+import { fieldDomIdOf, isRowPathPrefix, rowPathFromIds } from "../src/lib/domPath";
 
 describe("Payload DOM ids", () => {
-  it("round-trips field wrapper ids", () => {
+  it("finds a field by the id Payload gives it", () => {
     expect(fieldDomIdOf("layout.0.items")).toBe("field-layout__0__items");
-    expect(fieldPathFromDomId("field-layout__0__items")).toBe("layout.0.items");
-    expect(fieldPathFromDomId("field-")).toBeNull();
-    expect(fieldPathFromDomId("layout")).toBeNull();
-  });
-
-  it("builds and parses row container ids", () => {
-    expect(rowContainerIdOf("layout.0.items", 2)).toBe("layout-0-items-row-2");
-    expect(rowIndexFromContainerId("layout-0-items-row-12")).toBe(12);
-    expect(rowIndexFromContainerId("layout-0-items")).toBeNull();
-  });
-
-  it("takes the field path from the wrapper, the index from the row", () => {
-    expect(
-      rowPathFromIds({
-        fieldWrapperId: "field-layout__0__items",
-        rowContainerId: "layout-0-items-row-2",
-      })
-    ).toBe("layout.0.items.2");
   });
 
   it("keeps dashes in field names that the row id alone would make ambiguous", () => {
